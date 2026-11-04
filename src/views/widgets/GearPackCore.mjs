@@ -7021,8 +7021,16 @@ function _scanTripTemps(dayArr, draft) {
    * (PR-SEP-6d). No store, no write — and the caller is told so rather than
    * being handed a success it did not have.
    *
-   * @returns {{tagged: number, notInCloset: number}} what it did, AND what it
-   *   could not. `notInCloset` is the count of flagged PACKED rows with nothing
+   * It also WRITES A NOTE on every row it tags (user request: "this should write
+   * a note in the item affected"). The tag alone is invisible where the user will
+   * meet the item again — the closet detail sheet renders `item.notes` — so the
+   * reason travels with it: which trip never used it. The note is written inside
+   * the same `if` that adds the tag and carried by the same single
+   * `store.write(closet)`, so a second press cannot append it twice and no
+   * second writer appears.
+   *
+   * @returns {{tagged: number, notInCloset: number, noted: number}} what it did,
+   *   AND what it could not. `notInCloset` is the count of flagged PACKED rows with nothing
    *   in the closet behind them (the placeholders): they cannot carry a closet
    *   tag, so a caller that only reports `tagged` is quietly dropping rows the
    *   user just flagged, and the toast has to be able to say so. Counted from
@@ -7055,12 +7063,27 @@ function _scanTripTemps(dayArr, draft) {
       if (packed && !_packedKeyHas(packed, uKey)) continue;
       notInCloset++;
     }
-    var result = { tagged: 0, notInCloset: notInCloset };
+    var result = { tagged: 0, notInCloset: notInCloset, noted: 0 };
     if (!closet.length) return result;
     var store = null;
     try { store = window.gearClosetStore || null; } catch (_) { store = null; }
     if (!store || typeof store.write !== 'function') return result;
+    // The note's trip name comes from the same draft every other gear surface
+    // reads; no draft (fresh start, or a trip that was never named) falls back to
+    // the generic copy rather than writing `"undefined"` into the user's closet.
+    var tripName = '';
+    try {
+      var draft = _readDraft();
+      tripName = (draft && (draft.tripName || draft.title || draft.name)) || '';
+    } catch (_) { tripName = ''; }
+    var noteLine = tripName
+      ? _tWith('widget.tripStats.closetTagNote',
+        'Marked as unused on "{trip}" — consider leaving it behind next time.',
+        { trip: tripName })
+      : _t('widget.tripStats.closetTagNoteNoTrip',
+        'Marked as unused on a recent trip — consider leaving it behind next time.');
     var tagged = 0;
+    var noted = 0;
     for (var i = 0; i < closet.length; i++) {
       var item = closet[i];
       if (!item) continue;
@@ -7071,12 +7094,23 @@ function _scanTripTemps(dayArr, draft) {
       if (item.tags.indexOf('low-utilization') === -1 && item.tags.indexOf('low trail utilization') === -1) {
         item.tags.push('low-utilization');
         tagged++;
+        // Notes are free text the user may already have written, so append a
+        // LINE instead of overwriting: the closet detail sheet shows `notes`
+        // verbatim, and clobbering it would destroy their own words to add ours.
+        if (item.notes == null || item.notes === '') {
+          item.notes = noteLine;
+          noted++;
+        } else if (typeof item.notes === 'string' && item.notes.indexOf(noteLine) === -1) {
+          item.notes = item.notes.replace(/\s+$/, '') + '\n' + noteLine;
+          noted++;
+        }
       }
     }
     if (!tagged) return result;
     try { store.write(closet); } catch (_) { return result; }
     try { window.cachedGearItems = closet; } catch (_) {}
     result.tagged = tagged;
+    result.noted = noted;
     return result;
   }
 

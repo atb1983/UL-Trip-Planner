@@ -4327,6 +4327,54 @@ async function runTests() {
     t.assert(storeless.api.gearTagLowUtilization().tagged === 0,
       'with no closet store loaded it reports 0 tagged and writes nothing');
 
+    // ── And it leaves the REASON where the user meets the item again ─────────
+    // A tag reading `low-utilization` is a judgement without a justification.
+    // The closet detail sheet renders `item.notes`, so the sentence saying WHICH
+    // trip never used it goes there — in the same store write that carries the
+    // tag, never a second one.
+    const noted = closetHarness(closet(), flagged);
+    const noteRes = noted.api.gearTagLowUtilization();
+    const noteStored = noted.sandbox.window.gearClosetStore.last;
+    t.assert(noteRes.noted === 1 && typeof noteStored[0].notes === 'string'
+      && noteStored[0].notes.indexOf('consider leaving it behind') !== -1,
+      'the tagged item carries a note in the closet (got ' + JSON.stringify(noteStored[0].notes) + ')');
+    t.assert(noteStored[1].notes == null,
+      'the item nobody flagged gets no note — the press writes only what it acted on');
+
+    // Notes are the user's own free text and the sheet shows them verbatim, so
+    // the reason is APPENDED on its own line rather than written over their words.
+    const withWords = closetHarness([{ name: 'Down Parka', tags: ['rain'], notes: 'Bought in 2022.' }], flagged);
+    withWords.api.gearTagLowUtilization();
+    const kept = withWords.sandbox.window.gearClosetStore.last[0].notes;
+    t.assert(kept.indexOf('Bought in 2022.') === 0 && kept.split('\n').length === 2,
+      'an existing note is kept and the reason lands on a line of its own (got ' + JSON.stringify(kept) + ')');
+
+    // The note rides the tag rather than its own condition, so the second press —
+    // which tags nothing — must not stack a second copy of the same sentence.
+    const twice = closetHarness(closet(), flagged);
+    twice.api.gearTagLowUtilization();
+    const secondPress = twice.api.gearTagLowUtilization();
+    const twiceNotes = twice.sandbox.window.gearClosetStore.last[0].notes;
+    t.assert(secondPress.noted === 0 && twiceNotes.split('Marked as unused').length === 2,
+      'a second press adds no second note (got ' + JSON.stringify(twiceNotes) + ')');
+
+    // An item a previous trip already tagged is left alone entirely: nothing was
+    // changed this press, so there is nothing for a note to explain.
+    const oldTag = closetHarness([{ name: 'Quilt', tags: ['low trail utilization'] }], { quilt: false });
+    const oldTagRes = oldTag.api.gearTagLowUtilization();
+    t.assert(oldTagRes.noted === 0 && oldTag.sandbox.window.gearClosetStore.writes === 0
+      && oldTag.sandbox.window.gearClosetStore.read()[0].notes == null,
+      'an item already tagged by an older trip gets no note it did not ask for');
+
+    // WHEN the reason can name the trip, it does — read from the same draft every
+    // other gear surface reads, so the note is not attributed to no trip at all.
+    const named = closetHarness(closet(), flagged);
+    named.storage['td_shell_designer_draft'] = JSON.stringify({ origin: 'Sierra', tripName: 'Ridge Traverse' });
+    named.api.gearTagLowUtilization();
+    t.assert(named.sandbox.window.gearClosetStore.last[0].notes.indexOf('Ridge Traverse') !== -1,
+      'the note names the trip it came from (got '
+      + JSON.stringify(named.sandbox.window.gearClosetStore.last[0].notes) + ')');
+
     // ── It also says what it could NOT do ────────────────────────────────────
     // A packed PLACEHOLDER (nothing in the closet behind it) cannot carry a
     // closet tag, so a caller told only "3 tagged" is not told that three of the
