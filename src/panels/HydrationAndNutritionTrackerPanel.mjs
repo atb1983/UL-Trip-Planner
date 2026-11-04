@@ -5888,6 +5888,72 @@
   var _packAdjust = { water: null, tabs: null, petWater: null, petFood: null };
   var _ADJUST_STEPS = { water: 0.25, tabs: 1, petWater: 0.1, petFood: 0.01 };
 
+  // ── The plan's stepped amounts, PERSISTED ─────────────────────────────────
+  //
+  // A stepped amount used to live in this session map plus a write into the
+  // checklist row's NAME. That is enough while a checklist is listening, and
+  // nothing at all when one is not — the planner open on its own, the gear
+  // checklist not mounted, a press between the two — so the next paint put the
+  // engine's figure back here while the pack drew its own, and one trip stated
+  // 1.0 L and 0.4 L (user report: "they are still different. not in synch").
+  //
+  // This key is the PANEL's own record of what the person chose. It is keyed by
+  // the trip bucket the picks use and holds only the four adjustable amounts, so
+  // it can never resurrect a meal, a pick or a plan — and mount() hands it back
+  // to the checklist as soon as a surface that owns one is listening.
+  var _ADJUST_KEY = 'td_hnp_plan_adjust';
+  var _ADJUST_KEYS = { water: 1, tabs: 1, petWater: 1, petFood: 1 };
+  var _ADJUST_TRIPS_MAX = 20;
+
+  function _adjustStore() {
+    try {
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      var raw = ls ? String(ls.getItem(_ADJUST_KEY) || '') : '';
+      var parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
+  /** This trip's stepped amounts, in the stepper's own units. */
+  function _readAdjust() {
+    var out = { water: null, tabs: null, petWater: null, petFood: null };
+    var key = '';
+    try { key = _tripKey(); } catch (_) { key = ''; }
+    var store = _adjustStore();
+    var mine = (key && store[key] && typeof store[key] === 'object' && !Array.isArray(store[key]))
+      ? store[key] : null;
+    if (!mine) return out;
+    Object.keys(_ADJUST_KEYS).forEach(function (k) {
+      var n = Number(mine[k]);
+      if (isFinite(n) && n > 0) out[k] = n;
+    });
+    return out;
+  }
+
+  /** Record the current figures for this trip (and forget a trip that has none). */
+  function _writeAdjust() {
+    try {
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      if (!ls) return;
+      var key = '';
+      try { key = _tripKey(); } catch (_) { key = ''; }
+      if (!key) return;
+      var all = _adjustStore();
+      var mine = {};
+      Object.keys(_ADJUST_KEYS).forEach(function (k) {
+        var n = Number(_packAdjust[k]);
+        if (isFinite(n) && n > 0) mine[k] = n;
+      });
+      if (Object.keys(mine).length) all[key] = mine;
+      else delete all[key];
+      // Bounded: four numbers a trip, the newest trips kept. A key that can only
+      // ever hold amounts cannot grow into a second copy of the plan.
+      var trips = Object.keys(all);
+      while (trips.length > _ADJUST_TRIPS_MAX) { delete all[trips.shift()]; }
+      ls.setItem(_ADJUST_KEY, JSON.stringify(all));
+    } catch (_) { /* the session keeps it */ }
+  }
+
   function _adjustKeyForRow(row) {
     var k = row && row._hydKey;
     if (k === 'water') return 'water';
@@ -6203,6 +6269,7 @@
     var clamped = Math.max(min, next);
     if (clamped === start) return false;
     _packAdjust[key] = clamped;
+    _writeAdjust();
     _syncDerivedRowsToPack();
     return true;
   }
@@ -9022,6 +9089,18 @@ function _packOpenHtml() {
 
   function mount(slotEl, props) {
     if (!slotEl) return false;
+    // The plan's own amounts come back FIRST (see `_readAdjust`): a press made
+    // where no checklist was listening belongs to the trip, not to the tab that
+    // happened to make it. With a checklist present it is handed over at once,
+    // so the pack cannot keep drawing the engine's figure over the user's.
+    _packAdjust = _readAdjust();
+    // Only a trip with a stepped amount has anything to hand over: a plain mount
+    // must not rewrite the checklist, and a store that holds nothing is not a
+    // reason to repaint the pack.
+    var stepped = Object.keys(_ADJUST_KEYS).some(function (k) { return _packAdjust[k] != null; });
+    if (stepped && _packBridge()) {
+      try { _syncDerivedRowsToPack(); } catch (_) { /* the pack owns the write */ }
+    }
     // ONE listener per panel, re-armed on every mount and released by unmount:
     // the gear checklist's servings stepper announces a press, this panel owns
     // the answer (see `_planServingsStep`).
@@ -10138,6 +10217,7 @@ function _packOpenHtml() {
         // reset the water, electrolites etc to the recommendation"): a tuned
         // Water Carry left over from a hand-made day is not this fill's answer.
         _packAdjust = { water: null, food: null, tabs: null, petWater: null, petFood: null };
+        _writeAdjust();
         // A DISTINCT sound for a distinct act (user request): a fill writes the
         // trip's whole day, so it should not sound like a saved field.
         // `playSound` IS the master switch — a muted user hears nothing.
@@ -10589,6 +10669,7 @@ function _packOpenHtml() {
           // rather than their old tweak. There is no sync mode to stand down any
           // more: the planner's rows are simply not there to sync.
           _packAdjust = { water: null, food: null, tabs: null, petWater: null, petFood: null };
+        _writeAdjust();
           var clearBridge = _packBridge();
           // …and every row this card put on the checklist leaves with the trip
           // (user request: the reset covers the whole card — the meals AND what
