@@ -3413,7 +3413,20 @@
     if (!kitRec) {
       try { kitRec = _kitRecordFor(_getContextAndItems() || {}); } catch (_) { kitRec = null; }
     }
-    var notes = _kitNotesText(kitRec);
+    // The kit's "what to bring" plan rides ONLY the kit's own action.
+    //
+    // This seam (`data-gp-action="open-gear-closet"` + `data-gp-add-closet-*`) is
+    // shared by every "+ Add to Closet" button in the app, and the press carries
+    // the ITEM it is for. Attaching the kit plan to whatever name arrived put the
+    // first-aid contents in the Notes of a Headlamp create (user report: "when
+    // adding a headlamp I get this in the notes … which belongs to the first aid
+    // kit"). Compare names, so another item's create can never inherit the plan.
+    var notes = '';
+    var kitTarget = kitRec ? _kitTarget(kitRec) : null;
+    if (kitTarget
+      && String(kitTarget.name || '').trim().toLowerCase() === String(name).trim().toLowerCase()) {
+      notes = _kitNotesText(kitRec);
+    }
     if (notes) prefill.desc = notes;
     // The action can be pressed from INSIDE the kit modal (its own button) or
     // from the hero row. Either way the kit has been filed, so the kit's modal

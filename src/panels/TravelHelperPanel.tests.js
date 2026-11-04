@@ -1656,6 +1656,21 @@ function dictTranslator(dict, locale) {
     tester.assert(closed.length === 1 && closed[0] === 'travel-helper-first-aid-kit',
       'and closes the kit modal behind it, so the reader is not left with two stacked dialogs');
 
+    // …but ONLY for the kit. The same self-addressing seam carries every other
+    // item's "+ Add to Closet", and the press states WHICH item it is for — so
+    // the kit's plan must not ride along (user report: adding a Headlamp opened
+    // the dialog with the first-aid contents in its Notes).
+    closed = [];
+    prefilled = null;
+    clickFns[0]({ target: fakeNode('gw-ghost-item-act', {
+      'data-gp-action': 'open-gear-closet',
+      'data-gp-add-closet-name': 'Headlamp',
+      'data-gp-add-closet-cat': 'Essentials'
+    }, {}) });
+    tester.assert(!!prefilled && prefilled.name === 'Headlamp'
+      && !prefilled.desc && !prefilled.notes,
+      'another item\u2019s create carries NO kit notes (got ' + JSON.stringify(prefilled) + ')');
+
     // ── (c) the hero row owns the kit (user request 2026-10-16): ONE control
     //    that opens the modal, which is where the action lives. ──
     const heroRow = (views.full.match(/<div class="tvh-hero-actions">[\s\S]*?<\/div>/) || [])[0] || '';
