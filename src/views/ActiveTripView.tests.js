@@ -16800,6 +16800,14 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
           });
           return badgeNode;
         }
+        if (sel === '#at-wrap-badge-badges') {
+          const msBadge = mkNode();
+          Object.defineProperty(msBadge, 'textContent', {
+            set: function (v) { writes['badges-badge'] = v; },
+            get: function () { return writes['badges-badge'] || ''; },
+          });
+          return msBadge;
+        }
         return mkNode();
       },
     };
@@ -16845,21 +16853,74 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
   }, true);
   tester.assert(String(unreviewed['journal-badge'] || '').indexOf('Open log') !== -1,
     'before it is opened the badge invites the open (got "' + unreviewed['journal-badge'] + '")');
+  // THE MARK NAMES ITS TRIP (user request: "don't mark this as reviewed unless
+  // the user taps on it at least once"). A bare '1' left by the previous trip
+  // pre-ticked the next trip's card; only this record's own mark counts.
   const reviewed = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
-    win.localStorage.setItem('td_active_trip_journal_reviewed', '1');
+    win.localStorage.setItem('mission_history_logs', JSON.stringify([
+      { timestamp: 9001, completedAt: 9001, title: 'Ciudad Real', days: { D0: { moments: [{ text: 'summit' }] } } },
+    ]));
+    win.localStorage.setItem('td_active_trip_journal_reviewed', '9001');
   }, true);
   tester.assert(String(reviewed['journal-badge'] || '').indexOf('Reviewed') !== -1,
     'opening the log alone marks it reviewed — no entry is required (got "' + reviewed['journal-badge'] + '")');
+
+  const journalStale = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+    win.localStorage.setItem('mission_history_logs', JSON.stringify([
+      { timestamp: 9002, completedAt: 9002, title: 'This trip', journal: { days: { D0: { moments: [{ text: 'x' }] } } } },
+    ]));
+    win.localStorage.setItem('td_active_trip_journal_reviewed', '9001');
+  }, true);
+  tester.assert(String(journalStale['journal-badge'] || '').indexOf('Open log') !== -1,
+    'a mark written for the PREVIOUS trip does not pre-tick this one (got "' + journalStale['journal-badge'] + '")');
 
   // A TAP ON THE CARE CARD IS THE REVIEW (user request): the card stops asking
   // once the reader has opened the aftercare plan.
   const careReviewed = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
-    win.localStorage.setItem('td_active_trip_care_reviewed', '1');
+    win.localStorage.setItem('mission_history_logs', JSON.stringify([
+      { timestamp: 9100, completedAt: 9100, days: { D0: { moments: [{}] } } },
+    ]));
+    win.localStorage.setItem('td_active_trip_care_reviewed', '9100');
   }, true);
   tester.assert(String(careReviewed['care-badge'] || '').indexOf('Reviewed') !== -1,
     'the care card settles once it has been opened (got "' + careReviewed['care-badge'] + '")');
+
+  const careStale = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+    win.localStorage.setItem('mission_history_logs', JSON.stringify([
+      { timestamp: 9101, completedAt: 9101, days: { D0: { moments: [{}] } } },
+    ]));
+    win.localStorage.setItem('td_active_trip_care_reviewed', '9100');
+  }, true);
+  tester.assert(String(careStale['care-badge'] || '').indexOf('Reviewed') === -1,
+    'and the previous trip\u2019s care mark does not tick this one (got "' + careStale['care-badge'] + '")');
+
+  // THE MILESTONES CARD IS NOT TICKED BY THE BADGES IT HOLDS (user request:
+  // it arrived as "✓ 6 earned" over a card nobody had opened). Earning is a
+  // fact of the trip; the ✓ is the user's press, for THIS record.
+  const badgesUntapped = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+    win.localStorage.setItem('mission_history_logs', JSON.stringify([
+      { timestamp: 9200, completedAt: 9200, days: { D0: { moments: [{}] } } },
+    ]));
+    win.AchievementRepository = { getAll: function () { return [{ earned: true }, { earned: true }, { earned: false }]; } };
+  }, true);
+  tester.assert(String(badgesUntapped['badges-badge'] || '').indexOf('\u2713') === -1,
+    'the milestones card is NOT ticked before it is opened (got "' + badgesUntapped['badges-badge'] + '")');
+
+  const badgesTapped = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+    win.localStorage.setItem('mission_history_logs', JSON.stringify([
+      { timestamp: 9200, completedAt: 9200, days: { D0: { moments: [{}] } } },
+    ]));
+    win.AchievementRepository = { getAll: function () { return [{ earned: true }, { earned: true }, { earned: false }]; } };
+    win.localStorage.setItem('td_active_trip_badges_reviewed', '9200');
+  }, true);
+  tester.assert(String(badgesTapped['badges-badge'] || '').indexOf('\u2713 2') !== -1,
+    'opening it records the review for this trip (got "' + badgesTapped['badges-badge'] + '")');
 
   const notes = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
@@ -21587,8 +21648,10 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
     'and both locales follow');
   // 6. DONE comes from the review flag, not from whether a note was written.
   tester.assert(/td_active_trip_journal_reviewed/.test(viewSrc)
-    && viewSrc.indexOf("setItem('td_active_trip_journal_reviewed', '1')") !== -1,
-    'opening the log records the review — no note is required');
+    && viewSrc.indexOf("atWrapMarkReviewed('td_active_trip_journal_reviewed'") !== -1,
+    'opening the log records the review for THIS trip — no note is required');
+  tester.assert(/atWrapReviewed\(wrapEntry, 'td_active_trip_journal_reviewed'\)/.test(viewSrc),
+    'the \u2713 reads only this trip\u2019s own mark (never a bare flag from the last one)');
   tester.assert(dictText.indexOf("'wrapHub.journal.reviewed': '✓ Reviewed'") !== -1
     && dictText.indexOf("'wrapHub.journal.reviewed': '✓ Revisado'") !== -1,
     'and the reviewed state speaks both locales');
@@ -21797,8 +21860,8 @@ tester.group('the finished page retires the live weather chip and the score ring
     'the live temperature chip hides on the finished page');
   tester.assert(src.indexOf("targets.push(document.querySelector('.wx-temp-now'))") !== -1,
     '…and the summary recap chrome hides it too');
-  tester.assert(src.indexOf("window.localStorage.setItem('td_active_trip_care_reviewed', '1')") !== -1,
-    'tapping the care card records the review');
+  tester.assert(src.indexOf("atWrapMarkReviewed('td_active_trip_care_reviewed'") !== -1,
+    'tapping the care card records the review for this trip');
 });
 
 // The packed-gear review lets the reader say WHY an item came home unused

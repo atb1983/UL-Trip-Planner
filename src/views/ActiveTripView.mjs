@@ -10240,12 +10240,12 @@ function atHydrateWrapHub(canvas) {
     // but the card is a door, and once the reader has been through it the wrap
     // page can stop asking. Same flag shape as the pack audit and the journal,
     // so the three cards settle the same way.
+    // The ✓ belongs to THIS trip's record (see `atWrapReviewed`): a mark left by
+    // the last trip must not tick a card nobody opened.
     var careReviewed = false;
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        careReviewed = window.localStorage.getItem('td_active_trip_care_reviewed') === '1';
-      }
-    } catch (_) {}
+    var careEntry = null;
+    try { careEntry = atReadJournalRecord() || atReadLatestArchivedTrip(); } catch (_) { careEntry = null; }
+    careReviewed = atWrapReviewed(careEntry, 'td_active_trip_care_reviewed');
     if (careReviewed) {
       cardCare.className = 'at-wrap-card status-done';
       var careBadgeEl = wrapHub.querySelector('#at-wrap-badge-care');
@@ -10345,12 +10345,8 @@ function atHydrateWrapHub(canvas) {
   // (td_active_trip_dead_weight_reviewed), and the one place this card's ✓ comes
   // from.
   var recNotes = wrapEntry ? atArchivedJournalCount(wrapEntry) : 0;
-  var journalReviewed = false;
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      journalReviewed = window.localStorage.getItem('td_active_trip_journal_reviewed') === '1';
-    }
-  } catch (_) {}
+  // Only THIS record's own mark counts (see `atWrapReviewed`).
+  var journalReviewed = atWrapReviewed(wrapEntry, 'td_active_trip_journal_reviewed');
   // The body states the log's size when there is one and what the card is FOR
   // when there is not — never a reproach over a trip the user just read back.
   var journalText = recNotes > 0
@@ -10372,10 +10368,10 @@ function atHydrateWrapHub(canvas) {
   if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', journalText);
 
   // 3. Milestones & Badges (plugin-gated: hidden + not counted when the
-  // achievements plugin is disabled). User request 2026-09: the card must
-  // say whether the user actually completed any milestone ("3 of 12
-  // unlocked") and only counts as DONE once at least one badge is earned —
-  // so the progress number maps 1:1 to the ✓ badges shown on the cards.
+  // achievements plugin is disabled). The card states the trip's numbers, but
+  // its ✓ is a REVIEW the user performed (user request: "don't mark this as
+  // reviewed unless the user taps on it at least once") — it used to turn green
+  // the moment any badge existed, over a card nobody had opened.
   var badgeBadgeEl = wrapHub.querySelector('#at-wrap-badge-badges');
   if (achievementsOn) {
     var ms = atWrapMilestoneStats();
@@ -10384,16 +10380,19 @@ function atHydrateWrapHub(canvas) {
     } else {
       atSetBind(canvas, 'at-wrap-badge-count', _atT('wrapHub.badges.none', 'No milestones yet'));
     }
-    if (ms.earned > 0) {
+    if (atWrapReviewed(wrapEntry, 'td_active_trip_badges_reviewed')) {
       readyCount++;
       if (cardBadges) cardBadges.className = 'at-wrap-card status-done';
       if (badgeBadgeEl) {
         badgeBadgeEl.className = 'at-wrap-card-badge emerald';
         badgeBadgeEl.textContent = '✓ ' + ms.earned + ' ' + _atT('wrapHub.badges.earned', 'earned');
       }
-    } else if (badgeBadgeEl) {
-      badgeBadgeEl.className = 'at-wrap-card-badge blue';
-      badgeBadgeEl.textContent = _atT('wrapHub.badges.empty', '✨ Milestones');
+    } else {
+      if (cardBadges) cardBadges.className = 'at-wrap-card status-milestones';
+      if (badgeBadgeEl) {
+        badgeBadgeEl.className = 'at-wrap-card-badge blue';
+        badgeBadgeEl.textContent = _atT('wrapHub.badges.empty', '✨ Milestones');
+      }
     }
   }
 
@@ -10628,11 +10627,9 @@ function atWireWrapHub(canvas) {
     // flag is written only once a surface actually opened, so a build with no
     // journal surface can never claim a review nobody saw.
     var markJournalReviewed = function () {
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.setItem('td_active_trip_journal_reviewed', '1');
-        }
-      } catch (_) {}
+      // The mark is THIS trip's identity, so opening it cannot tick the next
+      // trip's card (see the hydration read in atHydrateWrapHub).
+      atWrapMarkReviewed('td_active_trip_journal_reviewed', rec);
       try { atHydrateWrapHub(canvas); } catch (_) {}
     };
     // WHAT THE MODAL NEEDS IS A JOURNAL PAYLOAD, not merely a trip object.
@@ -10701,19 +10698,29 @@ function atWireWrapHub(canvas) {
     // lists every badge the account holds; the review attributes the ones THIS
     // trip's window earned, in the same shared modal the pack, HNP and journal
     // reviews use. No record / no repository → the ladder, unchanged.
+    //
+    // THE PRESS IS THE REVIEW (user request: the card must not arrive ticked):
+    // the ✓ is written only once a surface actually opened, for THIS record.
+    var markBadgesReviewed = function () {
+      var bMark = null;
+      try { bMark = atReadJournalRecord() || atReadLatestArchivedTrip(); } catch (_) { bMark = null; }
+      atWrapMarkReviewed('td_active_trip_badges_reviewed', bMark);
+      try { atHydrateWrapHub(canvas); } catch (_) {}
+    };
     try {
       var bRec = null;
       try { bRec = atReadLatestArchivedTrip(); } catch (_) { bRec = null; }
-      if (atShowArchivedBadgeReview(bRec)) { atHydrateWrapHub(canvas); return; }
+      if (atShowArchivedBadgeReview(bRec)) { markBadgesReviewed(); return; }
     } catch (_) { /* fall through to the panel */ }
     try {
       if (typeof window.globalOpenWidgetFullPanel === 'function' &&
-          window.globalOpenWidgetFullPanel('Achievements')) return;
+          window.globalOpenWidgetFullPanel('Achievements')) { markBadgesReviewed(); return; }
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('achievements');
     } catch (_) {}
     try {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
     } catch (_) {}
+    markBadgesReviewed();
   });
 
   // Share & Export card → a small export MENU (user request 2026-09): PDF
@@ -10902,11 +10909,9 @@ function atWireWrapHub(canvas) {
   wireAction('#at-wrap-card-care', function () {
     try {
       atShowGearCareModal(canvas);
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.setItem('td_active_trip_care_reviewed', '1');
-        }
-      } catch (_) { /* private mode — the card simply keeps asking */ }
+      var careEntry = null;
+      try { careEntry = atReadJournalRecord() || atReadLatestArchivedTrip(); } catch (_) { careEntry = null; }
+      atWrapMarkReviewed('td_active_trip_care_reviewed', careEntry);
       atHydrateWrapHub(canvas);
     } catch (_) {}
   });
@@ -16642,6 +16647,41 @@ function atCurrentRecordEntry() {
  *  a blind append would duplicate the trip, which is worse than a failed edit.
  *  Returns how many stores were updated, so the caller can refuse to claim a
  *  save that did not land. */
+/** The identity a wrap-hub review mark belongs to: the record's own timestamp,
+ *  the same key the archived-write seam matches in place. Empty when the record
+ *  carries none — a mark that cannot name its trip is never a review of it. */
+function atWrapRecordStamp(entry) {
+  if (!entry || typeof entry !== 'object') return '';
+  var t = (entry.timestamp != null) ? entry.timestamp : entry.completedAt;
+  if (t == null || t === '') return '';
+  return String(t);
+}
+
+/**
+ * WAS THIS TRIP'S CARD OPENED? A wrap card's ✓ is a REVIEW the user performed,
+ * never a count of what the trip contains (user request: "don't mark this as
+ * reviewed unless the user taps on it at least once"). The mark names the record
+ * it was written for, so one trip's tap cannot tick the next trip's card — the
+ * bare '1' these flags used to hold outlived its trip and pre-ticked every card
+ * after it. A legacy '1' cannot say which trip it was, so it is not a pass.
+ */
+function atWrapReviewed(entry, key) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    var stamp = atWrapRecordStamp(entry);
+    return !!stamp && window.localStorage.getItem(key) === stamp;
+  } catch (_) { return false; }
+}
+
+/** Record that THIS trip's card was opened (the press is the review). */
+function atWrapMarkReviewed(key, entry) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    var stamp = atWrapRecordStamp(entry);
+    if (stamp) window.localStorage.setItem(key, stamp);
+  } catch (_) { /* private mode — the card simply keeps asking */ }
+}
+
 function atUpdateArchivedTrip(next, prev) {
   if (!next || typeof next !== 'object') return 0;
   var key = (next.timestamp != null) ? next.timestamp
