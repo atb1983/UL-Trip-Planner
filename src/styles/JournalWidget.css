@@ -932,6 +932,17 @@
   gap: 6px !important;
 }
 
+/* On a phone the fixed label column leaves too little room for the options, so
+   the row folds back to label-above-options (still one question per row). */
+@media (max-width: 420px) {
+  .jwd-pitch-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  .jwd-pitch-row > .picker-lbl { flex: 0 0 auto; }
+}
+
 .jwd-pitch-opt,
 .jw-pitch-opt {
   /* Options sit in one run beside the label; they no longer stretch to fill a
