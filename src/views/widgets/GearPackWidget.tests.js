@@ -15858,6 +15858,61 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         + JSON.stringify(wrong.map((r) => r.name)) + ')');
   });
 
+  await tester.group('an adviser add keeps the NOT IN CLOSET badge on the checklist row', (t) => {
+    // User report: the advice row said NOT IN CLOSET, and the checklist row it
+    // became wore nothing — while its own details claimed "In your closet". The
+    // press created an ordinary checklist row, so the placeholder identity never
+    // reached the row; it is written WITH the row now, through the pack's own
+    // `ghost` flag.
+    const storage = { 'td_gear_checklist': '{}' };
+    const sb = buildSandbox({ storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const ok = sb.sandbox.applyGearPackAdviceStarters({
+      cat: 'Clothing',
+      items: [{ name: 'Merino Wool Hiking Socks', cat: 'Clothing', sub: 'Socks',
+        wt: 80, must: true, rec: true, notInCloset: true }],
+    });
+    t.assert(ok === true, 'the press writes the row');
+    const ghosts = JSON.parse(storage.td_gear_packed_missing || '{}');
+    t.assert(Object.keys(ghosts).indexOf('Merino Wool Hiking Socks') !== -1,
+      'as a packed placeholder, the pack own record for one (got '
+        + JSON.stringify(ghosts) + ')');
+
+    // …and the pack's OWN row list carries it: `_ghost` is the one flag the
+    // checklist row reads for its purple badge and for hiding the false "In your
+    // closet" line (both pinned by their own groups).
+    const rowOf = (rows, name) => (rows || []).filter((r) => String(r && (r.name || r.item)) === name)[0] || null;
+    const socksRow = rowOf(sb.sandbox._gpPackRows(), 'Merino Wool Hiking Socks');
+    t.assert(!!socksRow, 'THE REPORT: the pack draws the added row');
+    t.assert(socksRow._ghost === true,
+      'as a placeholder, so it wears NOT IN CLOSET and claims no membership (got '
+        + JSON.stringify(socksRow) + ')');
+
+    // An OWNED add is untouched: no placeholder identity, no badge.
+    const ownedSb = buildSandbox({
+      storage: {
+        'td_gear_checklist': '{}',
+        'td_gear_closet': JSON.stringify([{ name: 'Rain Shell', category: 'Clothing', weight: 320 }]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), ownedSb.sandbox);
+    const ownedSlot = buildMockSlot();
+    ownedSb.sandbox.window.mountGearPackWidget(ownedSlot);
+    ownedSb.sandbox.applyGearPackAdviceStarters({
+      cat: 'Clothing',
+      items: [{ name: 'Rain Shell', cat: 'Clothing', sub: 'Shell', wt: 320, must: true, rec: false, notInCloset: false }],
+    });
+    const ownedGhosts = JSON.parse(ownedSb.storage.td_gear_packed_missing || '{}');
+    t.assert(Object.keys(ownedGhosts).length === 0,
+      'an owned add writes no ghost at all (got ' + JSON.stringify(ownedGhosts) + ')');
+    const shellRow = (ownedSb.sandbox._gpPackRows() || [])
+      .filter((r) => String(r && (r.name || r.item)) === 'Rain Shell')[0] || null;
+    t.assert(!!shellRow && shellRow._ghost !== true,
+      'and the owned row is never a placeholder (got ' + JSON.stringify(shellRow) + ')');
+  });
+
   // ── Session isolation: one pack surface can be mounted in several places at
   // once (the Active Trip canvas card, the AT tool panel's checklist, the Edit
   // Pack modal's canvas), so every per-mount fact must hang off its own mount.

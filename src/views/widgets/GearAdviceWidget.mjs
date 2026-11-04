@@ -35,7 +35,7 @@
 import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   gearPackChecklistMutation, _setPackPreApply,
   _catOrder, _catKey, _catLabel, _isPluginEnabled,
-  gearPackPlanRowNames, _readDraft,  _getPackedState, _gk, gearPackLighterSwaps,
+  gearPackPlanRowNames, _readDraft, _getAllClosetItems, _getPackedState, _gk, gearPackLighterSwaps,
   _normGearName, _subCaption, LAYER_CLS_SUB, _thumb } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The day's dark window, from the ONE owner of the rule (GearKit), reached
@@ -1440,6 +1440,26 @@ function _darkLightCopy() {
  * The weight is GearKit's estimate for the role, the same figure the old button
  * wrote.
  */
+/**
+ * Does the CLOSET already hold a light?
+ *
+ * The lamp row is COMPOSED here, not scanned out of the closet, so it is the one
+ * starter whose closet fact has no `_closetMatch` to read. Asked once, in the
+ * vocabulary the rest of the app uses for a lighting source — the same one the
+ * Active Trip score uses to decide whether a lamp is packed. A false NOT IN
+ * CLOSET claim about gear the user owns is the one thing this badge must never
+ * do, so the answer is read, never assumed.
+ */
+function _ownsLight() {
+  var items = [];
+  try { items = _getAllClosetItems() || []; } catch (_) { items = []; }
+  for (var i = 0; i < items.length; i++) {
+    var n = String((items[i] && (items[i].name || items[i].item)) || '');
+    if (/headlamp|frontal|flashlight|torch|lantern|\blamp\b/i.test(n)) return true;
+  }
+  return false;
+}
+
 function _darkLampRow() {
   var copy = _darkLightCopy();
   if (!copy) return null;
@@ -1453,6 +1473,12 @@ function _darkLampRow() {
     wt: 60,
     must: false,
     rec: true,
+    // The dark window is a fact about the CLOCK, silence about the closet — so
+    // the row wears NOT IN CLOSET only when no owned item is a light (user
+    // request: the lamp row "is missing the not in closet badge if indeed the
+    // headlamp is not in the closet"). Carried like every other starter's, so
+    // the badge and the (+) press read one flag.
+    notInCloset: !_ownsLight(),
     why: copy,
     trigger: ''
   };
@@ -1816,7 +1842,16 @@ function applyGearPackAdviceStarters(group) {
         sub: it.sub || '',
         weight: it.wt,
         must: it.must,
-        rec: it.rec
+        rec: it.rec,
+        // THE ROW'S CLOSET FACT, written where the row is written. Without it
+        // the press created an ordinary checklist row: the advice row had worn
+        // the purple NOT IN CLOSET badge, and the row it became wore nothing
+        // while its own details claimed "In your closet" (user report: items
+        // added from the pack adviser lose the badge). `ghost` is the pack's own
+        // placeholder identity — the same flag its recommendation checkbox and
+        // quick-add write — so the checklist row keeps the badge, its details
+        // stop claiming membership, and the weight card warns about it.
+        ghost: it.notInCloset === true
       });
       wrote++;
       // The row is not in the closet, so the row that just landed on the
