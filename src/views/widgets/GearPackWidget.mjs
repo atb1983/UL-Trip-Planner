@@ -2581,6 +2581,55 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return true;
   }
 
+  // The CARD half of the same channel. The companions above only exist while the
+  // Edit Pack modal is open; every OTHER mounted pack is a card already painted
+  // from the checklist, and a write from a surface beside it left that paint
+  // stale: the Hydration & Nutrition card's Water Carry stepper renamed the
+  // checklist row ("Water Carry 0.4L" → "0.7L") and the gear checklist on screen
+  // still read 400 g (user report: "it is not synched correctly, it says the old
+  // value"). The card is not the writer in that case, so nothing re-mounted it —
+  // the channel is where every surface that captions the same list is told to
+  // re-read it (AGENTS.md §4.3: one owner per domain, and every surface reads
+  // the owner's state rather than a copy of it).
+  //
+  // The modal's own canvas is SKIPPED: it is `main()` of the controller and is
+  // repainted by `_gpRefreshEditModalCompanions` above, so mounting it here would
+  // be a second full mount of the list the reader is editing.
+  function _gpRefreshLiveCards() {
+    if (_gpInEditPackModalRender) return 0;
+    var modalOpen = false;
+    var modalMain = null;
+    try {
+      modalOpen = _gearPackEditModalController.isOpen() === true;
+      if (modalOpen) modalMain = _gearPackEditModalController.main();
+    } catch (_) { modalOpen = false; modalMain = null; }
+    var live = _gpLiveMounts();
+    var mounted = 0;
+    for (var i = 0; i < live.length; i++) {
+      var slot = live[i].slot;
+      if (!slot) continue;
+      // The modal owns its own canvas: `_gpRefreshEditModalCompanions` repainted
+      // it just above, and re-mounting its slot here would ask the controller to
+      // refresh a second time for one delivery.
+      if (modalOpen) {
+        if (modalMain && slot === modalMain) continue;
+        try {
+          if (typeof _gearPackEditModalController.ownsSlot === 'function'
+            && _gearPackEditModalController.ownsSlot(slot)) continue;
+        } catch (_) { /* fall through and re-mount */ }
+      }
+      try { mountGearPackWidget(slot, live[i].props || {}); mounted++; } catch (_) { /* best-effort */ }
+    }
+    return mounted;
+  }
+
+  // ONE subscription for both halves of the fan-out: the modal's companions
+  // (while it is open) and every other live card (always).
+  function _gpOnPackListChanged(detail) {
+    _gpRefreshEditModalCompanions(detail);
+    _gpRefreshLiveCards();
+  }
+
   // Subscribed once per module load, like the hydration bridge below: the
   // channel is module-scoped and every live mount answers through the same
   // fan-out, so a mount made after the subscription is covered too.
@@ -2588,7 +2637,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   function _gpWirePackListChannel() {
     if (_gpPackListWired) return;
     _gpPackListWired = true;
-    try { onPackListChanged(_gpRefreshEditModalCompanions); } catch (_) {}
+    try { onPackListChanged(_gpOnPackListChanged); } catch (_) {}
   }
 
   // TRUE while the controller itself is rendering this modal's canvas — the
