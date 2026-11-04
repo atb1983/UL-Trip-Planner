@@ -6846,6 +6846,17 @@
   /* ═══════════════════════════════════════════════════════════════
      WRAP HUB: HORIZONTAL 4-CARD ACTION STRIP (Expedition Finished)
      ═══════════════════════════════════════════════════════════════ */
+  /* FINISHED TRIP: the hero keeps its title and drops the LIVE readings. The
+     mission-score ring and the weather cell describe a trip still being dialed,
+     and the telemetry separator has nothing left to divide once both are gone.
+     A class on the hero (not per-node inline display) is what lets the two other
+     writers keep working: atHydrateOverview gates these nodes on the insights /
+     weather plugins, atApplySummaryRecapChrome gates them on the recap step, and
+     neither writes a display that SHOWS a node while this class is present. */
+  .at-hero.at-hero--finished .ha-tel-cell.ha-tel-wx,
+  .at-hero.at-hero--finished .ha-telemetry-sep,
+  .at-hero.at-hero--finished #at-ov-score { display: none; }
+
   .at-wrap-hub {
     display: flex;
     flex-direction: column;
