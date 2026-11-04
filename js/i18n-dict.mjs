@@ -6696,7 +6696,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.canvas.map.placeholder': 'Map preview placeholder',
     'designer.canvas.map.title': 'Trip Map Preview',
     'designer.canvas.title': 'Trip Designer',
-    'designer.details.additionalDescription': 'Additional description',
+    'designer.details.tripDescription': 'Trip description',
     // The title over the Details condition strip (the pills the gear pack's
     // forecast strip also states). It NAMES the band the pills sit in, so the
     // strip reads as a subject rather than as loose chips under the notes.
@@ -6704,7 +6704,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.details.distance': 'Estimated distance',
     'designer.details.elevation': 'Elevation gain',
     'designer.details.name': 'Trip Name',
-    'designer.details.notesPh': 'e.g. Resupply at White Pass, microspikes for the pass, start before 6am',
+    'designer.details.descPh': 'Trip objectives, strategy, resupply plan…',
     'designer.details.sub': '— Name + optional extras',
     'designer.details.title': 'Details',
     // The Conditions card's v2 BANDS. A band caption NAMES its subject, and
@@ -14972,12 +14972,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.canvas.map.placeholder': 'Vista previa del mapa',
     'designer.canvas.map.title': 'Vista previa del mapa del viaje',
     'designer.canvas.title': 'Diseñador de Viajes',
-    'designer.details.additionalDescription': 'Descripción adicional',
+    'designer.details.tripDescription': 'Descripción del viaje',
     'designer.details.conditionsTitle': 'Información importante del viaje',
     'designer.details.distance': 'Distancia estimada',
     'designer.details.elevation': 'Desnivel positivo',
     'designer.details.name': 'Nombre del viaje',
-    'designer.details.notesPh': 'p. ej. Reabastecer en White Pass, microgrampones para el puerto, salir antes de las 6am',
+    'designer.details.descPh': 'Objetivos del viaje, estrategia, plan de reabastecimiento…',
     'designer.details.sub': '— Nombre + extras opcionales',
     'designer.details.title': 'Detalles',
     'designer.env.band.forecast': 'Pronóstico',

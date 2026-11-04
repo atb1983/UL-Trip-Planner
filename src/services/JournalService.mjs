@@ -483,7 +483,7 @@ function hydrateJournalFromTrip(state) {
     // composed "<activity> · <origin> · <destination>" line is only the
     // fallback for a trip whose description was left empty — it restates data
     // the header already carries, it is not something the user wrote.
-    var authored = String(draft.notes || '').trim();
+    var authored = String(draft.desc || draft.notes || '').trim();
     var parts = [];
     if (draft.activity) {
       var act = String(draft.activity);
@@ -594,10 +594,16 @@ function hydrateJournalFromTrip(state) {
       // Hydration plan pieces that map 1:1 onto journal fields. The plan
       // carries per-day totals (L / tabs / kcal / g / kg) — prefill the
       // day so the section opens with the widget's numbers.
-      if (hydPlan && hydPlan.totalWater) {
-        seed('waterConsumed', String(Math.round(hydPlan.totalWater * 10) / 10));
-      } else if (typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0) {
+      // The trip's OWN water target first (user report: the pack's Water Carre
+      // row said 0.4 L while the journal slider said 0.5 L). `hydrationTarget`
+      // is the figure the trip stored, and it is the same one the journal's
+      // plan-vs-actual delta compares against — so the slider, the pack row and
+      // that delta can only state one number. The live scenario total is the
+      // fallback for a trip that never stored a target.
+      if (typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0) {
         seed('waterConsumed', String(Math.round(draft.hydrationTarget * 10) / 10));
+      } else if (hydPlan && hydPlan.totalWater) {
+        seed('waterConsumed', String(Math.round(hydPlan.totalWater * 10) / 10));
       }
       if (draft.electrolytes) {
         seed('electrolytes', String(draft.electrolytes));
