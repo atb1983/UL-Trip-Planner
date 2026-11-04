@@ -5336,6 +5336,12 @@ function _openJournalEditModal(slotEl, props, opener) {
       // and are omitted (user request).
       var _modalProps = Object.assign({}, props || {}, { mode: 'edit', fullPanel: true });
       if (mainSeed) _modalProps.journal = mainSeed;
+      // THE RECORD IS THE WRITE-BACK TARGET (user request). Without it the
+      // editor saves to the live journal key only, and a finished trip's edits
+      // would never reach the record they belong to. Handed over even when the
+      // record carries no journal yet, so the first edit creates it there.
+      var _mainRecord = props && (props._archiveEntry || props.trip);
+      if (_mainRecord && typeof _mainRecord === 'object') _modalProps._archiveEntry = _mainRecord;
       window.mountJournalWidget(mainEl, _modalProps);
     } catch (_) {}
   }
@@ -5346,10 +5352,11 @@ function _openJournalEditModal(slotEl, props, opener) {
   // the latest synthesis (quick-jump pills, stats, highlights).
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     _jeModalSavedHandler = function () {
-      // Same source as the first mount: a record's days when one opened the
-      // modal, so an edit in the main canvas cannot swap the companion to the
-      // (already cleared) live journal mid-session.
-      if (_jeModalEl) _refreshJeModalCompanion(ov, activeDay, archivedRecord);
+      // After a save the live journal IS this trip's state (the editor wrote the
+      // whole seeded state there, and the record was written back), so the
+      // companion re-reads it and reflects the edit rather than the record as it
+      // was when the modal opened.
+      if (_jeModalEl) _refreshJeModalCompanion(ov, activeDay);
     };
     try { window.addEventListener('journal:saved', _jeModalSavedHandler); } catch (_) {}
   }

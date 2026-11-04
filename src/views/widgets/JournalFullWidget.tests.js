@@ -2593,6 +2593,10 @@ async function runTests() {
     if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
     t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
       'and it still closes');
+    // THE RECORD IS THE WRITE-BACK TARGET (user request): without it the editor
+    // saves to the live key only and a finished trip's edits never reach it.
+    t.assert(editorCalls[0]._archiveEntry === archived,
+      'the editor is handed the record as its write-back target');
 
     // THE PANEL THE CARD SHOWS IS THE LIVE EDITOR — and that editor must be
     // filled with the finished trip's saved log (user request). The finish
@@ -2610,6 +2614,20 @@ async function runTests() {
       editorCalls[0].journal.days.D0.notes === 'Cold night, warm pasta',
       'the editor receives the record journal as its state (got '
         + JSON.stringify(editorCalls[0].journal) + ')');
+    t.assert(editorCalls[0]._archiveEntry === nested,
+      'and the same record is the write-back target under journal.days');
+    if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
+
+    // A RECORD WITH NO JOURNAL DAYS opens the same editor (empty, honestly) and
+    // is still the write-back target, so the first edit CREATES the log in the
+    // record instead of leaving it in the live key.
+    const bare = { timestamp: 3, title: 'No log yet' };
+    editorCalls.length = 0;
+    sb.window.journalOpenEditModal(atSlot, { trip: bare, _archiveEntry: bare });
+    t.assert(editorCalls.length === 1 && editorCalls[0].mode === 'edit' && !editorCalls[0].journal,
+      'an empty record opens the same editor, with no seeded days');
+    t.assert(editorCalls[0]._archiveEntry === bare,
+      'and the empty record is still the write-back target');
     if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
   });
 
