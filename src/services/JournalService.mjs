@@ -561,6 +561,10 @@ function hydrateJournalFromTrip(state) {
     // own field when it carries one, else the gear pack's total.
     var packKg = (typeof draft.packWeight === 'number' && draft.packWeight > 0)
       ? draft.packWeight : _gearPackPlannedKg();
+    // What the pack weighs RIGHT NOW, read once for the whole journal. Unlike
+    // `packKg` this never falls back to the designer's typed goal: an actual
+    // weight has to describe the pack, not the wish.
+    var packNowKg = _gearPackPlannedKg();
     var perHours = (totalHours != null) ? Math.round((totalHours / count) * 10) / 10 : null;
     for (var d = 0; d < count; d++) {
       var key = 'D' + d;
@@ -597,6 +601,15 @@ function hydrateJournalFromTrip(state) {
         day[field] = value;
         day.prefilled[field] = value;
       };
+      // The ACTUAL slider opens at the pack's own current weight instead of at
+      // zero (user request: "this should be filled in with the actual gear info
+      // … so the user can do the delta"). That figure is the only real gear
+      // weight the app holds before someone weighs the bag, and it comes from
+      // the pack's own seam — never the designer's `packWeight`, which is the
+      // goal rather than what was carried. Marked prefilled, so the Gear
+      // section still reads "not logged" until the user confirms or corrects
+      // it, and a value the user has changed is never replaced.
+      if (packNowKg > 0) seed('actualWeight', String(Math.round(packNowKg * 100) / 100));
       // Hydration plan pieces that map 1:1 onto journal fields. The plan
       // carries per-day totals (L / tabs / kcal / g / kg) — prefill the
       // day so the section opens with the widget's numbers.

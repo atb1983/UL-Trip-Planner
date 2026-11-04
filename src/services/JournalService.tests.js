@@ -355,10 +355,28 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     var fromPack = hydrateJournalFromTrip(pristine());
     assert.strictEqual(fromPack.days.D0.plannedWeight, '6.4',
       'planned kg seeded from the gear pack when the draft carries none');
+    // The pack's own weight is also the only actual gear figure the app holds,
+    // so the Actual slider opens on it and the plan-vs-actual delta works
+    // (user request: "this should be filled in with the actual gear info … so
+    // the user can do the delta"). It is a PREFILL, not a logged measurement.
+    assert.strictEqual(fromPack.days.D0.actualWeight, '6.4',
+      'the Actual slider opens at the pack the trip carries');
+    assert.strictEqual(fromPack.days.D0.prefilled.actualWeight, '6.4',
+      '…and is marked prefilled, so Gear does not open already logged');
+    assert.strictEqual(sectionStatusForDay(fromPack.days.D0).sections
+      .filter(function (s) { return s.key === 'gear'; })[0].done, false,
+      'the seeded pair does not tick the Gear section');
+    // A weight the user logged is theirs, and always wins.
+    var ownWeight = pristine();
+    ownWeight.days.D0.actualWeight = '7.1';
+    assert.strictEqual(hydrateJournalFromTrip(ownWeight).days.D0.actualWeight, '7.1',
+      'a user-logged actual weight is never overwritten by the pack');
     global.window.gearPackChecklistProgress = { packWeightKg: function () { return 0; } };
     var noPack = hydrateJournalFromTrip(pristine());
     assert.strictEqual(noPack.days.D0.plannedWeight, '',
       'an empty pack still invents no planned weight');
+    assert.strictEqual(noPack.days.D0.actualWeight, '',
+      'and invents no actual weight either');
 
     // 3. No draft → untouched.
     global.window = makeWindow(undefined);
