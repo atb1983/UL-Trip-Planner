@@ -537,6 +537,34 @@ async function runTests() {
       'the weather card renders the shared delta box');
     t.assert(/jw-gear-delta-box jw-hyd-delta">\s*<span id="jw-weather-delta-msg"/.test(html),
       '…inside the same box class the gear card uses');
+
+    // Inside the 2°C band the box states the DELTA, not the verdict (user
+    // request: "show the delta against the seeded forecast instead of saying
+    // 'On plan'"). "On plan" read the same for a day that landed +1°C and one
+    // that landed on the seed, which is the number this box exists to give.
+    const weatherFn = mjsSrc.slice(mjsSrc.indexOf('function _weatherPlanVsActual'),
+      mjsSrc.indexOf('// Section 8: Gear Weight Sliders & Delta'));
+    // The verdict is gone from the CODE (the comment above the seam still quotes
+    // the request that removed it).
+    t.assert(!/_tt\('On plan'/.test(weatherFn) && /vs forecast/.test(weatherFn)
+      && /var deltaTxt/.test(weatherFn),
+      'the weather box compares by DELTA — the "On plan" verdict is gone from it');
+    // …and the same spelling reaches both the sentence and the badge. The day
+    // here landed exactly on the seeded forecast, so the hidden number is 0.
+    const deltaSb = buildSandbox({
+      td_active_trip_journal: JSON.stringify({
+        version: 1, activeDay: 'D0',
+        days: { D0: { predictedMinTemp: '5', predictedMaxTemp: '14', actualMinTemp: '5', actualMaxTemp: '14' } },
+      }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), deltaSb);
+    const deltaSlot = buildMockSlot();
+    deltaSb.window.mountJournalWidget(deltaSlot, { mode: 'edit' });
+    const deltaMsg = (deltaSlot._innerHTML.match(/id="jw-weather-delta-msg">([^<]*)/) || [])[1] || '';
+    t.assert(deltaMsg.indexOf('On plan') === -1 && /\u0394 0\u00B0C vs forecast/.test(deltaMsg),
+      'a day on the seed reads "Δ 0°C vs forecast", never "On plan" (got: ' + deltaMsg + ')');
+    t.assert(/id="jw-weather-delta-badge">0\u00B0C</.test(deltaSlot._innerHTML),
+      '…and the badge carries the same number');
   });
 
   await tester.group('section 9: gated on the Hydration & Nutrition plugin, and states the plan it belongs to', (t) => {

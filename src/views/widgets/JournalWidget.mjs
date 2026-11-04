@@ -2532,9 +2532,12 @@ function mountJournalWidget(slotEl, props) {
 
   /** The FORECAST (the planner's own `predicted*` seed) against the day's
    *  recorded temperatures, phrased like every other plan-vs-actual box on the
-   *  panel: a sentence plus one deviation number. Within 2°C of the seed reads
-   *  "On plan"; a missing forecast or a missing reading states which one is
-   *  missing instead of inventing a delta. */
+   *  panel: a sentence plus one deviation number. Inside the 2°C band the box
+   *  states the DELTA ITSELF ("Δ +1°C vs forecast"), never the verdict "On
+   *  plan" — the verdict withheld the one number the box exists to compare, so
+   *  a day that landed +1°C read exactly like one that landed on the seed. A
+   *  missing forecast or a missing reading states which one is missing instead
+   *  of inventing a delta. */
   function _weatherPlanVsActual(dd, d) {
     dd = dd || {};
     d = d || {};
@@ -2569,14 +2572,19 @@ function mountJournalWidget(slotEl, props) {
     var worst = 0;
     if (dMin != null && Math.abs(dMin) > Math.abs(worst)) worst = dMin;
     if (dMax != null && Math.abs(dMax) > Math.abs(worst)) worst = dMax;
+    // ONE signed spelling for the deviation, used by the sentence and by the
+    // badge, so the two can never round or sign it differently.
+    var deltaTxt = (worst > 0 ? '+' : (worst < 0 ? '\u2212' : '')) + Math.abs(Math.round(worst)) + '\u00B0C';
+    // INSIDE THE BAND THE READER STILL GETS THE NUMBER (user request: "show the
+    // delta against the seeded forecast instead of saying 'On plan'").
     var onPlan = Math.abs(worst) <= 2;
     var head = onPlan
-      ? _tt('On plan', 'Seg\u00FAn el plan')
+      ? _tt('\u0394 ' + deltaTxt + ' vs forecast', '\u0394 ' + deltaTxt + ' vs previsi\u00F3n')
       : (worst < 0 ? _tt('Colder than forecast', 'M\u00E1s fr\u00EDo que la previsi\u00F3n')
         : _tt('Warmer than forecast', 'M\u00E1s c\u00E1lido que la previsi\u00F3n'));
     return {
       msg: head + ' \u00B7 ' + planStr + ' \u2192 ' + range(aMin, aMax),
-      val: (worst > 0 ? '+' : '') + Math.round(worst) + '\u00B0C'
+      val: deltaTxt
     };
   }
 
