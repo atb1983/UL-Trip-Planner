@@ -126,8 +126,19 @@ globalThis.tdActivityChipLabel = function tdActivityChipLabel(activity) {
   return activity.charAt(0).toUpperCase() + activity.slice(1);
 };
 
+// The LOCALIZED activity word for chip copy and preset popovers. The stored
+// activity is data ('walk'), so the label is a translation, not the data's
+// own casing — `tdActivityChipLabel` capitalises the raw value and stays the
+// fallback for an activity the dictionary does not know.
+globalThis.tdActivityLabelI18n = function tdActivityLabelI18n(activity) {
+  var raw = tdActivityChipLabel(activity);
+  if (!activity) return raw;
+  if (activity === 'custom') return tdResolveBadgeText('designer.what.activity.custom', raw);
+  return tdResolveBadgeText('designer.what.activity.' + String(activity).toLowerCase(), raw);
+};
+
 globalThis.tdSuggestedChipDesc = function tdSuggestedChipDesc(activity, durationDays, distance) {
-  return tdActivityChipLabel(activity) + ' · ' + durationDays + 'd · ' + distance + 'km';
+  return tdActivityLabelI18n(activity) + ' · ' + durationDays + 'd · ' + distance + 'km';
 };
 
 globalThis.tdReadFavouriteSuggestionNames = function tdReadFavouriteSuggestionNames() {

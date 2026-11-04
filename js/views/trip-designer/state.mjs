@@ -62,8 +62,8 @@ globalThis.HEADER_TEMPLATE = `
 </section>
 `;
 globalThis.PRESETS_BANNER_TEMPLATE = `
-<section class="presets-banner" aria-label="Quick trip presets" id="td-presets-banner">
-  <div class="presets-banner-h" id="td-presets-toggle" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle quick presets">
+<section class="presets-banner" aria-label="Quick trip presets" data-i18n-aria-label="designer.presets.label" id="td-presets-banner">
+  <div class="presets-banner-h" id="td-presets-toggle" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle quick presets" data-i18n-aria-label="designer.presets.toggleAria">
     <span class="presets-banner-title">⚡ Quick Presets</span>
     <!-- Starting-point gate hint: an OVERLAY that floats above the
          banner (CSS positions it absolutely over the title) while the
@@ -75,14 +75,14 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
     <span class="td-preset-notset" id="td-preset-notset" hidden>— Not set</span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
-  <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
+  <div class="td-presets" role="group" aria-label="Quick trip presets" data-i18n-aria-label="designer.presets.label" id="td-presets">
     <!-- dayhike, quickfix, weekend, backcountry, thruhike presets removed per user request -->
-    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" data-preset-info="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
+    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" data-preset-info="Activity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
       <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
       <span class="pd" data-i18n="designer.preset.custom.d">Set it all yourself</span>
     </button>
-    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" data-preset-info="Trip: Surprise Me\nActivity: smart pick\nDuration: 1-3d\nDistance: 10-30km\nCrew: solo\nPack: ~8kg">
+    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" data-preset-info="Activity: smart pick\nDuration: 1-5d\nDistance: 8-50km\nCrew: solo\nPack: 5-15kg">
       <span class="pi" aria-hidden="true">🪄</span>
       <span class="pn" data-i18n="designer.preset.surprise">Surprise Me</span>
       <span class="pd" data-i18n="designer.preset.surprise.d">Smart trip idea</span>
@@ -356,7 +356,7 @@ globalThis.WHAT_TEMPLATE = `
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-section-body">
-    <div class="td-activity-scroll" role="radiogroup" aria-label="Activity and intensity" id="td-activity-grid">
+    <div class="td-activity-scroll" role="radiogroup" aria-label="Activity and intensity" data-i18n-aria-label="designer.what.gridAria" id="td-activity-grid">
       <!-- The ✏️ Custom tile is a SLOT: the radio and its pencil are SIBLINGS.
            With a saved definition the tile only SELECTS and the pencil EDITS
            (user request) — a <button> cannot hold another <button> (the parser

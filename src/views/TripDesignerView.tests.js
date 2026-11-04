@@ -3397,6 +3397,124 @@ async function runTests() {
       'the pool covers discoveries too (got: ' + (stC && stC.destination) + ')');
   });
 
+  // Group 12e — Surprise Me review step + localized preset copy (user request):
+  // the draw is STATED before the modal closes (activity / destination /
+  // duration / distance / start, with an honest "pick one on the map"), with
+  // Try another and Done; the suggested chips + their popovers speak the
+  // active locale; and the Surprise Me chip advertises the range its moods can
+  // actually produce (it claimed 1-3d / 10-30km while a mood makes 5d / 50km).
+  await tester.group('Surprise Me result panel + localized preset copy', async (t) => {
+    const i18n = minimalI18nDict();
+    i18n['designer.preset.suggest.relax'] = { en: 'Relaxing Getaway', es: 'Escapada relajante' };
+    i18n['designer.ai.resultTitle'] = { en: 'Your trip is ready', es: 'Tu viaje está listo' };
+    i18n['designer.ai.tryAnother'] = { en: 'Try another', es: 'Probar otra' };
+    i18n['designer.ai.done'] = { en: 'Done', es: 'Hecho' };
+    i18n['designer.ai.pickOnMap'] = { en: 'Pick one on the map', es: 'Elige uno en el mapa' };
+    i18n['designer.ai.noHome'] = { en: 'No home location saved', es: 'No hay ubicación de casa guardada' };
+    i18n['designer.what.activity.walk'] = { en: 'Walk', es: 'Caminar' };
+
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.document.getElementById = function (id) {
+      return (id === 'shell-canvas' || id === 'tripdesigner-view') ? sb.canvas : null;
+    };
+    const mkBtn = (preset) => ({
+      _preset: preset, _clickHandlers: {},
+      addEventListener(type, fn) { (this._clickHandlers[type] = this._clickHandlers[type] || []).push(fn); },
+      getAttribute(name) { return name === 'data-preset' ? this._preset : null; },
+      setAttribute() {}, style: {},
+      classList: { add() {}, remove() {}, toggle() {} },
+    });
+    const mkAction = () => ({
+      _clickHandlers: {}, _focused: false,
+      addEventListener(type, fn) { (this._clickHandlers[type] = this._clickHandlers[type] || []).push(fn); },
+      focus() { this._focused = true; },
+    });
+    let optsRef = null, genBtnRef = null, retryBtn = null, doneBtn = null;
+    let bodyInner = null;
+    let closed = 0;
+    sb.sandbox.window.globalCloseSharedModal = function () { closed++; };
+    sb.sandbox.window.globalShowSharedModal = function () {
+      optsRef = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'].map(mkBtn);
+      genBtnRef = mkAction();
+      genBtnRef.setAttribute = function () {};
+      genBtnRef.style = {};
+      retryBtn = mkAction();
+      doneBtn = mkAction();
+      const body = {
+        set innerHTML(v) { bodyInner = v; },
+        get innerHTML() { return bodyInner; },
+        querySelector(sel) {
+          if (sel === '.ai-smc-retry') return retryBtn;
+          if (sel === '.ai-smc-done') return doneBtn;
+          return null;
+        },
+      };
+      return {
+        querySelectorAll(sel) { return sel === '.ai-smc-option' ? optsRef : []; },
+        querySelector(sel) {
+          if (sel === '.ai-smc-generate') return genBtnRef;
+          if (sel === '.ai-smc-body') return body;
+          return null;
+        },
+      };
+    };
+    sb.sandbox.window.__tripDesignerLocale = 'es';
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
+    await new Promise(function (r) { setTimeout(r, 10); });
+
+    // (a) Preset copy follows the active locale — the chip's title, the trip
+    //     name it advertises, and the activity word all translate.
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const chip = ((container && container._children) || []).filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
+    })[0];
+    t.assert(chip !== undefined, 'suggestion chip mounted for relax');
+    const chipInfo = chip ? String(chip.getAttribute('data-preset-info')) : '';
+    t.assert(chipInfo.indexOf('Escapada relajante') !== -1,
+      'the chip popover states the localized trip name (got: ' + chipInfo + ')');
+    t.assert(chipInfo.indexOf('Caminar') !== -1,
+      'the chip popover names the activity in the active locale (got: ' + chipInfo + ')');
+    t.assert(chipInfo.indexOf('Relaxing Getaway') === -1 && chipInfo.indexOf('Walk') === -1,
+      'no English preset title/activity survives in the Spanish row');
+
+    // (b) The Surprise Me chip advertises what its moods can produce.
+    const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
+    const aiInfo = String(aiChip.getAttribute('data-preset-info'));
+    t.assert(aiInfo.indexOf('1-5d') !== -1 && aiInfo.indexOf('8-50km') !== -1
+      && aiInfo.indexOf('1-3d') === -1 && aiInfo.indexOf('10-30km') === -1,
+      'the chip range matches the moods (got: ' + aiInfo + ')');
+
+    // (c) Generating shows a review step instead of closing silently.
+    (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    (optsRef[0]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    (genBtnRef._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(closed === 0, 'generate does NOT close the modal (the draw is stated first)');
+    t.assert(bodyInner !== null, 'the body is replaced by the result panel');
+    t.assert(bodyInner && bodyInner.indexOf('Tu viaje está listo') !== -1,
+      'the result title renders in the active locale');
+    t.assert(bodyInner && bodyInner.indexOf('Caminar') !== -1,
+      'the chosen activity is stated (localized)');
+    t.assert(bodyInner && bodyInner.indexOf('Elige uno en el mapa') !== -1,
+      'an empty destination is stated honestly, not implied');
+    t.assert(bodyInner && bodyInner.indexOf('Probar otra') !== -1
+      && bodyInner.indexOf('Hecho') !== -1,
+      'the panel carries Try another + Done');
+    t.assert(retryBtn && retryBtn._focused, 'focus moves to Try another for keyboard users');
+
+    // (d) Try another re-rolls the SAME mood; Done is the one close.
+    const beforeRetry = bodyInner;
+    (retryBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(bodyInner !== null && bodyInner.indexOf('Tu viaje está listo') !== -1,
+      'Try another re-renders the result (got: ' + String(beforeRetry).slice(0, 40) + '…)');
+    t.assert(closed === 0, 'Try another keeps the modal open');
+    (doneBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    // The mock reuses one button object across re-renders (the real DOM
+    // replaces the node), so a re-render can stack listeners — >= 1 is the
+    // contract that matters: Done closes the modal.
+    t.assert(closed >= 1, 'Done closes the modal (got ' + closed + ' close calls)');
+  });
+
   // Group 13 — T.12: Reset CTA + 2-step confirm UX + resetDraft
   // Verifies the canvas-header Reset behaviour landed. Mirrors the Group 12
   // (T.11) sandbox setup pattern to dodge the “sb is not defined” scope
