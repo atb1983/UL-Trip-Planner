@@ -21533,8 +21533,13 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
   // came up empty — and the panel's own Edit action writes back through
   // `_archiveEntry` → atUpdateArchivedTrip. The read-only review is the fallback
   // only.
-  tester.assert(/atReadLatestArchivedTrip\(\)/.test(cardSrc),
-    'a finished trip loads the archived ENTRY, not the flattened summary draft');
+  // …and it resolves through the JOURNAL record: newest entry across BOTH
+  // history stores, with the payload borrowed from the same trip's other copy.
+  // Reading one store could answer with a copy that has no `days`, which is how
+  // the modal fell back to the live (already cleared) journal.
+  tester.assert(/atReadJournalRecord\(\)/.test(cardSrc)
+    && !/atReadLatestArchivedTrip\(\)/.test(cardSrc),
+    'a finished trip loads the archived ENTRY, resolved across both history stores');
   // …and the WRITABLE door is the first one (user request: "this should open the
   // journal full modal panel and allow me to edit the trip's journal"). The card
   // used to mount the read-only summary card first, so "Audit Journal" could not
@@ -21543,8 +21548,10 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
   tester.assert(cardSrc.indexOf('journalOpenEditModal') !== -1
     && cardSrc.indexOf('journalOpenEditModal') < cardSrc.indexOf('mountJournalFull'),
     'the EDIT modal opens first — the record panel is only the fallback');
-  tester.assert(/if \(rec\) \{ jProps\.trip = rec; jProps\._archiveEntry = rec; \}/.test(cardSrc),
+  tester.assert(/if \(rec && recPayload\) \{ jProps\.trip = rec; jProps\._archiveEntry = rec; \}/.test(cardSrc),
     'the edit modal is handed the archived ENTRY as BOTH the load source and the write-back target');
+  tester.assert(/jProps\.trip && typeof window\.journalOpenEditModal === 'function'/.test(cardSrc),
+    'and the modal is only opened when there is a record to load (a blank live editor is not a journal)');
   tester.assert(/\{ mode: 'summary', trip: rec, summary: true \}/.test(cardSrc),
     'the record travels as props.trip — the day list and every day\u2019s content come off it');
   tester.assert(cardSrc.indexOf('atShowArchivedJournalReview') > cardSrc.indexOf('mountJournalFull'),
@@ -21815,6 +21822,62 @@ tester.group('the packed gear review can record why an item was not used', funct
     const hits = (dictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length;
     tester.assert(hits === 2, key + ' exists in EN + ES (got ' + hits + ')');
   });
+});
+
+// The wrap hub's Trail Journal card must load THIS trip's log. The finish path
+// writes the journal embed into both history stores, but the card read only one
+// of them — so the copy it got could carry no day source, and the modal fell
+// through to the LIVE journal a finished trip has already cleared (user report:
+// "when we open the journal it is not loading the journal info associated with
+// the trip").
+tester.group("the wrap journal card resolves the trip's own log across both stores", function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+
+  // 1. The newest entry in the CACHE has no journal; the OTHER store holds the
+  //    same trip WITH it. The record must come back carrying the logged days.
+  const win1 = makeDefaultSandboxWindow();
+  win1.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
+    { title: 'Sierra Loop', completedAt: 2000, missionParams: { distance: 24 } },
+    { title: 'Older Trip', completedAt: 1000, days: { D0: { notes: 'old' } } },
+  ]));
+  win1.localStorage.setItem('mission_history_logs', JSON.stringify([
+    { title: 'Sierra Loop', completedAt: 2000, days: { D1: { notes: 'summit' } }, journal: { tripName: 'Sierra Loop' } },
+  ]));
+  const rec1 = runOrchestratorInSandbox(win1).window.atReadJournalRecord();
+  tester.assert(!!rec1 && rec1.title === 'Sierra Loop',
+    'the newest trip is the one resolved, not the older log that happened to carry days');
+  tester.assert(!!rec1 && rec1.days && rec1.days.D1 && rec1.days.D1.notes === 'summit',
+    'and its journal is borrowed from the store that actually carries it');
+
+  // 2. The newest entry carries its own log: returned exactly as stored.
+  const win2 = makeDefaultSandboxWindow();
+  win2.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
+    { title: 'Latest', completedAt: 5000, days: { D0: { notes: 'fresh' } } },
+  ]));
+  const rec2 = runOrchestratorInSandbox(win2).window.atReadJournalRecord();
+  tester.assert(!!rec2 && rec2.days.D0.notes === 'fresh',
+    'the newest entry with its own log is returned unchanged');
+
+  // 3. No log anywhere: the NEWEST record comes back as-is, so the card can say
+  //    it holds no entries rather than borrowing an older trip's journal.
+  const win3 = makeDefaultSandboxWindow();
+  win3.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
+    { title: 'No Log', completedAt: 9000 },
+    { title: 'Has Log', completedAt: 1, days: { D0: { notes: 'x' } } },
+  ]));
+  const rec3 = runOrchestratorInSandbox(win3).window.atReadJournalRecord();
+  tester.assert(!!rec3 && rec3.title === 'No Log' && !rec3.days,
+    'a record with no journal never borrows an older trip\u2019s');
+
+  // 4. The card hands the modal a JOURNAL record, never a plan draft: a draft
+  //    makes the mount historical with no day source, which is the blank modal.
+  tester.assert(src.indexOf('atReadJournalRecord()') !== -1,
+    'the journal card resolves through the journal record');
+  tester.assert(src.indexOf('else if (jTrip) jProps.trip = jTrip;') === -1
+    && /jTrip && atJournalPayloadOf\(jTrip\)/.test(src),
+    'and only hands the modal a draft that actually carries a journal payload');
+  tester.assert(/if \(rec && recPayload && jTarget && typeof window\.mountJournalFull === 'function'\)/.test(src),
+    'and a record with no log is never mounted as a blank record summary');
 });
 
 // Deferred one microtask so Group 44-B's async fill assertions register
