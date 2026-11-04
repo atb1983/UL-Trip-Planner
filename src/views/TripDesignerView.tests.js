@@ -14002,6 +14002,29 @@ async function runTests() {
       'map off again: canvas Trip Map Preview hidden');
     t.assert(cacheReadiness && cacheReadiness.hidden,
       'map off again: cache readiness banner hidden');
+
+    // An applied route must never leave WHERE empty (user report: "I cannot
+    // expand this"). With the map off the bar that carries the applied chip is
+    // hidden, so the pills chain — the section's editable form — has to stand
+    // in; the chain may only stand down while the chip can be seen.
+    const chain = sb.canvas.querySelector('#td-route-chain');
+    const applied = sb.canvas.querySelector('#td-route-applied');
+    sb.win.localStorage.setItem('plugin_map', 'false');
+    applied.hidden = false;
+    chain.hidden = true;
+    sb.sandbox.tdSyncPluginSections(sb.canvas, sb.sandbox.window.__tripDesignerState);
+    t.assert(chain.hidden === false,
+      'map off + applied route: the pills chain stays visible (the hidden bar cannot carry the chip)');
+    sb.win.localStorage.setItem('plugin_map', 'true');
+    sb.sandbox.tdSyncPluginSections(sb.canvas, sb.sandbox.window.__tripDesignerState);
+    t.assert(chain.hidden === true,
+      'map back on: the applied chip is visible again, so the chain stands down');
+
+    // …and the APPLY path applies the same rule, not a second opinion.
+    const mapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
+    t.assert(/var barShowsChip = !!\(barEl && barEl\.style && barEl\.style\.display !== 'none'\)/.test(mapSrc)
+      && /chain\.hidden = barShowsChip/.test(mapSrc),
+      'apply: the chain stands down only when the bar can show the applied chip');
   });
 
   await tester.group('Canvas Trip Map Preview resolves at MOUNT when TripMapPreviewCard loads late (ESM hoisting)', async (t) => {

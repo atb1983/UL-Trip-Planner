@@ -37,7 +37,18 @@ globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state,
   // are styled to no-op the legacy button width/margin leaks, so a plain
   // display:none toggle is safe and reversible on re-enable.
   var routeBar = canvasEl.querySelector('#td-route-bar');
-  if (routeBar) routeBar.style.display = mapOn ? '' : 'none';
+  if (routeBar) {
+    routeBar.style.display = mapOn ? '' : 'none';
+    // …and the pills chain may only stand down while THIS bar can show the
+    // applied chip it stands down for. Hiding the bar on its own left an
+    // applied route with the chain hidden and no chip to replace it — an empty
+    // WHERE section (user report: "I cannot expand this"). The chip's `hidden`
+    // flag is its own answer: the template ships it hidden, an applied route
+    // unhides it.
+    var chainEl = canvasEl.querySelector('#td-route-chain');
+    var appliedEl = canvasEl.querySelector('#td-route-applied');
+    if (chainEl) chainEl.hidden = mapOn && !!(appliedEl && appliedEl.hidden === false);
+  }
   var routePicker = canvasEl.querySelector('#td-route-picker');
   if (routePicker) routePicker.style.display = mapOn ? '' : 'none';
   var cacheReadiness = canvasEl.querySelector('#td-cache-readiness');
