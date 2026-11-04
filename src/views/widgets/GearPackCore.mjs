@@ -1832,12 +1832,65 @@ function _ghostRow(name, entry) {
   // plan's clothing and your owned tent/pad/cook kit never appeared (user
   // report: "I still don't see more main categories"). With no plan the
   // closet is the list, as before.
+  // A DERIVED ROW'S BASE — its name without the amount the plan bakes in
+  // ("Water Carry 1.0L" -> "watercarry", "Electrolyte Tabs x2" ->
+  // "electrolytetabs"). Only an amount-suffixed name answers one; a user's own
+  // "Water Carry Bottle" is their gear and gets ''.
+  function _planBaseKeyOf(raw) {
+    var nm = String(raw || '');
+    var stripped = nm.replace(/(?:\sx\d+|\s\d+(?:\.\d+)?(?:L|kg))$/, '');
+    if (stripped === nm) return '';
+    return _normGearName(stripped);
+  }
+
+  /**
+   * ONE ENTRY PER AMOUNT-BEARING BASE in the trip's own gear list.
+   *
+   * A derived row's amount is baked into its NAME and the plan list is an
+   * ARRAY, so every step appended its new spelling beside the old one:
+   * "Water Carry 0.4L", "Water Carry 0.7L" and "Water Carry 1.0L" lived in
+   * `totalList` together. The checklist map is keyed by name and was collapsed,
+   * so the list drew ONE row while the exported pack — which reads this array —
+   * printed all three (user report: the gear checklist PDF repeated Water Carry
+   * for every amount ever stepped).
+   *
+   * The LAST spelling of a base wins (a plan states amounts in order, so the
+   * newest statement is the current one) and the earlier ones are dropped.
+   * Idempotent, so every read may run it.
+   */
+  function gearPackCollapsePlanSpellings(rows) {
+    var list = Array.isArray(rows) ? rows : _planGearItems();
+    if (!Array.isArray(list) || list.length < 2) return 0;
+    var lastIdx = {};
+    for (var i = 0; i < list.length; i++) {
+      var base = _planBaseKeyOf(list[i] && (list[i].name || list[i].item || list[i]._name));
+      if (base) lastIdx[base] = i;
+    }
+    var removed = 0;
+    for (var j = list.length - 1; j >= 0; j--) {
+      var row = list[j];
+      if (!row) continue;
+      var b = _planBaseKeyOf(row.name || row.item || row._name);
+      if (!b || lastIdx[b] === j) continue;
+      list.splice(j, 1);
+      removed++;
+    }
+    return removed;
+  }
+
   function _getGearItems() {
     if (typeof window === 'undefined') return [];
     var tripItems = [];
     try {
-      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList) && window.lastApiResult.totalList.length > 0) {
-        tripItems = window.lastApiResult.totalList.slice();
+      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
+        // THE LIST ITSELF is repaired before it is read (see
+        // `gearPackCollapsePlanSpellings`). Every surface — the checklist, the
+        // weight cards and the export PDF — reads this projection, so the stale
+        // amounts an earlier step appended leave all of them at once.
+        try { gearPackCollapsePlanSpellings(window.lastApiResult.totalList); } catch (_) {}
+        if (window.lastApiResult.totalList.length > 0) {
+          tripItems = window.lastApiResult.totalList.slice();
+        }
       }
     } catch (_) {}
 
@@ -7154,6 +7207,23 @@ function _scanTripTemps(dayArr, draft) {
         if (state[key] === undefined) setEntry(false);
       } else {
         setEntry(true);
+      }
+      // THE PLAN LIST HOLDS THE SAME ROW. An amount lives in the name, so this
+      // branch APPENDED the new spelling beside the old one and three steps left
+      // three Water Carry entries in the trip list — the checklist (keyed by
+      // name) showed one row while the exported pack printed all three.
+      // Drop the other spellings of this base first, so the insert below adds the
+      // single entry the base is allowed to have.
+      var addBase = _planBaseKeyOf(name);
+      if (addBase) {
+        for (var pi = plan.length - 1; pi >= 0; pi--) {
+          var pRow = plan[pi] || {};
+          var pName = String(pRow.name || pRow.item || pRow._name || '');
+          if (_planBaseKeyOf(pName) !== addBase) continue;
+          if (_normGearName(pName) === _normGearName(name)) continue;
+          plan.splice(pi, 1);
+          result.changed = true;
+        }
       }
       var found = false;
       for (var ai = 0; ai < plan.length; ai++) {
