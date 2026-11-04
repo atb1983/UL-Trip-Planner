@@ -981,14 +981,14 @@ globalThis.tdCloseCustomPackPanel = function tdCloseCustomPackPanel(canvasEl) {
 globalThis.tdWireCustomPackPanel = function tdWireCustomPackPanel(canvasEl) {
   var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
   if (!root) return;
+  // The header ✕ is the ONE dismiss control (the footer's Cancel button was
+  // removed — two ways to cancel in one panel is a choice nobody needs).
   var closeBtn = root.querySelector('#td-custom-pack-close');
-  var cancelBtn = root.querySelector('#td-custom-pack-cancel');
   var saveBtn = root.querySelector('#td-custom-pack-save');
   var deleteBtn = root.querySelector('#td-custom-pack-delete');
   var backdrop = root.querySelector('#td-custom-pack-backdrop');
   
   if (closeBtn) closeBtn.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
-  if (cancelBtn) cancelBtn.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
   if (backdrop) backdrop.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
 
   // 🗑️ Delete the custom-activity definition (confirm first — the dialog

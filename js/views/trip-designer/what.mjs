@@ -76,8 +76,10 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
     // incomplete. Marking it selected first is how a cancelled drawer left a
     // phantom `activity: 'custom'` with no name — a value the deploy gate
     // rejects while the chip (and, before, the badge) claimed the What
-    // section was set. A SAVED definition is a real answer, so it selects
-    // immediately and the drawer opens on it for editing.
+    // section was set. A SAVED definition is a real answer, so tapping the tile
+    // selects it — and does NOT open the drawer: editing is the pencil's own
+    // control (a sibling button, see .td-activity-slot), so a tap meant to
+    // pick the activity never lands the user in a form they did not ask for.
     const isCustom = a === 'custom';
     const hasDefinition = !!(state.customActivityName || '').trim();
     if (isCustom && !hasDefinition) {
@@ -101,9 +103,6 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
       : tdIntensityFor(a);
     state.activity = a;
     state.intensity = intensity;
-    if (isCustom) {
-      tdOpenCustomPackPanel(canvasEl);
-    }
     tdRefreshCompletion(canvasEl, state);
     tdScheduleInspectorRefresh(canvasEl);
     tdUpdateActivityOpportunityPreview(canvasEl, state);
@@ -111,6 +110,18 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
 
   for (let i = 0; i < activityOpts.length; i++) {
     activityOpts[i].addEventListener('click', function () { selectOpt(activityOpts[i], true); });
+  }
+
+  // The ✏️ pencil edits the saved definition (user request: the pencil is the
+  // edit control, the rest of the tile only selects). A real sibling <button>,
+  // so it is its own tab stop and its own click target — a control nested in
+  // the radio would be invalid markup and invisible to assistive tech.
+  const customEdit = canvasEl.querySelector('#td-custom-activity-edit');
+  if (customEdit && !customEdit.__tdCustomEditWired) {
+    customEdit.__tdCustomEditWired = true;
+    customEdit.addEventListener('click', function () {
+      tdOpenCustomPackPanel(canvasEl);
+    });
   }
 
   // Arrow keys inside the radiogroup (APG radios pattern): Left/Up and
