@@ -555,22 +555,49 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
    * (` x2`, ` 1.5L`, ` 0.20kg`): a user's own item that merely starts with the
    * same words ("Water Carry Bottle") is their gear, not this row's amount.
    */
+  /**
+   * A derived row's BASE — its name without the amount the plan baked in.
+   *
+   * The engine states `item` on some rows and not others, and the stored
+   * checklist name is the only durable record of a stepped amount: reading
+   * `row.item` alone left a row with no `item` unreadable here, so the pack kept
+   * drawing the PLAN's figure while the planner's stepper (which derives the
+   * base from the name) showed the user's (user report: Water Carry stepped to
+   * 1.0 L in the meal planner, "then here it is not updated").
+   */
+  function _derivedBaseOf(row) {
+    var item = String((row && row.item) || '').trim();
+    if (item) return item;
+    var name = String((row && row.name) || '').trim();
+    if (!name) return '';
+    var m = /^(.*?)\s(?:x\d+|\d+(?:\.\d+)?(?:L|kg))$/.exec(name);
+    return m && m[1] ? String(m[1]).trim() : name;
+  }
+
   function _derivedCarriedRow(row, checklist) {
     try {
-      var item = String((row && row.item) || '');
+      var item = _derivedBaseOf(row);
       var base = _normGearName(item);
       if (!base) return null;
       var key = String((row && row._hydKey) || '');
-      var shape = key === 'electrolytes'
-        ? /^ x(\d+)$/
-        : (key === 'petFood' ? /^ (\d+(?:\.\d+)?)kg$/ : /^ (\d+(?:\.\d+)?)L$/);
+      // The amount always CLOSES the stored name ("Water Carry 1.0L",
+      // "Electrolyte Tabs x2"). Reading it from the tail — and requiring the
+      // text between the base and the amount to be nothing but the base — keeps
+      // a user's own "Water Carry Bottle 2L" out while tolerating a spelling
+      // that differs from the plan's in spacing. Slicing by the plan's item
+      // length failed the moment a row came without one (see `_derivedBaseOf`).
+      var tail = key === 'electrolytes'
+        ? / x(\d+)$/
+        : (key === 'petFood' ? / (\d+(?:\.\d+)?)kg$/ : / (\d+(?:\.\d+)?)L$/);
       var picks = [];
       for (var k in (checklist || {})) {
         if (!Object.prototype.hasOwnProperty.call(checklist, k)) continue;
-        var n = _normGearName(k);
+        var raw = String(k);
+        var n = _normGearName(raw);
         if (!n || n.indexOf(base) !== 0) continue;
-        var m = shape.exec(String(k).slice(item.length));
+        var m = tail.exec(raw);
         if (!m) continue;
+        if (_normGearName(raw.slice(0, m.index)) !== base) continue;
         var amount = Number(m[1]);
         if (!(amount > 0)) continue;
         picks.push({ name: k, grams: Math.round(key === 'electrolytes' ? amount * 5 : amount * 1000) });

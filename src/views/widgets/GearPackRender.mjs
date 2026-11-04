@@ -1946,6 +1946,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // Does a PLAN own this row, and what glyph did it write? Asked once: the
         // badge, the frame and the thumbnail all state the same row.
         var planIco = (planOwned && !g.icon) ? _planRowIcon(g) : '';
+        // …and a DERIVED hydration row states its own glyph from the engine key
+        // even when the plan recorded none for it: without this it fell through
+        // to the CATEGORY glyph, so the pack drew 🍳 (Cook & Hydration) on the
+        // row the planner draws as 💧 (user report: "the gear checklist's emoji
+        // is wrong, the meal planner's row is the correct one (water drop)").
+        // The row and its detail popover both read `planIco`, so they agree.
+        if (!planIco && !g.icon && g._derivedHydration) {
+          planIco = { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' }[g._hydKey] || '';
+        }
         // …and HOW MANY of it the plan picked. A meal chosen twice is one row
         // weighing two servings, which the weight alone cannot say (user
         // request: "I was expecting to see Trail mix & jerky x 2"). The count
