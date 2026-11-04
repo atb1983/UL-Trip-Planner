@@ -2515,7 +2515,10 @@ async function runTests() {
     // not hold describes the other list. So this sandbox carries the pack that
     // trade acts on - `Tent`, the row the plan below drops (see the trade-filter
     // group at the end of this file).
-    const modelSb = buildSandbox({ storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) } });
+    // TWO rows in the pack, because the card states the net of the rows it
+    // PRINTS: the equal-weight swap below needs both halves held, or the drop is
+    // filtered out and the block reads as a lone addition.
+    const modelSb = buildSandbox({ storage: { 'td_gear_checklist': JSON.stringify({ Tent: true, 'Old Bottle': true }) } });
     vm.runInContext(stripEsm(adviceSrc), modelSb.sandbox);
     const render = modelSb.sandbox.buildGearPackAdviceHtml;
     const plan = { dropped: [{ name: 'Tent', cat: 'Shelter', wt: 900 }],
@@ -2556,14 +2559,16 @@ async function runTests() {
     const adds = render(withPlan({ delta: addsPlan }));
     // `withPlan` defaults to Ultralight, so this is the pack ALREADY on the
     // lighter list — the caption says so rather than describing a switch.
-    t.assert(adds.indexOf('You are already on the lighter list') !== -1 &&
-      adds.indexOf('would add 250 g') !== -1,
-      'a positive delta is stated as the CONCLUSION it is — the other list is heavier, picks stay');
+    // The headline is now the net of the rows the block prints, so the heavier
+    // case states that number over the rows that make it (was the "already on the
+    // lighter list" conclusion above an unlisted 250 g addition).
+    t.assert(adds.indexOf('Ultralight adds 250 g to this pack') !== -1,
+      'a positive delta is stated as the ADDITION it is, over the row that makes it');
     t.assert(adds.indexOf('data-gpa-apply') === -1 && adds.indexOf('data-gpa-mode') === -1,
       '…and no control offers a heavier list, in either mode');
     t.assert(render(withPlan({ mode: 'recommended', delta: addsPlan }))
-      .indexOf('Ultralight has no lighter pick for this trip') !== -1,
-      '…and outside Ultralight the same conclusion is stated, not a switch to it');
+      .indexOf('Switching to Ultralight would add 250 g') !== -1,
+      '…and outside Ultralight the same figure is stated as the switch it would be');
     t.assert(adds.indexOf('>Drops<') === -1,
       'an empty half is not labelled — no heading for a list with no rows');
 
@@ -2638,15 +2643,18 @@ async function runTests() {
       const m = /class="gpa-btn[^"]*"[^>]*data-gpa-apply[^>]*>([^<]*)</.exec(html);
       return m ? m[1].trim() : '(none)';
     };
-    t.assert(btnLabel(ultra) === 'Replace my checklist',
-      'a delta that drops rows offers a REPLACE, not "Add all" (got "' + btnLabel(ultra) + '")');
+    t.assert(btnLabel(ultra) === 'Update my checklist to Ultralight',
+      'in Ultralight the write UPDATES the list the card is answering — "Replace my '
+        + 'checklist" described a mode choice that had already been made (got "' + btnLabel(ultra) + '")');
     // An ADD-ONLY delta can only ever be heavier, so it is never offered for a
     // write any more — the panel states the fact and leaves the pack alone.
     const addOnlyPlan = Object.assign({}, plan, { dropped: [], dwG: 300 });
     const addOnly = render(withPlan({ delta: addOnlyPlan }));
-    t.assert(addOnly.indexOf('The other list would add 300 g') !== -1
+    t.assert(addOnly.indexOf('Ultralight adds 300 g to this pack') !== -1
       && btnLabel(addOnly) === '(none)',
-      'a delta that only ADDS is reported, never offered (got "' + btnLabel(addOnly) + '")');
+      'a delta that only ADDS is reported over its own rows, never offered (got "' + btnLabel(addOnly) + '")');
+    t.assert(addOnly.indexOf('This replaces your checklist') === -1,
+      'and states no replacement beside a write that is not on offer');
     t.assert(addOnly.indexOf('would be dropped') === -1,
       'and states no dropping at all when nothing is dropped (was "0 items would be dropped")');
     const oneDropPlan = Object.assign({}, plan, { dropped: [{ name: 'Tent', cat: 'Shelter', wt: 900 }],
@@ -2665,6 +2673,48 @@ async function runTests() {
       'a net-zero swap never claims a weight result (' + ((/class="gpa-headline">([^<]*)/.exec(even) || [])[1]) + ')');
     t.assert(even.indexOf('same weight') !== -1,
       'it states the truth instead: the items change, the weight does not');
+
+    // ── A PACK TRADE PAIRS WITH ITS OWN DROPPED ROWS ──────────────────────
+    // User report (already in Ultralight): "drops Trail Pants / Shorts swapped
+    // for UL Storm Pants … adds UL Storm Pants" — the replacement printed twice —
+    // under "Ultralight saves 710 g" while the rows read 740 g dropped and 770 g
+    // added. The trade's additions were paired against the CATALOG drops (which
+    // name different rows), so nothing matched and every incoming item fell
+    // through as an "adds" row; the headline was the plan-to-plan figure, which
+    // no set of printed rows can add up to.
+    const tradeRows = {
+      dwG: -710, dropped: [], added: [],
+      swap: {
+        dropped: [
+          { name: 'Trail Pants / Shorts', wt: 220, cat: 'Clothing', layer: 'bottom', to: 'UL Storm Pants' },
+          { name: 'Trail Running Shoes', wt: 520, cat: 'Footwear', layer: 'foot', to: 'UL Storm Boots' },
+        ],
+        added: [
+          { name: 'UL Storm Pants', wt: 150, cat: 'Clothing', layer: 'bottom' },
+          { name: 'UL Storm Boots', wt: 300, cat: 'Footwear', layer: 'foot' },
+          { name: 'UL Softshell', wt: 320, cat: 'Clothing', layer: 'shell' },
+        ],
+      },
+    };
+    const tradedSb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Trail Pants / Shorts': false, 'Trail Running Shoes': false }),
+      },
+    });
+    vm.runInContext(stripEsm(adviceSrc), tradedSb.sandbox);
+    const traded = tradedSb.sandbox.buildGearPackAdviceHtml(withPlan({ delta: tradeRows }));
+    t.assert(traded.split('UL Storm Pants').length - 1 === 1,
+      'an incoming item is stated ONCE — as the swap half, never again as an adds row (got '
+        + (traded.split('UL Storm Pants').length - 1) + ')');
+    t.assert(traded.indexOf('gpa-tag--swap') !== -1 && traded.indexOf('UL Softshell') !== -1,
+      'both trades render as swaps, and the unrelated addition stands on its own');
+    t.assert(traded.indexOf('saves 710 g') === -1,
+      'the plan-to-plan figure is never stated over rows that do not add up to it');
+    t.assert(traded.indexOf('Ultralight adds 30 g to this pack') !== -1,
+      'the headline is the NET OF THE PRINTED ROWS (two swaps -290 g, one add +320 g = +30 g)');
+    t.assert(traded.indexOf('Update my checklist to Ultralight') !== -1
+      && traded.indexOf('Replace my checklist') === -1,
+      'the write is offered as an UPDATE of the list the card is answering, never as a mode choice');
 
     // ── Starters: an empty pack offers the ENGINE's rows, one chip per category ──
     // User request: "if nothing is packed, based on the weather conditions and the
@@ -3218,6 +3268,11 @@ async function runTests() {
     }
 
     const sandbox = started.sb.sandbox;
+    // The pack this plan acts on. The card states the net of the rows it PRINTS,
+    // so the row the plan drops has to be IN the checklist — otherwise it is
+    // filtered out as "gear the pack never held" and the block has nothing to
+    // write.
+    started.sb.storage['td_gear_checklist'] = JSON.stringify({ Tent: true });
     // The card's READ seams are the module's own dependencies, so stubbing them
     // is how a mode + plan is put in front of the real mount path.
     sandbox._gearMode = () => 'ultralight';
@@ -3476,9 +3531,14 @@ async function runTests() {
       /Ultralight (saves|adds)/.test(after),
       'the delta headline is mode-relative: it no longer describes a switch that already happened '
         + '(got: ' + (after.match(/class="gpa-headline">([^<]*)/) || ['', ''])[1] + ')');
+    // In Ultralight the shortcut is meaningless, so it must be gone. What stands
+    // in its place is the mode's OWN answer: its write when the printed rows make
+    // a trade, or the note stating why this list is not written when they only
+    // add weight (`dropCount` gates the write).
     t.assert(adviceEl.querySelector('[data-gpa-mode]') === null &&
-      !!adviceEl.querySelector('[data-gpa-apply]'),
-      'the card swaps the shortcut for Ultralight\u2019s own write \u2014 the mode it just entered');
+      (!!adviceEl.querySelector('[data-gpa-apply]') || after.indexOf('No write is offered') !== -1),
+      'the card swaps the shortcut for Ultralight\u2019s own write \u2014 the mode it just entered (got: '
+        + (after.match(/class="gpa-headline">([^<]*)/) || ['', '(no headline)'])[1] + ')');
     // The footer follows the same switch. NOT asserted as "its bytes changed":
     // the two auto modes can legitimately draw the same rows for a small pack, so
     // a byte comparison would read as a broken seam on a healthy card (measured
