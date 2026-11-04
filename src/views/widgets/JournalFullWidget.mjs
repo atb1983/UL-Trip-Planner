@@ -4123,6 +4123,21 @@ function mountJournalFull(slotEl, props) {
   } catch (_) {}
 
   var state = _readState();
+  // A CALLER-SUPPLIED JOURNAL IS THE STATE (the Edit modal's companion over a
+  // finished trip). It arrives as `journal`, never as `trip`: `trip` means
+  // "render the archived Trip Summary recap" below, and the modal's side column
+  // is the journal's own synthesis, not the recap (user report: the side card
+  // read "Trip Summary" instead of the Trip Journal Companion).
+  if (props.journal && typeof props.journal === 'object' && props.journal.days) {
+    state = props.journal;
+    try {
+      if (typeof window !== 'undefined' && window.JournalService &&
+          typeof window.JournalService.migrateJournalState === 'function') {
+        var _seededState = window.JournalService.migrateJournalState(props.journal);
+        if (_seededState && _seededState.days) state = _seededState;
+      }
+    } catch (_) { /* the raw state still renders every field it carries */ }
+  }
   var activeDayKey = props.activeDay || state.activeDay || 'D0';
   // Historical trips (props.trip/tripObj — Trip Details from HistoryPanel)
   // carry their OWN per-day journal in trip.days. Default the visible day
@@ -5194,9 +5209,13 @@ function _refreshJeModalCompanion(ov, activeDay, trip) {
   if (sideEl && window.mountJournalFull) {
     // The companion synthesizes from the same source as the main canvas: a
     // record's own days when the modal was opened over one, the live journal
-    // otherwise (a finished trip has no live state left to read).
+    // otherwise (a finished trip has no live state left to read). The record
+    // arrives as STATE, not `trip` — `trip` asks `mountJournalFull` for the
+    // archived Trip Summary recap, which is a different card (user report: the
+    // side column showed "Trip Summary" instead of the companion).
     var sideProps = { activeDay: activeDay };
-    if (trip) sideProps.trip = trip;
+    var sideSeed = _jfArchivedJournalSeed(trip);
+    if (sideSeed) sideProps.journal = sideSeed;
     try { sideEl.innerHTML = ''; window.mountJournalFull(sideEl, sideProps); } catch (_) {}
   }
 }
@@ -5327,7 +5346,10 @@ function _openJournalEditModal(slotEl, props, opener) {
   // the latest synthesis (quick-jump pills, stats, highlights).
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     _jeModalSavedHandler = function () {
-      if (_jeModalEl) _refreshJeModalCompanion(ov, activeDay);
+      // Same source as the first mount: a record's days when one opened the
+      // modal, so an edit in the main canvas cannot swap the companion to the
+      // (already cleared) live journal mid-session.
+      if (_jeModalEl) _refreshJeModalCompanion(ov, activeDay, archivedRecord);
     };
     try { window.addEventListener('journal:saved', _jeModalSavedHandler); } catch (_) {}
   }
