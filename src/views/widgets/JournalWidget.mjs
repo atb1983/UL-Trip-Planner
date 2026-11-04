@@ -1268,6 +1268,44 @@ function _downloadTextBlob(text, filename) {
   } catch (_) {}
 }
 
+/**
+ * THE RECORD'S OWN JOURNAL, when the caller hands one over.
+ *
+ * A finished trip's live journal is cleared at finish, so the editor the wrap
+ * hub opens would render an empty day — every field "Not set" — over a trip
+ * whose log was saved in its archive entry (user request: "keep this panel, we
+ * only need to fill it in with the data we saved during the trip"). The seed
+ * is normalized exactly like storage is, so every field exists and no render
+ * path can read `undefined`.
+ */
+function _seedState(journal) {
+  if (!journal || typeof journal !== 'object') return null;
+  try {
+    if (typeof window !== 'undefined' && window.JournalService &&
+        typeof window.JournalService.migrateJournalState === 'function') {
+      var migrated = window.JournalService.migrateJournalState(journal);
+      if (migrated && migrated.days && Object.keys(migrated.days).length) return migrated;
+    }
+  } catch (_) { /* the local normalizer below answers */ }
+  var days = (journal.days && typeof journal.days === 'object' && !Array.isArray(journal.days))
+    ? journal.days : null;
+  if (!days || !Object.keys(days).length) return null;
+  var out = {
+    version: CURRENT_SCHEMA_VERSION,
+    tripName: journal.tripName || '',
+    tripDesc: journal.tripDesc || '',
+    tripPhotoUrl: journal.tripPhotoUrl || '',
+    activeDay: journal.activeDay || '',
+    days: {}
+  };
+  for (var k in days) {
+    if (!Object.prototype.hasOwnProperty.call(days, k)) continue;
+    out.days[k] = Object.assign(_createEmptyDay(k), days[k] || {});
+  }
+  if (!out.activeDay || !out.days[out.activeDay]) out.activeDay = Object.keys(out.days)[0];
+  return out;
+}
+
 function mountJournalWidget(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
@@ -1289,7 +1327,10 @@ function mountJournalWidget(slotEl, props) {
   } catch (_) {}
 
   var dict = _getDict();
-  var state = _readState();
+  // A caller-supplied journal (an archived trip's saved log) is the state; the
+  // live key is only the fallback. See `_seedState`.
+  var state = _seedState(props.journal);
+  if (!state) state = _readState();
   var activeDayKey = props.activeDay || state.activeDay || 'D0';
   if (!state.days[activeDayKey]) {
     state.days[activeDayKey] = _createEmptyDay(activeDayKey);

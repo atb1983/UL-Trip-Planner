@@ -5222,6 +5222,45 @@ function _closeJournalEditModal(slotEl, props, restoreFocus) {
   if (restoreFocus && restoreFocus.focus) { try { restoreFocus.focus(); } catch (_) {} }
 }
 
+/**
+ * THE ARCHIVED RECORD'S JOURNAL, as a state object the LIVE editor can render.
+ *
+ * The finish path writes the journal under `entry.journal` (its days inside),
+ * and a record composed elsewhere nests the same shape under `journalData` /
+ * `missionParams` / `review`; an entry already edited here carries a top-level
+ * `days`. The card's modal mounts the live editor — the panel the user asked to
+ * keep — so this is what fills it with the trip's saved log instead of the
+ * (cleared) live key.
+ */
+function _jfArchivedJournalSeed(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : null;
+  var rv = (entry.review && typeof entry.review === 'object') ? entry.review : null;
+  var homes = [entry.journal, entry.journalData, mp && mp.journal, rv && rv.journal];
+  var journal = null;
+  for (var i = 0; i < homes.length; i++) {
+    var h = homes[i];
+    if (h && typeof h === 'object' && !Array.isArray(h) &&
+        h.days && typeof h.days === 'object' && !Array.isArray(h.days)) {
+      journal = h;
+      break;
+    }
+  }
+  var days = (journal && journal.days) || entry.days || (mp && mp.days) || (rv && rv.days) || null;
+  if (!days || typeof days !== 'object' || Array.isArray(days) || !Object.keys(days).length) return null;
+  var seed = {};
+  if (journal) {
+    for (var k in journal) { if (Object.prototype.hasOwnProperty.call(journal, k)) seed[k] = journal[k]; }
+  }
+  seed.days = days;
+  if (!seed.tripName) seed.tripName = String(entry.tripName || entry.title || entry.name || entry.origin || '');
+  if (!seed.tripDesc && entry.tripDesc) seed.tripDesc = String(entry.tripDesc);
+  if (!seed.tripPhotoUrl && entry.tripPhotoUrl) seed.tripPhotoUrl = String(entry.tripPhotoUrl);
+  if (!seed.activeDay || !days[seed.activeDay]) seed.activeDay = Object.keys(days)[0];
+  seed.version = 1;
+  return seed;
+}
+
 function _openJournalEditModal(slotEl, props, opener) {
   if (typeof document === 'undefined' || !document.body || !document.createElement) return;
   if (_jeModalEl) return; // already open
@@ -5287,7 +5326,14 @@ function _openJournalEditModal(slotEl, props, opener) {
       // modal surface — its generic widget header (.w-h), Progressive TOC
       // sidebar, and Finish Trip strip are redundant here (the modal has
       // its own title bar + Done footer) and are omitted (user request).
-      window.mountJournalWidget(mainEl, Object.assign({}, props || {}, { mode: 'edit', fullPanel: true }));
+      // THE PANEL IS THE LIVE EDITOR (the surface the wrap card shows); what
+      // changes is its STATE: a finished trip's own saved log is handed over,
+      // so the editor opens on the trip's day instead of the cleared live key
+      // (user request: keep this panel, just fill it in).
+      var _modalProps = Object.assign({}, props || {}, { mode: 'edit', fullPanel: true });
+      var _seed = _jfArchivedJournalSeed(props && (props._archiveEntry || props.trip));
+      if (_seed) _modalProps.journal = _seed;
+      window.mountJournalWidget(mainEl, _modalProps);
     } catch (_) {}
   }
   _refreshJeModalCompanion(ov, activeDay, archivedRecord);
