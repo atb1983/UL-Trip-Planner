@@ -2534,6 +2534,58 @@ tester.group('the simulator\u2019s plan is addable; the day header counts servin
     'an empty day says nothing rather than "0 servings"');
 });
 
+// User request: the picks the planner fills should say so the way the pack rows
+// do — the ✨ "Recommended by the plan" wand. The row wears it while it holds
+// exactly what the plan wrote; the moment the servings are stepped it is the
+// user's figure and the wand goes.
+tester.group('the picks wear the plan’s ✨ wand while they hold the plan’s servings', (t) => {
+  /** The OAT PICK row — the `.hnp-row--pick` that holds the oat servings — not
+   *  an idea row, which uses the same `data-hnp-select` attribute. */
+  function oatPickRow(html) {
+    const src = String(html || '');
+    const servingsAt = src.indexOf('data-hnp-servings="oat"');
+    if (servingsAt === -1) return '';
+    const start = src.lastIndexOf('<div class="hnp-row hnp-row--pick', servingsAt);
+    if (start === -1) return '';
+    const end = src.indexOf('</div>', src.indexOf('</span></div>', servingsAt));
+    return src.slice(start, end === -1 ? start + 900 : end);
+  }
+  function rowFor(selection, dayPlan) {
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({
+          getSelection() { return selection; },
+          getDayPlan() { return dayPlan; },
+        }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = String((typeof api.getContent === 'function' ? api.getContent() : '') || slot._html || '');
+    return oatPickRow(html);
+  }
+
+  // The plan's own servings: 2 + 1 + 0 across three days = the 3 the trip holds.
+  const onPlan = rowFor({ oat: 3 }, { oat: [2, 1, 0] });
+  t.assert(onPlan.indexOf('hnp-row-wand') !== -1 && onPlan.indexOf('✨') !== -1,
+    'a pick still holding the plan\u2019s servings wears the ✨ wand (row: ' + (onPlan || '(not rendered)') + ')');
+  t.assert(onPlan.indexOf('Recommended by the plan') !== -1,
+    'with the same title copy the pack rows use — one sentence for one claim');
+
+  // Stepped by one: the figure is the user's now, so the claim must go.
+  const stepped = rowFor({ oat: 4 }, { oat: [2, 1, 0] });
+  t.assert(stepped.indexOf('hnp-row-wand') === -1,
+    'a pick stepped away from the plan does not wear the wand');
+
+  // A hand-picked meal the plan never wrote has no plan figure to match.
+  const manual = rowFor({ oat: 1 }, {});
+  t.assert(manual.indexOf('hnp-row-wand') === -1,
+    'a pick with no plan entry stays unmarked');
+});
+
 tester.group('bulk picks: Fill day writes through the store', (t) => {
   const writes = [];
   const library = mkMealLibrary({
