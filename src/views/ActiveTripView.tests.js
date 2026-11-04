@@ -21550,8 +21550,19 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
     'the EDIT modal opens first — the record panel is only the fallback');
   tester.assert(/if \(rec && recPayload\) \{ jProps\.trip = rec; jProps\._archiveEntry = rec; \}/.test(cardSrc),
     'the edit modal is handed the archived ENTRY as BOTH the load source and the write-back target');
-  tester.assert(/jProps\.trip && typeof window\.journalOpenEditModal === 'function'/.test(cardSrc),
-    'and the modal is only opened when there is a record to load (a blank live editor is not a journal)');
+  tester.assert(/typeof window\.journalOpenEditModal === 'function'/.test(cardSrc),
+    'the journal full panel opens whenever the build has it — never skipped for want of a payload');
+  tester.assert(cardSrc.indexOf("globalShowPanel('journal'") !== -1
+    && cardSrc.indexOf("globalShowPanel('journal'") < cardSrc.indexOf('atOpenWrapSummaryDetails()'),
+    'and the shell journal panel is the fallback BEFORE Trip Details, so the card lands on the log');
+  // The record's journal is read from EVERY home the embed was written to: a
+  // record whose days sit under missionParams/review is still this trip's log,
+  // and reading only the top level is what sent the card to a summary.
+  tester.assert(/mp && mp\.journal, rv && rv\.journal/.test(viewSrc)
+    && /mp && mp\.days, rv && rv\.days, journal && journal\.days/.test(viewSrc),
+    'the payload resolver reads a journal embedded under missionParams or review');
+  tester.assert(/atReadJournalRecord\(\) \|\| atReadLatestArchivedTrip\(\)/.test(viewSrc),
+    'the wrap hub counts the SAME record the card opens');
   tester.assert(/\{ mode: 'summary', trip: rec, summary: true \}/.test(cardSrc),
     'the record travels as props.trip — the day list and every day\u2019s content come off it');
   tester.assert(cardSrc.indexOf('atShowArchivedJournalReview') > cardSrc.indexOf('mountJournalFull'),

@@ -2337,12 +2337,26 @@ function atReadLatestArchivedTrip() {
 // record holds no journal instead of showing somebody else's.
 function atJournalPayloadOf(entry) {
   if (!entry || typeof entry !== 'object') return null;
-  var journal = (entry.journal && typeof entry.journal === 'object' && !Array.isArray(entry.journal))
-    ? entry.journal : null;
-  var days = (entry.days && typeof entry.days === 'object' && !Array.isArray(entry.days))
-    ? entry.days
-    : ((journal && journal.days && typeof journal.days === 'object' && !Array.isArray(journal.days))
-      ? journal.days : null);
+  var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : null;
+  var rv = (entry.review && typeof entry.review === 'object') ? entry.review : null;
+  // EVERY HOME THE EMBED HAS BEEN WRITTEN TO. `entry.journal` is what the finish
+  // path writes today; an entry composed elsewhere (the legacy JournalView path,
+  // a server projection) can nest the same state under missionParams or review,
+  // and reading only the top level made the card conclude "this record has no
+  // journal" over a trip whose days were right there — the panel then fell back
+  // to the (already cleared) live journal and came up blank.
+  var journal = null;
+  var homes = [entry.journal, entry.journalData, mp && mp.journal, rv && rv.journal];
+  for (var hi = 0; hi < homes.length; hi++) {
+    var home = homes[hi];
+    if (home && typeof home === 'object' && !Array.isArray(home)) { journal = home; break; }
+  }
+  var dayMaps = [entry.days, mp && mp.days, rv && rv.days, journal && journal.days];
+  var days = null;
+  for (var di = 0; di < dayMaps.length; di++) {
+    var dm = dayMaps[di];
+    if (dm && typeof dm === 'object' && !Array.isArray(dm)) { days = dm; break; }
+  }
   var quick = Array.isArray(entry.quickNotes) ? entry.quickNotes
     : ((journal && Array.isArray(journal.quickNotes)) ? journal.quickNotes : null);
   if (!days && !journal && !(quick && quick.length)) return null;
@@ -10272,7 +10286,12 @@ function atHydrateWrapHub(canvas) {
   var wrapEntry = null;
   var wrapReview = null;
   if (isComplete) {
-    try { wrapEntry = atReadLatestArchivedTrip(); } catch (_) { wrapEntry = null; }
+    // THE JOURNAL RECORD FIRST. `atReadLatestArchivedTrip` answers from ONE store,
+    // and its first entry can be a thin projection with no day source — which is
+    // how the card read "Open the trip log" over a trip whose journal was saved.
+    // The record resolver spans both stores and borrows the payload from the same
+    // trip's other copy, so the pill and the panel describe the log the user wrote.
+    try { wrapEntry = atReadJournalRecord() || atReadLatestArchivedTrip(); } catch (_) { wrapEntry = null; }
     try { wrapReview = atArchivedTripReview(wrapEntry); } catch (_) { wrapReview = null; }
   }
 
@@ -10629,14 +10648,28 @@ function atWireWrapHub(canvas) {
     // must replace THAT record, not the (already cleared) live journal.
     if (rec && recPayload) { jProps.trip = rec; jProps._archiveEntry = rec; }
     else if (jTrip && atJournalPayloadOf(jTrip)) { jProps.trip = jTrip; }
+    // THE FULL JOURNAL PANEL IS THE CARD'S DOOR (user report: "we are no longer
+    // seeing the journal full panel"). It used to be opened only once a payload
+    // resolved, so a record whose journal lived one level down sent the card to
+    // Trip Details instead — the panel existed and was never shown. It now opens
+    // whenever the build has it, handed the record when one resolved, and the
+    // surfaces below are the fallbacks for a build without the modal.
     try {
-      if (jProps.trip && typeof window.journalOpenEditModal === 'function') {
+      if (typeof window.journalOpenEditModal === 'function') {
         if (window.journalOpenEditModal(jTarget, jProps)) {
           markJournalReviewed();
           return;
         }
       }
     } catch (_) { /* no modal in this build — the surfaces below still answer */ }
+    // The shell's own journal panel, still handed the record. BEFORE the summary
+    // ladder: "open the log" must land on the log, never on Trip Details.
+    try {
+      if (typeof window.globalShowPanel === 'function' && window.globalShowPanel('journal', jProps) !== false) {
+        markJournalReviewed();
+        return;
+      }
+    } catch (_) { /* no shell panel either — the review below answers */ }
     if (rec && recPayload && jTarget && typeof window.mountJournalFull === 'function') {
       try {
         window.mountJournalFull(jTarget, { mode: 'summary', trip: rec, summary: true });
@@ -17511,7 +17544,9 @@ function atArchivedJournalCount(entry) {
   if (!entry || typeof entry !== 'object') return 0;
   var n = 0;
   try {
-    if (Array.isArray(entry.quickNotes)) n += entry.quickNotes.length;
+    var _noteSrc = Array.isArray(entry.quickNotes) ? entry.quickNotes
+      : ((entry.journal && Array.isArray(entry.journal.quickNotes)) ? entry.journal.quickNotes : null);
+    if (_noteSrc) n += _noteSrc.length;
     var days = (entry.days && typeof entry.days === 'object' && !Array.isArray(entry.days)) ? entry.days
       : ((entry.journal && entry.journal.days) ? entry.journal.days : null);
     if (days) {
