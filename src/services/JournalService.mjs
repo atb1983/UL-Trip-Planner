@@ -477,28 +477,31 @@ function hydrateJournalFromTrip(state) {
       state.tripName = draft.tripName || draft.routeName || draft.destinationName ||
         draft.destination || draft.originName || draft.origin || '';
     }
+    // The designer's free-text description IS the trip description (user
+    // request): the Details field drafts `notes`, and that is what the
+    // journal's description box shows and the Trip Summary prints. The
+    // composed "<activity> · <origin> · <destination>" line is only the
+    // fallback for a trip whose description was left empty — it restates data
+    // the header already carries, it is not something the user wrote.
+    var authored = String(draft.notes || '').trim();
+    var parts = [];
+    if (draft.activity) {
+      var act = String(draft.activity);
+      parts.push(act.charAt(0).toUpperCase() + act.slice(1));
+    }
+    var origin = draft.originName || draft.origin;
+    var dest = draft.destinationName || draft.destination;
+    if (origin) parts.push(origin);
+    if (dest && dest !== origin) parts.push(dest);
+    var composed = parts.join(' · ');
     if (!state.tripDesc) {
-      // The designer's free-text description IS the trip description (user
-      // request): the Details field drafts `notes`, and that is what the
-      // journal's description box shows and the Trip Summary prints. The
-      // composed "<activity> · <origin> · <destination>" line is only the
-      // fallback for a trip whose description was left empty — it restates
-      // data the header already carries, it is not something the user wrote.
-      var authored = String(draft.notes || '').trim();
-      if (authored) {
-        state.tripDesc = authored;
-      } else {
-        var parts = [];
-        if (draft.activity) {
-          var act = String(draft.activity);
-          parts.push(act.charAt(0).toUpperCase() + act.slice(1));
-        }
-        var origin = draft.originName || draft.origin;
-        var dest = draft.destinationName || draft.destination;
-        if (origin) parts.push(origin);
-        if (dest && dest !== origin) parts.push(dest);
-        state.tripDesc = parts.join(' · ');
-      }
+      state.tripDesc = authored || composed;
+    } else if (authored && state.tripDesc === composed) {
+      // Older builds seeded the journal with the composed line before the
+      // description was carried across, so a stored value that is EXACTLY that
+      // line is the seed — not the user's words — and the authored description
+      // replaces it. Anything else is theirs and is never overwritten.
+      state.tripDesc = authored;
     }
     if (!state.tripPhotoUrl) {
       var photo = draft.coverPhotoUrl || draft.tripPhotoUrl || draft.photoUrl;
