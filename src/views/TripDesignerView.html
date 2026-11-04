@@ -3047,8 +3047,13 @@
     -webkit-user-select: none;
     /* User request: when collapsed the banner height should match just the
        header row — trim the padding + bottom margin so no wasted space
-       sits under the title/picked chip. */
-    padding: 2px 8px 1px;
+       sits under the title/picked chip.
+       TOP + SIDE padding stay at the expanded card's values (6px / 10px) on
+       purpose: trimming them too made the whole header row jump 4px up and
+       2px sideways on every toggle (user report: the toggle "moves higher up
+       and down"). Collapsing shortens the card BELOW the header; it must not
+       move the header itself. Only the bottom edge is trimmed. */
+    padding: 6px 10px 1px;
     margin-bottom: 2px;
   }
 
