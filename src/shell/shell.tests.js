@@ -4179,7 +4179,10 @@ async function runTests() {
     // record. The tab assembler is where that decision lives, so this asserts
     // the tab SET (the ⋯ menu reads the same list).
     const finishedIds = sb.window.buildDeployedTabs().map(function (tab) { return tab.id; });
-    ['hydration-and-nutrition', 'gear-checklist', 'journal', 'pitch'].forEach(function (id) {
+    // Briefing and Active are phases the trip has LEFT: offering them answered
+    // every tap with a "trip finished" toast, which is nav that can only say no
+    // (user request: "hide [Briefing and Active] in the trip summary/finish").
+    ['briefing', 'active', 'hydration-and-nutrition', 'gear-checklist', 'journal', 'pitch'].forEach(function (id) {
       t.assert(finishedIds.indexOf(id) === -1,
         'a finished trip stops offering the ' + id + ' rail tab');
     });
@@ -4198,6 +4201,8 @@ async function runTests() {
     t.assert(liveIds.indexOf('gear-checklist') !== -1 && liveIds.indexOf('journal') !== -1
       && liveIds.indexOf('hydration-and-nutrition') !== -1,
       'the live tools return once the trip is not finished (state, not a latch)');
+    t.assert(liveIds.indexOf('briefing') !== -1 && liveIds.indexOf('active') !== -1,
+      'the two journey tabs come back with them');
 
     // User request: done steps are VISIBLE on the sidebar — rail-done must
     // carry a green icon tile + ✓ corner marker (compact) and a labels-mode

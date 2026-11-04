@@ -453,9 +453,7 @@ function buildDeployedTabs() {
   return [...DEPLOYED_PINNED_TOP, ...deployedTabsVisible(), ...DEPLOYED_PINNED_BOTTOM].map(function (t) {
     return Object.assign({}, t, { label: _railTabLabel(t), pinned: true, hidden: false, category: '' });
   });
-}
-
-// Stepper-parity map: each deployed middle rail tab corresponds to one
+}  // Stepper-parity map: each deployed middle rail tab corresponds to one
 // step in the Active Trip roadmap stepper (#at-rm-stepper). Lock state,
 // icons, and hover highlight all mirror the stepper (user request). The
 // reverse map lets the Active Trip view find its rail tab by step key.
@@ -541,16 +539,21 @@ function _deployedPluginEnabled(pluginId) {
   } catch (_) {}
   return true; // no plugin metadata → show the button (stepper shows the step too)
 }
-// The four live tools a FINISHED trip stops offering (user request: "if the trip
-// is finished, don't show [Hydration & Nutrition / Gear Pack / Journal / Pitch]").
-// Nothing behind them still holds this trip's data — the finish teardown clears
-// the pack checklist, the meal picks and the live day log — so the button would
-// reopen an editor onto an empty trip. What the trip DID carry is on its archived
-// record, reached through the Summary's review doors and Trip History. The
-// journey tabs (Briefing / Active / Summary) stay because the stepper owns their
-// locked/done state, the Map stays (it opens the route view-only) and the Travel
-// Helper is the emergency surface, which is never gated.
-const DEPLOYED_FINISHED_HIDDEN_TABS = ['hydration-and-nutrition', 'gear-checklist', 'journal', 'pitch'];
+// The tabs a FINISHED trip stops offering (user request: "if the trip is
+// finished, don't show [Hydration & Nutrition / Gear Pack / Journal / Pitch]").
+// Nothing behind the tools still holds this trip's data — the finish teardown
+// clears the pack checklist, the meal picks and the live day log — so the button
+// would reopen an editor onto an empty trip. What the trip DID carry is on its
+// archived record, reached through the Summary's review doors and Trip History.
+//
+// BRIEFING AND ACTIVE RETIRE TOO (user request): both are phases the trip has
+// left. Their tabs used to stay so the stepper could own their locked/done state,
+// and clicking one answered with a "trip finished" toast — a nav item whose only
+// possible answer is "no" reads as broken chrome on a page whose whole job is
+// the wrap-up. The Summary tab is the finished page; the wrap hub's cards are the
+// doors out of it. The Map stays (route view-only) and the Travel Helper is the
+// emergency surface, which is never gated.
+const DEPLOYED_FINISHED_HIDDEN_TABS = ['briefing', 'active', 'hydration-and-nutrition', 'gear-checklist', 'journal', 'pitch'];
 
 function _isDeployedTabVisible(tabId) {
   var pluginId = _deployedTabPluginId(tabId);

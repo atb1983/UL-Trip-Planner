@@ -10127,6 +10127,25 @@ function atHydrateWrapHub(canvas) {
   var state = atDeriveTripState();
   var isComplete = (state === 'complete');
 
+  // THE HERO DROPS ITS LIVE READINGS (user request: hide the mission-score ring
+  // and the weather cell on the finished page). The flag is a CLASS, so the two
+  // other writers of those nodes keep working: `atHydrateOverview` sets an
+  // inline display for the insights/weather plugins, `atApplySummaryRecapChrome`
+  // sets one for the recap step — an inline `display = ''` from either of them
+  // would beat a stylesheet rule, but neither writes a display that SHOWS the
+  // node while this class is present, and clearing the class restores both.
+  var heroEl = null;
+  try { heroEl = canvas.querySelector('.at-hero'); } catch (_) { heroEl = null; }
+  // The DOM double used by the suites supplies only the classList methods a
+  // test actually needs, so each call is probed rather than assumed.
+  if (heroEl && heroEl.classList) {
+    if (isComplete && typeof heroEl.classList.add === 'function') {
+      heroEl.classList.add('at-hero--finished');
+    } else if (!isComplete && typeof heroEl.classList.remove === 'function') {
+      heroEl.classList.remove('at-hero--finished');
+    }
+  }
+
   if (wrapHub) {
     wrapHub.hidden = !isComplete;
   }
@@ -10140,8 +10159,12 @@ function atHydrateWrapHub(canvas) {
   if (heroFooter && heroFooter.style) {
     if (isComplete) heroFooter.style.display = 'none';
   }
-  if (scoreRing) {
-    if (isComplete && scoreRing.classList) scoreRing.classList.add('finished');
+  if (scoreRing && scoreRing.classList) {
+    if (isComplete && typeof scoreRing.classList.add === 'function') {
+      scoreRing.classList.add('finished');
+    } else if (!isComplete && typeof scoreRing.classList.remove === 'function') {
+      scoreRing.classList.remove('finished');
+    }
   }
 
   if (!isComplete || !wrapHub) return;

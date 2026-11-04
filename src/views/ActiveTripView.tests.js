@@ -21880,6 +21880,31 @@ tester.group("the wrap journal card resolves the trip's own log across both stor
     'and a record with no log is never mounted as a blank record summary');
 });
 
+// The finished page keeps the hero title and drops the LIVE readings: the
+// mission-score ring and the weather cell describe a trip still being dialed
+// (user request: "hide this in the trip summary/finish"), and the telemetry
+// separator has nothing left to divide. The flag is a CLASS so the two inline
+// display writers (overview plugin gates, summary recap) keep working.
+tester.group('the finished page drops the hero score ring and weather cell', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const cssText = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.at-hero\.at-hero--finished \.ha-tel-cell\.ha-tel-wx/.test(cssText)
+    && /\.at-hero\.at-hero--finished #at-ov-score/.test(cssText),
+    'the finished hero hides the weather cell and the score ring');
+  tester.assert(/\.at-hero\.at-hero--finished \.ha-telemetry-sep/.test(cssText),
+    'and the separator that divided them (a lone rule is not chrome)');
+  const fn = (/function atHydrateWrapHub\(canvas\)[\s\S]*?\n\}/.exec(src) || [''])[0];
+  tester.assert(fn.indexOf("classList.add('at-hero--finished')") !== -1
+    && fn.indexOf("classList.remove('at-hero--finished')") !== -1,
+    'the class is STATE — added on finish, removed when the trip is not complete');
+  // The ring is also no longer left marked as the finished badge by itself: the
+  // class is symmetric, so a trip that resumes gets its reading back.
+  tester.assert(/typeof scoreRing\.classList\.remove === 'function'[\s\S]{0,80}scoreRing\.classList\.remove\('finished'\)/.test(src),
+    'the ring drops its finished mark when it is no longer a finished page');
+  tester.assert(/typeof heroEl\.classList\.add === 'function'[\s\S]{0,120}at-hero--finished/.test(src),
+    'and the hero flag probes the methods its double may not supply');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
