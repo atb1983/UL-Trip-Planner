@@ -409,6 +409,56 @@ async function runTests() {
   // DIFFERENT list (`_planGearItems`) than the add wrote (`_planListForMutation`),
   // so the plan row survived beside the new one. The `swap` action renames the
   // plan row in place and moves the checklist slot with it.
+  // THE REPORT: three Water Carry rows in the exported gear checklist.
+  // An amount lives in the row's NAME and the plan list is an ARRAY, so every
+  // step appended its spelling beside the old ones: the checklist map (keyed by
+  // name) drew one row while the PDF, which reads this array, printed 1.0L, 0.7L
+  // and 0.4L together.
+  await tester.group('a stepped amount replaces its spelling in the trip plan list', (t) => {
+    const sb = buildCore({
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true }) },
+      lastApiResult: { totalList: [
+        { name: 'Water Carry 0.4L', item: 'Water Carry', category: 'Cook & Hydration', weight: 400, packed: true },
+        { name: 'Electrolyte Tabs', item: 'Electrolyte Tabs', category: 'Cook & Hydration', weight: 5, packed: true },
+        { name: 'Water Carry 0.7L', item: 'Water Carry', category: 'Cook & Hydration', weight: 700, packed: true },
+        { name: 'Trail mix & jerky', category: 'Cook & Hydration', weight: 140 },
+        { name: 'Water Carry 1.0L', item: 'Water Carry', category: 'Cook & Hydration', weight: 1000, packed: true },
+      ] },
+    });
+    const read = sb.api._getGearItems().map((r) => r.name || r.item);
+    t.assert(read.filter((n) => /^Water Carry /.test(n)).length === 1,
+      'the pack projection carries ONE Water Carry row (got ' + JSON.stringify(read) + ')');
+    t.assert(read.indexOf('Water Carry 1.0L') !== -1, 'and it is the newest amount');
+    t.assert(read.indexOf('Electrolyte Tabs') !== -1 && read.indexOf('Trail mix & jerky') !== -1,
+      'the other rows in the same category are untouched');
+
+    // The WRITE path: adding a new amount leaves no old spelling behind.
+    const write = buildCore({
+      storage: {},
+      lastApiResult: { totalList: [
+        { name: 'Water Carry 0.4L', category: 'Cook & Hydration', weight: 400 },
+        { name: 'Water Carry 0.7L', category: 'Cook & Hydration', weight: 700 },
+      ] },
+    });
+    const res = write.api.gearPackChecklistMutation('add', {
+      name: 'Water Carry 1.0L', category: 'Cook & Hydration', sub: 'Hydration',
+      weight: 1000, src: 'plan', ghost: true,
+    });
+    const after = (res.planItems || []).map((r) => r.name);
+    t.assert(after.filter((n) => /^Water Carry /.test(String(n))).length === 1,
+      'one step leaves exactly one Water Carry row in the plan list (got ' + JSON.stringify(after) + ')');
+
+    // A user's own item that merely starts with the base is not a plan spelling.
+    const own = buildCore({
+      storage: {},
+      lastApiResult: { totalList: ['Water Carry Bottle', 'Water Carry Pouch'].map((n) => ({ name: n, category: 'Other' })) },
+    });
+    own.api.gearPackChecklistMutation('add', { name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000, src: 'plan' });
+    const ownNames = own.api._getGearItems().map((r) => r.name || r.item);
+    t.assert(ownNames.indexOf('Water Carry Bottle') !== -1 && ownNames.indexOf('Water Carry Pouch') !== -1,
+      'a hand-named row is not a plan spelling (got ' + JSON.stringify(ownNames) + ')');
+  });
+
   await tester.group('a swap replaces the row the trip plan carries', (t) => {
     const sb = buildCore({
       storage: { td_gear_checklist: JSON.stringify({ 'Fleece / Grid Jacket': true }) },
