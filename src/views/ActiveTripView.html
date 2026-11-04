@@ -8129,6 +8129,21 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
+  /* The review dialogs' action row (pack / HNP / journal / milestones). It had
+     no rule of its own, so the row stacked left and the primary label kept the
+     shared button's dark-on-accent colour. User request: centred, white label.
+     Scoped to the row, so .at-record-btn elsewhere keeps its own contrast. */
+  .at-dw-audit-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .at-dw-audit-actions .at-record-btn.is-primary {
+    color: #fff;
+  }
 
   /* Bottom Wrap Footer */
   .at-wrap-hub-footer {
