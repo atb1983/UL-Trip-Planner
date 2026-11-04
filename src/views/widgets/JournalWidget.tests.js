@@ -363,6 +363,48 @@ async function runTests() {
       'the badge says Forecast — a prefill is not a log, so it never reads Done');
   });
 
+  // User report: the card read "No forecast recorded" with four empty controls
+  // while its badge said "Forecast" — an empty STRING counted as a prefill.
+  // And a finished record's own snapshot now fills the card (user request:
+  // "we need to fill in this with the real conditions").
+  await tester.group('section 7: empty predicted fields are not a forecast; a record seeds its conditions', (t) => {
+    const sb = buildSandbox({
+      td_active_trip_journal: JSON.stringify({
+        version: 1, activeDay: 'D0',
+        days: { D0: { predictedCondition: '', predictedMinTemp: '', predictedMaxTemp: '' } },
+      }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+    t.assert(/jw-weather-badge">Not set/.test(html),
+      'empty predicted fields render Not set, never a fake Forecast badge');
+
+    // A finished trip's record carries the captured snapshot: the editor opens
+    // with that trip's own condition and temperatures.
+    const sb2 = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb2);
+    const slot2 = buildMockSlot();
+    sb2.window.mountJournalWidget(slot2, {
+      mode: 'edit',
+      journal: { activeDay: 'D0', days: { D0: {} } },
+      _archiveEntry: {
+        timestamp: 4242,
+        missionParams: { weather: { current: { condition: 'Rain', temp: 14, lo: 5 } } },
+      },
+    });
+    const html2 = slot2._innerHTML;
+    t.assert(/class="pill-btn active" data-actual-weather="Rain"/.test(html2),
+      'the record condition lights its pill');
+    t.assert(/id="jw-min-temp-slider"[^>]*value="5"/.test(html2),
+      'the record low prefills the slider');
+    t.assert(/id="jw-max-temp-slider"[^>]*value="14"/.test(html2),
+      'the record high prefills the slider');
+    t.assert(/jw-weather-badge">Forecast</.test(html2),
+      'A prefill is still not a log — the badge stays Forecast');
+  });
+
   // User request: section 7 (Weather: Forecast vs Actual) got the same amber
   // plan-vs-actual box the Gear and Hydration cards use, so the two temperature
   // sliders say how far the day landed from the forecast.
