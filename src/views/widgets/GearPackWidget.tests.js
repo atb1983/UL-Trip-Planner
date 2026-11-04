@@ -15836,6 +15836,26 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the rendered card states a weight total instead of "weights unknown"');
     t.assert(!/gpa-item-wt gpa-item-wt--none">—</.test(card),
       'and no row falls back to the em dash');
+
+    // NOT IN YOUR CLOSET travels WITH the row (user request: the recommendation
+    // is not in the closet, "which is fine", but the row has to say so). The
+    // pack owns the fact — it is the one that knows whether an owned item
+    // satisfies the requirement — so the publish states it and the card only
+    // reports it.
+    const flagged = starters.filter((r) => r.notInCloset === true);
+    t.assert(flagged.length > 0,
+      'precondition: some rows are not in the closet (got '
+        + JSON.stringify(starters.map((r) => [r.name, r.notInCloset === true])) + ')');
+    const closetGetter = sb.sandbox.window._getAllClosetItems || sb.sandbox._getAllClosetItems;
+    const owned = (typeof closetGetter === 'function') ? (closetGetter() || []) : null;
+    t.assert(Array.isArray(owned),
+      'precondition: the pack one closet reader is reachable from the sandbox');
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const ownedNames = owned.map((i) => norm(i && (i.name || i.item)));
+    const wrong = flagged.filter((r) => ownedNames.indexOf(norm(r.name)) !== -1);
+    t.assert(wrong.length === 0,
+      'and a row the closet OWNS is never flagged (got '
+        + JSON.stringify(wrong.map((r) => r.name)) + ')');
   });
 
   // ── Session isolation: one pack surface can be mounted in several places at
