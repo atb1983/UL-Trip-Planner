@@ -5229,16 +5229,21 @@ function _openJournalEditModal(slotEl, props, opener) {
   if (mainEl && archivedRecord && typeof mountJournalFull === 'function') {
     try {
       mainEl.innerHTML = '';
+      // THE JOURNAL EDITOR, SEEDED FROM THE RECORD (user report: the wrap card's
+      // "Trail Journal" opened the trip SUMMARY — its recap card — instead of the
+      // journal). `mode:'summary'` renders the read-only recap (hero, stats, tabs)
+      // whatever `tab` says, so the one door labelled after the log showed the
+      // trip. Edit mode reads `props.trip.days` per field (see mountJournalFull's
+      // record merge), so the day editor opens on the notes the user wrote, and
+      // `_archiveEntry` sends every save back through `_jfSaveArchivedDay` into
+      // the record rather than the (cleared) live journal.
       mountJournalFull(mainEl, {
-        mode: 'summary',
-        readOnly: true,
-        summary: true,
-        tab: 'journal',
+        mode: 'edit',
         trip: archivedRecord,
         _archiveEntry: archivedRecord,
         activeDay: activeDay
       });
-    } catch (_) { /* the record summary is the whole surface here */ }
+    } catch (_) { /* the record editor is the whole surface here */ }
   } else if (mainEl && window.mountJournalWidget) {
     try {
       // The modal's main canvas is ALWAYS the full interactive journal
