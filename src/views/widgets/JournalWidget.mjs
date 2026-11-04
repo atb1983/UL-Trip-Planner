@@ -249,6 +249,90 @@ function _createEmptyDay(dayKey, title) {
   };
 }
 
+// THE RECORD THE EDITOR IS WRITING BACK INTO, when the Edit Journal modal was
+// opened over a finished trip (null for a live trip). The finish teardown clears
+// the live journal, so a record's log is edited here and has to land back in the
+// record — otherwise the change lived only in a key the NEXT trip owns.
+var _archiveEntry = null;
+
+/** EVERY day map an archived record carries, merged into one.
+ *  A record can hold its days in more than one home at once (`entry.journal.days`
+ *  is the finish path's, `entry.days` is the top-level map other readers use).
+ *  Taking only the first home dropped the other days on a write, so every home
+ *  contributes and the journal home wins for a day they both name.
+ */
+function _archiveDaysOf(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : null;
+  var rv = (entry.review && typeof entry.review === 'object') ? entry.review : null;
+  var homes = [entry.journal, entry.journalData, mp && mp.journal, rv && rv.journal,
+    entry.days, mp && mp.days, rv && rv.days];
+  var out = null;
+  for (var i = 0; i < homes.length; i++) {
+    var h = homes[i];
+    if (!h || typeof h !== 'object' || Array.isArray(h)) continue;
+    var days = h.days || h;
+    if (!days || typeof days !== 'object' || Array.isArray(days)) continue;
+    var keys = Object.keys(days);
+    if (!keys.length) continue;
+    if (!out) out = {};
+    for (var k = 0; k < keys.length; k++) {
+      if (!Object.prototype.hasOwnProperty.call(out, keys[k])) out[keys[k]] = days[keys[k]];
+    }
+  }
+  return out;
+}
+
+/** The record with this journal state written into it: the finish path's home
+ *  (`journal`) AND the top-level day map, because readers look at both
+ *  (`atJournalPayloadOf` resolves `entry.days` first; the summary reads
+ *  `trip.days`). Days the edit did not touch are carried over, never dropped.
+ */
+function _archiveNextOf(entry, state) {
+  var next = {};
+  for (var k in entry) { if (Object.prototype.hasOwnProperty.call(entry, k)) next[k] = entry[k]; }
+  var home = (entry.journal && typeof entry.journal === 'object' && !Array.isArray(entry.journal)) ? entry.journal : {};
+  var journal = {};
+  for (var hk in home) { if (Object.prototype.hasOwnProperty.call(home, hk)) journal[hk] = home[hk]; }
+  for (var sk in state) {
+    if (!Object.prototype.hasOwnProperty.call(state, sk) || sk === 'days') continue;
+    journal[sk] = state[sk];
+  }
+  var days = _archiveDaysOf(entry) || {};
+  var daysNext = {};
+  for (var dk in days) { if (Object.prototype.hasOwnProperty.call(days, dk)) daysNext[dk] = days[dk]; }
+  var stateDays = state.days || {};
+  for (var ek in stateDays) { if (Object.prototype.hasOwnProperty.call(stateDays, ek)) daysNext[ek] = stateDays[ek]; }
+  journal.days = daysNext;
+  next.journal = journal;
+  next.days = daysNext;
+  // The record says it was edited after the trip — the same stamp the pack audit
+  // and the post-trip note write (js/trip-record-edit.mjs reads
+  // `editedAfterTripAt`). A correction is allowed; an invisible one is not.
+  next.editedAfterTripAt = Date.now();
+  return next;
+}
+
+/** Write the editor's state back into the archived record through the ONE
+ *  archived-write seam (`atUpdateArchivedTrip`, which replaces the entry in
+ *  place across both history stores). A record that cannot be found is left
+ *  alone — the live save has already landed, and an input handler must never
+ *  throw over a missing record. Returns how many stores were updated.
+ */
+function _writeArchiveRecord(state) {
+  if (!_archiveEntry || !state || typeof state !== 'object') return 0;
+  var updater = (typeof window !== 'undefined' && typeof window.atUpdateArchivedTrip === 'function')
+    ? window.atUpdateArchivedTrip : null;
+  if (!updater) return 0;
+  try {
+    var next = _archiveNextOf(_archiveEntry, state);
+    var wrote = updater(next, _archiveEntry);
+    // Keep the in-memory target in step, so the NEXT save matches in place too.
+    if (wrote) _archiveEntry = next;
+    return wrote;
+  } catch (_) { return 0; }
+}
+
 function _readState() {
   if (typeof window !== 'undefined' && window.JournalService && typeof window.JournalService.readJournalState === 'function') {
     return window.JournalService.readJournalState();
@@ -280,6 +364,7 @@ function _readState() {
 }
 
 function _saveState(state) {
+  if (!state || typeof state !== 'object') return;
   if (typeof window !== 'undefined' && window.JournalService && typeof window.JournalService.saveJournalState === 'function') {
     window.JournalService.saveJournalState(state);
   } else {
@@ -290,6 +375,9 @@ function _saveState(state) {
       }
     } catch (_) {}
   }
+  // Over a finished trip the same edit belongs to the RECORD: the live key is
+  // the next trip's, so writing only there loses the change.
+  _writeArchiveRecord(state);
   // Notify the Trip Journal Companion (side card) that a field changed so it
   // re-synthesizes from the shared journal state (user request: the modal
   // side card was never updating while the main canvas was edited).
@@ -1327,6 +1415,9 @@ function mountJournalWidget(slotEl, props) {
   } catch (_) {}
 
   var dict = _getDict();
+  // The record this editor writes back into, when it was opened over an
+  // archived trip (the Edit Journal modal hands it over). A live mount has none.
+  _archiveEntry = (props._archiveEntry && typeof props._archiveEntry === 'object') ? props._archiveEntry : null;
   // A caller-supplied journal (an archived trip's saved log) is the state; the
   // live key is only the fallback. See `_seedState`.
   var state = _seedState(props.journal);
@@ -3165,6 +3256,8 @@ function mountJournalWidget(slotEl, props) {
 }
 
 function unmountJournalWidget(slotEl) {
+  // The write-back target belongs to the mount that received it.
+  _archiveEntry = null;
   if (slotEl) slotEl.innerHTML = '';
 }
 

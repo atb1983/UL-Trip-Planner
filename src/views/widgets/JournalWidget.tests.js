@@ -65,6 +65,30 @@ function buildMockSlot() {
   return slot;
 }
 
+// Only the trip-name field is answered by this slot: the editor's input handler
+// (`state.tripName = this.value; _saveState(state)`) is the smallest real save
+// path, so a test can drive an edit without a DOM.
+function buildInteractiveSlot() {
+  const slot = buildMockSlot();
+  const els = {};
+  slot.querySelector = function (sel) {
+    if (sel !== '#trip-name-input') return null;
+    if (!els[sel]) {
+      els[sel] = {
+        _h: {},
+        value: '',
+        addEventListener(type, fn) { this._h[type] = fn; },
+        fire(type) { const fn = this._h[type]; if (fn) fn.call(this, { type: type, target: this }); },
+        classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+        setAttribute() {}, getAttribute() { return ''; }, focus() {}, closest() { return null; }
+      };
+    }
+    return els[sel];
+  };
+  slot._els = els;
+  return slot;
+}
+
 function buildSandbox(storage) {
   storage = storage || {};
   const win = {
@@ -179,6 +203,62 @@ async function runTests() {
       'the record\u2019s activeDay is the day it opens on (Day 2)');
     t.assert(html.indexOf('data-day="D1"') !== -1,
       'every record day is in the day nav');
+  });
+
+  // USER REQUEST: an edit made after the trip finished must land in the TRIP's
+  // record, not only in the live journal key (which is the next trip's).
+  await tester.group('mountJournalWidget: an edit over an archived record is written back into it', (t) => {
+    const store = {};
+    const sb = buildSandbox(store);
+    vm.runInContext(stripEsm(serviceSrc), sb);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const writes = [];
+    sb.window.atUpdateArchivedTrip = function (next, prev) { writes.push({ next: next, prev: prev }); return 1; };
+    const record = {
+      timestamp: 4242,
+      title: 'Sierra Sur',
+      days: { D0: { notes: 'Arrival day' } },
+      journal: { days: { D1: { notes: 'Cold night, warm pasta' } } },
+    };
+    const slot = buildInteractiveSlot();
+    sb.window.mountJournalWidget(slot, {
+      mode: 'edit',
+      fullPanel: true,
+      activeDay: 'D1',
+      journal: { activeDay: 'D1', days: { D1: { notes: 'Cold night, warm pasta' } } },
+      _archiveEntry: record,
+    });
+
+    const nameInput = slot._els['#trip-name-input'];
+    t.assert(!!nameInput, 'the editor wired its trip name field');
+    if (nameInput) { nameInput.value = 'Sierra Sur \u2014 Day 1'; nameInput.fire('input'); }
+
+    t.assert(writes.length === 1, 'one save hands the record back exactly once');
+    const next = writes[0] && writes[0].next;
+    t.assert(!!next && next.timestamp === 4242,
+      'the record keeps its identity (replaced in place, never duplicated)');
+    t.assert(!!next && next.journal && next.journal.days && next.journal.days.D1 &&
+      next.journal.days.D1.notes === 'Cold night, warm pasta',
+      'the edited day reaches the finish path\u2019s home (journal.days)');
+    t.assert(!!next && next.days && next.days.D0 && next.days.D0.notes === 'Arrival day',
+      'a day that lived in the top-level map survives the write');
+    t.assert(!!next && next.days && next.days.D1,
+      'and the edited day is consolidated into the top-level map too');
+    t.assert(!!next && next.journal.tripName === 'Sierra Sur \u2014 Day 1',
+      'the edit that triggered the save is in the record');
+    t.assert(!!next && typeof next.editedAfterTripAt === 'number' && next.editedAfterTripAt > 0,
+      'the record is stamped edited after the trip (an invisible correction is not allowed)');
+    const live = store.td_active_trip_journal ? JSON.parse(store.td_active_trip_journal) : null;
+    t.assert(!!live && live.tripName === 'Sierra Sur \u2014 Day 1',
+      'the live journal still saves exactly as before');
+
+    // A LIVE MOUNT HAS NO RECORD: nothing is written back, ever.
+    writes.length = 0;
+    const liveSlot = buildInteractiveSlot();
+    sb.window.mountJournalWidget(liveSlot, { mode: 'edit', fullPanel: true });
+    const liveName = liveSlot._els['#trip-name-input'];
+    if (liveName) { liveName.value = 'Live Trip'; liveName.fire('input'); }
+    t.assert(writes.length === 0, 'a live trip\u2019s save never touches an archived record');
   });
 
   await tester.group('mountJournalWidget: 1:1 mockup structure with collapsible TOC, trip banner, 1-tap chips, 9 chromatic cards', (t) => {
