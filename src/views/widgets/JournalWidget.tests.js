@@ -329,6 +329,32 @@ async function runTests() {
       'and its TOC entry');
   });
 
+  // User report: the Hydration & Nutrition plan's Water Carry row said 0.4 L
+  // while the journal's Water row said 0.5 L for the same trip. The pack row is
+  // derived from the SCENARIO's human share; the card now reads that same
+  // figure instead of the draft's stored `hydrationTarget`, which nothing
+  // writes any more.
+  await tester.group('section 9: the water plan states the pack row\u2019s figure', (t) => {
+    const store = {
+      td_shell_designer_draft: JSON.stringify({ activity: 'hike', durationDays: 0.1, hydrationTarget: 0.5 }),
+    };
+    const sb = buildSandbox(store);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    sb.window.HydrationScenarioCalculator = {
+      tripDraftScenario: (d) => d,
+      calculate: () => ({ totalWater: 0.6, humanWater: 0.4, petWater: 0.2, waterPerDay: 0.6, tripDays: 1 }),
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+    t.assert(/Plan 0\.4 L/.test(html),
+      'the water delta states the plan\u2019s human share (0.4 L), the number the pack row shows');
+    t.assert(html.indexOf('Plan 0.5 L') === -1,
+      'the stored hydrationTarget does not override the live plan');
+    t.assert(html.indexOf('Plan 0.6 L') === -1,
+      'and the human + pets total is not presented as one person\u2019s water');
+  });
+
   // User report: the Weather card read "Not set" with "No forecast recorded"
   // beside it over a trip whose Conditions card was already forecasting. A live
   // journal now reads the forecast the DESIGNER cached, through the service's
