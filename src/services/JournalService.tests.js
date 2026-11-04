@@ -178,6 +178,18 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     var withNotes = hydrateJournalFromTrip(pristine());
     assert.strictEqual(withNotes.tripDesc, 'Resupply at White Pass, microspikes for the pass.',
       'the drafted description wins over the composed activity/place line');
+    // A journal seeded by an earlier build with the composed line must adopt
+    // the authored description — that stored line was the seed, not the user.
+    var seeded = pristine();
+    seeded.tripDesc = 'Hike · Madrid, Spain · Sierra de Guadarrama';
+    assert.strictEqual(hydrateJournalFromTrip(seeded).tripDesc,
+      'Resupply at White Pass, microspikes for the pass.',
+      'a stale composed seed is replaced by the drafted description');
+    // Words the user typed are theirs, and always win.
+    var edited = pristine();
+    edited.tripDesc = 'My own words about this trip.';
+    assert.strictEqual(hydrateJournalFromTrip(edited).tripDesc, 'My own words about this trip.',
+      'a user-edited description is never overwritten');
     assert.strictEqual(Object.keys(state.days).length, 3, 'one day entry per planned duration day');
     assert.match(state.days.D0.title, /^Day 1/, 'D0 titled Day 1');
     assert.match(state.days.D2.title, /^Day 3/, 'last day titled Day 3');
