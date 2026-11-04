@@ -1400,6 +1400,31 @@
   }
 
   /**
+   * A meal's clean-up guidance — '' for an eat-as-is meal.
+   *
+   * ONE rule, two readers: the details pane's notes view and `_mealNotes` (which
+   * the log row and the printed sheets quote). The clean-up text the planner
+   * ships is cold-soak advice — a jar, four hours, a rinse — so a `nocook` meal
+   * has nothing for it to explain and it travels nowhere (user request: "if no
+   * cook item do not show the cold soak clean up section").
+   */
+  function _cleanupTextFor(meal) {
+    if (!meal || meal.kind === 'nocook') return '';
+    var text = '';
+    try {
+      var P = _planner();
+      if (P && typeof P.mealText === 'function') {
+        var c = P.mealText(meal, _locale(), 'cleanup') || P.mealText(meal, _locale(), 'clean');
+        if (Array.isArray(c)) text = c.filter(Boolean).join('\n');
+        else if (typeof c === 'string') text = c;
+      }
+    } catch (_) { text = ''; }
+    if (!text && meal.cleanupNotes) text = String(meal.cleanupNotes || '');
+    if (!text && meal.cleanNotes) text = String(meal.cleanNotes || '');
+    return text;
+  }
+
+  /**
    * A meal's own words: its free-text note plus the prep and clean-up guidance
    * the planner publishes.
    *
@@ -1416,7 +1441,10 @@
       var P = _planner();
       if (P && typeof P.mealText === 'function') {
         var cook = P.mealText(meal, _locale(), 'prep');
-        var clean = P.mealText(meal, _locale(), 'cleanup') || P.mealText(meal, _locale(), 'clean');
+        // The SAME rule as the pane (`_cleanupTextFor`): a no-cook meal has no
+        // clean-up for a soak to explain, and this string is what the log row
+        // and the printed sheets quote.
+        var clean = _cleanupTextFor(meal);
         if (Array.isArray(cook)) cook = cook.filter(Boolean).join(' ');
         if (Array.isArray(clean)) clean = clean.filter(Boolean).join(' ');
         if (typeof cook === 'string' && cook.trim()) parts.push(cook.trim());
@@ -2464,17 +2492,9 @@
     } catch (_) { prepText = ''; }
     if (!prepText && meal.prepNotes) prepText = String(meal.prepNotes || '');
     if (!prepText && meal.prep) prepText = String(meal.prep || '');
-    var cleanupText = '';
-    try {
-      var P3 = _planner();
-      if (P3 && typeof P3.mealText === 'function') {
-        var c = P3.mealText(meal, _locale(), 'cleanup') || P3.mealText(meal, _locale(), 'clean');
-        if (Array.isArray(c)) cleanupText = c.filter(Boolean).join('\n');
-        else if (typeof c === 'string') cleanupText = c;
-      }
-    } catch (_) { cleanupText = ''; }
-    if (!cleanupText && meal.cleanupNotes) cleanupText = String(meal.cleanupNotes || '');
-    if (!cleanupText && meal.cleanNotes) cleanupText = String(meal.cleanNotes || '');
+    // Empty for an eat-as-is meal, so the notes view neither offers nor prints a
+    // cold-soak section for it (see `_cleanupTextFor`).
+    var cleanupText = _cleanupTextFor(meal);
     // Cook mode defaults to ON for hot meals, OFF for cold-soak meals; the
     // switch lets the reader override it per meal. Prep shows in cook mode,
     // cleanup in cold-soak mode — one set of guidance at a time.
@@ -2579,7 +2599,7 @@
             // to soak, so its clean-up notes wear a cold-soak heading nowhere
             // (user request: "if no cook item do not show the cold soak clean
             // up section"). Stated once, in the pane's own three readings.
-            (cleanupText && meal.kind !== 'nocook'
+            (cleanupText
               ? '<div class="hnp-details-label">' + _esc(_t('panel.hydrationNutrition.detailNotesClean', 'Cold soak & clean-up')) + '</div>' +
                 '<p class="hnp-details-note">' + _esc(cleanupText) + '</p>'
               : '') +
@@ -8710,7 +8730,7 @@ function _packOpenHtml() {
               _esc((en.ingredients || []).join('\n')) + '</textarea></label>' +
           '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldSteps', 'Method — one step per line')) + '</span>' +
             '<textarea id="hnp-m-steps" rows="3" placeholder="' +
-              _esc(_t('panel.hydrationNutrition.fieldStepsHint', 'Mix everything in a jar\nLeave overnight')) + '">' +
+              _esc(_t('panel.hydrationNutrition.fieldStepsHint', 'Mix the dry parts\nPortion into bags')) + '">' +
               _esc((en.steps || []).join('\n')) + '</textarea></label>' +
         '</div>' +
       '</details>' +
