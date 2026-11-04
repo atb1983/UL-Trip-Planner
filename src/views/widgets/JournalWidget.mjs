@@ -306,6 +306,13 @@ function _archiveNextOf(entry, state) {
   journal.days = daysNext;
   next.journal = journal;
   next.days = daysNext;
+  // A rename belongs to the TRIP, not to the journal: the record's title is
+  // what history, the summary and the wrap cards read. Only a state that
+  // carries a name can rename the record.
+  if (Object.prototype.hasOwnProperty.call(state, 'tripName')) {
+    next.tripName = state.tripName;
+    next.title = state.tripName;
+  }
   // The record says it was edited after the trip — the same stamp the pack audit
   // and the post-trip note write (js/trip-record-edit.mjs reads
   // `editedAfterTripAt`). A correction is allowed; an invisible one is not.
@@ -331,6 +338,53 @@ function _writeArchiveRecord(state) {
     if (wrote) _archiveEntry = next;
     return wrote;
   } catch (_) { return 0; }
+}
+
+/** The journal's trip-name field IS the trip's name (user request: renaming it
+ *  in the journal must repaint the Active Trip hero and the Trip Summary banner,
+ *  not only the journal header). Both read the canonical designer draft
+ *  (`atHydrateHeaderFromDraft` → `atReadRawTripDraft`; the summary's
+ *  `_getDraft`), so the typed name is written there through the ONE draft-key
+ *  seam and every live surface is re-hydrated from it. Never throws: an input
+ *  handler must not break the editor over a malformed draft.
+ */
+function _syncTripName(raw) {
+  var name = String(raw == null ? '' : raw).trim();
+  var wrote = false;
+  try {
+    var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+    var key = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+      ? window.tdDraftKey() : 'td_shell_designer_draft';
+    var rawDraft = (ls && key) ? ls.getItem(key) : null;
+    if (rawDraft) {
+      var draft = JSON.parse(rawDraft);
+      if (draft && typeof draft === 'object' && !Array.isArray(draft)) {
+        draft.tripName = name;
+        // Typed by the user — no longer the designer's generated seed, which
+        // tripname.mjs would otherwise re-derive over the user's own name.
+        draft.tripNameAuto = false;
+        ls.setItem(key, JSON.stringify(draft));
+        wrote = true;
+      }
+    }
+  } catch (_) { /* malformed draft — the journal save has already landed */ }
+  // Repaint the hero now: it is mounted beside the journal and reads this draft.
+  try {
+    if (typeof window !== 'undefined' && typeof window.atHydrateHeaderFromDraft === 'function' &&
+        typeof document !== 'undefined' && document) {
+      // Whole document: the hydrator resolves the one hero + title node and
+      // must not depend on which slot currently hosts them.
+      window.atHydrateHeaderFromDraft(document);
+    }
+  } catch (_) { /* the hero repaint is best-effort */ }
+  // Other mounted surfaces (Trip Summary) re-read the draft on this event.
+  try {
+    if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' &&
+        typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('trip:renamed', { detail: { name: name } }));
+    }
+  } catch (_) {}
+  return wrote;
 }
 
 function _readState() {
@@ -2195,6 +2249,9 @@ function mountJournalWidget(slotEl, props) {
     tripNameInput.addEventListener('input', function () {
       state.tripName = this.value;
       _saveState(state);
+      // The trip's name is not the journal's private field: the hero and the
+      // summary read the canonical draft, so a rename is written there too.
+      _syncTripName(this.value);
       _notifyCompanionUpdate();
     });
   }
