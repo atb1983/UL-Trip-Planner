@@ -12992,6 +12992,79 @@ tester.group('Group 33-B2 — Brief step state line names caution advisories', f
     'serious advisory → state line reads Review advisories (got "' + run(s) + '")');
 });
 
+// ─── Group 33-C: the AT right sidebar opens COLLAPSED for a new reader ──
+// User request: the Briefing column (.at-side-panel at-side-briefing, the
+// canvas side rail) starts collapsed for a reader who has never chosen, and a
+// manual collapse/expand is the only thing that gets remembered afterwards.
+tester.group('Group 33-C — AT right sidebar defaults collapsed, manual choice persists', function () {
+  function buildSideHarness(stored) {
+    const win = makeDefaultSandboxWindow();
+    if (stored !== null) win.localStorage.setItem('td_at_side_collapsed', stored);
+    const grid = { _klass: '' };
+    grid.classList = {
+      contains: function (c) { return grid._klass.split(/\s+/).indexOf(c) !== -1; },
+      add: function (c) { if (!grid.classList.contains(c)) grid._klass = (grid._klass + ' ' + c).trim(); },
+      remove: function (c) { grid._klass = grid._klass.split(/\s+/).filter(function (x) { return x !== c; }).join(' '); },
+      toggle: function (c, on) { if (on) grid.classList.add(c); else grid.classList.remove(c); return !!on; },
+    };
+    const collapseBtn = {
+      _attrs: { 'aria-expanded': 'true' },
+      _clicks: [],
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      getAttribute: function (n) { return this._attrs[n] === undefined ? null : this._attrs[n]; },
+      addEventListener: function (ev, fn) { if (ev === 'click') this._clicks.push(fn); },
+    };
+    const expandTab = {
+      hidden: true,
+      _clicks: [],
+      addEventListener: function (ev, fn) { if (ev === 'click') this._clicks.push(fn); },
+    };
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-canvas-grid') return grid;
+        if (sel === '#at-side-collapse-btn') return collapseBtn;
+        if (sel === '#at-side-expand-tab') return expandTab;
+        return null;
+      },
+    };
+    const sandbox = runOrchestratorInSandbox(win);
+    sandbox.atWireSideCollapse(canvas);
+    return { sandbox: sandbox, grid: grid, collapseBtn: collapseBtn, expandTab: expandTab };
+  }
+
+  // 1. No stored choice → COLLAPSED, and the default itself is not written (an
+  //    unwritten key is what "has not chosen yet" means).
+  const h1 = buildSideHarness(null);
+  tester.assert(h1.grid.classList.contains('side-collapsed'),
+    'a reader who has not chosen yet mounts with the sidebar collapsed');
+  tester.assertEq(h1.collapseBtn.getAttribute('aria-expanded'), 'false',
+    'the collapse control announces the collapsed state');
+  tester.assert(h1.expandTab.hidden === false, 'the expand tab is the way back in');
+  tester.assert(h1.sandbox.window.localStorage.getItem('td_at_side_collapsed') === null,
+    'the default is not persisted — only a manual choice writes the key');
+
+  // 2. Manual expand is remembered.
+  h1.expandTab._clicks[0]();
+  tester.assert(!h1.grid.classList.contains('side-collapsed'), 'the expand tab opens the sidebar');
+  tester.assertEq(h1.sandbox.window.localStorage.getItem('td_at_side_collapsed'), 'false',
+    'and the expand is persisted');
+
+  // 3. A stored expand wins over the collapsed default, and a manual collapse
+  //    is remembered the same way.
+  const h2 = buildSideHarness('false');
+  tester.assert(!h2.grid.classList.contains('side-collapsed'),
+    'a stored expanded choice wins over the collapsed default');
+  h2.collapseBtn._clicks[0]();
+  tester.assert(h2.grid.classList.contains('side-collapsed'), 'the collapse control closes the sidebar');
+  tester.assertEq(h2.sandbox.window.localStorage.getItem('td_at_side_collapsed'), 'true',
+    'and the collapse is persisted');
+
+  // 4. A stored collapse survives the next mount.
+  const h3 = buildSideHarness('true');
+  tester.assert(h3.grid.classList.contains('side-collapsed'),
+    'a stored collapsed choice stays collapsed on the next mount');
+});
+
 // ─── Group 33-D: Gear Pack right panel — wrapped cards + rail-tab routing ──
 // The weight/category side cards are wrapped in ONE .at-side-panel
 // (id="at-side-gear-panel") and revealed when the Gear Pack rail tab

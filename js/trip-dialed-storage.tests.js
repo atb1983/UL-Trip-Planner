@@ -204,6 +204,7 @@ async function runTests() {
     ls.setItem('td_dw_section_collapse', JSON.stringify({ focus: false, secondary: false }));
     ls.setItem('td_at_ov_section_collapse', JSON.stringify({ focus: false, secondary: false }));
     ls.setItem('td_at_side_gear_collapse', JSON.stringify({ category: false }));
+    ls.setItem('td_at_side_collapsed', 'false');
     // Widget gallery view/sort/collapse + custom activity pack + dashboard
     // widget visibility/order: user-oriented prefs that must NOT cross
     // accounts (a fresh signup sees none of the prior session).
@@ -243,6 +244,7 @@ async function runTests() {
     t.assert(ls._has('td_dw_section_collapse') === false, 'dashboard section collapse wiped (cross-user leak)');
     t.assert(ls._has('td_at_ov_section_collapse') === false, 'AT section collapse wiped (cross-user leak)');
     t.assert(ls._has('td_at_side_gear_collapse') === false, 'AT side-card collapse wiped (cross-user leak)');
+    t.assert(ls._has('td_at_side_collapsed') === false, 'AT right-sidebar collapse wiped (the collapsed default is per reader)');
     t.assert(ls._has('td_widget_view') === false, 'widget gallery view wiped (cross-user leak)');
     t.assert(ls._has('td_widget_collapsed') === false, 'widget gallery collapse wiped (cross-user leak)');
     t.assert(ls._has('td_widget_visibility') === false, 'dashboard widget visibility wiped (cross-user leak)');

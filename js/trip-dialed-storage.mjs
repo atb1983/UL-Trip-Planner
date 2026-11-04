@@ -173,6 +173,12 @@
     'td_dw_section_collapse',
     'td_at_ov_section_collapse',
     'td_at_side_gear_collapse',
+    // The Active Trip right sidebar's own collapse choice (Briefing / Active
+    // Trip / Journal / Gear column). LOCAL-ONLY like the two keys above, so it
+    // must be wiped with them: the collapsed default is a NEW-READER state, and
+    // a leftover 'false' would walk the next account straight into the previous
+    // reader's expanded column.
+    'td_at_side_collapsed',
     // widget catalogue view / sort / group / collapse (LOCAL-ONLY gallery
     // prefs) + dashboard widget visibility/order (server-synced per user,
     // but the local copy must be wiped at account boundaries so a fresh
