@@ -143,6 +143,44 @@ async function runTests() {
       'and the day buttons still render');
   });
 
+  // A finished trip's live journal is cleared at finish, so the wrap hub opens
+  // the editor with the RECORD's own journal. The editor must render that
+  // state — never the live key (another trip's log) and never an empty day.
+  await tester.group('mountJournalWidget: a supplied journal state is what the editor renders', (t) => {
+    const store = {
+      td_active_trip_journal: JSON.stringify({
+        version: 1, tripName: 'Other Trip', tripDesc: '', tripPhotoUrl: '',
+        activeDay: 'D0', days: { D0: { notes: 'Another trip\u2019s log' } },
+      }),
+    };
+    const sb = buildSandbox(store);
+    vm.runInContext(stripEsm(serviceSrc), sb);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, {
+      mode: 'edit',
+      fullPanel: true,
+      journal: {
+        tripName: 'Sierra Sur',
+        activeDay: 'D1',
+        days: {
+          D0: { notes: 'First day notes', rating: 4 },
+          D1: { notes: 'Cold night, warm pasta', rating: 5, distance: 12.5 },
+        },
+      },
+    });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Cold night, warm pasta') !== -1,
+      'the record day\u2019s notes are in the editor');
+    t.assert(html.indexOf('Another trip\u2019s log') === -1,
+      'the live key is NOT the source when a journal is supplied (no other trip leaks in)');
+    t.assert(html.indexOf('Active Day Log (Day 2)') !== -1,
+      'the record\u2019s activeDay is the day it opens on (Day 2)');
+    t.assert(html.indexOf('data-day="D1"') !== -1,
+      'every record day is in the day nav');
+  });
+
   await tester.group('mountJournalWidget: 1:1 mockup structure with collapsible TOC, trip banner, 1-tap chips, 9 chromatic cards', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb);

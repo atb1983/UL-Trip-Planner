@@ -2579,6 +2579,24 @@ async function runTests() {
     if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
     t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
       'and it still closes');
+
+    // THE PANEL THE CARD SHOWS IS THE LIVE EDITOR — and that editor must be
+    // filled with the finished trip's saved log (user request). The finish
+    // path writes the journal under `entry.journal`, so that record takes the
+    // editor branch and its days are handed over as the editor state.
+    const nested = { timestamp: 2, tripName: 'Sierra Sur', journal: { days: { D0: { notes: 'Cold night, warm pasta' } } } };
+    editorCalls.length = 0;
+    sb.window.journalOpenEditModal(atSlot, { trip: nested, _archiveEntry: nested });
+    const nOv = bodyChildren.find((el) => el.className.indexOf('je-em') !== -1);
+    t.assert(nOv, 'the modal opens over a record whose log lives under journal.days');
+    t.assert(editorCalls.length === 1 && editorCalls[0].mode === 'edit',
+      'and it mounts the LIVE editor — the panel the user asked to keep');
+    t.assert(editorCalls[0].journal && editorCalls[0].journal.days &&
+      editorCalls[0].journal.days.D0 &&
+      editorCalls[0].journal.days.D0.notes === 'Cold night, warm pasta',
+      'the editor receives the record journal as its state (got '
+        + JSON.stringify(editorCalls[0].journal) + ')');
+    if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
   });
 
   // Audit 2026-09 J5: _jfTT(en, es) routed through globalT(en) and a
