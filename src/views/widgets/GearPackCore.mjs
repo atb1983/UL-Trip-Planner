@@ -1866,6 +1866,21 @@ function _ghostRow(name, entry) {
       var base = _planBaseKeyOf(list[i] && (list[i].name || list[i].item || list[i]._name));
       if (base) lastIdx[base] = i;
     }
+    // A BASE WHOSE AMOUNT IS ONE HAS NO SUFFIX: the plan writes "Electrolyte
+    // Tabs" at a single tab and only states " x2" above one, so stepping DOWN
+    // from two tabs leaves a bare name beside the suffixed one. A bare name that
+    // equals a base the list already stated is that base's newest statement, not
+    // a different row. Only bare names matching a KNOWN base take part, so an
+    // ordinary row is never touched.
+    for (var m = 0; m < list.length; m++) {
+      var bareRow = list[m];
+      if (!bareRow) continue;
+      var bareName = String(bareRow.name || bareRow.item || bareRow._name || '');
+      if (!bareName || _planBaseKeyOf(bareName)) continue;
+      var bareKey = _normGearName(bareName);
+      if (!bareKey || lastIdx[bareKey] === undefined) continue;
+      lastIdx[bareKey] = m;
+    }
     var removed = 0;
     for (var j = list.length - 1; j >= 0; j--) {
       var row = list[j];
@@ -7214,7 +7229,9 @@ function _scanTripTemps(dayArr, draft) {
       // name) showed one row while the exported pack printed all three.
       // Drop the other spellings of this base first, so the insert below adds the
       // single entry the base is allowed to have.
-      var addBase = _planBaseKeyOf(name);
+      // The bare name is a base too: an amount of one carries no suffix, so a
+      // step from "Electrolyte Tabs x2" to one tab writes "Electrolyte Tabs".
+      var addBase = _planBaseKeyOf(name) || _normGearName(name);
       if (addBase) {
         for (var pi = plan.length - 1; pi >= 0; pi--) {
           var pRow = plan[pi] || {};
