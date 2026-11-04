@@ -21563,8 +21563,8 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
     'the payload resolver reads a journal embedded under missionParams or review');
   tester.assert(/atReadJournalRecord\(\) \|\| atReadLatestArchivedTrip\(\)/.test(viewSrc),
     'the wrap hub counts the SAME record the card opens');
-  tester.assert(/\{ mode: 'edit', trip: rec, _archiveEntry: rec \}/.test(cardSrc),
-    'the record travels as props.trip into the JOURNAL EDITOR (never the recap), with _archiveEntry as the write-back');
+  tester.assert(/\{ mode: 'summary', trip: rec, summary: true \}/.test(cardSrc),
+    'the record travels as props.trip — the day list and every day\u2019s content come off it');
   tester.assert(cardSrc.indexOf('atShowArchivedJournalReview') > cardSrc.indexOf('mountJournalFull'),
     'the read-only review is now only the no-surface fallback');
 

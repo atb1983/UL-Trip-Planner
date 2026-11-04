@@ -599,36 +599,6 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
  * review and notes are the trip's own facts and an edit to one day's log has no
  * business rewriting them.
  */
-/**
- * THE ARCHIVED RECORD'S DAY MAP, WHEREVER THE ARCHIVE PUT IT.
- *
- * The finish path writes the journal state under `entry.journal` (days inside
- * it); an entry composed elsewhere nests the same shape under `journalData`,
- * `missionParams` or `review`, and an entry already edited here carries a
- * top-level `days`. Reading `entry.days` alone made an archived trip's editor
- * open BLANK over a log that was saved one level down (user report: "now you
- * are opening the right journal panel. however it is not filled in with the
- * data saved"). First non-empty map wins, matching `atJournalPayloadOf`.
- */
-function _jfRecordDaysOf(entry) {
-  if (!entry || typeof entry !== 'object') return null;
-  var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : null;
-  var rv = (entry.review && typeof entry.review === 'object') ? entry.review : null;
-  var journals = [entry.journal, entry.journalData, mp && mp.journal, rv && rv.journal];
-  var maps = [entry.days, mp && mp.days, rv && rv.days];
-  for (var ji = 0; ji < journals.length; ji++) {
-    var home = journals[ji];
-    if (home && typeof home === 'object' && !Array.isArray(home)) maps.push(home.days);
-  }
-  for (var mi = 0; mi < maps.length; mi++) {
-    var map = maps[mi];
-    if (map && typeof map === 'object' && !Array.isArray(map)) {
-      if (Object.keys(map).length) return map;
-    }
-  }
-  return null;
-}
-
 function _jfSaveArchivedDay(slotEl, props, entry, dayKey, dayData) {
   var updater = (typeof window !== 'undefined' && typeof window.atUpdateArchivedTrip === 'function')
     ? window.atUpdateArchivedTrip : null;
@@ -638,10 +608,7 @@ function _jfSaveArchivedDay(slotEl, props, entry, dayKey, dayData) {
   if (!updater) { toast('This trip record cannot be edited here.'); return false; }
   var next = {};
   for (var k in entry) { if (Object.prototype.hasOwnProperty.call(entry, k)) next[k] = entry[k]; }
-  // THE DAY SOURCE, RESOLVED — and consolidated into `next.days`, so the days
-  // that lived in a nested home (`entry.journal.days` …) are not dropped by a
-  // top-level map that holds only the edited one.
-  var days = _jfRecordDaysOf(entry) || {};
+  var days = (entry.days && typeof entry.days === 'object' && !Array.isArray(entry.days)) ? entry.days : {};
   var daysNext = {};
   for (var dk in days) { if (Object.prototype.hasOwnProperty.call(days, dk)) daysNext[dk] = days[dk]; }
   daysNext[dayKey] = dayData;
@@ -4158,17 +4125,14 @@ function mountJournalFull(slotEl, props) {
   var state = _readState();
   var activeDayKey = props.activeDay || state.activeDay || 'D0';
   // Historical trips (props.trip/tripObj — Trip Details from HistoryPanel)
-  // carry their OWN per-day journal. The archive writes it under
-  // `entry.journal.days` (the finish path) or `missionParams`/`review`, and an
-  // entry already edited here carries a top-level `days` — so the day source is
-  // RESOLVED, never assumed to be `trip.days`. Reading only the top level made
-  // the editor open blank over a saved log (user report).
+  // carry their OWN per-day journal in trip.days. Default the visible day
+  // to the archived trip's first day when the live-state day isn't part of
+  // the archived journal (live state may be empty or another trip's).
   var _histTrip = props.trip || props.tripObj || null;
-  var _histDays = _jfRecordDaysOf(_histTrip);
-  if (!_histDays && props._archiveEntry) _histDays = _jfRecordDaysOf(props._archiveEntry);
-  if (_histDays) {
-    var _tkeys = Object.keys(_histDays);
-    if (_tkeys.length && !_histDays[activeDayKey]) activeDayKey = _tkeys[0];
+  if (_histTrip && _histTrip.days && typeof _histTrip.days === 'object' &&
+      !Array.isArray(_histTrip.days) && !props.activeDay) {
+    var _tkeys = Object.keys(_histTrip.days);
+    if (_tkeys.length && !_histTrip.days[activeDayKey]) activeDayKey = _tkeys[0];
   }
   var dayData = (state.days && state.days[activeDayKey]) || {};
   // THE RECORD IS THE DAY SOURCE WHEN ONE IS PASSED (user report: the wrap
@@ -4177,8 +4141,8 @@ function mountJournalFull(slotEl, props) {
   // and the summary — came up with nothing even though the archived ENTRY
   // carries its own per-day log. The record wins per field, the same merge the
   // summary does further down.
-  if (_histDays) {
-    var _recDay = _histDays[activeDayKey];
+  if (_histTrip && _histTrip.days && typeof _histTrip.days === 'object' && !Array.isArray(_histTrip.days)) {
+    var _recDay = _histTrip.days[activeDayKey];
     if (_recDay && typeof _recDay === 'object') {
       var _mergedDay = {};
       for (var _sdk in dayData) { if (Object.prototype.hasOwnProperty.call(dayData, _sdk)) _mergedDay[_sdk] = dayData[_sdk]; }
@@ -5289,36 +5253,29 @@ function _openJournalEditModal(slotEl, props, opener) {
 
   var activeDay = (props && props.activeDay) || undefined;
   // A RECORD IS NOT THE LIVE JOURNAL (user report: the wrap hub's "Trail
-  // Journal" card opened a BLANK modal over a finished trip). `mountJournalWidget`
-  // is the LIVE editor — it always renders `_readState()`, and a finished trip's
-  // live journal is cleared at finish, so an archived record has to open through
-  // the day editor seeded from the record's own days (saved back by
-  // `_jfSaveArchivedDay`). The days are resolved through `_jfRecordDaysOf`, NOT
-  // `entry.days`: the finish path writes the journal under `entry.journal`, so a
-  // top-level-only check missed every record and fell through to the empty live
-  // editor (user report: right panel opened, no data).
-  var _recCandidate = (props && (props._archiveEntry || props.trip)) || null;
-  var _recDays = _jfRecordDaysOf(_recCandidate);
-  var archivedRecord = _recDays ? _recCandidate : null;
+  // Journal" card opened a BLANK modal over a finished trip whose log the trip
+  // summary showed). `mountJournalWidget` is the LIVE editor — it always
+  // renders `_readState()`, and a finished trip's live journal is cleared at
+  // finish, so an archived record has to open through the surface that reads
+  // `props.trip.days`: the record summary, whose own Edit action opens the day
+  // editor seeded from the record and saves back into it (`_jfSaveArchivedDay`).
+  var archivedRecord = null;
+  if (props && props._archiveEntry && props._archiveEntry.days) archivedRecord = props._archiveEntry;
+  else if (props && props.trip && props.trip.days) archivedRecord = props.trip;
   var mainEl = ov.querySelector ? ov.querySelector('[data-je-em-main]') : null;
   if (mainEl && archivedRecord && typeof mountJournalFull === 'function') {
     try {
       mainEl.innerHTML = '';
-      // THE JOURNAL EDITOR, SEEDED FROM THE RECORD (user report: the wrap card's
-      // "Trail Journal" opened the trip SUMMARY — its recap card — instead of the
-      // journal). `mode:'summary'` renders the read-only recap (hero, stats, tabs)
-      // whatever `tab` says, so the one door labelled after the log showed the
-      // trip. Edit mode reads `props.trip.days` per field (see mountJournalFull's
-      // record merge), so the day editor opens on the notes the user wrote, and
-      // `_archiveEntry` sends every save back through `_jfSaveArchivedDay` into
-      // the record rather than the (cleared) live journal.
       mountJournalFull(mainEl, {
-        mode: 'edit',
+        mode: 'summary',
+        readOnly: true,
+        summary: true,
+        tab: 'journal',
         trip: archivedRecord,
         _archiveEntry: archivedRecord,
-        activeDay: (_recDays && activeDay && _recDays[activeDay]) ? activeDay : undefined
+        activeDay: activeDay
       });
-    } catch (_) { /* the record editor is the whole surface here */ }
+    } catch (_) { /* the record summary is the whole surface here */ }
   } else if (mainEl && window.mountJournalWidget) {
     try {
       // The modal's main canvas is ALWAYS the full interactive journal

@@ -2561,12 +2561,11 @@ async function runTests() {
     t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
       'Escape closes the modal');
 
-    // AN ARCHIVED RECORD OPENS ITS JOURNAL, NOT THE RECAP (user report: the
-    // wrap hub's "Trail Journal" card opened "a trip summary" over a finished
-    // trip). The finish teardown clears the live store, so the record's own
-    // `days` must seed the day editor — the LIVE companion editor would render
-    // empty, and `mode:'summary'` would render the recap card that has its own
-    // Edit action instead of the log.
+    // AN ARCHIVED RECORD IS NOT THE LIVE JOURNAL (user report: the wrap hub's
+    // "Trail Journal" card opened a BLANK modal over a finished trip whose log
+    // the trip summary showed). The live editor renders `_readState()`, and the
+    // finish teardown clears that store — so a record must open through the
+    // surface that reads `trip.days` and offers its own Edit.
     const archived = { timestamp: 1, tripName: 'Ciudad Real Loop', days: { D1: { notes: 'Rain all afternoon' } } };
     editorCalls.length = 0;
     sb.window.journalOpenEditModal(atSlot, { trip: archived, _archiveEntry: archived });
@@ -2574,47 +2573,12 @@ async function runTests() {
     t.assert(recOv, 'the modal opens over a finished trip\u2019s record too');
     const recMain = recOv.querySelector('[data-je-em-main]');
     t.assert(editorCalls.length === 0,
-      'the LIVE companion editor is not mounted over a record (it would render empty)');
-    t.assert(recMain && recMain.innerHTML.indexOf('id="jfe-form"') !== -1,
-      'the modal body is the journal day editor, not the trip summary recap');
-    t.assert(recMain && recMain.innerHTML.indexOf('Rain all afternoon') !== -1,
-      'the record\u2019s own day notes seed the editor');
+      'the LIVE editor is not mounted over a record (it would render empty)');
+    t.assert(recMain && recMain.innerHTML.indexOf('Ciudad Real Loop') !== -1,
+      'the modal loads the record\u2019s own journal instead');
     if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
     t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
       'and it still closes');
-
-    // THE ARCHIVE WRITES THE LOG UNDER journal.days, not a top-level days
-    // (user report after the surface fix: "it is not filled in with the data
-    // saved"). The day source is resolved, so the editor must open on the
-    // nested days instead of falling through to the cleared live state.
-    const nested = { timestamp: 2, tripName: 'Sierra Sur', journal: { days: { D0: { notes: 'Cold night, warm pasta' } } } };
-    sb.window.journalOpenEditModal(atSlot, { trip: nested, _archiveEntry: nested });
-    const nestedOv = bodyChildren.find((el) => el.className.indexOf('je-em') !== -1);
-    t.assert(nestedOv, 'a record whose days live under journal.days opens the modal');
-    const nestedMain = nestedOv.querySelector('[data-je-em-main]');
-    t.assert(nestedMain && nestedMain.innerHTML.indexOf('Cold night, warm pasta') !== -1,
-      'journal.days seeds the editor (no blank live state)');
-    if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
-    t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
-      'and it still closes');
-  });
-
-  // An archived save must not DROP the days that live in a nested home: the
-  // write consolidates the resolved map into entry.days, so D0 (edited) and D1
-  // (untouched, from journal.days) both survive.
-  await tester.group('_jfSaveArchivedDay: nested days survive an archived edit', (t) => {
-    const entry = { timestamp: 3, journal: { days: { D0: { notes: 'old' }, D1: { notes: 'rest day' } } } };
-    let written = null;
-    const sb = buildSandbox({});
-    sb.window.atUpdateArchivedTrip = function (next) { written = next; return 1; };
-    vm.runInContext(stripEsm(mjsSrc), sb);
-    t.assert(typeof sb._jfSaveArchivedDay === 'function', '_jfSaveArchivedDay reachable');
-    const ok = sb._jfSaveArchivedDay(null, {}, entry, 'D0', { notes: 'new' });
-    t.assert(ok === true, 'the save reports success');
-    t.assert(written && written.days && written.days.D0 && written.days.D0.notes === 'new',
-      'the edited day is written');
-    t.assert(written && written.days && written.days.D1 && written.days.D1.notes === 'rest day',
-      'the untouched nested day is not dropped');
   });
 
   // Audit 2026-09 J5: _jfTT(en, es) routed through globalT(en) and a
