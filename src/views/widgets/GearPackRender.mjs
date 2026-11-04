@@ -1960,55 +1960,27 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // request: "I was expecting to see Trail mix & jerky x 2"). The count
         // rides beside the name, where the other facts about the row live.
         var planQty = planOwned ? _planRowQty(g) : 0;
-        // A COUNT-shaped derived row states its number in its own name, and it
-        // gets the same stepper: the plan owns the amount either way, so the
-        // press is the same announcement and lands in the planner's own −/+
-        // (user report: "I added a few electrolites but it doesn't show the
-        // gp-qty-step" — a weight cell whose tooltip promised step buttons, on
-        // the one row family that rendered none). The amount-shaped rows (Water
-        // Carry, the animals' rows) stay stepper-less, which is why the weight
-        // cell below also stops promising a control they do not have.
+        // A COUNT-shaped derived row states its number in its own name
+        // ("Electrolyte Tabs x2"): the checklist states an amount and never edits
+        // one — no plan row carries a stepper any more (user request: "do not allow
+        // to change units from the gear checklist (remove those - and + buttons)"),
+        // so the weight cell below must not promise one.
         var derivedQty = planOwned ? _derivedRowQty(g) : 0;
         if (planQty < derivedQty) planQty = derivedQty;
-        // A plan MEAL's servings are the planner's, but the checklist is where the
-        // bag is actually being packed — so this row carries the STEPPER that
-        // changes them, and the plan writes the new count, its weight and this
-        // chip together (user request: "let the me-size stepper on the checklist
-        // row change a plan row's servings").
-        //
-        // A DERIVED hydration row does NOT (user report: "the - and + button
-        // don't work"; request: "for hydration perhaps we could hide those
-        // buttons?"). Two structural reasons, either one sufficient:
-        //  1. its amount is baked into its NAME ("Electrolyte Tabs x2", "Water
-        //     Carry 1.0L"), so a press cannot change the number in place — the
-        //     row has to be RENAMED, and the checklist key, the ghost payload
-        //     and the plan's own row move with it. That is why the count on
-        //     screen never followed the press;
-        //  2. the pack only ANNOUNCES the press (`td:plan-servings-step`) and the
-        //     Hydration & Nutrition panel answers it. With that panel unmounted
-        //     there is no listener at all, so the button is a silent no-op — a
-        //     dead control on the surface the user is actually looking at.
-        // The amount's real control is the planner's own pack rows
-        // (`hnp-pack-adj-btn`), which write the count and sync this row; the
-        // checklist keeps the × n chip as a STATEMENT of the amount, not a
-        // second writer. A plan MEAL keeps its stepper: its name is stable, so
-        // a press resolves to exactly one meal (see the × 2 test).
-        var planSteppers = planOwned && planQty > 0 && !g._derivedHydration;
+        // …and NO STEPPER ON THE ROW (user request: "do not allow to change units
+        // from the gear checklist (remove those - and + buttons)"). The checklist
+        // is where the bag is packed, not where the plan is edited: its × n is a
+        // STATEMENT of the amount, and the one control that changes it is the
+        // planner's own pack row (`hnp-pack-adj-btn`). A press here could not rename
+        // the row in place either — a derived row carries its amount in its NAME,
+        // and a meal row would give one number two writers.
         var planQtyTip = _tt('widget.gearpack.qtyChipTip', 'This row carries {n} servings — change the amount in the meal planner').replace('{n}', String(planQty));
         var planQtyAria = _tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(planQty));
         var planQtyChip = '<span class="gp-qty" title="' + _esc(planQtyTip) + '" aria-label="' + _esc(planQtyAria) + '">&times;&nbsp;' + planQty + '</span>';
         // ONE of a derived row is the row itself: the chip only says something
         // above 1 (a single "× 1" beside "Electrolyte Tabs x1" was the same
         // fact twice — user report: rename it to plain "Electrolyte tabs").
-        var planQtyHtml = planQty > (g._derivedHydration ? 1 : 0)
-          ? (planSteppers
-            ? '<span class="gp-qty-step">'
-              + '<button type="button" class="gp-qty-btn" data-gp-plan-dec="' + _esc(g._name) + '" aria-label="' + _esc(_tt('widget.gearpack.qtyDecAria', 'One serving less')) + '" title="' + _esc(_tt('widget.gearpack.qtyDecAria', 'One serving less')) + '">\u2212</button>'
-              + planQtyChip
-              + '<button type="button" class="gp-qty-btn" data-gp-plan-inc="' + _esc(g._name) + '" aria-label="' + _esc(_tt('widget.gearpack.qtyIncAria', 'One serving more')) + '" title="' + _esc(_tt('widget.gearpack.qtyIncAria', 'One serving more')) + '">+</button>'
-              + '</span>'
-            : planQtyChip)
-          : '';
+        var planQtyHtml = planQty > (g._derivedHydration ? 1 : 0) ? planQtyChip : '';
         if (g._derivedHydration) {
           badgeHtml = _hydrationBadgeHtml();
           // `gp-item-auto` is the derived-row selector in the DOM (alongside
@@ -2122,15 +2094,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           // inline weight picker here let a hand set 3000 g on a row still called
           // "2.8L" — and the next plan sync renamed it back to the plan's figure,
           // silently discarding the edit. The cell states the plan's number and
-          // names the planner as the place that changes it: no derived row has
-          // steppers any more (see `planSteppers`), so the cell must never
-          // promise them.
+          // names the planner as the place that changes it: no plan row carries a
+          // stepper any more, so the cell must never promise one.
           (g._derivedHydration
-            ? '<span class="gp-weight gp-weight--plan" title="' + _esc(planSteppers
-              // Only a row that HAS the step buttons may say so; the amount-shaped
-              // rows point at the one place that can change them.
-              ? _tt('widget.gearpack.planWeightTip', 'Set by your Hydration & Nutrition plan — use the step buttons on the row to change it')
-              : _tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '">' + wtStr + '</span>'
+            ? '<span class="gp-weight gp-weight--plan" title="' + _esc(_tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '">' + wtStr + '</span>'
             : '<span class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '">' + wtStr + '</span>') +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({

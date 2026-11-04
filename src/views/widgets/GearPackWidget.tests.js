@@ -19455,16 +19455,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and carries the count beside its name (got ' + row.slice(0, 340) + ')');
     t.assert(row.indexOf('aria-label="2 servings"') !== -1,
       'with the count spelled out for a screen reader (got ' + row.slice(0, 340) + ')');
-    // …and the STEPPER that changes it: the planner owns the amount, so the row
-    // only announces the press (user request: "let the me-size stepper on the
-    // checklist row change a plan row's servings").
-    t.assert(row.indexOf('data-gp-plan-inc') !== -1 && row.indexOf('data-gp-plan-dec') !== -1,
-      'a plan meal\u2019s count carries the servings stepper (got ' + row.slice(0, 340) + ')');
-    const clicks = [];
-    r.sandbox.window.dispatchEvent = (ev) => { clicks.push(ev && ev.type); return true; };
-    const incEl = { getAttribute: (a) => (a === 'data-gp-plan-inc' ? 'Trail mix & jerky' : null), hasAttribute: (a) => a === 'data-gp-plan-inc' };
-    t.assert(typeof incEl.getAttribute('data-gp-plan-inc') === 'string',
-      'the stepper names the row it belongs to (precondition)');
+    // …and NO stepper (user request: "do not allow to change units from the gear
+    // checklist (remove those - and + buttons)"): the checklist packs the bag, and
+    // the amount has ONE control, on the planner's own pack row.
+    t.assert(row.indexOf('gp-qty-step') === -1
+      && row.indexOf('data-gp-plan-inc') === -1
+      && row.indexOf('data-gp-plan-dec') === -1,
+      'and offers no stepper — the amount is edited in the planner (got ' + row.slice(0, 340) + ')');
   });
 
   await tester.group('the aggregate Food Rations row never survives the pack', (t) => {
