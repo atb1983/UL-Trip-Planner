@@ -207,6 +207,22 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     var noEta = hydrateJournalFromTrip(pristine());
     assert.strictEqual(noEta.days.D0.distance, '12.4', 'distance seeds without a route ETA');
     assert.strictEqual(noEta.days.D0.movingTime, '', 'no ETA → no invented moving time');
+
+    // The trip's OWN payload is a forecast source: a journal opened where the
+    // weather bridge has not been built still gets the planner's forecast
+    // (user report: the Weather card said "No forecast recorded" over a trip
+    // that had one).
+    global.window = makeWindow({ tripName: 'Payload Only', origin: 'Madrid', durationDays: 1, startDate: '2026-09-01T06:00' });
+    global.window.lastApiResult = {
+      weather: { daily: [{ tempMin: 7, tempMax: 19, condition: 'Clouds' }] }
+    };
+    var fromPayload = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(fromPayload.days.D0.predictedCondition, 'Clouds',
+      'the mission payload forecast seeds the condition');
+    assert.strictEqual(fromPayload.days.D0.predictedMinTemp, '7',
+      '…the low, in the bridge\u2019s tempMin spelling');
+    assert.strictEqual(fromPayload.days.D0.predictedMaxTemp, '19',
+      '…and the high');
     assert.strictEqual(noEta.days.D0.elevation, '', 'no ascent on the draft → no invented elevation');
 
     // A multi-day trip splits the total; a single-day trip carries it whole,
