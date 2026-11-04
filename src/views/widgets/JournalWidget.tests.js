@@ -300,6 +300,35 @@ async function runTests() {
   // in with the forecast data available"). A live mount reads the mission
   // payload the app already fetched — the same source the archived record
   // carries — and only BLANKS are filled, so a user's own reading stays.
+  // A night at camp is what this card asks about, so a same-day trip does not
+  // show it (user request: "show this section if overnight trip") — and the
+  // TOC entry follows the card, so nothing jumps at a section that is gone.
+  await tester.group('Pitch & Camp Comfort renders only on an overnight trip', (t) => {
+    const dayTrip = buildSandbox({
+      td_shell_designer_draft: JSON.stringify({ activity: 'walk', durationDays: 0.3, origin: 'Ciudad Real' })
+    });
+    vm.runInContext(stripEsm(mjsSrc), dayTrip);
+    const s1 = buildMockSlot();
+    dayTrip.window.mountJournalWidget(s1, { mode: 'edit' });
+    t.assert(s1._innerHTML.indexOf('data-sec-key="pitch"') === -1,
+      'a same-day trip hides the Pitch card');
+    t.assert(s1._innerHTML.indexOf('href="#sec-10"') === -1,
+      'and its TOC entry goes with it');
+    t.assert(s1._innerHTML.indexOf('data-sec-key="weather"') !== -1,
+      'the rest of the editor still renders');
+
+    const overnighter = buildSandbox({
+      td_shell_designer_draft: JSON.stringify({ activity: 'hike', durationDays: 2, origin: 'Ciudad Real' })
+    });
+    vm.runInContext(stripEsm(mjsSrc), overnighter);
+    const s2 = buildMockSlot();
+    overnighter.window.mountJournalWidget(s2, { mode: 'edit' });
+    t.assert(s2._innerHTML.indexOf('data-sec-key="pitch"') !== -1,
+      'an overnight trip keeps the card');
+    t.assert(s2._innerHTML.indexOf('href="#sec-10"') !== -1,
+      'and its TOC entry');
+  });
+
   await tester.group('Weather card: the live payload forecast fills its blank rows', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb);
