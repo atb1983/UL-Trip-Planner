@@ -460,9 +460,18 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state, wxRaw
   // row). It used to hide for a single-day trip too — see the dayChips guard
   // below, which is about the D1…Dn chips only, never about this row.
   var dayRow = card.querySelector('#td-env-day-row');
-  if (!state.startDate || !state.durationDays) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
+  // A hidden strip must not KEEP the previous window's chips: each chip carries
+  // the last trip's dates in data-date/title/aria-label, and any pass that
+  // shows the row again would reveal another trip's days (the reported card had
+  // D1/D2 chips for a window its own empty strip said did not exist).
+  var hideStrip = function () {
+    strip.hidden = true;
+    if (dayRow) dayRow.hidden = true;
+    strip.innerHTML = '';
+  };
+  if (!state.startDate || !state.durationDays) { hideStrip(); return; }
   var start = new Date(state.startDate);
-  if (isNaN(start.getTime())) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
+  if (isNaN(start.getTime())) { hideStrip(); return; }
   // The trip's CALENDAR span, from the shared resolver (environment.mjs) — the
   // same count the day-index validator and the window aggregate use, so a chip
   // can never exist for a day the card refuses to narrow to (and vice versa).
@@ -667,7 +676,22 @@ globalThis.tdEnvRenderDemoBadge = function tdEnvRenderDemoBadge(card) {
 globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
   var range = (card && typeof card.querySelector === 'function') ? card.querySelector('#td-env-range') : null;
   if (!range) return;
-  var hide = function () { range.hidden = true; };
+  var hide = function () {
+    range.hidden = true;
+    // …and it stops STATING the previous window. The hidden line in the
+    // reported card still carried "Trip range: Nov 4 22:51 to Nov 5 01:15" in
+    // aria-label and both date spans: a hidden element that still answers the
+    // question is how a closed trip's dates were read by the next surface.
+    var blank = function (bind, txt) {
+      var el = range.querySelector('[data-bind="' + bind + '"]');
+      if (el) el.textContent = txt;
+    };
+    blank('env-range-start-day', '\u2014');
+    blank('env-range-start-time', '');
+    blank('env-range-end-day', '—');
+    blank('env-range-end-time', '');
+    if (typeof range.removeAttribute === 'function') range.removeAttribute('aria-label');
+  };
   if (!state || !state.startDate || typeof state.durationDays !== 'number' || state.durationDays <= 0) {
     hide();
     return;

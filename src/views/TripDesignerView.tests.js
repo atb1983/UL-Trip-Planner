@@ -7814,6 +7814,56 @@ async function runTests() {
       'derive-state: complete live scratch still wins (got ' + (derivedLive && derivedLive.startDate) + ')');
   });
 
+  // Group 15b2c-1b — “We still got the issue”: the card is a READOUT of the
+  // trip, so it must not claim there is no start date while the saved trip has
+  // one, and a control or line it hides must not keep the previous window's
+  // state (the reported band had a live Refresh and a hidden range still
+  // carrying "Nov 4 22:51 → Nov 5 01:15" under "Waiting for a start date").
+  await tester.group('Conditions Preview: start window survives a partial state', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    loadModuleIntoWindow('js/trip-distance.mjs', sb.sandbox.window);
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const envEmpty = sb.canvas.querySelector('#td-env-empty');
+    const dayRow = sb.canvas.querySelector('#td-env-day-row');
+    const rangeEl = sb.canvas.querySelector('#td-env-range');
+    const emptyBtn = sb.canvas.querySelector('#td-env-empty-refresh');
+
+    // (a) A state that still names the place but lost the start window reads it
+    //     back from the saved draft. This is the reported card: a scheduled trip
+    //     over an empty "Waiting for a start date" strip.
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Mock City', originName: 'Mock City', destination: 'Ridge',
+      startDate: '2026-11-04T22:51', durationDays: 0.1, durationSource: 'overnight',
+      activity: 'hike', intensity: 'mod', distance: 12,
+    }));
+    st.origin = 'Mock City';
+    st.startDate = '';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'partial state: the card no longer claims "waiting for a start date" (hidden=' + (envEmpty && envEmpty.hidden) + ')');
+    t.assert(dayRow && dayRow.hidden === false,
+      'partial state: the day selector returns (hidden=' + (dayRow && dayRow.hidden) + ')');
+    t.assert(rangeEl && rangeEl.hidden === false,
+      'partial state: the trip range returns (hidden=' + (rangeEl && rangeEl.hidden) + ')');
+
+    // (b) Reset blanks the ORIGIN too — a deliberately blank form is never
+    //     repopulated from the last saved trip, and nothing hidden keeps its
+    //     dates or a Refresh it cannot use.
+    sb.sandbox.tdClearForm(sb.canvas);
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(envEmpty && envEmpty.hidden === false,
+      'reset: the blank form still says "waiting for a start date"');
+    t.assert(emptyBtn && emptyBtn.hidden === true,
+      'reset: the strip offers no Refresh for a trip with no window (hidden=' + (emptyBtn && emptyBtn.hidden) + ')');
+    t.assert(sb.canvas._innerHTML.indexOf('data-date="2026-11-04T22:51"') === -1,
+      'reset: the hidden day strip keeps no previous chips');
+    t.assert(!(rangeEl && rangeEl.getAttribute && rangeEl.getAttribute('aria-label')),
+      'reset: the hidden range keeps no previous trip dates');
+  });
+
   // Group 15b2c-2 — Quick Risks: past days never surface and the rows stay
   // in order of appearance (user request). tdEnvWeatherRisks must skip trip
   // days whose calendar date is before today, and keep the remaining rows
