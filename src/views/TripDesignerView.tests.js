@@ -4782,11 +4782,11 @@ async function runTests() {
     const expedition = byId['expedition'];
     if (expedition) {
       const desc = expedition._children && expedition._children[2] && expedition._children[2]._text;
-      // This chip ran past the pool, so it has NO destination: the desc states
-      // the shape plus the honest hint (user request: a chip with no end point
-      // said so instead of only revealing it on hover).
-      t.assert(desc === 'Hike · 6d · 60km · 📍 pick destination',
-        'expedition chip: pace-scaled distance + the no-destination hint (got: ' + desc + ')');
+      // This chip ran past the pool, so it has NO destination. The desc states
+      // only the shape — the "📍 pick destination" hint was noise on a chip
+      // that already reveals its fields on hover (user request) and is gone.
+      t.assert(desc === 'Hike · 6d · 60km',
+        'expedition chip: pace-scaled distance, no destination hint (got: ' + desc + ')');
     }
     // relax (walk): base 2d/8km → tuned 3d; the favourite place is the pool's
     // next unused entry; distance scaled by the 4km/d pace → 12 → rounded 10.

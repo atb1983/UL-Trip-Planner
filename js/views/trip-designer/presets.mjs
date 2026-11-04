@@ -486,11 +486,6 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     } else {
       sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
     }
-    // Honest chip (user request): a suggestion with no stored place lands with
-    // no end point, so the chip says so instead of revealing it only on hover.
-    if (!sug.dest) {
-      sug.desc += ' · ' + tdResolveBadgeText('designer.preset.needsDest', '📍 pick destination');
-    }
   }
 
   // Get home origin for suggested trips.
