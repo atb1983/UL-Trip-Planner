@@ -98,7 +98,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _parseGrams, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -601,6 +601,28 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         var amount = Number(m[1]);
         if (!(amount > 0)) continue;
         picks.push({ name: k, grams: Math.round(key === 'electrolytes' ? amount * 5 : amount * 1000) });
+      }
+      // THE PLAN'S OWN ROW IS THE SAME RECORD (user report with a DOM: the meal
+      // planner stated Water Carry 1.0 L while the checklist drew the derived
+      // "Water Carry 0.7L", and the export printed both). A step writes the pack
+      // list, which the engine never reads back — so when the checklist has not
+      // recorded the new amount yet, the stored spelling in the trip list is
+      // still the current figure and the scenario is the stale one.
+      if (!picks.length) {
+        var storedRows = [];
+        try { storedRows = _getGearItems() || []; } catch (_) { storedRows = []; }
+        for (var si = 0; si < storedRows.length; si++) {
+          var sName = String((storedRows[si] && (storedRows[si].name || storedRows[si].item)) || '');
+          if (!sName) continue;
+          var sn = _normGearName(sName);
+          if (!sn || sn.indexOf(base) !== 0) continue;
+          var sm = tail.exec(sName);
+          if (!sm) continue;
+          if (_normGearName(sName.slice(0, sm.index)) !== base) continue;
+          var sAmount = Number(sm[1]);
+          if (!(sAmount > 0)) continue;
+          picks.push({ name: sName, grams: Math.round(key === 'electrolytes' ? sAmount * 5 : sAmount * 1000) });
+        }
       }
       if (!picks.length) return null;
       // A PACKED entry wins when the list holds two spellings: a rename that has
@@ -5566,6 +5588,39 @@ function _gpRunPackAll(names, opts) {
           _hydChecklistNorm[_normGearName(_hck)] = true;
         }
       }
+      // THE PLAN'S OWN ROWS, BY BASE. A step WRITES the pack (it renames the
+      // stored row); the derived row is the engine's re-computation from a
+      // scenario a step never updates. When both name the same base they are
+      // ONE row, and its amount is the stored one — drawing the twin beside it
+      // printed two Water Carries (user report with a DOM: the meal planner
+      // said 1.0 L, the checklist drew the derived 0.7L, the export listed
+      // both). The DERIVED row owns the rendering (its 💧 glyph, plan badge and
+      // hydration taxonomy), so it is drawn and the stored spelling is dropped
+      // from the list — with the stored amount carried onto it.
+      var _storedBaseRows = {};
+      for (var _dfi = 0; _dfi < filtered.length; _dfi++) {
+        var _dfRow = filtered[_dfi] || {};
+        var _dfBase = _planBaseKeyOf(String(_dfRow._name || _dfRow.name || _dfRow.item || ''));
+        if (!_dfBase) continue;
+        if (!_storedBaseRows[_dfBase]) _storedBaseRows[_dfBase] = [];
+        _storedBaseRows[_dfBase].push(_dfRow);
+      }
+      var _dropStoredBase = function (base) {
+        var victims = _storedBaseRows[base];
+        if (!victims || !victims.length) return 0;
+        for (var vi = 0; vi < victims.length; vi++) {
+          var vRow = victims[vi];
+          var vAt = filtered.indexOf(vRow);
+          if (vAt !== -1) filtered.splice(vAt, 1);
+          for (var vCat in categorized) {
+            if (!Object.prototype.hasOwnProperty.call(categorized, vCat)) continue;
+            var vCatAt = categorized[vCat].indexOf(vRow);
+            if (vCatAt !== -1) categorized[vCat].splice(vCatAt, 1);
+          }
+        }
+        delete _storedBaseRows[base];
+        return victims.length;
+      };
       for (var hri = 0; hri < _hydRows.length; hri++) {
         var hr = _hydRows[hri];
         // THE CHECKLIST'S AMOUNT OUTRANKS THE ENGINE'S. The planner's stepper
@@ -5581,6 +5636,7 @@ function _gpRunPackAll(names, opts) {
           hr.name = _hydCarried.name;
           if (_hydCarried.grams > 0) hr.weight = _hydCarried.grams;
         }
+        var _hrBase = _planBaseKeyOf(String(hr.name || ''));
         if (_hydManualPack && !_hydCarried && !_hydChecklistNorm[_normGearName(hr.name)]) {
           // In MANUAL mode the user owns the list, so a derived row renders only
           // once it is IN the checklist. Check the normalized name so a row packed
@@ -5602,6 +5658,11 @@ function _gpRunPackAll(names, opts) {
         var hcat = _catOfItem(hr);
         if (!_isCategoryAllowed(hcat, draft)) continue;
         if (!categorized[hcat]) categorized[hcat] = [];
+        // ONE ROW PER PLAN BASE: the derived row replaces the stored spelling of
+        // the same base, so the plan's amount is drawn once, in the row that
+        // carries the plan's glyph and badge (the stored twin would have drawn
+        // the category icon and its own stale name).
+        if (_hrBase) _dropStoredBase(_hrBase);
         var hdup = false;
         for (var hdi = 0; hdi < categorized[hcat].length; hdi++) {
           if (categorized[hcat][hdi]._derivedHydration && categorized[hcat][hdi]._hydKey === hr._hydKey) { hdup = true; break; }

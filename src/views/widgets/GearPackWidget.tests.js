@@ -16221,6 +16221,28 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the surface that is still mounted keeps following the plan');
   });
 
+  // ONE WATER ROW, STATING THE AMOUNT THE PLAN WROTE (user report with a DOM:
+  // the meal planner said Water Carry 1.0 L while the checklist drew the
+  // derived "Water Carry 0.7L" and the export printed both). The stored plan
+  // row is the durable record a step writes; the derived row is the engine's
+  // re-computation from a scenario a step never updates, so it must not be
+  // drawn beside the stored twin.
+  await tester.group('a stored plan row replaces its derived twin (one Water Carry)', (t) => {
+    const sb = buildSandbox({ gear: [
+      { name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000 },
+    ] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    sb.emitDoc('td:hydration-changed', { result: { totalWater: 0.7 } });
+    const hits = (slot._innerHTML.match(/data-gp-item="Water Carry[^"]*"/g) || []);
+    t.assert(hits.length === 1,
+      'exactly one Water Carry row is drawn (got ' + JSON.stringify(hits) + ')');
+    t.assert(hits[0] && hits[0].indexOf('1.0L') !== -1,
+      'and it is the stored plan amount, not the stale derived one (got '
+        + JSON.stringify(hits) + ')');
+  });
+
   await tester.group('announced plan is scoped to the trip it was computed for', (t) => {
     const draft6h = JSON.stringify({ origin: 'Sierra', activity: 'hike', duration: 6 });
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': draft6h } });
