@@ -898,6 +898,10 @@
 .hnp-coverage-meta{display:flex;align-items:baseline;gap:6px;margin-top:5px}
 .hnp-coverage-pct{font:850 13px/1 Sora,Inter,sans-serif;color:#e0f2fe}
 .hnp-coverage-label{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}
+/* What the bar MEASURES, stated before its number: two unlabelled bars read as
+   one ambiguous metric (user request). Uppercase and tertiary so the figure
+   stays the loudest thing on the line. */
+.hnp-coverage-tag{display:inline-flex;align-items:center;flex:none;font-size:9px;font-weight:850;letter-spacing:.05em;text-transform:uppercase;color:var(--text-tertiary,#64748b);white-space:nowrap}
 .hnp-coverage-water{margin-top:6px;width:100%;height:11px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden;position:relative}
 .hnp-coverage-water .hnp-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#67e8f9);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;transition:width .25s ease}
 .hnp-coverage-water.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#a3e635)}

@@ -5409,6 +5409,13 @@
         '<span class="hnp-progress-fill" style="--hnp-pct:' + fillPct + '%"></span>' +
         '</div>' +
         '<div class="hnp-coverage-meta">' +
+        // LEADING LABEL (user request: "add the leading labels so I know that the
+        // first progressbar is related to meals/nutrition and the second is
+        // related to hydratation"). Two bars with numbers under them say
+        // nothing about what they measure; the icon is the panel's own
+        // nutrition vocabulary, and the word is the thing a screen reader reads.
+        '<span class="hnp-coverage-tag">'
+        + _esc(_t('panel.hydrationNutrition.covMeals', 'Meals')) + '</span>' +
         '<span class="hnp-coverage-pct">' + rawPct + '%</span>' +
         '<span class="hnp-coverage-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
         '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
@@ -5432,6 +5439,8 @@
         '<span class="hnp-progress-fill" style="--hnp-pct:' + wpct + '%"></span>' +
         '</div>' +
         '<div class="hnp-coverage-water-meta">' +
+        '<span class="hnp-coverage-tag hnp-coverage-tag--water">'
+        + _esc(_t('panel.hydrationNutrition.covWater', 'Water')) + '</span>' +
         '<span class="hnp-coverage-water-val">' + _esc(Number(waterCarried).toFixed(1)) + ' L</span>' +
         '<span class="hnp-coverage-water-label">' + _esc(_t('panel.hydrationNutrition.waterOfPlan', 'of {target} L planned').replace('{target}', Number(waterTarget).toFixed(1))) + '</span>' +
         '</div>';

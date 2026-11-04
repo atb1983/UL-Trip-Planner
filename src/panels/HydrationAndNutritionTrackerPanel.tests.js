@@ -1670,8 +1670,14 @@ tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic',
   const html = String(covSlot.innerHTML);
   t.assert(/class="hnp-coverage-block"/.test(html), 'the gear foot states the day\u2019s coverage as a block');
   t.assert(html.indexOf('--hnp-pct:62%') !== -1, 'the fill is the covered share of the day (got ' +
-    JSON.stringify((/--hnp-pct:(\d+)%/.exec(html) || [])[0]) + ')');
-  t.assert(/hnp-coverage-pct">62%</.test(html), 'the percentage is stated once, in Sora');
+    JSON.stringify((/--hnp-pct:(\d+)%/.exec(html) || [])[0]) + ')');    t.assert(/hnp-coverage-pct">62%</.test(html), 'the percentage is stated once, in Sora');
+    // User request: the two bars have to say WHAT they measure, so the first
+    // reads as meals and the second as hydration.
+    t.assert(/class="hnp-coverage-tag">Meals</.test(html),
+      'the calorie bar LEADS with Meals (got ' + html + ')');
+    t.assert(html.indexOf('hnp-coverage-tag') !== -1
+      && html.indexOf('hnp-coverage-tag') < html.indexOf('hnp-coverage-pct'),
+      'and it leads the figure it qualifies');
   t.assert(html.indexOf('role="img" aria-label="62% of the day') !== -1,
     'the bar carries a spoken name (it is not colour-only)');
 
@@ -4481,6 +4487,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'a water progress bar renders with the plan');
     t.assert(manualHtml.indexOf('of 2.8 L planned') !== -1,
       'and it states the planned litres it is measured against');
+    t.assert(/class="hnp-coverage-tag hnp-coverage-tag--water">Water</.test(manualHtml),
+      'and the water bar LEADS with Water, so the second metric names hydration (got '
+        + manualHtml + ')');
     t.assert(/\.hnp-coverage-water[^{]*\{[^}]*38bdf8/.test(css),
       'in the water\u2019s own colour');
 
