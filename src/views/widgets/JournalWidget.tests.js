@@ -853,6 +853,44 @@ async function runTests() {
       'autofill temps prefer the forecast-seeded predicted min/max');
   });
 
+  // User request: "carry the trip forecast into the Journal Summary". The card
+  // stated the walk, the pack delta and the water, but not the sky the day was
+  // planned for — the trip's own premise. Same doors as the editor's Weather
+  // card, so the two cannot describe different forecasts.
+  await tester.group('journal summary: the trip forecast rides the card', (t) => {
+    function mountSummary(store) {
+      const sb = buildSandbox(store);
+      vm.runInContext(stripEsm(serviceSrc), sb);
+      vm.runInContext(stripEsm(mjsSrc), sb);
+      const slot = buildMockSlot();
+      sb.window.mountJournalWidget(slot, { mode: 'summary' });
+      return slot._innerHTML;
+    }
+    const seeded = mountSummary({
+      td_active_trip_journal: JSON.stringify({
+        version: 1, tripName: 'T', activeDay: 'D0',
+        days: {
+          D0: {
+            predictedCondition: 'Clear', predictedMinTemp: '4', predictedMaxTemp: '19',
+            actualMinTemp: '6', actualMaxTemp: '17',
+          },
+        },
+      }),
+    });
+    t.assert(seeded.indexOf('jsc-forecast-line') !== -1 && seeded.indexOf('Clear') !== -1
+      && seeded.indexOf('4\u00B0\u202619\u00B0') !== -1,
+      'the summary states the day forecast and its range');
+    t.assert(/jsc-fc-delta">\u0394 \+2\u00B0C/.test(seeded),
+      '…and the delta against it once the day has a reading (got a different number)');
+
+    // A day with no forecast anywhere: no empty shell, and no invented numbers.
+    const empty = mountSummary({
+      td_active_trip_journal: JSON.stringify({ version: 1, activeDay: 'D0', days: { D0: {} } }),
+    });
+    t.assert(empty.indexOf('jsc-forecast-line') === -1,
+      'nothing forecast and nothing read — the card states no forecast rather than a blank line');
+  });
+
   // Audit 2026-09 J4: the widget resolved its locale from window.currentLang,
   // which nothing in the app writes, so the editor rendered English for every
   // user and I18N_DICT.es was dead. Locale now comes from localStorage

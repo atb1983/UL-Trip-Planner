@@ -804,6 +804,66 @@ function _planVsActual(plan, logged, opts) {
   return { msg: msg, val: val, dir: diff > 0 ? 'over' : 'under' };
 }
 
+/** The FORECAST (the planner's own `predicted*` seed) against the day's
+ *  recorded temperatures, phrased like every other plan-vs-actual box on the
+ *  panel: a sentence plus one deviation number. Inside the 2°C band the box
+ *  states the DELTA ITSELF ("Δ +1°C vs forecast"), never the verdict "On
+ *  plan" — the verdict withheld the one number the box exists to compare, so
+ *  a day that landed +1°C read exactly like one that landed on the seed. A
+ *  missing forecast or a missing reading states which one is missing instead
+ *  of inventing a delta. */
+function _weatherPlanVsActual(dd, d) {
+  dd = dd || {};
+  d = d || {};
+  function num(v) {
+    if (v == null || v === '') return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+  function temp(v) {
+    if (v == null) return '';
+    var n = Math.round(v);
+    return (n > 0 ? '+' : '') + n + '\u00B0C';
+  }
+  function range(lo, hi) {
+    if (lo != null && hi != null) return temp(lo) + '\u2026' + temp(hi);
+    return temp(lo != null ? lo : hi);
+  }
+  var pMin = num(dd.predictedMinTemp);
+  var pMax = num(dd.predictedMaxTemp);
+  var aMin = num(dd.actualMinTemp);
+  var aMax = num(dd.actualMaxTemp);
+  var noPlan = _tt('No forecast recorded \u00B7 log what the day did', 'Sin previsi\u00F3n \u00B7 registra lo que hizo el d\u00EDa');
+  if (pMin == null && pMax == null) {
+    return { msg: noPlan, val: d.notSet };
+  }
+  var planStr = _tt('Forecast', 'Previsi\u00F3n') + ' ' + range(pMin, pMax);
+  if (aMin == null && aMax == null) {
+    return { msg: planStr, val: d.notSet };
+  }
+  var dMin = (pMin != null && aMin != null) ? (aMin - pMin) : null;
+  var dMax = (pMax != null && aMax != null) ? (aMax - pMax) : null;
+  var worst = 0;
+  if (dMin != null && Math.abs(dMin) > Math.abs(worst)) worst = dMin;
+  if (dMax != null && Math.abs(dMax) > Math.abs(worst)) worst = dMax;
+  // ONE signed spelling for the deviation, used by the sentence and by the
+  // badge, so the two can never round or sign it differently.
+  var deltaTxt = (worst > 0 ? '+' : (worst < 0 ? '\u2212' : '')) + Math.abs(Math.round(worst)) + '\u00B0C';
+  // INSIDE THE BAND THE READER STILL GETS THE NUMBER (user request: "show the
+  // delta against the seeded forecast instead of saying 'On plan'").
+  var onPlan = Math.abs(worst) <= 2;
+  var head = onPlan
+    ? _tt('\u0394 ' + deltaTxt + ' vs forecast', '\u0394 ' + deltaTxt + ' vs previsi\u00F3n')
+    : (worst < 0 ? _tt('Colder than forecast', 'M\u00E1s fr\u00EDo que la previsi\u00F3n')
+      : _tt('Warmer than forecast', 'M\u00E1s c\u00E1lido que la previsi\u00F3n'));
+  return {
+    msg: head + ' \u00B7 ' + planStr + ' \u2192 ' + range(aMin, aMax),
+    val: deltaTxt
+  };
+}
+
+
+
 /** The Meals block of section 9: the plan's own picks, named. */
 function _hydrationMealsHtml(targets) {
   var meals = (targets && Array.isArray(targets.meals)) ? targets.meals : [];
@@ -1232,6 +1292,42 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
   var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
   var links = Array.isArray(dayData.links) ? dayData.links : [];
 
+  // ── The trip's FORECAST, on the summary card ─────────────────────────────
+  // The card states the walk, the pack delta and the water; the sky the day was
+  // planned for is the trip's own premise and belongs beside them (user request:
+  // "carry the trip forecast into the Journal Summary"). The doors are the
+  // editor's — the day's own predicted rows first, then the live trip's forecast
+  // cache through the ONE seam, then the weather an archived record captured —
+  // so the summary cannot describe a forecast the Weather card never had.
+  var forecastDay = {};
+  for (var fdk in dayData) {
+    if (Object.prototype.hasOwnProperty.call(dayData, fdk)) forecastDay[fdk] = dayData[fdk];
+  }
+  _seedWeatherFromTripPlan(forecastDay, activeDayKey);
+  if (trip) _seedWeatherFromRecord(forecastDay, trip);
+  var fcMin = _formatNumber(forecastDay.predictedMinTemp);
+  var fcMax = _formatNumber(forecastDay.predictedMaxTemp);
+  var fcCondTxt = String(forecastDay.predictedCondition || '').trim();
+  var forecastHtml = '';
+  if (fcCondTxt || fcMin != null || fcMax != null) {
+    var fcRangeTxt = (fcMin != null || fcMax != null)
+      ? (fcMin != null ? Math.round(fcMin) + '\u00B0' : '--')
+        + '\u2026' + (fcMax != null ? Math.round(fcMax) + '\u00B0' : '--')
+      : '';
+    // …and how far the day landed from it, through the SAME seam the Weather
+    // card uses — one delta rule, two surfaces.
+    var fcHasReading = _formatNumber(forecastDay.actualMinTemp) != null
+      || _formatNumber(forecastDay.actualMaxTemp) != null;
+    var fcDeltaTxt = fcHasReading ? _weatherPlanVsActual(forecastDay, dict).val : '';
+    forecastHtml = '<div class="jsc-forecast-line" role="group" aria-label="' +
+        _esc(_tt('Trip forecast', 'Previsi\u00F3n del viaje')) + '">' +
+      '<span class="jsc-fc-label">\uD83C\uDF24\uFE0F ' + _esc(_tt('Forecast', 'Previsi\u00F3n')) + '</span>' +
+      (fcCondTxt ? '<span class="jsc-fc-cond">' + _esc(fcCondTxt) + '</span>' : '') +
+      (fcRangeTxt ? '<span class="jsc-fc-range">' + _esc(fcRangeTxt) + '</span>' : '') +
+      (fcDeltaTxt ? '<span class="jsc-fc-delta">\u0394 ' + _esc(fcDeltaTxt) + '</span>' : '') +
+      '</div>';
+  }
+
   var dayKeys = (tripDayKeys && tripDayKeys.length) ? tripDayKeys : Object.keys(state.days || {}).sort();
   if (dayKeys.length === 0) dayKeys = ['D0', 'D1', 'D2'];
 
@@ -1307,6 +1403,7 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
         '<div class="jsc-metric-card"><div class="jsc-metric-label">🎒 Delta</div><div class="jsc-metric-val amber">' + _esc(deltaVal || '--') + '</div></div>' +
         '<div class="jsc-metric-card"><div class="jsc-metric-label">💧 Water</div><div class="jsc-metric-val">' + _esc(_formatUnit(dayData.waterConsumed, 'L', '--')) + '</div></div>' +
       '</div>' +
+      forecastHtml +
     '</div>' +
 
     '<!-- Footer -->' +
@@ -2528,64 +2625,6 @@ function mountJournalWidget(slotEl, props) {
     if (/clear|sun|bright|fair/.test(c)) return 'Clear';
     if (/mixed|partly|cloud|overcast|fog|haze|mist/.test(c)) return 'Mixed';
     return '';
-  }
-
-  /** The FORECAST (the planner's own `predicted*` seed) against the day's
-   *  recorded temperatures, phrased like every other plan-vs-actual box on the
-   *  panel: a sentence plus one deviation number. Inside the 2°C band the box
-   *  states the DELTA ITSELF ("Δ +1°C vs forecast"), never the verdict "On
-   *  plan" — the verdict withheld the one number the box exists to compare, so
-   *  a day that landed +1°C read exactly like one that landed on the seed. A
-   *  missing forecast or a missing reading states which one is missing instead
-   *  of inventing a delta. */
-  function _weatherPlanVsActual(dd, d) {
-    dd = dd || {};
-    d = d || {};
-    function num(v) {
-      if (v == null || v === '') return null;
-      var n = Number(v);
-      return isFinite(n) ? n : null;
-    }
-    function temp(v) {
-      if (v == null) return '';
-      var n = Math.round(v);
-      return (n > 0 ? '+' : '') + n + '\u00B0C';
-    }
-    function range(lo, hi) {
-      if (lo != null && hi != null) return temp(lo) + '\u2026' + temp(hi);
-      return temp(lo != null ? lo : hi);
-    }
-    var pMin = num(dd.predictedMinTemp);
-    var pMax = num(dd.predictedMaxTemp);
-    var aMin = num(dd.actualMinTemp);
-    var aMax = num(dd.actualMaxTemp);
-    var noPlan = _tt('No forecast recorded \u00B7 log what the day did', 'Sin previsi\u00F3n \u00B7 registra lo que hizo el d\u00EDa');
-    if (pMin == null && pMax == null) {
-      return { msg: noPlan, val: d.notSet };
-    }
-    var planStr = _tt('Forecast', 'Previsi\u00F3n') + ' ' + range(pMin, pMax);
-    if (aMin == null && aMax == null) {
-      return { msg: planStr, val: d.notSet };
-    }
-    var dMin = (pMin != null && aMin != null) ? (aMin - pMin) : null;
-    var dMax = (pMax != null && aMax != null) ? (aMax - pMax) : null;
-    var worst = 0;
-    if (dMin != null && Math.abs(dMin) > Math.abs(worst)) worst = dMin;
-    if (dMax != null && Math.abs(dMax) > Math.abs(worst)) worst = dMax;
-    // ONE signed spelling for the deviation, used by the sentence and by the
-    // badge, so the two can never round or sign it differently.
-    var deltaTxt = (worst > 0 ? '+' : (worst < 0 ? '\u2212' : '')) + Math.abs(Math.round(worst)) + '\u00B0C';
-    // INSIDE THE BAND THE READER STILL GETS THE NUMBER (user request: "show the
-    // delta against the seeded forecast instead of saying 'On plan'").
-    var onPlan = Math.abs(worst) <= 2;
-    var head = onPlan
-      ? _tt('\u0394 ' + deltaTxt + ' vs forecast', '\u0394 ' + deltaTxt + ' vs previsi\u00F3n')
-      : (worst < 0 ? _tt('Colder than forecast', 'M\u00E1s fr\u00EDo que la previsi\u00F3n')
-        : _tt('Warmer than forecast', 'M\u00E1s c\u00E1lido que la previsi\u00F3n'));
-    return {
-      msg: head + ' \u00B7 ' + planStr + ' \u2192 ' + range(aMin, aMax),
-      val: deltaTxt
-    };
   }
 
   // Section 8: Gear Weight Sliders & Delta

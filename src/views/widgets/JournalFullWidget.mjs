@@ -4506,17 +4506,23 @@ function _jfJournalPdfPayload(state, trip) {
     // need to export the conditions per each day"). The predicted rows are what
     // the trip was planned for; the actual rows are what happened — both are
     // per-day facts the paper copy needs.
-    var fcCond = d.predictedCondition;
-    if (fcCond) rows.push(['Forecast conditions', String(fcCond)]);
-    var fcLo = _formatUnit(d.predictedMinTemp, '°C', '');
+    // The FORECAST, through the ONE resolver (`_jfWeatherForDay`): the day's own
+    // predicted rows first, then the record's per-day weather, then the plan's
+    // per-day forecast, then the snapshot/flat fields. Reading `d.predicted*`
+    // alone exported NOTHING for a trip whose forecast lived in the archived
+    // record rather than in the journal day — a paper report of a trip that HAD
+    // a forecast (user request: "carry the trip forecast into … the PDF
+    // export"). The actual rows take the same door for the same reason.
+    var wf = _jfWeatherForDay(trip, mp, d, k);
+    if (wf.condP) rows.push(['Forecast conditions', String(wf.condP)]);
+    var fcLo = _formatUnit(wf.loP, '°C', '');
     if (fcLo) rows.push(['Forecast low', fcLo]);
-    var fcHi = _formatUnit(d.predictedMaxTemp, '°C', '');
+    var fcHi = _formatUnit(wf.hiP, '°C', '');
     if (fcHi) rows.push(['Forecast high', fcHi]);
-    var cond = d.weatherCondition || d.actualCondition;
-    if (cond) rows.push(['Conditions', String(cond)]);
-    var tLo = _formatUnit(d.actualMinTemp, '°C', '');
+    if (wf.condA) rows.push(['Conditions', String(wf.condA)]);
+    var tLo = _formatUnit(wf.loA, '°C', '');
     if (tLo) rows.push(['Night low', tLo]);
-    var tHi = _formatUnit(d.actualMaxTemp, '°C', '');
+    var tHi = _formatUnit(wf.hiA, '°C', '');
     if (tHi) rows.push(['Day high', tHi]);
     if (pitchOn) {
       if (d.pitchGround) rows.push(['Ground comfort', String(d.pitchGround)]);

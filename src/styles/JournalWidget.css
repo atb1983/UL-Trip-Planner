@@ -2205,6 +2205,52 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 .jsc-metric-val.green { color: var(--td-chroma-9, #10b981); }
 .jsc-metric-val.amber { color: var(--td-chroma-8, #f59e0b); }
 
+/* ── The trip's forecast, on the summary card ── */
+/* The card states the walk, the pack delta and the water; the sky the day was
+   planned for belongs beside them. One line: what was forecast, its range, and
+   — once the day has a reading — the delta against it. */
+.jsc-forecast-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(56, 189, 248, 0.08);
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-secondary, #cbd5e1);
+}
+
+.jsc-forecast-line .jsc-fc-label {
+  font-weight: 800;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+
+.jsc-forecast-line .jsc-fc-cond {
+  font-weight: 600;
+  color: var(--text-primary, #f8fafc);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jsc-forecast-line .jsc-fc-range {
+  font-family: monospace;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap;
+}
+
+.jsc-forecast-line .jsc-fc-delta {
+  margin-left: auto;
+  font-weight: 800;
+  color: var(--td-chroma-9, #10b981);
+  white-space: nowrap;
+}
+
 .jsc-footer {
   padding: 10px 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.05);

@@ -2861,6 +2861,26 @@ async function runTests() {
     t.assert(allOn.days[0].meta === 'Sat 19', 'the PDF day pill shows Sat 19 for D0');
     const noStart = payloadWith(function () { return true; }); // same trip → same date
     t.assert(noStart.days[0].meta === 'Sat 19', 'and it is stable across reads');
+    // THE RECORD'S FORECAST, when the journal day never stored it. The PDF used
+    // to read the day's `predicted*` rows only, so a trip whose forecast lived
+    // in the archived record printed no forecast at all (user request: "carry
+    // the trip forecast into … the PDF export"). The resolver reads the record.
+    const bareJournal = { version: 1, activeDay: 'D0', days: { D0: { notes: 'no journal forecast' } } };
+    const recordedTrip = {
+      title: 'Recorded Trip',
+      days: { D0: { notes: 'no journal forecast' } },
+      missionParams: { weather: { days: { D0: { condition: 'Rainy', low: 5, high: 12 } } } },
+    };
+    const sbRec = buildSandbox({ localStorage: {} });
+    loadService(sbRec);
+    vm.runInContext(stripEsm(mjsSrc), sbRec);
+    const recRows = sbRec._jfJournalPdfPayload(bareJournal, recordedTrip).days[0].rows;
+    const rowOf = (label) => (recRows.filter((r) => r[0] === label)[0] || [])[1] || '';
+    t.assert(rowOf('Forecast conditions') === 'Rainy' && /5/.test(rowOf('Forecast low'))
+      && /12/.test(rowOf('Forecast high')),
+      'a forecast stored in the archived RECORD — not in the journal day — reaches the PDF (got '
+      + JSON.stringify(recRows) + ')');
+
     const sbNoSvc = buildSandbox({ localStorage: {} });
     vm.runInContext(stripEsm(mjsSrc), sbNoSvc);
     const bare = sbNoSvc._jfJournalPdfPayload(journal, { days: journal.days });
