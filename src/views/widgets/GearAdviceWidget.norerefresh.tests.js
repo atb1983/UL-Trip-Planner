@@ -1129,6 +1129,24 @@ async function runTests() {
       'weighing what the lamp is estimated at');
     t.assert(dark.html.indexOf('class="gp-badge gp-badge-rec gp-badge-ico"') !== -1,
       'and it wears the recommendation badge, because the clock recommends it');
+    // …and NOT IN CLOSET, because this closet holds no light (user request: the
+    // lamp row is missing the badge "if indeed the headlamp is not in the
+    // closet"). The row is composed here, so its closet fact is READ.
+    t.assert(dark.html.indexOf('gp-badge gp-badge-missing gp-badge-ico') !== -1,
+      'the lamp row says NOT IN CLOSET when the closet has no light (got '
+        + dark.html + ')');
+    // An owned light drops the badge — the claim is read, not assumed.
+    const lit = mounted({
+      draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10, activity: 'hike' },
+      weather: { sunrise: '06:00', sunset: '20:00' },
+      extra: { td_gear_closet: JSON.stringify([
+        { name: 'NU25 400 LM Headlamp', category: 'Essentials', weight: 30 }
+      ]) },
+    });
+    t.assert(hasLampRow(lit.html), 'precondition: the lamp is still recommended in the dark');
+    t.assert(lit.html.indexOf('gp-badge-missing') === -1,
+      'a headlamp already in the closet is never badged NOT IN CLOSET (got '
+        + lit.html + ')');
 
     // 2. The row's press writes ONE headlamp row, through the card's starter
     //    writer, and the row retires because the pack now holds a light.
