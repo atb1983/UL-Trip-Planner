@@ -289,16 +289,70 @@ function _readTripDraftForJournal() {
  * @returns {Array|null}
  */
 function _journalDailyForecast(draft) {
+  var origin = (draft && (draft.origin || draft.originName)) || '';
   try {
-    if (typeof window === 'undefined' || !window.__tdWeatherService ||
-        typeof window.__tdWeatherService.getWeatherData !== 'function') return null;
-    var origin = draft.origin || draft.originName || '';
-    if (!origin) return null;
-    var fcSource = draft.forecastSource || 'live';
-    var wd = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
-    if (!wd || !Array.isArray(wd.daily) || wd.daily.length === 0) return null;
-    return wd.daily;
-  } catch (_) { return null; }
+    if (typeof window !== 'undefined' && window.__tdWeatherService &&
+        typeof window.__tdWeatherService.getWeatherData === 'function' && origin) {
+      var fcSource = draft.forecastSource || 'live';
+      var wd = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+      if (wd && Array.isArray(wd.daily) && wd.daily.length) return wd.daily;
+      if (wd && Array.isArray(wd.wholeDays) && wd.wholeDays.length) return wd.wholeDays;
+    }
+  } catch (_) { /* live bridge unavailable — the trip's own payload answers */ }
+  // The trip's OWN fetched forecast. A journal opened from the wrap-up (or any
+  // mount where the weather bridge has not been built) still has the planner's
+  // forecast in hand — the mission payload ActiveTrip holds, its localStorage
+  // cache, or the designer draft's weather snapshot. Without this the card
+  // reported "No forecast recorded" over a trip the planner had forecast.
+  var lists = [];
+  try { lists.push(_journalForecastList(_journalLastApiResult())); } catch (_) {}
+  try { lists.push(_journalForecastList(draft)); } catch (_) {}
+  for (var i = 0; i < lists.length; i++) {
+    if (lists[i]) return lists[i];
+  }
+  return null;
+}
+
+/** The mission payload the app already fetched (window copy first, then the
+ *  legacy cache). Read-only: hydration must never write another surface's key. */
+function _journalLastApiResult() {
+  try {
+    if (typeof window === 'undefined') return null;
+    if (window.lastApiResult && typeof window.lastApiResult === 'object') return window.lastApiResult;
+    if (window.localStorage) {
+      var raw = window.localStorage.getItem('lastApiResult');
+      if (raw) return JSON.parse(raw);
+    }
+  } catch (_) {}
+  return null;
+}
+
+/** A forecast array out of a payload, whichever shape it was stored in: the
+ *  bridge writes `daily`/`wholeDays`, the planner writes `weather.days`
+ *  (keyed D0… or an array), and an archived record repeats the snapshot. */
+function _journalForecastList(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  var w = (obj.weather && typeof obj.weather === 'object' && !Array.isArray(obj.weather)) ? obj.weather : null;
+  var f = (obj.forecast && typeof obj.forecast === 'object' && !Array.isArray(obj.forecast)) ? obj.forecast : null;
+  var arrays = [
+    obj.wholeDays, obj.daily, obj.days,
+    w && w.wholeDays, w && w.daily, w && w.days,
+    f && f.daily, f && f.days
+  ];
+  for (var i = 0; i < arrays.length; i++) {
+    if (Array.isArray(arrays[i]) && arrays[i].length) return arrays[i];
+  }
+  // A keyed day map (weather.days = { D0: …, D1: … }) in day order.
+  var maps = [w && w.days, obj.days, f && f.days];
+  for (var m = 0; m < maps.length; m++) {
+    var map = maps[m];
+    if (!map || typeof map !== 'object' || Array.isArray(map)) continue;
+    var keys = Object.keys(map).filter(function (k) { return /^D\d+$/.test(k); });
+    if (!keys.length) continue;
+    keys.sort(function (a, b) { return Number(a.slice(1)) - Number(b.slice(1)); });
+    return keys.map(function (k) { return map[k]; });
+  }
+  return null;
 }
 
 /** Map one weather-service daily entry onto the journal's predicted fields. */
@@ -306,13 +360,28 @@ function _journalForecastFromDaily(day) {
   if (!day || typeof day !== 'object') return null;
   var peak = day.peak || {};
   var cold = day.cold || {};
-  var hi = (typeof day.actualHigh === 'number') ? day.actualHigh : peak.temp;
-  var lo = (typeof day.actualLow === 'number') ? day.actualLow : cold.temp;
-  var condition = peak.condition || (day.start && day.start.condition) || '';
+  var start = day.start || {};
+  // Every spelling the app's forecast sources use for the same two numbers
+  // (the bridge's tempMin/tempMax, a payload's high/low, the planner's
+  // peak/cold). Reading only one of them is how a forecast in hand looked
+  // like "No forecast recorded".
+  function num() {
+    for (var i = 0; i < arguments.length; i++) {
+      var v = arguments[i];
+      if (v === '' || v == null) continue;
+      var n = Number(String(v).replace(',', '.'));
+      if (isFinite(n)) return n;
+    }
+    return null;
+  }
+  var hi = num(day.actualHigh, day.tempMax, day.high, day.hi, day.max, peak.temp);
+  var lo = num(day.actualLow, day.tempMin, day.low, day.lo, day.min, cold.temp);
+  var condition = peak.condition || start.condition || day.condition || day.desc || day.summary || '';
+  if (hi == null && lo == null && !condition) return null;
   return {
     condition: String(condition),
-    minTemp: (typeof lo === 'number' && isFinite(lo)) ? String(Math.round(lo)) : '',
-    maxTemp: (typeof hi === 'number' && isFinite(hi)) ? String(Math.round(hi)) : ''
+    minTemp: (lo != null) ? String(Math.round(lo)) : '',
+    maxTemp: (hi != null) ? String(Math.round(hi)) : ''
   };
 }
 

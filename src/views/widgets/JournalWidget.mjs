@@ -1448,6 +1448,39 @@ function _seedState(journal) {
   return out;
 }
 
+/** A finished trip's WEATHER, for the editor's Weather card (user request:
+ *  "we need to fill in this with the real conditions"). The record keeps the
+ *  snapshot the finish path captured (`weather` / `missionParams.weather` /
+ *  `review.weather`), so a journal opened over that record states the trip's
+ *  own condition and temperatures instead of four empty controls. Only blanks
+ *  are filled, and only the FORECAST rows: the actual rows stay the user's to
+ *  confirm. A live mount has no record and is untouched.
+ */
+function _seedWeatherFromRecord(dayData, entry) {
+  if (!dayData || typeof dayData !== 'object' || !entry || typeof entry !== 'object') return;
+  if (dayData.predictedCondition && _formatNumber(dayData.predictedMinTemp) != null &&
+      _formatNumber(dayData.predictedMaxTemp) != null) return;
+  var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : {};
+  var rv = (entry.review && typeof entry.review === 'object') ? entry.review : {};
+  var wx = entry.weather || mp.weather || rv.weather || null;
+  if (!wx || typeof wx !== 'object' || Array.isArray(wx)) return;
+  var cur = (wx.current && typeof wx.current === 'object' && !Array.isArray(wx.current)) ? wx.current : wx;
+  var cond = cur.condition || wx.condition || '';
+  var hiRaw = cur.tempMax != null ? cur.tempMax
+    : (cur.temp != null ? cur.temp : (wx.tempHigh != null ? wx.tempHigh : wx.tempMax));
+  var loRaw = cur.lo != null ? cur.lo
+    : (cur.tempLow != null ? cur.tempLow : (wx.tempLow != null ? wx.tempLow : wx.lo));
+  var hi = _formatNumber(hiRaw);
+  var lo = _formatNumber(loRaw);
+  if (!dayData.predictedCondition && cond) dayData.predictedCondition = String(cond);
+  if (_formatNumber(dayData.predictedMinTemp) == null && lo != null) {
+    dayData.predictedMinTemp = String(Math.round(lo));
+  }
+  if (_formatNumber(dayData.predictedMaxTemp) == null && hi != null) {
+    dayData.predictedMaxTemp = String(Math.round(hi));
+  }
+}
+
 function mountJournalWidget(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
@@ -1481,6 +1514,8 @@ function mountJournalWidget(slotEl, props) {
     state.days[activeDayKey] = _createEmptyDay(activeDayKey);
   }
   var dayData = state.days[activeDayKey];
+  // Over a finished trip the record's own conditions fill the Weather card.
+  _seedWeatherFromRecord(dayData, _archiveEntry);
 
   // Plugin gates + day-trip detection (canonical journal-section visibility).
   var _gearOn = _pluginEnabled('gearManager');
@@ -1570,8 +1605,11 @@ function mountJournalWidget(slotEl, props) {
   var fcMinNum = _formatNumber(fcMin);
   var fcMaxNum = _formatNumber(fcMax);
   // A prefill is NOT a log: the badge says so until the user records anything.
+  // An EMPTY predicted field is not a prefill — `'' != null` used to make this
+  // true, so an untouched card showed a "Forecast" badge over four empty
+  // controls while the box beside it said "No forecast recorded" (user report).
   var weatherPrefilled = !dayData.actualCondition && !dayData.actualMinTemp && !dayData.actualMaxTemp
-    && !!(dayData.predictedCondition || dayData.predictedMinTemp != null || dayData.predictedMaxTemp != null);
+    && !!(dayData.predictedCondition || fcMinNum != null || fcMaxNum != null);
   var plannedWeightNum = _formatNumber(dayData.plannedWeight);
   var actualWeightNum = _formatNumber(dayData.actualWeight);
   // Section 8's plan-vs-actual sentence (one slider + a delta box, like section
