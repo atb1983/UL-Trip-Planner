@@ -8108,7 +8108,14 @@ function _gpRunPackAll(names, opts) {
       // how much it weighs": the badge is the FIRST cell, the name with its
       // reason underneath is the second, and the grams stay a gutter at the right
       // edge so they line up down the column.
-      '.gpa-item { display:flex; align-items:baseline; gap:9px; min-width:0; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:11.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      //
+      // CENTRED, not baseline-aligned: the middle cell is two lines tall
+      // (name + its reason), and a baseline row pinned the single-line glyph and
+      // the grams to the NAME's baseline, so both sat high against the block
+      // (user report: "the emoji icon and the weight field aren't vertically
+      // centered"). A one-line row centres the same as it baselined, so nothing
+      // moves where the reason is absent.
+      '.gpa-item { display:flex; align-items:center; gap:9px; min-width:0; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:11.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
       '.gpa-item-meta { flex:none; display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:4px; } ' +
       // The row's tier badge. ONE word and ONE tint (amber): the word is the
       // claim, the tint only ranks it.
