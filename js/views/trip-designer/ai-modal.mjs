@@ -39,13 +39,33 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
   // when the user switched language after the panel mounted. Every string
   // keeps its English literal as the fallback, so a missing dict key renders
   // today's copy instead of a raw key.
+  var tt = function (key, fallback) {
+    return (typeof globalThis.tdI18nText === 'function') ? globalThis.tdI18nText(key, fallback) : fallback;
+  };
+
+  // The user's home base, read ONCE here and again per generate. With none
+  // saved the trip has no start point, and the modal says so up front instead
+  // of producing a trip that silently fails its own required fields.
+  function readHomeOrigin() {
+    var homeOrigin = '';
+    try {
+      var userLoc = tdGetAvailableUserLocation();
+      homeOrigin = (typeof localStorage !== 'undefined' && localStorage.getItem('user_location_name'))
+        || (userLoc && (userLoc.locationName || userLoc.name))
+        || (typeof localStorage !== 'undefined' && localStorage.getItem('ul_user_location_name'))
+        || (typeof window !== 'undefined' && window.__userLastLocationName);
+    } catch (_) {}
+    return homeOrigin || '';
+  }
+
   function buildBodyHtml() {
-    var tt = function (key, fallback) {
-      return (typeof globalThis.tdI18nText === 'function') ? globalThis.tdI18nText(key, fallback) : fallback;
-    };
     return '' +
 '<div class="ai-smc-body">' +
   '<div class="ai-smc-body-desc">' + tt('designer.ai.desc', 'Pick a mood and we will set up a trip suited to it.') + '</div>' +
+  (readHomeOrigin() ? '' :
+    '<div class="ai-smc-note" role="note">⚠️ ' +
+      tt('designer.ai.noHome', 'No home location saved — you will pick the start point on the map.') +
+    '</div>') +
   '<div class="ai-smc-opt-grid">' +
     '<button type="button" class="ai-smc-option" data-preset="weekend-relax" aria-pressed="false">' +
       '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBeach || '') + '</span>' + tt('designer.ai.opt.weekendRelax', 'A relaxing weekend') +
@@ -97,26 +117,18 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
       });
     });
 
-    // Wire generate button
-    if (genBtn) {
-      genBtn.addEventListener('click', function () {
-        if (!selectedPreset) return;
+    // Generate — and re-generate, from the result panel's "Try another". ONE
+    // place turns the chosen mood into a trip and returns the facts the result
+    // panel states, so the user sees what was picked (the modal used to close
+    // with no explanation of the draw).
+    function generateTrip() {
+        if (!selectedPreset) return null;
         // Fetch the canvas fresh on each click (not from closure) so
         // re-mounts don't operate on a stale DOM reference.
         var el = (typeof document !== 'undefined') ? document.getElementById('tripdesigner-view') : null;
-        if (!el) return;
+        if (!el) return null;
         var history = tdReadTripHistory();
-        // Smarter origin: use the canonical home-location name (set by
-        // dashboard geolocation flow) via tdGetAvailableUserLocation.
-        // Falls back to legacy keys if unavailable.
-        var homeOrigin = '';
-        try {
-          var userLoc = tdGetAvailableUserLocation();
-          homeOrigin = (typeof localStorage !== 'undefined' && localStorage.getItem('user_location_name'))
-            || (userLoc && (userLoc.locationName || userLoc.name))
-            || (typeof localStorage !== 'undefined' && localStorage.getItem('ul_user_location_name'))
-            || (typeof window !== 'undefined' && window.__userLastLocationName);
-        } catch (_) {}
+        var homeOrigin = readHomeOrigin();
         // ONE weighted pick for Surprise Me's activity: the user's trip-count
         // frequency is the weight, the mood's own archetype keeps a residual
         // weight of 1 (so a long history cannot make the chosen mood
@@ -286,10 +298,88 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         // the sticky CREATE TRIP bar).
         tdShowPickedPreset(el, tdResolveBadgeText('designer.preset.surprise', 'Surprise Me'));
 
-        if (typeof window.globalCloseSharedModal === 'function') {
-          window.globalCloseSharedModal('smc-surprise-me');
-        }
+        var applied = tdGetState();
+        return {
+          activity: applied.activity,
+          destination: applied.destination || '',
+          durationDays: applied.durationDays,
+          distance: applied.distance,
+          startDate: applied.startDate,
+          origin: applied.origin || ''
+        };
+    }
+
+    if (genBtn) {
+      genBtn.addEventListener('click', function () {
+        var facts = generateTrip();
+        if (facts) renderResult(facts);
       });
+    }
+
+    function startLabel(iso) {
+      if (!iso) return '';
+      try {
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        return d.toLocaleString(undefined, {
+          weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+        });
+      } catch (_) { return ''; }
+    }
+
+    // The review step: what the draw produced, a re-roll with the same mood,
+    // and a way out. Replaces the body, so the mood grid cannot be used to
+    // re-select while the result is on screen.
+    function renderResult(facts) {
+      var body = (overlay && overlay.querySelector) ? overlay.querySelector('.ai-smc-body') : null;
+      if (!body) return;
+      var row = function (label, value) {
+        if (!value) return '';
+        return '<div class="ai-smc-result-row"><dt>' + label + '</dt><dd>' + _tdEsc(value) + '</dd></div>';
+      };
+      var activityLabel = (typeof tdActivityLabelI18n === 'function')
+        ? tdActivityLabelI18n(facts.activity)
+        : String(facts.activity || '');
+      var distance = (typeof facts.distance === 'number' && facts.distance > 0)
+        ? facts.distance + ' km' : '';
+      var duration = (typeof facts.durationDays === 'number' && facts.durationDays > 0)
+        ? facts.durationDays + 'd' : '';
+      body.innerHTML = '' +
+        '<div class="ai-smc-result" role="status">' +
+          '<div class="ai-smc-result-title">' + tt('designer.ai.resultTitle', 'Your trip is ready') + '</div>' +
+          '<dl class="ai-smc-result-rows">' +
+            row(tt('designer.ai.factActivity', 'Activity'), activityLabel) +
+            row(tt('designer.ai.factDestination', 'Destination'),
+              facts.destination || tt('designer.ai.pickOnMap', 'Pick one on the map')) +
+            row(tt('designer.ai.factDuration', 'Duration'), duration) +
+            row(tt('designer.ai.factDistance', 'Distance'), distance) +
+            row(tt('designer.ai.factStart', 'Start'), startLabel(facts.startDate)) +
+          '</dl>' +
+          (facts.origin ? '' : '<div class="ai-smc-note" role="note">⚠️ '
+            + tt('designer.ai.noHome', 'No home location saved — you will pick the start point on the map.') + '</div>') +
+          '<div class="ai-smc-actions">' +
+            '<button type="button" class="ai-smc-retry">' + tt('designer.ai.tryAnother', 'Try another') + '</button>' +
+            '<button type="button" class="ai-smc-generate ai-smc-done">' + tt('designer.ai.done', 'Done') + '</button>' +
+          '</div>' +
+        '</div>';
+      var retry = body.querySelector('.ai-smc-retry');
+      if (retry) {
+        retry.addEventListener('click', function () {
+          var again = generateTrip();
+          if (again) renderResult(again);
+        });
+      }
+      var done = body.querySelector('.ai-smc-done');
+      if (done) {
+        done.addEventListener('click', function () {
+          if (typeof window.globalCloseSharedModal === 'function') {
+            window.globalCloseSharedModal('smc-surprise-me');
+          }
+        });
+      }
+      if (retry && typeof retry.focus === 'function') {
+        try { retry.focus(); } catch (_) { /* focus is best-effort */ }
+      }
     }
   }
 

@@ -459,9 +459,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     tdTuneSuggestionShape(sug, history);
     if (personalCrew) sug.crew = personalCrew;
     if (sug.activity === 'custom') {
-      // The custom-activity chip keeps the user's activity name in its
-      // description (tdSuggestedChipDesc would collapse it to 'Custom').
-      sug.desc = (sug.name || 'Custom Activity') + ' · ' + sug.durationDays + 'd · ' + sug.distance + 'km';
+      // The chip's TITLE is already the user's activity name, so the
+      // description states only the shape — repeating the name read as
+      // duplicated data (user report).
+      sug.desc = sug.durationDays + 'd · ' + sug.distance + 'km';
     } else {
       sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
     }
@@ -477,6 +478,14 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // Build and append each suggestion chip.
   for (var i = 0; i < suggestions.length; i++) {
     var s = suggestions[i];
+    // Chip copy is a starting-point NAME, not data: translate the archetype
+    // title (a Spanish row used to render six English trip titles). The trip
+    // name is NOT pinned to it any more — the trip's own naming rule below
+    // generates it from activity + destination.
+    if (s.activity !== 'custom') {
+      s.name = tdResolveBadgeText('designer.preset.suggest.' + s.id, s.name);
+      s.tripName = s.name;
+    }
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'td-preset td-suggested-preset';
@@ -495,8 +504,8 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // description does — 'Cycle', not the stored 'cycle' — and a custom
     // activity keeps the user's name instead of collapsing to 'Custom'.
     var activityText = (s.activity === 'custom')
-      ? (s.name || 'Custom Activity')
-      : tdActivityChipLabel(s.activity);
+      ? (s.name || tdResolveBadgeText('designer.what.activity.custom', 'Custom'))
+      : tdActivityLabelI18n(s.activity);
     infoLines.push('Activity: ' + activityText);
     infoLines.push('Duration: ' + s.durationDays + 'd');
     infoLines.push('Distance: ' + s.distance + 'km');
@@ -548,8 +557,9 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         tdSetActive(btnRef, true);
 
         var state = tdGetState();
-        // A suggested chip supplies an explicit trip name → auto-naming may
-        // resume (Reset's blank-slate suppression ends here).
+        // An explicit pick ends Reset's blank-slate suppression. The trip NAME
+        // is still the naming rule's decision (activity + destination), made
+        // below once the destination is placed.
         globalThis.tdAutoNameDisabled = false;
         state.activity = suggest.activity;
         // Intensity follows the CANONICAL mapping — the same rule the
@@ -571,7 +581,6 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         state.crew = suggest.crew;
         state.distance = suggest.distance;
         state.packWeight = suggest.packWeight || 0;
-        state.tripName = suggest.tripName;
 
         // Attempt to fill origin from user's home location.
         if (homeOrigin && homeOrigin !== 'My Location') {
@@ -615,6 +624,16 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
           try { tdPlaceNamedTripPoints(canvasEl, state); } catch (_) { /* best-effort */ }
         }
 
+        // Name from the trip's OWN activity + destination (the ONE naming
+        // rule). Pinning the chip's label made a real destination invisible in
+        // the name and shipped an English title into a Spanish trip; the chip
+        // label remains only as the fallback for a trip with nothing to name.
+        state.tripName = '';
+        if (typeof tdAutoGenerateTripName === 'function') {
+          try { tdAutoGenerateTripName(canvasEl, state); } catch (_) { /* naming is best-effort */ }
+        }
+        if (!state.tripName) state.tripName = suggest.tripName || '';
+
         // Set duration.
         if (typeof tdSetDuration === 'function') {
           tdSetDuration(canvasEl, suggest.durationDays);
@@ -634,7 +653,7 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
 
         // Set trip name and distance in the details section.
         var nameInput = canvasEl.querySelector('#td-trip-name');
-        if (nameInput) nameInput.value = suggest.tripName || '';
+        if (nameInput) nameInput.value = state.tripName || '';
         tdSetDistanceValue(canvasEl, suggest.distance || 0);
 
         // Set weather source to live.
