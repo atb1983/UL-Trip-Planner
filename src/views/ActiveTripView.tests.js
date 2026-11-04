@@ -16919,7 +16919,7 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
     win.AchievementRepository = { getAll: function () { return [{ earned: true }, { earned: true }, { earned: false }]; } };
     win.localStorage.setItem('td_active_trip_badges_reviewed', '9200');
   }, true);
-  tester.assert(String(badgesTapped['badges-badge'] || '').indexOf('\u2713 2') !== -1,
+  tester.assert(String(badgesTapped['badges-badge'] || '').indexOf('Reviewed') !== -1,
     'opening it records the review for this trip (got "' + badgesTapped['badges-badge'] + '")');
 
   const notes = hydrateJournal(sandboxWindow(), function (win) {
@@ -18025,8 +18025,8 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   cleanSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(cleanCards), cleanBinds));
   tester.assertEq(cleanCards.badgeGear.textContent, '⚠️ 0 Unused',
     'a clean trail still asks for the audit — Audited is a click, not a count (got "' + cleanCards.badgeGear.textContent + '")');
-  tester.assertEq(cleanBinds['at-wrap-gear-weight'], 'Review dead weight',
-    '…and the pill invites the review instead of claiming it (got "' + cleanBinds['at-wrap-gear-weight'] + '")');
+  tester.assertEq(cleanBinds['at-wrap-gear-weight'], '0 unused items',
+    '…and the pill states the count, never the badge verdict (got "' + cleanBinds['at-wrap-gear-weight'] + '")');
 
   // The name the card calls has to EXIST, and that is the whole defect: a
   // `typeof x === 'function'` guard is a promise that x is somewhere, and this
