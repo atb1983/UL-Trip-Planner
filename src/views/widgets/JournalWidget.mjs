@@ -1303,8 +1303,10 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
   for (var fdk in dayData) {
     if (Object.prototype.hasOwnProperty.call(dayData, fdk)) forecastDay[fdk] = dayData[fdk];
   }
-  _seedWeatherFromTripPlan(forecastDay, activeDayKey);
+  // ARCHIVED: the record's own captured weather, and nothing else. A live seed
+  // here would paint the current trip's forecast over a closed one.
   if (trip) _seedWeatherFromRecord(forecastDay, trip);
+  else _seedWeatherFromTripPlan(forecastDay, activeDayKey);
   var fcMin = _formatNumber(forecastDay.predictedMinTemp);
   var fcMax = _formatNumber(forecastDay.predictedMaxTemp);
   var fcCondTxt = String(forecastDay.predictedCondition || '').trim();
@@ -1680,8 +1682,13 @@ function mountJournalWidget(slotEl, props) {
     _archiveEntry || ((typeof window !== 'undefined') ? window.lastApiResult : null));
   // …and a LIVE trip's own cached forecast (the designer's Conditions card
   // already fetched it). This is what makes the card open with the reading the
-  // planner shows, instead of four "Not set" controls.
-  _seedWeatherFromTripPlan(dayData, activeDayKey);
+  // planner shows, instead of four "Not set" controls. NOT over an archived
+  // subject: a closed trip's sky is the one its own entry captured, and reading
+  // the live cache here painted TODAY'S forecast over a finished trip — the
+  // same session-isolation rule the day pills follow.
+  if (!_archiveEntry && !props.trip && !props.tripObj) {
+    _seedWeatherFromTripPlan(dayData, activeDayKey);
+  }
 
   // Plugin gates + day-trip detection (canonical journal-section visibility).
   var _gearOn = _pluginEnabled('gearManager');

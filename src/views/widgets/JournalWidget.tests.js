@@ -883,6 +883,29 @@ async function runTests() {
     t.assert(/jsc-fc-delta">\u0394 \+2\u00B0C/.test(seeded),
       '…and the delta against it once the day has a reading (got a different number)');
 
+    // An ARCHIVED trip states ITS OWN captured forecast and never asks the live
+    // cache: browsing a closed trip must not borrow today's sky (the same
+    // session-isolation rule the day pills follow).
+    const sbArch = buildSandbox({
+      td_active_trip_journal: JSON.stringify({ version: 1, activeDay: 'D0', days: { D0: {} } }),
+    });
+    vm.runInContext(stripEsm(serviceSrc), sbArch);
+    const liveSeedReads = [];
+    sbArch.window.JournalService = Object.assign({}, sbArch.window.JournalService, {
+      tripWeatherSeed: function () { liveSeedReads.push(1); return { condition: 'Sunny', minTemp: 9, maxTemp: 20 }; },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbArch);
+    const slotArch = buildMockSlot();
+    sbArch.window.mountJournalWidget(slotArch, {
+      mode: 'summary',
+      trip: { title: 'Closed trip', days: { D0: {} }, weather: { current: { condition: 'Snow', lo: -3, temp: 2 } } },
+    });
+    t.assert(slotArch._innerHTML.indexOf('Snow') !== -1
+      && slotArch._innerHTML.indexOf('-3\u00B0\u20262\u00B0') !== -1,
+      'an archived trip states its own captured forecast (got a different sky)');
+    t.assert(liveSeedReads.length === 0,
+      '…and never reads the live forecast cache for it');
+
     // A day with no forecast anywhere: no empty shell, and no invented numbers.
     const empty = mountSummary({
       td_active_trip_journal: JSON.stringify({ version: 1, activeDay: 'D0', days: { D0: {} } }),
