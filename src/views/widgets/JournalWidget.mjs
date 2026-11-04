@@ -684,7 +684,22 @@ function _hydrationPlanTargets() {
       // `warning` is the calculator saying it could not derive a scenario; a
       // half-filled scenario would put invented numbers beside the day.
       if (!scen.warning) {
-        out.water = _formatNumber(scen.totalWater);
+        // The plan's water is the figure the Hydration & Nutrition panel's
+        // "Water Carry" row is built from — the HUMAN share of the scenario's
+        // demand, per day for a multi-day trip — not the human + pets trip
+        // total. `hydrationTarget` (the field this preferred) has no writer any
+        // more, so reading it here let the card state 0.5 L over a pack row
+        // saying 0.4 L for one trip (user report: "they are differing").
+        var planWater = null;
+        if (typeof scen.waterPerDay === 'number' && scen.waterPerDay > 0
+            && typeof scen.tripDays === 'number' && scen.tripDays > 1) {
+          planWater = scen.waterPerDay;
+        } else if (typeof scen.humanWater === 'number' && scen.humanWater > 0) {
+          planWater = scen.humanWater;
+        } else if (typeof scen.totalWater === 'number' && scen.totalWater > 0) {
+          planWater = scen.totalWater;
+        }
+        out.water = _formatNumber(planWater);
         out.electrolytes = _formatNumber(scen.electrolytes);
         out.calories = _formatNumber(scen.humanCalories != null ? scen.humanCalories : scen.totalCalories);
         out.protein = _formatNumber(scen.protein);

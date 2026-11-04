@@ -371,6 +371,37 @@ function _journalDesignerForecast(draft) {
  * @param {object} draft
  * @returns {Array|null}
  */
+/**
+ * The plan's per-DAY water figure — the SAME number the Hydration & Nutrition
+ * panel derives its "Water Carry" row from (the HUMAN share of the scenario's
+ * demand, divided across the trip's days), so the journal's Water row and the
+ * pack's row cannot state two different plans for one trip.
+ *
+ * The draft's `hydrationTarget` is deliberately not consulted here: nothing
+ * writes that field any more, so a trip that still carries one holds a figure
+ * from a plan nobody recalculates — which is exactly how the pack said 0.4 L
+ * while the journal said 0.5 L (user report: "they are differing"). The caller
+ * uses it only when this returns null.
+ * @param {object} hydPlan  a HydrationScenarioCalculator result
+ * @returns {number|null}
+ */
+function _journalPlanWaterDay(hydPlan) {
+  if (!hydPlan || typeof hydPlan !== 'object') return null;
+  var total = (typeof hydPlan.totalWater === 'number' && hydPlan.totalWater > 0) ? hydPlan.totalWater : null;
+  var human = (typeof hydPlan.humanWater === 'number' && hydPlan.humanWater > 0) ? hydPlan.humanWater : null;
+  if (human == null) return null;
+  // The animals' share is not the human's to drink; the engine's split never
+  // exceeds the total, and neither does this clamp.
+  if (total != null && human > total) human = total;
+  var days = (typeof hydPlan.tripDays === 'number' && hydPlan.tripDays > 1) ? hydPlan.tripDays : 1;
+  if (days > 1) {
+    return (typeof hydPlan.waterPerDay === 'number' && hydPlan.waterPerDay > 0)
+      ? Math.round(hydPlan.waterPerDay * 10) / 10
+      : Math.round((human / days) * 10) / 10;
+  }
+  return Math.round(human * 10) / 10;
+}
+
 function _journalDailyForecast(draft) {
   var origin = (draft && (draft.origin || draft.originName)) || '';
   try {
@@ -723,32 +754,31 @@ function hydrateJournalFromTrip(state) {
       // Hydration plan pieces that map 1:1 onto journal fields. The plan
       // carries per-day totals (L / tabs / kcal / g / kg) — prefill the
       // day so the section opens with the widget's numbers.
-      // The trip's OWN water target first (user report: the pack's Water Carry
-      // row said 0.4 L while the journal slider said 0.5 L). `hydrationTarget`
-      // is the figure the trip stored, and it is the same one the journal's
-      // plan-vs-actual delta compares against — so the slider, the pack row and
-      // that delta can only state one number. The live scenario total is the
-      // fallback for a trip that never stored a target.
+      // ONE water number, from the surface that OWNS the plan: the scenario the
+      // Hydration & Nutrition panel's Water Carry row is derived from. The
+      // stored `hydrationTarget` is only a fallback (nothing writes it any
+      // more), and the trip total is the last resort for a trip the engine
+      // cannot read — otherwise the journal and the pack stated 0.5 L and 0.4 L
+      // for the same trip (user report: "they are differing").
       var waterTarget = (typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0)
         ? Math.round(draft.hydrationTarget * 10) / 10 : null;
       var scenarioWater = (hydPlan && hydPlan.totalWater)
         ? Math.round(hydPlan.totalWater * 10) / 10 : null;
-      if (waterTarget != null) {
-        seed('waterConsumed', String(waterTarget));
-        // An earlier build filled this field from the live scenario total, so a
-        // day the user never touched still holds that number (user report: the
-        // pack said 0.4 L, the slider 0.5 L). `prefilled` is the provenance
-        // marker: a value that is still exactly the app's seed is not the
-        // user's measurement, so the trip target replaces it. Anything the user
-        // changed no longer matches its seed and stays.
+      var planWater = _journalPlanWaterDay(hydPlan);
+      if (planWater == null) planWater = waterTarget;
+      if (planWater == null) planWater = scenarioWater;
+      if (planWater != null) {
+        seed('waterConsumed', String(planWater));
+        // A value that is still exactly the app's seed is not the user's
+        // measurement, so a plan change replaces it (this is how a day seeded
+        // by an older rule catches up). Anything the user entered no longer
+        // matches its seed and stays.
         if (day.prefilled.waterConsumed != null
             && String(day.waterConsumed) === String(day.prefilled.waterConsumed)
-            && String(day.waterConsumed) !== String(waterTarget)) {
-          day.waterConsumed = String(waterTarget);
+            && String(day.waterConsumed) !== String(planWater)) {
+          day.waterConsumed = String(planWater);
           day.prefilled.waterConsumed = day.waterConsumed;
         }
-      } else if (scenarioWater != null) {
-        seed('waterConsumed', String(scenarioWater));
       }
       if (draft.electrolytes) {
         seed('electrolytes', String(draft.electrolytes));

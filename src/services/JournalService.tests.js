@@ -166,6 +166,60 @@ test('tripWeatherSeed reads the forecast the designer cached', async function (t
   }
 });
 
+// User report: the Hydration & Nutrition plan's Water Carry row said 0.4 L while
+// the journal's Water row said 0.5 L for the same trip. The pack row is derived
+// from the SCENARIO (the human share of its demand), so the day opens on that
+// same figure — the stored `hydrationTarget` is only a fallback now.
+test('hydrateJournalFromTrip: the day\u2019s water is the plan the pack row shows', async function (t) {
+  var { hydrateJournalFromTrip, createEmptyDay } = await import('./JournalService.mjs');
+  var prevWindow = global.window;
+  var pristine = function () {
+    return {
+      version: 1, tripName: '', tripDesc: '', tripPhotoUrl: '', activeDay: 'D0',
+      days: { D0: createEmptyDay('D0') }
+    };
+  };
+  var winFor = function (draft, scenario) {
+    return {
+      localStorage: {
+        getItem: function (k) {
+          return k === 'td_shell_designer_draft' ? JSON.stringify(draft) : null;
+        },
+        setItem: function () {},
+        removeItem: function () {}
+      },
+      // The engine's own result: a human share inside the human + pets total.
+      HydrationScenarioCalculator: {
+        tripDraftScenario: function (d) { return d || {}; },
+        calculate: function () { return scenario; }
+      }
+    };
+  };
+  try {
+    global.window = winFor(
+      { activity: 'hike', origin: 'Madrid', durationDays: 1, hydrationTarget: 0.5 },
+      { totalWater: 0.6, humanWater: 0.4, petWater: 0.2, tripDays: 1 }
+    );
+    var oneDay = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(oneDay.days.D0.waterConsumed, '0.4',
+      'the day opens on the plan\u2019s human share (the pack row\u2019s number), not the stale target');
+    assert.strictEqual(oneDay.days.D0.prefilled.waterConsumed, '0.4',
+      'and it is recorded as the app\u2019s seed, not the user\u2019s log');
+
+    // A multi-day trip's carry is a TRIP total; the journal's row is a DAY.
+    global.window = winFor(
+      { activity: 'hike', origin: 'Madrid', durationDays: 3, hydrationTarget: 9 },
+      { totalWater: 9, humanWater: 9, tripDays: 3, waterPerDay: 3 }
+    );
+    var threeDays = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(threeDays.days.D0.waterConsumed, '3',
+      'a multi-day trip seeds the PER-DAY figure, not the trip total');
+    assert.strictEqual(threeDays.days.D2.waterConsumed, '3', 'on every day');
+  } finally {
+    if (prevWindow === undefined) delete global.window; else global.window = prevWindow;
+  }
+});
+
 test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', async function (t) {
   var {
     createEmptyDay,
