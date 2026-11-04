@@ -322,6 +322,24 @@ function _tdPresetCrewText(crew) {
   return '';
 }
 
+// The ONE definition of the six archetype trips. The Surprise Me modal renders
+// its mood options from this list too (ai-modal.mjs), so the two surfaces can
+// never disagree about what "Peak Challenge" means (user report: the moods and
+// the suggested chips offered the same four trips twice, with different
+// numbers and one of them hardcoded English).
+globalThis.TD_SUGGESTION_ARCHETYPES = [
+  { id: 'relax',      icon: '🏕️', name: 'Relaxing Getaway', desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo', distance: 8,  packWeight: 5,  tripName: 'Relaxing Getaway' },
+  { id: 'challenge',  icon: '⛰️', name: 'Peak Challenge',   desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'solo', distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
+  { id: 'scenic',     icon: '🏞️', name: 'Scenic Loop',      desc: 'Hike · 3d · 25km', activity: 'hike',  durationDays: 3, crew: 'solo', distance: 25, packWeight: 8,  tripName: 'Scenic Loop' },
+  { id: 'expedition', icon: '🥾', name: 'Expedition Lite',  desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'solo', distance: 50, packWeight: 15, tripName: 'Expedition Lite' },
+  { id: 'trailrun',   icon: '🏃', name: 'Trail Run',        desc: 'Run · 1d · 12km',  activity: 'run',   durationDays: 1, crew: 'solo', distance: 12, packWeight: 5,  tripName: 'Trail Run' },
+  { id: 'biketour',   icon: '🚴', name: 'Bike Tour',        desc: 'Cycle · 2d · 60km', activity: 'cycle', durationDays: 2, crew: 'solo', distance: 60, packWeight: 6,  tripName: 'Bike Tour' }
+];
+
+globalThis.tdSuggestionArchetypes = function tdSuggestionArchetypes() {
+  return globalThis.TD_SUGGESTION_ARCHETYPES;
+};
+
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
   if (!canvasEl) return;
   var container = canvasEl.querySelector('#td-suggested-presets');
@@ -342,14 +360,16 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // below; with none available the destination stays empty and the form is
   // never pre-filled with a made-up location. Same rule as crew — presets
   // fill trip structure (activity/duration/distance), never fabricated data.
-  var suggestions = [
-    { id: 'relax',   icon: '🏕️', name: 'Relaxing Getaway',  desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo',  distance: 8,  packWeight: 5,  tripName: 'Relaxing Getaway' },
-    { id: 'challenge', icon: '⛰️', name: 'Peak Challenge',     desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'solo',  distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
-    { id: 'scenic',  icon: '🏞️', name: 'Scenic Loop',        desc: 'Hike · 3d · 25km', activity: 'hike',  durationDays: 3, crew: 'solo',  distance: 25, packWeight: 8,  tripName: 'Scenic Loop' },
-    { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'solo',  distance: 50, packWeight: 15, tripName: 'Expedition Lite' },
-    { id: 'trailrun', icon: '🏃', name: 'Trail Run',          desc: 'Run · 1d · 12km',  activity: 'run',   durationDays: 1, crew: 'solo',  distance: 12, packWeight: 5,  tripName: 'Trail Run' },
-    { id: 'biketour', icon: '🚴', name: 'Bike Tour',          desc: 'Cycle · 2d · 60km', activity: 'cycle', durationDays: 2, crew: 'solo',  distance: 60, packWeight: 6,  tripName: 'Bike Tour' },
-  ];
+  // A COPY of the shared archetypes: this row personalizes every chip in place
+  // (destination, tuned duration, crew), so it must never mutate the definition
+  // the Surprise Me modal reads.
+  var suggestions = tdSuggestionArchetypes().map(function (a) {
+    return {
+      id: a.id, icon: a.icon, name: a.name, desc: a.desc, activity: a.activity,
+      durationDays: a.durationDays, crew: a.crew, distance: a.distance,
+      packWeight: a.packWeight, tripName: a.tripName
+    };
+  });
 
   // Quick presets are activity-aware (user request): with the activities
   // customization plugin ON, chips whose activity the user has disabled
@@ -465,6 +485,11 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
       sug.desc = sug.durationDays + 'd · ' + sug.distance + 'km';
     } else {
       sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
+    }
+    // Honest chip (user request): a suggestion with no stored place lands with
+    // no end point, so the chip says so instead of revealing it only on hover.
+    if (!sug.dest) {
+      sug.desc += ' · ' + tdResolveBadgeText('designer.preset.needsDest', '📍 pick destination');
     }
   }
 

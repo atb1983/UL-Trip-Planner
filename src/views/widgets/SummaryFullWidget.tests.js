@@ -845,6 +845,26 @@ async function runTests() {
       'a stale title alias never overrides the renamed trip');
   });
 
+  // The designer's description is drafted as `notes`; an archived record
+  // carries the same words as `desc`. The summary states it either way (user
+  // request): it used to print only the archived alias, so a live trip's
+  // description never appeared.
+  await tester.group('Trip header states the trip description from the draft notes', (t) => {
+    const ctx = buildSandbox({
+      draft: {
+        tripName: 'Sierra Loop', destination: 'Granada',
+        notes: 'Resupply at White Pass, microspikes for the pass.',
+      },
+      state: 'complete',
+    });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    t.assert(slot._innerHTML.indexOf('Resupply at White Pass') !== -1,
+      'the drafted description renders in the summary header');
+    t.assert(/sf-hero-desc[^>]*>[^<]*Resupply at White Pass/.test(slot._innerHTML),
+      'and it renders in the header description slot');
+  });
+
   // The journal announces a rename while the panel may already be mounted, so
   // the banner has to re-read the draft — a next-mount refresh is not enough.
   await tester.group('Trip header re-reads the draft when a rename is announced', (t) => {

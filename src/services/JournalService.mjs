@@ -478,16 +478,27 @@ function hydrateJournalFromTrip(state) {
         draft.destination || draft.originName || draft.origin || '';
     }
     if (!state.tripDesc) {
-      var parts = [];
-      if (draft.activity) {
-        var act = String(draft.activity);
-        parts.push(act.charAt(0).toUpperCase() + act.slice(1));
+      // The designer's free-text description IS the trip description (user
+      // request): the Details field drafts `notes`, and that is what the
+      // journal's description box shows and the Trip Summary prints. The
+      // composed "<activity> · <origin> · <destination>" line is only the
+      // fallback for a trip whose description was left empty — it restates
+      // data the header already carries, it is not something the user wrote.
+      var authored = String(draft.notes || '').trim();
+      if (authored) {
+        state.tripDesc = authored;
+      } else {
+        var parts = [];
+        if (draft.activity) {
+          var act = String(draft.activity);
+          parts.push(act.charAt(0).toUpperCase() + act.slice(1));
+        }
+        var origin = draft.originName || draft.origin;
+        var dest = draft.destinationName || draft.destination;
+        if (origin) parts.push(origin);
+        if (dest && dest !== origin) parts.push(dest);
+        state.tripDesc = parts.join(' · ');
       }
-      var origin = draft.originName || draft.origin;
-      var dest = draft.destinationName || draft.destination;
-      if (origin) parts.push(origin);
-      if (dest && dest !== origin) parts.push(dest);
-      state.tripDesc = parts.join(' · ');
     }
     if (!state.tripPhotoUrl) {
       var photo = draft.coverPhotoUrl || draft.tripPhotoUrl || draft.photoUrl;

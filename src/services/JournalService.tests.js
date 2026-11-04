@@ -163,6 +163,21 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     assert.strictEqual(state.tripName, 'Sierra Loop', 'tripName seeded from the draft');
     assert.strictEqual(state.tripDesc, 'Hike · Madrid, Spain · Sierra de Guadarrama',
       'tripDesc built from activity + origin → destination');
+    // The designer's free-text description IS the trip description (user
+    // request): it must reach the journal box — and therefore the summary —
+    // instead of being replaced by the composed activity/place line.
+    global.window = makeWindow({
+      tripName: 'Sierra Loop',
+      notes: 'Resupply at White Pass, microspikes for the pass.',
+      activity: 'hike',
+      origin: 'Madrid', originName: 'Madrid, Spain',
+      destination: 'Sierra de Guadarrama', destinationName: 'Sierra de Guadarrama',
+      startDate: '2026-09-01T06:00',
+      durationDays: 3
+    });
+    var withNotes = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(withNotes.tripDesc, 'Resupply at White Pass, microspikes for the pass.',
+      'the drafted description wins over the composed activity/place line');
     assert.strictEqual(Object.keys(state.days).length, 3, 'one day entry per planned duration day');
     assert.match(state.days.D0.title, /^Day 1/, 'D0 titled Day 1');
     assert.match(state.days.D2.title, /^Day 3/, 'last day titled Day 3');

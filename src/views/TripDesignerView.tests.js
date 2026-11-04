@@ -4782,8 +4782,11 @@ async function runTests() {
     const expedition = byId['expedition'];
     if (expedition) {
       const desc = expedition._children && expedition._children[2] && expedition._children[2]._text;
-      t.assert(desc === 'Hike · 6d · 60km',
-        'expedition chip: favourite destination + pace-scaled distance (got: ' + desc + ')');
+      // This chip ran past the pool, so it has NO destination: the desc states
+      // the shape plus the honest hint (user request: a chip with no end point
+      // said so instead of only revealing it on hover).
+      t.assert(desc === 'Hike · 6d · 60km · 📍 pick destination',
+        'expedition chip: pace-scaled distance + the no-destination hint (got: ' + desc + ')');
     }
     // relax (walk): base 2d/8km → tuned 3d; the favourite place is the pool's
     // next unused entry; distance scaled by the 4km/d pace → 12 → rounded 10.
@@ -19968,7 +19971,7 @@ async function runTests() {
     i18n['designer.when.group.duration'] = { en: 'Trip Duration', es: 'Duración del viaje' };
     i18n['designer.when.seg.startAria'] = { en: 'Quick start', es: 'Inicio rápido' };
     i18n['designer.ai.desc'] = { en: 'Pick a mood and we will set up a trip suited to it.', es: 'Elige un estilo y prepararemos un viaje a tu medida.' };
-    i18n['designer.ai.opt.weekendRelax'] = { en: 'A relaxing weekend', es: 'Un fin de semana relajado' };
+    i18n['designer.preset.suggest.relax'] = { en: 'Relaxing Getaway', es: 'Escapada relajante' };
     i18n['designer.ai.generate'] = { en: 'Generate Trip', es: 'Generar viaje' };
     i18n['designer.who.add'] = { en: 'Add', es: 'Añadir' };
     i18n['designer.who.addAria'] = { en: 'Add person or pet companion', es: 'Añadir persona o mascota' };
@@ -20068,10 +20071,13 @@ async function runTests() {
     if (aiChip) (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(!!aiBody, 'opening Surprise Me produced a modal body');
     if (aiBody) {
-      t.assert(aiBody.indexOf('Elige un estilo') !== -1 && aiBody.indexOf('Un fin de semana relajado') !== -1
+      // The mood options are the SHARED preset archetypes, so the modal and
+      // the suggested chips name the same trip with the same localized word.
+      t.assert(aiBody.indexOf('Elige un estilo') !== -1 && aiBody.indexOf('Escapada relajante') !== -1
         && aiBody.indexOf('Generar viaje') !== -1,
-        'the Surprise-Me body is Spanish (desc + moods + CTA)');
-      t.assert(aiBody.indexOf('A relaxing weekend') === -1 && aiBody.indexOf('Generate Trip') === -1,
+        'the Surprise-Me body is Spanish (desc + archetype names + CTA)');
+      t.assert(aiBody.indexOf('A relaxing weekend') === -1 && aiBody.indexOf('Relaxing Getaway') === -1
+        && aiBody.indexOf('Generate Trip') === -1,
         'no English mood/CTA string survives in the Spanish body');
       t.assert((aiBody.match(/aria-pressed="false"/g) || []).length === 4,
         'each mood option carries aria-pressed (single-select state is not colour-only)');

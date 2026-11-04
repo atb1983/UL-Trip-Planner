@@ -1305,7 +1305,11 @@ function _sfwTripKm(rec, fallback) {
     // the Active Trip hero reads it); title/name are the archived-record
     // aliases. A rename in the journal must win over a stale alias.
     var name = String(draft.tripName || draft.title || draft.name || '').trim();
-    var desc = String(draft.desc || '').trim();
+    // The designer's description is drafted as `notes`; an archived record
+    // carries the same words as `desc`. Both are the user's own text, and the
+    // summary states them (the header used to show only the archived alias, so
+    // a live trip's description never appeared).
+    var desc = String(draft.desc || draft.notes || '').trim();
     var dest = String(draft.destination || '').trim();
     var photoUrl = _safeHttpUrl(draft.photoUrl);
     var tags = Array.isArray(draft.tags) ? draft.tags : [];
