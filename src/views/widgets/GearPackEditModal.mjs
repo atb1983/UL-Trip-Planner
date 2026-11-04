@@ -460,6 +460,14 @@ function deadWeightSummary(vm, context) {
 function closetTagToastBody(t, tFormat, res) {
   var tagged = Number(res && res.tagged) || 0;
   var skipped = Number(res && res.notInCloset) || 0;
+  // …and a third kind of row the press cannot reach, for a DIFFERENT reason: a
+  // Water Carry / Electrolyte Tabs row is calculated by the Hydration &
+  // Nutrition plan and has no closet record to tag. Telling that user to "add
+  // it to your closet" is advice they cannot follow — you do not add drinking
+  // water to a gear closet — so the reason is named (user request: "we should
+  // show a toast saying why we cannot do this for a water row coming from the
+  // meal planner").
+  var planRows = Number(res && res.planDerived) || 0;
   // NOTHING TAGGED IS NOT "0 items tagged": when the press only met
   // placeholders, the number that matters is the one it skipped, and the clause
   // below states it WITH the reason (user request: "if we need to show it we need
@@ -471,6 +479,10 @@ function closetTagToastBody(t, tFormat, res) {
   if (skipped > 0) {
     body += ' ' + tFormat('widget.tripStats.closetTagSkipped',
       '{n} flagged item(s) are not in your closet and were skipped — add them there to track them.', { n: skipped });
+  }
+  if (planRows > 0) {
+    body += ' ' + tFormat('widget.tripStats.closetTagPlan',
+      '{n} row(s) come from your Hydration & Nutrition plan — plan-calculated water and food cannot be tagged in your closet.', { n: planRows });
   }
   return body;
 }
@@ -610,11 +622,12 @@ function renderGearPackDeadWeightCompanion(sideEl, context) {
   if (tagBtn && tagBtn.addEventListener && typeof ctx.onTagCloset === 'function') {
     tagBtn.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      var res = { tagged: 0, notInCloset: 0 };
+      var res = { tagged: 0, notInCloset: 0, planDerived: 0 };
       try {
         var raw = ctx.onTagCloset() || {};
         res.tagged = Number(raw.tagged) || 0;
         res.notInCloset = Number(raw.notInCloset) || 0;
+        res.planDerived = Number(raw.planDerived) || 0;
       } catch (_) {}
       var n = res.tagged;
       tagBtn.textContent = '✓ ' + esc(n > 0

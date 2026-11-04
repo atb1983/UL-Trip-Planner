@@ -1588,7 +1588,7 @@ function _sfwTripKm(rec, fallback) {
         // "tag everything unused in the closet" is how they end up reading
         // different collections (store vs cache) or disagreeing about what
         // "already tagged" means. One owner, two callers.
-        var tagResult = gearTagLowUtilization() || { tagged: 0, notInCloset: 0 };
+        var tagResult = gearTagLowUtilization() || { tagged: 0, notInCloset: 0, planDerived: 0 };
         var flaggedCount = Number(tagResult.tagged) || 0;
         tagBtn.textContent = '✓ ' + (flaggedCount > 0
           ? _t('widget.tripStats.taggedCount', '{n} Items Tagged in Closet').replace('{n}', flaggedCount)

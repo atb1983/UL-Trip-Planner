@@ -2419,6 +2419,22 @@ async function runTests() {
     t.assert(renderSrc.indexOf('photoHtml: _thumb(it)') === -1
       && widgetSrc.indexOf('_thumb(m)') === -1,
       'neither falls back to the bare name-matched thumb again (the reported bug)');
+    // A PLAN-DERIVED row has no item record to read an emoji from, so it used to
+    // fall to the CATEGORY glyph — the pack drew 🍳 (Cook & Hydration) on the row
+    // the planner draws as 💧 (user report: "not showing the correct icon"). The
+    // engine's own key answers, and it answers ABOVE `_thumb`.
+    const catGlyph = api._catIcon('Cook & Hydration');
+    t.assert(V({ name: 'Water Carry 0.4L', category: 'Cook & Hydration' }, 'Cook & Hydration') === catGlyph
+      && catGlyph !== '\u{1F4A7}',
+      'precondition: without the plan marker the same row falls through to the category glyph');
+    t.assert(V({ name: 'Water Carry 0.4L', category: 'Cook & Hydration', _derivedHydration: true, _hydKey: 'water' }, 'Cook & Hydration') === '\u{1F4A7}',
+      'a plan-derived Water Carry row draws the plan glyph, not the category pan');
+    t.assert(V({ name: 'Electrolyte Tabs x2', category: 'Cook & Hydration', _derivedHydration: true, _hydKey: 'electrolytes' }, 'Cook & Hydration') === '\u{1F9C2}',
+      '…and Electrolyte Tabs draws its salts glyph');
+    // ONE table: the renderer asks the owner rather than carrying a copy, so the
+    // checklist row, the dead-weight row and both popovers cannot disagree.
+    t.assert(renderSrc.indexOf('petFood: ') === -1 && renderSrc.indexOf('_derivedHydrationGlyph(g._hydKey)') !== -1,
+      'the derived-row glyph table lives in the pack owner, not a second copy in the renderer');
     t.assert(typeof api._thumb === 'function', '_thumb itself is untouched — it is still the last resort');
     // A dead photo must degrade to the glyph rather than a broken-image box.
     t.assert(widgetSrc.indexOf("addEventListener('error'") !== -1
@@ -4390,6 +4406,23 @@ async function runTests() {
       { 'Down Parka': true, 'Stove + Pot': true });
     t.assert(packedOnly.api.gearTagLowUtilization().notInCloset === 1,
       'a flag left over from a PREVIOUS trip is not reported as skipped work (the pack is the filter)');
+
+    // A PLAN-derived row (Water Carry / Electrolyte Tabs) is not a placeholder
+    // the user could go and add: the Hydration & Nutrition plan calculates it.
+    // Reporting it as "not in your closet — add it there" sends the user to file
+    // drinking water as gear, so it gets its OWN count (user request: the toast
+    // must say why a water row from the meal planner cannot be tagged).
+    const planRow = closetHarness(closet(), { downparka: false, 'Water Carry 0.4L': false },
+      { 'Down Parka': true, 'Water Carry 0.4L': true });
+    const planRes = planRow.api.gearTagLowUtilization();
+    t.assert(planRes.planDerived === 1 && planRes.notInCloset === 0,
+      'a plan-derived row is its own kind of untaggable (got ' + JSON.stringify(planRes) + ')');
+
+    // …and the amount suffix is required: an item someone actually owns with a
+    // name that STARTS the same way is a real closet candidate, not plan water.
+    const lookalike = closetHarness(closet(), { 'Water Carry Bottle': false }, { 'Water Carry Bottle': true });
+    t.assert(lookalike.api.gearTagLowUtilization().notInCloset === 1,
+      'a real "Water Carry Bottle" is not mistaken for the plan row');
 
     const untaggedPack = closetHarness(closet(), {}, { 'Down Parka': true });
     const nothing = untaggedPack.api.gearTagLowUtilization();
