@@ -4646,6 +4646,52 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + JSON.stringify(names) + ')');
   });
 
+  tester.group('a step MOVES the spelling the checklist already carries', (t) => {
+    // User report: Water Carry stepped from 0.4 L to 0.7 L and the checklist kept
+    // stating 400 g. When the pack cannot reconcile by base, the step states the
+    // row directly — and stating the NEW spelling alone left the old one as a
+    // second row for one garment. The write now names the spelling it is moving.
+    const ROWS = [
+      { name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+    ];
+    const added = [];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS.slice(); } }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow(row) { added.push(row); return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState() { return { mode: 'AUTO', total: 1, present: 1, packed: 0, added: false }; },
+          setPlanMode(next) { return next; },
+          syncPlanRows() { return { added: 0, renamed: 0, removed: 0, changed: false }; },
+          // The spelling the checklist holds for this base, as the PACK parses it.
+          carriedRowFor() { return { name: 'Water Carry 0.4L', grams: 400 }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    added.length = 0;  // the mount's own sync is not the step's write
+    slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-adj][data-hnp-adj-dir]'
+          ? { getAttribute: (k) => (k === 'data-hnp-adj' ? 'water' : (k === 'data-hnp-adj-dir' ? '1' : null)) }
+          : null),
+      },
+    });
+    const stepRows = added.filter((r) => r && /^Water Carry /.test(String(r.name)));
+    t.assert(stepRows.length > 0, 'the step writes the row (got ' + JSON.stringify(added) + ')');
+    const last = stepRows[stepRows.length - 1];
+    t.assert(String(last.name) !== 'Water Carry 0.4L',
+      'at the stepped amount in its name (got ' + JSON.stringify(last) + ')');
+    t.assert(last.oldName === 'Water Carry 0.4L',
+      'THE REPORT: and names the spelling it moves, so the pack renames that row '
+        + 'instead of adding a second one (got ' + JSON.stringify(last) + ')');
+  });
+
   tester.group('a stepped amount lands even when the pack cannot reconcile the row', (t) => {
     // User report (second round): the step changed the card and the checklist
     // still stated the plan's amount. `syncPlanRows` reconciles by BASE and can
