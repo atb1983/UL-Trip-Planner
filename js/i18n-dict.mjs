@@ -7489,6 +7489,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.badges.unlocked': 'unlocked',
     'wrapHub.badges.none': 'No milestones yet',
     'wrapHub.badges.earned': 'earned',
+    'wrapHub.badges.reviewed': '✓ Reviewed',
     'wrapHub.badges.empty': '✨ Milestones',
     'wrapHub.badges.reviewTitle': 'Milestones from this trip',
     'wrapHub.badges.reviewCount': 'badges earned with this trip',
@@ -7547,7 +7548,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.hnp.done': '✓ Logged',
     'wrapHub.hnp.pillLabel': 'Consumed:',
     'wrapHub.hnp.count': 'Items logged',
-    'wrapHub.hnp.cta': 'Review HNP →',
+    'wrapHub.hnp.cta': 'Open HNP →',
     'wrapHub.hnp.empty': 'No items yet',
     // ── Hydration & Nutrition tab: meals section ────────────────────────
     'widget.journal.hnp.meals': 'Meals',
@@ -15528,6 +15529,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.badges.unlocked': 'desbloqueados',
     'wrapHub.badges.none': 'Sin hitos aún',
     'wrapHub.badges.earned': 'ganados',
+    'wrapHub.badges.reviewed': '✓ Revisado',
     'wrapHub.badges.empty': '✨ Hitos',
     'wrapHub.badges.reviewTitle': 'Hitos de esta ruta',
     'wrapHub.badges.reviewCount': 'insignias ganadas en esta ruta',
@@ -15586,7 +15588,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.hnp.done': '✓ Registrado',
     'wrapHub.hnp.pillLabel': 'Consumido:',
     'wrapHub.hnp.count': 'Elementos registrados',
-    'wrapHub.hnp.cta': 'Revisar HNP →',
+    'wrapHub.hnp.cta': 'Abrir HNP →',
     'wrapHub.hnp.empty': 'Sin elementos aún',
     // ── Hydration & Nutrition tab: meals section ────────────────────────
     'widget.journal.hnp.meals': 'Comidas',

@@ -1430,7 +1430,6 @@ var AT_HERO_TEMPLATE = `
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <span data-i18n="wrapHub.hnp.pillLabel">Consumed:</span>
             <strong data-bind="at-wrap-hnp-count" data-i18n="wrapHub.hnp.count">Items logged</strong>
           </div>
         </div>
@@ -1453,7 +1452,6 @@ var AT_HERO_TEMPLATE = `
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <span data-i18n="wrapHub.gear.pillLabel">Audit:</span>
             <strong data-bind="at-wrap-gear-weight" data-i18n="wrapHub.gear.weight">Dead weight</strong>
           </div>
         </div>
@@ -1476,7 +1474,6 @@ var AT_HERO_TEMPLATE = `
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <span data-i18n="wrapHub.journal.pillLabel">Entries:</span>
             <strong data-bind="at-wrap-journal-count" data-i18n="wrapHub.journal.count">Notes logged</strong>
           </div>
         </div>
@@ -1503,7 +1500,6 @@ var AT_HERO_TEMPLATE = `
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <span data-i18n="wrapHub.care.pillLabel">Steps:</span>
             <strong data-bind="at-wrap-care-count" data-i18n="wrapHub.care.count">{n} care steps</strong>
           </div>
         </div>
@@ -1526,7 +1522,6 @@ var AT_HERO_TEMPLATE = `
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <span data-i18n="wrapHub.badges.pillLabel">Records:</span>
             <strong data-bind="at-wrap-badge-count" data-i18n="wrapHub.badges.count">Trail Badges</strong>
           </div>
         </div>
@@ -1551,12 +1546,8 @@ var AT_HERO_TEMPLATE = `
           </div>
           <span class="at-wrap-card-badge yellow" id="at-wrap-badge-export" data-i18n="wrapHub.export.badge">✓ Ready</span>
         </div>
-        <div class="at-wrap-card-body">
-          <div class="at-wrap-card-pill">
-            <span data-i18n="wrapHub.export.pillLabel">Exports:</span>
-            <strong data-i18n="wrapHub.export.formats">PDF · GPX · Card</strong>
-          </div>
-        </div>
+        <!-- No body line: the subtitle already names the formats (PDF, GPX & Card),
+             so a second list here was the same information twice. -->
         <div class="at-wrap-card-footer">
           <span class="at-wrap-card-cta" data-i18n="wrapHub.export.cta">Export Pack →</span>
         </div>
@@ -10335,7 +10326,11 @@ function atHydrateWrapHub(canvas) {
       badgeGear.textContent = '⚠️ ' + dwCount + ' ' + _atT('wrapHub.gear.unused', 'Unused');
     }
   }
-  if (gearOn) atSetBind(canvas, 'at-wrap-gear-weight', dwReviewed ? _atT('wrapHub.gear.verified', 'Verified ✓') : (dwCount > 0 ? (dwCount + ' ' + _atT('wrapHub.gear.unusedItems', 'unused items')) : _atT('wrapHub.gear.review', 'Review dead weight')));
+  // THE PILL STATES THE TRIP'S OWN FACT, not the card's state: the badge above
+  // already says Audited / Review, so a "Verified ✓" line repeated it (user
+  // request: only the relevant element, no duplicated information). One number,
+  // one place.
+  if (gearOn) atSetBind(canvas, 'at-wrap-gear-weight', dwCount + ' ' + _atT('wrapHub.gear.unusedItems', 'unused items'));
 
   // 2. Journal status. REVIEWED, not "notes exist" (user request: "notes are not
   // required, the user can just open the journal full panel then we make it as
@@ -10385,7 +10380,9 @@ function atHydrateWrapHub(canvas) {
       if (cardBadges) cardBadges.className = 'at-wrap-card status-done';
       if (badgeBadgeEl) {
         badgeBadgeEl.className = 'at-wrap-card-badge emerald';
-        badgeBadgeEl.textContent = '✓ ' + ms.earned + ' ' + _atT('wrapHub.badges.earned', 'earned');
+        // The badge is the REVIEW state; the count lives in the body pill, so
+        // "✓ 6 earned" beside "6 of 18 unlocked" said the same number twice.
+        badgeBadgeEl.textContent = _atT('wrapHub.badges.reviewed', '✓ Reviewed');
       }
     } else {
       if (cardBadges) cardBadges.className = 'at-wrap-card status-milestones';
