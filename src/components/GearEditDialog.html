@@ -1443,13 +1443,30 @@
     const avatarIcon = topDoc.getElementById('avatar-icon');
     const avatarImg = topDoc.getElementById('avatar-img-preview');
     const displayUrl = globalDisplayablePhotoUrl(url);
+    // Every DOM touch is guarded: the suites call this with bare element
+    // doubles (`{ src, style }`), and a helper that throws on one of them takes
+    // the whole Auto-Fill down with it.
     if (displayUrl && avatarImg) {
       avatarImg.src = displayUrl;
-      avatarImg.style.display = 'block';
-      if (avatarIcon) avatarIcon.style.display = 'none';
+      if (avatarImg.style) avatarImg.style.display = 'block';
+      if (avatarIcon && avatarIcon.style) avatarIcon.style.display = 'none';
     } else {
-      if (avatarImg) { avatarImg.removeAttribute('src'); avatarImg.style.display = 'none'; }
-      if (avatarIcon) avatarIcon.style.display = 'inline';
+      if (avatarImg) {
+        if (typeof avatarImg.removeAttribute === 'function') avatarImg.removeAttribute('src');
+        if (avatarImg.style) avatarImg.style.display = 'none';
+      }
+      if (avatarIcon) {
+        // No direct image → the avatar states the item's ICON rather than a
+        // bare camera (user request: a new item whose photo is empty should
+        // use the emoji the app already knows for its category). Derived from
+        // the category at paint time, so it needs no field and it follows a
+        // category change through the same call the popover repaint makes.
+        const catInput = topDoc.getElementById('edit-gear-category');
+        if (catInput) {
+          avatarIcon.textContent = _gearCategoryEmoji(String(catInput.value || '').trim());
+        }
+        if (avatarIcon.style) avatarIcon.style.display = 'inline';
+      }
     }
   };
 
@@ -2344,9 +2361,12 @@
               avatarBtn.classList.add('avatar-photo-warn');
             }
             if (typeof avatarBtn.setAttribute === 'function') {
-              avatarBtn.setAttribute('title', 'No photo found — open the popover and paste a direct image URL');
-              avatarBtn.setAttribute('aria-label', 'Item photo — no match found, paste a direct image URL');
+              avatarBtn.setAttribute('title', 'No photo found — the item shows its icon. Open the popover to paste a direct image URL');
+              avatarBtn.setAttribute('aria-label', 'Item photo — no match found, showing the item icon, paste a direct image URL');
             }
+            // Not a bare camera either: the avatar carries the item's emoji, so
+            // a create with no photo still arrives with an icon (user request).
+            globalApplyAvatarPreview('');
             if (typeof setTimeout === 'function') {
               setTimeout(() => {
                 if (avatarBtn.classList && typeof avatarBtn.classList.remove === 'function') {
@@ -2355,7 +2375,7 @@
               }, 6000);
             }
           }
-          toast('🖼️ No photo found for "' + name + '" — open the photo popover and paste a direct image URL.', 'warning');
+          toast('🖼️ No photo found for "' + name + '" — using its icon instead. Open the photo popover to paste a direct image URL.', 'warning');
         }
       }
       const urlInput = topDoc.getElementById('popover-prod-url');
@@ -3265,6 +3285,9 @@
       // Opening with an already-entered URL should preview it immediately.
       renderImgPreview();
     });
+    // Paint the avatar once on open — with no direct image it states the item's
+    // category icon instead of the bare camera (user request).
+    globalApplyAvatarPreview(currentImg);
 
     // Product Link popover: the "Visit product page ↗" button appears only
     // while the URL is valid (globalValidProductUrl normalizes http(s));
@@ -3604,8 +3627,11 @@
         // sub) → open the drawer; away from it → hide.
         if (window._gearSyncBackpackSpecs) window._gearSyncBackpackSpecs();
         // Live-refresh the photo popover's empty-state emoji when the
-        // category changes (it reads edit-gear-category at render time).
+        // category changes (it reads edit-gear-category at render time) — and
+        // the avatar beside the name, which now shows that same emoji when the
+        // item has no photo.
         renderImgPreview();
+        globalApplyAvatarPreview(topDoc.getElementById('edit-gear-img')?.value || '');
       });
     });
     }
