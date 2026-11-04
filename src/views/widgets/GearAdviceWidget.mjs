@@ -652,7 +652,10 @@ function _deltaBlockHtml(m, delta) {
         isUl ? 'widget.gearPack.advice.deltaAlreadyLightestHint' : 'widget.gearPack.advice.deltaUltraHeavierHint',
         isUl
           ? 'The other list would add {wt}, so this pack stays as it is.'
-          : 'Its list would add {wt}, so your picks stay — the swaps above are where this pack loses weight.',
+          // No "the swaps above" here: this sentence renders in every mode and
+          // with or without a swaps block, so it pointed at a block that may not
+          // exist (AGENTS.md §5.6: a sentence about the app is a claim).
+          : 'Its list would add {wt}, so your picks stay.',
         { wt: _fmtWt(dwG) })) + '</p>'
       + '</div>';
   }
@@ -718,6 +721,18 @@ function _deltaBlockHtml(m, delta) {
   // list that would make the pack heavier is reported without one (`dwG > 0`),
   // and "This replaces your checklist" beside no control describes a write that
   // is not on offer.
+  // THE PLAN COMPARISON, as a SECONDARY line, whenever it is not the figure the
+  // rows add up to. The headline is their net (see `_deltaRows`); `delta.dwG` is
+  // the whole-plan figure, which counts layers this pack never touches. Stating
+  // it as the headline was the lie; dropping it entirely would hide what the
+  // mode is worth in general, so it is named for what it is.
+  var planDwG = Number(delta.dwG) || 0;
+  var planNote = (planDwG !== 0 && planDwG !== dwG)
+    ? '<p class="gpa-note gpa-note--plan">' + _esc(_t(
+      'widget.gearPack.advice.deltaPlanComparison',
+      'The plan comparison for every layer is {wt} — these rows are the part that changes this pack.',
+      { wt: (planDwG < 0 ? '\u2212' : '+') + _fmtWt(Math.abs(planDwG)) })) + '</p>'
+    : '';
   var rebuild = (m.mode === 'ultralight' && dropCount)
     ? '<p class="gpa-note">' + _esc(_t(
       dropCount === 1 ? 'widget.gearPack.advice.rebuildNoteOne' : 'widget.gearPack.advice.rebuildNote',
@@ -775,7 +790,7 @@ function _deltaBlockHtml(m, delta) {
         'The swaps above change one row at a time; this applies the mode to the whole list.')) + '</p>'
       : '')
     + (rows ? '<ul class="gpa-rows">' + rows + '</ul>' : '')
-    + rebuild + actions + '</div>';
+    + planNote + rebuild + actions + '</div>';
 }
 
 /**

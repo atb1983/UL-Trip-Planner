@@ -2429,9 +2429,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.swapDone': '🎒 Swapped',
     'widget.gearPack.advice.swapDoneHint': '{from} → {to} · {wt} saved',
     'widget.gearPack.advice.deltaUltraHeavier': 'Ultralight has no lighter pick for this trip',
-    'widget.gearPack.advice.deltaUltraHeavierHint': 'Its list would add {wt}, so your picks stay — the swaps above are where this pack loses weight.',
+    'widget.gearPack.advice.deltaUltraHeavierHint': 'Its list would add {wt}, so your picks stay.',
     'widget.gearPack.advice.deltaAlreadyLightest': 'You are already on the lighter list',
     'widget.gearPack.advice.deltaAlreadyLightestHint': 'The other list would add {wt}, so this pack stays as it is.',
+    'widget.gearPack.advice.deltaPlanComparison': 'The plan comparison for every layer is {wt} — these rows are the part that changes this pack.',
     // Mode-NEUTRAL wording on purpose: this block renders while the pack is
     // Recommended AND Ultralight, so naming either mode's list here would state
     // the other one (`audit:pack-mode-copy` measures exactly that class).
@@ -11109,9 +11110,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.swapDone': '🎒 Cambiado',
     'widget.gearPack.advice.swapDoneHint': '{from} → {to} · {wt} ahorrados',
     'widget.gearPack.advice.deltaUltraHeavier': 'Ultraligero no tiene una opción más ligera para este viaje',
-    'widget.gearPack.advice.deltaUltraHeavierHint': 'Su lista añadiría {wt}, así que se mantienen tus elecciones — los cambios de arriba son donde esta mochila pierde peso.',
+    'widget.gearPack.advice.deltaUltraHeavierHint': 'Su lista añadiría {wt}, así que se mantienen tus elecciones.',
     'widget.gearPack.advice.deltaAlreadyLightest': 'Ya estás en la lista más ligera',
     'widget.gearPack.advice.deltaAlreadyLightestHint': 'La otra lista añadiría {wt}, así que esta mochila se queda como está.',
+    'widget.gearPack.advice.deltaPlanComparison': 'La comparación del plan para todas las capas es {wt} — estas filas son la parte que cambia en esta mochila.',
     'widget.gearPack.advice.allPackedTitle': 'Nada más que preparar',
     'widget.gearPack.advice.allPackedHint': 'Todos los artículos que pide este viaje están en tu lista y marcados.',
     'widget.gearPack.advice.mealsNoneTitle': 'Aún no hay comidas planificadas',
