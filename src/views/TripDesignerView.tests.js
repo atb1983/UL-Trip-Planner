@@ -12044,9 +12044,11 @@ async function runTests() {
         slot: { temp: temp, rain: 0, wind: 5, condition: 'Clear' } };
     };
 
-    // The reported shape: a 2h trip today, 18:01 → 20:25 (the user's own range).
+    // The reported shape: a 2h trip today (the user's own range), kept inside
+    // daylight so the case tests the WINDOW's hours and not the new sunset cap
+    // on a 1-day plan's range (which would end this shape before its 19°C slot).
     const start = new Date();
-    start.setHours(18, 1, 0, 0);
+    start.setHours(15, 1, 0, 0);
     const t0 = start.getTime();
     st.origin = 'Mock City';
     st.durationSource = '';
@@ -12131,7 +12133,11 @@ async function runTests() {
     st.startDate = isoOf(dT0);
     const dEnd = sb.sandbox.tdTripEndDate(st);
     sb.sandbox.window.__tdLastWeatherData = {
-      temp: 21, // the live reading — the value the bug showed
+      // The live reading sits INSIDE the window band: an in-progress window now
+      // folds the live reading into its range on purpose (user request, see
+      // env-scope-window.tests.js), so a fixture that made it 21 would be
+      // asserting the old contract instead of "not the live reading alone".
+      temp: 19,
       days: [{ dt: Math.floor(dT0 / 1000), actualLow: 8, actualHigh: 28,
         // In-window hours 12/15/19 °C; the 23:00 slot (30 °C) sits outside any
         // day trip's evening end, as do the day's own 8/28 extremes.
@@ -12231,7 +12237,9 @@ async function runTests() {
       };
     };
     sb.sandbox.window.__tdForecastOrigin = undefined;
-    sb.sandbox.window.__tdLastWeatherData = { temp: 21, days: [dayOf(0), dayOf(1), dayOf(2)] };
+    // The live reading is today's warmest in-window hour (19): an in-progress
+    // window folds the live reading in, so it must not contradict the hours.
+    sb.sandbox.window.__tdLastWeatherData = { temp: 19, days: [dayOf(0), dayOf(1), dayOf(2)] };
     const setTrip = function (startMs, dur) {
       st.origin = 'Mock City';
       st.durationSource = '';
@@ -12277,7 +12285,8 @@ async function runTests() {
     sb.sandbox._tdEnvPreviewDay = null;
     setTrip(nineToday + 10 * dayMs, 2);
     refresh();
-    t.assert(p('env-temp-now') === '13–26°C',
+    // Anchored on the live reading (19 here), not on any payload day's band.
+    t.assert(p('env-temp-now') === '11–24°C',
       'a window past the forecast horizon never borrows another day\u2019s spread (got ' + p('env-temp-now') + ')');
   });
 
