@@ -4646,6 +4646,22 @@ function mountTripDialerWidget(slotEl, props) {
       if (typeof setTimeout === 'function') setTimeout(remount, 0);
       else remount();
     };
+    // …and keep asking until the deploy has ACTUALLY landed. The click may
+    // only open the gear-caution / hazards dialog, whose confirm runs the
+    // deploy seconds later with no announcement this card can hear (the
+    // `storage` event never fires in the tab that wrote the key), so a single
+    // setTimeout(0) remounted a still-PREP card and the "Briefing confirmed —
+    // ready to start" hint with its 🚀 Start Trip button outlived the start
+    // (user report 2026-11). Bounded: ~30 s, and it stops as soon as the trip
+    // reads as started.
+    var tries = 0;
+    var waitForStart = function () {
+      if (hasActiveTripInProgress() || tries >= 40) { remount(); return; }
+      tries++;
+      if (typeof setTimeout === 'function') setTimeout(waitForStart, 800);
+      else remount();
+    };
+    if (typeof setTimeout === 'function') setTimeout(waitForStart, 800);
     try {
       if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
         var deployBtn = document.getElementById('at-deploy-btn');

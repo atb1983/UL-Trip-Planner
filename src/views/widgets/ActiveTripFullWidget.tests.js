@@ -1659,6 +1659,35 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'journal off: active full tap routes to the summary');
   });
 
+  // User request 2026-11: FINISH TRIP on a live trip must do what the AT
+  // canvas's #at-finish-trip-cta does (complete + wrap), not merely open the
+  // summary panel of a trip that is still running.
+  await tester.group('journal off: FINISH TRIP completes the trip, like the canvas finish CTA', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'plugin_journal': 'false',
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const finished = { count: 0 };
+    sb.sandbox.window.atCompleteActiveTrip = function () { finished.count++; };
+    const slot = buildMockSlot();
+    const btn = {
+      _handler: null,
+      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+      fire() { if (this._handler) this._handler(); },
+    };
+    slot._els['.atf-launch-btn'] = btn;
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    btn.fire();
+    t.assert(finished.count === 1,
+      'the FINISH TRIP footer runs the completion flow (not just a panel swap)');
+    t.assert(sb.panelCalls.indexOf('summary') === -1,
+      '…and never settles for showing the summary of a trip that is still live');
+  });
+
   await tester.group('completed trip: launch CTA is hidden (trip is over)', (t) => {
     const sb = buildSandbox({
       storage: {

@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-05T08:09:34.084Z
+  Generated: 2026-11-05T09:50:59.211Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -10569,6 +10569,33 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   transition: all 0.15s ease;
   flex-shrink: 0;
 }
+/* The companion card head's ⛶ — the widget chrome's .wam-expand, carried into
+   a card head. That base class is ABSOLUTELY positioned for widget headers
+   (top:0; right:28px), so in flow it floated above the ▾ it sits beside
+   (user report 2026-11: "it is not vertically centered with … ▾"). Same box as
+   the toggle, same flex row, same hover (the base rule also scales it, which
+   moves a 22px control off the row's centre line). */
+.br-card-expand.wam-expand {
+  position: static;
+  top: auto;
+  right: auto;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 6px;
+  align-self: center;
+  flex-shrink: 0;
+  font-size: 12px;
+  transform: none;
+}
+.br-card-expand.wam-expand:hover {
+  transform: none;
+}
+
 .br-card-toggle:hover {
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary, #f8fafc);
