@@ -6032,8 +6032,12 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
     const html = empty.slot._innerHTML;
     t.assert(html.indexOf('id="tp-sug-meals"') !== -1, 'a three-day trip with no picks gets the card');
     t.assert(html.indexOf('tp-tint-navy') !== -1, 'it ranks as LOGISTICS, in the navy tint (never a hazard)');
-    t.assert(html.indexOf('0 servings picked, 0% of the 2400 kcal a day covered') !== -1,
-      'the copy states the measured numbers, not a generic nudge');
+    // An EMPTY plan is a step not taken, not a measured shortfall: the card says
+    // what to do (user request 2026-11: "if no meals we could suggest the user to
+    // include a few") instead of quoting "0 servings · 0%", which reads like a
+    // measured shortfall over a step the user has not taken yet.
+    t.assert(html.indexOf('No meals planned for this trip') !== -1,
+      'an empty plan is stated as a step to take, not as 0% of a measurement');
     t.assert(html.indexOf('id="tp-act-mealplan"') !== -1, 'and offers the forward action');
 
     // The action opens the PANEL — the surface with the plan, the picks and the
