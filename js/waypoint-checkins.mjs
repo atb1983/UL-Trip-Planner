@@ -699,6 +699,59 @@
     };
   }
 
+  // ── ONE way to start or stop a pause ──────────────────────────
+  // Two surfaces offer a break (the Trip Dialer's suggestion card and the Trip
+  // Route card's rest toggle) and each used to repeat load → activeBreak →
+  // end/record → save with its OWN routeKey derivation (audit 2026-11). That is
+  // the same two-copies-one-operation shape that once let the planner and the
+  // pack state different litres, so the write lives here now, beside the
+  // `activeTripBreak` READER that already had this job.
+  //
+  // `nowMs` is injectable so a test can pin the clock instead of racing it.
+  function _breakRouteKeyOf(draft) {
+    var key = 'default';
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers
+          && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+        key = window.RouteUiHelpers.activeRouteKey(draft || {});
+      } else if (draft && draft.routeId) {
+        key = String(draft.routeId);
+      }
+    } catch (_) { key = 'default'; }
+    return key;
+  }
+
+  /** Start a break, or end the running one. Returns the state AFTER the press
+   *  (`{ open, record }`), or null when the store cannot be read/written. */
+  function toggleTripBreak(store, draft, nowMs) {
+    var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!st) return null;
+    var key = _breakRouteKeyOf(draft);
+    var list = loadBreaks(st, key) || [];
+    var open = activeBreak(list, key);
+    var at = (typeof nowMs === 'number' && isFinite(nowMs)) ? nowMs : Date.now();
+    var next = open
+      ? endBreak(list, key, at)
+      : recordBreak(list, { routeKey: key, startedAt: at });
+    try { saveBreaks(next, st); } catch (_) { return null; }
+    var nowOpen = activeBreak(next, key);
+    return nowOpen ? { open: true, record: nowOpen } : { open: false, record: null };
+  }
+
+  /** End the running break, if any. Idempotent: a press with no break open
+   *  changes nothing, so a surface that states a pause can always offer to
+   *  close it without inventing one when the state has already moved on. */
+  function endTripBreak(store, draft, nowMs) {
+    var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!st) return null;
+    var key = _breakRouteKeyOf(draft);
+    var list = loadBreaks(st, key) || [];
+    if (!activeBreak(list, key)) return { open: false, record: null };
+    var at = (typeof nowMs === 'number' && isFinite(nowMs)) ? nowMs : Date.now();
+    try { saveBreaks(endBreak(list, key, at), st); } catch (_) { return null; }
+    return { open: false, record: null };
+  }
+
   var api = {
     STORAGE_KEY: STORAGE_KEY,
     MAX: MAX,
@@ -724,6 +777,8 @@
     endBreak: endBreak,
     activeBreak: activeBreak,
     activeTripBreak: activeTripBreak,
+    toggleTripBreak: toggleTripBreak,
+    endTripBreak: endTripBreak,
     // Resupply stops — the user's own plan (see the header): the raw store…
     RESUPPLY_KEY: RESUPPLY_KEY,
     RESUPPLY_MAX: RESUPPLY_MAX,
