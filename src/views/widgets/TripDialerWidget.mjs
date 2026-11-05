@@ -4724,9 +4724,16 @@ function mountTripDialerWidget(slotEl, props) {
   // help door that only appears once something is wrong is a door they cannot
   // find when they need it. It is a DOOR, not an answer — the questions and the
   // advice stay the Travel Helper panel's, reached through its single seam.
+  // The door belongs to the Travel Helper plugin (user request 2026-11: "don't
+  // show #tp-help-btn if the travel helper is disabled"). With the plugin off
+  // the triage flow and the panel it opens are both gone, so the press would be
+  // a control that lies — and the same rule already hides this plugin's SOS
+  // cell (`isPluginEnabled('travelHelper')`) a few cells away.
   var helpAria = _t(locale, 'dashboard.widget.tripDialer.helpAria', 'I have a problem — get step-by-step help');
-  var helpHtml = '<button type="button" class="tp-help-btn" id="tp-help-btn"'
-    + ' aria-label="' + _esc(helpAria) + '" title="' + _esc(helpAria) + '">?</button>';
+  var helpHtml = isPluginEnabled('travelHelper')
+    ? '<button type="button" class="tp-help-btn" id="tp-help-btn"'
+      + ' aria-label="' + _esc(helpAria) + '" title="' + _esc(helpAria) + '">?</button>'
+    : '';
 
   // ── Mini-preview (collapsed state, user request) ────────────────
   // WidgetActionMenu's collapse calls WidgetRegistry.setWidgetState('mini'),
