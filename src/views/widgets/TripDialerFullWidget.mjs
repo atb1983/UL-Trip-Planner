@@ -52,6 +52,11 @@ import {
   isBadgeEarned,
   readAchievements,
   readHnpPlanSummary,
+  readDashboardRadarFacts,
+  readRadarGearCount,
+  readRadarRouteSummary,
+  readRadarFavouriteCount,
+  readRadarEmergencyContact,
 } from '/js/widgets/trip-dialer-facts.mjs';
 
 var FULL_CSS = ''
@@ -362,19 +367,10 @@ function _readGearChecklist() {
   } catch (_) { return { packed: 0, total: 0 }; }
 }
 
+// Owned by trip-dialer-facts.mjs, so the compact dialer's SOS cell and this
+// widget's readiness row cannot read the profile differently.
 function _readEmergencyContact() {
-  if (typeof window === 'undefined' || !window.localStorage) return { name: '', phone: '' };
-  try {
-    var raw = window.localStorage.getItem('td_user_profile');
-    if (raw) {
-      var parsed = JSON.parse(raw) || {};
-      return {
-        name: String(parsed.emergencyName || '').trim(),
-        phone: String(parsed.emergencyPhone || '').trim()
-      };
-    }
-  } catch (_) {}
-  return { name: '', phone: '' };
+  return readRadarEmergencyContact();
 }
 
 function _readCrewStats() {
@@ -533,63 +529,15 @@ function _tripWhenLabel(raw, locale) {
 // the old comment claiming they were "kept as legacy fallbacks" described a
 // fallback to keys that do not exist.
 function _readGearClosetCount() {
-  try {
-    if (typeof window !== 'undefined' && window.appDataStore &&
-        typeof window.appDataStore.getGearCount === 'function') {
-      var c = window.appDataStore.getGearCount();
-      if (typeof c === 'number') return c;
-    }
-  } catch (_) {}
-  try {
-    if (typeof window !== 'undefined' && window.gearClosetStore &&
-        typeof window.gearClosetStore.count === 'function') {
-      var n = window.gearClosetStore.count();
-      if (typeof n === 'number') return n;
-    }
-  } catch (_) {}
-  if (typeof window === 'undefined' || !window.localStorage) return 0;
-  try {
-    var raw = window.localStorage.getItem('td_gear_closet');
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed.length;
-      if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
-    }
-  } catch (_) {}
-  return 0;
+  return readRadarGearCount();
 }
 
 function _readSavedRoutesCount() {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      var raw = window.localStorage.getItem('td_saved_routes')
-        || window.localStorage.getItem('saved_routes_list')
-        || window.localStorage.getItem('saved_routes');
-      if (raw) {
-        var p = JSON.parse(raw);
-        if (Array.isArray(p)) return p.length;
-        if (p && typeof p === 'object') return Object.keys(p).length;
-      }
-    }
-  } catch (_) {}
-  return 0;
+  return readRadarRouteSummary().count;
 }
 
 function _readFavouritesCount() {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      var raw = window.localStorage.getItem('td_favourite_places')
-        || window.localStorage.getItem('saved_favorite_places')
-        || window.localStorage.getItem('favourite_locations')
-        || window.localStorage.getItem('favourites');
-      if (raw) {
-        var p = JSON.parse(raw);
-        if (Array.isArray(p)) return p.length;
-        if (p && typeof p === 'object') return Object.keys(p).length;
-      }
-    }
-  } catch (_) {}
-  return 0;
+  return readRadarFavouriteCount();
 }
 
 function _sharedReadiness(draft, wData, gc) {
@@ -962,14 +910,12 @@ function mountTripDialerFull(slotEl, props) {
     + '<div class="tp-full-list">' + itemsHtml + '</div></div>';
 
   // ── Section 2: Dashboard Foundation & Telemetry ──
-  var closetCount = _readGearClosetCount();
-  var routesCount = _readSavedRoutesCount();
-  var favCount = _readFavouritesCount();
   // EVERY card in this grid reports a plugin's data, so the card goes with the
   // plugin (user report 2026-11: a user who switched the Gear Closet off was
   // still shown "🎒 Gear Closet — 0 Items" wearing a warning dot, i.e. a gap to
-  // act on for a surface they do not have).
-  var _teleGrid = _telemetryGridHtml(locale, { gear: closetCount, routes: routesCount, favs: favCount, rules: true });
+  // act on for a surface they do not have). The readings come from the shared
+  // descriptor, so no count is passed in here.
+  var _teleGrid = _telemetryGridHtml(locale, { rules: true });
   var sectionDashboardHtml = _teleGrid
     ? '<div class="tp-full-box" data-box="telemetry">'
       + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.dashLogicHead', '📊 Foundation & Dashboard Telemetry') + '</span>'
@@ -1281,56 +1227,51 @@ function _runDashboardAdvisorAction(rule, slotEl, props, slot) {
 // Home Base is core and is passed in by the surface that shows it.
 function _telemetryCards(locale, opts) {
   opts = opts || {};
-  var num = function (v) { var x = Number(v); return isFinite(x) ? x : 0; };
   var out = [];
+  // The facts — icon, label, value, plugin gate — come from the ONE descriptor
+  // in trip-dialer-facts.mjs, the same list the compact dialer's radar strip
+  // renders. This grid keeps only its own chrome and its own secondary copy,
+  // so the two surfaces can no longer describe the same fact two ways.
+  var facts = readDashboardRadarFacts({
+    t: function (key, fallback, vars) { return _t(locale, key, fallback, vars); },
+    isPluginEnabled: _isPluginEnabled
+  });
+  var byKey = {};
+  for (var fi = 0; fi < facts.length; fi++) byKey[facts[fi].key] = facts[fi];
+  var card = function (key, act, subOf) {
+    var f = byKey[key];
+    // No fact means the owning plugin is off: the card goes with the plugin.
+    if (!f) return;
+    out.push({
+      act: act,
+      label: f.icon + ' ' + f.label,
+      val: _esc(f.value),
+      sub: subOf(f),
+      warn: !f.ok
+    });
+  };
   if (opts.withHome) {
-    var homeName = String(opts.homeName || '');
-    out.push({
-      act: 'home',
-      label: _t(locale, 'dashboard.widget.tripDialerFull.teleHome', '📍 Home Base'),
-      val: _esc(homeName || _t(locale, 'dashboard.widget.tripDialerFull.teleNotSet', 'Not Set')),
-      sub: homeName
+    card('home', 'home', function (f) {
+      return f.ok
         ? _t(locale, 'dashboard.widget.tripDialerFull.teleHomeSet', 'Location configured')
-        : _t(locale, 'dashboard.widget.tripDialerFull.teleHomeMissing', 'No base location'),
-      warn: !homeName
+        : _t(locale, 'dashboard.widget.tripDialerFull.teleHomeMissing', 'No base location');
     });
   }
-  if (_isPluginEnabled('gearManager')) {
-    var gear = num(opts.gear);
-    out.push({
-      act: 'closet',
-      label: _t(locale, 'dashboard.widget.tripDialerFull.teleGear', '🎒 Gear Closet'),
-      val: _t(locale, 'dashboard.widget.tripDialerFull.teleGearItems', '{n} Items', { n: gear }),
-      sub: gear > 0
-        ? _t(locale, 'dashboard.widget.tripDialerFull.teleGearSynced', 'Catalog synced')
-        : _t(locale, 'dashboard.widget.tripDialerFull.teleGearEmpty', 'Empty closet'),
-      warn: gear <= 0
-    });
-  }
-  if (_isPluginEnabled('map')) {
-    var routes = num(opts.routes);
-    out.push({
-      act: 'routes',
-      label: _t(locale, 'dashboard.widget.tripDialerFull.teleRoutes', '🗺️ Saved Routes'),
-      val: _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesCount', '{n} Routes', { n: routes }),
-      sub: routes > 0
-        ? _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesReady', 'Library ready')
-        : _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesNone', 'No routes saved'),
-      warn: routes <= 0
-    });
-  }
-  if (_isPluginEnabled('locations')) {
-    var favs = num(opts.favs);
-    out.push({
-      act: 'favourites',
-      label: _t(locale, 'dashboard.widget.tripDialerFull.teleFavs', '🌟 Favourites'),
-      val: _t(locale, 'dashboard.widget.tripDialerFull.teleFavsCount', '{n} Spots', { n: favs }),
-      sub: favs > 0
-        ? _t(locale, 'dashboard.widget.tripDialerFull.teleFavsReady', 'Peaks & camps')
-        : _t(locale, 'dashboard.widget.tripDialerFull.teleFavsNone', 'No saved pins'),
-      warn: favs <= 0
-    });
-  }
+  card('gear', 'closet', function (f) {
+    return f.count > 0
+      ? _t(locale, 'dashboard.widget.tripDialerFull.teleGearSynced', 'Catalog synced')
+      : _t(locale, 'dashboard.widget.tripDialerFull.teleGearEmpty', 'Empty closet');
+  });
+  card('routes', 'routes', function (f) {
+    return f.count > 0
+      ? _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesReady', 'Library ready')
+      : _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesNone', 'No routes saved');
+  });
+  card('favourites', 'favourites', function (f) {
+    return f.count > 0
+      ? _t(locale, 'dashboard.widget.tripDialerFull.teleFavsReady', 'Peaks & camps')
+      : _t(locale, 'dashboard.widget.tripDialerFull.teleFavsNone', 'No saved pins');
+  });
   if (opts.rules && _isPluginEnabled('gearManager')) {
     out.push({
       act: 'rules',
@@ -2017,10 +1958,8 @@ function mountTripDialerDashboard(slotEl, props) {
   } catch (_) {}
   var gearEnabled = _isPluginEnabled('gearManager');
   var routesEnabled = _isPluginEnabled('map');
-  var favouritesEnabled = _isPluginEnabled('locations');
   var gear = gearEnabled ? _readGearClosetCount() : 0;
   var routes = routesEnabled ? _readSavedRoutesCount() : 0;
-  var favourites = favouritesEnabled ? _readFavouritesCount() : 0;
   slotEl.innerHTML = applyI18n(TEMPLATE, locale);
   var tabs = slotEl.querySelector('[data-bind="tp-full-tabs"]');
   var body = slotEl.querySelector('#at-insp-trip-dialer-body');
@@ -2028,7 +1967,7 @@ function mountTripDialerDashboard(slotEl, props) {
 
   var dashboardHtml = '<div class="tp-full-box highlight" data-dashboard-view="logic">'
     + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.teleHead', '📡 App Telemetry & Foundation') + '</span><span class="tp-mono"><span class="tp-live-dot" aria-hidden="true"></span><span class="tp-live-live">' + _t(locale, 'dashboard.widget.tripDialerFull.teleLiveLive', 'LIVE') + '</span> <span class="tp-live-muted">' + _t(locale, 'dashboard.widget.tripDialerFull.teleLiveMuted', 'LOCAL CACHE') + '</span></span></div>'
-    + _telemetryGridHtml(locale, { withHome: true, homeName: home, gear: gear, routes: routes, favs: favourites })
+    + _telemetryGridHtml(locale, { withHome: true })
     + '</div>'
     + _dashboardAdvisorHtml(locale, draft);
   var contact = _readEmergencyContact();

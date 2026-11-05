@@ -1977,7 +1977,10 @@ async function runTests() {
     sb.sandbox.window.mountTripDialerFull(slot, {});
     t.assert(slot._innerHTML.includes('tp-full-tabs'), 'subheader tabs rendered');
     t.assert(slot._innerHTML.includes('2 Items'), 'gear closet counter reflects stored items (2 Items)');
-    t.assert(slot._innerHTML.includes('1 Routes'), 'saved routes counter reflects stored routes (1 Routes)');
+    // Singular copy, same wording the compact radar strip uses — the value and
+    // its pluralisation come from the shared fact descriptor, not from here.
+    t.assert(slot._innerHTML.includes('1 Route'), 'saved routes counter reflects stored routes (1 Route)');
+    t.assert(!slot._innerHTML.includes('1 Routes'), 'routes counter is not pluralised for a single route');
     t.assert(slot._innerHTML.includes('3 Spots'), 'favourites counter reflects stored spots (3 Spots — same wording as the dashboard surface)');
   });
 
@@ -1986,15 +1989,27 @@ async function runTests() {
     // / saved_routes_list / favourite_locations), so its counts diverged from
     // the compact dialer and every panel. It must read the canonical keys:
     // td_gear_closet / td_saved_routes / td_favourite_places.
-    t.assert(/getItem\('td_gear_closet'\)/.test(mjsSrc),
+    // The readers themselves now live in the ONE fact owner, so agreement is
+    // structural rather than two implementations that happen to match: this
+    // widget must not read those keys at all any more.
+    t.assert(!mjsSrc.includes("getItem('td_gear_closet')") && !mjsSrc.includes("getItem('td_saved_routes')")
+      && !mjsSrc.includes("getItem('td_favourite_places')"),
+      'no private count readers in the widget (the shared facts own them)');
+    t.assert(/function _readGearClosetCount\(\) \{\n  return readRadarGearCount\(\);/.test(mjsSrc),
+      'gear count comes from the shared radar fact reader');
+    t.assert(/function _readSavedRoutesCount\(\) \{\n  return readRadarRouteSummary\(\)\.count;/.test(mjsSrc),
+      'routes count comes from the shared radar fact reader');
+    t.assert(/function _readFavouritesCount\(\) \{\n  return readRadarFavouriteCount\(\);/.test(mjsSrc),
+      'favourites count comes from the shared radar fact reader');
+    t.assert(/getItem\('td_gear_closet'\)/.test(factsSrc),
       'gear reader prefers the canonical td_gear_closet key');
-    t.assert(/getItem\('td_saved_routes'\)/.test(mjsSrc),
+    t.assert(/getItem\('td_saved_routes'\)/.test(factsSrc),
       'routes reader prefers the canonical td_saved_routes key');
-    t.assert(/getItem\('td_favourite_places'\)/.test(mjsSrc),
+    t.assert(/getItem\('td_favourite_places'\)/.test(factsSrc),
       'favourites reader prefers the canonical td_favourite_places key');
     // Legacy keys survive only as fallbacks, never as the primary source.
-    const gearIdx = mjsSrc.indexOf("getItem('td_gear_closet')");
-    const gearLegacyIdx = mjsSrc.indexOf("getItem('td_gear_closet_items')");
+    const gearIdx = factsSrc.indexOf("getItem('td_gear_closet')");
+    const gearLegacyIdx = factsSrc.indexOf("getItem('td_gear_closet_items')");
     t.assert(gearIdx !== -1 && (gearLegacyIdx === -1 || gearLegacyIdx > gearIdx),
       'legacy gear keys are fallbacks AFTER the canonical key');
     // The dashboard mount (surface 'dashboard') reads the same canonical keys.
@@ -2012,9 +2027,43 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
     sbD.sandbox.window.mountTripDialerDashboard(slotD, { surface: 'dashboard' });
-    t.assert(slotD._innerHTML.includes('1 Items'), 'dashboard telemetry gear count reads td_gear_closet (1 Items)');
-    t.assert(slotD._innerHTML.includes('1 Routes'), 'dashboard telemetry routes count reads td_saved_routes (1 Routes)');
-    t.assert(slotD._innerHTML.includes('1 Spots'), 'dashboard telemetry favourites count reads td_favourite_places (1 Spots)');
+    t.assert(slotD._innerHTML.includes('1 Item'), 'dashboard telemetry gear count reads td_gear_closet (1 Item)');
+    t.assert(slotD._innerHTML.includes('1 Route'), 'dashboard telemetry routes count reads td_saved_routes (1 Route)');
+    t.assert(slotD._innerHTML.includes('1 Spot'), 'dashboard telemetry favourites count reads td_favourite_places (1 Spot)');
+  });
+
+  await tester.group('the radar strip and this grid read ONE fact descriptor', (t) => {
+    // Identity (icon + label) and the plugin gate live in
+    // trip-dialer-facts.mjs. A reinstated private copy fails here, which is the
+    // regression that produced the drift in the first place: Favourites wore
+    // 📍 in one surface and 🌟 in the other, and only one surface gated on the
+    // owning plugin.
+    t.assert(/readDashboardRadarFacts\(/.test(mjsSrc),
+      'the telemetry grid reads the shared fact descriptor');
+    t.assert(!/teleGearItems|teleRoutesCount|teleFavsCount|dashboard\.widget\.tripDialerFull\.teleHome'/.test(mjsSrc),
+      'no private fact label/value copy is left in the telemetry grid');
+
+    // Same storage, one plugin off → the fact is gone from the grid (and, by
+    // the same descriptor, from the compact strip).
+    const ls = {
+      _store: {
+        td_gear_closet: JSON.stringify([{ id: 'g1' }]),
+        td_saved_routes: JSON.stringify([{ id: 'r1' }]),
+        td_favourite_places: JSON.stringify(['Pin 1']),
+        plugin_locations: 'false',
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { localStorage: ls } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerDashboard(slot, { surface: 'dashboard' });
+    t.assert(slot._innerHTML.includes('Gear Closet') && slot._innerHTML.includes('Saved Routes'),
+      'enabled plugin facts still render');
+    t.assert(!slot._innerHTML.includes('Favourites'),
+      'locations off → no Favourites card (the descriptor skips it, it is not disabled)');
   });
 
   await tester.group('unmountTripDialerFull clears the slot', (t) => {

@@ -4725,6 +4725,15 @@ async function runTests() {
       && dashB._innerHTML.indexOf('No routes') !== -1 && dashB._innerHTML.indexOf('No spots') !== -1,
       'dashboard: empty app state renders warn placeholders (not fabricated values)');
 
+    // ONE descriptor: the strip renders the facts the full widget's telemetry
+    // grid renders, so a second private pool here is the drift this replaced
+    // (Favourites wore 📍 on one surface and 🌟 on the other; only one surface
+    // gated on the owning plugin).
+    t.assert(/readDashboardRadarFacts\(/.test(mjsSrc),
+      'dashboard: the radar strip reads the shared fact descriptor');
+    t.assert(mjsSrc.indexOf('var pool = [') === -1,
+      'dashboard: no private radar pool (DASHBOARD_RADAR_FACTS owns the facts)');
+
     // (c) The radar strip shows on the dashboard in EVERY phase — including
     //     with a draft (the dashboard surface owns no trip lifecycle).
     const sbC = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs({

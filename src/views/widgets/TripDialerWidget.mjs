@@ -59,6 +59,7 @@ import {
   readAchievementCount,
   readTipsViewed,
   readHydrationTargetL,
+  readDashboardRadarFacts,
 } from '/js/widgets/trip-dialer-facts.mjs';
 // The meal plan's progress, from the module that owns those numbers. It returns
 // null when a seam is missing, which is the rule's own gate: a card must say
@@ -2690,16 +2691,22 @@ function _teleCell(icon, title, val, state, target) {
 // Favourites plugin off the strip was rendering THREE, a lone row of three
 // where the compact mode's grid is a 2x2).
 //
-// Two rules make the floor of 4 real rather than hoped for:
+// The pool is NOT defined here: it is `DASHBOARD_RADAR_FACTS` in
+// trip-dialer-facts.mjs, the same descriptor the full widget's telemetry grid
+// renders. This surface owns only its cell chrome (`_teleCell`). Without that,
+// the two surfaces drifted — Favourites wore 📍 on one and 🌟 on the other, and
+// only one of them gated its cards on the owning plugin.
+//
+// Two rules from the descriptor make the floor of 4 real rather than hoped for:
 //
 //   1. A fact whose PLUGIN is off is SKIPPED, never shown dangling. This is
 //      the original contract, kept as-is: a plugin the user switched off must
 //      not leave a cell asserting "No spots" for a feature they no longer
 //      have. Skipping, not disabling.
-//   2. The pool is ordered PLUGIN facts first, then CORE facts, and it holds
-//      MORE than four core facts. That surplus is the whole point: whatever
-//      the user switches off, the four slots can still be filled from facts
-//      owned by no plugin, so the strip never renders fewer than 4 cells.
+//   2. The descriptor is ordered PLUGIN facts first, then CORE facts, and it
+//      holds MORE than four core facts. That surplus is the whole point:
+//      whatever the user switches off, the four slots can still be filled from
+//      facts owned by no plugin, so the strip never renders fewer than 4 cells.
 //
 // Trip History is the first core fact because it is the archive of trips
 // actually completed - the thing a dialer is ultimately about - and it sits
@@ -2707,132 +2714,22 @@ function _teleCell(icon, title, val, state, target) {
 // gearManager + map on and locations off sees it as the 4th.
 var RADAR_CELL_COUNT = 4;
 function _buildDashboardRadar(locale) {
-  var baseName = readHomeBaseName();
-  // Each entry is { plugin? , target? , html(target) } - html() is called
-  // only once the entry is known to be available, so an off plugin's reader is
-  // never even read. `target` is the ONE place a cell's panel is declared:
-  // the render loop hands it to _teleCell, which is what makes the cell a
-  // button. It is deliberately not also passed as a literal at the call site
-  // — that is how it was written first, and the literal silently won, leaving
-  // the descriptor untested.
-  var pool = [
-    { // Home Base is core (owned by no plugin).
-      html: function () {
-        return _teleCell('📍', _t(locale, 'dashboard.widget.tripDialer.radarHomeBase', 'Home Base'),
-          baseName || _t(locale, 'dashboard.widget.tripDialer.radarNotSet', 'Not set'),
-          baseName ? 'is-succ' : 'is-warn');
-      }
-    },
-    { plugin: 'gearManager', target: 'GearCloset', html: function (target) {
-        var gearCount = readGearItemCount();
-        return _teleCell('🎒', _t(locale, 'dashboard.widget.tripDialer.radarGearCloset', 'Gear Closet'),
-          gearCount > 0
-            ? (gearCount === 1
-                ? _t(locale, 'dashboard.widget.tripDialer.radarItemOne', '1 Item')
-                : _t(locale, 'dashboard.widget.tripDialer.radarItems', '{n} Items', { n: gearCount }))
-            : _t(locale, 'dashboard.widget.tripDialer.radarItemsEmpty', '0 Items ⚠️'),
-          gearCount > 0 ? 'is-succ' : 'is-warn', target);
-      }
-    },
-    { plugin: 'map', target: 'SavedRoutes', html: function (target) {
-        var routes = readSavedRoutesSummary();
-        return _teleCell('🗺️', _t(locale, 'dashboard.widget.tripDialer.radarSavedRoutes', 'Saved Routes'),
-          routes.count > 0
-            ? (routes.count === 1 && routes.km > 0
-                ? _t(locale, 'dashboard.widget.tripDialer.radarRouteKmOne', '1 Route ({km} km)', { km: routes.km })
-                : routes.km > 0
-                  ? _t(locale, 'dashboard.widget.tripDialer.radarRoutesKm', '{n} Routes ({km} km)', { n: routes.count, km: routes.km })
-                  : (routes.count === 1
-                      ? _t(locale, 'dashboard.widget.tripDialer.radarRouteOne', '1 Route')
-                      : _t(locale, 'dashboard.widget.tripDialer.radarRoutes', '{n} Routes', { n: routes.count })))
-            : _t(locale, 'dashboard.widget.tripDialer.radarRoutesNone', 'No routes'),
-          routes.count > 0 ? 'is-succ' : 'is-warn', target);
-      }
-    },
-    { plugin: 'locations', target: 'Favourites', html: function (target) {
-        var favCount = readFavouritesCount();
-        return _teleCell('🌟', _t(locale, 'dashboard.widget.tripDialer.radarFavourites', 'Favourites'),
-          favCount > 0
-            ? (favCount === 1
-                ? _t(locale, 'dashboard.widget.tripDialer.radarSpotOne', '1 Spot')
-                : _t(locale, 'dashboard.widget.tripDialer.radarSpots', '{n} Spots', { n: favCount }))
-            : _t(locale, 'dashboard.widget.tripDialer.radarSpotsNone', 'No spots'),
-          favCount > 0 ? 'is-succ' : 'is-warn', target);
-      }
-    },
-    // ── Core facts: the fill. No plugin owns these, so they are the ones
-    //    that make the 4-cell floor hold on any plugin set.
-    { target: 'TripHistory', html: function (target) { // Trip History
-        var trips = readTripCount();
-        return _teleCell('📜', _t(locale, 'dashboard.widget.tripDialer.radarTripHistory', 'Trip History'),
-          trips > 0
-            ? (trips === 1
-                ? _t(locale, 'dashboard.widget.tripDialer.radarTripOne', '1 Trip')
-                : _t(locale, 'dashboard.widget.tripDialer.radarTrips', '{n} Trips', { n: trips }))
-            : _t(locale, 'dashboard.widget.tripDialer.radarTripsNone', 'No trips'),
-          trips > 0 ? 'is-succ' : 'is-warn', target);
-      }
-    },
-    // Achievements is a PLUGIN fact: its counter, its reader and the panel the
-    // cell opens all belong to `achievements`, so a user who switched it off must
-    // not keep a cell asserting "6 Unlocked" for a feature they no longer have
-    // (it was the one pool entry with a `target` and no `plugin`).
-    { plugin: 'achievements', target: 'Achievements', html: function (target) { // Achievements
-        var unlocked = readAchievementCount();
-        return _teleCell('🏅', _t(locale, 'dashboard.widget.tripDialer.radarAchievements', 'Achievements'),
-          unlocked > 0
-            ? (unlocked === 1
-                ? _t(locale, 'dashboard.widget.tripDialer.radarUnlockedOne', '1 Unlocked')
-                : _t(locale, 'dashboard.widget.tripDialer.radarUnlocked', '{n} Unlocked', { n: unlocked }))
-            : _t(locale, 'dashboard.widget.tripDialer.radarUnlockedNone', 'None yet'),
-          unlocked > 0 ? 'is-succ' : 'is-warn', target);
-      }
-    },
-    // The SOS channel is a TRAVEL HELPER capability: the contact it reports and
-    // the editor it opens both belong to that plugin, so a user who switched it
-    // off must not see a cell asserting "Not set" for a feature they do not have
-    // (user report 2026-11 — it was the last pool entry with no `plugin`).
-    { plugin: 'travelHelper', html: function () { // Emergency contact - the SOS channel
-        var emg = readEmergencyContact();
-        var emgName = (emg && emg.name) ? String(emg.name) : '';
-        return _teleCell('🚨', _t(locale, 'dashboard.widget.tripDialer.radarEmergency', 'Emergency Contact'),
-          emgName || _t(locale, 'dashboard.widget.tripDialer.radarNotSet', 'Not set'),
-          emgName ? 'is-succ' : 'is-warn');
-      }
-    },
-    // The crew roster is an ADVENTURE TEAM capability (the roster, its editor and
-    // the roster store all belong to that plugin), so the cell goes with it
-    // rather than reporting "Solo" for a feature the user switched off (user
-    // report 2026-11).
-    { plugin: 'adventureTeam', html: function () { // Crew - readCrewCount() is 1 (you) unless humans are set
-        var crew = readCrewCount();
-        return _teleCell('👥', _t(locale, 'dashboard.widget.tripDialer.radarCrew', 'Crew'),
-          crew > 1
-            ? _t(locale, 'dashboard.widget.tripDialer.radarCrewN', '{n} Crew', { n: crew })
-            : _t(locale, 'dashboard.widget.tripDialer.radarSolo', 'Solo'),
-          // Solo is a complete, healthy crew - never a warn state.
-          'is-succ');
-      }
-    }
-  ];
-
+  var facts = readDashboardRadarFacts({
+    t: function (key, fallback, vars) { return _t(locale, key, fallback, vars); },
+    isPluginEnabled: isPluginEnabled,
+    maxCells: RADAR_CELL_COUNT
+  });
   var cells = '';
-  // `rendered` counts EMITTED cells, not pool positions: a skipped entry must
-  // not consume a slot, or an off plugin would shrink the strip to 3 and the
-  // next fact in the pool would never be reached.
-  var rendered = 0;
-  for (var i = 0; i < pool.length && rendered < RADAR_CELL_COUNT; i++) {
-    var entry = pool[i];
-    if (entry.plugin && !isPluginEnabled(entry.plugin)) continue;
-    // `target` is undefined for a cell with no panel behind it, which is what
-    // makes _teleCell fall back to the inert <div>.
-    cells += entry.html(entry.target);
-    rendered++;
+  for (var i = 0; i < facts.length; i++) {
+    var f = facts[i];
+    // `target` is undefined for a fact with no panel behind it, which is what
+    // makes _teleCell fall back to the inert <div> instead of a button that
+    // opens something unrelated.
+    cells += _teleCell(f.icon, f.label, f.value, f.tone, f.target);
   }
   return '<div class="tp-tracker-box td-radar-block" id="radar-block">'
     + '<div class="td-telemetry-strip" id="prep-telemetry">' + cells + '</div></div>';
 }
-
 // ── Span preference (1-slot compact vs 2-slot wide) ──────────────────────────
 // READ-ONLY since the header span toggle was removed (user request: hide the
 // ⤢ button). The persisted value is still honoured on purpose: a user who had
