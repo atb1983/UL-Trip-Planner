@@ -3796,10 +3796,13 @@
         // A press that rewrites the form says so out loud. `playSound` IS the
         // sound-effects master switch (it reads the preference and is a silent
         // no-op when the user muted it), so there is no second preference read
-        // here — and 'click' is the one quiet tick the vocabulary has for it.
+        // here. 'magic' — not 'click' — because this press CONJURES the fields
+        // (user request 2026-11: a generic tick said "you clicked", not "it
+        // filled itself in"); the sparkle is still the same player, the same
+        // toggle and the same vocabulary, so nothing new is owned here.
         try {
           if (window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
-            window.NotificationCenter.playSound('click');
+            window.NotificationCenter.playSound('magic');
           }
         } catch (_) {}
         window.globalAutoRecommendGearFields(true);
