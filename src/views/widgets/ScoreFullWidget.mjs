@@ -172,6 +172,7 @@
     'Temp impact': 'temp',
     'UV exposure': 'uv',
     'Pack weight': 'pack',
+    'Missing essentials': 'essentials',
     'Route pacing': 'route',
     'Night safety': 'night',
     'No headlamp': 'headlamp',
@@ -415,7 +416,7 @@
     for (var rdt = 0; rdt < realDeds.length; rdt++) {
       var rdr = realDeds[rdt];
       if (typeof rdr.val !== 'number') continue;
-      if (!gearPluginOn && rdr.label === 'Pack weight') {
+      if (!gearPluginOn && (rdr.label === 'Pack weight' || rdr.label === 'Missing essentials')) {
         gearDedTotal += rdr.val;
         continue;
       }
@@ -512,8 +513,8 @@
       for (var ri = 0; ri < realDeds.length; ri++) {
         var rd = realDeds[ri];
         // Gear rows never feed the bars when the Gear Pack is disabled.
-        if (!gearPluginOn && rd.label === 'Pack weight') continue;
-        if (rd.label === 'Pack weight') catSums.gear += rd.val;
+        if (!gearPluginOn && (rd.label === 'Pack weight' || rd.label === 'Missing essentials')) continue;
+        if (rd.label === 'Pack weight' || rd.label === 'Missing essentials') catSums.gear += rd.val;
         // Route pacing / Night safety / No headlamp / Hydration demand /
         // Tick+Hunting season are their own categories — they must never
         // inflate the weather bar.
@@ -560,7 +561,7 @@
       for (var di = 0; di < realDeds.length; di++) {
         var dd = realDeds[di];
         // Skip Pack weight deduction if gear plugin is disabled
-        if (!gearPluginOn && dd.label === 'Pack weight') continue;
+        if (!gearPluginOn && (dd.label === 'Pack weight' || dd.label === 'Missing essentials')) continue;
         var ddWhy = dd.why || _dedWhyFallback(dd.label, dd.val);
         var sevColor = dd.val >= 15 ? '#ef4444' : (dd.val >= 8 ? '#f59e0b' : '#10b981');
         dedRows += '<div class="at-insp-score-dedrow">' +
@@ -725,9 +726,9 @@
       for (var rni = 0; rni < realDeds.length; rni++) {
         var rnd = realDeds[rni];
         var rnl = rnd.label;
-        if (!gearPluginOn && rnl === 'Pack weight') continue;
+        if (!gearPluginOn && (rnl === 'Pack weight' || rnl === 'Missing essentials')) continue;
         if (rnl === 'Wind impact' || rnl === 'Rain impact' || rnl === 'Temp impact' || rnl === 'UV exposure') wxDeds.push(rnd);
-        else if (rnl === 'Pack weight') packDed = rnd;
+        else if (rnl === 'Pack weight' || rnl === 'Missing essentials') packDed = rnd;
         else if (rnl === 'Route pacing') rtDed = rnd;
         else if (rnl === 'Hydration demand') hyDed = rnd;
         else if (rnl === 'Night safety' || rnl === 'No headlamp' || rnl === 'Tick season' || rnl === 'Hunting season') sfDeds.push(rnd);
