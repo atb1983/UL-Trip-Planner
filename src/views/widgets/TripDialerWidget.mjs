@@ -3668,17 +3668,43 @@ function mountTripDialerWidget(slotEl, props) {
           var wpId = trailCheckins[wi] && trailCheckins[wi].wpId;
           if (wpId && !loggedWp[wpId]) { loggedWp[wpId] = true; loggedCount++; }
         }
-        if (loggedCount < trailWps.length) {
-          sugs.push({
-            cls: 'tp-tint-sky', icon: '📍', id: 'tp-sug-checkin',
-            title: _t(locale, 'dashboard.widget.tripDialer.titleWaypoint', 'Waypoint Check-In'),
-            html: _t(locale, 'dashboard.widget.tripDialer.sugWaypoint',
+        // A finished chain is not a dead rule (user request 2026-11: "if
+        // detecting that no more check-ins (locations) are left we should say
+        // finish instead of just check in"): the card stays and its press is
+        // the trip's Finish action instead of another check-in.
+        var _allLogged = loggedCount >= trailWps.length;
+        // The break is its OWN record (`js/waypoint-checkins.mjs`,
+        // `td_trip_breaks`), never a check-in: a pause must not move the
+        // progress pointer or the pace math. One reader answers "is one
+        // running", the same one the hero and the mission clock read.
+        var _openBreak = null;
+        try {
+          if (typeof window !== 'undefined' && window.WaypointCheckins
+              && typeof window.WaypointCheckins.activeTripBreak === 'function') {
+            _openBreak = window.WaypointCheckins.activeTripBreak(window.localStorage, draft) || null;
+          }
+        } catch (_) { _openBreak = null; }
+        sugs.push({
+          cls: _allLogged ? 'tp-sug-succ' : 'tp-tint-sky', icon: '📍', id: 'tp-sug-checkin',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleWaypoint', 'Waypoint Check-In'),
+          html: _allLogged
+            ? _t(locale, 'dashboard.widget.tripDialer.sugCheckinDone',
+              'Every stop is logged — finish the trip to close it out.')
+            : _t(locale, 'dashboard.widget.tripDialer.sugWaypoint',
               '{done} of {total} waypoints logged — check in at the next one.',
               { done: Math.min(loggedCount, trailWps.length), total: trailWps.length }),
-            actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'), actionId: 'tp-act-checkin',
-            dismissId: 'tp-dsm-checkin', rule: 'waypoint_checkin'
-          });
-        }
+          actionCls: 'tp-btn-action tp-btn-sec',
+          actionLabel: _allLogged
+            ? _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')
+            : _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'),
+          actionId: _allLogged ? 'tp-act-checkin-finish' : 'tp-act-checkin',
+          action2Cls: 'tp-btn-action tp-btn-ghost',
+          action2Label: _openBreak
+            ? _t(locale, 'dashboard.widget.tripDialer.actEndBreak', '☕ End break')
+            : _t(locale, 'dashboard.widget.tripDialer.actBreak', '☕ Take a break'),
+          action2Id: 'tp-act-break',
+          dismissId: 'tp-dsm-checkin', rule: 'waypoint_checkin'
+        });
       }
     }
     // water_refill: the WEATHER plugin owns the Hydration surface
@@ -4362,11 +4388,35 @@ function mountTripDialerWidget(slotEl, props) {
           return acc;
         }, [])
       : null;
+    // IS THE TRAILHEAD LOGGED? (user request 2026-11: "I wonder if the user
+    // should check in the start location"). The first pip used to be ✓
+    // unconditionally — a departure nobody had logged — while the check-in card
+    // beside it said "0 of 1 waypoints logged". It is the CURRENT goal until a
+    // check-in names it, so the start is a real first check-in; a waypoint-less
+    // trip has nothing to log, so it keeps the planned ✓ it always drew.
+    var _startLogged = wps.length === 0;
+    if (wps.length) {
+      var _startId = '';
+      try {
+        if (typeof window !== 'undefined' && window.WaypointCheckins
+            && typeof window.WaypointCheckins.waypointId === 'function') {
+          _startId = window.WaypointCheckins.waypointId(wps[0], 0);
+        }
+      } catch (_) { _startId = ''; }
+      if (_startId) {
+        var _startCis = readTrailCheckins(draft);
+        for (var _sc = 0; _sc < _startCis.length; _sc++) {
+          if (_startCis[_sc] && String(_startCis[_sc].wpId) === String(_startId)) { _startLogged = true; break; }
+        }
+      } else {
+        _startLogged = true;
+      }
+    }
     for (var p = 0; p < pips.length; p++) {
       var pip = pips[p];
-      // States: departed trailhead (✓), next goal (● glow), rest upcoming (○).
-      if (p === 0) pip.state = 'done';
-      else if (p === 1) pip.state = 'current';
+      // States: logged trailhead (✓), next goal (● glow), rest upcoming (○).
+      if (p === 0) pip.state = _startLogged ? 'done' : 'current';
+      else if (p === 1 && _startLogged) pip.state = 'current';
       else pip.state = '';
       if (pip.state === 'done') _doneCount++;
       var dotIco = pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : (pip.camp ? '🏕️' : '○');
@@ -4520,7 +4570,11 @@ function mountTripDialerWidget(slotEl, props) {
         ? _dialScoreAria
         : _t(locale, 'dashboard.widget.tripDialer.dialAria', 'Readiness {pct}% across {n} pillars', { pct: readiness.pct, n: activePillars.length });
     } else if (phase === 'active') {
-      dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialActive', 'ON TRACK');
+      // ON TRAIL, not ON TRACK (user request 2026-11: "here we say On track
+      // instead of in trail"): the phase IS the on-trail one, so the dial names
+      // the state the reader is in. "On track" is a pace judgement, which is the
+      // pace rules' job and reads differently from this header label.
+      dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialActive', 'ON TRAIL');
       dialPctCls = 'is-succ';
       dialAria = dialLabel;
     } else { // wrap
@@ -4567,7 +4621,7 @@ function mountTripDialerWidget(slotEl, props) {
       + (departs && departs !== '—' ? ' · ' + departs : '');
   } else if (phase === 'active') {
     miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🥾</span>'
-      + _t(locale, 'dashboard.widget.tripDialer.miniActive', 'On track · Day 1 Live');
+      + _t(locale, 'dashboard.widget.tripDialer.miniActive', 'On trail · Day 1 Live');
   } else { // wrap
     miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🏆</span>'
       + _t(locale, 'dashboard.widget.tripDialer.miniWrap', 'Trip complete');
@@ -5004,21 +5058,27 @@ function mountTripDialerWidget(slotEl, props) {
     openOnTrailMap();
   });
 
-  wireById('tp-act-wn-finish', function () {
+  // ONE completion seam for BOTH Finish buttons — the What's-next one and the
+  // last-check-in one — so the app's own completion entry runs once and the
+  // wrap phase follows from either press.
+  var finishActiveTrip = function () {
     try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.atCompleteActiveTrip === 'function') {
-          window.atCompleteActiveTrip();
-        } else if (typeof window.globalCompleteActiveTrip === 'function') {
-          window.globalCompleteActiveTrip();
-        } else if (window.localStorage) {
-          window.localStorage.setItem('mission_completed_at', new Date().toISOString());
-          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-            window.globalShellMode.set('wrapped');
-          }
+      if (typeof window === 'undefined') return;
+      if (typeof window.atCompleteActiveTrip === 'function') {
+        window.atCompleteActiveTrip();
+      } else if (typeof window.globalCompleteActiveTrip === 'function') {
+        window.globalCompleteActiveTrip();
+      } else if (window.localStorage) {
+        window.localStorage.setItem('mission_completed_at', new Date().toISOString());
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('wrapped');
         }
       }
     } catch (_) {}
+  };
+
+  wireById('tp-act-wn-finish', function () {
+    finishActiveTrip();
     mountTripDialerWidget(slotEl, props);
   });
 
@@ -5309,6 +5369,43 @@ function mountTripDialerWidget(slotEl, props) {
       }
       if (!landed) openOnTrailMap();
     } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  // The last check-in is the END of the chain (user request 2026-11: "if
+  // detecting that no more check-ins (locations) are left we should say finish
+  // instead of just check in"). Same destination as the What's-next Finish.
+  wireById('tp-act-checkin-finish', function () {
+    dismissSuggestionId('waypoint_checkin');
+    finishActiveTrip();
+    mountTripDialerWidget(slotEl, props);
+  });
+  // A break is a PAUSE, not progress: it writes the store's own break record
+  // (`js/waypoint-checkins.mjs` → td_trip_breaks, the same API the Trip Route
+  // card's rest toggle calls), so the progress pointer, the pace math and the
+  // hero's "☕ On break" line keep telling one story. Absent store → the press
+  // does nothing rather than inventing a pause.
+  wireById('tp-act-break', function () {
+    try {
+      if (typeof window !== 'undefined') {
+        var WC = window.WaypointCheckins;
+        if (WC && typeof WC.loadBreaks === 'function' && typeof WC.saveBreaks === 'function') {
+          var brkKey = 'default';
+          try {
+            if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+              brkKey = window.RouteUiHelpers.activeRouteKey(draft || {});
+            } else if (draft && draft.routeId) {
+              brkKey = String(draft.routeId);
+            }
+          } catch (_) { brkKey = 'default'; }
+          var brkList = WC.loadBreaks(window.localStorage, brkKey) || [];
+          var brkOpen = (typeof WC.activeBreak === 'function') ? WC.activeBreak(brkList, brkKey) : null;
+          var brkNext = brkOpen
+            ? WC.endBreak(brkList, brkKey, Date.now())
+            : WC.recordBreak(brkList, { routeKey: brkKey, startedAt: Date.now() });
+          WC.saveBreaks(brkNext, window.localStorage);
+        }
+      }
+    } catch (_) { /* a blocked store must never break the click */ }
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-checkin', function () { dismissSuggestionId('waypoint_checkin'); mountTripDialerWidget(slotEl, props); });

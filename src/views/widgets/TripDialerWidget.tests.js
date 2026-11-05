@@ -1111,7 +1111,7 @@ async function runTests() {
       'the Crew & SOS pip leaves the dial on the same re-render');
   });
 
-  await tester.group('a DEPLOYED trip whose start is still ahead is not ON TRACK', (t) => {
+  await tester.group('a STARTED trip is on trail even when its scheduled hour is ahead', (t) => {
     // STARTED BY THE USER IS THE TRIGGER (user request 2026-11: "this is again
     // not able to detect that we are 'on trail' mode … it should do it when the
     // user Starts the trip (hence on trail mode)"). `mission_deployed_at` is
@@ -1139,19 +1139,21 @@ async function runTests() {
     };
 
     const early = mountTrip(new Date(Date.now() + 30 * 60000).toISOString(), new Date().toISOString());
-    t.assert(early._innerHTML.indexOf('>ON TRACK<') !== -1,
-      'started early: the dial reads ON TRACK the moment the user starts the trip');
+    // The on-trail label is the STATE (user request: "here we say On track
+    // instead of in trail").
+    t.assert(early._innerHTML.indexOf('>ON TRAIL<') !== -1,
+      'started early: the dial reads ON TRAIL the moment the user starts the trip');
 
     const clockOnly = mountTrip(new Date(Date.now() + 30 * 60000).toISOString(), null);
-    t.assert(clockOnly._innerHTML.indexOf('>ON TRACK<') === -1,
-      'no start stamp: a clock-derived lock never reads ON TRACK');
+    t.assert(clockOnly._innerHTML.indexOf('>ON TRAIL<') === -1,
+      'no start stamp: a clock-derived lock never reads ON TRAIL');
     t.assert(/data-bind="tp-dial-pct">\d+% READY</.test(clockOnly._innerHTML)
       || /data-bind="tp-dial-pct">\d+\/100</.test(clockOnly._innerHTML),
       'no start stamp: the dial keeps a pre-trip label');
 
     const started = mountTrip(new Date(Date.now() - 60 * 60000).toISOString(), new Date().toISOString());
-    t.assert(started._innerHTML.indexOf('>ON TRACK<') !== -1,
-      'start passed: the deployed trip reads ON TRACK');
+    t.assert(started._innerHTML.indexOf('>ON TRAIL<') !== -1,
+      'start passed: the deployed trip reads ON TRAIL');
   });
 
   await tester.group('locale="es" renders Spanish translations', (t) => {
@@ -5381,6 +5383,9 @@ async function runTests() {
       'the check-in card counts the REAL logged waypoints (1 of 3)');
     t.assert(a.slot._innerHTML.indexOf('id="tp-act-checkin"') !== -1,
       'the check-in card offers its action');
+    t.assert(a.slot._innerHTML.indexOf('id="tp-act-break"') !== -1
+      && a.slot._innerHTML.indexOf('Take a break') !== -1,
+      'and a break control: a pause is logged, never counted as a check-in');
 
     // (b) All waypoints logged → no card (nothing left to nudge about).
     const allLogged = {
@@ -5392,9 +5397,16 @@ async function runTests() {
         },
       },
     };
+    // The card stays and offers FINISH (user request 2026-11: "if detecting
+    // that no more check-ins (locations) are left we should say finish instead
+    // of just check in").
     const b = mountActive(allLogged);
-    t.assert(b.slot._innerHTML.indexOf('tp-sug-checkin') === -1,
-      'every waypoint logged → the check-in card is suppressed');
+    t.assert(b.slot._innerHTML.indexOf('id="tp-act-checkin-finish"') !== -1,
+      'every waypoint logged → the card offers Finish Trip');
+    t.assert(b.slot._innerHTML.indexOf('Every stop is logged') !== -1,
+      'and it says why the press changed');
+    t.assert(b.slot._innerHTML.indexOf('id="tp-act-checkin"') === -1,
+      'the check-in press is gone once nothing is left to log');
 
     // (c) Real pace behind plan → the behind-pace card names the delta.
     const behind = mountActive({
