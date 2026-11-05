@@ -7930,6 +7930,15 @@
      dense list of rows, each 44px tall already — a 44px square beside a name
      would drown it), and the answer reads as a quiet full-width line under the
      facts rather than as a second list. */
+  /* A pack-audit row whose item is no longer in the gear closet: say it, so
+     the audit never asks for a verdict (or a note) about kit the closet no
+     longer backs. Purple = the pack's NOT IN CLOSET identity. */
+  .at-dw-audit-tag.is-missing {
+    color: #c4b5fd;
+    background: rgba(168, 85, 247, 0.15);
+    border: 1px solid rgba(168, 85, 247, 0.4);
+  }
+
   .at-dw-audit-reason-btn {
     flex: none;
     display: inline-flex;

@@ -103,6 +103,37 @@ import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _b
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
 import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
+
+/**
+ * THE MANDATORY-GAP ANSWER: every required layer this trip's plan asks for
+ * that the gear closet does not cover — from the engine that owns the question
+ * (`GearPackCore._detectMissingMandatory`, the same scan the pack's own
+ * "NOT IN CLOSET" rows are drawn from).
+ *
+ * It rides on the existing `gearPackChecklistProgress` bridge object instead of
+ * a new window name (a new global is growth that `audit:window-namespace`
+ * fails on), because the Trip Score lives in an inlined include that cannot
+ * import GearPackCore (src/shell/README.md "Known Gotcha", AGENTS.md §8). The
+ * score then charges the gap the pack shows, never a private copy of the
+ * requirement rules.
+ *
+ * @returns {Array<{name: string}>} empty when the closet covers every layer
+ */
+function gearPackMissingMandatory() {
+  try {
+    var items = (typeof _getAllClosetItems === 'function') ? (_getAllClosetItems() || []) : [];
+    var wx = (typeof _getWeather === 'function') ? (_getWeather() || {}) : {};
+    var draft = (typeof _readDraft === 'function') ? (_readDraft() || {}) : {};
+    var rows = _detectMissingMandatory(items, wx, draft) || [];
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      var n = String(r.name || r._name || '').trim();
+      if (n) out.push({ name: n });
+    }
+    return out;
+  } catch (_) { return []; }
+}
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -9602,6 +9633,9 @@ function _gpRunPackAll(names, opts) {
     // ONE rule instead of mirroring it. GearPackCore owns the function; this
     // is the sanctioned exposure of it (AGENTS.md §8 window bridges).
     window.gearPackChecklistProgress = gearPackChecklistProgress;
+    // The mandatory-gap answer rides on that same bridge object (see
+    // gearPackMissingMandatory). No new window name.
+    try { gearPackChecklistProgress.missingMandatory = gearPackMissingMandatory; } catch (_) {}
     // The PACKED-published-rows seam on the same bridge, for surfaces that
     // cannot import it (the dashboard Pack Weight card is a classic GAS
     // include — see src/shell/README.md "Known Gotcha"). It answers "which

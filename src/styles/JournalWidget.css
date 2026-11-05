@@ -1865,6 +1865,45 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 
 /* Destructive variant — used by the trip-details "Delete Trip" action.
    Uses the canonical --critical token (same family as .jf-btn-danger). */
+/* Trip-details action row (user request 2026-11): green = plan, blue = export,
+   grey = delete. Semantic colors, so the row reads as three different kinds of
+   action instead of three identical secondary pills. */
+.jf-btn-plan {
+  background: color-mix(in srgb, var(--success, #10b981) 16%, transparent);
+  border-color: color-mix(in srgb, var(--success, #10b981) 45%, transparent);
+  color: #6ee7b7;
+}
+
+.jf-btn-plan:hover {
+  background: color-mix(in srgb, var(--success, #10b981) 26%, transparent);
+  border-color: color-mix(in srgb, var(--success, #10b981) 65%, transparent);
+  color: #d1fae5;
+}
+
+.jf-btn-export {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.45);
+  color: #93c5fd;
+}
+
+.jf-btn-export:hover {
+  background: rgba(59, 130, 246, 0.26);
+  border-color: rgba(59, 130, 246, 0.65);
+  color: #dbeafe;
+}
+
+.jf-btn-muted {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--text-secondary, #94a3b8);
+}
+
+.jf-btn-muted:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--text-primary, #f8fafc);
+}
+
 .jf-btn-danger {
   background: color-mix(in srgb, var(--critical, #ef4444) 14%, transparent);
   border-color: color-mix(in srgb, var(--critical, #ef4444) 45%, transparent);

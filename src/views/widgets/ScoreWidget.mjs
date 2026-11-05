@@ -164,6 +164,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     'Temp impact': 'temp',
     'UV exposure': 'uv',
     'Pack weight': 'pack',
+    'Missing essentials': 'essentials',
     'Route pacing': 'route',
     'Night safety': 'night',
     'No headlamp': 'headlamp',
@@ -708,7 +709,11 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
             // re-derived from the activity by hand (audit 2026-09-20).
             var _swInten = effortGrade(draft);
             var _swHeatGate = Math.min(30, 36 - (_swInten === 'high' ? 6 : (_swInten === 'mod' ? 2 : 0)) - 1);
-            var _swColdGate = 2 + Math.round((_swInten === 'high' ? 4 : (_swInten === 'mod' ? 2 : 0)) / 2);
+            // Mirrors the canonical atComputeTripScore gate: the cold penalty
+            // opens at the Insights advisory's own feels-like threshold (5°C),
+            // lifted by effort — never at 2°C, which scored a cold-warned trip
+            // as perfect weather.
+            var _swColdGate = 5 + Math.round((_swInten === 'high' ? 4 : (_swInten === 'mod' ? 2 : 0)) / 2);
             if (feel <= _swColdGate || temp >= _swHeatGate) {
               var tempPen;
               if (temp >= _swHeatGate && typeof window !== 'undefined' && typeof window.atHeatPenalty === 'function') tempPen = window.atHeatPenalty(temp, _swInten);

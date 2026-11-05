@@ -429,39 +429,12 @@ function _openTripDetailSubpanel(tripObj, tab) {
   console.warn('[HistoryPanel] Shared trip-detail view unavailable');
 }
 
-/**
- * THE PER-TRIP REVIEW DOORS (user request: "give Trip History a per-trip pack
- * and HNP review door so older trips can show their own record").
- *
- * The record lives ON the entry (`entry.review`, written at finish), so a row
- * can say whether this trip has one before anything is opened — and a trip that
- * does NOT has no door at all. That is deliberate: a button that opens an empty
- * card teaches the user the feature is broken, while its absence says honestly
- * that this trip was finished before the record existed.
- *
- * Each door routes into Trip Details' own `gear` / `hnp` tab for THAT entry, so
- * the review is the same surface the wrap-up uses — not a second renderer of the
- * pack that could disagree with it.
- */
-function _histReviewDoors(trip, idx) {
-  var rev = (trip && trip.review && typeof trip.review === 'object') ? trip.review : null;
-  if (!rev) return '';
-  var hasGear = Array.isArray(rev.gear) && rev.gear.length > 0;
-  var hnp = rev.hnp && typeof rev.hnp === 'object' ? rev.hnp : null;
-  var hasHnp = !!(hnp && ((Array.isArray(hnp.meals) && hnp.meals.length) || (Array.isArray(hnp.days) && hnp.days.length) || (Number(hnp.consumed) || 0) > 0));
-  if (!hasGear && !hasHnp) return '';
-  var out = '';
-  if (hasGear) {
-    out += '<button type="button" class="btn hist-door-btn" data-trip-detail-tab="gear" data-trip-idx="' + idx + '">'
-      + '🎒 ' + (S && S.t ? S.t('panel.history.packDoor', 'Pack') : 'Pack') + '</button>';
-  }
-  if (hasHnp) {
-    out += '<button type="button" class="btn hist-door-btn" data-trip-detail-tab="hnp" data-trip-idx="' + idx + '">'
-      + '💧 ' + (S && S.t ? S.t('panel.history.hnpDoor', 'Water & food') : 'Water & food') + '</button>';
-  }
-  return '<span class="hist-doors">' + out + '</span>';
-}
-
+/* THE PER-TRIP REVIEW DOORS WERE REMOVED (user request 2026-11: "remove the
+   pack and hydratation buttons, those aren't needed"). A history row now has
+   ONE door — View details / Inspect — and Trip Details owns its own tab
+   switching, so the row no longer repeats two of its tabs as buttons. The
+   review records themselves are untouched: the drawer's Pack and
+   Hydration & Nutrition tabs still read them. */
 /** Build the panel body HTML string. */
 function _historyPanelBuildBodyHtml(props, trips) {
   var allTrips = trips;
@@ -568,6 +541,12 @@ function _historyPanelBuildBodyHtml(props, trips) {
     // popover's View section can mark the active option.
     var viewMode = 'grid';
     try { viewMode = _tdsGet('td_hist_view', 'grid'); } catch (_) {}
+    // The grid renders grouped SECTIONS, so the section order is part of the
+    // sort. It used to be hardcoded newest-month-first, which made "Oldest"
+    // look broken in the grid view: the cards inside each month were correct
+    // but the months still ran newest → oldest (user report 2026-11).
+    var histSortOrder = 'newest';
+    try { histSortOrder = _tdsGet('td_hist_sort', 'newest'); } catch (_) {}
     // ── Hero banner ──────────────────────────────────────────────
     html += '<div class="hist-hero panel-hero-tinted panel-hero-tint--slate">'
     + '<div class="hist-hero-row">'
@@ -701,13 +680,15 @@ function _historyPanelBuildBodyHtml(props, trips) {
        +   '<div class="hist-card-tiles">' + tiles + '</div>'
        +   '<div class="hist-card-footer">'
         +     '<button type="button" class="hist-card-cta" data-trip-open="1" data-trip-idx="' + j + '" aria-label="' + _escH(S.t('widget.trip.viewDetails', 'View details for {name}').replace('{name}', rf.name)) + '">' + S.t('panel.history.viewDetails', 'View details →') + '</button>'
-       +     _histReviewDoors(trips[j], j)
        +   '</div>'
        + '</div>';
      if (!byYearMonth[ymKey]) byYearMonth[ymKey] = [];
      byYearMonth[ymKey].push(cardHtml);
    }
-   var groupKeys = Object.keys(byYearMonth).sort(function (a, b) { return b.localeCompare(a); });
+   var groupKeys = Object.keys(byYearMonth).sort(function (a, b) {
+     var c = a.localeCompare(b);
+     return histSortOrder === 'oldest' ? c : -c;
+   });
    for (var gy = 0; gy < groupKeys.length; gy++) {
      var gKey = groupKeys[gy];
      var gCount = byYearMonth[gKey].length;
@@ -754,7 +735,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
       + '<td class="hist-td-name">' + _escH(tr.name) + '</td>'
       + '<td class="hist-td-sub">' + _escH(tr.sub) + '</td>'
       + '<td class="hist-td-stats">' + _escH(tr.stats) + '</td>'
-        + '<td class="hist-td-action"><button type="button" class="btn" data-trip-idx="' + tRows[k].idx + '">' + S.t('panel.history.inspect', 'Inspect') + '</button>' + _histReviewDoors(tRows[k].trip, tRows[k].idx) + '</td>'
+        + '<td class="hist-td-action"><button type="button" class="btn" data-trip-idx="' + tRows[k].idx + '">' + S.t('panel.history.inspect', 'Inspect') + '</button></td>'
       + '</tr>';
   }
   html += '</tbody></table></div>';

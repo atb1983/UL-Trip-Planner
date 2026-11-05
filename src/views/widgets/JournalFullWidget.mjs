@@ -1282,7 +1282,7 @@ function _jfBuildCareTab(trip, mp) {
   return html + '</div>';
 }
 
-function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
+function _jfTabBarHtml(activeTab, includeJournal, includeGear, includeHnp, includeCare) {
   var tabs = [
     { id: 'briefing', icon: '📋', label: 'Briefing' }
   ];
@@ -1293,7 +1293,12 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   // run — conditions, then food and water, then the pack, then the journal —
   // so a reader moving between surfaces reads the same sequence twice. It used
   // to be appended last, after Gear and Journal.
-  tabs.push({ id: 'hnp', icon: '💧', label: _jfT('widget.journal.hnp.title', 'Hydration & Nutrition') });
+  // Hydration & Nutrition is the Hydration plugin's domain, so the tab is
+  // omitted when that plugin is disabled (user request 2026-11: "we need to
+  // hide that tab if that plugin is disabled") — same rule as Gear/Journal.
+  if (includeHnp !== false) {
+    tabs.push({ id: 'hnp', icon: '💧', label: _jfT('widget.journal.hnp.title', 'Hydration & Nutrition') });
+  }
   // User request: with the Gear Manager plugin disabled the Gear Packed
   // tab is omitted from Trip Details entirely (same rule as the Journal
   // tab below).
@@ -1309,7 +1314,11 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   // record. The rules are js/gear-care.mjs's — the same module the wrap hub's
   // card and the PDF's care page ask — so the summary cannot tell a different
   // story about a down bag than the wrap-up did.
-  tabs.push({ id: 'care', icon: '🧼', label: _jfT('widget.journal.care.title', 'Gear care') });
+  // …and Gear care is the Gear Manager's domain (user request 2026-11: hide it
+  // with the gear-manager plugin disabled).
+  if (includeCare !== false) {
+    tabs.push({ id: 'care', icon: '🧼', label: _jfT('widget.journal.care.title', 'Gear care') });
+  }
   var html = '<div class="jfd-tabs" role="tablist" aria-label="Trip details">';
   for (var i = 0; i < tabs.length; i++) {
     var tb = tabs[i];
@@ -3360,6 +3369,11 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   } catch (_) {}
   // Gear Manager plugin off → no Gear Packed tab in Trip Details.
   var _gearOn = props._gearOn !== false;
+  // Plugin-owned tabs (user request 2026-11): the Hydration & Nutrition tab
+  // belongs to the hydration plugin and Gear care to the gear manager, so both
+  // disappear with their owner instead of showing an orphaned tab.
+  var _hnpOn = _jfPluginEnabled('hydrationNutrition');
+  var _careOn = _jfPluginEnabled('gearManager');
   // Summary drawer parity with the editor section model: the Weather and
   // Gear Reality cards only render when their plugins are enabled (user
   // request — same gates the editor + companion pills apply).
@@ -3367,6 +3381,8 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var activeTab = isHistorical ? (props.tab || _jfHistTab || 'briefing') : 'journal';
   if (!_jrnOn && activeTab === 'journal') activeTab = 'briefing';
   if (!_gearOn && activeTab === 'gear') activeTab = 'briefing';
+  if (!_hnpOn && activeTab === 'hnp') activeTab = 'briefing';
+  if (!_careOn && activeTab === 'care') activeTab = 'briefing';
 
   // Historical trips (HistoryPanel) carry their own
   // days/journal — prefer those over the live-trip journal state so the
@@ -3505,7 +3521,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       // Historical Trip Details tabs: Briefing / Gear Packed / Journal. The
       // journal tab reuses the per-day sections below; briefing/gear tabs
       // render their own content instead.
-      (isHistorical ? _jfTabBarHtml(activeTab, _jrnOn, _gearOn) : '') +
+      (isHistorical ? _jfTabBarHtml(activeTab, _jrnOn, _gearOn, _hnpOn, _careOn) : '') +
       // Day-tab row below the main tabs (user request 2026-09): a
       // second-level tab bar of the trip's available days — padded to the
       // planned duration so a 3-day trip with only D1 logged still exposes
@@ -3777,15 +3793,15 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         // …and only once the trip is OVER: a running trip owns this summary, so
         // offering to plan another one under it is a second, competing action.
         (!_activeTripRunning
-          ? '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="plan-similar">🔁 ' + _esc(_jfT('widget.journal.planSimilar', 'Plan similar trip')) + '</button>'
+          ? '<button type="button" class="jf-btn jf-btn-plan" data-jfs-action="plan-similar">🔁 ' + _esc(_jfT('widget.journal.planSimilar', 'Plan similar trip')) + '</button>'
           : '') +
         // Export PDF works for EVERY summary state (user request: the same
         // export affordance the archived trip had now applies to live
         // summaries + the finish preview). Delete stays history-only.
         // The standalone Export Journal + Share buttons were removed
         // (user request 2026-09) — Export PDF is the single export path.
-        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="export-pdf">🖨️ Export PDF</button>' +
-        ((isHistorical && !_onCanvas) ? '<button type="button" class="jf-btn jf-btn-danger" data-jfs-action="delete-trip">🗑️ Delete Trip</button>' : '') +
+        '<button type="button" class="jf-btn jf-btn-export" data-jfs-action="export-pdf">🖨️ Export PDF</button>' +
+        ((isHistorical && !_onCanvas) ? '<button type="button" class="jf-btn jf-btn-muted" data-jfs-action="delete-trip">🗑️ Delete Trip</button>' : '') +
       '</div>' +
     '</div>' +
   '</div>';

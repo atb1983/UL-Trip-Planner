@@ -225,6 +225,58 @@ function atHeadlampStatus() {
   } catch (_) { return null; }
 }
 
+// The closet's own name set, for the archived pack audit. A row whose item was
+// deleted from the closet after the trip must SAY so instead of offering a
+// verdict and a note box the closet no longer backs (user report 2026-11: "in
+// the gear closet I deleted this item … however in the gear checklist I see it
+// appearing" + "we cannot write notes to them as they won't be saved").
+// Returns null when the closet cannot be read — callers then assume membership
+// rather than accusing every row of being missing.
+function atClosetNameSet() {
+  try {
+    var g = (typeof window !== 'undefined' && window.appDataStore &&
+      typeof window.appDataStore.getGearList === 'function') ? window.appDataStore.getGearList() : null;
+    if (!Array.isArray(g)) return null;
+    var set = {};
+    for (var i = 0; i < g.length; i++) {
+      var row = g[i] || {};
+      var n = String(row.name || row.item || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (n) set[n] = true;
+    }
+    return set;
+  } catch (_) { return null; }
+}
+
+// ── Missing must-have gear coverage ─────────────────────────────────────
+// The trip's required kit is only covered when the CLOSET holds an item for
+// each mandatory layer the pack's own engine asks for. The engine question is
+// asked through the pack's published seam (window.gearPackMissingMandatory →
+// GearPackCore._detectMissingMandatory), so this penalty can never invent a
+// requirement the Gear Pack does not also show — and with the Gear Manager
+// plugin off there is no pack surface at all, so no penalty (same gate as the
+// pack-weight row).
+var GEAR_MUSTHAVE_PENALTY_EACH = 4;
+var GEAR_MUSTHAVE_PENALTY_CAP  = 16;
+
+function atGearMustHaveGap() {
+  try {
+    if (typeof window === 'undefined' || !atIsPluginEnabled('gearManager')) return null;
+    // The seam rides on the pack's existing progress bridge (no new global).
+    var seam = (typeof window.gearPackChecklistProgress === 'function')
+      ? window.gearPackChecklistProgress.missingMandatory : null;
+    if (typeof seam !== 'function') return null;
+    var rows = seam();
+    if (!Array.isArray(rows)) return null;
+    var names = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      var n = String(r.name || '').trim();
+      if (n) names.push(n);
+    }
+    return { count: names.length, names: names };
+  } catch (_) { return null; }
+}
+
 // Single source of truth for the Safety (night) deduction — shared by
 // atComputeTripScore, atHydrateScoreCard and the full panel.
 function atComputeSafetyPenalty(draft) {
@@ -252,7 +304,27 @@ function atComputeSafetyPenalty(draft) {
       val += SAFETY_DUSK_DAWN_PENALTY;
       why = 'Start at ' + hh + ':00 — dusk/dawn visibility −' + SAFETY_DUSK_DAWN_PENALTY;
     }
+    // The trip's END matters as much as its start (user report 2026-11: "it is
+    // not detecting night time anymore"). A 17:00 day hike that runs until
+    // 21:00 spends its last hours in the dark even though it started in
+    // daylight, and a start-hour-only check can never see that. Sub-day trips
+    // only: a multi-day trip is charged the overnight penalty below instead of
+    // being charged twice for the same darkness.
     var days = Number(draft.durationDays);
+    var _durHours = (isFinite(days) && days > 0) ? days * 24 : 0;
+    if (val === 0 && _durHours > 0 && _durHours < 24) {
+      var _endMin = (hh * 60) + Math.round(_durHours * 60);
+      var _endH = Math.floor((_endMin % 1440) / 60);
+      var _endMm = _endMin % 60;
+      var _endLbl = _endH + ':' + (_endMm < 10 ? '0' : '') + _endMm;
+      if (_endMin >= 1440 || _endH >= 22 || _endH < 6) {
+        val += SAFETY_DEEP_NIGHT_PENALTY;
+        why = 'Trip runs into deep night (ends ' + _endLbl + ') — visibility −' + SAFETY_DEEP_NIGHT_PENALTY;
+      } else if (_endH >= 20) {
+        val += SAFETY_DUSK_DAWN_PENALTY;
+        why = 'Trip runs into dusk (ends ' + _endLbl + ') — visibility −' + SAFETY_DUSK_DAWN_PENALTY;
+      }
+    }
     if (isFinite(days) && days >= 2) {
       val += SAFETY_OVERNIGHT_PENALTY;
       why += (why ? ' · ' : '') + 'Overnight trip — hours of darkness −' + SAFETY_OVERNIGHT_PENALTY;
@@ -3861,7 +3933,13 @@ function atComputeTripScore(draft) {
     // 2026-09: 32° on a hike scored 100/100). Cold gate stays 2 + rise/2
     // (2/3/4).
     var _heatGate = Math.min(30, 36 - _atHeatDrop(intensity) - 1);
-    var _coldGate = 2 + Math.round(_atColdRise(intensity) / 2);
+    // The cold gate starts at the ADVISORY's own threshold (feels-like ≤ 5°C —
+    // the Insights "Cold temperatures" row), lifted by effort: a hard effort
+    // risks hypothermia a little warmer. It used to open at 2°C, so a 4°C
+    // forecast produced a HIGH cold advisory beside a 100/100 Weather score
+    // (user report 2026-11: "we cannot have 100/100 score in weather if we are
+    // getting a severe warning for cold").
+    var _coldGate = 5 + Math.round(_atColdRise(intensity) / 2);
     if (feel <= _coldGate || temp >= _heatGate) {
       // Severity-scaled BOTH ways: cold keeps the feels-like ladder, and
       // heat gets its own atHeatPenalty ladder (a 39° heatwave is a red
@@ -4083,6 +4161,25 @@ function atComputeTripScore(draft) {
       // be localized (ScoreFullWidget reads a −0 Pack weight row).
       deductions.push({ icon: '⚖️', label: 'Pack weight', val: 0, pct: 0 });
     }
+  }
+
+  // ── Missing must-have gear ────────────────────────────────────
+  // A required layer the CLOSET does not cover is a readiness gap even when
+  // the pack row itself weighs nothing: the trip is going out without the kit
+  // its own plan asks for (user request 2026-11: "penalty the gear if the user
+  // doesn't have gear closet elements that cover the 'must have' elements").
+  var _mg = atGearMustHaveGap();
+  if (_mg && _mg.count > 0) {
+    var _mgPen = Math.min(GEAR_MUSTHAVE_PENALTY_CAP, _mg.count * GEAR_MUSTHAVE_PENALTY_EACH);
+    deductions.push({
+      icon: '🎒',
+      label: 'Missing essentials',
+      val: _mgPen,
+      pct: Math.min(100, _mgPen * 5),
+      why: _mg.count + ' required item' + (_mg.count === 1 ? '' : 's')
+        + ' not in the gear closet (' + _mg.names.join(', ') + ') −' + _mgPen
+    });
+    weatherScore = Math.max(0, weatherScore - _mgPen);
   }
 
   // ── Route pacing penalty ────────────────────────────────────────
@@ -7477,7 +7574,13 @@ function _atSlotHasWidgetVisible(slot) {
   // content — the section must not claim to be empty underneath it
   // (user report: ov-focus-empty showed while the summary was on screen).
   var jfCard = (typeof slot.querySelector === 'function') ? slot.querySelector(':scope > .jf-card') : null;
-  return !!jfCard && (!jfCard.style || jfCard.style.display !== 'none');
+  if (jfCard) return !jfCard.style || jfCard.style.display !== 'none';
+  // …and anything else the slot rendered counts too. The finished-trip recap's
+  // DOM shape has changed more than once, and a "No focus items configured"
+  // banner over a rendered summary is worse than a false negative here (user
+  // report 2026-11: the recap was on screen with the empty state underneath).
+  var anyChild = (typeof slot.firstElementChild !== 'undefined') ? slot.firstElementChild : null;
+  return !!anyChild && (!anyChild.style || anyChild.style.display !== 'none');
 }
 
 // i18nKey must match a 'dashboard.canvas.filter.*' entry in the view dict
@@ -10224,16 +10327,30 @@ function atHydrateWrapHub(canvas) {
     }
   }
 
-  // HNP card is core — always shown (same rule as Share & Export).
+  // HNP card belongs to the Hydration & Nutrition plugin (user request
+  // 2026-11): with that plugin disabled the consumption review has no owner,
+  // so the card must not offer a door into it.
   var cardHnp = wrapHub.querySelector('#at-wrap-card-hnp');
-  if (cardHnp) cardHnp.classList.remove('at-wrap-card-hidden');
+  if (cardHnp) {
+    if (atIsPluginEnabled('hydrationNutrition')) {
+      cardHnp.classList.remove('at-wrap-card-hidden');
+    } else {
+      cardHnp.classList.add('at-wrap-card-hidden');
+      if (typeof totalCount === 'number' && totalCount > 0) totalCount--;
+    }
+  }
 
   // GEAR CARE is core too, and it states HOW MANY steps this trip's kit needs:
   // "care plan" over a trip with nothing to do is a door to an empty room, so
   // the count is what earns the card its place (and it comes from the same
   // `atCarePlan()` the dialog renders, so the two can never disagree).
   var cardCare = wrapHub.querySelector('#at-wrap-card-care');
-  if (cardCare) {
+  if (cardCare && !atIsPluginEnabled('gearManager')) {
+    // Gear Manager off → this trip's care plan has no owner (same rule as the
+    // HNP card above). The card is a door, so a hidden plugin means no door.
+    cardCare.classList.add('at-wrap-card-hidden');
+    if (typeof totalCount === 'number' && totalCount > 0) totalCount--;
+  } else if (cardCare) {
     cardCare.classList.remove('at-wrap-card-hidden');
     // A TAP IS THE REVIEW (user request: "if the user taps here, consider it
     // reviewed"). Care is still advice rather than a checklist the user owes —
@@ -17843,6 +17960,9 @@ function atShowArchivedPackReview(entry, opts) {
   // Editable without the module (or without the entry to write back to) would
   // paint toggles that cannot save — fail closed to the read-only review.
   var editable = options.editable === true && !!M && !!rec;
+  // Which rows are still backed by the gear closet (null = unreadable, so
+  // every row is assumed to be there rather than all being accused).
+  var closetSet = atClosetNameSet();
   var order = atGearCategoryOrder();
   var byCat = {};
   for (var i = 0; i < review.gear.length; i++) {
@@ -17894,15 +18014,26 @@ function atShowArchivedPackReview(entry, opts) {
       // group headers draw, so the fallback reads as a category, never a guess
       // at the item.
       var rowIco = String(it.ico || '') || atDwCategoryIcon(catKey);
+      var _closetKey = String(it.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      var inCloset = closetSet ? !!closetSet[_closetKey] : true;
       rows += '<li class="at-dw-audit-row is-neutral" data-pack-role="' + (it.worn ? 'worn' : 'carry') + '">' +
         '<span class="at-dw-audit-ico" aria-hidden="true">' + atFinishEsc(rowIco) + '</span>' +
         '<span class="at-dw-audit-name">' + atFinishEsc(it.name) + '</span>' +
+        // NOT IN THE CLOSET (user request 2026-11): the archived record still
+        // lists the item, but the closet no longer does — say so instead of
+        // implying the row is a live piece of kit.
+        (!inCloset
+          ? '<span class="at-dw-audit-tag is-missing" title="' +
+              atFinishEsc(_atT('wrapHub.gear.notInClosetTitle', 'Not in the gear closet — deleted after this trip')) + '">' +
+              atFinishEsc(_atT('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET')) +
+            '</span>'
+          : '') +
         // WHY IT CAME HOME UNUSED (user request: "it would be great if the user
         // has the option of adding the reason of not using it"). The answer
         // belongs to THIS item, so it is written on this item's row — the icon
         // opens a two-line box right under it. Only an unused row asks: a used
         // item has nothing to explain.
-        (editable && it.unused
+        (editable && it.unused && inCloset
           ? '<button type="button" class="at-dw-audit-reason-btn"' +
               ' data-at-pack-reason="' + atFinishEsc(it.name) + '"' +
               ' aria-expanded="false"' +
@@ -17948,7 +18079,7 @@ function atShowArchivedPackReview(entry, opts) {
           : '') +
         // …and the box that writes it. It ships collapsed and closed is the
         // default: the audit opens as a list of verdicts, not a form.
-        (editable && it.unused
+        (editable && it.unused && inCloset
           ? '<form class="at-dw-audit-reasonbox" data-at-pack-reasonbox hidden' +
               ' data-at-pack-name="' + atFinishEsc(it.name) + '">' +
               '<textarea class="at-dw-audit-reasoninput" data-at-pack-reasoninput rows="2"' +
