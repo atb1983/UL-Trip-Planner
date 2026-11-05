@@ -598,6 +598,62 @@ async function runTests() {
   // request (2026-09): the Proactive Advisor is the real suggestions surface.
 
 
+  await tester.group('crew readiness is satisfiable with the Emergency Contact plugin off', (t) => {
+    // The crew row is owned by adventureTeam but asked for an emergency contact,
+    // which belongs to travelHelper. With that plugin off the row could never be
+    // done: a permanent "Add crew members and an emergency contact in Profile"
+    // pointing at a field the Profile no longer shows (user report 2026-11).
+    const makeStore = (store) => ({
+      _store: store,
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    });
+    const mount = (store) => {
+      const sb = buildSandbox({ overrides: { i18nDict: {}, localStorage: makeStore(store) } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+      return slot;
+    };
+
+    // (a) travelHelper OFF + crew synced, no contact anywhere → the crew row is
+    //     DONE, and it reports only the crew it can actually read.
+    const off = mount({
+      plugin_travelHelper: 'false',
+      crew_explorers_list: JSON.stringify([{ id: 'c1', name: 'Sam' }]),
+    });
+    t.assert(off._innerHTML.includes('class="tp-full-item tp-full-item-act done" data-tp-readiness-act="crew"'),
+      'travelHelper off + crew synced: the crew row is done (got: '
+        + (off._innerHTML.match(/class="tp-full-item[^"]*" data-tp-readiness-act="crew"/) || ['none'])[0] + ')');
+    t.assert(off._innerHTML.includes('1 crew synced'),
+      'the row reports the crew it actually has');
+    t.assert(!off._innerHTML.includes('emergency contact ready'),
+      'the row does not claim an emergency contact it cannot read');
+    t.assert(!off._innerHTML.includes('Add crew members and an emergency contact in Profile'),
+      'and never demands one from a user who switched the plugin off');
+    t.assert(off._innerHTML.includes('data-tp-readiness-na-act="sos"'),
+      'the SOS row itself is the n/a Enable row (its plugin is off)');
+
+    // (b) travelHelper OFF + no crew → the row is still a real gap, worded for
+    //     the crew alone.
+    const offEmpty = mount({ plugin_travelHelper: 'false' });
+    t.assert(offEmpty._innerHTML.includes('Add crew members in Profile'),
+      'no crew + plugin off: the row asks for crew, not for a contact');
+    t.assert(!offEmpty._innerHTML.includes('Add crew members and an emergency contact in Profile'),
+      '…and never mentions the disabled contact field');
+
+    // (c) Control: travelHelper ON without a contact keeps the original demand —
+    //     the gate must not weaken the real check.
+    const on = mount({
+      crew_explorers_list: JSON.stringify([{ id: 'c1', name: 'Sam' }]),
+    });
+    t.assert(on._innerHTML.includes('Add crew members and an emergency contact in Profile'),
+      'travelHelper on without a contact: the crew row still asks for one');
+    t.assert(!on._innerHTML.includes('class="tp-full-item tp-full-item-act done" data-tp-readiness-act="crew"'),
+      '…and the row is not done');
+  });
+
   await tester.group('dashboard System Readiness & Data Gaps renders a live checklist (mockup §Readiness)', (t) => {
     // (a) Fully populated → all 6 foundations done, 6 / 6 badge, ✓ checks.
     const lsA = { _store: {
