@@ -88,7 +88,11 @@ export function computeCompanionReadiness(draft, gear, env) {
     { key: 'pitch', icon: '🏕️', label: wind != null
         ? _tdccT('dashboard.widget.tripDialerCompanion.pillarPitchWind', 'Wind {wind} km/h at camp', { wind: wind })
         : _tdccT('dashboard.widget.tripDialerCompanion.pillarPitch', 'Verify camp pitch'), done: wind != null && wind <= 20, na: !pitchApplies },
-    { key: 'sos', icon: '📡', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarSos', 'Set an emergency contact'), done: !!(contact.name || contact.phone), na: false }
+    // The SOS pillar is a TRAVEL HELPER capability: the contact it reads and the
+    // editor its blocker opens both belong to that plugin. With the plugin off
+    // the pillar is n/a — it stops counting against readiness and stops being a
+    // blocker the user can never clear (user report 2026-11).
+    { key: 'sos', icon: '📡', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarSos', 'Set an emergency contact'), done: !!(contact.name || contact.phone), na: !isPluginEnabled('travelHelper') }
   ];
 
   var done = 0, pending = 0, blocker = null, open = [];
@@ -802,7 +806,7 @@ export function renderCompanionCardHtml(params) {
     + (isPluginEnabled('weather') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.weather ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarWeather', 'Weather') + '</div>' : '')
     + (isPluginEnabled('gearManager') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.gear ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarGear', 'Gear') + '</div>' : '')
     + (verdict.pitchApplies ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.pitch ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarPitch', 'Pitch') + '</div>' : '')
-    + '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.sos ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarSos', 'SOS') + '</div>'
+    + (isPluginEnabled('travelHelper') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.sos ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarSos', 'SOS') + '</div>' : '')
     + '</div>';
 
   var blockerHtml = (function () {

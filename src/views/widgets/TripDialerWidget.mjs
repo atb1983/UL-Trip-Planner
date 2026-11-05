@@ -58,6 +58,7 @@ import {
   openCelestialOutlookFullPanel,
   readAchievementCount,
   readTipsViewed,
+  readHydrationTargetL,
 } from '/js/widgets/trip-dialer-facts.mjs';
 // The meal plan's progress, from the module that owns those numbers. It returns
 // null when a seam is missing, which is the rule's own gate: a card must say
@@ -1830,9 +1831,12 @@ function readHydrationResult(draft) {
 // plan's legs both come from the result above, so a card and a cell can never
 // disagree about the same trip.
 function readWaterTarget(draft) {
-  var r = readHydrationResult(draft);
-  if (!r || typeof r.totalWater !== 'number' || !(r.totalWater > 0)) return null;
-  return (Math.round(r.totalWater * 10) / 10) + 'L';
+  // The litres come from the shared seam (`trip-dialer-facts
+  // readHydrationTargetL`), the same one the full widget's readiness row asks —
+  // so this cell and that row cannot state two different water targets for one
+  // trip. No bridge/no scenario → 0 → null → the cell renders '—'.
+  var litres = readHydrationTargetL(draft || {});
+  return litres > 0 ? litres + 'L' : null;
 }
 
 // Real elevation availability — true only when the trip actually carries
@@ -2752,7 +2756,11 @@ function _buildDashboardRadar(locale) {
           unlocked > 0 ? 'is-succ' : 'is-warn', target);
       }
     },
-    { html: function () { // Emergency contact - the SOS channel
+    // The SOS channel is a TRAVEL HELPER capability: the contact it reports and
+    // the editor it opens both belong to that plugin, so a user who switched it
+    // off must not see a cell asserting "Not set" for a feature they do not have
+    // (user report 2026-11 — it was the last pool entry with no `plugin`).
+    { plugin: 'travelHelper', html: function () { // Emergency contact - the SOS channel
         var emg = readEmergencyContact();
         var emgName = (emg && emg.name) ? String(emg.name) : '';
         return _teleCell('🚨', _t(locale, 'dashboard.widget.tripDialer.radarEmergency', 'Emergency Contact'),
