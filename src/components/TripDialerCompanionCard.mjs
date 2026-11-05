@@ -728,7 +728,11 @@ function _renderOnTrailCard(params, phase) {
   if (isPluginEnabled('weather')) {
     cells += trailCell(TRAIL_ACTIONS.weather, '🌡️', 'dashboard.widget.tripDialer.confirmNow', 'Now', weatherVal);
   }
-  cells += trailCell(TRAIL_ACTIONS.water, '💧', 'dashboard.widget.tripDialerCompanion.cellWater', 'Water', waterVal);
+  // Water is the HYDRATION plugin's number, so the cell goes with the plugin:
+  // the list is built per enabled plugin, never enabling/disabling a cell.
+  if (isPluginEnabled('hydrationNutrition')) {
+    cells += trailCell(TRAIL_ACTIONS.water, '💧', 'dashboard.widget.tripDialerCompanion.cellWater', 'Water', waterVal);
+  }
   // No pre-trip checks line here (user request: hidden while the trip is
   // active). This card renders only for the active phase, so the whole
   // "N pre-trip checks still open — …" / "Pre-trip checks confirmed" family

@@ -635,6 +635,21 @@ test('TripDialerCompanionCard: on-trail / completed phases outrank the pill bran
   assert.doesNotMatch(wrap, /to review/);
 });
 
+test('TripDialerCompanionCard: the on-trail water cell belongs to the hydration plugin', () => {
+  // Water is the Hydration & Nutrition plugin's number, so the cell is SKIPPED
+  // with the plugin — never rendered disabled, and never a "—" pretending the
+  // feature exists (user report 2026-11).
+  const env = { ...FULL_ENV, isPluginEnabled: (p) => p !== 'hydrationNutrition' };
+  const active = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'active', departs: 'Day 2' });
+  assert.doesNotMatch(active, /data-br-trail-action="trail-water"/,
+    'hydrationNutrition off → no water cell');
+  assert.match(active, /data-br-trail-action="trail-weather"/,
+    'the weather cell is unaffected by the hydration switch');
+
+  const on = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env: FULL_ENV, phase: 'active', departs: 'Day 2' });
+  assert.match(on, /data-br-trail-action="trail-water"/, 'precondition: the cell renders while the plugin is on');
+});
+
 test('TripDialerCompanionCard: a `na` pillar is neither done nor pending, so it never inflates the count', () => {
   // plugin disabled ⇒ the pitch pillar does not apply. Denominator drops to 4,
   // so the outstanding count in the pill is the set that can actually be acted
