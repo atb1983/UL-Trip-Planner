@@ -2235,6 +2235,10 @@
     import '/js/widgets/PitchFullWidget.mjs';
     import '/js/widgets/JournalWidget.mjs';
     import '/js/widgets/JournalFullWidget.mjs';
+    // Trip Summary is CORE (pluginId 'system'), not the journal's surface: the
+    // module registers the widget the finished Active Trip's recap slot mounts,
+    // so switching the journal plugin off cannot take the trip's summary away.
+    import '/js/widgets/TripSummaryWidget.mjs';
     import '/js/widgets/NotesWidget.mjs';
     import '/js/widgets/NotesFullWidget.mjs';
     // Calendar (Pro `calendar` plugin) — the dashboard card and the expanded

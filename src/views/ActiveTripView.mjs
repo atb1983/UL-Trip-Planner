@@ -1947,7 +1947,10 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" data-widget-tint="slate-dark" style="display:none"></div>
       <div id="slot-elevation-at" data-widget="ElevationProfile" data-widget-cat="trips" data-widget-tint="emerald-dark" style="display:none"></div>
       <div id="slot-gearpack-at" data-widget="GearPack" data-widget-cat="gear" data-widget-tint="red" class="span-2"></div>
-      <div id="slot-summary-at" data-widget="Journal" data-widget-cat="trips" data-widget-tint="brown" class="span-2"></div>
+      <!-- CORE recap slot: widget name TripSummary (pluginId 'system'), not
+           Journal (pluginId 'journal') — the registry must not clear the
+           finished trip's card when the journal plugin is switched off. -->
+      <div id="slot-summary-at" data-widget="TripSummary" data-widget-cat="trips" data-widget-tint="brown" class="span-2"></div>
     </div>
     <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">🎯</span>
@@ -7443,7 +7446,8 @@ function atApplyStepWidgetLayout(canvas, step) {
       // had, now without the plugin flag deciding it.
       var hasRecap = false;
       try { hasRecap = !!(jSlot.querySelector && jSlot.querySelector(':scope > .jf-card')); } catch (_) {}
-      if (!hasRecap && typeof window !== 'undefined' && typeof window.mountJournalFull === 'function') {
+      if (!hasRecap && typeof window !== 'undefined'
+          && (typeof window.mountTripSummary === 'function' || typeof window.mountJournalFull === 'function')) {
         try {
           // THE FINISHED TRIP IS ITS RECORD, not whatever draft survives.
           //
@@ -7459,7 +7463,11 @@ function atApplyStepWidgetLayout(canvas, step) {
           // exists, and the draft stays the fallback for a trip still in flight.
           var _jfsTrip = atReadLatestArchivedTrip() || atResolveTripSummaryDraft() || {};
           var _jfsProps = { mode: 'summary', readOnly: true, summary: true, trip: _jfsTrip };
-          window.mountJournalFull(jSlot, _jfsProps);
+          // The recap's own surface owns the call (src/views/widgets/
+          // TripSummaryWidget.mjs); the journal renderer is the fallback for a
+          // bundle that has not loaded the summary module yet.
+          if (typeof window.mountTripSummary === 'function') window.mountTripSummary(jSlot, _jfsProps);
+          else window.mountJournalFull(jSlot, _jfsProps);
         } catch (_) {}
       } else if (!hasRecap && typeof window !== 'undefined' && typeof window.mountJournalWidget === 'function') {
         // The summary module has not landed (early boot / partial bundle): the
