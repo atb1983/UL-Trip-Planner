@@ -2357,7 +2357,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
     push({
       cls: '', icon: '🧭', id: 'tp-dash-sug-draft',
       html: _draftCardHtml(locale, draftHere),
-      actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actContinuePlanning', '🧭 Continue Planning'), actionId: 'tp-dash-act-draft',
+      // The press RESUMES the live trip (deployed), so the label names that
+      // route rather than the planning it resumes (user request: "here it should
+      // say Resume trip").
+      actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actResumeTrip', '🧭 Resume Trip'), actionId: 'tp-dash-act-draft',
       dismissId: 'tp-dash-dsm-draft', rule: 'draft_in_progress',
       weight: 50, dashRule: true, pluginId: 'system', action: 'Continue Planning'
     });
