@@ -607,7 +607,18 @@ async function runTests() {
       td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
       crew_explorers_list: JSON.stringify([{ id: 'c1', name: 'Sam' }]),
     }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
-    const sbA = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsA, homeName: 'Boulder, CO' } });
+    // The Hydration & Nutrition plan is the seventh foundation, so this
+    // "everything configured" fixture seeds the two bridges that own it.
+    const sbA = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsA, homeName: 'Boulder, CO', window: {
+      HydrationScenarioCalculator: {
+        tripDraftScenario: function (d) { return d || {}; },
+        calculate: function () { return { totalWater: 2 }; },
+      },
+      MealLibrary: {
+        surfaceTripKey: function () { return 'trip-1'; },
+        getSelection: function () { return { oats: 1 }; },
+      },
+    } } });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
     sbA.sandbox.window.mountTripDialerFull(slotA, { surface: 'dashboard' });
@@ -618,8 +629,8 @@ async function runTests() {
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="sos"'), 'Emergency SOS readiness row renders');
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="crew"'), 'Adventure Crew readiness row renders');
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="rules"'), 'Logic Rules readiness row renders');
-    t.assert(slotA._innerHTML.includes('>6 / 6<') && slotA._innerHTML.includes('>6/6<'),
-      'fully configured → readiness meta and tab badge read 6 / 6');
+    t.assert(slotA._innerHTML.includes('>7 / 7<') && slotA._innerHTML.includes('>7/7<'),
+      'fully configured → readiness meta and tab badge read 7 / 7 (the HNP plan is the seventh foundation)');
     t.assert(slotA._innerHTML.includes('Boulder, CO · base coordinates ready'), 'home row desc reflects the real home location');
     //
     // The migration itself, as an assertion: the store's answer is what paints,
@@ -666,7 +677,9 @@ async function runTests() {
       'disabled gearManager → gear row renders as an Enable button (na-act, no resolving-surface drill-down)');
     t.assert(slotB._innerHTML.includes('tp-full-item-act na') && slotB._innerHTML.includes('Enable'),
       'disabled gearManager → gear row carries the actionable na style + Enable tag');
-    t.assert(slotB._innerHTML.includes('>1 / 5<'), 'n/a rows excluded from the readiness count (rules baseline only = 1 / 5)');
+    // gearManager off makes the LOGIC RULES row n/a too, so nothing is done and
+    // five rows are applicable: home, crew, SOS, routes and the HNP plan.
+    t.assert(slotB._innerHTML.includes('>0 / 5<'), 'n/a rows excluded from the readiness count (0 done of 5 applicable)');
     // Clicking the disabled gear row opens the Preferences modal (plugins
     // section) — the canonical enable seam.
     const openedPrefs = [];
@@ -771,6 +784,64 @@ async function runTests() {
     t.assert(slotD._innerHTML.includes('data-dashboard-tab="rules"'), 'plugins on → Logic Rules tab renders');
     t.assert(slotD._innerHTML.includes('data-tp-rules-open'),
       'plugins on → the Logic Rules box still opens the configurator');
+  });
+
+  await tester.group('readiness rows follow their OWNING plugin and HNP plans a row (user report 2026-11)', (t) => {
+    const mkLs = (o) => ({ _store: o || {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } });
+    // (a) Every owning plugin off → none of these is an actionable GAP any more.
+    //     They render as the same tappable Enable row the gear/routes rows use,
+    //     so a switched-off plugin never sits on the checklist demanding an
+    //     emergency contact the user cannot configure.
+    const sbA = buildSandbox({ overrides: { i18nDict: {}, localStorage: mkLs({
+      plugin_adventureTeam: 'false', plugin_travelHelper: 'false',
+      plugin_gearManager: 'false', plugin_hydrationNutrition: 'false' }), } });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountTripDialerFull(slotA, { surface: 'dashboard' });
+    ['crew', 'sos', 'rules', 'hnp'].forEach((k) => {
+      t.assert(!slotA._innerHTML.includes('data-tp-readiness-act="' + k + '"'),
+        k + ' row is not an actionable gap when its plugin is off');
+      t.assert(slotA._innerHTML.includes('data-tp-readiness-na-act="' + k + '"'),
+        k + ' row renders as the tappable Enable row instead');
+    });
+    t.assert(slotA._innerHTML.includes('Plugin disabled — n/a.'), 'the disabled rows say why they are n/a');
+
+    // (b) HNP on with real plan data → the new row is done and states the plan
+    //     in the plan's own units (litres and servings, never a guess).
+    const sbB = buildSandbox({ overrides: { i18nDict: {}, localStorage: mkLs({ plugin_hydrationNutrition: 'true' }), window: {
+      HydrationScenarioCalculator: {
+        tripDraftScenario: function (d) { return d || {}; },
+        calculate: function () { return { totalWater: 2.4 }; },
+      },
+      MealLibrary: {
+        surfaceTripKey: function () { return 'trip-1'; },
+        getSelection: function () { return { oats: 2, nuts: 1 }; },
+      },
+    } } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountTripDialerFull(slotB, { surface: 'dashboard' });
+    t.assert(slotB._innerHTML.includes('data-tp-readiness-act="hnp"'), 'HNP row is actionable when its plugin is on');
+    t.assert(slotB._innerHTML.includes('2.4 L water') && slotB._innerHTML.includes('3 servings planned'),
+      'the row states the water target and the planned servings');
+    t.assert(!slotB._innerHTML.includes('No water target or meals planned yet'),
+      'a planned trip is not reported as empty');
+
+    // (c) Plugin on, nothing planned → the row is empty and honest.
+    const sbC = buildSandbox({ overrides: { i18nDict: {}, localStorage: mkLs({}) } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountTripDialerFull(slotC, { surface: 'dashboard' });
+    t.assert(slotC._innerHTML.includes('data-tp-readiness-act="hnp"')
+      && slotC._innerHTML.includes('No water target or meals planned yet'),
+      'with no plan the HNP row is an actionable, empty-state gap');
+
+    // (d) The dashboard offers no Active Mission tab (user request 2026-11).
+    t.assert(!slotB._innerHTML.includes('data-dashboard-tab="active"'),
+      'the Active Mission tab is not offered on the dashboard surface');
+    t.assert(slotB._innerHTML.includes('data-dashboard-tab="readiness"')
+      && slotB._innerHTML.includes('data-dashboard-tab="logic"'),
+      'the other dashboard tabs still render');
   });
 
   await tester.group('dashboard achievements list shows ALL earned badges (no 3-row cap, user request)', (t) => {
@@ -1172,7 +1243,18 @@ async function runTests() {
       td_user_profile: JSON.stringify({ emergencyName: 'Alex', emergencyPhone: '555-0100' }),
       crew_explorers_list: JSON.stringify([{ name: 'Sam', type: 'human' }]),
     }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
-    const sbB = buildSandbox({ overrides: { localStorage: lsB, homeName: 'Boulder, CO' } });
+    // The HNP plan is the seventh foundation; seed the bridges that own it so
+    // "fully configured" really means every applicable row is done.
+    const sbB = buildSandbox({ overrides: { localStorage: lsB, homeName: 'Boulder, CO', window: {
+      HydrationScenarioCalculator: {
+        tripDraftScenario: function (d) { return d || {}; },
+        calculate: function () { return { totalWater: 2 }; },
+      },
+      MealLibrary: {
+        surfaceTripKey: function () { return 'trip-1'; },
+        getSelection: function () { return { oats: 1 }; },
+      },
+    } } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountTripDialerDashboard(slotB, { surface: 'dashboard' });
