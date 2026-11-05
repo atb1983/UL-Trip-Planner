@@ -11784,17 +11784,6 @@ function atFormatHeroCountdown(secs) {
 // across the hero (which now shows the clock) and the card.
 if (typeof window !== 'undefined') window.atFormatHeroCountdown = atFormatHeroCountdown;
 
-// The pre-deploy hero readout is the DEPARTURE TIME (user request 2026-11: "it
-// should always say the time, not the words (a few minutes etc). where we need
-// to show the a few minutes, a few hours, in 2 hours ... was here [the Trip
-// Dialer's Start Hour cell]"). So the hero answers "at what time", and the
-// relative wording lives on the card, which is the surface asking "how soon".
-function atFormatStartClock(ms) {
-  var d = new Date(Number(ms) || 0);
-  if (isNaN(d.getTime())) return '--:--';
-  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-}
-
 // ── A logged break, stated on the LIVE STEP ─────────────────────────┐
 // User request: "show a running break on the trail step and trip timeline
 // too". The hero and the mission clock already say it; the roadmap's On Trail
@@ -11904,7 +11893,14 @@ function atHydrateHeroTimer(canvas) {
           timerText = '00:00:00';
           subText = 'Start time passed';
         } else {
-          timerText = atFormatStartClock(startMs);
+          // COUNTDOWN, not the departure clock (user request 2026-11: "this
+          // should be a countdown"). The cell read 08:00 under a "Starts in"
+          // label — a clock states AT WHAT TIME the trip begins while the label
+          // promises how long is left, and the two answered different questions.
+          // `atFormatHeroTimer` is the same readout the live count-up uses, so
+          // the value counts down every second (the hero interval re-hydrates
+          // this function) and a wait past 24h reads as days instead of 104:58:15.
+          timerText = atFormatHeroTimer(diff);
           subText = 'Starts in';
         }
       }

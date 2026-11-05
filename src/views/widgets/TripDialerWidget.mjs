@@ -3184,11 +3184,12 @@ function mountTripDialerWidget(slotEl, props) {
   var departs = '—';
   if (startPassed) departs = _t(locale, 'dashboard.widget.tripDialer.startPassed', 'Start passed');
   else if (draft && draft.startDate) {
-    // Start Hour states HOW SOON (user request 2026-11): the hero banner shows
-    // the departure clock now, and the relative wording — "in a few minutes",
-    // "in 2 h" — belongs here. The buckets come from the hero's own published
-    // formatter (`window.atFormatHeroCountdown`), so one countdown cannot grow
-    // two vocabularies.
+    // Start Hour states HOW SOON (user request 2026-11). The hero banner counts
+    // down in a per-second readout (`11:04:32`, or `4d 8h 58m` past a day),
+    // which answers "how long" but not in words; this cell is the sentence —
+    // "in a few minutes", "in 2 h". The buckets come from the hero's own
+    // published formatter (`window.atFormatHeroCountdown`), so one countdown
+    // cannot grow two vocabularies.
     var _depStartMs = Date.parse(draft.startDate);
     if (!isNaN(_depStartMs)) {
       var _depRel = '';

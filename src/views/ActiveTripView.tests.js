@@ -16532,8 +16532,9 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
     JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: new Date(Date.now() + 377895000).toISOString(), intensity: 'low' }));
   sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   sb.atHydrateHeroTimer(preCanvas);
-  tester.assert(/^\d{2}:\d{2}$/.test(binds3['at-hero-timer'] || ''),
-    'pre-deploy hero shows the departure clock, never a phrase (got "' + binds3['at-hero-timer'] + '")');
+  tester.assert(/^\d{2}:\d{2}:\d{2}$/.test(binds3['at-hero-timer'] || '')
+    || /\d+d \d+h/.test(binds3['at-hero-timer'] || ''),
+    'pre-deploy hero counts DOWN to departure (got "' + binds3['at-hero-timer'] + '")');
   tester.assert(String(binds3['at-hero-timer-sub'] || '').toLowerCase().indexOf('starts') !== -1,
     'pre-deploy countdown sublabel reads Starts in (got "' + binds3['at-hero-timer-sub'] + '")');
 
@@ -16561,8 +16562,8 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
   // User request 2026-11: the hero states the DEPARTURE CLOCK (a start two
   // hours out reads its time), and the relative wording — "a few hours",
   // "in 2 h" — is the Trip Dialer's Start Hour cell.
-  tester.assert(/^\d{2}:\d{2}$/.test(String(binds3b['at-hero-timer'] || '')),
-    'pre-deploy hero reads the departure time, never a phrase (got "' + binds3b['at-hero-timer'] + '")');
+  tester.assert(/^\d{2}:\d{2}:\d{2}$/.test(String(binds3b['at-hero-timer'] || '')),
+    'pre-deploy hero counts down from the lenient draft read too (got "' + binds3b['at-hero-timer'] + '")');
   tester.assert(String(binds3b['at-hero-timer-sub'] || '').toLowerCase().indexOf('starts') !== -1,
     'lenient countdown sublabel still reads Starts in (got "' + binds3b['at-hero-timer-sub'] + '")');
   // The lenient read must not leak into other branches: a live trip with a
