@@ -973,6 +973,15 @@
   font-weight: 600;
   vertical-align: middle;
 }
+/* EVERY cell of a gear row centres on the row's middle. Table cells default to
+   `baseline`, which nobody noticed while the name cell held a small emoji glyph
+   — but the moment a real 32px photo chip landed there the row's baseline
+   dropped with it, and the brand / category / weight / temperature / link cells
+   beside it read top-aligned and "off" (user report 2026-11: "do to adding an
+   image the items of the row feel off … they don't feel vertically centered
+   anymore"). The chip and its value button already centre against each other;
+   this is the row-level half of the same fix. */
+.gc-table-row > td { vertical-align: middle; }
 /* No border override for the name cell — see the rule above. It paints the
    same 1px row separator as every other cell because it is laid out the same
    way; a `border-bottom: none` here is what made the name column look like it
