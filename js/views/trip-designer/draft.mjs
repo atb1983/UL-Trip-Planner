@@ -786,6 +786,13 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   // Preset-first: an edited trip is in-progress work — expand the roadmap
   // sections so the form is visible.
   tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
+  // A restored trip carries no preset RECORD (a pick is a starting point, not
+  // a persisted field), so the banner said "— Not set" beside a fully filled
+  // form while every chip stayed aria-pressed="false" (user report 2026-11).
+  // Custom is exactly this state: a trip the user set themselves. It lives
+  // INSIDE the restore because this function re-enters itself after a
+  // server-only fetch — a caller-side mark would miss that restore.
+  try { tdSelectCustomPreset(canvasEl); } catch (_) { /* presentation only */ }
 
   if (typeof window.globalShowToast === 'function') {
     var editName = draft.tripName || draft.originName || draft.origin || 'your trip';

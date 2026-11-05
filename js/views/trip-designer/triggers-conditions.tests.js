@@ -275,6 +275,46 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
     'and the pill owner no longer ships the double-escaping entity');
 }
 
+// ─── 5b. The forecast pills are a WEATHER surface ─────────────────────────
+// User report 2026-11: with the forecast plugin switched off the strip still
+// stated Min Temp / Max Temp / Rainy, describing a forecast the app was no
+// longer fetching. The plan-shape pills (Quick Trip, Not overnight) are not
+// weather and stay.
+{
+  const sb = buildSandbox({}).sandbox;
+  sb.window.localStorage.getItem = function (k) {
+    return k === 'plugin_weather' ? 'false' : null;
+  };
+  const state = Object.assign(startedTrip(), { startDate: '2026-08-10T09:00', durationDays: 1 });
+  sb.tdEnvScopeAggregate = function () {
+    return {
+      wxRaw: { current: { temp: 4, tempMax: 16, wind: 30, uv: 9 } },
+      dayIdx: 0, isNow: true,
+      scopeAgg: { lo: 4, hi: 16, windHi: 30, rainHi: 22, uvMax: 9 },
+      subDayAgg: null,
+    };
+  };
+  const html = refresh(sb, state);
+
+  assert(html.indexOf('>Min Temp<') === -1 && html.indexOf('>Max Temp<') === -1,
+    'weather off: no Min/Max forecast pills (got ' + html.slice(0, 300) + ')');
+  assert(html.indexOf('>Rainy<') === -1 && html.indexOf('>Windy<') === -1 && html.indexOf('>UV<') === -1,
+    'weather off: no Rainy/Windy/UV forecast pills either');
+  assert(html.indexOf('>Quick Trip<') !== -1 || html.indexOf('>Not overnight<') !== -1,
+    'weather off: the plan-shape pills (Quick Trip / Not overnight) still render');
+
+  // Control: the same state with the plugin on keeps the forecast pills.
+  const onSb = buildSandbox({}).sandbox;
+  const onStrip = fakeStrip();
+  const onRoot = { querySelector: function (sel) { return sel === '#td-detail-conditions' ? onStrip : null; } };
+  onSb.tdRefreshDetailConditions(onRoot, Object.assign({}, state), {
+    wx: { days: [] },
+    wxAll: { temp: 4, tempMax: 16, wind: 30, rain: 40, uvi: 9, condition: 'Clouds' },
+  });
+  assert(onStrip.innerHTML.indexOf('>Rainy<') !== -1,
+    'weather on: the forecast pills still render (got ' + onStrip.innerHTML.slice(0, 300) + ')');
+}
+
 // ─── 6. Min/Max follow the Conditions card's SCOPE, not one live reading ───
 //
 // User report 2026-10-18: the banner said "12–19°C" while this strip's pills

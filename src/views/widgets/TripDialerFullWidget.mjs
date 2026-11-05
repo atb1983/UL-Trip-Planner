@@ -596,7 +596,7 @@ function _runFullAction(act) {
       if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
         window.globalShellMode.set('designing');
       }
-    } else if (act === 'crew') {
+    } else if (act === 'crew' || act === 'sos') {
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
         try {
           if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) return;
@@ -740,7 +740,7 @@ function mountTripDialerFull(slotEl, props) {
     var wind = _fullPeakWind(wData);
     var hazNeedAck = _hazardsNeedAck();
     var contact = _readEmergencyContact();
-    var crewReady = !!(contact.name || contact.phone);
+    var hasSos = !!(contact.name || contact.phone);
     var routeDesc = startPassed
       ? _t(locale, 'dashboard.widget.tripDialerFull.routeDescPassed', 'Start date passed — update it to continue.')
       : hasRoute
@@ -784,28 +784,41 @@ function mountTripDialerFull(slotEl, props) {
         ? _t(locale, 'dashboard.widget.tripDialerFull.crewPet', '{n} pet', { n: count })
         : _t(locale, 'dashboard.widget.tripDialerFull.crewPets', '{n} pets', { n: count });
     };
-    var crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDesc', 'Crew synced · satellite emergency check ready.');
-    if (crewReady) {
-      if (crewStats.humans > 1 && crewStats.pets > 0) {
-        crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDescCrewPets',
-          'Crew of {n} · {pets} · emergency contact ready.',
-          { n: crewStats.humans, pets: petWord(crewStats.pets) });
-      } else if (crewStats.humans > 1) {
-        crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDescCrew',
-          'Crew of {n} synced · satellite emergency check ready.',
-          { n: crewStats.humans });
-      } else if (crewStats.pets > 0) {
-        crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDescPets',
-          'Crew synced · {pets} on the trip · satellite emergency check ready.',
-          { pets: petWord(crewStats.pets) });
-      }
+    // The crew roster (adventureTeam) and the emergency contact / SOS channel
+    // (travelHelper) are TWO plugins, so they are two rows. They used to share
+    // one "Crew & Emergency SOS Protocol" row that demanded an emergency
+    // contact even with travelHelper switched off, and could never show the
+    // "Plugin disabled — n/a." state for either owner (user report 2026-11).
+    var crewOn = _isPluginEnabled('adventureTeam');
+    var sosOn = _isPluginEnabled('travelHelper');
+    var crewTotal = (crewStats.humans || 0) + (crewStats.pets || 0);
+    var crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.radarCrewDescCrew',
+      'Crew of {n} synced', { n: crewStats.humans });
+    if (crewStats.humans > 1 && crewStats.pets > 0) {
+      crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.radarCrewDescCrewPets',
+        'Crew of {n} · {pets}',
+        { n: crewStats.humans, pets: petWord(crewStats.pets) });
+    } else if (crewStats.pets > 0) {
+      crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.radarCrewDescPets',
+        '{pets} on the trip', { pets: petWord(crewStats.pets) });
     }
     rows.push({
-      icon: '👥', title: _t(locale, 'dashboard.widget.tripDialerFull.crewTitle', 'Crew & Emergency SOS Protocol'),
-      desc: crewReady
-        ? crewDesc
-        : _t(locale, 'dashboard.widget.tripDialerFull.crewDescPending', 'No emergency contact set — configure one in Profile.'),
-      done: crewReady, na: false, act: 'crew'
+      icon: '👥', title: _t(locale, 'dashboard.widget.tripDialerFull.radarCrewTitle', 'Adventure Crew Ready'),
+      desc: !crewOn
+        ? _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.')
+        : (crewTotal > 0
+          ? crewDesc
+          : _t(locale, 'dashboard.widget.tripDialerFull.radarCrewDescPending', 'Add crew members in Profile.')),
+      done: crewOn && crewTotal > 0, na: !crewOn, act: 'crew'
+    });
+    rows.push({
+      icon: '🆘', title: _t(locale, 'dashboard.widget.tripDialerFull.radarSosTitle', 'Emergency SOS Protocol'),
+      desc: !sosOn
+        ? _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.')
+        : (hasSos
+          ? _t(locale, 'dashboard.widget.tripDialerFull.radarSosDescReady', 'Emergency contact ready — SOS channel armed.')
+          : _t(locale, 'dashboard.widget.tripDialerFull.radarSosDescPending', 'No emergency contact set — configure one in Profile.')),
+      done: sosOn && hasSos, na: !sosOn, act: 'sos'
     });
   } else if (phase === 'active') {
     var stops = _readTripStops(draft);

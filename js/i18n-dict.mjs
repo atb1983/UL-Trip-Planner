@@ -6377,6 +6377,15 @@ const TD_ATTR_BRIDGE_DICT = {
     // widget source.
     'dashboard.widget.tripDialerFull.crewPet': '{n} pet',
     'dashboard.widget.tripDialerFull.crewPets': '{n} pets',
+    'dashboard.widget.tripDialerFull.radarCrewTitle': 'Adventure Crew Ready',
+    'dashboard.widget.tripDialerFull.radarCrewDescCrew': 'Crew of {n} synced',
+    'dashboard.widget.tripDialerFull.radarCrewDescCrewPets': 'Crew of {n} · {pets}',
+    'dashboard.widget.tripDialerFull.radarCrewDescPets': '{pets} on the trip',
+    'dashboard.widget.tripDialerFull.radarCrewDescPending': 'Add crew members in Profile.',
+    'dashboard.widget.tripDialerFull.radarSosTitle': 'Emergency SOS Protocol',
+    'dashboard.widget.tripDialerFull.radarSosDescReady': 'Emergency contact ready — SOS channel armed.',
+    'dashboard.widget.tripDialerFull.radarSosDescPending': 'No emergency contact set — configure one in Profile.',
+    'dashboard.widget.tripDialerCompanion.expandAria': 'Open full view',
     // Logic Rules box (dashboard tab). The count is read from the OWNER
     // (getUserLogicRules), so the box has three real states and the two
     // unknown ones must never be phrased as a zero — "0 Active" told users
@@ -14668,6 +14677,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerFull.badgeSetup': '{pct}% Configurado',
     'dashboard.widget.tripDialerFull.crewPet': '{n} mascota',
     'dashboard.widget.tripDialerFull.crewPets': '{n} mascotas',
+    'dashboard.widget.tripDialerFull.radarCrewTitle': 'Tripulación lista',
+    'dashboard.widget.tripDialerFull.radarCrewDescCrew': 'Tripulación de {n} sincronizada',
+    'dashboard.widget.tripDialerFull.radarCrewDescCrewPets': 'Tripulación de {n} · {pets}',
+    'dashboard.widget.tripDialerFull.radarCrewDescPets': '{pets} en el viaje',
+    'dashboard.widget.tripDialerFull.radarCrewDescPending': 'Añade miembros de tripulación en tu perfil.',
+    'dashboard.widget.tripDialerFull.radarSosTitle': 'Protocolo de emergencia SOS',
+    'dashboard.widget.tripDialerFull.radarSosDescReady': 'Contacto de emergencia listo — canal SOS activo.',
+    'dashboard.widget.tripDialerFull.radarSosDescPending': 'Sin contacto de emergencia — configúralo en tu perfil.',
+    'dashboard.widget.tripDialerCompanion.expandAria': 'Abrir vista completa',
     // Logic Rules box — see the EN note above: the two unknown states must
     // read as "unknown", never as a localized zero.
     'dashboard.widget.tripDialerFull.rulesHead': '⚡ Automatizaciones y Disparadores Activos',

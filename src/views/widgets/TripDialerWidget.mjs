@@ -4601,11 +4601,25 @@ function mountTripDialerWidget(slotEl, props) {
   });
 
   wireById('tp-act-wn-start-trip', function () {
+    // Starting the trip happens in the CANVAS (at-deploy-btn saves the draft
+    // and flips the shell to deployed). This card was rendered from the PREP
+    // phase and nothing told it the trip had started, so it kept offering
+    // "Start Trip" after the trip was live (user report 2026-11). Re-mount
+    // once the deploy has had its turn: the mount re-derives the phase from
+    // the trip state, which is the only honest source for it.
+    var remount = function () {
+      try { mountTripDialerWidget(slotEl, props); } catch (_) { /* never break the click */ }
+    };
+    var scheduleRemount = function () {
+      if (typeof setTimeout === 'function') setTimeout(remount, 0);
+      else remount();
+    };
     try {
       if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
         var deployBtn = document.getElementById('at-deploy-btn');
         if (deployBtn && typeof deployBtn.click === 'function') {
           deployBtn.click();
+          scheduleRemount();
           return;
         }
       }
@@ -4617,6 +4631,7 @@ function mountTripDialerWidget(slotEl, props) {
         window.globalShellMode.set('deployed');
       }
     }
+    scheduleRemount();
   });
 
   wireById('tp-act-wn-checkin', function () {

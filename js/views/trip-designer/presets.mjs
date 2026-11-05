@@ -22,6 +22,27 @@ globalThis.tdShowPickedPreset = function tdShowPickedPreset(canvasEl, label) {
   tdRefreshPresetHeader(canvasEl);
 };
 
+// Mark the state a RESTORED trip is already in: no preset was recorded,
+// because a pick is a starting point and not a persisted field. Everything
+// below is filled in by the user, so Custom is the honest selection — an
+// edited trip used to show "— Not set" beside a complete form while every
+// chip stayed aria-pressed="false" (user report 2026-11).
+globalThis.tdSelectCustomPreset = function tdSelectCustomPreset(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelectorAll !== 'function') return;
+  try {
+    var btns = canvasEl.querySelectorAll('#td-presets .td-preset');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-preset') === 'custom';
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (btns[i].classList && typeof btns[i].classList.toggle === 'function') {
+        btns[i].classList.toggle('active', on);
+      }
+    }
+    if (typeof tdClearSuggestedSelection === 'function') tdClearSuggestedSelection(canvasEl);
+  } catch (_) { /* presentation only — never block the restore */ }
+  tdShowPickedPreset(canvasEl, tdResolveBadgeText('designer.preset.custom', 'Custom'));
+};
+
 globalThis.tdRefreshPresetHeader = function tdRefreshPresetHeader(canvasEl) {
   if (!canvasEl) return;
   var picked = canvasEl.querySelector('#td-preset-picked');
