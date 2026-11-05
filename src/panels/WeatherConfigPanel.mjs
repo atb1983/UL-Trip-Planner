@@ -209,7 +209,7 @@ function weatherConfigPanelMount(slotEl) {
     +   '<div class="weathcfg-head">'
     +     '<span class="weathcfg-head-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span>'
     +     '<div class="weathcfg-head-copy">'
-    +       '<div class="weathcfg-head-kicker">Detailed Forecast</div>'
+    +       '<div class="weathcfg-head-kicker">Weather Forecast</div>'
     +       '<div class="weathcfg-head-title">Weather settings</div>'
     +     '</div>'
     +   '</div>'

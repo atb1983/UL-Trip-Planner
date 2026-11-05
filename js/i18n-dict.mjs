@@ -6385,6 +6385,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerFull.radarSosTitle': 'Emergency SOS Protocol',
     'dashboard.widget.tripDialerFull.radarSosDescReady': 'Emergency contact ready — SOS channel armed.',
     'dashboard.widget.tripDialerFull.radarSosDescPending': 'No emergency contact set — configure one in Profile.',
+    'dashboard.widget.tripDialerFull.readinessWeather': 'Weather Forecast Ready',
+    'dashboard.widget.tripDialerFull.readinessWeatherDescSet': 'Hourly forecast & departure window ready',
+    'dashboard.widget.tripDialerFull.readinessWeatherDescMissing': 'Open the forecast to plan around the weather',
     'dashboard.widget.tripDialerCompanion.expandAria': 'Open full view',
     // Logic Rules box (dashboard tab). The count is read from the OWNER
     // (getUserLogicRules), so the box has three real states and the two
@@ -7198,7 +7201,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'plugins.tripDialer.desc': 'Pre-trip checklist and departure readiness for every outing.',
     'plugins.tripDialer.name': 'Trip Dialer',
     'plugins.weather.desc': 'Hourly atmospheric conditions, solar data, and wind tracking.',
-    'plugins.weather.name': 'Detailed Forecast',
+    'plugins.weather.name': 'Weather Forecast',
     'screenshots.crew': 'Crew Coordination',
     'screenshots.dashboard': 'Trip Dashboard',
     'screenshots.gearOpt': 'Gear Optimizer',
@@ -14687,6 +14690,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerFull.radarSosTitle': 'Protocolo de emergencia SOS',
     'dashboard.widget.tripDialerFull.radarSosDescReady': 'Contacto de emergencia listo — canal SOS activo.',
     'dashboard.widget.tripDialerFull.radarSosDescPending': 'Sin contacto de emergencia — configúralo en tu perfil.',
+    'dashboard.widget.tripDialerFull.readinessWeather': 'Pronóstico del tiempo listo',
+    'dashboard.widget.tripDialerFull.readinessWeatherDescSet': 'Pronóstico por horas y ventana de salida listos',
+    'dashboard.widget.tripDialerFull.readinessWeatherDescMissing': 'Abre el pronóstico para planificar según el tiempo',
     'dashboard.widget.tripDialerCompanion.expandAria': 'Abrir vista completa',
     // Logic Rules box — see the EN note above: the two unknown states must
     // read as "unknown", never as a localized zero.
@@ -15419,7 +15425,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'plugins.tripDialer.desc': 'Lista de verificación previa al viaje y preparación para salir en cada salida.',
     'plugins.tripDialer.name': 'Trip Dialer',
     'plugins.weather.desc': 'Condiciones atmosféricas por hora, datos solares y seguimiento del viento.',
-    'plugins.weather.name': 'Pronóstico detallado',
+    'plugins.weather.name': 'Pronóstico del tiempo',
     'screenshots.crew': 'Coordinación de tripulación',
     'screenshots.dashboard': 'Tablero de viaje',
     'screenshots.gearOpt': 'Optimizador de equipo',

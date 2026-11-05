@@ -320,7 +320,7 @@
     tier: 'basic',
     offlineCapability: 'cached-readonly',
     category: 'Meteorology',
-    label: 'Detailed Forecast',
+    label: 'Weather Forecast',
     shortLabel: 'Weather',
     color: 'sky',
     icon: '🌤️',

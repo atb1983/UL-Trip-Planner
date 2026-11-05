@@ -496,6 +496,9 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
     // roadmap sections so the form is visible (no fill path may leave
     // the form collapsed on a draft resume).
     tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
+    // A resumed draft records no preset, so the banner's only honest answer is
+    // Custom — same rule as the edit restore (user request 2026-11).
+    try { tdSelectCustomPreset(canvasEl); } catch (_) { /* presentation only */ }
 
     if (typeof window.globalShowToast === 'function') {
       window.globalShowToast('Draft loaded: ' + (st.origin || 'Unnamed trip') + ' (' + st.durationDays + 'd)', 'success');
@@ -572,6 +575,10 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
   // Preset-first: a prefilled trip is in-progress work — expand the
   // roadmap sections so the form is visible.
   tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
+  // Every prefill path leaves the banner with no recorded pick (Inspiration,
+  // Resume, weather-window handoff), so Custom is selected here too — the chip
+  // row must never show every option unpressed beside a filled form.
+  try { tdSelectCustomPreset(canvasEl); } catch (_) { /* presentation only */ }
 };
 
 globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {

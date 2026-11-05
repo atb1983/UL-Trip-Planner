@@ -4107,7 +4107,10 @@ function mountTripDialerWidget(slotEl, props) {
       // radar cells follow — skipped, never shown dangling).
       + (isPluginEnabled('hydrationNutrition') ? '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day')) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>' : '')
       + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
-      + '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + sunState.ico + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>'
+      // Sunrise/sunset are the WEATHER plugin's numbers, so the cell goes with
+      // the plugin: a user who switched the forecast off must not be handed an
+      // astronomy reading for a surface they do not have (user report 2026-11).
+      + (isPluginEnabled('weather') ? '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + sunState.ico + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>' : '')
       + '</div></div>';
   } else { // wrap
     var stats = readTripStats(draft);
@@ -4290,7 +4293,7 @@ function mountTripDialerWidget(slotEl, props) {
   setBind(slotEl, 'tp-gearcheck', gearPkd);
   setBind(slotEl, 'tp-whats-next', whatsNext);
   // Live on-trail metrics (only meaningful in the active phase; '—' otherwise)
-  setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
+  if (isPluginEnabled('weather')) setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
   if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
   setBind(slotEl, 'tp-elapsed', (phase === 'active') ? elapsedTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
