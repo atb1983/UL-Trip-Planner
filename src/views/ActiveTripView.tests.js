@@ -15746,6 +15746,10 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
       servings: 2,
       days: [{ date: '2026-08-14', items: ['Oatmeal', 'Water 0.4L'] }],
       consumed: 2,
+      // The plan the trip was planned against, and what the journal logged:
+      // the review must state both for water/electrolytes/energy (user request).
+      scenario: { humanWater: 1, electrolytes: 3, humanCalories: 1800, protein: 70, foodKg: 0.9 },
+      logged: { water: 0.8, electrolytes: 2, calories: 1500, protein: 60, foodKg: 0.7, days: 1 },
     },
   }));
 
@@ -15762,6 +15766,20 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
     'and every item logged that day');
   tester.assert(!/data-gp-cb|role="checkbox"|gp-item/.test(hnpBody),
     'read-only: the logged record cannot be edited');
+  // PLAN vs LOGGED (user request: "can we include the water and electrolytes
+  // too? so the user can recheck it"). The review is a recheck, so it states
+  // the requirement the planner set beside what the trip actually logged.
+  tester.assert(/Water/.test(hnpBody) && /1 L planned/.test(hnpBody) && /0\.8 L logged/.test(hnpBody),
+    'the review states water plan vs logged (got: ' + hnpBody.slice(0, 400) + ')');
+  tester.assert(/Electrolytes/.test(hnpBody) && /3 tabs planned/.test(hnpBody) && /2 tabs logged/.test(hnpBody),
+    'and electrolytes, so a finished trip can be rechecked');
+  tester.assert(/Calories/.test(hnpBody) && /1800 kcal planned/.test(hnpBody) && /1500 kcal logged/.test(hnpBody),
+    'and the energy half of the plan');
+  // The plan is the SNAPSHOT's, not a recomputation: a review that re-derived
+  // it after the teardown would describe the next trip.
+  const hnpSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/getItem\('td_active_trip_journal'\)/.test(hnpSrc) && /out\.logged/.test(hnpSrc),
+    'the finish snapshot captures the journal\'s logged totals while it still exists');
 
   const packCard = mkGearCard();
   sb.window.atWireWrapHub(mkWrapCanvas(packCard).canvas);

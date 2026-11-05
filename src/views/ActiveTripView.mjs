@@ -17944,6 +17944,40 @@ function atTripHnpSnapshot() {
       out.servings += n;
     }
   } catch (_) {}
+  // WHAT THE JOURNAL LOGGED, as trip totals (user request: the review must
+  // include water and electrolytes so the user can recheck the trip). The
+  // journal is the trip's own record of water / electrolytes / calories /
+  // protein / food kg, and the teardown clears it seconds after this runs — so
+  // the totals are read HERE, while the state still describes THIS trip.
+  try {
+    var jRaw = window.localStorage && window.localStorage.getItem('td_active_trip_journal');
+    var jDoc = jRaw ? JSON.parse(jRaw) : null;
+    var jDays = (jDoc && jDoc.days && typeof jDoc.days === 'object' && !Array.isArray(jDoc.days)) ? jDoc.days : null;
+    if (jDays) {
+      var log = { water: 0, electrolytes: 0, calories: 0, protein: 0, foodKg: 0, days: 0 };
+      var anyLogged = false;
+      var logFields = [
+        ['water', 'waterConsumed'],
+        ['electrolytes', 'electrolytes'],
+        ['calories', 'nutritionCalories'],
+        ['protein', 'nutritionProtein'],
+        ['foodKg', 'nutritionFoodKg']
+      ];
+      for (var jk in jDays) {
+        if (!Object.prototype.hasOwnProperty.call(jDays, jk)) continue;
+        var jDay = jDays[jk] || {};
+        var dayLogged = false;
+        for (var lfi = 0; lfi < logFields.length; lfi++) {
+          var lfVal = Number(jDay[logFields[lfi][1]]);
+          if (!isFinite(lfVal) || lfVal <= 0) continue;
+          log[logFields[lfi][0]] += lfVal;
+          dayLogged = true;
+        }
+        if (dayLogged) { log.days++; anyLogged = true; }
+      }
+      if (anyLogged) out.logged = log;
+    }
+  } catch (_) { /* no journal here → the record carries the meals only */ }
   try {
     var raw = window.localStorage && window.localStorage.getItem('td_hnp_consumption_state');
     var doc = raw ? JSON.parse(raw) : null;
@@ -18354,6 +18388,19 @@ function atShowArchivedPackReview(entry, opts) {
  *  of what was consumed. This is the surface that answers the "reset" report —
  *  the live planner has moved on to the next trip, but THIS trip's plan and log
  *  are in the record. */
+// The plan's WATER figure: the human share of the demand, per day for a
+// multi-day trip. The SAME rule the journal's section 9 applies (its
+// `_planWaterOf`), so the wrap review and the journal cannot state different
+// requirements for one plan.
+function atHnpPlanWater(scen) {
+  if (!scen || typeof scen !== 'object') return null;
+  if (typeof scen.waterPerDay === 'number' && scen.waterPerDay > 0
+      && typeof scen.tripDays === 'number' && scen.tripDays > 1) return scen.waterPerDay;
+  if (typeof scen.humanWater === 'number' && scen.humanWater > 0) return scen.humanWater;
+  if (typeof scen.totalWater === 'number' && scen.totalWater > 0) return scen.totalWater;
+  return null;
+}
+
 function atShowArchivedHnpReview(entry) {
   var review = atArchivedTripReview(entry);
   var h = review && review.hnp;
@@ -18383,6 +18430,58 @@ function atShowArchivedHnpReview(entry) {
       days += '<li class="at-dw-audit-sub">' + safeItems.join(' \u00b7 ') + '</li>';
     }
   }
+  // ── PLAN vs LOGGED (user request: "can we include the water and electrolytes
+  // too? so the user can recheck it") ──
+  //
+  // The meals and the consumption log answer WHAT, not HOW MUCH: a walker
+  // rechecking a finished trip wants the trip's own water / electrolytes /
+  // calories / protein / food totals beside the requirement the planner set.
+  // Both halves are already in the record — `scenario` is the plan captured
+  // while the draft still existed, `logged` the journal totals captured with
+  // it — so this is a read, never a second calculation of the plan.
+  var scen = (h.scenario && typeof h.scenario === 'object' && !h.scenario.warning) ? h.scenario : null;
+  var logged = (h.logged && typeof h.logged === 'object') ? h.logged : null;
+  var metricRows = '';
+  var metrics = [
+    ['\uD83D\uDCA7', 'wrapHub.hnp.reviewWater', 'Water', atHnpPlanWater(scen), logged && logged.water, 'L', 1],
+    ['\uD83E\uDDC2', 'wrapHub.hnp.reviewElectrolytes', 'Electrolytes', scen && scen.electrolytes, logged && logged.electrolytes, 'tabs', 0],
+    ['\uD83D\uDD25', 'wrapHub.hnp.reviewCalories', 'Calories',
+      scen && (scen.humanCalories != null ? scen.humanCalories : scen.totalCalories), logged && logged.calories, 'kcal', 0],
+    ['\uD83E\uDD69', 'wrapHub.hnp.reviewProtein', 'Protein', scen && scen.protein, logged && logged.protein, 'g', 0],
+    ['\uD83C\uDF5E', 'wrapHub.hnp.reviewFood', 'Food', scen && scen.foodKg, logged && logged.foodKg, 'kg', 1]
+  ];
+  for (var mi = 0; mi < metrics.length; mi++) {
+    var mPlan = Number(metrics[mi][3]);
+    var mLogged = Number(metrics[mi][4]);
+    var hasPlan = isFinite(mPlan) && mPlan > 0;
+    var hasLogged = isFinite(mLogged) && mLogged > 0;
+    if (!hasPlan && !hasLogged) continue;
+    var unit = metrics[mi][5];
+    var decimals = metrics[mi][6] === 1;
+    var fmtMetric = function (n) {
+      return decimals ? String(Math.round(n * 10) / 10) : String(Math.round(n));
+    };
+    metricRows += '<li class="at-dw-audit-row is-neutral">' +
+      '<span class="at-dw-audit-ico" aria-hidden="true">' + metrics[mi][0] + '</span>' +
+      '<span class="at-dw-audit-name">' + atFinishEsc(_atT(metrics[mi][1], metrics[mi][2])) + '</span>' +
+      (hasPlan
+        ? '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(fmtMetric(mPlan) + ' ' + unit + ' ' +
+            _atT('wrapHub.hnp.reviewTagPlanned', 'planned')) + '</span>'
+        : '') +
+      (hasLogged
+        ? '<span class="at-dw-audit-tag is-ok">' + atFinishEsc(fmtMetric(mLogged) + ' ' + unit + ' ' +
+            _atT('wrapHub.hnp.reviewTagLogged', 'logged')) + '</span>'
+        : '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(_atT('wrapHub.hnp.reviewTagNone', 'not logged')) + '</span>') +
+      '</li>';
+  }
+  var planBlock = metricRows
+    ? '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
+        _atT('wrapHub.hnp.reviewPlan', 'Plan vs logged') + '</span></p>' +
+      '<p class="at-dw-audit-note">' +
+        _atT('wrapHub.hnp.reviewPlanNote', 'What the planner set for this trip, beside what the journal logged.') +
+      '</p>' +
+      '<ul class="at-dw-audit-list">' + metricRows + '</ul>'
+    : '';
   var body = '<div class="at-dw-audit">' +
     '<p class="at-dw-audit-lead">' +
       '<b>' + (Number(h.servings) || 0) + '</b> ' + _atT('wrapHub.hnp.reviewPlanned', 'servings planned') +
@@ -18391,6 +18490,7 @@ function atShowArchivedHnpReview(entry) {
     '<p class="at-dw-audit-note">' +
       _atT('wrapHub.hnp.reviewNote', 'Recorded when you finished this trip — the live plan has moved on, so this is the trip\u2019s own data, not a reset.') +
     '</p>' +
+    planBlock +
     '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
       _atT('wrapHub.hnp.reviewMeals', 'Planned meals') + '</span></p>' +
     (meals ? '<ul class="at-dw-audit-list">' + meals + '</ul>'
