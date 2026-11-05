@@ -20358,6 +20358,71 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'while an item actually rated for this trip still carries the mark');
   });
 
+  await tester.group('an owned row the trip does not recommend is not listed, and Remove takes a listed one off', (t) => {
+    // User report: an item named "test" that lives in the gear CLOSET was drawn
+    // in the Recommended-mode pack list (worn, Accessories, no ✨), and its
+    // \u2715 Remove put it straight back \u2014 "why are we adding this element \u2026 it is
+    // not even recommended and I am in the recommended mode, I can\u2019t even
+    // remove it from the gear checklist".
+    const CLOSET = [
+      { name: 'test', category: 'Clothing', subcategory: 'Accessories', weight: 262, brand: 'Test' },
+    ];
+    const TRIP_GEAR = [
+      { name: 'Sun Hoody', category: 'Clothing', subcategory: 'Active Layer', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
+    ];
+    const mount = (checklist) => {
+      const sb = buildSandbox({
+        // The plan list carries the row the trip DOES take, so the recommendation
+        // context resolves and the auto-mode narrowing runs (a mount with no
+        // trip context deliberately keeps the whole closet — a different case).
+        gear: TRIP_GEAR,
+        storage: Object.assign({
+          'td_gear_pack_strategy': 'recommended',
+          'td_gear_closet': JSON.stringify(CLOSET),
+          'td_gear_checklist': JSON.stringify(checklist || {}),
+        }, TRIP_WEATHER),
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, slot: slot };
+    };
+    const remove = (slot, name) => slot._card.fire('click', {
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-delete]' ? { getAttribute: function () { return name; } } : null;
+        },
+      },
+    });
+
+    // 1. Nothing the user added: a closet row the trip does not recommend must
+    //    not be injected into an auto-mode list.
+    const untouched = mount({});
+    t.assert(untouched.slot._innerHTML.indexOf('data-gp-item="Sun Hoody"') !== -1,
+      'PRECONDITION: the auto list resolved a row the trip does take (so the narrowing ran)');
+    t.assert(untouched.slot._innerHTML.indexOf('data-gp-item="test"') === -1,
+      'Recommended mode does not list a closet row for a layer the trip does not ask for '
+        + '(PRECONDITION for the removal case below); got row '
+        + rowHtml(untouched.slot._innerHTML, 'test').slice(0, 240));
+
+    // 2. The row the user DID add: listed (presence is the user\u2019s choice), and
+    //    Remove actually takes it off \u2014 the list is re-derived from the closet on
+    //    the next paint, so a removal that only clears the checklist is invisible.
+    const added = mount({ test: false });
+    t.assert(added.slot._innerHTML.indexOf('data-gp-item="test"') !== -1,
+      'PRECONDITION: the row the user added to the checklist is listed');
+    remove(added.slot, 'test');
+    t.assert(added.slot._innerHTML.indexOf('data-gp-item="test"') === -1,
+      '\u2715 Remove takes an owned row off the list for good (it must not be re-derived '
+        + 'from the closet on the next paint); got row '
+        + rowHtml(added.slot._innerHTML, 'test').slice(0, 240));
+    const after = JSON.parse(added.sb.storage['td_gear_checklist'] || '{}');
+    t.assert(after.test === undefined,
+      'and its checklist entry is gone (got ' + JSON.stringify(after) + ')');
+    t.assert(JSON.parse(added.sb.storage['td_gear_closet'] || '[]').some((it) => it.name === 'test'),
+      'while the CLOSET still owns the item (Remove is a trip decision, never a delete)');
+  });
+
   return tester.report();
 }
 
