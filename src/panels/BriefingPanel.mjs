@@ -266,11 +266,22 @@ function _brMoonPhase(date) {
 // card renders the READINESS state the widget shows, so the side briefing
 // and the Focus-grid widget can never disagree on the phase/readiness.
 
-function _brTripDialerPhase() {
+function _brTripDialerPhase(draft) {
+  // DEPLOYED IS NOT STARTED — the same rule both Trip Dialer widgets apply in
+  // their detectPhase: `atDeriveTripState` answers "deployed" from the moment
+  // the mission is launched, so a trip whose departure is still ahead keeps the
+  // pre-trip pill instead of "🟢 On Trail" (user report 2026-11). No start
+  // datetime ⇒ the deployed answer stands: an unknown departure is not a
+  // FUTURE one, so a live trip whose draft never recorded a start is not demoted.
+  var startMs = NaN;
+  try {
+    if (draft && draft.startDate) startMs = Date.parse(draft.startDate);
+  } catch (_) {}
+  var startsLater = !isNaN(startMs) && startMs > Date.now();
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = window.atDeriveTripState();
-      if (st === 'active') return 'active';
+      if (st === 'active') return startsLater ? 'prep' : 'active';
       if (st === 'complete') return 'wrap';
       return 'prep';
     }
@@ -281,7 +292,7 @@ function _brTripDialerPhase() {
     if (isComplete) return 'wrap';
     var isLocked = !!(window.isMissionLocked === true ||
       (window.localStorage && window.localStorage.getItem('mission_deployed_at')));
-    if (isLocked) return 'active';
+    if (isLocked) return startsLater ? 'prep' : 'active';
   } catch (_) {}
   return 'prep';
 }
@@ -628,7 +639,7 @@ function _brGearNeedsConfirm() {
 
 function _brTripDialerCompanionHtml(draft) {
   if (!draft) return '';
-  var phase = _brTripDialerPhase();
+  var phase = _brTripDialerPhase(draft);
   var gear = _brTripDialerGear();
   var verdict = _brTripDialerReadiness(draft, gear);
   var departs = _brDepartureCountdown(draft.startDate);

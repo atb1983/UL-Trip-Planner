@@ -1650,6 +1650,57 @@ async function runTests() {
       'the one-sentence-for-every-stop description is gone');
   });
 
+  await tester.group('a DEPLOYED trip whose start is still ahead is not on the trail', (t) => {
+    // User report 2026-11: the inspector header read "🟢 On Trail" and the body
+    // headed a "📍 Live Trail Milestones" list for a trip that had not started
+    // (departure still minutes away). `atDeriveTripState` answers "deployed",
+    // and the panel read that as "started". Deployed is not started: until the
+    // draft's departure time passes, the panel keeps its pre-trip face.
+    const mountDeployed = (draft) => {
+      const lsMock = {
+        _store: {
+          mission_deployed_at: '2026-08-22T10:00:00Z',
+          td_shell_designer_draft: JSON.stringify(draft),
+        },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+      const sb = buildSandbox({ overrides: { localStorage: lsMock } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerFull(slot, {});
+      return slot;
+    };
+
+    const future = mountDeployed({
+      origin: 'Ciudad Real, ES', destination: 'Ciudad Real, ES',
+      startDate: new Date(Date.now() + 30 * 60000).toISOString(),
+    });
+    const futureBadge = future.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
+    t.assert(futureBadge && /^\d+% Ready$/.test(futureBadge.textContent || ''),
+      'start still ahead: the badge is a readiness %, not On Trail (got "'
+        + (futureBadge && futureBadge.textContent) + '")');
+    t.assert(future._innerHTML.indexOf('On Trail') === -1,
+      'start still ahead: no On Trail badge anywhere in the panel');
+    t.assert(future._innerHTML.indexOf('Live Trail Milestones') === -1,
+      'start still ahead: no Live Trail Milestones section');
+    t.assert(future._innerHTML.indexOf('Pre-Trail Go / No-Go Radar') !== -1,
+      'start still ahead: the pre-trail radar is what renders');
+
+    // Control: once the departure has passed, the same deployed trip IS live.
+    const started = mountDeployed({
+      origin: 'Ciudad Real, ES', destination: 'Ciudad Real, ES',
+      startDate: new Date(Date.now() - 60 * 60000).toISOString(),
+    });
+    const startedBadge = started.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
+    t.assert(startedBadge && startedBadge.textContent === '\uD83D\uDFE2 On Trail',
+      'start passed: the badge reads On Trail (got "'
+        + (startedBadge && startedBadge.textContent) + '")');
+    t.assert(started._innerHTML.indexOf('Live Trail Milestones') !== -1,
+      'start passed: the live milestones section renders');
+  });
+
   await tester.group('the radar head counts its own rows in every phase (one tally rule)', (t) => {
     // The rule above is a rule, not an active-phase patch: whether the box is
     // the pre-trail radar (5 pillars), the live milestones or the wrap review,
