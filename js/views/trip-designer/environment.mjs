@@ -1269,6 +1269,33 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
     var _end = globalThis.tdTripEndDate(state);
     var _spanMs = (_end && !isNaN(_end.getTime()) && !isNaN(_start.getTime()))
       ? (_end.getTime() - _start.getTime()) : 0;
+    // A PLAN THAT FITS INSIDE ONE CALENDAR DAY ENDS ITS RANGE AT SUNSET (user
+    // request 2026-11: "make the trip window's end respect sunset for 1-day
+    // plans when computing its range"). A sub-day plan is stored as start +
+    // hours, so a 16:00 five-hour walk read a window that ran to 21:00 and
+    // aggregated the dark hours it will never be out in. The TRIP's scheduled
+    // end is not touched — other surfaces state it and the plan is the user's —
+    // only the RANGE this card summarises stops at daylight's end, exactly as
+    // the durationDays-1 branch of tdTripEndDate already does for a day trip.
+    // Midnight-crossing plans are untouched by construction: the clamp requires
+    // the same calendar day.
+    if (_spanMs > 0 && _spanMs < 86400000
+        && _start.getDate() === _end.getDate()
+        && _start.getMonth() === _end.getMonth()
+        && _start.getFullYear() === _end.getFullYear()
+        && typeof globalThis.tdComputeSunTimes === 'function') {
+      var _sunDay = globalThis.tdComputeSunTimes(_start);
+      var _setMin = (_sunDay && typeof _sunDay.sunset === 'number' && isFinite(_sunDay.sunset))
+        ? _sunDay.sunset : null;
+      if (_setMin != null) {
+        var _setAt = new Date(_start.getFullYear(), _start.getMonth(), _start.getDate(),
+          Math.floor(_setMin / 60), Math.round(_setMin % 60), 0, 0);
+        if (_setAt.getTime() > _start.getTime() && _setAt.getTime() < _end.getTime()) {
+          _end = _setAt;
+          _spanMs = _end.getTime() - _start.getTime();
+        }
+      }
+    }
     if (_wh && _spanMs > 0 && _spanMs < 86400000
         && typeof _wh.filterHourlySlotsInWindow === 'function'
         && typeof _wh.aggregateSubDayWeather === 'function') {
@@ -1306,15 +1333,66 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
       // reading IS the window's own first slot, so fold it in whenever now is
       // inside the window — never when the window is still ahead, where it
       // would be a fact about this instant wearing the plan's label.
-      if (out.subDayAgg && wxAll && typeof wxAll.temp === 'number' && isFinite(wxAll.temp)) {
+      //
+      // The same fold applies to the WIND and RAIN tiles, which resolve from
+      // this aggregate too (windLo/windHi, rainLo/rainHi after the merge below):
+      // a window starting midway through the 10:00 hour quoted "9–34 km/h" and
+      // "58–70%" beside a Now tile reading 4 km/h and 0% (user request 2026-11:
+      // "also fold the live wind and rain readings into the trip window's
+      // tiles"). One reading per scope is the rule this whole seam exists for —
+      // if the current observation is in the window, it is one of the window's
+      // numbers, not a neighbour that disagrees with it.
+      if (out.subDayAgg && wxAll) {
         var _nowMs = Date.now();
-        if (_start.getTime() <= _nowMs && _nowMs <= _end.getTime()) {
-          var _lo0 = (typeof out.subDayAgg.tempMin === 'number') ? out.subDayAgg.tempMin : wxAll.temp;
-          var _hi0 = (typeof out.subDayAgg.tempMax === 'number') ? out.subDayAgg.tempMax : wxAll.temp;
-          out.subDayAgg = Object.assign({}, out.subDayAgg, {
-            tempMin: Math.min(_lo0, wxAll.temp),
-            tempMax: Math.max(_hi0, wxAll.temp),
-          });
+        // …but only when the payload has NO slot of its own for this hour. If
+        // the forecast states the current hour, that slot IS the reading for
+        // it: folding the live observation on top of it would widen a window
+        // the provider already described (and let a stale current value — the
+        // payload's `current` and its hourly block are fetched from different
+        // endpoints — outvote the hours actually in the window).
+        var _nowHourStart = Math.floor(_nowMs / 3600000) * 3600000;
+        var _hourSlotMs = function (s) {
+          if (!s || typeof s !== 'object') return null;
+          var dt = (typeof s.dt === 'number') ? s.dt
+            : ((s.slot && typeof s.slot.dt === 'number') ? s.slot.dt : null);
+          if (dt == null || !isFinite(dt)) return null;
+          // Hourly slots carry epoch SECONDS; a payload that already hands over
+          // milliseconds must not be read as 1970.
+          return (dt > 1e12) ? dt : dt * 1000;
+        };
+        var _hourCovered = false;
+        for (var _hsi = 0; _hsi < _slots.length; _hsi++) {
+          var _sms = _hourSlotMs(_slots[_hsi]);
+          if (_sms != null && _sms >= _nowHourStart && _sms < _nowHourStart + 3600000) {
+            _hourCovered = true;
+            break;
+          }
+        }
+        if (!_hourCovered && _start.getTime() <= _nowMs && _nowMs <= _end.getTime()) {
+          var _nextAgg = Object.assign({}, out.subDayAgg);
+          var _num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+          var _foldUp = function (key, v) {
+            var cur = _num(_nextAgg[key]);
+            _nextAgg[key] = (cur == null) ? v : Math.max(cur, v);
+          };
+          var _foldDown = function (key, v) {
+            var cur = _num(_nextAgg[key]);
+            _nextAgg[key] = (cur == null) ? v : Math.min(cur, v);
+          };
+          var _t0 = _num(wxAll.temp);
+          if (_t0 != null) { _foldDown('tempMin', _t0); _foldUp('tempMax', _t0); }
+          // `wind` is the aggregate's PEAK and `windMin` its low (the same pair
+          // the merge below reads). A provider that states no wind leaves both
+          // alone rather than inventing a 0.
+          var _w0 = _num(wxAll.wind);
+          if (_w0 != null) { _foldDown('windMin', _w0); _foldUp('wind', _w0); }
+          // Rain is the tile's PROBABILITY %, and the current observation is the
+          // same number the Now chip prints (0 when the provider's current
+          // endpoint states no pop) — folding it keeps the two chips agreeing
+          // instead of letting the window quote a 58% low under a 0% Now.
+          var _r0 = _num(wxAll.rain);
+          if (_r0 != null) { _foldDown('rainMin', _r0); _foldUp('rain', _r0); }
+          out.subDayAgg = _nextAgg;
         }
       }
     }
