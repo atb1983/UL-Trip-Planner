@@ -755,12 +755,20 @@
       // Name/Brand/Weight: the CELL VALUE itself is the edit control (user
       // choice: no pencil — a dotted underline on hover signals
       // click-to-edit, and the value swaps into the inline editor).
-      + '<td class="gc-td-name">' + _tdNameVisual(item) + ' '
+      // The visual chip and the value button are ONE inline-flex row. Two
+      // inline-level siblings each centring on their own baseline is what left
+      // the row looking off beside a real photo (user report 2026-11, twice): a
+      // 32px chip and a two-line button compute different "middles". Inside a
+      // flex row they share one, whatever their heights are, and the cell keeps
+      // its table-cell layout (a flex `td` is what once broke the row's
+      // separator).
+      + '<td class="gc-td-name"><span class="gc-td-name-row">'
+      +   _tdNameVisual(item) + ' '
       +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="name" data-idx="' + idx + '" title="' + _t('panel.gearCloset.renameItem', 'Rename item') + '" aria-label="' + _t('panel.gearCloset.renameItemAria', 'Rename') + ' ' + _esc(item.name || item.displayName || 'item') + '">'
       +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(item.name || item.displayName || 'Item') + '</span>'
       +   (sub ? '<span class="gc-td-sub">' + _esc(sub) + '</span>' : '')
       +   '</span></button>'
-      +   '</td>'
+      +   '</span></td>'
       + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '" aria-label="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '">' + _esc(item.brand || '—') + '</button></td>'
       + '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>'
       + '<td class="gc-td-wt"><button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editWeight', 'Edit weight (grams)') + '" aria-label="' + _t('panel.gearCloset.editWeightAria', 'Edit weight in grams') + '">' + _fmtWeight(w) + '</button></td>'
