@@ -584,16 +584,17 @@
       if (!btn) return;
       if (ev.stopPropagation) ev.stopPropagation();
       var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-      if (!WC || typeof WC.recordBreak !== 'function' || typeof WC.saveBreaks !== 'function'
-          || typeof window === 'undefined' || !window.localStorage) return;
+      if (!WC || typeof window === 'undefined' || !window.localStorage) return;
+      // ONE write for both surfaces that offer a pause (audit 2026-11): the
+      // store's `toggleTripBreak`/`endTripBreak` own the load → flip → save. The
+      // bucket is passed EXPLICITLY — this card resolves its own key from the
+      // route data, and letting the store re-derive it from the draft could
+      // write under a different one than the row below reads.
       var key = _routeKey(data);
-      var list = _breakListFor(data) || [];
-      var now = Date.now();
-      var next = btn.getAttribute('data-tr-break') === 'end'
-        ? WC.endBreak(list, key, now)
-        : WC.recordBreak(list, { routeKey: key, startedAt: now });
-      if (next === list) return;
-      try { WC.saveBreaks(next, window.localStorage); } catch (_) { return; }
+      var out = btn.getAttribute('data-tr-break') === 'end'
+        ? (typeof WC.endTripBreak === 'function' ? WC.endTripBreak(window.localStorage, data, Date.now(), key) : null)
+        : (typeof WC.toggleTripBreak === 'function' ? WC.toggleTripBreak(window.localStorage, data, Date.now(), key) : null);
+      if (!out) return;
       _refreshBreakRow(slotEl, data);
     });
   }

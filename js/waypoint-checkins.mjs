@@ -708,7 +708,11 @@
   // `activeTripBreak` READER that already had this job.
   //
   // `nowMs` is injectable so a test can pin the clock instead of racing it.
-  function _breakRouteKeyOf(draft) {
+  function _breakRouteKeyOf(draft, explicit) {
+    // A surface that already resolved its own bucket (the Trip Route card keeps
+    // one for the row it renders) passes it, so the write can never land in a
+    // different bucket than the reader beside it shows.
+    if (explicit != null) return String(explicit);
     var key = 'default';
     try {
       if (typeof window !== 'undefined' && window.RouteUiHelpers
@@ -723,10 +727,10 @@
 
   /** Start a break, or end the running one. Returns the state AFTER the press
    *  (`{ open, record }`), or null when the store cannot be read/written. */
-  function toggleTripBreak(store, draft, nowMs) {
+  function toggleTripBreak(store, draft, nowMs, routeKey) {
     var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
     if (!st) return null;
-    var key = _breakRouteKeyOf(draft);
+    var key = _breakRouteKeyOf(draft, routeKey);
     var list = loadBreaks(st, key) || [];
     var open = activeBreak(list, key);
     var at = (typeof nowMs === 'number' && isFinite(nowMs)) ? nowMs : Date.now();
@@ -741,10 +745,10 @@
   /** End the running break, if any. Idempotent: a press with no break open
    *  changes nothing, so a surface that states a pause can always offer to
    *  close it without inventing one when the state has already moved on. */
-  function endTripBreak(store, draft, nowMs) {
+  function endTripBreak(store, draft, nowMs, routeKey) {
     var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
     if (!st) return null;
-    var key = _breakRouteKeyOf(draft);
+    var key = _breakRouteKeyOf(draft, routeKey);
     var list = loadBreaks(st, key) || [];
     if (!activeBreak(list, key)) return { open: false, record: null };
     var at = (typeof nowMs === 'number' && isFinite(nowMs)) ? nowMs : Date.now();
