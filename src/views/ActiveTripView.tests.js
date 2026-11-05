@@ -16350,6 +16350,18 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
   tester.assert(sb.window.atFormatHeroTimer(86400) === '1d 0h 0m',
     'atFormatHeroTimer switches at exactly 24h (got "' + sb.window.atFormatHeroTimer(86400) + '")');
 
+  // User request: the pre-deploy countdown answers "when?" in words. Each
+  // bucket is a different sentence; the exact clock face survives only for
+  // elapsed/total time, and the days readout past 24h.
+  const cd = sb.window.atFormatHeroCountdown;
+  tester.assert(typeof cd === 'function', 'atFormatHeroCountdown is exposed on window');
+  tester.assert(cd(7200) === 'a few hours', 'a 2h countdown says "a few hours" (got "' + cd(7200) + '")');
+  tester.assert(cd(30) !== cd(480) && cd(480) !== cd(34 * 60) && cd(34 * 60) !== cd(9 * 3600),
+    'the minute/hour buckets do not collapse into one string (' + [cd(30), cd(480), cd(34 * 60), cd(9 * 3600)].join(' | ') + ')');
+  tester.assert(!/^\d{2}:\d{2}:\d{2}$/.test(cd(5400)), 'a 90-minute countdown is not a clock face');
+  tester.assert(cd(105 * 3600) === sb.window.atFormatHeroTimer(105 * 3600),
+    'past 24h the days readout is unchanged (got "' + cd(105 * 3600) + '")');
+
   // Hydration: active trip with a deploy timestamp → elapsed context.
   const binds = {};
   const mkBindEl = function (key) {
@@ -16421,8 +16433,9 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
     JSON.stringify({ startDate: new Date(Date.now() + 7200000).toISOString(), intensity: 'low' }));
   sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   sb.atHydrateHeroTimer(lenientCanvas);
-  tester.assert(/^\d{2}:\d{2}:\d{2}$/.test(binds3b['at-hero-timer'] || ''),
-    'pre-deploy countdown works from startDate alone, without origin/activity (got "' + binds3b['at-hero-timer'] + '")');
+  // User request: a start two hours out reads "a few hours", not 00:02:00.
+  tester.assert(/^(a few hours|unas horas)$/.test(String(binds3b['at-hero-timer'] || '')),
+    'pre-deploy countdown reads in words, not a ticking clock (got "' + binds3b['at-hero-timer'] + '")');
   tester.assert(String(binds3b['at-hero-timer-sub'] || '').toLowerCase().indexOf('starts') !== -1,
     'lenient countdown sublabel still reads Starts in (got "' + binds3b['at-hero-timer-sub'] + '")');
   // The lenient read must not leak into other branches: a live trip with a

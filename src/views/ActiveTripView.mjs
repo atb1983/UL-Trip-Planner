@@ -11660,6 +11660,49 @@ function atFormatHeroTimer(secs) {
   return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
 }
 
+// The pre-deploy countdown in WORDS (user request: the hero read
+// "00:01:09" — exact to the second and unreadable at a glance; "in a few
+// minutes" answers the question actually being asked). Elapsed and total
+// times keep atFormatHeroTimer's exact readout: there the question IS "how
+// long so far", so a coarse answer would be a regression.
+//
+// Few buckets on purpose — each is a different SENTENCE, not a rounding:
+//   < 1 min    under a minute
+//   1-14 min   a few minutes
+//   15-59 min  {n} min
+//   1-5 h      a few hours
+//   6-23 h     {n} h
+//   >= 24 h    the days readout ("4d 8h 58m")
+// The value carries no leading "in": the stack's sublabel already says
+// "Starts in", and "Starts in in a few minutes" is not a sentence.
+function atHeroTimerCopy(key, fallback, vars) {
+  var out = fallback;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (typeof v === 'string' && v && v !== key) out = v;
+    }
+  } catch (_) {}
+  if (vars) {
+    for (var k in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, k)) {
+        out = out.split('{' + k + '}').join(String(vars[k]));
+      }
+    }
+  }
+  return out;
+}
+
+function atFormatHeroCountdown(secs) {
+  secs = Math.max(0, Math.floor(Number(secs) || 0));
+  if (secs >= 86400) return atFormatHeroTimer(secs);
+  if (secs < 60) return atHeroTimerCopy('widget.activeTrip.heroInUnderMinute', 'under a minute');
+  if (secs < 15 * 60) return atHeroTimerCopy('widget.activeTrip.heroInFewMinutes', 'a few minutes');
+  if (secs < 3600) return atHeroTimerCopy('widget.activeTrip.heroInMinutes', '{n} min', { n: Math.min(59, Math.round(secs / 60)) });
+  if (secs < 6 * 3600) return atHeroTimerCopy('widget.activeTrip.heroInFewHours', 'a few hours');
+  return atHeroTimerCopy('widget.activeTrip.heroInHours', '{n} h', { n: Math.min(23, Math.round(secs / 3600)) });
+}
+
 // ── A logged break, stated on the LIVE STEP ─────────────────────────┐
 // User request: "show a running break on the trail step and trip timeline
 // too". The hero and the mission clock already say it; the roadmap's On Trail
@@ -11769,7 +11812,7 @@ function atHydrateHeroTimer(canvas) {
           timerText = '00:00:00';
           subText = 'Start time passed';
         } else {
-          timerText = atFormatHeroTimer(diff);
+          timerText = atFormatHeroCountdown(diff);
           subText = 'Starts in';
         }
       }
@@ -19886,6 +19929,7 @@ if (typeof window !== 'undefined') {
   window.atHydrateDeployBtn = atHydrateDeployBtn;
   window.atHydrateHeroTimer = atHydrateHeroTimer;
   window.atFormatHeroTimer = atFormatHeroTimer;
+  window.atFormatHeroCountdown = atFormatHeroCountdown;
   window.atHydrateStepper = atHydrateStepper;
   window.atWireStepper = atWireStepper;
   window.atWireDeployBtn = atWireDeployBtn;
