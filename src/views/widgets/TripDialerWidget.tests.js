@@ -267,7 +267,24 @@ function buildSandbox(opts) {
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
-    document: {},
+    // Document event bus: `td:plugins-applied` is dispatched on the DOCUMENT by
+    // PluginsManager.globalApplyPlugins, so a mounted widget can re-ask its
+    // plugin gates when one is toggled off (the Emergency SOS cell bug).
+    document: (function () {
+      const events = {};
+      return {
+        _events: events,
+        addEventListener(type, fn) { (events[type] = events[type] || []).push(fn); },
+        removeEventListener(type, fn) {
+          if (events[type]) events[type] = events[type].filter((f) => f !== fn);
+        },
+        dispatchEvent(evt) {
+          const type = typeof evt === 'string' ? evt : (evt && evt.type);
+          if (type && events[type]) events[type].slice().forEach((fn) => { try { fn(evt); } catch (_) {} });
+          return true;
+        },
+      };
+    })(),
     window: win,
     // overrides.Date pins the clock (see pinnedDate) so a countdown can be
     // asserted at a fixed time of day.
@@ -1066,6 +1083,28 @@ async function runTests() {
       'the companion card names no blocker for the same trip');
     t.assert(slot._innerHTML.indexOf('No blockers') !== -1 || slot._innerHTML.indexOf('100% READY') !== -1,
       'the widget shows the same clear verdict');
+
+    // Switching the plugin OFF must take effect on the card that is already on
+    // screen: the gates are read at render time, and PluginsManager announces
+    // every apply on `document`.
+    const liveStore = {
+      _store: {},
+      getItem(k) { return this._store[k] === undefined ? null : this._store[k]; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const liveSb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: liveStore } });
+    vm.runInContext(stripEsm(mjsSrc), liveSb.sandbox);
+    const liveSlot = buildMockSlot();
+    liveSb.sandbox.window.mountTripDialerWidget(liveSlot, { draft: draft });
+    t.assert(liveSlot._innerHTML.indexOf('data-bind="tp-sos"') !== -1,
+      'travelHelper on: the Emergency SOS cell renders');
+    liveStore._store.plugin_travelHelper = 'false';
+    liveSb.sandbox.document.dispatchEvent({ type: 'td:plugins-applied' });
+    t.assert(liveSlot._innerHTML.indexOf('data-bind="tp-sos"') === -1,
+      'travelHelper switched off re-renders the mounted card (cell gone without a reload)');
+    t.assert(liveSlot._innerHTML.indexOf('data-tp-pillar="crew"') === -1,
+      'the Crew & SOS pip leaves the dial on the same re-render');
   });
 
   await tester.group('locale="es" renders Spanish translations', (t) => {
