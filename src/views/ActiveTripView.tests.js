@@ -10541,8 +10541,12 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     // locale string on reload.
     tester.assert(/var\s+existing\s*=\s*window\.localStorage\s*&&\s*window\.localStorage\.getItem\(\s*['"]mission_deployed_at['"]\s*\)/.test(src),
       'deployed branch reads the existing mission_deployed_at stamp');
-    tester.assert(/timestamp\s*=\s*existing\s*\|\|\s*\(\s*datePart\s*\+\s*['"]\s['"]\s*\+\s*timePart\s*\)/.test(src),
-      'deployed branch preserves the existing stamp (fallback only when none exists)');
+    // …and it PRESERVES it as canonical epoch ms. The fallback used to be a
+    // locale string ("05/11/2026 14:03"), which is the value that made a
+    // 5 November trip report "178d 1h 0m" elapsed after a restart.
+    tester.assert(/timestamp\s*=\s*carriedMs\s*!=\s*null\s*\?\s*String\(\s*carriedMs\s*\)\s*:\s*String\(\s*Date\.now\(\)\s*\)/.test(src),
+      'deployed branch preserves the existing stamp and always writes canonical epoch ms');
+
 
     // (f) Legacy globalSyncDeploymentUI fan-out so downstream UI
     // (mission badge, stepper visibility, edit-details CTA) refreshes.
