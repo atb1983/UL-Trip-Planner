@@ -2329,6 +2329,80 @@ function readTrailCheckins(draft) {
   return [];
 }
 
+// The RUNNING break, read through the store's own reader (the same one the
+// hero, the mission clock and the stop timeline use) — null when nothing is
+// paused. Read-only on purpose: the dialer shows a pause it may not have
+// started, and starting/ending one stays the store's job.
+function readTrailBreak(draft) {
+  try {
+    if (typeof window !== 'undefined' && window.WaypointCheckins
+        && typeof window.WaypointCheckins.activeTripBreak === 'function') {
+      return window.WaypointCheckins.activeTripBreak(window.localStorage, draft || {}) || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+// ── The check-in chain, counted in ONE place ──────────────────────
+// The route waypoints PLUS the RETURN stop. A trip with no destination ends
+// back at the trailhead, and that stop is not a route waypoint — it is derived
+// from the trip's shape — yet it is the last check-in of the chain (user ask
+// 2026-11: "give the Return stop its own canonical waypoint id so it can be
+// checked in like the other stops"). Its id comes from the check-in store
+// (`RETURN_WP_ID`), so the record it writes is an ordinary check-in record and
+// every reader sees one chain, not a route chain with an exception bolted on.
+// Every surface that asks "what is left to log?" asks here.
+function trailChainState(draft) {
+  var wps = readTrailWaypoints(draft);
+  var cis = readTrailCheckins(draft);
+  var logged = Object.create(null);
+  for (var i = 0; i < cis.length; i++) {
+    var seen = cis[i] && cis[i].wpId;
+    if (seen) logged[String(seen)] = true;
+  }
+  var loggedCount = 0;
+  for (var j = 0; j < wps.length; j++) {
+    var wid = '';
+    try {
+      if (typeof window !== 'undefined' && window.WaypointCheckins
+          && typeof window.WaypointCheckins.waypointId === 'function') {
+        wid = window.WaypointCheckins.waypointId(wps[j], j);
+      }
+    } catch (_) { wid = ''; }
+    // The store's id rule, restated for a host without the bridge (standalone
+    // mounts, sandboxes): its own id, else the index-derived `wp-<n>`. Without
+    // this the count silently read 0 of N whenever the bridge was absent.
+    if (!wid) wid = (wps[j] && wps[j].id != null && String(wps[j].id)) ? String(wps[j].id) : ('wp-' + j);
+    if (logged[String(wid)]) loggedCount++;
+  }
+  var returnId = 'wp-return';
+  try {
+    if (typeof window !== 'undefined' && window.WaypointCheckins
+        && window.WaypointCheckins.RETURN_WP_ID) {
+      returnId = String(window.WaypointCheckins.RETURN_WP_ID);
+    }
+  } catch (_) { returnId = 'wp-return'; }
+  // No destination = a loop that comes back: the Return stop exists. A trip
+  // that names a destination ends AT that destination, so it has no Return.
+  var hasReturn = !(draft && draft.destination);
+  var returnLogged = !!(hasReturn && logged[returnId]);
+  var total = wps.length + (hasReturn ? 1 : 0);
+  var done = loggedCount + (returnLogged ? 1 : 0);
+  return {
+    waypoints: wps,
+    checkins: cis,
+    logged: logged,
+    loggedCount: loggedCount,
+    returnId: returnId,
+    hasReturn: hasReturn,
+    returnLogged: returnLogged,
+    total: total,
+    done: done,
+    allLogged: wps.length > 0 && done >= total,
+    returnOnly: hasReturn && !returnLogged && loggedCount >= wps.length
+  };
+}
+
 function readTrailPace(draft) {
   try {
     if (typeof window !== 'undefined' && window.PaceEngine &&
@@ -3661,18 +3735,18 @@ function mountTripDialerWidget(slotEl, props) {
     if (!isSuggestionDismissed('waypoint_checkin')) {
       var trailWps = readTrailWaypoints(draft);
       if (trailWps.length > 0) {
-        var trailCheckins = readTrailCheckins(draft);
-        var loggedWp = {};
-        var loggedCount = 0;
-        for (var wi = 0; wi < trailCheckins.length; wi++) {
-          var wpId = trailCheckins[wi] && trailCheckins[wi].wpId;
-          if (wpId && !loggedWp[wpId]) { loggedWp[wpId] = true; loggedCount++; }
-        }
+        // The chain, counted once — route stops PLUS the derived Return stop
+        // (trailChainState). Nothing here re-derives progress.
+        var _chain = trailChainState(draft);
         // A finished chain is not a dead rule (user request 2026-11: "if
         // detecting that no more check-ins (locations) are left we should say
         // finish instead of just check in"): the card stays and its press is
         // the trip's Finish action instead of another check-in.
-        var _allLogged = loggedCount >= trailWps.length;
+        var _allLogged = _chain.allLogged;
+        // Only the loop-closing stop is left — the Return check-in is the last
+        // one of the chain, so the press names it instead of "Check In" (a
+        // generic label on the final press is how a trip gets left open).
+        var _returnOnly = _chain.returnOnly;
         // The break is its OWN record (`js/waypoint-checkins.mjs`,
         // `td_trip_breaks`), never a check-in: a pause must not move the
         // progress pointer or the pace math. One reader answers "is one
@@ -3690,14 +3764,20 @@ function mountTripDialerWidget(slotEl, props) {
           html: _allLogged
             ? _t(locale, 'dashboard.widget.tripDialer.sugCheckinDone',
               'Every stop is logged — finish the trip to close it out.')
-            : _t(locale, 'dashboard.widget.tripDialer.sugWaypoint',
-              '{done} of {total} waypoints logged — check in at the next one.',
-              { done: Math.min(loggedCount, trailWps.length), total: trailWps.length }),
+            : _returnOnly
+              ? _t(locale, 'dashboard.widget.tripDialer.sugCheckinReturn',
+                'Every route stop is logged — check in at Return to close the loop.')
+              : _t(locale, 'dashboard.widget.tripDialer.sugWaypoint',
+                '{done} of {total} waypoints logged — check in at the next one.',
+                { done: Math.min(_chain.done, _chain.total), total: _chain.total }),
           actionCls: 'tp-btn-action tp-btn-sec',
           actionLabel: _allLogged
             ? _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')
-            : _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'),
-          actionId: _allLogged ? 'tp-act-checkin-finish' : 'tp-act-checkin',
+            : _returnOnly
+              ? _t(locale, 'dashboard.widget.tripDialer.actCheckinReturn', 'Check in at Return')
+              : _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'),
+          actionId: _allLogged ? 'tp-act-checkin-finish'
+            : (_returnOnly ? 'tp-act-checkin-return' : 'tp-act-checkin'),
           action2Cls: 'tp-btn-action tp-btn-ghost',
           action2Label: _openBreak
             ? _t(locale, 'dashboard.widget.tripDialer.actEndBreak', '☕ End break')
@@ -4176,7 +4256,21 @@ function mountTripDialerWidget(slotEl, props) {
         winEnd = window.atTripWindowEndInfo();
       }
     } catch (_) {}
-    if (winEnd && winEnd.overdue) {
+    // THE CHAIN IS LOGGED → FINISH IS THE OFFER (user ask 2026-11: "auto-offer
+    // finish when the last route waypoint is logged, instead of only swapping
+    // the button label"). The check-in card changed its press, but that card
+    // lives in a carousel and may not be the visible one; What's-next always
+    // is. Same store read (trailChainState), one completion seam.
+    var _chainDone = trailChainState(draft).allLogged;
+    if (_chainDone) {
+      whatsNextClass = 'tp-wn-succ';
+      whatsNextIcon = '🏁';
+      whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextFinish',
+        'Every stop is logged — finish the trip to close it out.');
+      whatsNextActionHtml = '<div class="tp-wn-actions">'
+        + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')) + '">🏁 ' + _esc(_t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')) + '</button>'
+        + '</div>';
+    } else if (winEnd && winEnd.overdue) {
       whatsNextClass = 'tp-wn-warn';
       whatsNextIcon = '⏰';
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextOverdue',
@@ -4575,8 +4669,16 @@ function mountTripDialerWidget(slotEl, props) {
       // the state the reader is in. "On track" is a pace judgement, which is the
       // pace rules' job and reads differently from this header label.
       dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialActive', 'ON TRAIL');
-      dialPctCls = 'is-succ';
-      dialAria = dialLabel;
+      // A RUNNING BREAK IS THE STATE, not a footnote (user ask 2026-11: "show
+      // the running break in the dialer itself, so the pause is visible
+      // without opening another surface"): the dial names the pause while one
+      // is open, and its accessible name carries how long it has run.
+      var _breakNowDial = readTrailBreak(draft);
+      if (_breakNowDial) dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialBreak', 'ON BREAK');
+      dialPctCls = _breakNowDial ? 'is-warn' : 'is-succ';
+      dialAria = _breakNowDial
+        ? _t(locale, 'dashboard.widget.tripDialer.dialBreakAria', 'On break for {n} min', { n: Math.max(0, _breakNowDial.mins) })
+        : dialLabel;
     } else { // wrap
       dialLabel = (_dialScore != null)
         ? (_dialScore + '/100')
@@ -4620,8 +4722,13 @@ function mountTripDialerWidget(slotEl, props) {
       + '<span class="tp-mp-pct">' + ((_dialScore != null) ? (_dialScore + '/100') : (readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialReady', 'READY'))) + '</span>'
       + (departs && departs !== '—' ? ' · ' + departs : '');
   } else if (phase === 'active') {
-    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🥾</span>'
-      + _t(locale, 'dashboard.widget.tripDialer.miniActive', 'On trail · Day 1 Live');
+    // The collapsed line follows the same reader, so a paused trip says so in
+    // the one line the dashboard actually shows.
+    var _breakNowMini = readTrailBreak(draft);
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">' + (_breakNowMini ? '☕' : '🥾') + '</span>'
+      + (_breakNowMini
+        ? _t(locale, 'dashboard.widget.tripDialer.miniBreak', 'On break · {n} min', { n: Math.max(0, _breakNowMini.mins) })
+        : _t(locale, 'dashboard.widget.tripDialer.miniActive', 'On trail · Day 1 Live'));
   } else { // wrap
     miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🏆</span>'
       + _t(locale, 'dashboard.widget.tripDialer.miniWrap', 'Trip complete');
@@ -5403,6 +5510,37 @@ function mountTripDialerWidget(slotEl, props) {
             ? WC.endBreak(brkList, brkKey, Date.now())
             : WC.recordBreak(brkList, { routeKey: brkKey, startedAt: Date.now() });
           WC.saveBreaks(brkNext, window.localStorage);
+        }
+      }
+    } catch (_) { /* a blocked store must never break the click */ }
+    mountTripDialerWidget(slotEl, props);
+  });
+  // Check in at the RETURN stop: an ordinary check-in record keyed by the
+  // store's own Return id (`WaypointCheckins.RETURN_WP_ID`), written through
+  // the store's own writers — no new storage key, and `trailChainState` then
+  // reads the loop as closed. Bounded by the store's own MAX like any other
+  // check-in.
+  wireById('tp-act-checkin-return', function () {
+    try {
+      if (typeof window !== 'undefined') {
+        var WC = window.WaypointCheckins;
+        if (WC && typeof WC.loadCheckins === 'function' && typeof WC.saveCheckins === 'function'
+            && typeof WC.recordCheckin === 'function') {
+          var rk = 'default';
+          try {
+            if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+              rk = window.RouteUiHelpers.activeRouteKey(draft || {});
+            } else if (draft && draft.routeId) {
+              rk = String(draft.routeId);
+            }
+          } catch (_) { rk = 'default'; }
+          var have = WC.loadCheckins(window.localStorage, rk) || [];
+          var withReturn = WC.recordCheckin(have, {
+            wpId: WC.RETURN_WP_ID || 'wp-return',
+            routeKey: rk,
+            timestamp: Date.now()
+          });
+          if (withReturn !== have) WC.saveCheckins(withReturn, window.localStorage);
         }
       }
     } catch (_) { /* a blocked store must never break the click */ }

@@ -399,6 +399,15 @@
     return 'wp-' + index;
   }
 
+  // The RETURN stop's canonical id (user request 2026-11: "if the trip doesn't
+  // have a destination the last check-in should be 'return'"). A loop trip
+  // ends back at the trailhead, and that stop is not a route waypoint — it is
+  // derived from the trip shape. It still needs an ID the check-in store can
+  // key on, and it must be the SAME id on every surface, so it lives here
+  // beside `waypointId` (the other id rule) rather than being spelled at each
+  // call site. `wp-`-prefixed so it can never collide with an index-derived id.
+  var RETURN_WP_ID = 'wp-return';
+
   /**
    * Canonical "where am I" pointer for a route (docs/weather-providers.md
    * check-in progress pointer): the FIRST waypoint that has no check-in — the
@@ -700,6 +709,7 @@
     recordCheckin: recordCheckin,
     paceSummary: paceSummary,
     waypointId: waypointId,
+    RETURN_WP_ID: RETURN_WP_ID,
     currentWaypoint: currentWaypoint,
     isComplete: isComplete,
     rekeyCheckins: rekeyCheckins,

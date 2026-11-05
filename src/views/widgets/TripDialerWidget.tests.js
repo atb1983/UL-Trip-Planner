@@ -5480,8 +5480,11 @@ async function runTests() {
     })();
     t.assert(routeTrip.slot._innerHTML.indexOf('id="tp-sug-checkin"') !== -1,
       'a route-created trip (routeId only) still gets the check-in card');
-    t.assert(routeTrip.slot._innerHTML.indexOf('1 of 2 waypoints logged') !== -1,
-      'the card counts the route-scoped check-ins');
+    // 1 of 3: the two route stops PLUS the derived Return stop — a route whose
+    // trip has no destination comes back to the trailhead, and that last
+    // check-in is the loop's own (user ask 2026-11).
+    t.assert(routeTrip.slot._innerHTML.indexOf('1 of 3 waypoints logged') !== -1,
+      'the card counts the route-scoped check-ins and the Return stop');
     t.assert(routeTrip.keysRead.indexOf('r1') !== -1 && routeTrip.keysRead.indexOf('default') === -1,
       'check-ins are read under the routeId bucket, not a hardcoded default');
 
