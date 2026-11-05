@@ -1575,6 +1575,100 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
 
 // ─── Group 4-Bb: reviewed weather clears the hero warning icon (item 21) ─
 
+// ─── Group 4-Bc: the hero bell names only events INSIDE the trip window ────
+// User request 2026-11: "do not show the header warning if the warning is
+// related to an event that won't happen during the trip's window (active trip
+// only, on the dashboard mode we don't change the behaviour)". The capsule's
+// chips read the CURRENT reading at the origin, so a live trip whose window
+// does not contain now (deployed ahead of its start, or kept open past its end)
+// carried a bell about a day the trip never sees.
+tester.group('Group 4-Bc — the hero bell drops events outside the trip window (Active Trip only)', function () {
+  const futureStart = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+
+  const bellHtml = function (opts) {
+    opts = opts || {};
+    const sandboxWindow = makeDefaultSandboxWindow();
+    const draft = Object.assign({
+      origin: 'Mt. Whitney, CA',
+      intensity: 'mod',
+      forecastSource: 'live',
+      startDate: futureStart,
+      durationDays: 1,
+    }, opts.draft || {});
+    sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    sandboxWindow.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          location: 'Mt. Whitney, CA',
+          current: { temp: 18, wind: 52, rain: 80, uvi: 9, condition: 'Rain' },
+        };
+      },
+    };
+    const bySel = {};
+    const selStub = function (sel) {
+      if (!bySel[sel]) {
+        bySel[sel] = {
+          _sel: sel, innerHTML: '', textContent: '', value: '', style: {},
+          classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+          addEventListener: function () {}, setAttribute: function () {}, removeAttribute: function () {},
+          querySelector: function () { return null; },
+          querySelectorAll: function () { return []; },
+        };
+      }
+      return bySel[sel];
+    };
+    sandboxWindow.__document__ = {
+      getElementById: function (id) {
+        return {
+          id: id, innerHTML: '', textContent: '', value: '', style: {},
+          classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+          addEventListener: function () {}, setAttribute: function () {}, removeAttribute: function () {},
+          querySelector: selStub,
+          querySelectorAll: function () { return []; },
+        };
+      },
+      addEventListener: function () {}, body: {}, head: {},
+    };
+    const sb = runOrchestratorInSandbox(sandboxWindow);
+    // Module-scope functions are called BARE, so the sandbox global is what they
+    // resolve against (same seam Group 4-Ba uses for atDeriveTripState).
+    sb.atDeriveTripState = function () { return opts.tripState || 'active'; };
+    sb.window.atDeriveTripState = sb.atDeriveTripState;
+    const advisories = opts.advisories || [];
+    sb.atDeriveAdvisories = function () { return advisories; };
+    sb.window.atDeriveAdvisories = sb.atDeriveAdvisories;
+    sb.window.atHydrateHeroWeather(sb.document.getElementById('canvas'), draft);
+    return bySel['#at-hero-wx-warn'] ? bySel['#at-hero-wx-warn'].innerHTML : '';
+  };
+
+  // (a) The trip starts in three days: today's rain at the trailhead is not an
+  // event this trip will ever see, so the header says nothing.
+  const outside = bellHtml({ advisories: [] });
+  tester.assert(outside.indexOf('at-wx-warn-bell') === -1,
+    'a live trip whose window excludes now carries no hero warning (got "' + outside + '")');
+
+  // (b) An IN-window advisory still raises it: the filter must never silence a
+  // hazard the trip actually meets, and must name the same list the review
+  // dialog reads.
+  const inside = bellHtml({ advisories: [{ icon: '🚩', title: 'High winds — gusts to 52 km/h', severity: 'high' }] });
+  tester.assert(/at-wx-warn-bell high/.test(inside) && inside.indexOf('High winds') !== -1,
+    'an in-window advisory still raises the bell, named from the shared advisory list (got "' + inside + '")');
+  tester.assert(inside.indexOf('Rain likely') === -1,
+    'and the out-of-window current reading is not named beside it');
+
+  // (c) An out-of-window advisory is dropped even when the derivation returns it
+  // (the same `outsideTrip` flag the review dialog and the counts honour).
+  const onlyOutside = bellHtml({ advisories: [{ icon: '🌧️', title: 'Heavy rain — up to 100%', severity: 'high', outsideTrip: true }] });
+  tester.assert(onlyOutside.indexOf('at-wx-warn-bell') === -1,
+    'an outsideTrip row raises no bell');
+
+  // (d) The DASHBOARD capsule keeps its behaviour: its hero mirrors the weather
+  // it is showing, window or not (user request: dashboard unchanged).
+  const dash = bellHtml({ tripState: 'pre-deploy', advisories: [] });
+  tester.assert(dash.indexOf('at-wx-warn-bell') !== -1,
+    'a non-active surface still states the current reading (the dashboard path is unchanged)');
+});
+
 tester.group('Group 4-Bb — confirming the weather step removes the hero warning icon + chips', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
