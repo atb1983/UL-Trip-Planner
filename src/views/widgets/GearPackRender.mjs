@@ -1187,38 +1187,18 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         _esc(_tR('widget.gearPack.delta.sameBody', 'for this trip both plans name the same gear, so the lighter mode costs you no kit.')) +
         '</span></div>';
     }
-    // Cap the list at three per side: the chip lives in a narrow modal column
-    // and a seven-item sentence is unreadable there. The remainder is counted,
-    // never silently dropped.
-    var fmtList = function (list, joiner) {
-      var CAP = 3;
-      var head = list.slice(0, CAP).map(function (e) {
-        return '<em>' + _esc(e.name) + '</em> (' + _fmtWt(e.wt) + ')';
-      });
-      var rest = list.length - CAP;
-      var txt = head.join(joiner);
-      if (rest > 0) {
-        txt += (head.length ? joiner : '') + _esc(_tR('widget.gearPack.delta.andMore', 'and {n} more').replace('{n}', String(rest)));
-      }
-      return txt;
-    };
-    var parts = [];
-    if (delta.dropped.length) {
-      parts.push(_esc(_tR('widget.gearPack.delta.drops', 'drops')) + ' ' + fmtList(delta.dropped, ', '));
-    }
-    if (delta.added.length) {
-      parts.push(_esc(_tR('widget.gearPack.delta.adds', 'adds')) + ' ' + fmtList(delta.added, ', '));
-    }
+    // NET WEIGHT ONLY (user request 2026-11: "here just say the net weight. we
+    // don't need the details about the items dropped in this case"). The chip
+    // used to spell out both lists, per-item weights and a row-count
+    // parenthetical — a paragraph in a narrow column for the one number the mode
+    // actually bought. The rows it named are a tap away in the plan itself.
     var net = delta.dwG;
     var netTxt = net === 0
       ? _esc(_tR('widget.gearPack.delta.netZero', 'same weight'))
       : (net < 0 ? '−' : '+') + _fmtWt(Math.abs(net));
     return '<div class="gp-bp-chip gp-bp-chip--ok"><span class="ic">&#129718;</span>' +
       '<span><b>' + _esc(_tR('widget.gearPack.delta.title', 'Ultralight vs Recommended')) + '</b> — ' +
-      parts.join('; ') + '. ' +
-      _esc(_tR('widget.gearPack.delta.net', 'Net:')) + ' <b>' + netTxt + '</b> ' +
-      _esc(_tR('widget.gearPack.delta.counts', '({n} items vs {m})')
-        .replace('{n}', String(delta.nTo)).replace('{m}', String(delta.nFrom))) +
+      _esc(_tR('widget.gearPack.delta.net', 'Net:')) + ' <b>' + netTxt + '</b>' +
       '</span></div>';
   }
 
