@@ -1065,6 +1065,38 @@ async function runTests() {
       'a live day switch still persists the chosen day');
   });
 
+  // User report 2026-11: the journal opened from the summary audit showed an
+  // empty trip name/description over a finished trip that had both. Finishing a
+  // trip clears `journal_draft`, so the banner's identity has to come from the
+  // archived record the audit hands over — under the archive's own field names,
+  // not the journal state's (`tripName` / `tripDesc` / `tripPhotoUrl`).
+  await tester.group('journal banner: a finished trip keeps the name it was given', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    // The record the summary audit hands the editor: no saved days (so it used
+    // to fall through to the cleared live key) and the identity under the
+    // archive's aliases, not the journal state's field names.
+    sb.window.mountJournalWidget(slot, {
+      mode: 'edit',
+      fullPanel: true,
+      trip: {
+        timestamp: 1,
+        missionParams: { name: 'Outing in Ciudad Real' },
+        desc: 'Hike - Ciudad Real, ES',
+        photoUrl: 'https://images.example/cover.jpg',
+      },
+    });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('trip-name-input') !== -1, 'the banner still renders');
+    t.assert(/id="trip-name-input"[^>]*value="Outing in Ciudad Real"/.test(html),
+      'the archived record names the trip in the banner (it used to open blank)');
+    t.assert(html.indexOf('Hike - Ciudad Real, ES') !== -1,
+      'the archived description fills the banner textarea');
+    t.assert(html.indexOf('https://images.example/cover.jpg') !== -1,
+      'the archived cover photo fills the banner URL field');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }

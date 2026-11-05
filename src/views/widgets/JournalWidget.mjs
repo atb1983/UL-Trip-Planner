@@ -1556,9 +1556,12 @@ function _seedState(journal) {
   if (!days || !Object.keys(days).length) return null;
   var out = {
     version: CURRENT_SCHEMA_VERSION,
-    tripName: journal.tripName || '',
-    tripDesc: journal.tripDesc || '',
-    tripPhotoUrl: journal.tripPhotoUrl || '',
+    // A record can carry the name under any of the archive's aliases; the same
+    // reader the summary uses, so the journal cannot open nameless over a trip
+    // the summary named.
+    tripName: journal.tripName || journal.title || journal.name || '',
+    tripDesc: journal.tripDesc || journal.desc || journal.description || '',
+    tripPhotoUrl: journal.tripPhotoUrl || journal.photoUrl || journal.coverPhoto || '',
     activeDay: journal.activeDay || '',
     days: {}
   };
@@ -1668,8 +1671,44 @@ function mountJournalWidget(slotEl, props) {
   _archiveEntry = (props._archiveEntry && typeof props._archiveEntry === 'object') ? props._archiveEntry : null;
   // A caller-supplied journal (an archived trip's saved log) is the state; the
   // live key is only the fallback. See `_seedState`.
-  var state = _seedState(props.journal);
+  // The record this journal describes. A summary/audit mount passes the
+  // ARCHIVED trip as `trip`; older callers pass its journal as `journal`.
+  var _tripRecord = (props && props.trip && typeof props.trip === 'object') ? props.trip : null;
+  var _seedArgs = (props && props.journal)
+    ? props.journal
+    : ((_tripRecord && (_tripRecord.days || _tripRecord.journal)) ? _tripRecord : null);
+  var state = _seedState(_seedArgs);
   if (!state) state = _readState();
+  // IDENTITY from the record, never invented.
+  //
+  // Finishing a trip clears the in-flight keys (`journal_draft` among them), so
+  // opening the journal from the summary audit used to show an empty name and
+  // description over a trip that had both (user report 2026-11: "before I
+  // finished the trip I did have the trip name … when I open it from the summary
+  // audit it is not showing"). The aliases are the ones the summary header
+  // reads, so the two surfaces cannot disagree about what the trip is called.
+  // The record's own fields first, then the nests a finished trip's entry
+  // carries them under (the summary header reads the same set). `tripDesc` is
+  // LAST for the description: it is the record's auto-composed
+  // "<activity> · <origin>" line, so a real user description always wins.
+  if (_tripRecord) {
+    var _recMp = (_tripRecord.missionParams && typeof _tripRecord.missionParams === 'object') ? _tripRecord.missionParams : {};
+    var _recRv = (_tripRecord.review && typeof _tripRecord.review === 'object') ? _tripRecord.review : {};
+    var _recJ = (_tripRecord.journal && typeof _tripRecord.journal === 'object') ? _tripRecord.journal : {};
+    var _recField = function (keys) {
+      var homes = [_tripRecord, _recJ, _recMp, _recRv];
+      for (var hi = 0; hi < homes.length; hi++) {
+        for (var ki = 0; ki < keys.length; ki++) {
+          var v = homes[hi] && homes[hi][keys[ki]];
+          if (v != null && v !== '') return String(v);
+        }
+      }
+      return '';
+    };
+    if (!state.tripName) state.tripName = _recField(['tripName', 'title', 'name', 'origin']);
+    if (!state.tripDesc) state.tripDesc = _recField(['desc', 'description', 'tripDesc']);
+    if (!state.tripPhotoUrl) state.tripPhotoUrl = _recField(['tripPhotoUrl', 'photoUrl', 'coverPhoto', 'photo']);
+  }
   var activeDayKey = props.activeDay || state.activeDay || 'D0';
   if (!state.days[activeDayKey]) {
     state.days[activeDayKey] = _createEmptyDay(activeDayKey);

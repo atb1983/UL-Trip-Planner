@@ -15404,11 +15404,27 @@ function atSyncMissionLockState(mode) {
       // (human-readable creation marker) when the trip has no stamp yet.
       // globalDeployMission re-stamps with epoch ms at deploy time; that
       // value must survive reloads so the timer stays anchored.
+      //
+      // CANONICAL EPOCH MS, never a locale string. The old fallback wrote
+      // `toLocaleDateString('en-GB')` + time ("05/11/2026 14:03"), which
+      // `new Date()` reads MONTH-first: a 5 November trip reported "178d 1h 0m"
+      // elapsed after a restart (user report 2026-11).
+      //
+      // A stamp that already exists ANYWHERE — the key, the confirm state, the
+      // server's mission state mirrored on `lastApiResult.deployedAt` — is when
+      // the trip actually started and wins over "now", so a restart (or a
+      // cleared key) can never reset a running trip's clock to zero.
       var existing = window.localStorage && window.localStorage.getItem('mission_deployed_at');
-      var now = new Date();
-      var datePart = now.toLocaleDateString('en-GB');
-      var timePart = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-      var timestamp = existing || (datePart + ' ' + timePart);
+      var carried = existing;
+      if (!carried) {
+        try { carried = (tdTripConfirmState && tdTripConfirmState.mission_deployed_at) || null; } catch (_) {}
+      }
+      if (!carried) {
+        try { carried = (window.lastApiResult && window.lastApiResult.deployedAt) || null; } catch (_) {}
+      }
+      var carriedMs = (typeof atParseDeployStamp === 'function') ? atParseDeployStamp(carried) : null;
+      var timestamp = carriedMs != null ? String(carriedMs) : String(Date.now());
+      try { window.mission_deployed_at = timestamp; } catch (_) {}
       try { window.localStorage.setItem('mission_deployed_at', timestamp); } catch (_) {}
       // Phase 136 — persist mission state to MongoDB for cross-device sync.
       // Offline (offline-app §4.3): queue in the durable outbox so the
