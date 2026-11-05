@@ -5951,6 +5951,15 @@
       var trips = Object.keys(all);
       while (trips.length > _ADJUST_TRIPS_MAX) { delete all[trips.shift()]; }
       ls.setItem(_ADJUST_KEY, JSON.stringify(all));
+      // A stepped amount is a NEW PLAN FIGURE, so the card that states the plan
+      // has to hear about it: the hydration card's mini states this number and
+      // used to keep the engine's old one until a reload (user report: "here …
+      // still shows the old values"). Same announcement shape as the scenario
+      // write at `td:hydration-changed`.
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
+        && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('td:hnp-plan-adjust-changed'));
+      }
     } catch (_) { /* the session keeps it */ }
   }
 
