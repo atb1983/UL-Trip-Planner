@@ -236,6 +236,19 @@
   box-shadow: 0 4px 14px rgba(6,182,212,0.35);
 }
 .btn-can--primary:hover { box-shadow: 0 8px 24px rgba(6,182,212,0.45); filter: brightness(1.1); }
+/* The Add Item plus is a TEXT glyph, not ➕ (user request 2026-11: the emoji
+   should be white). A colour emoji ignores `color`, so the label's ➕ could
+   never match the button's white type; a plain fullwidth plus inherits it. It is
+   sized to sit on the label's cap height rather than the emoji's own metrics. */
+.gc-btn-plus {
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 
 /* ── Overflow button ────────────────────────────────────────────── */
 .ov-btn {
