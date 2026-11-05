@@ -514,6 +514,23 @@ globalThis.tdUnwireTriggers = function tdUnwireTriggers() {
  * Trip) still fire — they are facts about the plan, not the forecast — and the
  * strip says so with its own empty-state rather than rendering an empty box.
  */
+// Is the weather plugin on? The designer's forecast pills are a WEATHER
+// surface, so with the plugin off the strip must keep only the plan-shape
+// facts about the trip (user report 2026-11: Min/Max/Rainy kept rendering for
+// a feature the user had switched off). Resolved through the same seams every
+// other plugin gate uses, and failing OPEN (true) when no seam is available —
+// a missing bridge must not silently delete a working strip.
+function _tdWeatherPluginOn() {
+  try {
+    if (typeof window !== 'undefined') {
+      if (typeof window._isPluginEnabled === 'function') return !!window._isPluginEnabled('weather');
+      if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('weather');
+      if (window.localStorage) return window.localStorage.getItem('plugin_weather') !== 'false';
+    }
+  } catch (_) {}
+  return true;
+}
+
 globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl, state, weather) {
   if (!rootEl || typeof rootEl.querySelector !== 'function') return;
   var strip = rootEl.querySelector('#td-detail-conditions');
@@ -720,6 +737,11 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
       color: '#fbbf24'
     });
   }
+  // Everything below this line describes the FORECAST, not the plan. With the
+  // weather plugin off the strip keeps the shape pills above and stops: the
+  // app is no longer fetching a forecast, so stating Min/Max/Rainy would be
+  // reporting a plugin the user switched off (user report 2026-11).
+  if (!_tdWeatherPluginOn()) return pills;
 
   // Live weather — the forecast arrives on the Active Trip, so the designer has
   // no weather of its own. Read the SAME service the Active Trip side panel uses

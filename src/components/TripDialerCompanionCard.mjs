@@ -743,6 +743,11 @@ function _renderOnTrailCard(params, phase) {
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer', {})) + '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span></span>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details', {})) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand', {})) + '">▾</button>'
+    // The card is the widget's on-trail home, but the FULL view was only
+    // reachable by knowing the whole card is clickable. This is the same ⛶
+    // affordance the widget chrome uses, in the card's own head: the click
+    // bubbles to the host's activation, which opens the full panel.
+    +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   progressHtml
@@ -845,6 +850,7 @@ export function renderCompanionCardHtml(params) {
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
+    +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-tp-row">'

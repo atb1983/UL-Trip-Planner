@@ -177,7 +177,10 @@ globalThis.tdTripDistanceLabel = function tdTripDistanceLabel(state) {
 globalThis.tdTripAscentLabel = function tdTripAscentLabel(state) {
   if (!state) return '';
   var m = state.ascent;
-  if (typeof m !== 'number' || !isFinite(m) || m < 0) return '';
+  // 0 is "not set", not "flat": a trip with no elevation profile was showing
+  // "0 m" on the ⛰️ pill (user report 2026-11). The pill's empty state is the
+  // honest one (`No elevation set`), so zero falls through with the empties.
+  if (typeof m !== 'number' || !isFinite(m) || !(m > 0)) return '';
   var fmt = (typeof window !== 'undefined' && typeof window._tripElevationFormat === 'function')
     ? window._tripElevationFormat
     : function (v) { return Math.round(v) + ' m'; };

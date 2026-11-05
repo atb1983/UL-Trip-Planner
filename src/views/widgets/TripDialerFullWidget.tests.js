@@ -1379,10 +1379,13 @@ async function runTests() {
     const slotC = buildMockSlot();
     sbC.sandbox.window.mountTripDialerFull(slotC, {});
     const badgeC = slotC.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
+    // The badge reads the SHARED readiness descriptor (5 pillars, SOS covered
+    // by the contact), not the radar box's own row tally — the split rows are a
+    // presentation change, not a second readiness score.
     t.assert(badgeC && badgeC.textContent === '20% Ready',
-      'badge shows 20% Ready (crew green, route/weather/gear/pitch pending)');
-    t.assert(slotC._innerHTML.includes('satellite emergency check ready'),
-      'crew desc reflects the configured emergency contact');
+      'badge shows 20% Ready (SOS covered, route/weather/gear/pitch pending)');
+    t.assert(slotC._innerHTML.includes('Emergency contact ready — SOS channel armed.'),
+      'the SOS row reflects the configured emergency contact');
   });
 
   await tester.group('prep with a past start datetime: badge + banner + 1-tap actions (user request)', (t) => {
@@ -1417,6 +1420,7 @@ async function runTests() {
       _store: {
         td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
         td_gear_checklist: JSON.stringify({ tent: false, stove: true }),
+        crew_explorers_list: JSON.stringify([{ id: 'c1', name: 'Sam' }]),
       },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
@@ -1436,6 +1440,8 @@ async function runTests() {
     // Crew is done (static row, no button); gear is undone (button with Fix aria).
     t.assert(!/data-tp-full-act="crew"/.test(slot._innerHTML),
       'done pillar (crew) renders static — no drill-down button');
+    t.assert(!/data-tp-full-act="sos"/.test(slot._innerHTML),
+      'done pillar (SOS contact) renders static too');
     t.assert(/data-tp-full-act="gear"/.test(slot._innerHTML),
       'undone pillar (gear) renders as a real drill-down button');
     t.assert(/aria-label="Fix: /.test(slot._innerHTML),
@@ -1469,8 +1475,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
     sbA.sandbox.window.mountTripDialerFull(slotA, {});
-    t.assert(slotA._innerHTML.indexOf('Crew of 2 · 1 pet · emergency contact ready.') !== -1,
-      'crew of 2 + 1 pet: pillar desc names both (Crew of 2 · 1 pet · emergency contact ready.)');
+    t.assert(slotA._innerHTML.indexOf('Crew of 2 · 1 pet') !== -1,
+      'crew of 2 + 1 pet: the crew row names both');
 
     // (b) 2 humans, no pets → crew-of-N desc.
     const sbB = buildSandbox({ overrides: { localStorage: mkLs({
@@ -1479,8 +1485,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountTripDialerFull(slotB, {});
-    t.assert(slotB._innerHTML.indexOf('Crew of 2 synced · satellite emergency check ready.') !== -1,
-      'crew of 2: pillar desc carries the crew count (Crew of 2 synced …)');
+    t.assert(slotB._innerHTML.indexOf('Crew of 2 synced') !== -1,
+      'crew of 2: the crew row carries the crew count');
 
     // (c) 1 pet only → pet-on-the-trip desc.
     const sbC = buildSandbox({ overrides: { localStorage: mkLs({
@@ -1489,18 +1495,68 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot();
     sbC.sandbox.window.mountTripDialerFull(slotC, {});
-    t.assert(slotC._innerHTML.indexOf('Crew synced · 1 pet on the trip · satellite emergency check ready.') !== -1,
-      '1 pet: pillar desc names the trail partner on the trip');
+    t.assert(slotC._innerHTML.indexOf('1 pet on the trip') !== -1,
+      '1 pet: the crew row names the trail partner on the trip');
 
     // (d) No crew lists → neutral desc (no fabricated composition).
     const sbD = buildSandbox({ overrides: { localStorage: mkLs({}) } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
     sbD.sandbox.window.mountTripDialerFull(slotD, {});
-    t.assert(slotD._innerHTML.indexOf('Crew synced · satellite emergency check ready.') !== -1 &&
+    t.assert(slotD._innerHTML.indexOf('Add crew members in Profile.') !== -1 &&
       slotD._innerHTML.indexOf('Crew of ') === -1 &&
       slotD._innerHTML.indexOf('pet on the trip') === -1,
-      'no crew lists: neutral crew desc, no fabricated composition');
+      'no crew lists: the crew row is an honest gap, no fabricated composition');
+  });
+
+  await tester.group('crew and SOS are two plugin-owned rows (user report 2026-11)', (t) => {
+    const mkLs = (extra) => ({
+      _store: Object.assign({}, extra || {}),
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    });
+    const mount = (store) => {
+      const sb = buildSandbox({ overrides: { i18nDict: {}, localStorage: mkLs(store) } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerFull(slot, {});
+      return slot;
+    };
+
+    // Both owners ON: a crew roster and an emergency contact are separate rows.
+    const on = mount({ crew_explorers_list: JSON.stringify([{ id: 'c1', name: 'Sam' }]) });
+    t.assert(on._innerHTML.includes('Adventure Crew Ready') && on._innerHTML.includes('Emergency SOS Protocol'),
+      'crew and SOS render as two rows, not one merged "Crew & Emergency SOS" row');
+    t.assert(!on._innerHTML.includes('Crew &amp; Emergency SOS Protocol'),
+      'the merged row is gone');
+    t.assert(/data-tp-full-act="sos"/.test(on._innerHTML),
+      'the missing emergency contact is the SOS row\'s own gap (Fix → sos)');
+    t.assert(!/data-tp-full-act="crew"/.test(on._innerHTML),
+      'a synced crew leaves the crew row done and static');
+
+    // adventureTeam OFF: the crew row is n/a, the SOS row keeps working.
+    const crewOff = mount({
+      plugin_adventureTeam: 'false',
+      td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+    });
+    t.assert((crewOff._innerHTML.match(/tp-full-item na/g) || []).length === 1 &&
+      crewOff._innerHTML.includes('Adventure Crew Ready'),
+      'adventureTeam off: exactly one n/a row, and it is the crew row');
+    t.assert(!/data-tp-full-act="sos"/.test(crewOff._innerHTML),
+      '…while the SOS row stays live (its own plugin is on)');
+
+    // travelHelper OFF: the SOS row is n/a and demands nothing.
+    const sosOff = mount({ plugin_travelHelper: 'false' });
+    t.assert((sosOff._innerHTML.match(/tp-full-item na/g) || []).length === 1 &&
+      sosOff._innerHTML.includes('Emergency SOS Protocol'),
+      'travelHelper off: exactly one n/a row, and it is the SOS row');
+    t.assert(sosOff._innerHTML.includes('Plugin disabled — n/a.'),
+      '…with the shared plugin-disabled copy');
+    t.assert(!/data-tp-full-act="sos"/.test(sosOff._innerHTML),
+      'a disabled SOS row is never a drill-down demanding a contact');
+    t.assert(!sosOff._innerHTML.includes('No emergency contact set'),
+      '…and never nags for one');
   });
 
   await tester.group('plugin-disabled pillars render n/a rows (no button, no credit)', (t) => {
