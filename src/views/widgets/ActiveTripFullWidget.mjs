@@ -557,9 +557,36 @@ function _getElapsedSecs() {
       (window.localStorage && window.localStorage.getItem('mission_deployed_at')) ||
       (window.lastApiResult && window.lastApiResult.deployedAt);
     if (!raw) return null;
-    var deployed = new Date(isNaN(Number(raw)) ? raw : Number(raw));
-    if (isNaN(deployed.getTime())) return null;
-    return Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
+    var depMs = _deployStampMs(raw);
+    if (depMs == null) return null;
+    return Math.max(0, Math.floor((Date.now() - depMs) / 1000));
+  } catch (_) { return null; }
+}
+
+// A deploy stamp as epoch ms — epoch ms, or the legacy en-GB "DD/MM/YYYY HH:MM"
+// string the deploy flow used to write.
+//
+// `new Date('05/11/2026 13:02')` reads that string MONTH-first, i.e. 11 May, so
+// a trip started on 5 November reported "178d 1h 0m" elapsed (user report
+// 2026-11: "after I restarted this shows a weird number"). Day-first when the
+// string is day-first, exactly like the hero's `atParseDeployStamp`.
+function _deployStampMs(raw) {
+  if (raw == null || raw === '') return null;
+  try {
+    var s = String(raw).trim();
+    if (s === '') return null;
+    if (/^\d+$/.test(s)) {
+      var n = Number(s);
+      return isFinite(n) ? n : null;
+    }
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+    if (m) {
+      var d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]),
+        Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+      return isNaN(d.getTime()) ? null : d.getTime();
+    }
+    var parsed = new Date(s);
+    return isNaN(parsed.getTime()) ? null : parsed.getTime();
   } catch (_) { return null; }
 }
 

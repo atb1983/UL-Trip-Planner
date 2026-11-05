@@ -7203,6 +7203,12 @@ function atParseDeployStamp(raw) {
   } catch (_) { return null; }
 }
 
+// Published: the companion card, the timer widgets and any other reader of
+// `mission_deployed_at` must parse the legacy "DD/MM/YYYY HH:MM" stamps the same
+// day-first way this one does — a local month-first copy is how a 5 November
+// trip reported "178d" elapsed (user report 2026-11).
+if (typeof window !== 'undefined') window.atParseDeployStamp = atParseDeployStamp;
+
 // Self-heal legacy locale-string stamps to canonical epoch ms. Runs at boot
 // (atInit) and on every deployed-mode sync so ALL consumers — the hero
 // timer, atElapsedSinceDeploy, the timer widgets and the completed-trip
