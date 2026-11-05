@@ -261,9 +261,30 @@ function _packedRowBadges(g) {
  * `count` is the number of rows the band carries; zero renders nothing, so a
  * pack with no plan rows gains no newly empty band.
  */
+/**
+ * May the pack show plan rows at all?
+ *
+ * The rows come from Hydration & Nutrition, so with that plugin off there is no
+ * plan to name and no amounts to follow (user report 2026-11: with the plugin
+ * disabled the pack still carried "From your meal plan", two plan rows and a
+ * note pointing at a planner the user had switched off). A host with NO seam at
+ * all (a sandbox, a partial boot) keeps rendering: "there is no plugin switch"
+ * is not "the plugin is off", and guessing would silently empty every pack.
+ */
+function _planRowsVisible() {
+  try {
+    if (typeof window === 'undefined') return true;
+    if (typeof window.globalIsPluginEnabled !== 'function') return true;
+    return !!window.globalIsPluginEnabled('hydrationNutrition');
+  } catch (_) { return true; }
+}
+
 function _planSectionHtml(rowsHtml, count, tr) {
   var t = tr || function (_k, fb) { return fb; };
   if (!count || !rowsHtml) return '';
+  // The band IS the plan's, so it goes with the plan's plugin — and the rows it
+  // carries go with it, since the caller nests every plan-owned row inside it.
+  if (!_planRowsVisible()) return '';
   var countTxt = t('widget.gearpack.planSectionCount', '{n} from the plan').replace('{n}', String(count));
   var countAria = t('widget.gearpack.planSectionCountAria', '{n} rows come from your meal plan').replace('{n}', String(count));
   return '<div class="gp-sub-sec gp-plan-sec" data-gp-sub-plan="1">' +

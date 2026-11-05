@@ -8543,14 +8543,18 @@ async function runTests() {
       && on.meal.indexOf('data-gp-swap') === -1,
       'an unpacked plan row offers no actions at all (got ' + on.meal.slice(0, 400) + ')');
 
-    /* The escape hatch: with the planner plugin OFF there is no surface to send
-       the user to, so an orphaned plan row must stay removable or it is stuck on
-       the checklist forever. */
+    /* With the planner plugin OFF its rows are not the pack's to show at all
+       (user request 2026-11: "if hydration and nutrition plugin is disabled, we
+       cannot add <from your meal plan>"). The band and every row inside it go
+       together, so the old "keep Remove on an orphaned plan row" escape hatch
+       has nothing left to protect — a row that is not drawn needs no action. */
     const off = render(false);
-    t.assert(off.plan.indexOf('data-gp-delete') !== -1,
-      'with the meal planner unavailable, the plan row keeps Remove (got ' + off.plan.slice(0, 400) + ')');
-    t.assert(off.plan.indexOf('Set in the meal planner') === -1,
-      'and does not point at a surface the user cannot open');
+    t.assert(off.html.indexOf('data-gp-sub-plan') === -1,
+      'with the meal planner unavailable, no plan band renders (got '
+        + (off.html.match(/data-gp-sub-plan/g) || []).length + ')');
+    t.assert(off.plan === '', 'and the plan rows it carried are gone with it');
+    t.assert(off.user !== '' && off.user.indexOf('data-gp-delete') !== -1,
+      'the user\u2019s own rows are untouched by the plan\u2019s switch');
   });
 
   await tester.group('a packed placeholder never claims "In your closet"', (t) => {
