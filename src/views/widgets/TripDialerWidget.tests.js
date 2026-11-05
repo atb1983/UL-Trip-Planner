@@ -2199,6 +2199,28 @@ async function runTests() {
     const water3 = slot3.querySelector('[data-bind="tp-water"]');
     t.assert(water3 && water3.textContent === '3.4L',
       'hydration bridge: water cell shows the canonical trip total (got ' + (water3 && water3.textContent) + ')');
+
+    // …and the cell belongs to the PLUGIN: Hydration & Nutrition off means no
+    // water figure at all, never a dangling "0L" for a feature the user has
+    // switched off (user report 2026-11: the water cell kept rendering).
+    const sb4 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: {
+      _store: { plugin_hydrationNutrition: 'false' },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    } } });
+    sb4.sandbox.window.isMissionLocked = true;
+    sb4.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: function () { return {}; },
+      calculate: function () { return { totalWater: 3.4 }; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb4.sandbox);
+    const slot4 = buildMockSlot('slot-trip-dialer-at');
+    sb4.sandbox.window.mountTripDialerWidget(slot4, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+    t.assert(slot4._innerHTML.indexOf('data-bind="tp-water"') === -1,
+      'hydrationNutrition off: the water cell is not rendered');
+    t.assert(slot4._innerHTML.indexOf('data-bind="tp-elapsed"') !== -1,
+      'hydrationNutrition off: the rest of the live metrics row still renders');
   });
 
   await tester.group('active phase: dark sky counts down to sunrise (not a past sunset)', (t) => {

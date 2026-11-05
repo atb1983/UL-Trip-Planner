@@ -4101,7 +4101,11 @@ function mountTripDialerWidget(slotEl, props) {
       + trackHtml
       + '<div class="tp-metrics tp-live-metrics">'
       + (resupplyNote ? (resupplyMdRows ? '<div class="tp-metric-item tp-resupply-cell tp-resupply-cell--multi" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyAria', 'Resupply plan')) + '"><span aria-hidden="true">⚠️</span> ' + resupplyNote + resupplyMdRows + '</div>' : '<div class="tp-metric-item tp-resupply-cell" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyAria', 'Resupply plan')) + '"><span aria-hidden="true">⚠️</span> ' + resupplyNote + '</div>') : '')
-      + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day')) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>'
+      // The water figure is the HYDRATION plugin's number, so the cell goes
+      // with the plugin: a user who switched Hydration & Nutrition off must not
+      // be shown a bare "0.7L" for a feature they do not have (same rule the
+      // radar cells follow — skipped, never shown dangling).
+      + (isPluginEnabled('hydrationNutrition') ? '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day')) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>' : '')
       + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
       + '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + sunState.ico + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>'
       + '</div></div>';
@@ -4287,7 +4291,7 @@ function mountTripDialerWidget(slotEl, props) {
   setBind(slotEl, 'tp-whats-next', whatsNext);
   // Live on-trail metrics (only meaningful in the active phase; '—' otherwise)
   setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
-  setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
+  if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
   setBind(slotEl, 'tp-elapsed', (phase === 'active') ? elapsedTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);
