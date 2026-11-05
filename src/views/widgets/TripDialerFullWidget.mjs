@@ -946,7 +946,26 @@ function mountTripDialerFull(slotEl, props) {
   // route/weather/gear/pitch/sos instead of the trailhead and the stops under
   // it: the header described a list the reader was not looking at. One tally,
   // made over the rows this box rendered.
-  var section1Html = '<div class="tp-full-box highlight" data-box="radar">'
+  // The pre-trail Go / No-Go radar is DASHBOARD-mode planning content (user
+  // request 2026-11: "do not show this unless we are in the dashboard mode").
+  // Once the shell is deployed the same checklist heads a live trip with plan
+  // pillars (route, forecast, pack, pitch) — e.g. "Atmospheric Departure
+  // Window … Forecast loaded for your departure window" beside a trip already
+  // on the trail. Shell mode is the gate, not the phase: a deployed mission
+  // whose start is still ahead correctly reads 'prep', and that is exactly the
+  // case the user was looking at. The live milestones box (phase 'active') is
+  // trail content and stays.
+  var _shellModeNow = '';
+  try {
+    var _sm = (typeof window !== 'undefined') ? window.globalShellMode : null;
+    if (_sm) {
+      _shellModeNow = (typeof _sm.check === 'function')
+        ? String(_sm.check() || '')
+        : String(_sm.currentMode || '');
+    }
+  } catch (_) { _shellModeNow = ''; }
+  var _onTrailShell = (_shellModeNow === 'deployed' || _shellModeNow === 'wrapped');
+  var section1Html = (phase === 'prep' && _onTrailShell) ? '' : '<div class="tp-full-box highlight" data-box="radar">'
     + '<div class="tp-full-box-head"><span>' + sectionHead + '</span>'
     + '<span class="tp-mono">' + doneCount + ' / ' + applicable + '</span></div>'
     + '<div class="tp-full-list">' + itemsHtml + '</div></div>';

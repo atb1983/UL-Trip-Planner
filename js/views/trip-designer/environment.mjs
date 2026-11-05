@@ -1297,6 +1297,26 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
         _cursor = new Date(_cursor.getFullYear(), _cursor.getMonth(), _cursor.getDate() + 1);
       }
       if (_slots.length) out.subDayAgg = _wh.aggregateSubDayWeather(_slots);
+      // THE WINDOW'S FIRST MOMENT IS OFTEN ALREADY UNDERWAY. Hourly slots sit
+      // on the hour (11:00, 12:00…), so a window that opens at 10:44 has no
+      // slot until 11:00 and its range started an hour late: the card read
+      // "7–11°C" under the Trip chip while the Now chip beside it read 4°C
+      // (user report 2026-11: "the NOW time and date should be included in the
+      // trip window … I expect in this case to see 4-11º"). The live current
+      // reading IS the window's own first slot, so fold it in whenever now is
+      // inside the window — never when the window is still ahead, where it
+      // would be a fact about this instant wearing the plan's label.
+      if (out.subDayAgg && wxAll && typeof wxAll.temp === 'number' && isFinite(wxAll.temp)) {
+        var _nowMs = Date.now();
+        if (_start.getTime() <= _nowMs && _nowMs <= _end.getTime()) {
+          var _lo0 = (typeof out.subDayAgg.tempMin === 'number') ? out.subDayAgg.tempMin : wxAll.temp;
+          var _hi0 = (typeof out.subDayAgg.tempMax === 'number') ? out.subDayAgg.tempMax : wxAll.temp;
+          out.subDayAgg = Object.assign({}, out.subDayAgg, {
+            tempMin: Math.min(_lo0, wxAll.temp),
+            tempMax: Math.max(_hi0, wxAll.temp),
+          });
+        }
+      }
     }
   }
   // A short plan that crosses midnight ALSO has a day-band aggregate (two

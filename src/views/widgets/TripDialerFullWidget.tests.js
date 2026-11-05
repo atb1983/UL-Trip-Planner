@@ -654,6 +654,30 @@ async function runTests() {
       '…and the row is not done');
   });
 
+  await tester.group('deployed shell: the pre-trail radar is dashboard-only', (t) => {
+    // User request 2026-11: the Go / No-Go radar is PLANNING content, so it must
+    // not head a deployed trip — where "Forecast loaded for your departure
+    // window" / "Route & Waypoint GPS Loaded" read as plan steps for a trip the
+    // user has already started.
+    const onTrail = buildSandbox({ overrides: { window: { globalShellMode: { check: function () { return 'deployed'; } } } } });
+    vm.runInContext(stripEsm(mjsSrc), onTrail.sandbox);
+    const slot = buildMockSlot();
+    onTrail.sandbox.window.mountTripDialerFull(slot, {});
+    t.assert(slot._innerHTML.indexOf('Go / No-Go Radar') === -1,
+      'deployed shell: no pre-trail radar box on the Active Trip inspector');
+    t.assert(slot._innerHTML.indexOf('at-insp-trip-dialer') !== -1,
+      'deployed shell: the inspector chrome still mounts');
+
+    // Control: the same prep state in dashboard mode keeps the radar — the gate
+    // is the shell mode, not a blanket removal of the surface.
+    const dash = buildSandbox({ overrides: { window: { globalShellMode: { check: function () { return 'dashboard'; } } } } });
+    vm.runInContext(stripEsm(mjsSrc), dash.sandbox);
+    const slot2 = buildMockSlot();
+    dash.sandbox.window.mountTripDialerFull(slot2, {});
+    t.assert(slot2._innerHTML.indexOf('Go / No-Go Radar') !== -1,
+      'dashboard shell: the pre-trail radar still renders');
+  });
+
   await tester.group('dashboard System Readiness & Data Gaps renders a live checklist (mockup §Readiness)', (t) => {
     // (a) Fully populated → all 6 foundations done, 6 / 6 badge, ✓ checks.
     const lsA = { _store: {

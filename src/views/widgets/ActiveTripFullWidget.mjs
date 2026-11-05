@@ -2378,6 +2378,28 @@ function _atfDeployOrReview() {
 // line under the status strip — now temp + feels, start-day hi/lo, wind,
 // rain — plus a hazard count chip and a Review button when serious hazards
 // are unacknowledged. Same real seams as the full card.
+// FINISH TRIP on a LIVE trip means what the AT canvas's own finish CTA means:
+// complete the trip and open the wrap. The footer button used to open the
+// summary panel instead, leaving the trip live — a FINISH TRIP press that
+// finished nothing (user report 2026-11: "this button should trigger exactly
+// the same as #at-finish-trip-cta"). It CLICKS that control rather than
+// re-implementing its flow, so the two entry points can never diverge; the
+// seams below are only the fallbacks for a canvas that is not mounted.
+function _atfFinishTrip() {
+  try {
+    var cta = (typeof document !== 'undefined' && document && typeof document.getElementById === 'function')
+      ? document.getElementById('at-finish-trip-cta') : null;
+    if (cta && typeof cta.click === 'function') { cta.click(); return; }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined') {
+      if (typeof window.atCompleteActiveTrip === 'function') { window.atCompleteActiveTrip(); return; }
+      if (typeof window.globalFinishMission === 'function') { window.globalFinishMission(); return; }
+      if (typeof window.globalShowPanel === 'function') { window.globalShowPanel('summary'); }
+    }
+  } catch (_) {}
+}
+
 function _atfConditionsCompactHtml(draft, wData, state) {
   try {
     // Same defect as the full card, same fix: a payload that never arrived is a
@@ -4144,9 +4166,11 @@ function mountActiveTripFull(slotEl, props) {
           // LOG MY TRIP — the tap moves the user to the Journal panel
           // (deploy already happened; we never re-launch). With the journal
           // plugin off there is no journal — the CTA reads FINISH TRIP and
-          // routes to the summary, matching the AT canvas.
-          if (typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel(journalOn ? 'journal' : 'summary');
+          // finishes the trip exactly like the AT canvas's own finish CTA.
+          if (journalOn) {
+            if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
+          } else {
+            _atfFinishTrip();
           }
         } else {
           _atfDeployOrReview();
@@ -5232,8 +5256,13 @@ function mountActiveTripFull(slotEl, props) {
   if (launchBtn) {
     launchBtn.addEventListener('click', function () {
       if (state === 'active') {
-        if (typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel(journalOn ? 'journal' : 'summary');
+        // Journal on → LOG MY TRIP moves to the Journal panel. Journal off →
+        // the CTA is FINISH TRIP, and it must complete the trip the way the AT
+        // canvas's #at-finish-trip-cta does (see _atfFinishTrip).
+        if (journalOn) {
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
+        } else {
+          _atfFinishTrip();
         }
       } else {
         _atfDeployOrReview();
