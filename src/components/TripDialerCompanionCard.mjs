@@ -742,12 +742,11 @@ function _renderOnTrailCard(params, phase) {
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer', {})) + '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span></span>'
-    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details', {})) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand', {})) + '">▾</button>'
-    // The card is the widget's on-trail home, but the FULL view was only
-    // reachable by knowing the whole card is clickable. This is the same ⛶
-    // affordance the widget chrome uses, in the card's own head: the click
-    // bubbles to the host's activation, which opens the full panel.
+    // ORDER: open-full THEN collapse (user request 2026-11), the same order the
+    // Trip Score card's head uses — the ▾ toggle is the last control in the row,
+    // so the two card heads read the same way.
     +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>'
+    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details', {})) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand', {})) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   progressHtml

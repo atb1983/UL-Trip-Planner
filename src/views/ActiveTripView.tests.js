@@ -16390,7 +16390,10 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
   // The Trip Timer widget's own reload fallback (mission flags when the
   // confirm-state key is missing) is covered in TimerWidget.tests.js.
 
-  // Pre-deploy countdown >24h: the hero timer uses the days format too.
+  // Pre-deploy: the hero states the DEPARTURE CLOCK (user request 2026-11:
+  // "it should always say the time. not the words (a few minutes etc)" — the
+  // relative wording moved to the Trip Dialer's Start Hour cell). `cd` above
+  // still pins the vocabulary the dialer reads through the same seam.
   const binds3 = {};
   const preCanvas = {
     querySelector: function (sel) {
@@ -16407,8 +16410,8 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
     JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: new Date(Date.now() + 377895000).toISOString(), intensity: 'low' }));
   sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   sb.atHydrateHeroTimer(preCanvas);
-  tester.assert(/^\d+d \d+h \d+m$/.test(binds3['at-hero-timer'] || ''),
-    'pre-deploy countdown >24h shows the days format (got "' + binds3['at-hero-timer'] + '")');
+  tester.assert(/^\d{2}:\d{2}$/.test(binds3['at-hero-timer'] || ''),
+    'pre-deploy hero shows the departure clock, never a phrase (got "' + binds3['at-hero-timer'] + '")');
   tester.assert(String(binds3['at-hero-timer-sub'] || '').toLowerCase().indexOf('starts') !== -1,
     'pre-deploy countdown sublabel reads Starts in (got "' + binds3['at-hero-timer-sub'] + '")');
 
@@ -16433,9 +16436,11 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
     JSON.stringify({ startDate: new Date(Date.now() + 7200000).toISOString(), intensity: 'low' }));
   sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   sb.atHydrateHeroTimer(lenientCanvas);
-  // User request: a start two hours out reads "a few hours", not 00:02:00.
-  tester.assert(/^(a few hours|unas horas)$/.test(String(binds3b['at-hero-timer'] || '')),
-    'pre-deploy countdown reads in words, not a ticking clock (got "' + binds3b['at-hero-timer'] + '")');
+  // User request 2026-11: the hero states the DEPARTURE CLOCK (a start two
+  // hours out reads its time), and the relative wording — "a few hours",
+  // "in 2 h" — is the Trip Dialer's Start Hour cell.
+  tester.assert(/^\d{2}:\d{2}$/.test(String(binds3b['at-hero-timer'] || '')),
+    'pre-deploy hero reads the departure time, never a phrase (got "' + binds3b['at-hero-timer'] + '")');
   tester.assert(String(binds3b['at-hero-timer-sub'] || '').toLowerCase().indexOf('starts') !== -1,
     'lenient countdown sublabel still reads Starts in (got "' + binds3b['at-hero-timer-sub'] + '")');
   // The lenient read must not leak into other branches: a live trip with a

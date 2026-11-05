@@ -770,7 +770,7 @@
           + '</div>'
           + '<div class="sp-detail-body">'
           + '<div class="prof-edit-field"><label for="prof-em-name">' + _t('panel.profile.emergencyName', 'Contact name') + '</label><input type="text" id="prof-em-name" value="' + _esc(p.emergencyName) + '" class="prof-edit-input" placeholder="Maria" autocomplete="off"></div>'
-          + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="+34 600 123 456" autocomplete="off"></div>'
+          + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="+34 600 123 456" autocomplete="off" inputmode="tel" pattern="[0-9+()\\s.\\-]*"></div>'
           + '<div class="prof-edit-field"><label for="prof-em-phone" class="prof-edit-hint">' + _t('panel.profile.emergencyHint2', 'Leave empty to clear. Shown on the active trip card.') + '</label></div>'
           + '<div class="prof-edit-field prof-edit-error" id="prof-em-error" role="alert" aria-live="polite"></div>'
           + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
@@ -784,6 +784,21 @@
         setTimeout(function () {
           var nameInput = document.getElementById('prof-em-name');
           if (nameInput) nameInput.focus();
+          // A phone field takes a phone number, not prose (user report
+          // 2026-11: "do not allow to type letters"): every keystroke and paste
+          // is filtered to digits and the punctuation a number can carry, so the
+          // stored contact is always dialable. `inputmode` + `pattern` on the
+          // input give the same rule to the keyboard and to the browser.
+          var phoneInput = document.getElementById('prof-em-phone');
+          if (phoneInput) {
+            var cleanPhone = function () {
+              var raw = String(phoneInput.value || '');
+              var next = raw.replace(/[^0-9+()\s.\-]/g, '');
+              if (next !== raw) phoneInput.value = next;
+            };
+            phoneInput.addEventListener('input', cleanPhone);
+            phoneInput.addEventListener('paste', function () { setTimeout(cleanPhone, 0); });
+          }
           var saveBtn = document.getElementById('prof-em-save');
           if (saveBtn) {
             saveBtn.addEventListener('click', function () {
@@ -967,7 +982,7 @@
         + '</div>'
         + '<div class="sp-detail-body">'
         + '<div class="prof-edit-field"><label for="prof-em-name">' + _t('panel.profile.emergencyName', 'Contact name') + '</label><input type="text" id="prof-em-name" value="' + _esc(p.emergencyName) + '" class="prof-edit-input" placeholder="Maria" autocomplete="off"></div>'
-        + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="+34 600 123 456" autocomplete="off"></div>'
+        + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="+34 600 123 456" autocomplete="off" inputmode="tel" pattern="[0-9+()\\s.\\-]*"></div>'
         + '<div class="prof-edit-field"><label for="prof-em-phone" class="prof-edit-hint">' + _t('panel.profile.emergencyHint2', 'Leave empty to clear. Shown on the active trip card.') + '</label></div>'
         + '<div class="prof-edit-field prof-edit-error" id="prof-em-error" role="alert" aria-live="polite"></div>'
         + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
@@ -1000,7 +1015,23 @@
                   window.globalRightInspector.closeSubPanel();
                 }
               } catch (_) {}
-              if (typeof onSaved === 'function') onSaved();
+              // Same phone rule as the setup flow: digits and the punctuation a
+              // number can carry, nothing else (user report 2026-11: "do not
+              // allow to type letters").
+              if (typeof onSaved === 'function') {
+                var _phoneEl = document.getElementById('prof-em-phone');
+                if (_phoneEl && !_phoneEl.__profPhoneBound) {
+                  _phoneEl.__profPhoneBound = true;
+                  var _cleanPhone = function () {
+                    var _raw = String(_phoneEl.value || '');
+                    var _next = _raw.replace(/[^0-9+()\s.\-]/g, '');
+                    if (_next !== _raw) _phoneEl.value = _next;
+                  };
+                  _phoneEl.addEventListener('input', _cleanPhone);
+                  _phoneEl.addEventListener('paste', function () { setTimeout(_cleanPhone, 0); });
+                }
+                onSaved();
+              }
             } catch (_) {
               saveBtn.disabled = false;
               saveBtn.textContent = '💾 ' + _t('panel.common.save', 'Save');

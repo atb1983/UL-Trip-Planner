@@ -7146,9 +7146,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     //    door opens a panel, so they stay — this strip is their only home now,
     //    and hiding them with the seam would delete two working actions.
     const noPack = mountWith({ noBridge: true });
-    t.assert(noPack.html.indexOf('hnp-gf-track') === -1 && noPack.html.indexOf('data-hnp-gear-confirm') === -1
+    // The CONFIRM now survives the missing bridge on a live trip (user report
+    // 2026-11: "we are missing the Confirm button (if gear plugin is disabled)"):
+    // on the Meals tab it writes the PLAN's own flag, so it never needed the
+    // pack's seam. Progress and bulk writes still do, and still stay away.
+    t.assert(noPack.html.indexOf('hnp-gf-track') === -1
       && noPack.html.indexOf('data-hnp-gear-pack-all') === -1,
       'a surface without the pack bridge states no progress and offers no bulk write');
+    t.assert(noPack.html.indexOf('data-hnp-gear-confirm') !== -1,
+      'but the plan can still be confirmed from here — that press is the plan\u2019s own');
     t.assert(noPack.html.indexOf('hnp-gear-foot') !== -1
       && noPack.html.indexOf('data-hnp-pack-all') === -1
       && noPack.html.indexOf('data-hnp-open-pack') !== -1,

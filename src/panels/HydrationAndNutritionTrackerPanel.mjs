@@ -7675,10 +7675,22 @@ function _packOpenHtml() {
       // whole markup — footer gone, nothing to press. The DOOR and the panel's
       // close-out do not read the seam, so they are what it shows instead.
       var noSeamActions = _packAvailable() ? _packOpenHtml() : '';
+      // The CONFIRM survives the missing seam (user report 2026-11: "we are
+      // missing the Confirm button (if gear plugin is disabled)"). It is the
+      // planner's own close-out — on the Meals tab it writes the PLAN's flag
+      // (`globalConfirmMeals`), not the pack's — so losing the pack bridge must
+      // not take it away from a live trip. The gear hand-off it normally does
+      // is guarded inside the handler, so the press is still honest here.
+      var noSeamConfirm = _hasTrip()
+        ? '<div class="hnp-gf-line hnp-gf-line--acts"><button type="button" class="hnp-gf-confirm" data-hnp-gear-confirm aria-pressed="false" title="'
+            + _esc(_t('panel.hydrationNutrition.footConfirmMeals', 'Confirm these meals')) + '"><span aria-hidden="true">\u2705</span> '
+            + _esc(_t('panel.hydrationNutrition.footConfirmMeals', 'Confirm these meals')) + '</button></div>'
+        : '';
       var covNoSeam = _footCoverage
         ? '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
           + (noSeamActions ? '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>' : '')
-        : (noSeamActions ? '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>' : '');
+          + noSeamConfirm
+        : (noSeamActions ? '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>' : '') + noSeamConfirm;
       if (!covNoSeam) return _closeFootHtml();
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
         + covNoSeam

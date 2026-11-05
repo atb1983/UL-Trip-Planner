@@ -11724,6 +11724,21 @@ function atFormatHeroCountdown(secs) {
   if (secs < 6 * 3600) return atHeroTimerCopy('widget.activeTrip.heroInFewHours', 'a few hours');
   return atHeroTimerCopy('widget.activeTrip.heroInHours', '{n} h', { n: Math.min(23, Math.round(secs / 3600)) });
 }
+// The Trip Dialer's Start Hour cell states the same countdown in words, so the
+// buckets above are published rather than copied: one vocabulary for "how soon"
+// across the hero (which now shows the clock) and the card.
+if (typeof window !== 'undefined') window.atFormatHeroCountdown = atFormatHeroCountdown;
+
+// The pre-deploy hero readout is the DEPARTURE TIME (user request 2026-11: "it
+// should always say the time, not the words (a few minutes etc). where we need
+// to show the a few minutes, a few hours, in 2 hours ... was here [the Trip
+// Dialer's Start Hour cell]"). So the hero answers "at what time", and the
+// relative wording lives on the card, which is the surface asking "how soon".
+function atFormatStartClock(ms) {
+  var d = new Date(Number(ms) || 0);
+  if (isNaN(d.getTime())) return '--:--';
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
 
 // ── A logged break, stated on the LIVE STEP ─────────────────────────┐
 // User request: "show a running break on the trail step and trip timeline
@@ -11834,7 +11849,7 @@ function atHydrateHeroTimer(canvas) {
           timerText = '00:00:00';
           subText = 'Start time passed';
         } else {
-          timerText = atFormatHeroCountdown(diff);
+          timerText = atFormatStartClock(startMs);
           subText = 'Starts in';
         }
       }
