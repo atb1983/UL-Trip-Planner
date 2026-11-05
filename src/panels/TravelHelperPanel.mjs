@@ -3504,6 +3504,25 @@
         return !!_openKitModal(rec);
       } catch (_) { return false; }
     };
+    // ONE door to the triage flow for surfaces OUTSIDE this panel — today the
+    // Trip Dialer's always-on "?" button (user request 2026-11). The
+    // questionnaire, its answers and the advice are this panel's; a caller only
+    // asks for the flow and gets the sheet revealed. Without this, every
+    // surface that offers "I have a problem" would carry its own copy of "start
+    // the triage, then mount the panel" — and they would drift apart on which
+    // panel id to open.
+    window.travelHelperRunTriage = function () {
+      var opened = false;
+      try { opened = TravelHelperPanel.runAction('triage') === true; } catch (_) { opened = false; }
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('travelHelper');
+        } else if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('travelHelper');
+        }
+      } catch (_) { /* the inspector reports its own failures */ }
+      return opened;
+    };
     _wireOnce();
   }
 })();

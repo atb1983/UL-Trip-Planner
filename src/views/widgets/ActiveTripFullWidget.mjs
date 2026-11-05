@@ -4195,6 +4195,27 @@ function mountActiveTripFull(slotEl, props) {
   var companionCardHtml = _companionCardHtml(draft, state, wData);
 
   var _roleLabelFull = _wpRole === 'destination' ? _t('widget.activeTrip.role.destination', 'Destination') : (_wpRole === 'trip' ? _t('widget.activeTrip.role.trip', 'Trip') : _t('widget.activeTrip.role.start', 'Start'));
+  // Tabs Bar — plugin-gated (user request): tabs whose owning plugin is
+  // disabled are omitted entirely, mirroring the stepper skipping the step and
+  // the rail dropping the button.
+  //
+  // ONE tab is not a choice: when Gear and Route are both gated off the strip
+  // was a single selected pill above the cards, saying "you are here" to a
+  // reader who never had anywhere else to go (user request 2026-11: "if only 1
+  // tab we can hide it"). The bar is therefore built only when at least two
+  // tabs survive the plugin gates — the panes and their ids are untouched, so a
+  // surface that still activates one of them by name keeps working.
+  var tabsBarHtml = '';
+  var tabButtonsHtml = '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + (state === 'active' ? '📊 Status' : (state === 'complete' ? '📊 Summary' : '📋 Briefing')) + '</button>';
+  if (tabGearOn) {
+    tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : '🎒 Gear Pack')) + '</button>';
+  }
+  if (tabRouteOn) {
+    tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="route">🌍 ' + _esc(_t('widget.activeTrip.tab.route', 'Route & Stops')) + '</button>';
+  }
+  if ((tabButtonsHtml.match(/data-atf-tab=/g) || []).length > 1) {
+    tabsBarHtml = '<div class="atf-tabs-bar">' + tabButtonsHtml + '</div>';
+  }
   var html =
     '<div class="atf-widget">' +
       
@@ -4204,17 +4225,7 @@ function mountActiveTripFull(slotEl, props) {
         '<span class="atf-badge' + (atfBadge.cls ? ' ' + atfBadge.cls : '') + '"><span class="dot" aria-hidden="true"></span> ' + _esc(atfBadge.label) + '</span>' +
       '</div>' +
 
-      // Tabs Bar — plugin-gated (user request): tabs whose owning plugin
-      // is disabled are omitted entirely, mirroring the stepper skipping
-      // the step and the rail dropping the button.
-      '<div class="atf-tabs-bar">' +
-        '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + (state === 'active' ? '📊 Status' : (state === 'complete' ? '📊 Summary' : '📋 Briefing')) + '</button>' +
-        (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : '🎒 Gear Pack')) + '</button>' : '') +
-        // (No "✅ Gear checklist" tab button: removed at the user's request.
-        // The gearcheck PANE below is still rendered and still mounts the card
-        // when a surface activates it — only the strip entry is gone.)
-        (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 ' + _esc(_t('widget.activeTrip.tab.route', 'Route & Stops')) + '</button>' : '') +
-      '</div>' +
+      tabsBarHtml +
 
       // Body Panes
       '<div class="atf-body">' +

@@ -347,6 +347,16 @@ var TP_CSS = ''
   // gone (user request), so the right-justification moves to the trigger — the
   // same edge it produced before, with one control instead of two.
   + '.tp-widget-shell--dash .w-h .wam-trigger{margin-left:auto}'
+  // Always-on "I have a problem" (user request 2026-11): a small round "?" in
+  // the header row, on every surface and in every phase, because the moment a
+  // user needs it is the moment they cannot go looking through panels. 30px is
+  // a documented exception to the 44px target rule — it lives inside the
+  // widget header beside the readiness dial, and the card body remains the
+  // primary click target; this is a secondary door, not a primary action.
+  + '.tp-help-btn{font-family:var(--font-display,"Sora",sans-serif);flex-shrink:0;width:30px;height:30px;padding:0;margin:0;border-radius:50%;border:1px solid var(--border-medium,rgba(255,255,255,0.14));background:rgba(0,0,0,0.35);color:var(--text-secondary,#94a3b8);font-size:14px;font-weight:800;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}'
+  + '.tp-help-btn:hover{background:rgba(251,191,36,0.18);border-color:rgba(251,191,36,0.45);color:#fde68a}'
+  + '.tp-help-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.tp-span-1 .tp-help-btn{width:26px;height:26px;font-size:12.5px}'
   // Compact (1-Slot) dial — matches the mockup's mode-compact rule set.
   + '.tp-span-1 .td-readiness-dial{padding:3px 7px;gap:5px}'
   + '.tp-span-1 .dial-pct-label{font-size:10.5px}'
@@ -2704,8 +2714,29 @@ function _wireRadarCellClick(slotEl) {
   slotEl.__tpRadarWired = true;
   var onClick = function (ev) {
     var t = ev && ev.target;
-    var cell = t && t.closest ? t.closest('[data-tp-radar]') : null;
+    var cell = t && t.closest ? t.closest('[data-tp-radar],[data-tp-profile-section]') : null;
     if (!cell) return;
+    // A cell that EDITS the fact it shows is a different control from one that
+    // opens a widget panel: the emergency contact cell asks the profile for its
+    // emergency section, through the one seam that knows where that editor
+    // lives (and owns the "setup unavailable" toast).
+    var profileSection = cell.getAttribute && cell.getAttribute('data-tp-profile-section');
+    if (profileSection) {
+      try {
+        if (profileSection === 'emergency' && typeof window !== 'undefined'
+            && typeof window.atOpenEmergencySetup === 'function') {
+          window.atOpenEmergencySetup();
+          return;
+        }
+        if (typeof window !== 'undefined' && window.globalRightInspector
+            && typeof window.globalRightInspector.mountPanel === 'function'
+            && window.globalRightInspector.mountPanel('profile', { section: profileSection })) return;
+        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('profile');
+        }
+      } catch (_) { /* the inspector reports its own failures */ }
+      return;
+    }
     var name = cell.getAttribute && cell.getAttribute('data-tp-radar');
     if (!name) return;
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
@@ -2723,9 +2754,11 @@ function _wireRadarCellClick(slotEl) {
 // trackers stay on the Active Trip surface.
 // `target` is the name of the WIDGET whose panel this cell opens, and it is
 // optional on purpose: a cell becomes a real <button> if and only if a panel
-// genuinely exists behind it. Home Base, Emergency Contact and Crew have no
-// single panel of their own, so they stay inert <div>s rather than shipping a
-// button that opens something unrelated.
+// genuinely exists behind it. Home Base and Crew have no single panel of their
+// own, so they stay inert <div>s rather than shipping a button that opens
+// something unrelated. Emergency Contact is the exception: it has no WIDGET
+// panel, but it has an editor (the profile's emergency section), so it is a
+// button with a `profileSection` instead of a `target` (user request 2026-11).
 //
 // A native <button>, not a div with role="button": Enter and Space, the tab
 // order and the button role then come from the platform instead of from a
@@ -2734,8 +2767,11 @@ function _wireRadarCellClick(slotEl) {
 // emoji already aria-hidden), and _wireCardInspectorClick below already skips
 // clicks landing on a button, so a radar cell can no longer also trigger
 // "open this widget's full panel".
-function _teleCell(icon, title, val, state, target) {
+function _teleCell(icon, title, val, state, target, profileSection) {
   var inner = '<div class="tele-cell-left"><span class="tele-cell-icon" aria-hidden="true">' + icon + '</span><span class="tele-cell-title">' + _esc(title) + '</span></div><span class="tele-cell-val ' + (state || '') + '">' + _esc(val) + '</span>';
+  if (profileSection) {
+    return '<button type="button" class="tele-cell tele-cell-btn" data-tp-profile-section="' + _esc(profileSection) + '">' + inner + '</button>';
+  }
   if (target) {
     return '<button type="button" class="tele-cell tele-cell-btn" data-tp-radar="' + _esc(target) + '">' + inner + '</button>';
   }
@@ -2781,7 +2817,11 @@ function _buildDashboardRadar(locale) {
     // `target` is undefined for a fact with no panel behind it, which is what
     // makes _teleCell fall back to the inert <div> instead of a button that
     // opens something unrelated.
-    cells += _teleCell(f.icon, f.label, f.value, f.tone, f.target);
+    // The emergency contact cell renders in a WARN state ("Not set") precisely
+    // because it is a fact the reader can fix — so it is the one radar cell
+    // that edits instead of navigating (user request 2026-11: "allow me to tap
+    // and change the emergency SOS").
+    cells += _teleCell(f.icon, f.label, f.value, f.tone, f.target, f.key === 'sos' ? 'emergency' : null);
   }
   return '<div class="tp-tracker-box td-radar-block" id="radar-block">'
     + '<div class="td-telemetry-strip" id="prep-telemetry">' + cells + '</div></div>';
@@ -4305,6 +4345,15 @@ function mountTripDialerWidget(slotEl, props) {
       + '</button>';
   }
 
+  // ── Help / "I have a problem" (user request 2026-11) ───────────────
+  // Always rendered: the card is the surface a stranded reader has open, and a
+  // help door that only appears once something is wrong is a door they cannot
+  // find when they need it. It is a DOOR, not an answer — the questions and the
+  // advice stay the Travel Helper panel's, reached through its single seam.
+  var helpAria = _t(locale, 'dashboard.widget.tripDialer.helpAria', 'I have a problem — get step-by-step help');
+  var helpHtml = '<button type="button" class="tp-help-btn" id="tp-help-btn"'
+    + ' aria-label="' + _esc(helpAria) + '" title="' + _esc(helpAria) + '">?</button>';
+
   // ── Mini-preview (collapsed state, user request) ────────────────
   // WidgetActionMenu's collapse calls WidgetRegistry.setWidgetState('mini'),
   // which hides every wrapper child except .w-h and .widget-mini-preview —
@@ -4345,6 +4394,7 @@ function mountTripDialerWidget(slotEl, props) {
     // `globalOpenWidgetFullPanel` seam, and every radar cell opens a panel by
     // name through the same seam. A second control for one action is how a
     // header ends up offering something the body already does.
+    + helpHtml
     + dialHtml
     + '</div>'
     + '<div class="widget-mini-preview tp-mini-preview" id="tp-mini-preview">' + miniPreviewHtml + '</div>'
@@ -5098,6 +5148,26 @@ function mountTripDialerWidget(slotEl, props) {
   // request 2026-11). The Profile panel is the one owner of `td_user_profile`'s
   // emergency fields, so this opens IT rather than growing a second form; the
   // inspector panel wins when it is mounted, the app panel is the fallback.
+  // The help door: ask the Travel Helper panel for its triage flow and let it
+  // reveal the sheet. When an older panel copy is on the page (no seam), the
+  // sheet still opens on its own triage button — never a dead control.
+  wireById('tp-help-btn', function () {
+    try {
+      if (typeof window !== 'undefined' && typeof window.travelHelperRunTriage === 'function') {
+        window.travelHelperRunTriage();
+        return;
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector
+          && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('travelHelper');
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('travelHelper');
+      }
+    } catch (_) { /* the inspector reports its own failures */ }
+  });
+
   wireById('tp-metric-sos', function () {
     try {
       if (typeof window === 'undefined') return;

@@ -10244,7 +10244,24 @@ function _packOpenHtml() {
               ? _t('panel.hydrationNutrition.autoFillOne', 'Added 1 meal to this trip')
               : _t('panel.hydrationNutrition.autoFillMany', 'Added {n} meals to this trip').replace('{n}', String(filled))), 'success');
           } else {
-            window.globalShowToast(_t('panel.hydrationNutrition.autoFillNone', 'Every meal time already has its best option.'), 'info');
+            // Nothing was added — and the count alone cannot say why. TWO
+            // different states land here: every meal time is already filled,
+            // or there was no candidate meal to place at all (an empty library,
+            // or every idea hidden/blocked by the current mode). The second one
+            // used to be told "every meal time already has a meal", which reads
+            // as a completed day over an empty one (user report 2026-11: "I
+            // click on autofill and there were no meals available").
+            var anyIdea = true;
+            try {
+              var planSlots = (planNow && planNow.plan && planNow.plan.slots) || [];
+              anyIdea = false;
+              for (var psi = 0; psi < planSlots.length; psi++) {
+                if ((((planSlots[psi] || {}).ideas) || []).length) { anyIdea = true; break; }
+              }
+            } catch (_) { anyIdea = true; }
+            window.globalShowToast(anyIdea
+              ? _t('panel.hydrationNutrition.autoFillNone', 'Every meal time already has its best option.')
+              : _t('panel.hydrationNutrition.autoFillNoMeals', 'No meals to add yet — add a meal in the library and auto-fill will place it.'), 'info');
           }
         }
         refresh();
