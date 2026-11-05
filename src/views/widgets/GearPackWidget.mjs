@@ -9574,7 +9574,46 @@ function _gpRunPackAll(names, opts) {
       // The mount that RENDERED this modal is the per-mount channel the footer
       // and the advice card both read: a mount entry is dropped on unmount, so a
       // torn-down surface resolves to no list rather than to another pack's.
-      var footEntry = _gpMountEntry(session && session.slot, false);
+      // THE FRESHEST RECORD OF THE TWO SURFACES THIS MODAL TALKS TO. The canvas
+      // the modal just rendered and the widget slot it was opened for are BOTH
+      // mounts of the same pack, and a change lands on whichever one ran: a
+      // strategy switch taken from this very canvas re-mounts the CANVAS (it
+      // never touches the slot behind the modal), while a checklist write
+      // re-mounts the SLOT. Reading the slot first left the card empty in Manual
+      // until an unrelated item was ticked (user report: the starters appeared
+      // "only after I packed an item"); reading the canvas first left it on the
+      // pre-write list after a tick. `_gpLiveMounts()` is newest-first, so the
+      // first match is the record that describes the rows on screen now.
+      var canvasEl = element.querySelector ? element.querySelector('[data-gp-em-main]') : null;
+      var _samePackSlot = function (slot) {
+        var wants = [canvasEl, session && session.slot];
+        for (var wsi = 0; wsi < wants.length; wsi++) {
+          var wantSlot = wants[wsi];
+          if (!wantSlot) continue;
+          if (slot === wantSlot) return true;
+          // The canvas mounts into a child of its own root (the card wrapper), so
+          // the record's slot is not necessarily `canvasEl` itself.
+          try {
+            if (typeof wantSlot.contains === 'function' && wantSlot.contains(slot)) return true;
+          } catch (_) { /* a non-DOM slot keeps the next candidate */ }
+        }
+        return false;
+      };
+      var liveNow = _gpLiveMounts();
+      var footEntry = null;
+      var footWithStarters = null;
+      for (var lmi = 0; lmi < liveNow.length && !(footEntry && footWithStarters); lmi++) {
+        var lmEntry = liveNow[lmi];
+        if (!lmEntry || !lmEntry.slot || !_samePackSlot(lmEntry.slot)) continue;
+        if (!footEntry) footEntry = lmEntry;
+        if (!footWithStarters && (lmEntry.starterItems || []).length) footWithStarters = lmEntry;
+      }
+      // An EMPTY starter list is a real answer (nothing left to add) AND the
+      // fingerprint of a mount that rendered a reduced surface, so the sibling
+      // record of this same pack that DID publish rows is the better witness —
+      // newest-first, so it is the freshest one that has anything to say.
+      if (footWithStarters) footEntry = footWithStarters;
+      if (!footEntry) footEntry = _gpMountEntry(session && session.slot, false);
       // …and when THIS slot has no record — the modal can be opened for a
       // surface that mounted before the pack did, or that re-mounted since —
       // the ONE live pack mount is the same trip's list. Without this the card

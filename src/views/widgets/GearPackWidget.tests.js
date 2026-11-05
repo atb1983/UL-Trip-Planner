@@ -20468,6 +20468,56 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + packed.starters.map((r) => r.name).join(', ') + ')');
   });
 
+  await tester.group('switching to Manual fills the advice card straight away', async (t) => {
+    // User report: "in manual mode this is showing only after I packed an item. it
+    // should show as soon as I switch to manual". The starters are published per
+    // MOUNT, and a strategy switch taken from the Edit Pack modal re-mounts the
+    // MODAL'S CANVAS \u2014 while the card read the widget slot behind it, whose
+    // record still held the pre-switch (empty) list. Only a checklist write
+    // re-registered that slot, which is why the advice appeared after a tick.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': '{}',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, startTime: '08:00' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    sb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const mainEl = ov.querySelector('[data-gp-em-main]');
+    const adviceEl = ov.querySelector('[data-gp-em-advice]');
+    const chips = () => (adviceEl._innerHTML.match(/data-gpa-starter=/g) || []).length;
+
+    // The switch, taken from the modal's own canvas (the path the user has open).
+    mainEl.querySelector('.at-card').fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'manual' } : null) },
+      stopPropagation() {}, preventDefault() {},
+    });
+    await gpNextTurn();
+    await gpNextTurn();
+
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'manual',
+      'PRECONDITION: the switch landed (got ' + sb.storage['td_gear_pack_strategy'] + ')');
+    // NO checklist write happened, so anything on the card came from the switch
+    // itself \u2014 which is exactly what the report says does not happen.
+    const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(Object.keys(stored).length === 0,
+      'PRECONDITION: nothing was packed (got ' + JSON.stringify(stored) + ')');
+    t.assert(chips() > 0,
+      'the manual starters are on the card as soon as the mode switches '
+        + '(got ' + chips() + ' chips)');
+    t.assert(adviceEl._innerHTML.indexOf('data-gpa-starter-add') !== -1,
+      'and their category write is offered with them');
+  });
+
   return tester.report();
 }
 
