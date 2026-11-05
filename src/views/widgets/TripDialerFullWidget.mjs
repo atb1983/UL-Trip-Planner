@@ -619,6 +619,33 @@ function _openCrewPanel() {
   return false;
 }
 
+// Telemetry cards drill into the same seams the pillar rows do.
+//
+// ONE wiring function for BOTH hosts that render the grid: the inspector mount
+// and the dashboard mount. The dashboard host built the very same cards and
+// wired only its advisor / readiness / rules rows, so its cards kept the CSS
+// pointer cursor while nothing happened on a press (user report 2026-11: "those
+// items are showing a hand when hovering over. but those aren't tappable, so
+// don't do that"). The affordance was right and the behaviour was missing — so
+// the press works instead of the cursor being taken away. Idempotent per card,
+// because a repaint can re-run a mount over nodes it already wired.
+function _wireTelemetryCards(slotEl) {
+  if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+  var cards = slotEl.querySelectorAll('.tp-full-tele-card');
+  for (var i = 0; i < cards.length; i++) (function (cardEl) {
+    if (!cardEl) return;
+    if (typeof cardEl.getAttribute === 'function'
+        && cardEl.getAttribute('data-tp-tele-wired') === '1') return;
+    if (typeof cardEl.setAttribute === 'function') cardEl.setAttribute('data-tp-tele-wired', '1');
+    if (typeof cardEl.addEventListener !== 'function') return;
+    cardEl.addEventListener('click', function (ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      var act = (typeof cardEl.getAttribute === 'function') ? cardEl.getAttribute('data-tp-tele-act') : null;
+      if (act) _runFullAction(act);
+    });
+  })(cards[i]);
+}
+
 function _runFullAction(act) {
   if (typeof window === 'undefined') return;
   try {
@@ -1114,17 +1141,9 @@ function mountTripDialerFull(slotEl, props) {
     })(actRows[ai]);
   }
 
-  // Wire the telemetry card actions.
-  var teleCards = slotEl.querySelectorAll('.tp-full-tele-card');
-  for (var tci = 0; tci < teleCards.length; tci++) {
-    (function (cardEl) {
-      cardEl.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        var act = (typeof cardEl.getAttribute === 'function') ? cardEl.getAttribute('data-tp-tele-act') : null;
-        if (act) _runFullAction(act);
-      });
-    })(teleCards[tci]);
-  }
+  // Wire the telemetry card actions (the ONE shared wiring — the dashboard host
+  // calls the same function).
+  _wireTelemetryCards(slotEl);
 
   var restoreBtn = slotEl.querySelector('#tp-full-restore');
   if (restoreBtn) {
@@ -2153,6 +2172,9 @@ function mountTripDialerDashboard(slotEl, props) {
   _wireDashboardAdvisor(slotEl, props);
   _wireDashboardReadiness(slotEl);
   _wireDashboardRules(slotEl);
+  // The telemetry grid is part of THIS host too — without this the Home Base /
+  // Gear Closet cards showed a hand and did nothing.
+  _wireTelemetryCards(slotEl);
 
   // The rule count is read from its owner (getUserLogicRules) and lands AFTER
   // first paint, so the box repaints once the answer arrives. It repaints by
