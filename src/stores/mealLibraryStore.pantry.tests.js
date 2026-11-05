@@ -88,6 +88,45 @@ globalThis.window = {
   const broken = M.normalizeMeal({ slot: 'trail', kind: 'cold', kcal: 240, grams: 60, portions: 'lots', en: { name: 'Bites' } });
   assert.strictEqual(broken.portions, 1, 'a nonsense value falls back to one, never to NaN');
 
+  // ── shoppingToBuy: the read the Trip Dialer's nudge uses ───────────────
+  // The dialer is outside the panel and must not re-derive the list, so the
+  // store exposes ONE projection over the same picks, pantry and derivation.
+  // Pinned here: the counts move when the shelf does, and an unknown trip
+  // answers zeros so "could not look" can never read as "all owned".
+  const draft = { origin: 'Chamonix', destination: 'Zermatt', startDate: '2026-11-10' };
+  const shopKey = M.surfaceTripKey(draft);
+  assert.ok(shopKey, 'the draft resolves a surface trip key');
+  const added = M.addMeal({
+    slot: 'breakfast', kind: 'cold', kcal: 380, grams: 100,
+    en: { name: 'Oats', ingredients: ['60 g rolled oats', '2 tbsp nut butter'] },
+  });
+  const mealId = (added && added.id) || (M.listUserMeals()[0] || {}).id;
+  assert.ok(mealId, 'the meal landed in the library');
+  M.setSelectionCount(shopKey, mealId, 2);
+
+  const before = M.shoppingToBuy(draft);
+  assert.ok(before.total >= 2, 'the list carries the picked meal\u2019s ingredient lines');
+  assert.strictEqual(before.toBuy, before.total, 'an empty cupboard means everything is still to buy');
+  assert.strictEqual(before.owned, 0, 'and nothing is counted as owned');
+
+  const oatRow = before.items.filter((it) => /oats/i.test(String(it.label || it.name || '')))[0];
+  assert.ok(oatRow, 'the oats are one of the derived rows');
+  M.setPantryItem(shopKey, oatRow.key, true);
+  const after = M.shoppingToBuy(draft);
+  assert.strictEqual(after.toBuy, before.toBuy - 1, 'owning one line takes exactly one off the list');
+  assert.strictEqual(after.owned, 1, 'and exactly one is owned');
+  assert.strictEqual(after.total, before.total, 'the size of the list itself does not move');
+
+  // A draft with nothing in it still resolves the store's current-surface
+  // bucket, so the KEY is not the test — the counts are: no picks means no
+  // list, and a caller must read zeros as "nothing to buy or could not look",
+  // never as "everything is owned".
+  const empty = M.shoppingToBuy({});
+  assert.strictEqual(empty.total, 0, 'a draft with no picks has no ingredients');
+  assert.strictEqual(empty.toBuy, 0, 'and nothing is to buy');
+  assert.strictEqual(empty.owned, 0, 'and nothing is owned');
+  assert.deepStrictEqual(empty.items, [], 'and the item list is empty, not a guess');
+
   console.log('mealLibraryStore.pantry: all assertions passed');
 })().catch((err) => {
   console.error('mealLibraryStore.pantry: FAILED —', err && err.message);
