@@ -160,7 +160,7 @@ function _getPluginMap() {
   // under the pitch group via NOTIFICATION_TYPE_MAP.
   return {
     'system':        { id: 'system',        label: 'System Core',           icon: '🔧' },
-    'weather':       { id: 'weather',       label: 'Detailed Forecast',     icon: '🌤️' },
+    'weather':       { id: 'weather',       label: 'Weather Forecast',      icon: '🌤️' },
     'pitch':         { id: 'pitch',         label: 'Pitch Guide',           icon: '⛺' },
     'celestial':     { id: 'celestial',     label: 'Celestial Outlook',     icon: '🔭' },
     'lunar':         { id: 'lunar',         label: 'Lunar Forecast',        icon: '🌙' },

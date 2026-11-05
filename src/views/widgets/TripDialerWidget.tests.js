@@ -2184,6 +2184,24 @@ async function runTests() {
     t.assert(sun2 && sun2.textContent === '—',
       'no weather data: sunset reads — (got ' + (sun2 && sun2.textContent) + ')');
 
+    // The sunset cell is the WEATHER plugin's number, so with the forecast
+    // switched off the cell is not rendered at all (user report 2026-11: it sat
+    // there as a bare "—" for a plugin the user had turned off).
+    const sbWx = buildSandbox({ overrides: { i18nDict: i18n, localStorage: {
+      _store: { plugin_weather: 'false' },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    } } });
+    sbWx.sandbox.window.isMissionLocked = true;
+    vm.runInContext(stripEsm(mjsSrc), sbWx.sandbox);
+    const slotWx = buildMockSlot('slot-trip-dialer-at');
+    sbWx.sandbox.window.mountTripDialerWidget(slotWx, { draft: { origin: 'Trailhead', destination: 'Summit', distance: 10 }, span: 2 });
+    t.assert(slotWx._innerHTML.indexOf('data-bind="tp-sun"') === -1,
+      'weather plugin off: no sunset cell (the cell belongs to the forecast plugin)');
+    t.assert(slotWx._innerHTML.indexOf('data-bind="tp-elapsed"') !== -1,
+      'weather plugin off: the timer cell stays (it is not a weather number)');
+
     // Canonical hydration bridge present → the water cell shows ITS number
     // (the same HydrationScenarioCalculator result the tracker + pack read),
     // never a second local heuristic.

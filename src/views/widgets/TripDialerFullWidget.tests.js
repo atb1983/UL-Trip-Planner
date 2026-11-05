@@ -685,8 +685,17 @@ async function runTests() {
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="sos"'), 'Emergency SOS readiness row renders');
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="crew"'), 'Adventure Crew readiness row renders');
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="rules"'), 'Logic Rules readiness row renders');
-    t.assert(slotA._innerHTML.includes('>7 / 7<') && slotA._innerHTML.includes('>7/7<'),
-      'fully configured → readiness meta and tab badge read 7 / 7 (the HNP plan is the seventh foundation)');
+    t.assert(slotA._innerHTML.includes('data-tp-readiness-act="weather"'), 'Weather Forecast readiness row renders');
+    t.assert(slotA._innerHTML.includes('>8 / 8<') && slotA._innerHTML.includes('>8/8<'),
+      'fully configured → readiness meta and tab badge read 8 / 8 (the weather forecast is the eighth foundation)');
+    // Sorted by item TITLE (user request), not by the order the file builds them.
+    const ORDER = ['Adventure Crew &amp; Profile Ready', 'Emergency SOS Contact Set',
+      'Gear Closet Initialized', 'Home Location Configured', 'Hydration &amp; Nutrition Planned',
+      'Logic Rules Baseline Enabled', 'Trail &amp; Route Hub Active', 'Weather Forecast Ready'];
+    const orderPositions = ORDER.map(function (s) { return slotA._innerHTML.indexOf(s); });
+    t.assert(orderPositions.every(function (p) { return p !== -1; })
+      && orderPositions.slice(1).every(function (p, i) { return p > orderPositions[i]; }),
+      'readiness rows are sorted by item title (got ' + orderPositions.join(',') + ')');
     t.assert(slotA._innerHTML.includes('Boulder, CO · base coordinates ready'), 'home row desc reflects the real home location');
     //
     // The migration itself, as an assertion: the store's answer is what paints,
@@ -734,8 +743,13 @@ async function runTests() {
     t.assert(slotB._innerHTML.includes('tp-full-item-act na') && slotB._innerHTML.includes('Enable'),
       'disabled gearManager → gear row carries the actionable na style + Enable tag');
     // gearManager off makes the LOGIC RULES row n/a too, so nothing is done and
-    // five rows are applicable: home, crew, SOS, routes and the HNP plan.
-    t.assert(slotB._innerHTML.includes('>0 / 5<'), 'n/a rows excluded from the readiness count (0 done of 5 applicable)');
+    // six rows are applicable: home, crew, SOS, routes, the HNP plan and the
+    // weather forecast.
+    const ratiosB = slotB._innerHTML.match(/>\d+ \/ \d+</g) || [];
+    // The weather row is done here (its plugin is on); gear + rules are the two
+    // n/a rows, leaving six applicable.
+    t.assert(ratiosB.indexOf('>1 / 6<') !== -1,
+      'n/a rows excluded from the readiness count (1 done of 6 applicable; got ' + ratiosB.join(',') + ')');
     // Clicking the disabled gear row opens the Preferences modal (plugins
     // section) — the canonical enable seam.
     const openedPrefs = [];

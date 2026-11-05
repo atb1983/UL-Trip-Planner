@@ -3817,7 +3817,7 @@ async function runTests() {
         tripDay: { type: 'tripDay', label: 'Trip-day reminders', icon: '📅', desc: '24h reminder.', tier: 'pro', defaultOn: true, pluginId: 'notifications' },
       },
       pluginList: [
-        { id: 'weather', label: 'Detailed Forecast', icon: '🌤️' },
+        { id: 'weather', label: 'Weather Forecast', icon: '🌤️' },
         { id: 'notifications', label: 'Notifications', icon: '🔔' },
       ],
     });

@@ -1368,6 +1368,9 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact, draft) {
   var sosEnabled = _isPluginEnabled('travelHelper');
   var rulesEnabled = _isPluginEnabled('gearManager');
   var hnpEnabled = _isPluginEnabled('hydrationNutrition');
+  // The forecast is its own plugin's data (user request 2026-11: "let's have
+  // another entry … about the weather forecast as it is really useful").
+  var weatherEnabled = _isPluginEnabled('weather');
   var hasSos = !!(contact.name || contact.phone);
   // Adventure crew / profile completion as a dashboard readiness row
   // (optional UX from TODO): the row is green when the profile has an
@@ -1389,7 +1392,14 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact, draft) {
   if (hnpInfo.water > 0) hnpParts.push(_t(locale, 'dashboard.widget.tripDialerFull.readinessHnpWater', '{n} L water', { n: hnpInfo.water }));
   if (hnpInfo.meals > 0) hnpParts.push(_t(locale, 'dashboard.widget.tripDialerFull.readinessHnpMeals', '{n} servings planned', { n: hnpInfo.meals }));
   var hnpSummary = hnpParts.join(' \u00b7 ');
-  return [
+  var rowsOut = [
+    { key: 'weather', icon: '🌤️', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessWeather', 'Weather Forecast Ready'),
+      desc: weatherEnabled
+        ? _t(locale, 'dashboard.widget.tripDialerFull.readinessWeatherDescSet', 'Hourly forecast & departure window ready')
+        : _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.'),
+      // Setup completeness, like the rules row — not "a payload is cached":
+      // an offline or not-yet-fetched forecast is not a user gap.
+      done: weatherEnabled, na: !weatherEnabled },
     { key: 'home', icon: '📍', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessHome', 'Home Location Configured'),
       desc: home
         ? _t(locale, 'dashboard.widget.tripDialerFull.readinessHomeDescSet', '{home} · base coordinates ready', { home: home })
@@ -1440,6 +1450,13 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact, draft) {
           : _t(locale, 'dashboard.widget.tripDialerFull.readinessHnpDescMissing', 'No water target or meals planned yet')),
       done: hnpEnabled && (hnpInfo.water > 0 || hnpInfo.meals > 0), na: !hnpEnabled }
   ];
+  // Sorted by TITLE (user request): the checklist reads as a list of
+  // foundations, not as the order this file happens to build them in.
+  rowsOut.sort(function (a, b) {
+    try { return String(a.title).localeCompare(String(b.title), locale); }
+    catch (_) { return String(a.title) < String(b.title) ? -1 : 1; }
+  });
+  return rowsOut;
 }
 
 function _dashboardReadinessHtml(locale, rows) {
