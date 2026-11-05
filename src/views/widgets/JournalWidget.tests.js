@@ -576,8 +576,10 @@ async function runTests() {
       'the gate reaches the editor\'s visibility pass');
     t.assert(/if \(opts\.hydration === false\) hidden\.hydration = 1;/.test(mjsSrc),
       '…which removes the card when the plugin is off');
-    t.assert(/function _hydrationPlanTargets\(\)/.test(mjsSrc),
+    t.assert(/function _hydrationPlanTargets\(record\)/.test(mjsSrc),
       'the plan\'s numbers come from one seam (_hydrationPlanTargets)');
+    t.assert(/record\.review && record\.review\.hnp/.test(mjsSrc),
+      '…and over an archived trip that seam reads the record\'s own plan first');
     t.assert(/HydrationScenarioCalculator/.test(mjsSrc) && /MealLibrary/.test(mjsSrc),
       '…read through the scenario + meal-library seams, not a private copy');
 
@@ -1095,6 +1097,36 @@ async function runTests() {
       'the archived description fills the banner textarea');
     t.assert(html.indexOf('https://images.example/cover.jpg') !== -1,
       'the archived cover photo fills the banner URL field');
+
+    // …and section 9 states the PLAN the record captured, not today's empty
+    // bucket: the audit used to say "No meals picked" over a trip the planner
+    // had filled (user report 2026-11).
+    const sbPlan = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sbPlan);
+    const slotPlan = buildMockSlot();
+    sbPlan.window.mountJournalWidget(slotPlan, {
+      mode: 'edit',
+      fullPanel: true,
+      trip: {
+        timestamp: 2,
+        title: 'Outing in Ciudad Real',
+        days: { D0: { notes: 'x' } },
+        review: {
+          hnp: {
+            scenario: { humanWater: 1, electrolytes: 4, humanCalories: 1100, protein: 60, foodKg: 0.8, tripDays: 1 },
+            meals: [{ name: 'Cold-soak oats', servings: 2, icon: '🥣' }],
+          },
+        },
+      },
+    });
+    const planHtml = slotPlan._innerHTML;
+    t.assert(planHtml.indexOf('data-sec-key="hydration"') !== -1,
+      'the Hydration & Nutrition card is on the archived audit journal');
+    t.assert(planHtml.indexOf('Cold-soak oats') !== -1,
+      'the record\'s own meal picks fill the Meals row (not "No meals picked")');
+    t.assert(planHtml.indexOf('No meals picked') === -1,
+      'the empty-meals copy is gone once the record carries picks');
+    t.assert(/Plan 1 L/.test(planHtml), 'the record\'s water plan is the card\'s plan');
   });
 
   const ok = tester.report();
