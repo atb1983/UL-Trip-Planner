@@ -5387,6 +5387,32 @@ async function runTests() {
       && a.slot._innerHTML.indexOf('Take a break') !== -1,
       'and a break control: a pause is logged, never counted as a check-in');
 
+    // (a2) A RUNNING break is stated AND closable on the dialer itself (audit
+    //      2026-11: dismissing the suggestion card took the only End-break press
+    //      with it, leaving a dial that said ON BREAK with no way out).
+    let endCalls = 0;
+    const onBreak = mountActive({
+      WaypointCheckins: {
+        loadCheckins: function () { return []; },
+        activeTripBreak: function () { return { mins: 7, clock: '10:12', startedAt: Date.now() - 420000, record: { startedAt: Date.now() - 420000 } }; },
+        endTripBreak: function () { endCalls++; return { open: false, record: null }; },
+      },
+    });
+    t.assert(onBreak.slot._innerHTML.indexOf('tp-break-live') !== -1
+      && onBreak.slot._innerHTML.indexOf('id="tp-act-break-end"') !== -1,
+      'a running break renders its own bar with an End-break press');
+    t.assert(onBreak.slot._innerHTML.indexOf('7 min') !== -1,
+      'and the bar states how long the pause has run');
+    t.assert(onBreak.slot._innerHTML.indexOf('>ON BREAK<') !== -1,
+      'while the dial names the state');
+    const endBtn = onBreak.slot._nodeHandlers['id="tp-act-break-end"'];
+    t.assert(!!(endBtn && endBtn.click && endBtn.click.length),
+      'the End-break press is wired');
+    if (endBtn && endBtn.click && endBtn.click.length) {
+      endBtn.click[0]({ stopPropagation: function () {} });
+      t.assert(endCalls === 1, 'and it ends the pause through the store seam');
+    }
+
     // (b) All waypoints logged → no card (nothing left to nudge about).
     const allLogged = {
       WaypointCheckins: {
@@ -5480,11 +5506,13 @@ async function runTests() {
     })();
     t.assert(routeTrip.slot._innerHTML.indexOf('id="tp-sug-checkin"') !== -1,
       'a route-created trip (routeId only) still gets the check-in card');
-    // 1 of 3: the two route stops PLUS the derived Return stop — a route whose
-    // trip has no destination comes back to the trailhead, and that last
-    // check-in is the loop's own (user ask 2026-11).
-    t.assert(routeTrip.slot._innerHTML.indexOf('1 of 3 waypoints logged') !== -1,
-      'the card counts the route-scoped check-ins and the Return stop');
+    // 1 of 2: a ROUTE-BACKED trip already has a shape — its own last waypoint is
+    // the end — so no Return stop is invented beside it (audit 2026-11 keyed the
+    // Return stop off `!draft.destination`, which a route trip leaves empty).
+    t.assert(routeTrip.slot._innerHTML.indexOf('1 of 2 waypoints logged') !== -1,
+      'the card counts the route-scoped check-ins and adds no phantom Return stop');
+    t.assert(routeTrip.slot._innerHTML.indexOf('Check in at Return') === -1,
+      'a route-backed trip is never told to check in at a Return it does not have');
     t.assert(routeTrip.keysRead.indexOf('r1') !== -1 && routeTrip.keysRead.indexOf('default') === -1,
       'check-ins are read under the routeId bucket, not a hardcoded default');
 

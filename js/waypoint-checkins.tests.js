@@ -508,6 +508,50 @@ t('activeTripBreak: one route-scoped read, with the label already worded', () =>
     'a host without localStorage answers null');
 });
 
+// ONE way to start or stop a pause (audit 2026-11): the Trip Dialer and the
+// Trip Route card both offer a break, and each used to repeat load → activeBreak
+// → end/record → save with its own routeKey derivation. The write lives here so
+// the two surfaces cannot drift, and `endTripBreak` is deliberately idempotent
+// — a surface that STATES a pause must be able to offer closing it without
+// inventing one when the state has already moved on.
+t('breaks: toggleTripBreak starts then ends ONE pause, endTripBreak never opens one', () => {
+  const store = fakeStore();
+  const w = load(store);
+  const draft = { routeId: 'r1' };
+
+  assert.strictEqual(w.activeTripBreak(store, draft), null, 'no break before any press');
+
+  const started = w.toggleTripBreak(store, draft, 1000);
+  assert.strictEqual(started && started.open, true, 'the first press starts a break');
+  const open = w.activeTripBreak(store, draft);
+  assert.ok(open && open.record && open.record.startedAt === 1000,
+    'the running break is exactly the one the reader returns');
+  assert.ok(typeof open.mins === 'number' && open.mins >= 0,
+    'the elapsed minutes are derived, never negative');
+
+  const ended = w.toggleTripBreak(store, draft, 61000);
+  assert.strictEqual(ended && ended.open, false, 'the next press ends it');
+  assert.strictEqual(w.activeTripBreak(store, draft), null, 'and the reader agrees it is closed');
+
+  const again = w.endTripBreak(store, draft, 120000);
+  assert.deepStrictEqual(again, { open: false, record: null },
+    'ending a closed break is a no-op');
+  assert.strictEqual(w.activeTripBreak(store, draft), null,
+    'and it never creates a break where none was running');
+
+  // A store that refuses the WRITE (private mode, quota) is not a reason to
+  // throw at the caller: the press still answers with the state it reached,
+  // because `saveBreaks` treats persistence as best-effort by design.
+  let threw = false;
+  let blocked = null;
+  try {
+    blocked = w.toggleTripBreak({ getItem() { return null; }, setItem() { throw new Error('blocked'); } }, draft, 5);
+  } catch (_) { threw = true; }
+  assert.strictEqual(threw, false, 'a blocked store never throws out of the store');
+  assert.ok(blocked && blocked.open === true,
+    'and the caller still learns the break was started');
+});
+
 t('exposure: window.WaypointCheckins bridge, GAS-include safe', () => {
   assert.ok(/window\.WaypointCheckins\s*=/.test(SRC));
   assert.ok(!/^\s*import\s+/m.test(SRC), 'no ESM imports');

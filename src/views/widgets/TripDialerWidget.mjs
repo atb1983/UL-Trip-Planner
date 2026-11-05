@@ -446,6 +446,14 @@ var TP_CSS = ''
   + '.tp-whats-next.tp-wn-stack{flex-direction:column;align-items:stretch}'
   + '.tp-wn-below{display:flex;width:100%}'
   + '.tp-wn-below .tp-btn-action{width:100%;justify-content:center}'
+  // The RUNNING BREAK bar (audit 2026-11): the state the dial names has a press
+  // of its own, so closing a pause never depends on a dismissible card.
+  + '.tp-break-live{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:8px 0 0;padding:7px 10px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35)}'
+  + '.tp-break-live-ico{font-size:13px}'
+  + '.tp-break-live-txt{flex:1 1 auto;min-width:0;font-size:11px;font-weight:700;color:var(--warning,#f59e0b)}'
+  + '.tp-break-live-btn{flex:0 0 auto}'
+  // Coarse pointers get the 44px floor the rest of the app asks for (AGENTS §5.2).
+  + '@media (pointer:coarse){.tp-break-live-btn{min-height:44px;padding:0 16px}}'
   // Legacy / Test Compatibility selectors
   + '.tp-attention{border-color:rgba(245,158,11,0.36);background:rgba(245,158,11,0.07)}'
   // ── V2 Active Elevation Gradient Stepper (trip_dialer_v2_mockup §13) ──
@@ -2382,9 +2390,13 @@ function trailChainState(draft) {
       returnId = String(window.WaypointCheckins.RETURN_WP_ID);
     }
   } catch (_) { returnId = 'wp-return'; }
-  // No destination = a loop that comes back: the Return stop exists. A trip
-  // that names a destination ends AT that destination, so it has no Return.
-  var hasReturn = !(draft && draft.destination);
+  // The RETURN stop exists only for a HAND-BUILT trip that names no
+  // destination — a short out-and-back that comes back to the trailhead
+  // (user ask 2026-11). A ROUTE-BACKED trip (draft.routeId) already has a shape:
+  // its own last waypoint is the end, so adding a Return beside it invented a
+  // fourth stop the route never had (audit 2026-11 — this read only
+  // `!draft.destination`, which a route trip usually leaves empty).
+  var hasReturn = !(draft && draft.destination) && !(draft && draft.routeId);
   var returnLogged = !!(hasReturn && logged[returnId]);
   var total = wps.length + (hasReturn ? 1 : 0);
   var done = loggedCount + (returnLogged ? 1 : 0);
@@ -4466,7 +4478,6 @@ function mountTripDialerWidget(slotEl, props) {
       // "Return" not "Camp" — a short waypoint-less trip (2-3h out-and-back)
       // ends back at the trailhead; fabricating a camp would be dummy data
       // (user request).
-      pips.push({ label: _t(locale, 'dashboard.widget.tripDialer.pipReturn', 'Return'), state: '', camp: false });
     }
     var _doneCount = 0;
     var pipHtml = '';    var resupplyWpIndices = (scen && scen.resupply && Array.isArray(scen.resupply.legsNeedingResupply) && scen.resupply.legsNeedingResupply.length > 0)
@@ -4562,6 +4573,20 @@ function mountTripDialerWidget(slotEl, props) {
         + stepperInner
         + '</div>'
       : stepperInner;
+    // ── The running break IS a control ────────────────────
+    // (audit 2026-11: dismissing the check-in card took the only End-break
+    // press with it, leaving a dial that said ON BREAK and offered no way out.)
+    // Rendered off `readTrailBreak` — the same store reader the dial label uses —
+    // so the bar and the label can never disagree, and it lives outside the
+    // suggestion carousel so a dismissal cannot hide it.
+    var _breakLive = readTrailBreak(draft);
+    var breakBarHtml = _breakLive
+      ? '<div class="tp-break-live" role="status">'
+        + '<span class="tp-break-live-ico" aria-hidden="true">☕</span>'
+        + '<span class="tp-break-live-txt">' + _esc(_t(locale, 'dashboard.widget.tripDialer.miniBreak', 'On break · {n} min', { n: Math.max(0, _breakLive.mins) })) + '</span>'
+        + '<button type="button" class="tp-btn-ghost tp-break-live-btn" id="tp-act-break-end">' + _esc(_t(locale, 'dashboard.widget.tripDialer.actEndBreak', '☕ End break')) + '</button>'
+        + '</div>'
+      : '';
     trackerHtml = '<div class="tp-tracker-box">'
       + trackHtml
       + '<div class="tp-metrics tp-live-metrics">'
@@ -4576,7 +4601,9 @@ function mountTripDialerWidget(slotEl, props) {
       // the plugin: a user who switched the forecast off must not be handed an
       // astronomy reading for a surface they do not have (user report 2026-11).
       + (isPluginEnabled('weather') ? '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + sunState.ico + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>' : '')
-      + '</div></div>';
+      + '</div>'
+      + breakBarHtml
+      + '</div>';
   } else { // wrap
     var stats = readTripStats(draft);
     trackerHtml = '<div class="tp-tracker-box">'
@@ -5495,22 +5522,26 @@ function mountTripDialerWidget(slotEl, props) {
     try {
       if (typeof window !== 'undefined') {
         var WC = window.WaypointCheckins;
-        if (WC && typeof WC.loadBreaks === 'function' && typeof WC.saveBreaks === 'function') {
-          var brkKey = 'default';
-          try {
-            if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
-              brkKey = window.RouteUiHelpers.activeRouteKey(draft || {});
-            } else if (draft && draft.routeId) {
-              brkKey = String(draft.routeId);
-            }
-          } catch (_) { brkKey = 'default'; }
-          var brkList = WC.loadBreaks(window.localStorage, brkKey) || [];
-          var brkOpen = (typeof WC.activeBreak === 'function') ? WC.activeBreak(brkList, brkKey) : null;
-          var brkNext = brkOpen
-            ? WC.endBreak(brkList, brkKey, Date.now())
-            : WC.recordBreak(brkList, { routeKey: brkKey, startedAt: Date.now() });
-          WC.saveBreaks(brkNext, window.localStorage);
+        // The store owns the write (toggleTripBreak): one implementation for
+        // both surfaces that offer a pause, and its own lockout when the store
+        // is unavailable.
+        if (WC && typeof WC.toggleTripBreak === 'function') {
+          WC.toggleTripBreak(window.localStorage, draft || {});
         }
+      }
+    } catch (_) { /* a blocked store must never break the click */ }
+    mountTripDialerWidget(slotEl, props);
+  });
+  // The RUNNING BREAK's own control (user ask 2026-11). The break state is
+  // stated on the dial, so it must be closable from there too: dismissing the
+  // suggestion card used to take the only End-break press with it, leaving a
+  // dial that said ON BREAK with no way out. Idempotent — a press after the
+  // break has already ended changes nothing.
+  wireById('tp-act-break-end', function () {
+    try {
+      if (typeof window !== 'undefined' && window.WaypointCheckins
+          && typeof window.WaypointCheckins.endTripBreak === 'function') {
+        window.WaypointCheckins.endTripBreak(window.localStorage, draft || {});
       }
     } catch (_) { /* a blocked store must never break the click */ }
     mountTripDialerWidget(slotEl, props);
