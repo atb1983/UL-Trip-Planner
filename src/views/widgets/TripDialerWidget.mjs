@@ -1344,10 +1344,21 @@ function dismissedCount() {
 // 'prep' | 'active' | 'wrap'. No draft → 'idle'.
 function detectPhase(draft) {
   if (!draft) return 'idle';
+  // DEPLOYED IS NOT STARTED (the contract the full widget's detectPhase shares):
+  // the state machine flips to 'active' on deploy, but a mission whose
+  // departure is still ahead has not begun — the dial must not read "ON TRACK"
+  // for a trip nobody has left for (user report 2026-11). An absent or
+  // unparseable start date keeps the deployed answer, so a live trip whose
+  // draft never recorded one is never demoted.
+  var _startMs = NaN;
+  try {
+    if (draft.startDate) _startMs = Date.parse(draft.startDate);
+  } catch (_) {}
+  var _startsLater = !isNaN(_startMs) && _startMs > Date.now();
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = window.atDeriveTripState();
-      if (st === 'active') return 'active';
+      if (st === 'active') return _startsLater ? 'prep' : 'active';
       if (st === 'complete') return 'wrap';
       return 'prep';
     }
@@ -1358,7 +1369,7 @@ function detectPhase(draft) {
     if (isComplete) return 'wrap';
     var isLocked = window.isMissionLocked === true ||
       !!(window.localStorage && window.localStorage.getItem('mission_deployed_at'));
-    if (isLocked) return 'active';
+    if (isLocked) return _startsLater ? 'prep' : 'active';
   } catch (_) {}
   return 'prep';
 }

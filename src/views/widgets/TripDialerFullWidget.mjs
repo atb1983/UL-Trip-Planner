@@ -265,10 +265,19 @@ function applyI18n(rootHtml, locale) {
 }
 
 function detectPhase(draft) {
+  // DEPLOYED IS NOT STARTED. The state machine says 'active' the moment a
+  // mission is deployed, but a trip whose departure is still ahead has not
+  // begun — "🟢 On Trail" and "📍 Live Trail Milestones" are claims about a
+  // trip nobody has left for (user report 2026-11: start still minutes away,
+  // the panel already showed both). A draft with no start datetime keeps the
+  // deployed answer: an unknown departure is not a FUTURE one, so this cannot
+  // silently demote a live trip whose draft never recorded a start.
+  var startMs = _startAtMs(draft);
+  var startsLater = startMs != null && startMs > Date.now();
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = window.atDeriveTripState();
-      if (st === 'active') return 'active';
+      if (st === 'active') return startsLater ? 'prep' : 'active';
       if (st === 'complete') return 'wrap';
     }
   } catch (_) {}
@@ -277,7 +286,9 @@ function detectPhase(draft) {
       if (window.isMissionCompleted === true ||
           (window.localStorage && window.localStorage.getItem('mission_completed_at'))) return 'wrap';
       if (window.isMissionLocked === true ||
-          (window.localStorage && window.localStorage.getItem('mission_deployed_at'))) return 'active';
+          (window.localStorage && window.localStorage.getItem('mission_deployed_at'))) {
+        return startsLater ? 'prep' : 'active';
+      }
     }
   } catch (_) {}
   return draft ? 'prep' : 'idle';
@@ -302,6 +313,16 @@ function _readDraft() {
     if (raw) {
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && (parsed.origin || parsed.activity || parsed.destination || parsed.startDate)) return parsed;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function _startAtMs(draft) {
+  try {
+    if (draft && draft.startDate) {
+      var ms = Date.parse(draft.startDate);
+      if (!isNaN(ms)) return ms;
     }
   } catch (_) {}
   return null;

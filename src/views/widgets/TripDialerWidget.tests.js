@@ -1107,6 +1107,42 @@ async function runTests() {
       'the Crew & SOS pip leaves the dial on the same re-render');
   });
 
+  await tester.group('a DEPLOYED trip whose start is still ahead is not ON TRACK', (t) => {
+    // User report 2026-11: the full panel showed "On Trail" / live milestones
+    // for a trip whose departure was still minutes away. The compact dial reads
+    // the same phase resolver, so it has to hold the same rule: deployed is not
+    // started, and the dial reverts to its pre-trip face.
+    const i18n = minimalI18nDict();
+    const mountDeployed = (startIso) => {
+      const store = { mission_deployed_at: new Date().toISOString() };
+      const lsMock = {
+        _store: store,
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.isMissionLocked = true;
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerWidget(slot, {
+        draft: { origin: 'Ciudad Real, ES', destination: 'Ciudad Real, ES', startDate: startIso },
+      });
+      return slot;
+    };
+
+    const future = mountDeployed(new Date(Date.now() + 30 * 60000).toISOString());
+    t.assert(future._innerHTML.indexOf('>ON TRACK<') === -1,
+      'start still ahead: the dial never reads ON TRACK');
+    t.assert(/data-bind="tp-dial-pct">\d+% READY</.test(future._innerHTML)
+      || /data-bind="tp-dial-pct">\d+\/100</.test(future._innerHTML),
+      'start still ahead: the dial keeps a pre-trip label');
+
+    const started = mountDeployed(new Date(Date.now() - 60 * 60000).toISOString());
+    t.assert(started._innerHTML.indexOf('>ON TRACK<') !== -1,
+      'start passed: the deployed trip reads ON TRACK again');
+  });
+
   await tester.group('locale="es" renders Spanish translations', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
