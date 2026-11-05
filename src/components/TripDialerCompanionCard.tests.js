@@ -323,8 +323,19 @@ test('TripDialerCompanionCard: Window cell carries the canonical trip range', ()
 async function companionDict() {
   const dict = (await import('../../js/i18n-dict.mjs')).default;
   const out = {};
+  // The card reads its own companion keys PLUS the canonical Trip Dialer keys
+  // the consolidation repointed it at, so the fixture must carry those names
+  // too — otherwise the ES assertion would pass on a fallback, not a value.
+  const SHARED = [
+    'dashboard.widget.tripDialer.title',
+    'dashboard.widget.tripDialer.gearPkd',
+    'dashboard.widget.tripDialer.readyPct',
+    'dashboard.widget.tripDialer.confirmNow',
+    'dashboard.widget.tripDialer.radarNotSet',
+    'dashboard.widget.tripDialer.radarCrew',
+  ];
   for (const k of Object.keys(dict.en)) {
-    if (k.indexOf('dashboard.widget.tripDialerCompanion.') === 0) {
+    if (k.indexOf('dashboard.widget.tripDialerCompanion.') === 0 || SHARED.indexOf(k) !== -1) {
       out[k] = { en: dict.en[k], es: dict.es[k] };
     }
   }

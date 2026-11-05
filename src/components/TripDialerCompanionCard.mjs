@@ -713,7 +713,7 @@ function _renderOnTrailCard(params, phase) {
   }
   var sosVal = sosSaved
     ? _tdccT('dashboard.widget.tripDialerCompanion.trailSosSaved', '{name} · saved', { name: (contact.name || contact.phone) })
-    : _tdccT('dashboard.widget.tripDialerCompanion.trailSosMissing', 'Not set', {});
+    : _tdccT('dashboard.widget.tripDialer.radarNotSet', 'Not set', {});
 
   function trailCell(action, icon, labelKey, labelFallback, value) {
     var label = _tdccT(labelKey, labelFallback, {});
@@ -726,7 +726,7 @@ function _renderOnTrailCard(params, phase) {
 
   var cells = '';
   if (isPluginEnabled('weather')) {
-    cells += trailCell(TRAIL_ACTIONS.weather, '🌡️', 'dashboard.widget.tripDialerCompanion.cellNow', 'Now', weatherVal);
+    cells += trailCell(TRAIL_ACTIONS.weather, '🌡️', 'dashboard.widget.tripDialer.confirmNow', 'Now', weatherVal);
   }
   cells += trailCell(TRAIL_ACTIONS.water, '💧', 'dashboard.widget.tripDialerCompanion.cellWater', 'Water', waterVal);
   // No pre-trip checks line here (user request: hidden while the trip is
@@ -737,7 +737,7 @@ function _renderOnTrailCard(params, phase) {
   return ''
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.title', 'Trip Dialer', {})) + '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span></span>'
+    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer', {})) + '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span></span>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details', {})) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand', {})) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
@@ -773,7 +773,7 @@ export function renderCompanionCardHtml(params) {
   var isPluginEnabled = (params.env && params.env.isPluginEnabled) || (function () { return true; });
 
   var gearTxt = gear.total > 0
-    ? _tdccT('dashboard.widget.tripDialerCompanion.gearPacked', '{packed}/{total} pkd', { packed: gear.packed, total: gear.total })
+    ? _tdccT('dashboard.widget.tripDialer.gearPkd', '{packed}/{total} pkd', { packed: gear.packed, total: gear.total })
     : (phase === 'prep' ? _tdccT('dashboard.widget.tripDialerCompanion.gearPackChecklist', 'Pack checklist') : '—');
 
   var pill = '', pillClass = '';
@@ -797,7 +797,7 @@ export function renderCompanionCardHtml(params) {
       : _tdccT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} checks to review', { pct: verdict.pct, n: verdict.pending });
     pillClass = 'warn';
   }
-  else { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }
+  else { pill = _tdccT('dashboard.widget.tripDialer.readyPct', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }
 
   var radarLabel = function (key, fallback) {
     return '<span>' + _tdccEsc(_tdccT(key, fallback)) + '</span>';
@@ -839,7 +839,7 @@ export function renderCompanionCardHtml(params) {
   return ''
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
@@ -858,8 +858,8 @@ export function renderCompanionCardHtml(params) {
   // escaped string — never markup (AGENTS.md §3.6).
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(departs) + '">' + _tdccEsc(departs) + '</strong></div>'
     +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(tripWindow) + '">' + _tdccEsc(tripWindow) + '</strong></div>' : '')
-    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellCrew', 'Crew')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(crewTxt) + '">' + _tdccEsc(crewTxt) + '</strong></div>' : '')
-    +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(gearTxt) + '">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
+    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.radarCrew', 'Crew')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(crewTxt) + '">' + _tdccEsc(crewTxt) + '</strong></div>' : '')
+    +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.radarGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(gearTxt) + '">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
 }
@@ -1188,8 +1188,8 @@ function _crewTxt(draft, pluginOn) {
     // Pet pluralisation lives in the dict, not in hand-rolled string math.
     var petTxt = pets > 0
       ? (pets > 1
-        ? _tdccT('dashboard.widget.tripDialerCompanion.crewPets', '{n} pets', { n: pets })
-        : _tdccT('dashboard.widget.tripDialerCompanion.crewPet', '{n} pet', { n: pets }))
+        ? _tdccT('dashboard.widget.tripDialerFull.crewPets', '{n} pets', { n: pets })
+        : _tdccT('dashboard.widget.tripDialerFull.crewPet', '{n} pet', { n: pets }))
       : '';
     if (humans > 1 && petTxt) {
       return _tdccT('dashboard.widget.tripDialerCompanion.crewHumansPets', '{humans} · {pets}', { humans: humans, pets: petTxt });
