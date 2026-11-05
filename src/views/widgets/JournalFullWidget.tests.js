@@ -689,6 +689,47 @@ async function runTests() {
     t.assert(/× 2/.test(hnpRecordHtml),
       '…with the pick\'s servings, which the record carries');
 
+    // (c2b) THE PLAN IS READ LIVE (user report 2026-11: "this is showing the old
+    //       water values, it is not updating when I change it in the hydration &
+    //       nutrition meal planner"). A day's hydration fields are SEEDED from
+    //       the plan and the seed is recorded in `day.prefilled`, so a seeded
+    //       0.7 L is the OLD plan, not something the user logged. The tab has to
+    //       state the plan the scenario NOW answers and must not print the seed
+    //       as a log nobody made.
+    const seededTrip = {
+      id: 't12',
+      origin: 'Ciudad Real, ES',
+      days: {
+        D0: {
+          waterConsumed: 0.7,
+          electrolytes: 2,
+          nutritionCalories: 1500,
+          nutritionProtein: 60,
+          nutritionFoodKg: 0.6,
+          prefilled: {
+            waterConsumed: 0.7,
+            electrolytes: 2,
+            nutritionCalories: 1500,
+            nutritionProtein: 60,
+            nutritionFoodKg: 0.6,
+          },
+        },
+      },
+      review: {
+        hnp: {
+          scenario: { totalWater: 1.4, electrolytes: 4, humanCalories: 2200, protein: 80, foodKg: 1.1 },
+          meals: [], servings: 0, consumed: 0, days: [],
+        },
+      },
+    };
+    const livePlanHtml = renderHnpTab({}, { trip: seededTrip, tab: 'hnp' });
+    t.assert(/1\.4 L planned/.test(livePlanHtml),
+      'the Water row states the plan the planner now says, not the old 0.7 L seed');
+    t.assert(!/0\.7 L logged/.test(livePlanHtml),
+      '…and the seeded value is never printed as a log the user did not make');
+    t.assert(/4 tabs planned/.test(livePlanHtml) && /2200 kcal planned/.test(livePlanHtml),
+      '…with the same live read for electrolytes and calories');
+
     // (c) The row's own VOCABULARY — the audit behind the user report: rows
     //     arrived as bare names with one lumped weight, in first-seen category
     //     order, and a worn item counted into the pack. These assertions read the

@@ -2757,28 +2757,75 @@ function _jfBuildGearTab(trip, mp) {
 // from the per-day journal state (water, electrolytes, calories, protein,
 // food weight, notes). Mirrors the Briefing tab's collapsible HNP section
 // but as its own dedicated tab so the numbers can't be missed.
+// The plan's WATER figure: the human share of the demand, per day for a
+// multi-day trip. The same rule journal section 9 and the wrap review apply,
+// so no surface can state a different requirement for one plan.
+function _jfPlanWater(scen) {
+  if (!scen || typeof scen !== 'object') return null;
+  if (typeof scen.waterPerDay === 'number' && scen.waterPerDay > 0
+      && typeof scen.tripDays === 'number' && scen.tripDays > 1) return scen.waterPerDay;
+  if (typeof scen.humanWater === 'number' && scen.humanWater > 0) return scen.humanWater;
+  if (typeof scen.totalWater === 'number' && scen.totalWater > 0) return scen.totalWater;
+  return null;
+}
+
+// A day's value ONLY when the user actually logged it. The hydration fields are
+// SEEDED from the plan (JournalService records the seed in `day.prefilled`), so
+// a value still equal to its seed is the plan, not a log — printing it as the
+// result is why the tab kept an old water figure after the planner changed
+// (user report 2026-11: "it is not updating when I change it in the hydration
+// & nutrition meal planner").
+function _jfLoggedValue(day, field) {
+  if (!day || typeof day !== 'object') return null;
+  var raw = day[field];
+  if (raw == null || raw === '') return null;
+  var p = (day.prefilled && typeof day.prefilled === 'object') ? day.prefilled : null;
+  if (p && p[field] != null && String(raw) === String(p[field])) return null;
+  var n = Number(raw);
+  return isFinite(n) ? n : null;
+}
+
 function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
   mp = mp || {};
   dayData = dayData || {};
-  var waterNum = _formatNumber(dayData.waterConsumed);
-  var electroNum = _formatNumber(dayData.electrolytes);
-  var calNum = _formatNumber(dayData.nutritionCalories);
-  var protNum = _formatNumber(dayData.nutritionProtein);
-  var foodNum = _formatNumber(dayData.nutritionFoodKg);
   var notes = dayData.hydrationNotes || '';
-  var hasData = (waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || notes !== '');
-  // The PLAN's own numbers, through the seam the PDF page already uses: an
-  // archived day with nothing logged used to hide this whole tab even though
-  // the trip has a water/food requirement.
+  // The PLAN's own numbers, through the seam the PDF page already uses, read
+  // LIVE: an archived day with nothing logged used to hide this whole tab even
+  // though the trip has a water/food requirement, and a seeded day used to print
+  // its stale seed as the result.
   var _hnpPayload = null;
   try { _hnpPayload = _jfHydrationPayload(trip); } catch (_) { _hnpPayload = null; }
   var _hnpScen = (_hnpPayload && _hnpPayload.scenario) ? _hnpPayload.scenario : null;
   var _hnpMeals = (_hnpPayload && _hnpPayload.meals) || [];
-  if (waterNum == null && _hnpScen) waterNum = _formatNumber(_hnpScen.totalWater);
-  if (electroNum == null && _hnpScen) electroNum = _formatNumber(_hnpScen.electrolytes);
-  if (calNum == null && _hnpScen) calNum = _formatNumber(_hnpScen.totalCalories);
-  if (foodNum == null && _hnpScen) foodNum = _formatNumber(_hnpScen.foodKg);
-  hasData = (waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || notes !== '');
+  // One row per metric: the requirement the plan states, beside what the user
+  // logged on this day (nothing when the day still holds its seeded value).
+  function metricRow(ico, label, plan, logged, unit, dp) {
+    var p = _formatNumber(plan);
+    var l = _formatNumber(logged);
+    if (p == null && l == null) return '';
+    var oneDp = dp === 1;
+    var fmtN = function (n) {
+      return oneDp ? String(Math.round(n * 10) / 10) : String(Math.round(n));
+    };
+    var bits = [];
+    if (l != null) bits.push(fmtN(l) + ' ' + unit + ' ' + _jfT('widget.journal.hnp.loggedSuffix', 'logged'));
+    if (p != null) bits.push(fmtN(p) + ' ' + unit + ' ' + _jfT('widget.journal.hnp.plannedSuffix', 'planned'));
+    return '<div class="jfd-row"><span class="jfd-lbl">' + ico + ' ' + _esc(label) + '</span>' +
+      '<span class="jfd-val">' + _esc(bits.join(' \u00b7 ')) + '</span></div>';
+  }
+  var metricRows = '';
+  metricRows += metricRow('\uD83D\uDCA7', _jfT('widget.journal.hnp.water', 'Water'),
+    _jfPlanWater(_hnpScen), _jfLoggedValue(dayData, 'waterConsumed'), 'L', 1);
+  metricRows += metricRow('\uD83E\uDDC2', _jfT('widget.journal.hnp.electrolytes', 'Electrolytes'),
+    _hnpScen && _hnpScen.electrolytes, _jfLoggedValue(dayData, 'electrolytes'), 'tabs', 0);
+  metricRows += metricRow('\uD83D\uDD25', _jfT('widget.journal.hnp.calories', 'Calories'),
+    _hnpScen && (_hnpScen.humanCalories != null ? _hnpScen.humanCalories : _hnpScen.totalCalories),
+    _jfLoggedValue(dayData, 'nutritionCalories'), 'kcal', 0);
+  metricRows += metricRow('\uD83E\uDD69', _jfT('widget.journal.hnp.protein', 'Protein'),
+    _hnpScen && _hnpScen.protein, _jfLoggedValue(dayData, 'nutritionProtein'), 'g', 0);
+  metricRows += metricRow('\uD83C\uDF5E', _jfT('widget.journal.hnp.food', 'Food'),
+    _hnpScen && _hnpScen.foodKg, _jfLoggedValue(dayData, 'nutritionFoodKg'), 'kg', 1);
+  var hasData = metricRows !== '' || notes !== '';
 
   // ── Meals (consumption status from the HNP store) ─────────────────────
   // Reads the same selection the planner/w panel writes, then checks each
@@ -3046,11 +3093,7 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
   }
   if (hasData) {
     html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">💧 ' + _esc(_jfT('widget.journal.hnp.title', 'Hydration & Nutrition')) + '</span></div>';
-    html += '<div class="jfd-row"><span class="jfd-lbl">💧 ' + _esc(_jfT('widget.journal.hnp.water', 'Water')) + '</span><span class="jfd-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>';
-    html += '<div class="jfd-row"><span class="jfd-lbl">🧂 ' + _esc(_jfT('widget.journal.hnp.electrolytes', 'Electrolytes')) + '</span><span class="jfd-val">' + (electroNum != null ? electroNum + ' tabs' : '--') + '</span></div>';
-    html += '<div class="jfd-row"><span class="jfd-lbl">🔥 ' + _esc(_jfT('widget.journal.hnp.calories', 'Calories')) + '</span><span class="jfd-val">' + (calNum != null ? calNum + ' kcal' : '--') + '</span></div>';
-    html += '<div class="jfd-row"><span class="jfd-lbl">🥩 ' + _esc(_jfT('widget.journal.hnp.protein', 'Protein')) + '</span><span class="jfd-val">' + (protNum != null ? protNum + ' g' : '--') + '</span></div>';
-    html += '<div class="jfd-row"><span class="jfd-lbl">🍞 ' + _esc(_jfT('widget.journal.hnp.food', 'Food')) + '</span><span class="jfd-val">' + (foodNum != null ? foodNum + ' kg' : '--') + '</span></div>';
+    html += metricRows;
     if (notes !== '') {
       html += '<div class="jfd-row"><span class="jfd-lbl">📝 ' + _esc(_jfT('widget.journal.hnp.notes', 'Notes')) + '</span><span class="jfd-val">' + _esc(notes) + '</span></div>';
     }
