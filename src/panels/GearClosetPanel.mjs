@@ -1880,7 +1880,13 @@
         + '</div>'
         + '</div>'
         + '<div class="gc-hero-actions">'
-        + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">' + _t('panel.gearCloset.addItem', '➕ Add Item') + '</button>'
+        // The glyph is a TEXT plus in a span, not the emoji the label carries:
+        // an emoji keeps its own colour, so no `color` could ever paint it white
+        // (user request 2026-11 — same fix the empty state's Add New Item button
+        // already carries). The span is aria-hidden; the label is the name, and
+        // the leading emoji is stripped from the translated string so the two
+        // locales read the same in the toolbar as in the empty state.
+        + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full"><span class="gc-btn-plus" aria-hidden="true">＋</span> ' + _t('panel.gearCloset.addItem', '➕ Add Item').replace(/^[➕＋]\s*/, '') + '</button>'
         + '<button type="button" class="btn-can gc-open-optimizer" title="' + _t('panel.gearCloset.optimizerTitle', 'Open the Gear Optimizer') + '">' + _t('panel.gearCloset.optimizer', '⚖️ Optimizer') + '</button>'
         + '<div class="ov-pos">'
         + '<button class="ov-btn gc-ov-trigger" type="button" title="' + _t('panel.gearCloset.ovTitle', 'View, sort &amp; options') + '" aria-haspopup="true" aria-expanded="false">⋯</button>'
