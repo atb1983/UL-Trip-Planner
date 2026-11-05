@@ -8069,8 +8069,11 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   // ("Acknowledged ⚠️ 1 MED …") with the ✅ icon — gear never renumbers
   // the hint because gear is a tool, not a roadmap step.
   h = runHint('pre-deploy', { intensity: 'mod', confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
-  tester.assert(h.hint === 'Acknowledged ⚠️ 1 MED advisories detected on route',
-    'confirmed + advisory → hint carries the acknowledged advisory summary (got "' + h.hint + '")');
+  // The button is ONE word (user request: "here we could just say 'done' as the
+  // only CTA button"); the acknowledged summary still travels in its accessible
+  // name and tooltip.
+  tester.assert(h.hint === 'Done',
+    'confirmed + advisory → the hint CTA says Done (got "' + h.hint + '")');
   tester.assert(h.ico === '✅', 'confirmed + advisory → ✅ acknowledged icon (acknowledged summary shows)');
   tester.assert(h.warnBtn._hidden === true, 'confirmed forecast → Review Warnings button hidden');
 
@@ -8081,8 +8084,8 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   // Warnings shortcut stays hidden (step-1 only).
   sandbox.tdStepFocusOverride = 'weather';
   h = runHint('pre-deploy', { intensity: 'mod', confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
-  tester.assert(h.hint === 'Acknowledged ⚠️ 1 MED advisories detected on route',
-    'confirmed forecast + advisory → acknowledged summary in the footer hint (got "' + h.hint + '")');
+  tester.assert(h.hint === 'Done',
+    'confirmed forecast + advisory → the hint CTA says Done (got "' + h.hint + '")');
   tester.assert(h.ico === '✅', 'confirmed forecast + advisory → ✅ acknowledged icon');
   tester.assert(h.warnBtn._hidden === true, 'confirmed forecast → Review Warnings button hidden');
   // Same confirmed state but NO advisories → the clean ready hint remains.
@@ -8221,8 +8224,8 @@ tester.group('Group 24-D5c — weather update re-hydrates the deploy footer (no 
   sandbox2.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
   sandbox2.window.atRehydrateWeatherHeroes();
-  tester.assert(inst2.state.hint === 'Acknowledged ⚠️ 1 MED advisories detected on route',
-    'confirmed + advisory → re-hydration shows the acknowledged summary (got "' + inst2.state.hint + '")');
+  tester.assert(inst2.state.hint === 'Done',
+    'confirmed + advisory → re-hydration keeps the Done CTA (got "' + inst2.state.hint + '")');
 });
 
 tester.group('Group 24-D5b — live-trip hint is plain text (no Add notes button)', function () {
@@ -16120,8 +16123,11 @@ tester.group('Group 40b — acknowledged-warnings summary lives in the footer hi
   // Confirmed + spring-high draft → 1 HIGH + 1 MED advisory acknowledged:
   // the footer hint shows the acknowledged summary (icons included).
   const hAck = runHint(confirmed, 'high');
-  tester.assertEq(hAck.hint, 'Acknowledged 🚩 1 HIGH · ⚠️ 1 MED advisories detected on route',
-    'footer hint carries the acknowledged advisory summary (got "' + hAck.hint + '")');
+  // ONE WORD (user request: "if the user has already acknowledged … here we
+  // could just say 'done' as the only CTA button, to avoid issues"): the
+  // advisory summary stays in the button's accessible name and tooltip.
+  tester.assertEq(hAck.hint, 'Done',
+    'the acknowledged hint CTA says Done (got "' + hAck.hint + '")');
   tester.assertEq(hAck.ico, '✅', 'acknowledged state → ✅ hint icon');
 
   // Confirmed + no advisories → the clean ready hint stays.

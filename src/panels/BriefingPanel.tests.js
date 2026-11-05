@@ -814,9 +814,11 @@ async function runTests() {
       'a red hazard is the blocker (got: ' + JSON.stringify(hV.blocker) + ')');
     t.assert(hV.blocker.critical === true, 'the hazard pillar carries the severity');
     const hHtml = pillHtml(hazard);
-    t.assert(/class="br-tp-blocker critical"/.test(hHtml),
+    // The hazard blocker is a CONTROL (it opens the footer's warnings row), so
+    // it carries the action class too; RED is what is asserted here.
+    t.assert(/class="br-tp-blocker br-tp-blocker--action critical"/.test(hHtml),
       'the blocker line is RED for a serious hazard');
-    t.assert(/class="br-tp-blocker critical"[^>]*>[\s\S]*Review serious hazards/.test(hHtml),
+    t.assert(/class="br-tp-blocker br-tp-blocker--action critical"[^>]*>[\s\S]*Review serious hazards/.test(hHtml),
       'the red line is the one naming the hazards');
     // Every other blocker stays amber — a red line must mean "serious".
     const uV2 = JSON.parse(verdict(unreviewed));

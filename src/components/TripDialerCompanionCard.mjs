@@ -176,7 +176,12 @@ var BLOCKER_ACTIONS = {
   // the same seam the Trip Dialer's own "Update Start" button and the
   // Trip Dialer FULL widget's banner already call.
   route: 'fix-start',
-  sos: 'emergency'
+  sos: 'emergency',
+  // "Review the weather warnings" is the Active Trip footer's warnings row, so
+  // its blocker opens THAT surface: the hazards review dialog (atReviewHazards),
+  // the same seam #at-footer-warn-btn calls (user request 2026-11: "this should
+  // open the same as when we press #at-footer-warn-btn").
+  weather: 'weather-warnings'
 };
 
 function runBlockerAction(action) {
@@ -201,6 +206,23 @@ function runBlockerAction(action) {
       try { window.atOpenEmergencySetup(); } catch (_) {}
     }
     return true;
+  }
+  if (action === 'weather-warnings') {
+    // The footer row's own route, then its documented fallbacks: the insights
+    // panel, then the in-page insights card. A second copy of the dialog is
+    // exactly what this seam exists to prevent.
+    if (typeof window !== 'undefined') {
+      if (typeof window.atReviewHazards === 'function') {
+        try { window.atReviewHazards(); return true; } catch (_) { /* fall through */ }
+      }
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        try { if (window.globalOpenWidgetFullPanel('Insights')) return true; } catch (_) { /* fall through */ }
+      }
+      if (typeof window.globalScrollToInsights === 'function') {
+        try { window.globalScrollToInsights('med'); return true; } catch (_) { /* fall through */ }
+      }
+    }
+    return false;
   }
   return false;
 }
@@ -823,13 +845,18 @@ export function renderCompanionCardHtml(params) {
     + '</div>';
 
   var blockerHtml = (function () {
-    var action = verdict.blocker ? BLOCKER_ACTIONS[verdict.blocker.key] : null;
-    var body = verdict.blocker
-      ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
-        + _tdccEsc(verdict.blocker.label)
-      : _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.noBlockers', '✅ No blockers — ready to depart'));
+    // NO BLOCKER = NO LINE (user request 2026-11: "we don't need to show this
+    // '<div class="br-tp-blocker ok">✅ No blockers — ready to depart</div>' we
+    // already have the 100% ready badge"). The pill and the radar already say
+    // the trip is clear; a second green sentence beside them restated that one
+    // fact in a second vocabulary. The line now exists only to name what is
+    // HOLDING the trip back.
+    if (!verdict.blocker) return '';
+    var action = BLOCKER_ACTIONS[verdict.blocker.key];
+    var body = '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
+        + _tdccEsc(verdict.blocker.label);
     if (!action) {
-      return '<div class="br-tp-blocker' + (verdict.blocker ? (verdict.blocker.critical ? ' critical' : '') : ' ok') + '">' + body + '</div>';
+      return '<div class="br-tp-blocker' + (verdict.blocker.critical ? ' critical' : '') + '">' + body + '</div>';
     }
     // A real <button>, not role="button": Enter/Space, focus order and the
     // 44px target then come from the element. It is NESTED INSIDE a card that

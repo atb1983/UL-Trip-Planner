@@ -1418,10 +1418,13 @@ async function runTests() {
         'all pillars done → 100% Ready pill');
       t.assert(/br-tp-pill success/.test(html),
         '100% readiness carries the success tint');
-      t.assert(html.indexOf('No blockers') !== -1,
-        '100% → card states the all-clear verdict (No blockers — ready to depart)');
-      t.assert(/br-tp-blocker ok/.test(html),
-        'all-clear blocker line carries the success tint');
+      // The all-clear SENTENCE is gone (user request: "we already have the 100%
+      // ready badge"): a clear trip prints no blocker line at all, so the pill is
+      // the one place the all-clear is stated.
+      t.assert(html.indexOf('No blockers') === -1,
+        '100% → no all-clear sentence beside the 100% badge');
+      t.assert(!/br-tp-blocker/.test(html),
+        'a clear trip prints no blocker line');
     }
 
     // (c1) The same fully-ready trip, but as a quick DAY fastpack: the pitch
@@ -1633,8 +1636,10 @@ async function runTests() {
     win.dispatchEvent('td:gear-closet-changed');
     t.assert(slot.innerHTML.indexOf('3/3 pkd') !== -1 && slot.innerHTML.indexOf('2/3 pkd') === -1,
       'gear event: card re-renders the fresh stat (3/3 pkd, no stale 2/3 pkd)');
-    t.assert(slot.innerHTML.indexOf('No blockers') !== -1,
-      'gear event: card advances to the all-clear verdict');
+    // The all-clear SENTENCE is gone (user request: the 100% badge already says
+    // it), so "advanced to all-clear" now means the blocker line went away.
+    t.assert(!/br-tp-blocker/.test(slot.innerHTML),
+      'gear event: the blocker line clears (the 100% badge carries the all-clear)');
 
     // (c) Hazards unacknowledged → the AT view dispatches
     //     at:confirm-state-changed; the card caps at 80% and names the

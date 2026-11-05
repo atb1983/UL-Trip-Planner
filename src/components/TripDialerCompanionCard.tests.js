@@ -129,7 +129,10 @@ test('TripDialerCompanionCard: a RED hazard blocker escalates the line (user req
   assert.equal(verdict.blocker.label, 'Review serious hazards');
   assert.equal(verdict.blocker.critical, true, 'the hazard pillar carries the severity');
   const hazardHtml = renderCompanionCardHtml({ draft, gear, env: hazardEnv, departs: '3d left' });
-  assert.match(hazardHtml, /class="br-tp-blocker critical"/, 'the blocker line is red');
+  // The hazard blocker is a CONTROL now — it opens the Active Trip footer's
+  // warnings row — so it carries the action class as well; the severity is what
+  // this asserts.
+  assert.match(hazardHtml, /class="br-tp-blocker br-tp-blocker--action critical"/, 'the blocker line is red');
   assert.match(hazardHtml, /Review serious hazards/);
 
   // Every OTHER blocker stays amber — a red line must mean "serious", not
@@ -145,7 +148,10 @@ test('TripDialerCompanionCard: a RED hazard blocker escalates the line (user req
   const clearVerdict = computeCompanionReadiness(draft, gear, gearEnv);
   assert.equal(clearVerdict.blocker, null);
   const clearHtml = renderCompanionCardHtml({ draft, gear, env: gearEnv, departs: '3d left' });
-  assert.match(clearHtml, /class="br-tp-blocker ok"/);
+  // The all-clear LINE is gone (user request): the 100% pill and the green radar
+  // dots already state it, so the card prints a line only for what still holds
+  // the trip back.
+  assert.doesNotMatch(clearHtml, /br-tp-blocker/, 'no all-clear line beside the 100% badge');
   assert.doesNotMatch(clearHtml, /br-tp-blocker critical/);
 });
 
@@ -204,8 +210,12 @@ test('TripDialerCompanionCard: one resolver performs every blocker action', () =
   // Dialer over the top of the editor it had just promised.
   assert.equal(typeof TripDialerCompanionCard.runBlockerAction, 'function',
     'the action resolver is exported for the hosts');
-  assert.deepEqual(TripDialerCompanionCard.blockerActions, { route: 'fix-start', sos: 'emergency' },
-    'exactly the two single-destination blockers are actionable');
+  // Three single-destination blockers: a passed start, a missing contact, and
+  // "Review the weather warnings" — the last one opens the Active Trip footer's
+  // own warnings row (user request).
+  assert.deepEqual(TripDialerCompanionCard.blockerActions,
+    { route: 'fix-start', sos: 'emergency', weather: 'weather-warnings' },
+    'exactly the blockers with one destination are actionable');
 
   // fix-start → the ONE canonical past-start repair (the same seam the Trip
   // Dialer's "Update Start" button and the Trip Dialer FULL banner call). It
@@ -257,7 +267,8 @@ test('TripDialerCompanionCard: 100% readiness when all items packed', () => {
 
   const html = renderCompanionCardHtml({ draft, gear, env, departs: 'Today' });
   assert.match(html, /100% Ready/);
-  assert.match(html, /No blockers — ready to depart/);
+  assert.doesNotMatch(html, /No blockers — ready to depart/,
+    'the 100% badge is the only all-clear the card prints');
 });
 
 test('TripDialerCompanionCard: departure countdown is sub-day aware', () => {
@@ -409,7 +420,9 @@ test('TripDialerCompanionCard: renders Spanish copy through window.i18nDict', as
     { origin: 'Sierra', startDate: '2099-08-23T10:00' },
     { isPluginEnabled: () => true }
   )));
-  assert.match(esReady, /Sin bloqueos — listo para salir/, 'all-clear blocker line localized');
+  // A clear trip prints NO all-clear line (user request: the 100% badge already
+  // states it), in either locale.
+  assert.doesNotMatch(esReady, /Sin bloqueos/, 'no all-clear line in the Spanish card');
   assert.match(esReady, /100% Listo/, 'ready pill localized');
 
   const en = renderIn('en', dict);

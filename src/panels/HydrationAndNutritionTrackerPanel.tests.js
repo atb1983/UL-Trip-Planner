@@ -7611,10 +7611,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // this"): the measurement row holds the meters and nothing else, the action
     // row holds every control. The single wrapping line put buttons between
     // bars at narrower widths.
+    // ONE row, two columns (user request: "place the confirm button to the right
+    // of the progress bars section (add a vertical separator) … in that way we
+    // can save some height"): the controls live INSIDE the measurement row,
+    // behind a vertical rule — the second band is gone.
     t.assert(strip._html.includes('hnp-gf-line--measure')
-      && strip._html.includes('hnp-gf-line--acts'),
-      'and the strip separates the measurement row from the action row on every tab (got '
-        + ((strip._html.match(/class="hnp-gf-line[^"]*"/g) || ['none']).join(' | ')) + ')');
+      && strip._html.includes('hnp-gf-acts')
+      && !strip._html.includes('hnp-gf-line--acts'),
+      'and the strip puts the controls in the measurement row, behind a vertical rule (got '
+        + ((strip._html.match(/class="hnp-gf-[^"]*"/g) || ['none']).join(' | ')) + ')');
     // The Log tab renames the SAME pair: consumed in one press, or cleared.
     t.assert(/data-hnp-gf-bulk="consume"/.test(strip._html)
       && strip._html.includes('Mark all consumed') && strip._html.includes('Clear all'),
@@ -8199,9 +8204,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(/<button[^>]*hnp-pack-state/.test(heldHtml) === false,
       'never as a button — the checklist is where it is ticked');
     t.assert(/class="hnp-gf-line hnp-gf-line--measure"/.test(heldHtml)
-      && /class="hnp-gf-line hnp-gf-line--acts"/.test(heldHtml),
-      'the gear foot separates the measurement row from the action row (got '
-        + ((heldHtml.match(/class="hnp-gf-line[^"]*"/g) || ['none']).join(' | ')) + ')');
+      && /class="hnp-gf-acts"/.test(heldHtml)
+      && !/class="hnp-gf-line hnp-gf-line--acts"/.test(heldHtml),
+      'the gear foot keeps ONE row: measurement plus controls behind a vertical rule (got '
+        + ((heldHtml.match(/class="hnp-gf-[^"]*"/g) || ['none']).join(' | ')) + ')');
 
     // A stepper reconciles the amount into the pack, so both lists state one
     // number — the half of "always in sync" a press is responsible for.

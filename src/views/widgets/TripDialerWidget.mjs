@@ -2317,6 +2317,21 @@ function _dashCardTitle(locale, rule) {
   }).heading;
 }
 
+// The draft card's food line. Its button is `tp-dash-act-meals`, wired once
+// below with the other dashboard actions: the planner panel owns the picks, so
+// the press is the same `globalShowPanel('hydration-and-nutrition')` the
+// panel's own empty-state button performs.
+function _dashMealGapHtml(locale) {
+  return '<div class="tp-sug-meal-gap">'
+    + '<span aria-hidden="true">\uD83C\uDF71</span> '
+    + _t(locale, 'dashboard.widget.tripDialerDash.noMealsPlanned',
+        'No meals planned for this trip \u2014 pick a few and the planner sizes them to the day.')
+    + ' <button type="button" class="tp-btn-action" id="tp-dash-act-meals">'
+    + _t(locale, 'dashboard.widget.tripDialerDash.actPlanMeals', '\uD83C\uDF71 Plan meals')
+    + '</button>'
+    + '</div>';
+}
+
 function buildDashboardSuggestions(locale, draft, opts) {
   var sugs = [];
   var push = function (s) {
@@ -2354,9 +2369,27 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // "continue planning" card (audit 2026-09).
   var liveTrip = hasActiveTripInProgress();
   if (draftHere && !isDashboardSuggestionDismissed('draft_in_progress')) {
+    // The food gap rides the draft card ITSELF (user report 2026-11: "Trip
+    // dialer I still don't see any suggestions about Meals i.e if the user
+    // hasn't added any"). The dashboard collapses to ONE card while a draft is
+    // in progress (spec §12.4), so a separate meals card would sit behind the
+    // carousel's "2 of 2" — a suggestion nobody turns to. The gap is the
+    // draft's own, so the draft's card names it, and its button is the same
+    // door the planner panel's own "Add your first meal" opens.
+    //
+    // NO BRIEF, NO LINE: `mealPlanBrief` answers null when it cannot reach a
+    // seam, and turning that into "0% planned" would be a fabricated
+    // measurement. A plan WITH picks is `meal_plan_check`'s measurement on the
+    // trip feed; this card speaks only for the EMPTY plan.
+    var dashMealsGap = false;
+    if (isPluginEnabled('hydrationNutrition')) {
+      var dashMeals = null;
+      try { dashMeals = mealPlanBrief(draftHere); } catch (_) { dashMeals = null; }
+      dashMealsGap = !!(dashMeals && !dashMeals.hasPicks);
+    }
     push({
       cls: '', icon: '🧭', id: 'tp-dash-sug-draft',
-      html: _draftCardHtml(locale, draftHere),
+      html: _draftCardHtml(locale, draftHere) + (dashMealsGap ? _dashMealGapHtml(locale) : ''),
       // The press RESUMES the live trip (deployed), so the label names that
       // route rather than the planning it resumes (user request: "here it should
       // say Resume trip").
@@ -5031,6 +5064,17 @@ function mountTripDialerWidget(slotEl, props) {
   // work is and the hydration numbers are one scroll above it.
   wireById('tp-act-mealplan', function () {
     dismissSuggestionId('meal_plan_check');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('hydration-and-nutrition');
+      }
+    } catch (_) { /* best-effort, like every other card action */ }
+  });
+
+  // The DASHBOARD draft card's food line is the same door: the planner panel
+  // owns the picks, the plan and the shopping list, so the card never grows a
+  // picker of its own.
+  wireById('tp-dash-act-meals', function () {
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
         window.globalShowPanel('hydration-and-nutrition');

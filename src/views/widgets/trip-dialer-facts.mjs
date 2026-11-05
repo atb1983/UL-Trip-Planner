@@ -311,6 +311,7 @@ function resumeLiveTrip() {
 }
 
 export const DASHBOARD_ADVISOR_RULES = {
+
   draft_in_progress: {
     tag: 'TRIP DRAFT', heading: 'Trip Draft in Progress',
     // Resume Trip resumes the live trip (deployed), NOT the Trip Designer —
