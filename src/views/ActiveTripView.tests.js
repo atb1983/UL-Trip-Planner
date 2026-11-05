@@ -1244,6 +1244,30 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
     host.innerHTML.indexOf('&lt;img src=x onerror=alert(1)&gt;') !== -1,
     'note text is HTML-escaped at the output boundary');
 
+  // Reset sync (user report 2026-11): the user reset the notes from the Notes
+  // widget and this card went on listing them. When the canonical widget is
+  // mounted in the grid the side copy must not be present AT ALL — the yield
+  // branch skipped the write and left the markup from an earlier render, so a
+  // reset (which fires notes:changed) never reached it.
+  h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
+  const staleHost = h.sandbox.document.getElementById('at-side-briefing-content');
+  staleHost.innerHTML = '<div class="at-brief-notes">stale copy</div>';
+  const notesSlot = h.sandbox.document.getElementById('slot-briefing-notes-at');
+  notesSlot.innerHTML = '<div class="nt-widget"></div>';
+  h.sandbox.window.atHydrateBriefingNotes();
+  tester.assert(staleHost.innerHTML === '',
+    'a mounted Notes widget REMOVES the side copy (got: ' + staleHost.innerHTML + ')');
+  // Control: with no mounted widget the side copy still renders, and a reset
+  // re-renders it as the empty state instead of leaving the old rows.
+  notesSlot.innerHTML = '';
+  h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify([]));
+  h.sandbox.window.atHydrateBriefingNotes();
+  tester.assert(staleHost.innerHTML.indexOf('at-brief-notes-empty') !== -1,
+    'with no widget mounted, a reset re-renders the side copy as empty');
+  tester.assert(staleHost.innerHTML.indexOf('at-brief-notes-list') === -1 &&
+    staleHost.innerHTML.indexOf('stale copy') === -1,
+    '…and no old rows or stale markup survive the reset');
+
   // Collapse/expand toggle: the notes head carries the CANONICAL
   // `.br-card-toggle` (the one collapsible-card control in the design system),
   // not a private second pattern, and the wiring goes through the real owner

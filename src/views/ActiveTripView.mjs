@@ -5017,11 +5017,22 @@ function _atBriefingT(key, fallback) {
         }
       }
     } catch (_) { /* best-effort */ }
-    if (sideHost && !notesWidgetVisible) {
-      sideHost.innerHTML = html;
-      _wireBriefingNotesToggle(sideHost);
-      _wireBriefingNotesOpen(sideHost);
-      _wireBriefingNoteExpand(sideHost);
+    if (sideHost) {
+      if (notesWidgetVisible) {
+        // YIELD means the copy must NOT BE THERE — not "stop updating it".
+        // This branch used to skip the write and leave whatever an earlier
+        // render had put in the side panel, so after the user reset the notes
+        // in the widget the side panel went on listing the old notes: the
+        // widget showed an empty list beside stale rows (user report 2026-11).
+        // Clearing is what "the widget covers this data" actually means, and it
+        // runs on every notes:changed, so the stale copy cannot survive.
+        sideHost.innerHTML = '';
+      } else {
+        sideHost.innerHTML = html;
+        _wireBriefingNotesToggle(sideHost);
+        _wireBriefingNotesOpen(sideHost);
+        _wireBriefingNoteExpand(sideHost);
+      }
     }
     return html;
   }
