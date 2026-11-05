@@ -896,8 +896,13 @@ export function renderCompanionCardHtml(params) {
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
-    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
+    // ORDER: open-full THEN collapse (user request 2026-11), the same order the
+    // v2 builder above this one and BriefingPanel's card use — ⛶ sits beside the
+    // title and ▾ is the LAST control in the row. This builder kept the old
+    // toggle-first order, so the same card read two different ways depending on
+    // which render path drew it.
     +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>'
+    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-tp-row">'
