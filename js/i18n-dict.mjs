@@ -6358,6 +6358,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerFull.readinessCrew': 'Adventure Crew & Profile Ready',
     'dashboard.widget.tripDialerFull.readinessCrewDescSet': '{n} crew synced · emergency contact ready',
     'dashboard.widget.tripDialerFull.readinessCrewDescMissing': 'Add crew members and an emergency contact in Profile',
+    // With the Emergency Contact plugin off the crew row only asks for crew —
+    // the contact belongs to a surface the user does not have.
+    'dashboard.widget.tripDialerFull.readinessCrewDescSetNoSos': '{n} crew synced',
+    'dashboard.widget.tripDialerFull.readinessCrewDescMissingNoSos': 'Add crew members in Profile',
     // Dashboard header health badge (2026-09): the percentage is derived from
     // the real readiness ratio, so only the three phrasings are localized.
     'dashboard.widget.tripDialerFull.badgeInProgress': '{pct}% In progress',
@@ -14660,6 +14664,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerFull.readinessCrew': 'Tripulación de Aventura y Perfil Listos',
     'dashboard.widget.tripDialerFull.readinessCrewDescSet': '{n} tripulantes sincronizados · contacto de emergencia listo',
     'dashboard.widget.tripDialerFull.readinessCrewDescMissing': 'Añade tripulantes y un contacto de emergencia en el Perfil',
+    'dashboard.widget.tripDialerFull.readinessCrewDescSetNoSos': '{n} tripulantes sincronizados',
+    'dashboard.widget.tripDialerFull.readinessCrewDescMissingNoSos': 'Añade tripulantes en el Perfil',
     'dashboard.widget.tripDialerFull.badgeInProgress': '{pct}% En progreso',
     'dashboard.widget.tripDialerFull.badgeDialed': '{pct}% Ajustado',
     'dashboard.widget.tripDialerFull.badgeSetup': '{pct}% Configurado',
