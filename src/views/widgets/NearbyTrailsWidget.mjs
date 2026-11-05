@@ -274,8 +274,28 @@ function _tripElapsedHours() {
     var raw = (typeof window !== 'undefined' && window.mission_deployed_at) ||
       (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('mission_deployed_at'));
     if (!raw) return null;
-    var t = new Date(isNaN(Number(raw)) ? raw : Number(raw)).getTime();
-    if (isNaN(t)) return null;
+    // DAY-FIRST for the legacy "DD/MM/YYYY HH:MM" stamp: `new Date('05/11/2026')`
+    // reads it MONTH-first, so a trip started on 5 November looked 178 days old
+    // (the same misread the Active Trip hero had — user report 2026-11). The
+    // hero's parser is published; the local copy is the same rule for a boot
+    // where that module has not loaded.
+    var t = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atParseDeployStamp === 'function') {
+        t = window.atParseDeployStamp(raw);
+      }
+    } catch (_) { t = null; }
+    if (t == null) {
+      var s = String(raw).trim();
+      var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+      if (m) {
+        t = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]),
+          Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0)).getTime();
+      } else {
+        t = new Date(isNaN(Number(s)) ? s : Number(s)).getTime();
+      }
+    }
+    if (!isFinite(t)) return null;
     var h = (Date.now() - t) / 3600000;
     return h >= 0 ? h : null;
   } catch (_) { return null; }

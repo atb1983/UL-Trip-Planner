@@ -1064,10 +1064,14 @@
     // the two halves of "this trip is deployed" cannot drift apart.
     (globalThis.TripLifecycle || window.TripLifecycle).lock();
 
-    const now = new Date();
-    const datePart = now.toLocaleDateString('en-GB');
-    const timePart = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    const timestamp = `${datePart} ${timePart}`;
+    // EPOCH MS, not a formatted date (user report 2026-11: after a restart the
+    // Active Trip hero read "178d 1h 0m" elapsed). The old "DD/MM/YYYY HH:MM"
+    // string is ambiguous: `new Date(...)` reads it MONTH-first, so 5 November
+    // became 11 May, and the same stamp also lost its seconds. One canonical
+    // number is what every reader (hero, timer widgets, briefing) can compare
+    // with `Date.now()`; the legacy string is still PARSED day-first by the
+    // readers that can meet it, but nothing writes it any more.
+    const timestamp = String(Date.now());
     localStorage.setItem('mission_deployed_at', timestamp);
 
     if (window.lastApiResult) window.lastApiResult.deployedAt = timestamp;
