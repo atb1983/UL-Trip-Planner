@@ -389,6 +389,10 @@ var TP_CSS = ''
   // Distance), and when even that fact is missing the cell shows a neutral —
   // so the 2×2 never has a hole (user request).
   + '.tp-metrics.tp-metrics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:stretch;padding:6px}'
+  // An ODD number of cells happens when a plugin-gated cell is genuinely
+  // omitted (Emergency SOS with travelHelper off): the last cell spans the row
+  // so the 2×2 grid never shows an empty hole.
+  + '.tp-metrics.tp-metrics-grid > .tp-metric-item:last-child:nth-child(odd){grid-column:1 / -1}'
   // V2 telemetry cells (mockup tele-cell): icon + title label LEFT, value
   // RIGHT, with is-warn / is-succ state coloring on the value.
   + '.tp-metrics-grid .tp-metric-item{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;padding:5px 8px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.07);border-radius:6px;min-width:0}'
@@ -2008,16 +2012,33 @@ function buildReadiness(draft, wData, gc, phase) {
   // configured"): done only when an emergency contact is set (the same
   // td_user_profile source as the hero SOS chip). No contact ⇒ pending, so
   // readiness can never claim 100% without an SOS channel.
-  var _sosContact = readEmergencyContact();
-  var _sosCrew = readCrewCount();
-  var _crewReady = !!(_sosContact.name || _sosContact.phone);
-  pillars.push({
-    icon: '👥', key: 'crew', title: 'Crew & Satellite SOS',
-    desc: _crewReady
-      ? (_sosCrew > 1 ? _sosCrew + ' crew members synced · emergency contact ready' : 'Emergency contact ready · satellite check ready')
-      : 'Set an emergency contact (Profile → Emergency Contact)',
-    done: _crewReady, na: false
-  });
+  //
+  // The contact, its editor and the SOS channel all belong to the travelHelper
+  // plugin, so with that plugin off the pillar is n/a — it leaves the
+  // denominator instead of counting against readiness for a capability the
+  // user switched off (user report 2026-11: the dial said 50% READY over this
+  // pillar while the companion card — whose sos pillar is already gated — said
+  // 100% for the same trip). The crew COUNT stays in the description only: the
+  // card scores no crew pillar either, so the two surfaces keep one denominator
+  // and one blocker.
+  if (!isPluginEnabled('travelHelper')) {
+    pillars.push({
+      icon: '👥', key: 'crew', title: 'Crew & Satellite SOS',
+      desc: 'Emergency Contact plugin disabled — n/a',
+      done: false, na: true
+    });
+  } else {
+    var _sosContact = readEmergencyContact();
+    var _sosCrew = readCrewCount();
+    var _crewReady = !!(_sosContact.name || _sosContact.phone);
+    pillars.push({
+      icon: '👥', key: 'crew', title: 'Crew & Satellite SOS',
+      desc: _crewReady
+        ? (_sosCrew > 1 ? _sosCrew + ' crew members synced · emergency contact ready' : 'Emergency contact ready · satellite check ready')
+        : 'Set an emergency contact (Profile → Emergency Contact)',
+      done: _crewReady, na: false
+    });
+  }
 
   var done = 0, pending = 0;
   for (var i = 0; i < pillars.length; i++) {
@@ -3330,7 +3351,10 @@ function mountTripDialerWidget(slotEl, props) {
       var crewLines = [];
       // Canonical count semantics (readCrewCount): the configured humans ARE
       // the crew total (floor 1). Solo + no contact is the safety gap.
-      var soloNoSos = crewTotal === 1 && !(crewContact.name || crewContact.phone);
+      // The SOS half of this merged card is the travelHelper plugin's channel;
+      // with that plugin off, a "configure an emergency contact" line would
+      // nag about a capability the user switched off.
+      var soloNoSos = isPluginEnabled('travelHelper') && crewTotal === 1 && !(crewContact.name || crewContact.phone);
       if (soloNoSos) {
         crewLines.push(_esc(_t(locale, 'dashboard.widget.tripDialer.crewLineSos',
           'Solo trip without a satellite SOS contact — configure an emergency contact.')));
@@ -4019,14 +4043,24 @@ function mountTripDialerWidget(slotEl, props) {
     // weather service's peak wind (— when absent, never fabricated);
     // Emergency SOS reads the configured emergency contact (same seam as the
     // Crew & SOS pillar).
-    var sosReady = readEmergencyContact();
-    var sosOk = !!(sosReady && (sosReady.name || sosReady.phone));
-    var sosTxt = sosOk
-      ? _t(locale, 'dashboard.widget.tripDialer.sosReady', 'Configured ✓')
-      : _t(locale, 'dashboard.widget.tripDialer.sosNone', 'Not set');
-    // V2 value states: SOS green when configured, amber when missing; wind
-    // amber at/above 30 km/h (gust threshold), green when calm data present.
-    var sosState = sosOk ? 'is-succ' : 'is-warn';
+    // 💡 SOS is the travelHelper plugin's channel — the same contact the Crew &
+    // SOS pillar reads. With the plugin off the cell is omitted instead of
+    // warning "Not set" about a capability the user switched off (user report
+    // 2026-11: the cell nagged next to a readiness dial that already excluded
+    // the pillar). The grid is allowed to run 3 cells; the odd-cell rule in
+    // TP_CSS spans the last one so there is no hole.
+    var sosMetricHtml = '';
+    if (isPluginEnabled('travelHelper')) {
+      var sosReady = readEmergencyContact();
+      var sosOk = !!(sosReady && (sosReady.name || sosReady.phone));
+      var sosTxt = sosOk
+        ? _t(locale, 'dashboard.widget.tripDialer.sosReady', 'Configured ✓')
+        : _t(locale, 'dashboard.widget.tripDialer.sosNone', 'Not set');
+      // V2 value states: SOS green when configured, amber when missing; wind
+      // amber at/above 30 km/h (gust threshold), green when calm data present.
+      var sosState = sosOk ? 'is-succ' : 'is-warn';
+      sosMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📡</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></div>';
+    }
     // Camp Wind is the Pitch plugin's telemetry (its wind model) — the cell
     // only renders when pitch is enabled, mirroring the gear cell gate
     // (user report: 🏕️ Camp Wind showed with the pitch plugin disabled).
@@ -4051,7 +4085,7 @@ function mountTripDialerWidget(slotEl, props) {
       + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">⏰</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleStartHour', 'Start Hour') + '</span><strong class="tp-cell-val" data-bind="tp-departs">' + departs + '</strong></div>'
       + gearMetricHtml
       + windMetricHtml
-      + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📡</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></div>'
+      + sosMetricHtml
       + '</div>'
       + weatherMetricHtml
       + '</div>';
