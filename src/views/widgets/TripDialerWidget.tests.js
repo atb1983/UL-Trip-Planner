@@ -1021,6 +1021,53 @@ async function runTests() {
       'plugins off: gear/wind plugin cells are replaced by fallback cells');
   });
 
+  await tester.group('travelHelper off: SOS pillar + cell are n/a and the dial agrees with the companion card', (t) => {
+    // User report 2026-11 (screenshot): the companion card said 100% Ready with
+    // a one-pillar radar while the widget dial said 50% READY — Route done,
+    // Crew & SOS warn over "Emergency SOS — Not set". The plugins the trip had
+    // switched off were travelHelper (contact/SOS), weather, gearManager, pitch.
+    // The card already excluded the sos pillar; the widget still scored it. Now
+    // both surfaces exclude it, so one trip cannot produce two readiness %.
+    const i18n = minimalI18nDict();
+    const pluginsOff = ['travelHelper', 'adventureTeam', 'weather', 'gearManager', 'pitch'];
+    const lsMock = {
+      getItem: function (key) {
+        if (pluginsOff.indexOf(String(key).replace(/^plugin_/, '')) !== -1) return 'false';
+        return null;
+      },
+      setItem: function () {}, removeItem: function () {},
+    };
+    const startDate = new Date(Date.now() + 5 * 60000).toISOString();
+    const draft = { origin: 'Ciudad Real, ES', destination: 'Ciudad Real, ES', startDate: startDate };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft });
+
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
+      'travelHelper off: the dial is 100% READY — route is the only applicable pillar');
+    t.assert(slot._innerHTML.indexOf('data-tp-pillar="crew"') === -1,
+      'travelHelper off: no Crew & SOS pip (the pillar is n/a, not pending)');
+    t.assert((slot._innerHTML.match(/data-tp-pillar=/g) || []).length === 1,
+      'travelHelper off: exactly one applicable pillar is drawn');
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-sos"') === -1,
+      'travelHelper off: the Emergency SOS cell is omitted (no "Not set" nag for a disabled plugin)');
+
+    // Cross-surface parity: the card answers the same question from its own env
+    // and must reach the same verdict for the same trip.
+    const card = require(path.join(__dirname, '..', '..', 'components', 'TripDialerCompanionCard.mjs'));
+    const verdict = card.computeCompanionReadiness(draft, { packed: 0, total: 0 }, {
+      isPluginEnabled: function (id) { return pluginsOff.indexOf(id) === -1; },
+      overnight: false, hazardsNeedAck: false, weatherNeedsReview: false, gearNeedsConfirm: false,
+    });
+    t.assert(verdict.pct === 100,
+      'the companion card agrees at 100% (got ' + verdict.pct + '%)');
+    t.assert(verdict.blocker === null,
+      'the companion card names no blocker for the same trip');
+    t.assert(slot._innerHTML.indexOf('No blockers') !== -1 || slot._innerHTML.indexOf('100% READY') !== -1,
+      'the widget shows the same clear verdict');
+  });
+
   await tester.group('locale="es" renders Spanish translations', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
