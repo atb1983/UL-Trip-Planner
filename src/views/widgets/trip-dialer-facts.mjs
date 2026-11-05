@@ -313,7 +313,7 @@ function resumeLiveTrip() {
 export const DASHBOARD_ADVISOR_RULES = {
   draft_in_progress: {
     tag: 'TRIP DRAFT', heading: 'Trip Draft in Progress',
-    // Continue Planning resumes the trip (deployed), NOT the Trip Designer —
+    // Resume Trip resumes the live trip (deployed), NOT the Trip Designer —
     // the hero already owns Resume Draft → designer, so this card no longer
     // duplicates that route (user request).
     open: function () { return resumeLiveTrip(); },
