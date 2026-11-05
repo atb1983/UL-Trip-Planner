@@ -2768,7 +2768,11 @@ function _buildDashboardRadar(locale) {
           emgName ? 'is-succ' : 'is-warn');
       }
     },
-    { html: function () { // Crew - readCrewCount() is 1 (you) unless humans are set
+    // The crew roster is an ADVENTURE TEAM capability (the roster, its editor and
+    // the roster store all belong to that plugin), so the cell goes with it
+    // rather than reporting "Solo" for a feature the user switched off (user
+    // report 2026-11).
+    { plugin: 'adventureTeam', html: function () { // Crew - readCrewCount() is 1 (you) unless humans are set
         var crew = readCrewCount();
         return _teleCell('👥', _t(locale, 'dashboard.widget.tripDialer.radarCrew', 'Crew'),
           crew > 1
