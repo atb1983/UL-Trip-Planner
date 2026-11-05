@@ -5708,8 +5708,12 @@ async function runTests() {
     t.assert(isButton(html2, 'TripHistory'), 'Trip History is a native button too');
     t.assert(isButton(html2, 'Achievements'),
       'Achievements is clickable as well — a real panel is already mapped for it');
-    t.assert(html2.indexOf('<div class="tele-cell"><div class="tele-cell-left"><span class="tele-cell-icon" aria-hidden="true">🚨</span>') !== -1,
-      'Emergency Contact stays an inert div — it is a fact, not a surface');
+    // Emergency Contact has no WIDGET panel behind it, but it does have an
+    // editor (the profile's emergency section), so it is a control — not an
+    // inert div (user request 2026-11: "allow me to tap and change the
+    // emergency SOS").
+    t.assert(html2.indexOf('data-tp-profile-section="emergency"') !== -1,
+      'Emergency Contact renders as a control that opens its own editor');
     t.assert(JSON.stringify(targetsIn(html2)) === JSON.stringify(['TripHistory', 'Achievements']),
       'and the two core cells that DO have panels are the only targeted ones (got ' + JSON.stringify(targetsIn(html2)) + ')');
 
@@ -5742,7 +5746,7 @@ async function runTests() {
       const ev = {
         target: {
           closest(sel) {
-            if (sel === '[data-tp-radar]') return cell;
+            if (sel.indexOf('[data-tp-radar]') !== -1) return cell;
             if (sel.indexOf('button') !== -1) return cell;
             return null;
           },
@@ -5761,6 +5765,26 @@ async function runTests() {
       'exactly one panel per click — the card-inspector delegate must not ALSO open the dialer. That is '
       + 'what the native <button> buys: the card inspector already skips clicks landing on a button, so a '
       + 'radar cell cannot open two things at once.');
+
+    // The emergency cell EDITS instead of navigating: it asks the profile for
+    // its emergency section through the seam that owns where that editor lives
+    // (and its "setup unavailable" toast), and never opens a widget panel.
+    let emergencyCalls = 0;
+    m.win.atOpenEmergencySetup = function () { emergencyCalls++; };
+    const openedBeforeEmergency = openedOf(m.win).length;
+    const emergencyCell = { getAttribute(a) { return a === 'data-tp-profile-section' ? 'emergency' : null; } };
+    m.slot.__tpRadarClick({
+      target: {
+        closest(sel) {
+          if (sel.indexOf('[data-tp-profile-section]') !== -1) return emergencyCell;
+          return null;
+        },
+      },
+    });
+    t.assert(emergencyCalls === 1,
+      'tapping the emergency cell opens the emergency contact editor (got ' + emergencyCalls + ' calls)');
+    t.assert(openedOf(m.win).length === openedBeforeEmergency,
+      'and one tap opens ONE thing — the emergency cell never also opens a widget panel');
 
     // Negative cases run against the radar delegate alone. Firing both would be
     // wrong here: a click on the strip background is legitimately the card
