@@ -3832,6 +3832,57 @@ async function runTests() {
       'the card title reads the owning tint color');
   });
 
+  await tester.group('Conditions cell summarises the TRIP window, not today\u2019s sky', (t) => {
+    // User request 2026-11: the cell read "Clear" — the reading right now —
+    // while the card is about a trip. It now states the range, the worst rain
+    // chance and (when it matters) the peak wind across the trip's own days.
+    const h = (hr, dayOffset) => Math.floor(new Date(new Date().setHours(hr, 0, 0, 0)).getTime() / 1000) + (dayOffset || 0) * 86400;
+    const wx = {
+      current: { wind: 5, rain: 10, temp: 18, condition: 'Clear' },
+      days: [
+        { hourly: [
+          { dt: h(9), slot: { rain: 20, wind: 8, temp: 12, condition: 'Clear' } },
+          { dt: h(14), slot: { rain: 25, wind: 14, temp: 19, condition: 'Clear' } },
+        ] },
+        { hourly: [
+          { dt: h(9, 1), slot: { rain: 80, wind: 34, temp: 9, condition: 'Rain' } },
+        ] },
+      ],
+    };
+    const lsMock = {
+      _store: {
+        td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+      },
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this._store, k) ? this._store[k] : null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsMock, weatherData: wx } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, {
+      draft: {
+        origin: 'Yosemite', destination: 'Half Dome', nights: 1, durationDays: 2,
+        startDate: new Date(Date.now() + 2 * 3600000).toISOString(),
+      },
+      span: 1,
+    });
+    const html = slot._innerHTML || '';
+    t.assert(html.indexOf('id="tp-metric-weather"') !== -1,
+      'precondition: the Conditions cell renders in prep');
+    t.assert(html.indexOf('19°/9°') !== -1,
+      'the cell states the trip\u2019s RANGE across its days (warmest 19°, coldest 9°)');
+    t.assert(html.indexOf('rain 80%') !== -1,
+      'and the worst rain chance in the window, not today\u2019s 10%');
+    t.assert(html.indexOf('wind 34 km/h') !== -1,
+      'a peak wind above the 30 km/h gust threshold earns space in the cell');
+    t.assert(/data-bind="tp-weather"[^>]*>Clear · 19°\/9° · rain 80% · wind 34 km\/h</.test(html)
+      || html.indexOf('>Clear · 19°/9° · rain 80% · wind 34 km/h<') !== -1,
+      'the value reads as one trip sentence');
+    t.assert(/class="tp-cell-val is-warn"[^>]*data-bind="tp-weather"/.test(html),
+      'rain 80% / wind 34 marks the cell as a warning state');
+  });
+
   await tester.group('gear suggestion names what is left and opens the pack instead of packing blind', (t) => {
     // User report 2026-11: "3 items remaining in checklist" beside a 15-row pack
     // — "we don't know what those 3 items are … otherwise it is a blind pack all".

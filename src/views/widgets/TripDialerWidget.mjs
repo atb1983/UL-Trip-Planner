@@ -1529,6 +1529,115 @@ function readWeatherData(draft) {
   return null;
 }
 
+// ── The TRIP's forecast, not today's sky ─────────────────────────────────────
+// User request 2026-11: the Conditions cell said "Clear" — the reading right
+// now — while the card is about a trip. It now summarises the days the trip
+// actually covers: the day's range, the worst rain chance and the peak wind,
+// with all three in the tooltip/accessible name. `null` when there is no
+// payload (the caller keeps its "Loaded"/"—" text); no readable window falls
+// back to today's day, which is what such a card can honestly speak for.
+// Nothing here is invented: a missing number is left out of the sentence, not
+// printed as a guess.
+function _wxDayKey(date) {
+  if (!(date instanceof Date) || isNaN(date.getTime())) return '';
+  var p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return date.getFullYear() + '-' + p(date.getMonth() + 1) + '-' + p(date.getDate());
+}
+function _wxDayKeyOf(day) {
+  if (!day || typeof day !== 'object') return '';
+  if (typeof day.dateISO === 'string' && day.dateISO.length >= 10) return day.dateISO.slice(0, 10);
+  if (typeof day.dt === 'number') return _wxDayKey(new Date(day.dt * 1000));
+  var hourly = Array.isArray(day.hourly) ? day.hourly : [];
+  for (var i = 0; i < hourly.length; i++) {
+    if (hourly[i] && typeof hourly[i].dt === 'number') return _wxDayKey(new Date(hourly[i].dt * 1000));
+  }
+  return '';
+}
+function tripWeatherSummary(wData, draft, locale) {
+  if (!wData) return null;
+  var days = Array.isArray(wData.days)
+    ? wData.days.filter(function (d) { return d && typeof d === 'object'; })
+    : [];
+  var tripDays = [];
+  try {
+    var n = (draft && typeof draft.durationDays === 'number' && draft.durationDays >= 1)
+      ? Math.round(draft.durationDays) : 1;
+    var startMs = (draft && draft.startDate) ? Date.parse(draft.startDate) : NaN;
+    if (!isNaN(startMs)) {
+      var want = {};
+      for (var i = 0; i < n; i++) want[_wxDayKey(new Date(startMs + i * 86400000))] = true;
+      for (var d = 0; d < days.length; d++) {
+        var key = _wxDayKeyOf(days[d]);
+        if (key && want[key]) tripDays.push(days[d]);
+      }
+    }
+  } catch (_) { tripDays = []; }
+  if (!tripDays.length && days.length) tripDays = [days[0]];
+  // No forecast days at all: the current reading is the whole payload, and
+  // stating it is better than going blank (this is what the cell printed
+  // before the trip summary existed).
+  var noDays = !tripDays.length;
+
+  var hi = null, lo = null, rain = null, wind = null, cond = '';
+  var see = function (slot) {
+    if (!slot || typeof slot !== 'object') return;
+    if (typeof slot.temp === 'number' && isFinite(slot.temp)) {
+      if (hi === null || slot.temp > hi) hi = slot.temp;
+      if (lo === null || slot.temp < lo) lo = slot.temp;
+    }
+    if (typeof slot.rain === 'number' && isFinite(slot.rain) && (rain === null || slot.rain > rain)) rain = slot.rain;
+    if (typeof slot.wind === 'number' && isFinite(slot.wind) && (wind === null || slot.wind > wind)) wind = slot.wind;
+  };
+  for (var t = 0; t < tripDays.length; t++) {
+    var day = tripDays[t];
+    if (!cond) {
+      if (typeof day.condition === 'string' && day.condition) cond = day.condition;
+      else if (day.start && typeof day.start.condition === 'string' && day.start.condition) cond = day.start.condition;
+    }
+    if (typeof day.actualHigh === 'number' && (hi === null || day.actualHigh > hi)) hi = day.actualHigh;
+    if (typeof day.actualLow === 'number' && (lo === null || day.actualLow < lo)) lo = day.actualLow;
+    var hourly = Array.isArray(day.hourly) ? day.hourly : [];
+    for (var h = 0; h < hourly.length; h++) see(hourly[h] && (hourly[h].slot || hourly[h]));
+  }
+  if (noDays && wData.current) see(wData.current);
+  if (!cond && wData.current && typeof wData.current.condition === 'string') cond = wData.current.condition;
+  if (hi === null && lo === null && rain === null && wind === null) {
+    // A payload that states only the sky still answers something; deriving a
+    // range from nothing would be a guess, so it stays one word.
+    return cond ? { value: cond, full: cond, warn: false } : null;
+  }
+
+  var range;
+  if (hi !== null && lo !== null) {
+    range = _t(locale, 'dashboard.widget.tripDialer.weatherRange', '{cond} · {hi}/{lo}',
+      { cond: cond, hi: Math.round(hi) + '°', lo: Math.round(lo) + '°' });
+  } else {
+    range = cond || _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded');
+  }
+  var rainTxt = rain !== null
+    ? _t(locale, 'dashboard.widget.tripDialer.weatherRainPct', 'rain {n}%', { n: Math.round(rain) })
+    : '';
+  var windTxt = wind !== null
+    ? _t(locale, 'dashboard.widget.tripDialer.weatherWindKmh', 'wind {n} km/h', { n: Math.round(wind) })
+    : '';
+  // Wind earns space in the cell only when it is worth a decision (the same
+  // 30 km/h gust threshold the Camp Wind cell colours on); the tooltip always
+  // carries it.
+  var parts = [range];
+  if (rainTxt) parts.push(rainTxt);
+  if (windTxt && wind >= 30) parts.push(windTxt);
+  var fullParts = [range];
+  if (rainTxt) fullParts.push(rainTxt);
+  if (windTxt) fullParts.push(windTxt);
+
+  return {
+    value: parts.join(' · '),
+    full: fullParts.join(' · '),
+    warn: (rain !== null && rain >= 60) || (wind !== null && wind >= 30)
+      || (hi !== null && hi >= 32) || (lo !== null && lo <= 0)
+  };
+}
+
 // V2 departure-window ribbon (trip_dialer_v2_mockup): a 12-hour
 // rain-probability sparkbar for the weather_shift suggestion so the user can
 // SEE the clear window instead of reading a text diff. Data-gated — returns
@@ -4410,9 +4519,14 @@ function mountTripDialerWidget(slotEl, props) {
       + _t(locale, 'dashboard.widget.tripDialer.idleTracker', 'Route, weather &amp; packing telemetry will appear here when a trip is planned.')
       + '</div></div>';
   } else if (phase === 'prep') {
-    var weatherTxt = wData
-      ? (wData.current && wData.current.condition ? wData.current.condition : _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded'))
-      : '—';
+    // The trip's own forecast (user request 2026-11), not today's condition.
+    var tripWx = tripWeatherSummary(wData, draft, locale);
+    var weatherTxt = tripWx
+      ? tripWx.value
+      : (wData ? _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded') : '—');
+    var weatherTip = tripWx
+      ? tripWx.full
+      : _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast');
     // 🌤️ weather metric is a regular tp-metric-item (its own full-width
     // row below the 4-cell grid — user request), tappable → Forecast full
     // panel, but only when the weather plugin is on (fails closed otherwise
@@ -4421,7 +4535,11 @@ function mountTripDialerWidget(slotEl, props) {
     // "Conditions —" cell).
     var weatherMetricHtml = '';
     if (isPluginEnabled('weather')) {
-      weatherMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></button>';
+      // The tooltip states the whole trip summary; the accessible name keeps
+      // the ACTION (this is a button that opens the forecast) and appends it.
+      var weatherAria = _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast')
+        + (tripWx ? ' · ' + weatherTip : '');
+      weatherMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-weather" title="' + _esc(weatherTip) + '" aria-label="' + _esc(weatherAria) + '"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val' + (tripWx && tripWx.warn ? ' is-warn' : '') + '" data-bind="tp-weather">' + _esc(weatherTxt) + '</strong></button>';
     }
     // V2 prep telemetry cells (trip_dialer_v2_mockup): Camp Wind reads the
     // weather service's peak wind (— when absent, never fabricated);
