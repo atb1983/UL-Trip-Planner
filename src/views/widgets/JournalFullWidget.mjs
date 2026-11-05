@@ -678,7 +678,13 @@ function _jfRecordedReviewHtml(trip) {
         ? unusedN + ' · ' + _esc(_jfReviewWt(Math.round((Number(rev.deadWeightKg) || 0) * 1000)))
         : _esc(_jfT('widget.journal.review.none', 'None recorded'))) + '</span></div>';
   }
-  if (hnp) {
+  // The HNP rows report the HYDRATION & NUTRITION plugin's record, so they go
+  // with that plugin: a user who switched it off was still shown "🍽️ Meals
+  // planned · 0 servings" and "💧 Items logged · 0" for a capability they do
+  // not have (user report 2026-11: "do not show the meal related rows if that
+  // plugin is disabled"). The pack rows above are the gear audit's own record
+  // and stay.
+  if (hnp && _jfPluginEnabled('hydrationNutrition')) {
     var meals = Array.isArray(hnp.meals) ? hnp.meals : [];
     var days = Array.isArray(hnp.days) ? hnp.days : [];
     rows += '<div class="jfd-row"><span class="jfd-lbl">🍽️ ' + _esc(_jfT('widget.journal.review.meals', 'Meals planned')) +
