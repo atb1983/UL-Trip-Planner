@@ -2362,7 +2362,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
       // say Resume trip").
       actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actResumeTrip', '🧭 Resume Trip'), actionId: 'tp-dash-act-draft',
       dismissId: 'tp-dash-dsm-draft', rule: 'draft_in_progress',
-      weight: 50, dashRule: true, pluginId: 'system', action: 'Continue Planning'
+      weight: 50, dashRule: true, pluginId: 'system', action: 'Resume Trip'
     });
     // The draft collapse is skipped while a trip is live: the feed keeps the
     // active-trip card (weighted above the info tier) alongside it, instead of
