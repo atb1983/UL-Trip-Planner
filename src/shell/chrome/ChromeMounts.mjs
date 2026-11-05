@@ -2371,10 +2371,16 @@ function _renderTopbarUserPill(userPillEl, identity) {
     }
 
     // Achievements plugin — display user level badge pill next to name
-    var isAchPlugin = (typeof window.globalIsPluginActive === 'function')
-      ? window.globalIsPluginActive('achievements')
-      : (typeof window.globalIsPluginEnabled === 'function')
-        ? window.globalIsPluginEnabled('achievements')
+    //
+    // `globalIsPluginActive` was never defined anywhere in the tree, so that
+    // branch could only ever fall through while reading like the authoritative
+    // one. Ask the canonical gate FIRST: `globalIsPluginEnabled`
+    // (PluginsManager) resolves the persisted key, the tier rule and the
+    // `requires` chain, which the localStorage fallback below cannot see.
+    var isAchPlugin = (typeof window.globalIsPluginEnabled === 'function')
+      ? !!window.globalIsPluginEnabled('achievements')
+      : (typeof window.globalIsPluginActive === 'function')
+        ? !!window.globalIsPluginActive('achievements')
         : (typeof localStorage !== 'undefined' && localStorage.getItem('plugin_achievements') !== 'false');
     var existingLevelPill = userPillEl.querySelector('.topbar-user-level-pill');
     if (isAchPlugin) {
@@ -2402,6 +2408,24 @@ function _renderTopbarUserPill(userPillEl, identity) {
  *   - Designing: (left) ⌘S Save preset | (right) ⌘1 Where · ⌘2 What · ⌘3 When · ⌘4 Conditions · ⌘↩ Deploy
  *   - Deployed:  ⌘G Gear · ⌘J Journal · ⌘B Briefing · ⌘D Deploy
  */
+// The achievements LEVEL pill is a PLUGIN decoration, and the chrome mounts
+// before PluginsManager has necessarily defined `globalIsPluginEnabled` — so
+// the boot read is the degraded localStorage answer, and an account that never
+// wrote `plugin_achievements` (a tier-gated plugin, or one switched off on the
+// server copy) kept a level pill for a plugin it does not have until a full
+// reload. Every apply announces `td:plugins-applied` from
+// PluginsManager.globalApplyPlugins, so the pill re-asks the canonical gate.
+try {
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('td:plugins-applied', function () {
+      try {
+        var el = document.getElementById('topbar-user');
+        if (el) _renderTopbarUserPill(el, _resolveUserIdentity());
+      } catch (_) { /* best-effort: a decoration must never break the chrome */ }
+    });
+  }
+} catch (_) { /* no document (node harness) */ }
+
 function globalMountFooter(container) {
   if (!container) return;
 

@@ -128,7 +128,7 @@
       // gallery card shows a disabled (n/a) Dashboard switch and a live
       // Active Trip switch. pluginId mirrors the AT arrange's ownership
       // gates (atSlotPluginHidden) where one exists.
-      { id: 'slot-summary-at', label: 'Trip Summary', icon: '🗂️', accent: '#b48250', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-summary-at', desc: 'Read-only recap of the trip: hero, stats, packed gear and journal highlights.' },
+      { id: 'slot-summary-at', label: 'Trip Summary', icon: '🗂️', accent: '#475569', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-summary-at', desc: 'Read-only recap of the trip: hero, stats, packed gear and journal highlights.' },
       { id: 'slot-gearpack-at', label: 'Gear Pack', icon: '🎒', accent: '#ef4444', category: 'gear', type: 'grid', pluginId: 'gearManager', dashboardSlot: null, tripSlot: 'slot-gearpack-at', desc: 'Live pack weight, worn vs carried, and missing essentials.' },
       { id: 'slot-elevation-at', label: 'Elevation Profile', icon: '⛰️', accent: '#047857', category: 'trips', type: 'grid', pluginId: 'map', dashboardSlot: null, tripSlot: 'slot-elevation-at', desc: 'Route elevation profile with ascent and descent grading.' },
       { id: 'slot-debrief-at', label: 'Trip Debrief', icon: '🗒️', accent: '#475569', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-debrief-at', desc: 'Post-trip recap and wrap-up summary.' },

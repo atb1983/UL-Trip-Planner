@@ -374,6 +374,25 @@
   };
 
   function globalApplyPlugins() {
+    // Announce the apply ONCE the body has finished (a microtask runs after
+    // this synchronous function returns). Chrome that renders a PLUGIN-owned
+    // decoration — the topbar's achievements level pill — mounts before this
+    // gate exists, so its boot read is the degraded localStorage answer; without
+    // this signal a plugin switched off after mount stayed on screen until a
+    // reload. Nothing else changes shape: listeners are idempotent re-reads.
+    try {
+      if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function'
+        && typeof window.CustomEvent === 'function') {
+        var _announced = false;
+        var _announce = function () {
+          if (_announced) return;
+          _announced = true;
+          document.dispatchEvent(new window.CustomEvent('td:plugins-applied'));
+        };
+        if (typeof queueMicrotask === 'function') queueMicrotask(_announce);
+        else setTimeout(_announce, 0);
+      }
+    } catch (_) { /* best-effort: the pill also re-gates on the next mount */ }
     // The Hydration & Nutrition plugin's surfaces used to sit under `weather`.
     // Seed its own `plugin_hydrationNutrition` switch from the two legacy
     // flags BEFORE anything reads the plugin state below, so a user who had

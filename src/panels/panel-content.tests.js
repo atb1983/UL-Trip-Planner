@@ -4467,7 +4467,11 @@ async function runTests() {
     t.assert(/function layerTrigger\(spec, layerKey\)/.test(coreSrc) &&
       /row\._trigger = layerTrigger\(plan && plan\.required, layerKey\)/.test(coreSrc),
       'GearPackCore stamps every clothing row with the plan\'s own trigger for that layer');
-    t.assert(/_trigger: layerTrigger\(kcPlan && kcPlan\.required, kl\)/.test(coreSrc),
+    // The kit block pushes directly instead of via `pushIfMissing`, so it claims
+    // its trigger at the push site. It stamps the WINNING category's plan —
+    // `kitWinners[kl].plan` — because the row is drawn in the category that won
+    // the role, not in the first one that offered it.
+    t.assert(/_trigger: layerTrigger\(winPlan && winPlan\.required, kl\)/.test(coreSrc),
       '…and the kit block — which pushes directly instead of via pushIfMissing — stamps its rows too');
     t.assert(/spec && spec\.reasons/.test(coreSrc) && /rs\[layerKey\] != null/.test(coreSrc),
       'the trigger comes from the engine\'s reasons map, so the token stays the engine\'s vocabulary');
@@ -4482,7 +4486,10 @@ async function runTests() {
       'the card ranks a category\'s rows rather than emitting the engine\'s order');
     t.assert(/items\.sort\(function \(a, b\) \{ return _starterRank\(a\) - _starterRank\(b\); \}\)/.test(cardSrc),
       '…and applies that rank to the rendered list (the write still sees the group\'s own array)');
-    t.assert(/gpa-item-tag/.test(cardSrc) && /widget\.gearpack\.v2\.tagRec/.test(cardSrc) &&
+    // The tier mark is the checklist's own ✨ badge beside the name
+    // (`.gp-badge-rec`), not a word in the meta cell — so the assertion pins THAT
+    // class, and pins that the OPTIONAL word is gone entirely.
+    t.assert(/gp-badge-rec/.test(cardSrc) && /widget\.gearpack\.v2\.tagRec/.test(cardSrc) &&
       !/widget\.gearpack\.v2\.tagOpt/.test(cardSrc),
       'the row carries ONE tier badge — the RECOMMENDED word beside an OPTIONAL tag said the same thing twice');
     t.assert(/row\.trigger === 'weather'/.test(cardSrc),

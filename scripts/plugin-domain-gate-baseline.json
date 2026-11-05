@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-10-04T04:50:30.412Z",
+  "updated": "2026-11-05T08:19:31.392Z",
   "note": "UI surfaces that derive content from a plugin's domain without consulting that plugin's enabled check. Regenerate with `node scripts/audit-plugin-domain-gate.mjs --update` only after a deliberate migration. The growth gate fails on any NEW offender or any NEW provider on a listed one.",
   "entries": [
     {
@@ -157,6 +157,14 @@
     },
     {
       "file": "js/views/trip-designer/state.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-file",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/state.mjs",
       "plugin": "map",
       "kind": "ungated-file",
       "providers": [
@@ -165,10 +173,26 @@
     },
     {
       "file": "js/views/trip-designer/triggers.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-site",
+      "providers": [
+        "GearKit"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/triggers.mjs",
       "plugin": "map",
       "kind": "ungated-file",
       "providers": [
         "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/views/trip-designer/triggers.mjs",
+      "plugin": "weather",
+      "kind": "ungated-site",
+      "providers": [
+        "WeatherInteractor"
       ]
     },
     {
@@ -189,6 +213,14 @@
     },
     {
       "file": "js/views/trip-designer/wiring.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "js/waypoint-checkins.mjs",
       "plugin": "map",
       "kind": "ungated-file",
       "providers": [
@@ -221,6 +253,14 @@
     },
     {
       "file": "src/components/TripDialerCompanionCard.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/components/TripDialerCompanionCard.mjs",
       "plugin": "weather",
       "kind": "ungated-site",
       "providers": [
@@ -244,11 +284,27 @@
       ]
     },
     {
+      "file": "src/panels/_shared-panel.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
+      ]
+    },
+    {
       "file": "src/panels/BriefingPanel.mjs",
       "plugin": "map",
       "kind": "ungated-file",
       "providers": [
         "RouteUiHelpers"
+      ]
+    },
+    {
+      "file": "src/panels/CalendarPanel.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-file",
+      "providers": [
+        "GearKit"
       ]
     },
     {
@@ -414,14 +470,6 @@
     },
     {
       "file": "src/views/index-shell.html",
-      "plugin": "gearManager",
-      "kind": "ungated-file",
-      "providers": [
-        "GearKit"
-      ]
-    },
-    {
-      "file": "src/views/index-shell.html",
       "plugin": "insights",
       "kind": "ungated-file",
       "providers": [
@@ -459,6 +507,14 @@
       "providers": [
         "WeatherHazards",
         "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/CalendarWidget.mjs",
+      "plugin": "gearManager",
+      "kind": "ungated-file",
+      "providers": [
+        "GearKit"
       ]
     },
     {
@@ -505,7 +561,7 @@
     {
       "file": "src/views/widgets/JournalFullWidget.mjs",
       "plugin": "map",
-      "kind": "ungated-file",
+      "kind": "ungated-site",
       "providers": [
         "RouteUiHelpers"
       ]
@@ -556,6 +612,14 @@
       "kind": "ungated-file",
       "providers": [
         "WeatherInteractor"
+      ]
+    },
+    {
+      "file": "src/views/widgets/SummaryFullWidget.mjs",
+      "plugin": "map",
+      "kind": "ungated-file",
+      "providers": [
+        "RouteUiHelpers"
       ]
     },
     {

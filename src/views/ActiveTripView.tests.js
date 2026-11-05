@@ -4477,6 +4477,71 @@ tester.group('Group 17 — canonical trip score: live-service penalties (widget 
   tester.assertEq(calm.deductions.length, 0, 'calm day has no deduction rows');
 });
 
+tester.group('Group 17-F — the advisory band, the trip END and a must-have gear gap are charged', function () {
+  // 1) A cold ADVISORY and a 100/100 Weather row cannot both be true. Insights
+  //    raises "Cold temperatures" at a feels-like of ≤ 5 °C, so the score opens
+  //    the same band — the ladder used to stop at 2 °C on a low-effort trip.
+  const coldWin = makeDefaultSandboxWindow();
+  coldWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 8, feel: 4, wind: 5, rain: 0, uvi: 1 } }; },
+  };
+  const cold = runOrchestratorInSandbox(coldWin).window.atComputeTripScore({ intensity: 'low', forecastSource: 'live' });
+  const coldRow = (cold.deductions || []).filter(function (d) { return d.label === 'Temp impact'; })[0];
+  tester.assert(!!coldRow, 'a feels-like of 4 °C is charged in the advisory band (rows: '
+    + JSON.stringify((cold.deductions || []).map(function (d) { return d.label; })) + ')');
+  tester.assertEq(coldRow && coldRow.val, 6, 'the advisory rung is −6, not a token');
+  tester.assert(cold.score < 100, 'the trip is no longer a perfect score (got ' + cold.score + ')');
+
+  // …and above the band nothing is charged, so it is a threshold, not a flat penalty.
+  const mildWin = makeDefaultSandboxWindow();
+  mildWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 12, feel: 8, wind: 5, rain: 0, uvi: 1 } }; },
+  };
+  const mild = runOrchestratorInSandbox(mildWin).window.atComputeTripScore({ intensity: 'low', forecastSource: 'live' });
+  tester.assert(!(mild.deductions || []).some(function (d) { return d.label === 'Temp impact'; }),
+    'at feels-like 8 °C (three above the band) nothing is charged');
+  tester.assertEq(mild.score, 100, 'a calm, warm trip is still a perfect score');
+
+  // 2) Night is judged over the WINDOW, not its first hour: a sub-day trip that
+  //    starts in daylight and finishes after dark still carries the night risk.
+  const sb = runOrchestratorInSandbox();
+  const dusk = sb.window.atComputeSafetyPenalty({ startDate: '2026-11-05T17:00', durationDays: 0.16 });
+  tester.assert(dusk.canScore && dusk.val === 8,
+    'a 17:00 hike that runs to 20:50 is charged the dusk amount (got ' + JSON.stringify(dusk) + ')');
+  tester.assert(/ends 20:50/.test(dusk.why), 'and the reason names the trip END: ' + dusk.why);
+  const deep = sb.window.atComputeSafetyPenalty({ startDate: '2026-11-05T18:00', durationDays: 0.3 });
+  tester.assert(deep.val === 15, 'a trip that runs past midnight is charged deep night (got ' + deep.val + ')');
+  const day = sb.window.atComputeSafetyPenalty({ startDate: '2026-11-05T07:00', durationDays: 0.1 });
+  tester.assert(day.canScore && day.val === 0, 'a 07:00–09:24 trip is still daytime (got ' + JSON.stringify(day) + ')');
+  tester.assertEq(sb.window.atComputeSafetyPenalty({ startDate: '2026-11-05' }).canScore, false,
+    'a date-only start still carries no time, so darkness stays unscorable');
+
+  // 3) Missing must-have coverage is a GEAR deduction sourced from the pack's own
+  //    scan, and it disappears with the plugin that owns that scan.
+  const gearWin = makeDefaultSandboxWindow();
+  gearWin.localStorage.setItem('plugin_gearManager', 'true');
+  gearWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 15, feel: 15, wind: 5, rain: 0, uvi: 2 } }; },
+  };
+  gearWin.gearPackChecklistProgress = function () { return { total: 0, packed: 0 }; };
+  gearWin.gearPackChecklistProgress.missingMandatory = function () {
+    return [{ name: 'Rain Shell' }, { name: 'Warm Layer' }];
+  };
+  const gap = runOrchestratorInSandbox(gearWin).window.atComputeTripScore({ intensity: 'low', forecastSource: 'live' });
+  const gapRow = (gap.deductions || []).filter(function (d) { return d.label === 'Missing essentials'; })[0];
+  tester.assert(!!gapRow, 'two uncovered must-haves are charged (rows: '
+    + JSON.stringify((gap.deductions || []).map(function (d) { return d.label; })) + ')');
+  tester.assertEq(gapRow && gapRow.val, 8, 'the charge is 4 per uncovered must-have');
+
+  const noGearWin = makeDefaultSandboxWindow();
+  noGearWin.localStorage.setItem('plugin_gearManager', 'false');
+  noGearWin.__tdWeatherService = gearWin.__tdWeatherService;
+  noGearWin.gearPackChecklistProgress = gearWin.gearPackChecklistProgress;
+  const noGear = runOrchestratorInSandbox(noGearWin).window.atComputeTripScore({ intensity: 'low', forecastSource: 'live' });
+  tester.assert(!(noGear.deductions || []).some(function (d) { return d.label === 'Missing essentials'; }),
+    'with the Gear Manager off there is no pack scan, so no gear deduction');
+});
+
 tester.group('Group 17-B — a coordinate-placed trip is scored by POSITION, not by its label', function () {
   // User report: the Conditions card showed a live temperature for a trip whose
   // start and finish were placed by coordinates (“we have a start and stop
@@ -4606,7 +4671,11 @@ tester.group('Group 17-D — cold penalty ladder scales with feels-like severity
   }
   // (low effort carries the −5 bonus, so each score is penalty−5.)
   tester.assertEq(scoreFor('2°C'), 97, 'feels-like 2°C → mildest cold tier −8, low bonus +5 → 97');
-  tester.assertEq(scoreFor('5°C'), 100, 'feels-like 5°C → no cold penalty → 100 (clamped)');
+  // 5 °C is INSIDE the advisory band (Insights raises "Cold temperatures" at a
+  // feels-like of ≤ 5 °C), so it is charged. The old expectation of a perfect
+  // 100 here is the reported defect: a cold advisory on screen beside a
+  // 100/100 Weather row (user report 2026-11).
+  tester.assertEq(scoreFor('5°C'), 99, 'feels-like 5°C → advisory-band rung −6, low bonus +5 → 99');
   tester.assertEq(scoreFor('-3°C'), 93, 'feels-like -3°C → cold −12, low bonus +5 → 93');
   tester.assertEq(scoreFor('-8°C'), 89, 'feels-like -8°C → severe cold −16, low bonus +5 → 89');
   tester.assertEq(scoreFor('-15°C'), 85, 'feels-like -15°C → extreme cold −20, low bonus +5 → 85');
@@ -4627,7 +4696,9 @@ tester.group('Group 17-D — cold penalty ladder scales with feels-like severity
   tester.assertEq(scoreForInt('-8°C', 'mod'), 80, 'mod -8°C → cold −20 → 80');
   tester.assertEq(scoreForInt('-8°C', 'high'), 70, 'high -8°C → cold −20 + effort +10 → 70');
   tester.assertEq(scoreForInt('3°C', 'high'), 78, 'high 3°C → cold −12 (severe line +1°, gate 4°) + effort +10 → 78');
-  tester.assertEq(scoreForInt('6°C', 'high'), 90, 'high 6°C → no cold penalty, effort +10 → 90');
+  // High effort lifts the cold gate to 7 °C, so 6 °C is charged there too —
+  // sweat + wind chill is exactly what the intensity-aware ladder is for.
+  tester.assertEq(scoreForInt('6°C', 'high'), 82, 'high 6°C → advisory rung −8 (gate 7°), effort +10 → 82');
 });
 
 tester.group('Group 17-E — heat penalty ladder scales with temperature + effort intensity', function () {
