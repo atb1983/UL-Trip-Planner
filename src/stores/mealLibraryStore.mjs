@@ -86,6 +86,8 @@
  */
 
 import { BUNDLED_MEALS, MEAL_SLOTS, MEAL_KINDS } from '../services/MealCatalog.mjs';
+import { deriveShoppingItems, countToBuy } from '../services/MealShoppingList.mjs';
+import { mealText } from '../services/MealPlanner.mjs';
 
 // The derived weight band, re-exported for the surfaces that cannot import the
 // catalog themselves (the panel is a CLASSIC include and reads this store as
@@ -960,6 +962,71 @@ export function resetLibrary() {
   return true;
 }
 
+/**
+ * What this trip's picks still need to BUY — the store's own read-only
+ * projection over the ONE derivation in `MealShoppingList.mjs`.
+ *
+ * The shopping list is derived, never stored; only the two user decisions are
+ * persisted (owned → `getPantry`, hand-added → `getExtras`). Those live HERE,
+ * so a surface outside the panel (today the Trip Dialer's "still to buy" nudge)
+ * must ask this store rather than re-reading `td_meal_library` and re-deriving
+ * the list: two derivations would be two answers to "how many do I still
+ * need", which is the disagreement the shared service exists to prevent.
+ *
+ * Returns `{ key, total, owned, toBuy, items }`. Empty `key` (no trip) or a
+ * store that cannot be read yields zeros — a caller must treat that as "we
+ * could not look", never as "you have everything".
+ */
+export function shoppingToBuy(draft) {
+  var out = { key: '', total: 0, owned: 0, toBuy: 0, items: [] };
+  var key = '';
+  try { key = surfaceTripKey(draft) || ''; } catch (_) { key = ''; }
+  out.key = key;
+  if (!key) return out;
+
+  var lib = [];
+  try { lib = listLibrary() || []; } catch (_) { lib = []; }
+  var byId = {};
+  for (var i = 0; i < lib.length; i++) {
+    if (lib[i] && lib[i].id) byId[lib[i].id] = lib[i];
+  }
+  var chosen = {};
+  try { chosen = getSelection(key) || {}; } catch (_) { chosen = {}; }
+  var pantry = {};
+  try { pantry = getPantry(key) || {}; } catch (_) { pantry = {}; }
+  var extras = {};
+  try { extras = getExtras(key) || {}; } catch (_) { extras = {}; }
+
+  // The ingredient lines are bilingual on the meal, so the list is built in the
+  // reader's locale — the same rule the panel and the full widget use.
+  var locale = 'en';
+  try {
+    var loc = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem('td_locale') : null;
+    locale = loc === 'es' ? 'es' : 'en';
+  } catch (_) { locale = 'en'; }
+
+  var items = [];
+  try {
+    items = deriveShoppingItems({
+      chosen: chosen,
+      extras: extras,
+      mealById: function (id) { return byId[id] || null; },
+      ingredientLines: function (m) { return mealText(m, locale, 'ingredients') || []; },
+      mealName: function (m) { return mealText(m, locale, 'name') || ''; },
+      normalizeItemKey: normalizeItemKey,
+    }) || [];
+  } catch (_) { items = []; }
+
+  var counts = { total: items.length, toBuy: items.length, owned: 0 };
+  try { counts = countToBuy(items, pantry) || counts; } catch (_) { /* all to buy */ }
+  out.items = items;
+  out.total = Math.max(0, Math.round(Number(counts.total) || items.length));
+  out.toBuy = Math.max(0, Math.round(Number(counts.toBuy) || 0));
+  out.owned = Math.max(0, Math.round(Number(counts.owned) || 0));
+  return out;
+}
+
 export default {
   DASHBOARD_TRIP_KEY,
   MEAL_LIBRARY_KEY,
@@ -992,6 +1059,7 @@ export default {
   setDismissed,
   setPantryItem,
   setSelectionCount,
+  shoppingToBuy,
   toggleFavorite,
   tripsUsingMeal,
   updateMeal,
