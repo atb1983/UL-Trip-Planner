@@ -765,7 +765,7 @@ function atAggregateWeather(wData, draft) {
       // ladder (activity-aware — user decision 2026-09), flat UV 5.
       var _agInten = effortGradeOf(draft);
       var _agHeatGate = Math.min(30, 36 - _atHeatDrop(_agInten) - 1);
-      var _agColdGate = 2 + Math.round(_atColdRise(_agInten) / 2);
+      var _agColdGate = 5 + Math.round(_atColdRise(_agInten) / 2);
       var pen = 0;
       if (maxWind >= WX_THRESH.WIND) pen += Math.round((maxWind - 25) * 1.2);
       if (maxRain >= WX_THRESH.RAIN) pen += Math.round(maxRain / 5);
@@ -2759,6 +2759,12 @@ function atColdPenalty(feel, intensity) {
   if (feel <= base - 2) return 16;
   if (feel <= base + 3) return 12;
   if (feel <= base + 5) return 8;
+  // The ADVISORY band (user report 2026-11): Insights raises "Cold
+  // temperatures" at a feels-like of ≤ 5 °C, and the ladder used to stop at
+  // base + 5 — 2 °C on a low-effort trip — so the score sat at a perfect
+  // 100/100 Weather while an advisory was on screen. This rung covers the
+  // daylight band between the advisory line and the first real rung.
+  if (feel <= base + 8) return 6;
   return 0;
 }
 
@@ -11400,7 +11406,7 @@ function atHydrateScoreCard(canvas, draft) {
         // decision 2026-09).
         var _scInten = effortGradeOf(draft);
         var _scHeatGate = Math.min(30, 36 - _atHeatDrop(_scInten) - 1);
-        var _scColdGate = 2 + Math.round(_atColdRise(_scInten) / 2);
+        var _scColdGate = 5 + Math.round(_atColdRise(_scInten) / 2);
         if (feel <= _scColdGate || temp >= _scHeatGate) {
           var tempPen = temp >= _scHeatGate ? atHeatPenalty(temp, _scInten) : atColdPenalty(feel, _scInten);
           if (tempPen > 0) {

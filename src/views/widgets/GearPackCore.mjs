@@ -2439,12 +2439,19 @@ function _ghostRow(name, entry) {
     var byKey = _closetByKey();
     var exclude = _packedNameSet();
     var items = {}, layers = {}, alts = {}, layerSeen = {};
+    // `owned` records WHICH packed rows had a closet item at capture time. It
+    // is the only evidence that can tell "the user packed their own item and
+    // then deleted it from the closet" apart from "the user packed a
+    // placeholder that was never in the closet" — and only the first is a
+    // deletion casualty (see `gearPackPurgeRemovedClosetItems`).
+    var ownedNames = {};
     for (var pn in packed) {
       if (!Object.prototype.hasOwnProperty.call(packed, pn) || !packed[pn]) continue;
       var ow = _closetItemFor(byName, byKey, pn);
       var lyr = ow ? (_layer(ow).cls || '') : '';
       items[pn] = ow ? Number(ow.weight || 0) : 0;
       layers[pn] = lyr;
+      if (ow) ownedNames[pn] = true;
       if (lyr && !layerSeen[lyr]) {
         layerSeen[lyr] = true;
         var alt = _bestAltForLayer(owned, lyr, exclude);
@@ -2457,7 +2464,7 @@ function _ghostRow(name, entry) {
     // `_capturePackSnapshot` runs on every mutation, so writing the pre-apply
     // map here instead would make Undo a coin flip.
     var prev = _readPackSnapshot();
-    var out = { v: 1, ts: Date.now(), items: items, layers: layers, alts: alts };
+    var out = { v: 1, ts: Date.now(), items: items, layers: layers, alts: alts, owned: ownedNames };
     if (prev && prev.preApply) out.preApply = prev.preApply;
     _writePackSnapshot(out);
   }
@@ -2538,8 +2545,87 @@ function _ghostRow(name, entry) {
   // Returns { weight:[{name,oldWt,newWt}], fit:[{layer,layerLabel,alt,
   // altWt,packed,packedWt}], ghosts:[name] }. Refreshes the baseline after
   // the check so each change toasts exactly once.
+  // ── A packed row whose closet item was DELETED ───────────────────────────
+  // The ghost map means "packed, not in the closet", and step 3 of the drift
+  // check clears a ghost once its item LANDS in the closet. The opposite move
+  // had no rule at all: pack a closet item, then delete it there, and its row
+  // stayed in the checklist forever — rendered as a packed placeholder that no
+  // longer stands for anything the user owns, which is the reported "the
+  // deleted item still shows in the gear checklist".
+  //
+  // OWNERSHIP is what makes the rule safe. Only a row the snapshot recorded as
+  // OWNED can be a casualty of a closet deletion; a placeholder the user typed
+  // themselves was never in the closet, so it is never touched — auto-deleting
+  // that would be deleting the user's own row on a guess.
+  //
+  // Returns the names it dropped, so the drift surface can say what happened.
+  function gearPackPurgeRemovedClosetItems() {
+    var removed = [];
+    try {
+      var snap = _readPackSnapshot();
+      if (!snap || !snap.items) return removed;
+      var packed = _getPackedState() || {};
+      var byName = _closetByName();
+      var byKey = _closetByKey();
+      var snapOwned = snap.owned || null;
+      var snapLayers = snap.layers || {};
+      for (var pn in packed) {
+        if (!Object.prototype.hasOwnProperty.call(packed, pn)) continue;
+        if (packed[pn] !== true) continue;
+        // A snapshot written before `owned` existed answers from the evidence
+        // it does carry: a closet item always recorded a layer, and a
+        // placeholder never did.
+        var wasOwned = snapOwned
+          ? !!snapOwned[pn]
+          : (!!snapLayers[pn] || Number(snap.items[pn] || 0) > 0);
+        if (!wasOwned) continue;
+        if (_closetItemFor(byName, byKey, pn)) continue;
+        removed.push(pn);
+      }
+      if (removed.length) _dropPackedRows(removed);
+    } catch (_) { return []; }
+    return removed;
+  }
+
+  // One writer for "forget these packed rows": the checklist, the ghost map
+  // (which `_mergeGhostRows` re-renders as packed on every paint) and the
+  // drift baseline, all in one place — a row left in ANY of them comes back.
+  // The used/counts-as maps are deliberately untouched: their keys are only
+  // read for rows that exist, so a stale entry there is inert, and rewriting
+  // them here would announce a dead-weight change that did not happen.
+  function _dropPackedRows(names) {
+    var keys = {};
+    for (var i = 0; i < names.length; i++) {
+      var k = _normGearName(names[i]);
+      if (k) keys[k] = true;
+    }
+    var _purgeMap = function (map) {
+      var out = {}, dropped = 0;
+      for (var n in map) {
+        if (!Object.prototype.hasOwnProperty.call(map, n)) continue;
+        if (keys[_normGearName(n)]) { dropped++; continue; }
+        out[n] = map[n];
+      }
+      return { map: out, dropped: dropped };
+    };
+    var packed = _purgeMap(_getPackedState() || {});
+    if (packed.dropped) _writeChecklist(packed.map);
+    var ghosts = _purgeMap(_getGhostPacked());
+    if (ghosts.dropped) _setGhostPacked(ghosts.map);
+    try {
+      var snap = _readPackSnapshot();
+      if (snap) {
+        snap.items = _purgeMap(snap.items || {}).map;
+        snap.layers = _purgeMap(snap.layers || {}).map;
+        if (snap.owned) snap.owned = _purgeMap(snap.owned).map;
+        _writePackSnapshot(snap);
+      }
+    } catch (_) { /* the next capture re-baselines anyway */ }
+    return keys;
+  }
+
   function gearPackCheckClosetDrift() {
-    var drift = { weight: [], fit: [], ghosts: [] };
+    var drift = { weight: [], fit: [], ghosts: [], removed: [] };
     try {
       var snap = _readPackSnapshot();
       var packed = _getPackedState();
@@ -2547,6 +2633,10 @@ function _ghostRow(name, entry) {
       var byName = _closetByName();
       var byKey = _closetByKey();
       var exclude = _packedNameSet();
+
+      // 0) Rows whose closet item was DELETED since the baseline. FIRST, so
+      //    nothing below iterates a row that no longer stands for anything.
+      drift.removed = gearPackPurgeRemovedClosetItems();
 
       if (snap && snap.items) {
         // 1) Weight edits on packed items (closet weight != packed-at weight).
@@ -2610,7 +2700,7 @@ function _ghostRow(name, entry) {
         _setGhostPacked(remaining);
       }
     } catch (_) {
-      return { weight: [], fit: [], ghosts: [] };
+      return { weight: [], fit: [], ghosts: [], removed: [] };
     }
     // Always refresh the baseline (first visit seeds it silently; later
     // visits re-baseline after surfacing any drift).
@@ -2623,9 +2713,16 @@ function _ghostRow(name, entry) {
   function gearPackSurfaceDriftToasts(drift) {
     if (!drift || typeof window.globalShowToast !== 'function') return;
     var w = drift.weight || [], f = drift.fit || [], g = drift.ghosts || [];
-    var total = w.length + f.length + g.length;
+    var r = drift.removed || [];
+    var total = w.length + f.length + g.length + r.length;
     if (!total) return;
     var shown = 0;
+    for (var ri = 0; ri < r.length && shown < 3; ri++, shown++) {
+      window.globalShowToast('\uD83D\uDDD1\uFE0F Removed from the pack', {
+        message: r[ri] + ' was deleted from your gear closet, so its packed row was removed too.',
+        variant: 'info'
+      });
+    }
     for (var wi = 0; wi < w.length && shown < 3; wi++, shown++) {
       window.globalShowToast('\u2696\uFE0F Weight updated', {
         message: w[wi].name + ' now weighs ' + _fmtWt(w[wi].newWt) + ' in your closet (was ' + _fmtWt(w[wi].oldWt) + ')',
@@ -7932,4 +8029,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
+export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };

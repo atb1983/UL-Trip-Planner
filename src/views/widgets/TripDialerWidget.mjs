@@ -2737,7 +2737,11 @@ function _buildDashboardRadar(locale) {
           trips > 0 ? 'is-succ' : 'is-warn', target);
       }
     },
-    { target: 'Achievements', html: function (target) { // Achievements
+    // Achievements is a PLUGIN fact: its counter, its reader and the panel the
+    // cell opens all belong to `achievements`, so a user who switched it off must
+    // not keep a cell asserting "6 Unlocked" for a feature they no longer have
+    // (it was the one pool entry with a `target` and no `plugin`).
+    { plugin: 'achievements', target: 'Achievements', html: function (target) { // Achievements
         var unlocked = readAchievementCount();
         return _teleCell('🏅', _t(locale, 'dashboard.widget.tripDialer.radarAchievements', 'Achievements'),
           unlocked > 0
