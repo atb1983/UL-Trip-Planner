@@ -3831,6 +3831,52 @@ async function runTests() {
       'the card title reads the owning tint color');
   });
 
+  await tester.group('gear suggestion names what is left and opens the pack instead of packing blind', (t) => {
+    // User report 2026-11: "3 items remaining in checklist" beside a 15-row pack
+    // — "we don't know what those 3 items are … otherwise it is a blind pack all".
+    // The card now names the rows (against the whole list, so the two numbers
+    // reconcile) and its action REVIEWS the pack, where each row is a tick the
+    // user can see. gear_pack stays eligible: every other rule is dismissed.
+    const allButGear = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard', 'score_hazard',
+      'priority_notes', 'pre_trip_check', 'crew_check', 'camp_pitch', 'celestial_event'];
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: new Date(Date.now() + 5 * 86400000).toISOString() }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: false, Rope: false, 'Pack Cover': false, Headlamp: false }),
+        td_guide_dismissed_suggestions: JSON.stringify(allButGear),
+        td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+      },
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this._store, k) ? this._store[k] : null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const opened = [];
+    sb.sandbox.window.globalOpenWidgetFullPanel = function (id) { opened.push(id); };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
+
+    const html = slot._innerHTML || '';
+    t.assert(html.indexOf('id="tp-sug-gear"') !== -1, 'precondition: the gear card renders');
+    t.assert(html.indexOf('4 of 5 left to pack: Stove, Rope, Pack Cover, +1 more') !== -1,
+      'the card names the unpacked rows, caps the list at three and counts the rest');
+    t.assert(html.indexOf('items remaining in checklist') === -1,
+      'the opaque "N items remaining" sentence is gone when the names are known');
+    t.assert(html.indexOf('id="tp-act-pack-review"') !== -1
+      && html.indexOf('id="tp-act-pack"') === -1,
+      'the card offers Review gear, not a blind Pack All');
+
+    const reviewBtn = slot.querySelector('#tp-act-pack-review');
+    t.assert(reviewBtn && reviewBtn._handlers && reviewBtn._handlers.click && reviewBtn._handlers.click.length > 0,
+      'the Review action is wired');
+    reviewBtn._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(opened.indexOf('GearPack') !== -1,
+      'Review gear opens the Gear Pack, where the remaining rows are (opened ' + opened.join(',') + ')');
+    t.assert(JSON.parse(lsMock.getItem('td_gear_checklist')).Stove === false,
+      'and it packs nothing — the tick stays the user\u2019s decision');
+  });
+
   await tester.group('gear-pack action dispatches same-tab gear sync event (briefing parity)', (t) => {
     // The widget's own "Pack All" action writes td_gear_checklist. That
     // storage write only fires the storage event in OTHER tabs, so the
