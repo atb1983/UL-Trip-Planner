@@ -583,6 +583,65 @@ async function runTests() {
   // there is room (compact hero, full-widget metrics + NOW cell + hourly rows)
   // and in the tooltip where the card is too narrow to wrap (5-day cards,
   // 66px hourly chips).
+  // User report 2026-11: "here we are still showing the warning emoji when
+  // warnings are not even in the trip's window" — a 09/11 04:00 downpour on a
+  // card whose trip window had passed. The hero was clear, so the chip fell
+  // through to the LATER-days loop, which counted every forecast day without
+  // asking the window. Both loops now go through the same classifier.
+  await tester.group('a hazard outside the trip window never raises the header chip', (t) => {
+    const weather = {
+      current: { temp: 20, condition: 'Clear' },
+      days: [
+        {
+          actualHigh: 20, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' },
+          hourly: [{ time: '12:00', slot: { temp: 20, rain: 0, wind: 5, condition: 'Clear' } }],
+        },
+        {
+          actualHigh: 18, actualLow: 9, weekday: 'Mon', dateLabel: '09/11', start: { condition: 'Rain' },
+          hourly: [{ time: '04:00', slot: { temp: 14, rain: 100, precipMm: 6.3, wind: 20, condition: 'Rain' } }],
+        },
+      ],
+    };
+    const draft = { origin: 'Ciudad Real, ES', destination: 'Ciudad Real, ES', startDate: new Date().toISOString(), durationDays: 1 };
+    const mountTrip = (outsideTrip) => {
+      const sb = buildSandbox({ keyAvailable: true, storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        td_shell_designer_draft: JSON.stringify(draft),
+      } });
+      vm.runInContext(stripEsm(source), sb.sandbox);
+      // The window classifier is WeatherHazards' (tested on its own): this suite
+      // asserts that the chip CONSULTS it for the later days too, so the stub
+      // answers the one question under test.
+      sb.sandbox.window.WeatherHazards = {
+        tripWindowFromDraft: function () { return { startMs: Date.now(), endMs: Date.now() + 86400000 }; },
+        classifyHazardList: function (list) {
+          return list.map(function (h) { return Object.assign({}, h, { outsideTrip: outsideTrip }); });
+        },
+      };
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountForecastWidget(slot, { weather: weather, activeTripSummary: true });
+      return slot;
+    };
+
+    const outside = mountTrip(true);
+    const chipOut = outside.querySelector('[data-bind="fc-haz-chip"]');
+    t.assert(!!chipOut, 'precondition: the header chip element exists');
+    t.assert(chipOut.hidden === true && chipOut.textContent === '',
+      'a hazard the window excludes leaves the chip hidden (got hidden ' + chipOut.hidden + ', text "' + chipOut.textContent + '")');
+    t.assert(!chipOut.classList.contains('show'),
+      'and the chip carries no .show class');
+    const heroOut = outside.querySelector('[data-bind="fc-hero-warn"]');
+    t.assert(!heroOut || heroOut.hidden === true,
+      'the hero warning is hidden for the same out-of-window hazard');
+
+    const inside = mountTrip(false);
+    const chipIn = inside.querySelector('[data-bind="fc-haz-chip"]');
+    t.assert(chipIn && chipIn.hidden === false && chipIn.textContent === '⚠️ 1',
+      'the SAME hazard inside the window still raises the chip (got "' + (chipIn && chipIn.textContent) + '")');
+    t.assert(chipIn && /"/.test('"') && (chipIn.getAttribute('title') || '').indexOf('04:00') !== -1,
+      'the tooltip names the hazard hour (got "' + (chipIn && chipIn.getAttribute('title')) + '")');
+  });
+
   await tester.group('rain AMOUNT (mm) rides beside the chance on both widgets', (t) => {
     const wetWeather = {
       current: { temp: 20, rain: 100, precipMm: 5.6, condition: 'Rain' },

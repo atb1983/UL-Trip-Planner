@@ -1051,7 +1051,35 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // lists each hazard with its time. The rain text in the sub line also
       // tints with the severity (red = severe, yellow = medium).
       try {
+        // THE TRIP WINDOW decides whether a hazard belongs to this card at all
+        // (user report 2026-11: a 09/11 04:00 downpour still raised "⚠️ 1" on a
+        // trip that never sees that hour). It is computed ONCE here and reused
+        // by the hero warning, the header chip and the chip's tooltip, so three
+        // surfaces cannot disagree about which hazards are in the window. No
+        // window (dashboard, demo, no trip) ⇒ no filtering: on the dashboard
+        // everything the forecast can see is in scope, which is the one place a
+        // distant warning is still worth showing.
+        var isDemoWidget = !!(slotEl && slotEl.querySelector && slotEl.querySelector('.fc-demo-widget, .plugin-demo-badge'));
+        var chipWin = null;
+        try {
+          if (tripWin && tripWin.hasTrip && tripWin.draft
+              && typeof window !== 'undefined' && window.WeatherHazards
+              && typeof window.WeatherHazards.tripWindowFromDraft === 'function'
+              && typeof window.WeatherHazards.classifyHazardList === 'function') {
+            chipWin = window.WeatherHazards.tripWindowFromDraft(tripWin.draft) || null;
+          }
+        } catch (_) { chipWin = null; }
+        var chipInWin = function (list) {
+          if (!chipWin || !Array.isArray(list) || !list.length) return list || [];
+          try {
+            return window.WeatherHazards.classifyHazardList(list, chipWin)
+              .filter(function (h) { return !h.outsideTrip; });
+          } catch (_) { return list; }
+        };
         var heroHaz = forecastDayHazard(hero);
+        if (heroHaz && Array.isArray(heroHaz.hazards)) {
+          heroHaz = Object.assign({}, heroHaz, { hazards: chipInWin(heroHaz.hazards) });
+        }
         var heroWarnEl = slotEl.querySelector('[data-bind="fc-hero-warn"]');
         if (heroWarnEl && heroHaz && heroHaz.severity && heroHaz.hazards.length) {
           var heroTip = heroHaz.hazards.map(function (hz) {
@@ -1074,35 +1102,21 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         }
       } catch (_) { /* hero warning is progressive enhancement */ }
       try {
-        var isDemoWidget = slotEl && slotEl.querySelector && !!slotEl.querySelector('.fc-demo-widget, .plugin-demo-badge');
-        // A hazard OUTSIDE the trip's window is not this trip's warning (user
-        // request 2026-11: "do not show the warning icon [if] the warning event
-        // doesn't fall in the trip's window ... if we are in dashboard mode we
-        // should show it of course"). Where a window is known — i.e. on a trip
-        // surface — the chip counts only hazards inside it; the dashboard has
-        // no window, so it keeps counting everything it can see.
-        try {
-          if (!isDemoWidget && heroHaz && Array.isArray(heroHaz.hazards) && heroHaz.hazards.length
-              && tripWin && tripWin.hasTrip && tripWin.draft
-              && typeof window !== 'undefined' && window.WeatherHazards
-              && typeof window.WeatherHazards.tripWindowFromDraft === 'function'
-              && typeof window.WeatherHazards.classifyHazardList === 'function') {
-            var _chipWin = window.WeatherHazards.tripWindowFromDraft(tripWin.draft);
-            if (_chipWin) {
-              var _chipInWin = window.WeatherHazards.classifyHazardList(heroHaz.hazards, _chipWin)
-                .filter(function (h) { return !h.outsideTrip; });
-              heroHaz = Object.assign({}, heroHaz, { hazards: _chipInWin });
-            }
-          }
-        } catch (_) { /* the chip falls back to the unfiltered list */ }
+        // `heroHaz` is already window-filtered above — the chip counts the same
+        // list the hero warning does.
         var hazCount = (!isDemoWidget && heroHaz && heroHaz.hazards) ? heroHaz.hazards.length : 0;
         var hazSev = (!isDemoWidget && heroHaz && heroHaz.severity) ? heroHaz.severity : 'yellow';
         if (!isDemoWidget && hazCount === 0 && Array.isArray(weather.days)) {
+          // The SAME window rule for the later days. This loop is where the
+          // out-of-window hazard got in: the hero had nothing in the window, so
+          // the chip fell through to every forecast day and counted one the trip
+          // never sees (user report 2026-11).
           for (var di = 1; di < weather.days.length; di++) {
             try {
               var dHaz = forecastDayHazard(weather.days[di]);
-              if (dHaz && dHaz.hazards && dHaz.hazards.length) {
-                hazCount += dHaz.hazards.length;
+              var dHazInWin = (dHaz && dHaz.hazards) ? chipInWin(dHaz.hazards) : [];
+              if (dHazInWin.length) {
+                hazCount += dHazInWin.length;
                 if (dHaz.severity === 'red' || !hazSev) hazSev = dHaz.severity;
               }
             } catch (_) {}
@@ -1123,10 +1137,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
               for (var dj = 1; dj < weather.days.length; dj++) {
                 try {
                   var dHaz2 = forecastDayHazard(weather.days[dj]);
-                  if (dHaz2 && dHaz2.hazards) {
+                  var dHaz2InWin = (dHaz2 && dHaz2.hazards) ? chipInWin(dHaz2.hazards) : [];
+                  if (dHaz2InWin.length) {
                     var dayLabel = (weather.days[dj] && weather.days[dj].dateLabel) || '';
-                    for (var dk = 0; dk < dHaz2.hazards.length; dk++) {
-                      var hz = dHaz2.hazards[dk];
+                    for (var dk = 0; dk < dHaz2InWin.length; dk++) {
+                      var hz = dHaz2InWin[dk];
                       allHazards.push((dayLabel ? dayLabel + ' ' : '') + (hz.time ? hz.time + ' · ' : '') + String(hz.text || '').replace(/<[^>]+>/g, ''));
                     }
                   }
