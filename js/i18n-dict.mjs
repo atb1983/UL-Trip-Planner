@@ -7796,12 +7796,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.more.calendarFailed': 'Could not open your calendar',
     'at.more.exportPdf': 'Export PDF',
     'at.more.discard': 'Discard Trip',
-    'at.sidebar.expand': 'Summary',
+    'at.sidebar.expand': 'Expand sidebar',
     'at.sidebar.collapse': 'Collapse sidebar',
     'at.sidebar.briefing': 'Briefing',
-    'at.sidebar.previewTab': 'Summary',
-    // The collapsed sidebar's expand tab names the panel it will reveal; this is
-    // the Summary panel's own name for it (the tab was hardcoded to Briefing).
+    // The collapsed sidebar's expand tab names the panel it will reveal; BEFORE
+    // any panel switch that panel is the Briefing column, so this is its name —
+    // it read "Summary" (a finished trip's panel) on a live trip (user report
+    // 2026-11). atSetSideTabLabel rewrites it per mounted panel from here on.
+    'at.sidebar.previewTab': 'Briefing',
     'at.sidebar.summary': 'Summary',
     'at.nav.tripStarted': '🔒 Trip started',
     'at.nav.tripStartedTitle': 'Trip has started — the itinerary is locked',
@@ -15837,10 +15839,10 @@ const TD_ATTR_BRIDGE_DICT = {
 
     'at.more.exportPdf': 'Exportar PDF',
     'at.more.discard': 'Descartar viaje',
-    'at.sidebar.expand': 'Resumen',
+    'at.sidebar.expand': 'Expandir barra lateral',
     'at.sidebar.collapse': 'Contraer barra lateral',
     'at.sidebar.briefing': 'Informe',
-    'at.sidebar.previewTab': 'Resumen',
+    'at.sidebar.previewTab': 'Informe',
     'at.sidebar.summary': 'Resumen',
     'at.nav.tripStarted': '🔒 Viaje iniciado',
     'at.nav.tripStartedTitle': 'El viaje ha comenzado — el itinerario está bloqueado',
