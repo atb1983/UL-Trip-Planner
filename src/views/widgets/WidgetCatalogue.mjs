@@ -96,6 +96,17 @@
     tier: 'pro'
   });
 
+  // CORE recap widget (user request 2026-11): the finished trip's Trip Summary
+  // is registered by TripSummaryWidget.mjs and mounted into #slot-summary-at.
+  // pluginId 'system' is the point — with 'journal' here the registry cleared
+  // the recap slot whenever the journal plugin was switched off.
+  WR.registerMeta('TripSummary', {
+    label: 'Trip Summary', icon: '🗂️', accent: '#475569',
+    category: 'trips', type: 'grid',
+    desc: 'Read-only recap of a finished trip: facts, records and the trip insight.',
+    pluginId: 'system'
+  });
+
   WR.registerMeta('Notes', {
     label: 'My Notes', icon: '📝', accent: '#06b6d4',
     category: 'planning', type: 'grid',
