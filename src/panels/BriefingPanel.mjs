@@ -645,7 +645,7 @@ function _brTripDialerCompanionHtml(draft) {
   var departs = _brDepartureCountdown(draft.startDate);
   var tripWindow = _brTripWindowLabel(draft);
   var gearTxt = gear.total > 0
-    ? _brT('dashboard.widget.tripDialerCompanion.gearPacked', '{packed}/{total} pkd', { packed: gear.packed, total: gear.total })
+    ? _brT('dashboard.widget.tripDialer.gearPkd', '{packed}/{total} pkd', { packed: gear.packed, total: gear.total })
     : (phase === 'prep' ? _brT('dashboard.widget.tripDialerCompanion.gearPackChecklist', 'Pack checklist') : '—');
   // Crew cell (spec §10.2): reflects the real active crew composition —
   // humans (canonical count semantics: configured humans ARE the crew) and
@@ -655,8 +655,8 @@ function _brTripDialerCompanionHtml(draft) {
   var crewStats = _brCrewStats(draft);
   var petTxt = crewStats.pets > 0
     ? (crewStats.pets > 1
-      ? _brT('dashboard.widget.tripDialerCompanion.crewPets', '{n} pets', { n: crewStats.pets })
-      : _brT('dashboard.widget.tripDialerCompanion.crewPet', '{n} pet', { n: crewStats.pets }))
+      ? _brT('dashboard.widget.tripDialerFull.crewPets', '{n} pets', { n: crewStats.pets })
+      : _brT('dashboard.widget.tripDialerFull.crewPet', '{n} pet', { n: crewStats.pets }))
     : '';
   var crewTxt = '';
   if (crewStats.humans > 1 && petTxt) {
@@ -679,7 +679,7 @@ function _brTripDialerCompanionHtml(draft) {
       : _brT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} checks to review', { pct: verdict.pct, n: verdict.pending });
     pillClass = 'warn';
   }
-  else { pill = _brT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }
+  else { pill = _brT('dashboard.widget.tripDialer.readyPct', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }
 
   // 5-micro-pillars readiness status indicators
   var wData = _brTripWeatherData(draft);
@@ -758,7 +758,7 @@ function _brTripDialerCompanionHtml(draft) {
     // full Trip Dialer panel exactly like the canonical component's card.
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
@@ -777,8 +777,8 @@ function _brTripDialerCompanionHtml(draft) {
   // escaped string — never markup (AGENTS.md §3.6).
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _brEsc(departs) + '">' + _brEsc(departs) + '</strong></div>'
     +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _brEsc(tripWindow) + '">' + _brEsc(tripWindow) + '</strong></div>' : '')
-    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellCrew', 'Crew')) + '</span><strong class="br-tp-val" title="' + _brEsc(crewTxt) + '">' + _brEsc(crewTxt) + '</strong></div>' : '')
-    +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _brEsc(gearTxt) + '">' + _brEsc(gearTxt) + '</strong></div>' : '')
+    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.radarCrew', 'Crew')) + '</span><strong class="br-tp-val" title="' + _brEsc(crewTxt) + '">' + _brEsc(crewTxt) + '</strong></div>' : '')
+    +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.radarGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _brEsc(gearTxt) + '">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
 }
