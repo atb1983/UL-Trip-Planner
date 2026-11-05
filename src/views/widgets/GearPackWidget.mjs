@@ -5566,6 +5566,51 @@ function _gpRunPackAll(names, opts) {
       }
     }
 
+    // ── A ROW THE SCAN JUST CALLED UNCOVERED IS NOT THAT ROLE'S ANSWER ──────
+    // `_satisfiesLayer` is the app's own "does this item answer the ask"
+    // rule — it is what decided this trip still NEEDS a row for a role — and
+    // the list was not consulting it. So a junk closet item sitting in a role
+    // the trip asks for was kept as that role's entry while the NOT IN CLOSET
+    // row for the SAME role rendered beside it: listed, unmarked (no ✨ — it is
+    // not the catalogue's pick), and impossible to remove, because the list is
+    // re-derived from the closet on every paint (user report: a "test"
+    // accessory in Recommended mode — "it is not even recommended and I am in
+    // the recommended mode … I can't even remove it from the gear checklist").
+    // What survives: the row the USER put on the checklist (presence is their
+    // statement, and clearing it is what ✕ Remove does), the engine's MARKED
+    // pick, the Backpack rail — and any row that states NO filing of its own.
+    // A row with no subcategory is classified by its NAME, and that classifier
+    // knows more than the fallback does: `_layer('Therm-a-Rest XTherm')` answer
+    // 'accessory' is the DEFAULT, not a claim about the item, while
+    // `_satisfiesLayer` happily counts the same row as the trip's pad. Only a
+    // row whose FILING is in the role the scan reports uncovered is inventory in
+    // that role; a default is not a statement.
+    if (currentStrategy !== 'manual' && missingItems.length && filtered.length) {
+      var _uncoveredRoles = {};
+      for (var uri = 0; uri < missingItems.length; uri++) {
+        var uRow = missingItems[uri] || {};
+        var uCls = uRow._layer && uRow._layer.cls;
+        if (!uCls) continue;
+        _uncoveredRoles[_catOfItem(uRow) + '::' + uCls] = true;
+      }
+      var _keepPresent = _checklistPresentSet(packed);
+      filtered = filtered.filter(function (row) {
+        if (!row) return false;
+        var rName = row._name || row.name || row.item || '';
+        var rCls = _layer(row).cls;
+        if (!rCls) return true;
+        if (!_uncoveredRoles[_catOfItem(row) + '::' + rCls]) return true;
+        var rFiled = String(row.subcategory || row.subCategory || row.sub || '').trim();
+        if (!rFiled) return true;
+        if (_packedKeyHas(_keepPresent, rName)) return true;
+        // A MARKED row is the engine's pick for the role, and a badge of any
+        // other tier is the user's own tag (RECOMMENDED) — neither is inventory.
+        if (row._badge !== _tierWord('OPTIONAL') || row._pick === true) return true;
+        if (_catOfItem(row) === 'Backpack') return true;
+        return false;
+      });
+    }
+
     // Categorize — normalize ONLY canonical categories so emoji-suffixed item
     // keys ('Clothing 🧥') and bare missing-item keys ('Clothing') land in the
     // SAME group (one header, canonical label).
