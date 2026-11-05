@@ -514,10 +514,53 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
   // said 0.7 L trip total). Uses the shared HydrationScenarioCalculator
   // bridge (same math the full planner and the pack run) and labels the
   // result explicitly: total to carry + per-hour pace.
-  function _scenarioData(scen, div) {
+  // The water and tabs the user CHOSE to carry, when they stepped the plan's
+  // own figures (+/− on Water Carry / electrolytes).
+  //
+  // The card used to state the engine's recommendation and nothing else, so a
+  // reader who had raised Water Carry to 1.0 L in the planner still saw the
+  // engine's 0.7 L on the collapsed card (user report 2026-11: "here … still
+  // shows the old values"). The stepped amounts are persisted per trip under
+  // `td_hnp_plan_adjust`, whose ONLY writer is the planner and which is keyed by
+  // the same trip bucket its picks use — so this reads that record rather than
+  // keeping a second copy of the number. `null` means the plan's figure stands.
+  function _readPlanAdjust(draft) {
+    try {
+      var out = { water: null, tabs: null };
+      var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+      var key = '';
+      if (M && typeof M.surfaceTripKey === 'function') key = M.surfaceTripKey(draft) || '';
+      if (!key && M && typeof M.mealTripKey === 'function') key = M.mealTripKey(draft) || '';
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      if (!key || !ls) return out;
+      var all = JSON.parse(String(ls.getItem('td_hnp_plan_adjust') || '') || '{}');
+      var mine = (all && typeof all === 'object' && !Array.isArray(all)) ? all[key] : null;
+      if (!mine || typeof mine !== 'object') return out;
+      var w = Number(mine.water);
+      if (isFinite(w) && w > 0) out.water = w;
+      var tabs = Number(mine.tabs);
+      if (isFinite(tabs) && tabs > 0) out.tabs = tabs;
+      return out;
+    } catch (_) { return { water: null, tabs: null }; }
+  }
+
+  function _scenarioData(scen, div, adj) {
     var d = Math.max(1, Number(div) || 1);
-    var water = Math.round((scen.totalWater / d) * 10) / 10;
+    // The user's stepped amount REPLACES the engine's figure (it is the trip's
+    // plan row, the number the Gear Pack and the planner both draw), so the
+    // card cannot state a volume the plan itself has already moved past.
+    var planWater = (adj && adj.water != null) ? adj.water : (Number(scen.totalWater) || 0);
+    var water = Math.round((planWater / d) * 10) / 10;
     var rate = Number(scen.perPersonWaterRate) || 0;
+    // The pace is derived from the volume and the activity hours, so a stepped
+    // total carries its pace with it — otherwise the headline (1.0 L) and the
+    // line beside it (0.23 L/h · 3h) would contradict each other on the same
+    // row.
+    if (adj && adj.water != null) {
+      var engineWater = Number(scen.totalWater) || 0;
+      if (engineWater > 0) rate = rate * (planWater / engineWater);
+    }
+    var planTabs = (adj && adj.tabs != null) ? adj.tabs : (Number(scen.electrolytes) || 0);
     var act = scen.activity || {};
     var scenObj = scen.scenario || {};
     var actLabel = _t('widget.hydration.activity.' + scenObj.activity, act.label || 'Activity');
@@ -534,7 +577,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       volText: _volumeText(water),
       rate: rate,
       // Tabs are a trip total; a per-day card asks for a day's share of them.
-      lytes: Math.round((Number(scen.electrolytes) || 0) / d),
+      lytes: Math.round(planTabs / d),
       sources: '',
       label: label,
       tempC: null,
@@ -733,6 +776,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       document.addEventListener('td:hydration-changed', function () {
         if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
       });
+      // …and when the PLANNER steps Water Carry / electrolytes: those are plan
+      // figures this card states, so the same re-mount applies (user report:
+      // the collapsed card kept the engine's 0.7 L after the planner said 1.0).
+      document.addEventListener('td:hnp-plan-adjust-changed', function () {
+        if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+      });
     }
 
     var draft = props.draft || readTripDraft() || {};
@@ -795,7 +844,8 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // own per-day figures use, not a different model's answer.
     var perDay = scenScope === 'draft' || scenScope === 'saved';
     var scenDiv = perDay ? Math.max(1, Number(scen && scen.tripDays) || 1) : 1;
-    var hData = scen ? _scenarioData(scen, scenDiv) : getHydrationData(draft);
+    var planAdj = _readPlanAdjust(draft);
+    var hData = scen ? _scenarioData(scen, scenDiv, planAdj) : getHydrationData(draft);
     var nData = scen
       ? {
           cals: Math.round((Number(scen.totalCalories) || 0) / scenDiv),

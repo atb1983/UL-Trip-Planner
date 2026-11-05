@@ -586,6 +586,65 @@ async function runTests() {
       'dashboard badge still shows "Your scenario" after the live sync');
   });
 
+  // User report 2026-11: Water Carry raised to 1.0 L in the planner (+) while
+  // the collapsed card still said 0.70 L. The card read the engine's
+  // recommendation and never the amount the person chose. Those stepped amounts
+  // have ONE writer (the planner, under `td_hnp_plan_adjust`), so the card reads
+  // that record and re-mounts when the press announces the change.
+  await tester.group('stepped Water Carry / tabs drive the card (td_hnp_plan_adjust)', (t) => {
+    const storage = {
+      td_hydration_scenario: JSON.stringify({ activity: 'hike', intensity: 'easy', temperature: 'cool' }),
+    };
+    const sb = buildSandbox({ storage: storage });
+    sb.sandbox.window.NUTRITION_CONFIG = {
+      intensity: { rates: {
+        low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+        standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+        aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
+      } },
+      environment: { tiers: [
+        { tempC: 35, envMult: 1.5, exclusive: false },
+        { tempC: 28, envMult: 1.3, exclusive: false },
+        { tempC: 25, envMult: 1.1, exclusive: true }
+      ] },
+      electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+      human: { restWater: 0.6, restCal: 1 },
+      dog: { restWater: 0.9, restCal: 1.6 },
+      consumables: { kcalPerKg: 4000 }
+    };
+    // The plan's trip bucket, as the planner keys its stepped amounts.
+    sb.sandbox.window.MealLibrary = { surfaceTripKey() { return 'trip:1'; } };
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
+    const calc = sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario({}));
+    const days = Math.max(1, Number(calc.tripDays) || 1);
+    const engineShown = Math.round((Number(calc.totalWater) || 0) / days * 10) / 10;
+
+    // The planner's + steps Water Carry to 1.0 L (tabs to 5) and announces it.
+    storage.td_hnp_plan_adjust = JSON.stringify({ 'trip:1': { water: 1, tabs: 5 } });
+    sb.emitDoc('td:hnp-plan-adjust-changed');
+    const shown = Math.round((1 / days) * 10) / 10;
+    // Stated through the card's OWN formatter (the same `_volumeParts` pair the
+    // mini and the orb both render), so the assertion is about the number, not
+    // about how many decimals a locale happens to print.
+    const parts = sb.sandbox._volumeParts(shown);
+    const engineParts = sb.sandbox._volumeParts(engineShown);
+    const mini = slot._innerHTML.slice(slot._innerHTML.indexOf('widget-mini-preview'), slot._innerHTML.indexOf('class="ht-root"'));
+    t.assert(mini.indexOf('ht-mini-fig-num">' + parts.amount + '<') !== -1,
+      'the mini states the amount the planner now says (' + parts.amount + ' L) — got "'
+        + ((mini.match(/ht-mini-fig-num">([^<]*)/) || [])[1] || 'none') + '"');
+    t.assert(slot._innerHTML.indexOf('data-bind="ht-amt">' + parts.amount + '<') !== -1,
+      'and the orb states the same figure (one plan, one number)');
+    if (engineShown !== shown) {
+      t.assert(mini.indexOf('ht-mini-fig-num">' + engineParts.amount + '<') === -1,
+        'the engine\u2019s own figure (' + engineParts.amount + ' L) is gone from the collapsed card');
+    }
+    t.assert(mini.indexOf('🧂 ' + Math.round(5 / days) + ' tabs') !== -1,
+      'and the tab count follows the stepped amount too (got "'
+        + ((mini.match(/🧂 ([0-9]+) tabs/) || [])[1] || 'none') + '" tabs)');
+  });
+
   await tester.group('compact view keeps detailed inspector metrics out', (t) => {
     const sb = buildSandbox({});
     loadWidget(sb.sandbox);
