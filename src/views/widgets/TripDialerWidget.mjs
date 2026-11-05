@@ -1895,6 +1895,26 @@ function readClosetHasFirstAid() {
   return false;
 }
 
+// What this trip's meal picks still need to BUY, read through the meal store's
+// own projection (`shoppingToBuy`) — never by re-deriving the list or
+// re-reading `td_meal_library` here. The list itself is derived by
+// MealShoppingList.mjs and the pantry is the store's own decision map, so this
+// helper's only job is to refuse to speak when the store cannot answer:
+// `null` means "we could not look", which is not "you have everything".
+function readMealShoppingGap(draft) {
+  try {
+    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    if (!M || typeof M.shoppingToBuy !== 'function') return null;
+    var s = M.shoppingToBuy(draft);
+    if (!s || typeof s !== 'object') return null;
+    var total = Math.max(0, Math.round(Number(s.total) || 0));
+    var toBuy = Math.max(0, Math.round(Number(s.toBuy) || 0));
+    if (!total) return null;
+    if (toBuy > total) toBuy = total;
+    return { total: total, owned: total - toBuy, toBuy: toBuy };
+  } catch (_) { return null; }
+}
+
 function readHydrationResult(draft) {
   try {
     if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
@@ -3335,6 +3355,30 @@ function mountTripDialerWidget(slotEl, props) {
         });
       }
     }
+    // meal_shopping: the picks are made, so the last prep job is the shop.
+    //
+    // NOT a second shopping list: the items come from MealShoppingList's ONE
+    // derivation and the owned flags from the meal store's own pantry map, asked
+    // through `shoppingToBuy`; this card only states how much of that list is
+    // still unbought and opens the panel that holds it. It speaks only when the
+    // trip HAS ingredients (a store that answers zeros means "nothing to buy",
+    // or "could not look" — either way, no card).
+    if (!isSuggestionDismissed('meal_shopping') && !isQuickTrip && isPluginEnabled('weather')) {
+      var shopGap = readMealShoppingGap(draft);
+      if (shopGap && shopGap.toBuy > 0) {
+        sugs.push({
+          cls: 'tp-tint-navy', icon: '🛒', id: 'tp-sug-shopping',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleShopping', 'Shopping List'),
+          html: _t(locale, 'dashboard.widget.tripDialer.sugShopping',
+            '{n} of {total} ingredients are still to buy for this trip.',
+            { n: shopGap.toBuy, total: shopGap.total }),
+          actionCls: 'tp-btn-action tp-btn-sec',
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actShopping', '🛒 Shopping list'),
+          actionId: 'tp-act-shopping',
+          dismissId: 'tp-dsm-shopping', rule: 'meal_shopping'
+        });
+      }
+    }
     // first_aid_kit: the closet's one safety essential (user request 2026-11).
     // The kit itself is COMPOSED per trip by FirstAidKit.mjs and presented by
     // the Travel Helper panel's own modal — this card is only the door, so it
@@ -3729,6 +3773,8 @@ function mountTripDialerWidget(slotEl, props) {
     gear_pack: 80,
     prime_opportunity: 79,
     pre_trip_check: 78,
+    // The shop is the last prep step: the picks exist, only the buying is left.
+    meal_shopping: 76,
     // Below the paperwork card: both are LOGISTICS, and the documents are the
     // one you need before the trailhead.
     meal_plan_check: 77,
@@ -4893,6 +4939,18 @@ function mountTripDialerWidget(slotEl, props) {
   // work is and the hydration numbers are one scroll above it.
   wireById('tp-act-mealplan', function () {
     dismissSuggestionId('meal_plan_check');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('hydration-and-nutrition');
+      }
+    } catch (_) { /* best-effort, like every other card action */ }
+  });
+
+  // The shopping card's action is the panel that OWNS the list (the same one
+  // the meal-plan card opens): the derivation, the aisles and the "I own this"
+  // toggles are all inside it, so this card never renders a list of its own.
+  wireById('tp-act-shopping', function () {
+    dismissSuggestionId('meal_shopping');
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
         window.globalShowPanel('hydration-and-nutrition');
