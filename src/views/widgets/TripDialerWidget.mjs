@@ -4692,9 +4692,9 @@ function mountTripDialerWidget(slotEl, props) {
       }
     }
   } catch (_) { /* score unavailable — dial keeps the readiness label */ }
-  var _dialScoreBand = (_dialScore != null && typeof window !== 'undefined' && typeof window.atTripScoreBand === 'function')
-    ? window.atTripScoreBand(_dialScore) : null;
-  var _dialScoreCls = _dialScoreBand === 'great' ? 'is-succ' : (_dialScoreBand === 'ok' ? 'is-warn' : 'is-crit');
+  // The score's BAND no longer tints a header number, because there is none any
+  // more (see the prep branch) — but it still names this door for a screen
+  // reader, which describes the control rather than headlining a number.
   var _dialScoreAria = (_dialScore != null)
     ? (window.atTripScoreVerdict ? window.atTripScoreVerdict(_dialScore) : (_dialScore + '/100'))
     : '';
@@ -4714,15 +4714,15 @@ function mountTripDialerWidget(slotEl, props) {
       dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialIdle', 'IDLE');
       dialAria = dialLabel;
     } else if (phase === 'prep') {
-      // The dial's number is the canonical mission score whenever one is
-      // available (matches the hero ring); readiness is the fallback and
-      // always rides the accessible name.
-      dialLabel = (_dialScore != null)
-        ? (_dialScore + '/100')
-        : (readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialReady', 'READY'));
-      dialPctCls = (_dialScore != null)
-        ? _dialScoreCls
-        : (readiness.pct === 100 ? 'is-succ' : 'is-warn');
+      // NO SCORE IN THIS HEADER (user request 2026-11: "do not show the trip
+      // score here"). The number was the canonical mission score — 84/100 — a
+      // metric owned by the Trip Score card, and printing it in the dial made
+      // the dialer a second score surface. The pips already state the four
+      // pillars, and the band still names the door for a screen reader
+      // (`_dialScoreAria`), which is the control's accessible name rather than a
+      // headline number. No label at all in prep: the pill is the pips.
+      dialLabel = '';
+      dialPctCls = '';
       dialAria = (_dialScore != null)
         ? _dialScoreAria
         : _t(locale, 'dashboard.widget.tripDialer.dialAria', 'Readiness {pct}% across {n} pillars', { pct: readiness.pct, n: activePillars.length });
@@ -4743,15 +4743,18 @@ function mountTripDialerWidget(slotEl, props) {
         ? _t(locale, 'dashboard.widget.tripDialer.dialBreakAria', 'On break for {n} min', { n: Math.max(0, _breakNowDial.mins) })
         : dialLabel;
     } else { // wrap
-      dialLabel = (_dialScore != null)
-        ? (_dialScore + '/100')
-        : (readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialWrap', 'WRAP'));
-      dialPctCls = (_dialScore != null) ? _dialScoreCls : 'is-succ';
+      // The phase WORD stays (it is state, not a score); the number does not.
+      dialLabel = _t(locale, 'dashboard.widget.tripDialer.dialWrap', 'WRAP');
+      dialPctCls = 'is-succ';
       dialAria = (_dialScore != null) ? _dialScoreAria : dialLabel;
     }
     dialHtml = '<button type="button" class="td-readiness-dial" id="tp-readiness-dial" aria-label="' + _esc(dialAria) + '" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.dialTitle', 'Click to view readiness breakdown')) + '">'
       + '<span class="arc-pips" aria-hidden="true">' + dialPips + '</span>'
-      + '<span class="dial-pct-label ' + dialPctCls + '" data-bind="tp-dial-pct">' + dialLabel + '</span>'
+      // The label is a PHASE WORD now (IDLE / ON TRAIL / ON BREAK / WRAP). In
+      // prep there is neither a word nor a number, so the pill is the pips.
+      + (dialLabel
+        ? '<span class="dial-pct-label ' + dialPctCls + '" data-bind="tp-dial-pct">' + dialLabel + '</span>'
+        : '')
       + '</button>';
   }
 

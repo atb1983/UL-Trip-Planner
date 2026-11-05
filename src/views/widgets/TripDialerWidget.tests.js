@@ -724,9 +724,13 @@ async function runTests() {
       'header renders the canonical .w-h row');
     t.assert(slot._innerHTML.indexOf('class="w-meta"') === -1 && slot._innerHTML.indexOf('data-bind="tp-pill"') === -1,
       'no header .w-meta pill — the readiness dial carries the state');
-    // Readiness: 2/5 applicable pillars done (route + crew) → 40%
-    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct">40% READY<') !== -1,
-      'readiness dial shows 40% READY (route + crew done, weather/gear/pitch pending)');
+    // Readiness: 2/5 applicable pillars done (route + crew) → 40%. The pill has
+    // PIPS only now (user request 2026-11: "do not show the trip score here");
+    // the percentage rides the accessible name.
+    t.assert(slot._innerHTML.indexOf('aria-label="Readiness 40% across') !== -1,
+      'the dial states 40% readiness in its accessible name (route + crew done, weather/gear/pitch pending)');
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct"') === -1,
+      'and prints no number — the trip score belongs to the Trip Score card');
     // Countdown: 5d in future shows "5d left"
     var departs = slot.querySelector('[data-bind="tp-departs"]');
     t.assert(departs && departs.textContent === '5d left',
@@ -833,8 +837,8 @@ async function runTests() {
     sb.sandbox.window.mountTripDialerWidget(slot, {
       draft: { origin: 'Yosemite Valley', destination: 'Half Dome', activity: 'Hiking', startDate: futureDate, durationDays: 4 },
     });
-    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct">40% READY<') !== -1,
-      'canonical object checklist: readiness dial shows 40% READY');
+    t.assert(slot._innerHTML.indexOf('aria-label="Readiness 40% across') !== -1,
+      'canonical object checklist: the dial states 40% readiness for a screen reader');
     var gearcheck = slot.querySelector('[data-bind="tp-gearcheck"]');
     t.assert(gearcheck && gearcheck.textContent === '3/5 pkd',
       'canonical object checklist: gear check shows 3/5 pkd');
@@ -928,8 +932,8 @@ async function runTests() {
     // The gear pillar is excluded from the readiness dial when the plugin is
     // off: 2 applicable pillars done (route + crew) of 4 → 50% (vs 40% with
     // the gear pillar applicable).
-    t.assert(slotOff._innerHTML.indexOf('data-bind="tp-dial-pct">50% READY<') !== -1,
-      'gearManager off: readiness dial skips the gear pillar (50% READY)');
+    t.assert(slotOff._innerHTML.indexOf('aria-label="Readiness 50% across 4 pillars"') !== -1,
+      'gearManager off: readiness skips the gear pillar (50% across the 4 applicable)');
     // 4-cell fill (user request): the gear slot is NOT left empty — the
     // trip's planned Duration fills it (durationDays 2 → "2d").
     t.assert(slotOff._innerHTML.indexOf('Duration') !== -1 && slotOff._innerHTML.indexOf('>2d<') !== -1,
@@ -1065,8 +1069,8 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft });
 
-    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
-      'travelHelper off: the dial is 100% READY — route is the only applicable pillar');
+    t.assert(slot._innerHTML.indexOf('aria-label="Readiness 100% across 1 pillars"') !== -1,
+      'travelHelper off: the dial is 100% ready — route is the only applicable pillar');
     t.assert(slot._innerHTML.indexOf('data-tp-pillar="crew"') === -1,
       'travelHelper off: no Crew & SOS pip (the pillar is n/a, not pending)');
     t.assert((slot._innerHTML.match(/data-tp-pillar=/g) || []).length === 1,
@@ -1147,9 +1151,9 @@ async function runTests() {
     const clockOnly = mountTrip(new Date(Date.now() + 30 * 60000).toISOString(), null);
     t.assert(clockOnly._innerHTML.indexOf('>ON TRAIL<') === -1,
       'no start stamp: a clock-derived lock never reads ON TRAIL');
-    t.assert(/data-bind="tp-dial-pct">\d+% READY</.test(clockOnly._innerHTML)
-      || /data-bind="tp-dial-pct">\d+\/100</.test(clockOnly._innerHTML),
-      'no start stamp: the dial keeps a pre-trip label');
+    t.assert(clockOnly._innerHTML.indexOf('data-bind="tp-dial-pct"') === -1
+      && clockOnly._innerHTML.indexOf('class="td-readiness-dial"') !== -1,
+      'no start stamp: the dial stays pre-trip — pips only, no score');
 
     const started = mountTrip(new Date(Date.now() - 60 * 60000).toISOString(), new Date().toISOString());
     t.assert(started._innerHTML.indexOf('>ON TRAIL<') !== -1,
@@ -1334,10 +1338,8 @@ async function runTests() {
     bindSeam(sb, 47);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
-    t.assert(slot._innerHTML.includes('data-bind="tp-dial-pct">47/100<'),
-      'the dial shows the mission score 47/100, not a readiness percentage');
-    t.assert(/dial-pct-label is-crit/.test(slot._innerHTML),
-      'a <60 score colours the dial critical (the same band the hero ring uses)');
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct">47/100<') === -1,
+      'the dial no longer prints the mission score (user request 2026-11: "do not show the trip score here")');
     t.assert(slot._innerHTML.includes('Challenging conditions — Difficult conditions'),
       'the dial carries the hero ring verdict as its accessible name');
 
@@ -2678,15 +2680,15 @@ async function runTests() {
     // (a) All other pillars green, but NO emergency contact → 4/5 = 80%, never 100%.
     const slotA = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotA, { draft: draft, span: 2 });
-    t.assert(slotA._innerHTML.indexOf('data-bind="tp-dial-pct">80% READY<') !== -1,
-      'all green except SOS: readiness dial caps at 80% READY');
+    t.assert(slotA._innerHTML.indexOf('aria-label="Readiness 80% across') !== -1,
+      'all green except SOS: readiness caps at 80%');
 
     // (b) Same + emergency contact → 5/5 = 100%.
     lsMock._store.td_user_profile = JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' });
     const slotB = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotB, { draft: draft, span: 2 });
-    t.assert(slotB._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
-      'emergency contact set + all green: readiness dial reaches 100% READY');
+    t.assert(slotB._innerHTML.indexOf('aria-label="Readiness 100% across') !== -1,
+      'emergency contact set + all green: readiness reaches 100%');
   });
 
   await tester.group('unacknowledged serious hazards cap readiness (weather pillar not green)', (t) => {
@@ -2711,16 +2713,15 @@ async function runTests() {
     sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
     const slotA = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotA, { draft: draft, span: 2 });
-    t.assert(slotA._innerHTML.indexOf('data-bind="tp-dial-pct">80% READY<') !== -1
-      && slotA._innerHTML.indexOf('dial-pct-label is-warn') !== -1,
-      'all green but hazards unacknowledged: readiness dial caps at 80% READY, amber is-warn');
+    t.assert(slotA._innerHTML.indexOf('aria-label="Readiness 80% across') !== -1,
+      'all green but hazards unacknowledged: readiness caps at 80%');
 
     // (b) Hazards acknowledged (or none) → 5/5 = 100% green again.
     sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
     const slotB = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotB, { draft: draft, span: 2 });
-    t.assert(slotB._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
-      'hazards acknowledged: readiness dial returns to 100% READY');
+    t.assert(slotB._innerHTML.indexOf('aria-label="Readiness 100% across') !== -1,
+      'hazards acknowledged: readiness returns to 100%');
   });
 
   await tester.group('"What\'s next?" hint renders ONLY when no suggestions are showing', (t) => {
@@ -2990,14 +2991,14 @@ async function runTests() {
       'plugin-aware: route/weather/crew pips still render');
     t.assert(slotPlug._innerHTML.indexOf('aria-label="Readiness 100% across 3 pillars"') !== -1,
       'plugin-aware: dial aria counts the 3 ACTIVE pillars, not five');
-    t.assert(slotPlug._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
-      'plugin-aware: pct excludes disabled pillars (route+weather+crew done → 100%)');
+    t.assert(slotPlug._innerHTML.indexOf('data-bind="tp-dial-pct"') === -1,
+      'plugin-aware: the pill prints no number — the pips carry the state');
     const dialIdx = slot._innerHTML.indexOf('class="td-readiness-dial"');
     const bodyIdx = slot._innerHTML.indexOf('class="tp-body"');
     t.assert(dialIdx !== -1 && bodyIdx !== -1 && dialIdx < bodyIdx,
       'readiness dial sits in the widget header (before the body, got dial@' + dialIdx + ' body@' + bodyIdx + ')');
-    t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct">80% READY<') !== -1,
-      'dial label reads 80% READY (mockup dial-pct-label, mono + is-warn)');
+    t.assert(slot._innerHTML.indexOf('aria-label="Readiness 80% across') !== -1,
+      'the dial states 80% readiness for a screen reader (the printed label is gone)');
     // Fit-to-content (user request): the dial is a BUTTON, and the legacy
     // unscoped _forms.css `button { width:100%; margin-top:10px }` leak would
     // stretch it full-width and drop it 10px in the header — the dial CSS
@@ -3046,8 +3047,8 @@ async function runTests() {
     t.assert(slot2._innerHTML.indexOf('data-bind="tp-sos">Configured ✓<') !== -1,
       'Emergency SOS cell shows Configured with a contact');
     t.assert(slot2._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="crew"') !== -1
-      && slot2._innerHTML.indexOf('data-bind="tp-dial-pct">100% READY<') !== -1,
-      'crew pillar pip flips to done + dial label reads 100% READY once a contact exists');
+      && slot2._innerHTML.indexOf('aria-label="Readiness 100% across') !== -1,
+      'crew pillar pip flips to done + the dial reads 100% readiness once a contact exists');
 
     // (d) Ribbon Apply label names the resolved hour (mockup: Lock Start).
     const shiftBtn = slot2.querySelector('#tp-act-shift');
