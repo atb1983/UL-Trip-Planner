@@ -750,6 +750,12 @@
     var sub = _subLabel(item);
     var tempLabel = _tempTokens(item).map(function (tk) { return TEMP_LABELS[tk] || tk; }).join(', ');
     var linkUrl = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
+    // The activities the grouping does NOT show (each item lives in one group
+    // now, see `_computeGroups`): stated on the row so the extra tag survives.
+    var alsoActs = _actAlsoTokens(item);
+    var alsoTxt = alsoActs.length
+      ? _t('panel.gearCloset.alsoActivity', 'also {list}').replace('{list}', alsoActs.map(_actLabelFor).join(', '))
+      : '';
     return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + idx + '" /></td>'
       // Name/Brand/Weight: the CELL VALUE itself is the edit control (user
@@ -767,6 +773,7 @@
       +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="name" data-idx="' + idx + '" title="' + _t('panel.gearCloset.renameItem', 'Rename item') + '" aria-label="' + _t('panel.gearCloset.renameItemAria', 'Rename') + ' ' + _esc(item.name || item.displayName || 'item') + '">'
       +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(item.name || item.displayName || 'Item') + '</span>'
       +   (sub ? '<span class="gc-td-sub">' + _esc(sub) + '</span>' : '')
+      +   (alsoTxt ? '<span class="gc-td-also">' + _esc(alsoTxt) + '</span>' : '')
       +   '</span></button>'
       +   '</span></td>'
       + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '" aria-label="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '">' + _esc(item.brand || '—') + '</button></td>'
@@ -868,6 +875,13 @@
   }
   function _actDataAttr(item) {
     return _actTokens(item && item.bestForActivity).join(';');
+  }
+  // The activities an item is ALSO good for, minus its grouping HOME (the first
+  // tag, which is the order the user stored them in). [] for a single- or
+  // untagged item, so no chip renders.
+  function _actAlsoTokens(item) {
+    var acts = _actTokens(item && item.bestForActivity);
+    return acts.length > 1 ? acts.slice(1) : [];
   }
   // Best-for-temperature tokens (';'-joined with legacy range_* shape) and a
   // numeric sort rank (min °C; 'any' sinks to the end) so the table's Temp
@@ -1377,9 +1391,16 @@
         if (subs.length) { for (var s = 0; s < subs.length; s++) add(subs[s], it); }
         else add('Uncategorized', it);
       } else if (groupBy === 'activity') {
+        // ONE group per item (user report 2026-11: "here I have a backpack that
+        // is best for hiking and walk … looks like the backpack is
+        // duplicated"). Multi-membership pushed the same item into every group
+        // it was tagged for, so the table drew it once per tag with the SAME
+        // `data-idx` — two checkboxes for one item, and group counts that added
+        // up to more than the closet. Its FIRST tag is its home; the rest are
+        // stated on the row itself (`_actAlsoTokens` → "also Walk"), so the tag
+        // is still visible and the filters still find the item.
         var acts = _actTokens(it.bestForActivity);
-        if (acts.length) { for (var a = 0; a < acts.length; a++) add(acts[a], it); }
-        else add('any', it);
+        add(acts.length ? acts[0] : 'any', it);
       } else {
         add(_catLabel(it.category || 'Other'), it);
       }

@@ -5503,6 +5503,45 @@ async function runTests() {
   // badge cycles Base → Worn → Cons. Commits persist through
   // _persistInlineEdit → editGearItemServer (skipped here without
   // window.API) + update cachedGearItems + re-render.
+  // ─── GearClosetPanel: ONE home per item when grouping by activity ─────────
+  // User report 2026-11: "here I have a backpack that is best for hiking and
+  // walk … looks like the backpack is duplicated". Multi-membership pushed the
+  // item into every activity group, so the table drew it once per tag with the
+  // SAME data-idx and the group counts added up to more than the closet. It now
+  // lives in its FIRST activity and states the rest on the row.
+  await tester.group('GearClosetPanel: an item tagged for two activities gets one group and an "also" chip', (t) => {
+    const ITEMS = [
+      { id: 'a', name: 'Daypack', weight: 450, category: 'Backpack', bestForActivity: 'hiking;walk' },
+      { id: 'b', name: 'Tent', weight: 1200, category: 'Shelter', bestForActivity: 'hiking' },
+      { id: 'c', name: 'First Aid Kit', weight: 120, category: 'Essentials' },
+    ];
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: ITEMS });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    const tree = gcObj._computeGroups(ITEMS, 'activity');
+    t.assert(tree.map(g => g.key).sort().join(',') === 'any,hiking',
+      'a multi-tagged item adds no second activity group (got ' + tree.map(g => g.key).join(',') + ')');
+    const placed = tree.reduce((n, g) => n + g.items.filter(i => i.id === 'a').length, 0);
+    t.assert(placed === 1, 'and it is listed in exactly one group (got ' + placed + ')');
+    t.assert(tree.reduce((n, g) => n + g.items.length, 0) === ITEMS.length,
+      'the groups together count the closet once (got '
+        + tree.reduce((n, g) => n + g.items.length, 0) + ' for ' + ITEMS.length + ')');
+
+    const html = slotEl.innerHTML;
+    const rows = (html.match(/class="gc-table-row"/g) || []).length;
+    t.assert(rows === ITEMS.length, 'the table draws one row per item (got ' + rows + ')');
+    t.assert(html.indexOf('data-group="walk"') === -1,
+      'no walk group header for an item that is only secondarily good for it');
+    t.assert(/class="gc-td-also">also [^<]*Walk/.test(html),
+      'the row states the activity the grouping does not show (got '
+        + (html.match(/class="gc-td-also">[^<]*/) || [''])[0] + ')');
+    t.assert(html.indexOf('data-activity="hiking;walk"') !== -1,
+      'both tags survive on the row, so a Walk filter still finds the item');
+  });
+
   await tester.group('GearClosetPanel: table inline edit of name/brand/weight/type', (t) => {
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       cachedGearItems: [

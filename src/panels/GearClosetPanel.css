@@ -1011,6 +1011,18 @@
   text-align: left;
   min-width: 0;
 }
+/* The other activities an item is good for. Grouping by activity gives each
+   item ONE home (its first tag), so the row states the rest here instead of
+   drawing the item a second time under them (user report 2026-11). Muted and
+   non-interactive: it is information, not a filter. */
+.gc-td-also {
+  display: block;
+  margin-top: 1px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--text-muted, #64748b);
+}
 /* No border override for the name cell — see the rule above. It paints the
    same 1px row separator as every other cell because it is laid out the same
    way; a `border-bottom: none` here is what made the name column look like it
