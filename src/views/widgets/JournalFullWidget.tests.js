@@ -133,6 +133,10 @@ function importedSeams(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'JournalFullWidget.mjs'), 'utf8');
+// The Trip Summary CARD's renderer moved out of the journal module (user
+// request 2026-11); JournalFullWidget keeps only the adapter that hands it the
+// shared journal services, so the sandbox must load it the way the shell does.
+const summaryWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripSummaryWidget.mjs'), 'utf8');
 // The trip → Trip Designer handoff (seed builder + exit sequence) is
 // window._sharedPanel's, so the REAL module is loaded into every sandbox below.
 // A stub would let this widget's delegation pass while the seam it delegates to
@@ -229,6 +233,7 @@ function buildSandbox(opts) {
     ctx, { filename: 'trip-distance.mjs' });
   // …and the shared panel module the "Plan similar trip" handoff delegates to.
   vm.runInContext(sharedPanelSrc, ctx, { filename: '_shared-panel.mjs' });
+  vm.runInContext(stripEsm(summaryWidgetSrc), ctx, { filename: 'TripSummaryWidget.mjs' });
   return ctx;
 }
 
@@ -266,8 +271,8 @@ async function runTests() {
     // canonical destructive-confirm fallback for the historical Delete Trip
     // action (the companion no longer offers Finish Trip — user request — so
     // no Complete Trip confirm exists in this module anymore).
-    t.assert(mjsSrc.indexOf("else if (typeof window.globalShowConfirmDialogV2 === 'function')") !== -1 &&
-      mjsSrc.indexOf('title: \'Delete Trip\'') !== -1, 'the Delete Trip confirm falls back to globalShowConfirmDialogV2 (no silent skip)');
+    t.assert(summaryWidgetSrc.indexOf("else if (typeof window.globalShowConfirmDialogV2 === 'function')") !== -1 &&
+      summaryWidgetSrc.indexOf('title: \'Delete Trip\'') !== -1, 'the Delete Trip confirm falls back to globalShowConfirmDialogV2 (no silent skip)');
     // Composed trip-pack export (user request 2026-09): the summary Export
     // PDF composes summary + journal + gear + pitch pages via the shared
     // PrintExport.openTripPackPdf; the journal editor/companion keep their
@@ -374,7 +379,8 @@ async function runTests() {
     sb.window.PrintExport = {
       openTripPackPdf: function (mission, pack) { captured.pack = pack; return true; },
     };
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     t.assert(typeof sb.window._jfExportTripPackPdf === 'function', 'the composed export is exposed');
     sb.window._jfExportTripPackPdf({ days: { D0: { notes: 'Rain' } } }, { id: 't1', origin: 'Sierra' });
     const gear = captured.pack && captured.pack.gear;
@@ -501,7 +507,8 @@ async function runTests() {
       // byte-identical output: a test that looks exercised and is not.
       Object.assign(sb, stubs);
       Object.assign(sb.window, stubs);
-      vm.runInContext(stripEsm(mjsSrc), sb);
+      vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
       const slot = buildMockSlot();
       // `tab: 'gear'` + a trip record = the historical Gear Packed tab, and it is
       // plugin-gated (`_gearOn`), which defaults on.
@@ -517,7 +524,8 @@ async function runTests() {
       const sb = buildSandbox({ localStorage: { plugin_journal: 'true' } });
       Object.assign(sb, stubs);
       Object.assign(sb.window, stubs);
-      vm.runInContext(stripEsm(mjsSrc), sb);
+      vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
       const slot = buildMockSlot();
       sb.window.mountJournalFull(slot, props || { trip: { id: 't1', origin: 'Sierra' }, tab: 'hnp' });
       return slot._innerHTML || '';
@@ -745,7 +753,8 @@ async function runTests() {
       review: { hnp: { scenario: { totalWater: 1.2, electrolytes: 2, totalCalories: 2900, foodKg: 0.7, protein: 90 } } },
     };
     const sb = buildSandbox({ globals: { globalIsPluginEnabled: function () { return true; } } });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     // The resolver itself: the ONE place a plan forecast is read.
     const wx = sb._jfWeatherForDay(trip, trip.missionParams, {}, 'D0');
     t.assert(wx.hiP === 17 && wx.loP === 3 && wx.condP === 'Clear',
@@ -776,7 +785,8 @@ async function runTests() {
     // Empty state: a day with neither a forecast nor a log says so, instead of
     // printing three dashes the reader has to interpret.
     const sbNone = buildSandbox({ globals: { globalIsPluginEnabled: function () { return true; } } });
-    vm.runInContext(stripEsm(mjsSrc), sbNone);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sbNone);
+  vm.runInContext(stripEsm(mjsSrc), sbNone);
     const slotNone = buildMockSlot();
     sbNone.window.mountJournalFull(slotNone, {
       mode: 'summary', readOnly: true,
@@ -795,7 +805,8 @@ async function runTests() {
       localStorage: { plugin_journal: 'false' },
     });
     Object.assign(sbOff.window, IMPORT_STUBS);
-    vm.runInContext(stripEsm(mjsSrc), sbOff);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sbOff);
+  vm.runInContext(stripEsm(mjsSrc), sbOff);
     const slot = buildMockSlot();
     sbOff.window.mountJournalFull(slot);
     t.assert(slot._innerHTML === '', 'plugin off (storage): companion renders empty');
@@ -804,7 +815,8 @@ async function runTests() {
       globals: { globalIsPluginEnabled: function (id) { return id !== 'journal'; } },
     });
     Object.assign(sbOffFn.window, IMPORT_STUBS);
-    vm.runInContext(stripEsm(mjsSrc), sbOffFn);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sbOffFn);
+  vm.runInContext(stripEsm(mjsSrc), sbOffFn);
     const slot2 = buildMockSlot();
     sbOffFn.window.mountJournalFull(slot2);
     t.assert(slot2._innerHTML === '', 'plugin off (globalIsPluginEnabled): companion renders empty');
@@ -824,7 +836,8 @@ async function runTests() {
       globals: { globalIsPluginEnabled: function (id) { return id !== 'journal'; } },
     });
     Object.assign(sbOff.window, IMPORT_STUBS);
-    vm.runInContext(stripEsm(mjsSrc), sbOff);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sbOff);
+  vm.runInContext(stripEsm(mjsSrc), sbOff);
     const slot = buildMockSlot();
     sbOff.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip });
     t.assert(slot._innerHTML.indexOf('jf-trip-summary') !== -1,
@@ -846,7 +859,8 @@ async function runTests() {
     const sbOn = buildSandbox({
       globals: { globalIsPluginEnabled: function () { return true; } },
     });
-    vm.runInContext(stripEsm(mjsSrc), sbOn);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sbOn);
+  vm.runInContext(stripEsm(mjsSrc), sbOn);
     const slotOn = buildMockSlot();
     sbOn.window.mountJournalFull(slotOn, { mode: 'summary', readOnly: true, trip });
     t.assert(slotOn._innerHTML.indexOf('data-jfd-tab="journal"') !== -1,
@@ -857,7 +871,8 @@ async function runTests() {
     const sbStore = buildSandbox({
       localStorage: { plugin_journal: 'false' },
     });
-    vm.runInContext(stripEsm(mjsSrc), sbStore);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sbStore);
+  vm.runInContext(stripEsm(mjsSrc), sbStore);
     const slotStore = buildMockSlot();
     sbStore.window.mountJournalFull(slotStore, { mode: 'summary', readOnly: true, trip });
     t.assert(slotStore._innerHTML.indexOf('jf-trip-summary') !== -1
@@ -870,7 +885,8 @@ async function runTests() {
 
   await tester.group('mount renders companion inspector with readiness bar, jump tags, stats, and focus CTA', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot);
 
@@ -889,7 +905,8 @@ async function runTests() {
 
   await tester.group('mountJournalFull: mode === summary renders read-only summary inspector view', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'summary' });
 
@@ -939,7 +956,8 @@ async function runTests() {
       },
     };
     const sb = buildSandbox({ globals: { globalIsPluginEnabled: function () { return true; } } });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'journal' });
     const html = slot._innerHTML;
@@ -957,7 +975,8 @@ async function runTests() {
     const sbNoWx = buildSandbox({
       globals: { globalIsPluginEnabled: function (id) { return id !== 'weather'; } },
     });
-    vm.runInContext(stripEsm(mjsSrc), sbNoWx);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sbNoWx);
+  vm.runInContext(stripEsm(mjsSrc), sbNoWx);
     const slotNoWx = buildMockSlot();
     sbNoWx.window.mountJournalFull(slotNoWx, { mode: 'summary', readOnly: true, trip, tab: 'journal' });
     t.assert(slotNoWx._innerHTML.indexOf('Weather Reality') === -1,
@@ -975,7 +994,8 @@ async function runTests() {
         atComputeLunarPhase: function () { return { phaseName: 'Waxing Gibbous', illumination: 82 }; },
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true });
     const html = slot._innerHTML;
@@ -1000,7 +1020,8 @@ async function runTests() {
       days: { D1: {} },
     };
     const sb2 = buildSandbox({ globals: { globalIsPluginEnabled: function () { return true; } } });
-    vm.runInContext(stripEsm(mjsSrc), sb2);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb2);
+  vm.runInContext(stripEsm(mjsSrc), sb2);
     const slot2 = buildMockSlot();
     sb2.window.mountJournalFull(slot2, { mode: 'summary', readOnly: true, trip, tab: 'briefing' });
     const html2 = slot2._innerHTML;
@@ -1017,7 +1038,8 @@ async function runTests() {
         td_active_trip_journal: JSON.stringify({ activeDay: 'D0', days: { D0: { notes: 'Quiet ridge walk' } } }),
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true });
     t.assert(slot._innerHTML.indexOf('Sierra High Route') === -1,
@@ -1034,7 +1056,8 @@ async function runTests() {
 
   await tester.group('mountJournalFull: mode === edit renders editable form with save & cancel', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'edit' });
 
@@ -1051,7 +1074,8 @@ async function runTests() {
         atComputeLunarPhase: function () { return { phaseName: 'Waxing Gibbous', illumination: 82 }; },
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     const trip = {
       name: 'Sierra Loop',
@@ -1181,7 +1205,8 @@ async function runTests() {
 
   await tester.group('trip details: per-day Briefing tabs narrow forecast + Day Detail facts', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const base = {
       name: 'Granada Traverse',
       activity: 'hike',
@@ -1214,7 +1239,8 @@ async function runTests() {
 
   await tester.group('trip details: day-tab row renders below the main tabs for multi-day trips', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const multi = {
       name: 'Granada Traverse',
       missionParams: { origin: 'Granada', destination: 'Capileira', durationDays: 3 },
@@ -1238,7 +1264,8 @@ async function runTests() {
 
   await tester.group('trip details: the RECORDED score wins over a weather-only derivation', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     // The weather block is deliberately benign (no wind, no rain, mild temp), so
     // `atComputeWeatherScore` would answer 100 — which is how a summary could
     // read "100/100 · Well dialed" over a trip whose own record carried 64. The
@@ -1276,7 +1303,8 @@ async function runTests() {
 
   await tester.group('trip details: archived advisories feed the Trip Insight serious hazards', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     // logEntry.advisories (snapshotted at finish) is the preferred source.
     const trip = {
       name: 'Sierra Loop',
@@ -1297,7 +1325,8 @@ async function runTests() {
 
   await tester.group('trip details: the score comes from the FULL engine, and a stale total loses to its own rows', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     // index-shell loads `js/trip-record.mjs`; load it here so the sandbox uses
     // the same bridge the app does rather than the bootstrap fallback.
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../../../js/trip-record.mjs'), 'utf8'), sb);
@@ -1343,7 +1372,8 @@ async function runTests() {
 
   await tester.group('trip details: the trip description reaches the hero', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const trip = {
       name: 'Sierra Loop',
       desc: 'Two easy days along the ridge with a night at the tarn.',
@@ -1378,7 +1408,8 @@ async function runTests() {
 
   await tester.group('trip details: past hazards render when archived (never fabricated)', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const trip = {
       name: 'Sierra Loop',
       missionParams: { origin: 'Granada' },
@@ -1456,7 +1487,8 @@ async function runTests() {
         },
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'briefing' });
     const html = slot._innerHTML;
@@ -1547,7 +1579,8 @@ async function runTests() {
         ];
       },
     };
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     // Crew chips live in the Briefing tab's Trip Facts card (the journal tab
     // renders the per-day sections) — mount both tabs to cover each surface.
     const slot = buildMockSlot();
@@ -1587,7 +1620,8 @@ async function runTests() {
       registerIfReady(id, loader) { registrations[id] = loader(); },
     };
     const sb = buildSandbox({ inspector });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     t.assert(typeof registrations['journal'] === 'object', 'journal panel is registered');
     t.assert(registrations['journal']._isBridge === true, 'journal bridge mounts in the rail (not modal)');
@@ -1652,7 +1686,8 @@ async function runTests() {
         globalShellMode: { set: function (m) { mode = m; } },
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: trip });
     const planBtn = slot.querySelector('[data-jfs-action="plan-similar"]');
@@ -1707,7 +1742,8 @@ async function runTests() {
         globalShellMode: { set: function (m) { mode = m; } },
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     // A live summary mount carries no trip object → the subject is the live
     // designer draft (the trip this summary is about).
@@ -1736,7 +1772,8 @@ async function runTests() {
       localStorage: store2,
       globals: { globalShellMode: { set: function (m) { mode2 = m; } } },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb2);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb2);
+  vm.runInContext(stripEsm(mjsSrc), sb2);
     const slot2 = buildMockSlot();
     sb2.window.mountJournalFull(slot2, { mode: 'summary' });
     const planBtn2 = slot2.querySelector('[data-jfs-action="plan-similar"]');
@@ -1750,7 +1787,8 @@ async function runTests() {
 
   await tester.group('historical trip summary is truly read-only (Edit hidden, Copy/Close kept)', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     // Past trip object → no Edit affordance anywhere.
     const pastSlot = buildMockSlot();
@@ -1826,7 +1864,8 @@ async function runTests() {
     sb.window.atUpdateArchivedTrip = sb.atUpdateArchivedTrip;
     t.assert(typeof sb.window.atUpdateArchivedTrip === 'function',
       'the seam is reachable from the widget (it is the ONE writer of an archived record)');
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     // 1. The CAPABILITY decides the affordance: with a seam to write through,
     //    an archived summary offers Edit. (Without one it stays hidden — the
@@ -1923,7 +1962,8 @@ async function runTests() {
     const seamSrc = (/function atUpdateArchivedTrip\(next, prev\)[\s\S]*?\n}/.exec(atSrc) || [''])[0];
     vm.runInContext(seamSrc, sb);
     sb.window.atUpdateArchivedTrip = sb.atUpdateArchivedTrip;
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     // The slot answers the two queries this journey uses: the Edit control it
     // wires, and the form its submit handler is bound to. Everything else is the
@@ -1979,7 +2019,8 @@ async function runTests() {
 
   await tester.group('canvas summary mount (props.summary): no drawer chrome, no Logged badge, honest day count', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     // The ActiveTrip summary step passes summary: true — drawer-only chrome
     // (header Copy/Close, footer Delete Trip) must not appear on the canvas.
@@ -2036,7 +2077,8 @@ async function runTests() {
         globalShowToast: function () {},
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: trip });
     // Historical Trip Details: the single Export PDF action routes through
@@ -2075,7 +2117,8 @@ async function runTests() {
         globalShowToast: function () {},
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb2);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb2);
+  vm.runInContext(stripEsm(mjsSrc), sb2);
     const slot2 = buildMockSlot();
     sb2.window.mountJournalFull(slot2, { mode: 'summary' });
     slot2._listeners['[data-jfs-action="export-pdf"]:click']();
@@ -2094,7 +2137,8 @@ async function runTests() {
     // and date range (audit 2026-09 J9).
     const sb = buildSandbox({ localStorage: {}, globals: { globalIsPluginEnabled: function () { return true; } } });
     const svc = loadService(sb);
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const cap = installTextDownloadCapture(sb);
     const trip = {
       name: 'Sierra High Route',
@@ -2139,7 +2183,8 @@ async function runTests() {
       },
       globals: { globalIsPluginEnabled: function () { return true; } },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb2);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb2);
+  vm.runInContext(stripEsm(mjsSrc), sb2);
     const cap2 = installTextDownloadCapture(sb2);
     const slot2 = buildMockSlot();
     sb2.window.mountJournalFull(slot2, {});
@@ -2157,7 +2202,8 @@ async function runTests() {
       },
       globals: { globalIsPluginEnabled: function () { return true; } },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb3);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb3);
+  vm.runInContext(stripEsm(mjsSrc), sb3);
     const cap3 = installTextDownloadCapture(sb3);
     const slot3 = buildMockSlot();
     sb3.window.mountJournalFull(slot3, {});
@@ -2176,7 +2222,8 @@ async function runTests() {
         globalShowToast: function (msg) { toasts.push(msg); },
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb4);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb4);
+  vm.runInContext(stripEsm(mjsSrc), sb4);
     const cap4 = installTextDownloadCapture(sb4);
     const slot4 = buildMockSlot();
     sb4.window.mountJournalFull(slot4, {});
@@ -2208,7 +2255,8 @@ async function runTests() {
         refreshActive: function () { refreshed++; },
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     // Historical trip details → Export PDF + Delete Trip buttons; the live
     // summary (no trip) must NOT offer them.
@@ -2265,7 +2313,8 @@ async function runTests() {
         refreshActive: function () {},
       },
     });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: trip });
@@ -2282,15 +2331,20 @@ async function runTests() {
   });
 
   await tester.group('summary close: in a sub-panel closes the overlay, not the whole inspector', (t) => {
+    // The card's markup and its close handler live in TripSummaryWidget.mjs
+    // (user request 2026-11: the recap is not journal code); the journal keeps
+    // the adapter, so both modules are in this sandbox.
     const mjs = stripEsm(mjsSrc);
-    t.assert(/closeSubPanel/.test(mjs) && /\.insp-subpanel-overlay/.test(mjs),
+    const cardSrc = stripEsm(summaryWidgetSrc);
+    t.assert(/closeSubPanel/.test(cardSrc) && /\.insp-subpanel-overlay/.test(cardSrc),
       'the close handler targets the sub-panel overlay when mounted inside one');
-    t.assert(/\n\s+if \(inside\) \{[\s\S]*?closeSubPanel\(\); return;/.test(mjs),
+    t.assert(/\n\s+if \(inside\) \{[\s\S]*?closeSubPanel\(\); return;/.test(cardSrc),
       'closing an overlay sub-panel returns early (never closes the inspector)');
 
     // Functional: slot inside a sub-panel → closeSubPanel wins; standalone
     // slot → falls back to inspector.close().
     const sb = buildSandbox({});
+    vm.runInContext(cardSrc, sb);
     vm.runInContext(mjs, sb);
     let subClosed = 0;
     let inspClosed = 0;
@@ -2317,7 +2371,8 @@ async function runTests() {
     // the loader is queued on window.__pendingRegistrations for InspectorSlot
     // to drain at its own module evaluation (mountPanel('journal') regression).
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     const queue = sb.window.__pendingRegistrations || [];
     t.assert(Array.isArray(queue) && queue.length >= 1, 'a pending registration was queued');
@@ -2342,7 +2397,8 @@ async function runTests() {
 
   await tester.group('mountJournalFull: past trip object renders trip details directly', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     const mockTrip = {
       name: 'Pacific Crest Trail — Section J',
@@ -2366,7 +2422,8 @@ async function runTests() {
   // only rendered for http(s) protocols (AGENTS.md §3.6).
   await tester.group('historical trip details: briefing (score/date/route/links) + gear tabs', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     const trip = {
       name: 'Alpine Traverse',
@@ -2445,7 +2502,8 @@ async function runTests() {
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot);
     t.assert(slot.innerHTML.length > 0, 'populated on mount');
@@ -2516,7 +2574,8 @@ async function runTests() {
       editorCalls.push(props);
       mainEl.innerHTML = '<div class="jw-panel">editor</div>';
     };
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     t.assert(typeof sb.window.journalOpenEditModal === 'function',
       'journalOpenEditModal exposed on window (mirrors gearPackOpenEditModal)');
@@ -2649,12 +2708,14 @@ async function runTests() {
     // locale and the English one otherwise. Top-level functions in the
     // inlined source land on the sandbox global, so _jfTT is reachable.
     const es = buildSandbox({ localStorage: { td_locale: 'es' } });
-    vm.runInContext(stripEsm(mjsSrc), es);
+    vm.runInContext(stripEsm(summaryWidgetSrc), es);
+  vm.runInContext(stripEsm(mjsSrc), es);
     t.assert(typeof es._jfTT === 'function', '_jfTT is defined in the module scope');
     t.assert(es._jfTT('You', 'Tú') === 'Tú', 'Spanish locale returns the caller Spanish string');
 
     const en = buildSandbox({ localStorage: {} });
-    vm.runInContext(stripEsm(mjsSrc), en);
+    vm.runInContext(stripEsm(summaryWidgetSrc), en);
+  vm.runInContext(stripEsm(mjsSrc), en);
     t.assert(en._jfTT('You', 'Tú') === 'You', 'English locale (or no preference) returns English');
     t.assert(en._jfTT('You') === 'You', 'a missing Spanish string falls back to English');
   });
@@ -2699,7 +2760,8 @@ async function runTests() {
         globals: { globalIsPluginEnabled: pred },
       });
       loadService(sb);
-      vm.runInContext(stripEsm(mjsSrc), sb);
+      vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
       const slot = buildMockSlot();
       // No mode/readOnly/trip: the LIVE companion view, which is the surface
       // that owns the quick-jump section pills.
@@ -2763,7 +2825,8 @@ async function runTests() {
       // own document answers — and records every selector it was asked for.
       sb.document.querySelector = function (sel) { selects.push(sel); return target; };
       loadService(sb);
-      vm.runInContext(stripEsm(mjsSrc), sb);
+      vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
       const props = {};
       if (jumpSec) props.jumpSec = jumpSec;
       sb.window.mountJournalFull(buildMockSlot(), props);
@@ -2822,7 +2885,8 @@ async function runTests() {
         globals: { globalIsPluginEnabled: predicate },
       });
       loadService(sb);
-      vm.runInContext(stripEsm(mjsSrc), sb);
+      vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
       return sb._jfJournalPdfPayload(journal, trip);
     }
 
@@ -2873,7 +2937,8 @@ async function runTests() {
     };
     const sbRec = buildSandbox({ localStorage: {} });
     loadService(sbRec);
-    vm.runInContext(stripEsm(mjsSrc), sbRec);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sbRec);
+  vm.runInContext(stripEsm(mjsSrc), sbRec);
     const recRows = sbRec._jfJournalPdfPayload(bareJournal, recordedTrip).days[0].rows;
     const rowOf = (label) => (recRows.filter((r) => r[0] === label)[0] || [])[1] || '';
     t.assert(rowOf('Forecast conditions') === 'Rainy' && /5/.test(rowOf('Forecast low'))
@@ -2882,7 +2947,8 @@ async function runTests() {
       + JSON.stringify(recRows) + ')');
 
     const sbNoSvc = buildSandbox({ localStorage: {} });
-    vm.runInContext(stripEsm(mjsSrc), sbNoSvc);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sbNoSvc);
+  vm.runInContext(stripEsm(mjsSrc), sbNoSvc);
     const bare = sbNoSvc._jfJournalPdfPayload(journal, { days: journal.days });
     t.assert(bare.days[0].meta === '', 'no start + no service bridge → no fabricated date pill');
   });
@@ -2904,7 +2970,8 @@ async function runTests() {
 
     function mountWithPills(props, store) {
       const sb = buildSandbox({ localStorage: store });
-      vm.runInContext(stripEsm(mjsSrc), sb);
+      vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
       const pills = [];
       // querySelectorAll is the only way the widget reaches its day pills; make
       // [data-jfs-day] return one fake button per pill so the click wiring runs.
@@ -2999,7 +3066,8 @@ async function runTests() {
     };
     const sb = buildSandbox({ localStorage: { td_active_trip_journal: JSON.stringify(liveJournal) } });
     sb.document = doc;
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
 
     const owner = buildMockSlot();
     const other = buildMockSlot();
@@ -3085,7 +3153,8 @@ async function runTests() {
     //   - the Briefing tab had no forecast card, and Trip Insight never said
     //     WHEN the trip ran.
     const sb = buildSandbox({ localStorage: {} });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     const trip = {
       name: 'Ridge Loop',
       activity: 'Hike',
@@ -3174,7 +3243,8 @@ async function runTests() {
 
   await tester.group('achievements are the trip\'s own, and records are its numbers', (t) => {
     const sb = buildSandbox({ localStorage: {} });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     // Two earned badges: one inside the trip window, one months before it. The
     // card must list the first and not claim the second.
     sb.window.AchievementRepository = {
@@ -3224,7 +3294,8 @@ async function runTests() {
   // editor, the companion, the Journal tab — never the trip's record.
   await tester.group('the trip summary survives the journal plugin being off', (t) => {
     const sb = buildSandbox({ localStorage: {} });
-    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+  vm.runInContext(stripEsm(mjsSrc), sb);
     sb.window.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
 
     const live = buildMockSlot();

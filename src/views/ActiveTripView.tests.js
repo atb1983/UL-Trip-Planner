@@ -17336,6 +17336,12 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
   // the archive→summary hand-off, and the widget reads the pack inside a
   // try/catch. JournalFullWidget.tests.js is where the pack behaviour is
   // actually exercised, and it stubs the seams there.
+  // The Trip Summary CARD's renderer moved into its own module (user request
+  // 2026-11); this group exercises the card through the journal's adapter, so
+  // the card module has to be in the context first.
+  const tsSrc = fs.readFileSync(__dirname + '/widgets/TripSummaryWidget.mjs', 'utf8')
+    .replace(/^\s*export\s+/gm, '');
+  vm.runInContext(tsSrc, sb);
   const jfSrc = fs.readFileSync(__dirname + '/widgets/JournalFullWidget.mjs', 'utf8')
     .replace(/^\s*import\s+[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
     .replace(/^\s*export\s+/gm, '');
