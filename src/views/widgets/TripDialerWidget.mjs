@@ -5195,6 +5195,15 @@ function _wireLiveSync(slotEl, props) {
     // (the emergency contact) left this card still reporting the SOS pillar
     // as unmet (user report). ProfilePanel announces that write explicitly.
     window.addEventListener('td:user-profile-changed', onSync);
+    // Plugin gates are read at RENDER time, so a plugin switched OFF after this
+    // widget mounted kept its cells on screen until a reload — the 📡 Emergency
+    // SOS cell went on warning "Not set" for a travelHelper the user had just
+    // switched off (user report 2026-11). PluginsManager announces every apply
+    // from globalApplyPlugins on the DOCUMENT (the same signal the chrome's
+    // achievements pill re-reads), so the mounted card re-asks the gate there.
+    if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+      document.addEventListener('td:plugins-applied', onSync);
+    }
   } catch (_) {}
 }
 
@@ -5214,6 +5223,9 @@ function _cleanupLiveSync(slotEl) {
       window.removeEventListener('weather:updated', slotEl.__tpSyncHandler);
       window.removeEventListener('td:weather-updated', slotEl.__tpSyncHandler);
       window.removeEventListener('td:user-profile-changed', slotEl.__tpSyncHandler);
+      if (typeof document !== 'undefined' && document && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('td:plugins-applied', slotEl.__tpSyncHandler);
+      }
     }
   } catch (_) {}
   slotEl.__tpSyncWired = false;
