@@ -1619,10 +1619,33 @@ async function runTests() {
       && mjsSrc.indexOf('applicable = shared.items.filter') === -1,
       'the header is no longer overwritten with the pre-trail readiness ratio');
     // Every stop says WHICH stop it is, instead of all of them repeating one
-    // sentence (the placeholder read: the same desc on every row).
-    t.assert(slot._innerHTML.includes('Stop 2 of 3') && slot._innerHTML.includes('Stop 3 of 3'),
+    // sentence (the placeholder read: the same desc on every row) — and the
+    // LAST stop is named as the destination rather than as one more waypoint.
+    t.assert(slot._innerHTML.includes('Waypoint 2 of 3')
+      && slot._innerHTML.includes('Destination · 3 of 3'),
       'each stop row names its position in the chain (got: '
-        + (slot._innerHTML.match(/Stop \d of \d/g) || []).join(' | ') + ')');
+        + (slot._innerHTML.match(/(Waypoint|Destination) ·? ?\d of \d/g) || []).join(' | ') + ')');
+
+    // The reported defect: a deployed mission whose draft could not be read
+    // rendered INVENTED "Trailhead" and "Camp" rows — including a campsite for
+    // a trip that camps nowhere. With no chain, the list says so and points at
+    // the surface that can create one.
+    const lsBare = {
+      _store: { mission_deployed_at: '2026-08-22T10:00:00Z' },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sbBare = buildSandbox({ overrides: { localStorage: lsBare } });
+    vm.runInContext(stripEsm(mjsSrc), sbBare.sandbox);
+    const slotBare = buildMockSlot();
+    sbBare.sandbox.window.mountTripDialerFull(slotBare, {});
+    t.assert(slotBare._innerHTML.includes('No route chain recorded'),
+      'no readable draft → the list states there is no chain');
+    t.assert(!slotBare._innerHTML.includes('Camp'),
+      'no invented Camp stop for a trip that camps nowhere');
+    t.assert(slotBare._innerHTML.includes('data-tp-full-act="route"'),
+      'and the row drills into the Trip Designer');
     t.assert(!slot._innerHTML.includes('Progress tracked on the trail navigator.'),
       'the one-sentence-for-every-stop description is gone');
   });

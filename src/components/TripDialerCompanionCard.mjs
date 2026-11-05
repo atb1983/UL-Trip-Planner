@@ -591,6 +591,11 @@ function _renderOnTrailCard(params, phase) {
   // this card opens.
   var contact = env.emergencyContact || _emergencyContact();
   var sosSaved = !!(contact.name || contact.phone);
+  // The on-trail SOS line is a TRAVEL HELPER capability, like the pillar it
+  // mirrors: with the plugin off there is no contact to report and no editor to
+  // open, so the card does not raise it at all (user report 2026-11). Declared
+  // BEFORE the blocker below reads it.
+  var sosOn = isPluginEnabled('travelHelper');
   var wData = env.weatherData || null;
   var cur = (wData && wData.current) ? wData.current : null;
   // ONE clock for every time-relative row on this card (the sun window, the
@@ -686,7 +691,7 @@ function _renderOnTrailCard(params, phase) {
   // emergency contact is not a quarter of a readiness score — it is the thing
   // that decides whether anyone can find you.
   var blockerHtml = '';
-  if (!sosSaved) {
+  if (!sosSaved && sosOn) {
     blockerHtml = '<button type="button" class="br-tp-blocker br-tp-blocker--action" data-br-trail-action="'
       + TRAIL_ACTIONS.sos + '"><span class="br-tp-ico" aria-hidden="true">📡</span> '
       + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailSosBlocker', 'No emergency contact — anyone searching for you has no number', {}))

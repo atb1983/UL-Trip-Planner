@@ -445,9 +445,15 @@ function _tripPlaceLabel(draft, role) {
   return String((draft && draft[role]) || '');
 }
 
+// ONLY real stops. This used to fabricate `[{label:'Trailhead'}, {label:'Camp'}]`
+// when there was no draft, and to append a 'Camp' whenever the chain resolved to
+// a single leg — which is how the live trail list came to show a campsite for a
+// trip that camps nowhere, under labels no part of the trip ever had (user
+// report 2026-11: "it looks like placeholders … camping is not enabled for the
+// trip"). An empty chain is a fact this list can state; a made-up stop is not.
 function _readTripStops(draft) {
   var out = [];
-  if (!draft) return [{ label: 'Trailhead', done: true }, { label: 'Camp', done: false }];
+  if (!draft) return out;
   var origin = _tripPlaceLabel(draft, 'origin');
   var destination = _tripPlaceLabel(draft, 'destination');
   if (origin) out.push({ label: origin, done: true });
@@ -460,10 +466,23 @@ function _readTripStops(draft) {
     }
   }
   if (destination) out.push({ label: destination, done: false });
-  if (out.length < 2) {
-    out = [{ label: 'Trailhead', done: true }, { label: destination || 'Camp', done: false }];
-  }
   return out;
+}
+
+// The trip's own clock, for the milestone rows. Date-only values carry NO time
+// (the same rule atComputeSafetyPenalty follows), so a date-only trip must not
+// gain a fabricated 00:00 here.
+function _tripWhenLabel(raw, locale) {
+  try {
+    if (!raw) return '';
+    var d = new Date(raw);
+    if (isNaN(d.getTime())) return '';
+    var tag = (String(locale || '').toLowerCase().indexOf('es') === 0) ? 'es-ES' : 'en-US';
+    var datePart = d.toLocaleDateString(tag, { month: 'short', day: 'numeric' });
+    if (!/\d{4}-\d{2}-\d{2}[T ]/.test(String(raw))) return datePart;
+    var hh = d.getHours(), mm = d.getMinutes();
+    return datePart + ' ' + (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+  } catch (_) { return ''; }
 }
 
 // D13: the dismissal accessors now come from trip-dialer-facts.mjs (imported
@@ -821,9 +840,24 @@ function mountTripDialerFull(slotEl, props) {
     });
   } else if (phase === 'active') {
     var stops = _readTripStops(draft);
+    var startWhen = _tripWhenLabel(draft && draft.startDate, locale);
+    if (!stops.length) {
+      // A deployed trip with no chain says exactly that and points at the
+      // surface that can create one — the alternative was inventing a
+      // "Trailhead → Camp" pair for a trip that has neither.
+      rows.push({
+        icon: '🧭',
+        title: _t(locale, 'dashboard.widget.tripDialerFull.actNoChainTitle', 'No route chain recorded'),
+        desc: _t(locale, 'dashboard.widget.tripDialerFull.actNoChain', 'Add an origin and stops in the Trip Designer to follow them here.'),
+        done: false, act: 'route'
+      });
+    } else {
     rows.push({
-      icon: '🥾', title: _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadTitle', 'Trailhead Departure'),
-      desc: _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadDesc', 'Departed from the trailhead. Trip is live.'),
+      icon: '🥾',
+      title: _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadTitle', 'Trailhead Departure') + ' · ' + stops[0].label,
+      desc: startWhen
+        ? _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadStarted', 'Departed {when} — on the trail.', { when: startWhen })
+        : _t(locale, 'dashboard.widget.tripDialerFull.actTrailheadDesc', 'On the trail — no start time recorded.'),
       done: true, noCheck: true
     });
     // One sentence for every stop read as a placeholder, because it WAS the
@@ -834,13 +868,20 @@ function mountTripDialerFull(slotEl, props) {
     // copies of one caption. Nothing is invented: the position comes from the
     // chain `_readTripStops` already resolved.
     for (var si = 1; si < stops.length; si++) {
+      // The last stop in the chain IS the destination, so it wears the finish
+      // mark instead of a generic waypoint one, and the copy states which stop
+      // this is — the ONE sentence every row used to share was the reason the
+      // list read as placeholder text.
+      var isLast = si === stops.length - 1;
       rows.push({
-        icon: '⛰️', title: stops[si].label,
-        desc: _t(locale, 'dashboard.widget.tripDialerFull.actWptDescPos',
-          'Stop {i} of {n} · opens the trail navigator.',
-          { i: si + 1, n: stops.length }),
+        icon: isLast ? '🏁' : '⛰️',
+        title: stops[si].label,
+        desc: isLast
+          ? _t(locale, 'dashboard.widget.tripDialerFull.actStopFinal', 'Destination · {i} of {n} in the route', { i: si + 1, n: stops.length })
+          : _t(locale, 'dashboard.widget.tripDialerFull.actStopPos', 'Waypoint {i} of {n} · opens the trail navigator', { i: si + 1, n: stops.length }),
         done: false, act: 'map'
       });
+    }
     }
   } else {
     rows.push({
