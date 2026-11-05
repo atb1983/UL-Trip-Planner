@@ -847,6 +847,47 @@ function atAggregateWeather(wData, draft) {
 // WARMEST day (max temp across all slots in range) because heat, not the
 // worst-weather day, drives fluid demand. Returns null when no numeric
 // temp exists anywhere in the window.
+// Is this hydrate call painting the ACTIVE TRIP's hero, or the dashboard's
+// mirrored capsule? The dashboard mounts the same markup inside
+// `.dashboard-hero`, so the capsule's own ancestry is the answer — and the
+// dashboard keeps its reading (user request: window filtering applies to the
+// Active Trip only).
+function _atIsDashboardHeroCapsule(canvas) {
+  try {
+    if (!canvas) return false;
+    if (typeof canvas.closest === 'function' && canvas.closest('.dashboard-hero')) return true;
+    return false;
+  } catch (_) { return false; }
+}
+
+// Does "now" fall OUTSIDE the trip's own window? Used by the AT hero bell: a
+// live trip can be deployed before its start date or kept open past its end,
+// and in both cases the CURRENT reading at the origin describes a day the trip
+// never sees. Returns false whenever no window can be resolved — an unknown
+// window is not a reason to suppress a warning.
+function _atNowOutsideTripWindow(draft) {
+  try {
+    draft = draft || atReadTripDraft() || atReadRawTripDraft() || {};
+    var wh = (typeof window !== 'undefined') ? window.WeatherHazards : null;
+    var win = (wh && typeof wh.tripWindowFromDraft === 'function') ? wh.tripWindowFromDraft(draft) : null;
+    var startMs = null;
+    var endMs = null;
+    if (win && typeof win.startMs === 'number' && typeof win.endMs === 'number') {
+      startMs = win.startMs;
+      endMs = win.endMs;
+    } else {
+      var start = new Date(draft.startDate).getTime();
+      if (!isFinite(start)) return false;
+      var days = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
+      if (typeof atIsOvernightPlan === 'function' && atIsOvernightPlan(draft)) days = 2;
+      startMs = start;
+      endMs = start + days * 86400000;
+    }
+    var now = Date.now();
+    return now < startMs || now > endMs;
+  } catch (_) { return false; }
+}
+
 function atWarmestWeatherTemp(wData, draft) {
   try {
     var _whB = (typeof window !== 'undefined') ? window.WeatherHazards : null;
@@ -13884,6 +13925,38 @@ function atHydrateHeroWeather(canvas, draft) {
     // line. The demo badge on the Conditions card is where a demo payload
     // declares itself.
   }
+
+  // ACTIVE TRIP ONLY (user request 2026-11: "do not show the header warning if
+  // the warning is related to an event that won't happen during the trip's
+  // window … on the dashboard mode we don't change the behaviour").
+  //
+  // The chips above read the CURRENT reading at the trip's origin, so a live
+  // trip whose window does not contain "now" (deployed ahead of its start, or
+  // kept open past its end) carried a bell about today's wind at the trailhead —
+  // an event the trip will never see. When the trip is LIVE and "now" is out of
+  // window, the bell is rebuilt from the in-window advisory derivation instead:
+  // the same atDeriveAdvisories() the review dialog, the footer row and the
+  // hazard fingerprint read, which already drops out-of-window rows
+  // (`outsideTrip`). One set of events, one statement.
+  try {
+    if (!_atIsDashboardHeroCapsule(canvas)
+      && atDeriveTripState() === 'active'
+      && _atNowOutsideTripWindow(draft)) {
+      var _winChips = [];
+      var _winSeen = {};
+      var _winAdv = atDeriveAdvisories(draft) || [];
+      for (var _wi = 0; _wi < _winAdv.length; _wi++) {
+        var _wa = _winAdv[_wi];
+        if (!_wa || _wa.outsideTrip) continue;
+        if (_wa.severity !== 'high' && _wa.severity !== 'med') continue;
+        var _wt = String(_wa.title || '').trim();
+        if (!_wt || _winSeen[_wt]) continue;
+        _winSeen[_wt] = true;
+        _winChips.push({ icon: String(_wa.icon || '\uD83D\uDEA9'), label: _wt, severity: _wa.severity, title: _wt });
+      }
+      chips = _winChips;
+    }
+  } catch (_) { /* keep the reading-based chips */ }
 
   var wxPluginOn = atIsPluginEnabled('weather');
 
