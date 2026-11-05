@@ -759,10 +759,12 @@ function _brTripDialerCompanionHtml(draft) {
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
-    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
-    // Same ⛶ as the canonical card head: the click bubbles to the host's card
-    // activation, which opens the full Trip Dialer panel.
+    // ORDER: open-full THEN collapse (user request 2026-11), matching the
+    // Trip Score card's head — the expand sits beside the card's title area and
+    // the ▾ toggle is the LAST control in the row, so the two heads read the
+    // same way.
     +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>'
+    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-tp-row">'

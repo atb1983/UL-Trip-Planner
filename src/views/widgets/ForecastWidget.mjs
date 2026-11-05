@@ -1075,6 +1075,26 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       } catch (_) { /* hero warning is progressive enhancement */ }
       try {
         var isDemoWidget = slotEl && slotEl.querySelector && !!slotEl.querySelector('.fc-demo-widget, .plugin-demo-badge');
+        // A hazard OUTSIDE the trip's window is not this trip's warning (user
+        // request 2026-11: "do not show the warning icon [if] the warning event
+        // doesn't fall in the trip's window ... if we are in dashboard mode we
+        // should show it of course"). Where a window is known — i.e. on a trip
+        // surface — the chip counts only hazards inside it; the dashboard has
+        // no window, so it keeps counting everything it can see.
+        try {
+          if (!isDemoWidget && heroHaz && Array.isArray(heroHaz.hazards) && heroHaz.hazards.length
+              && tripWin && tripWin.hasTrip && tripWin.draft
+              && typeof window !== 'undefined' && window.WeatherHazards
+              && typeof window.WeatherHazards.tripWindowFromDraft === 'function'
+              && typeof window.WeatherHazards.classifyHazardList === 'function') {
+            var _chipWin = window.WeatherHazards.tripWindowFromDraft(tripWin.draft);
+            if (_chipWin) {
+              var _chipInWin = window.WeatherHazards.classifyHazardList(heroHaz.hazards, _chipWin)
+                .filter(function (h) { return !h.outsideTrip; });
+              heroHaz = Object.assign({}, heroHaz, { hazards: _chipInWin });
+            }
+          }
+        } catch (_) { /* the chip falls back to the unfiltered list */ }
         var hazCount = (!isDemoWidget && heroHaz && heroHaz.hazards) ? heroHaz.hazards.length : 0;
         var hazSev = (!isDemoWidget && heroHaz && heroHaz.severity) ? heroHaz.severity : 'yellow';
         if (!isDemoWidget && hazCount === 0 && Array.isArray(weather.days)) {
