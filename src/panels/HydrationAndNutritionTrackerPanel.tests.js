@@ -7155,6 +7155,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'a surface without the pack bridge states no progress and offers no bulk write');
     t.assert(noPack.html.indexOf('data-hnp-gear-confirm') !== -1,
       'but the plan can still be confirmed from here — that press is the plan\u2019s own');
+    // …and it says ONE word (user request: "do not say in this case Confirm these
+    // meals, just say Confirm"). With no pack to report on, the strip has a
+    // single action and the label names the action, not its subject.
+    t.assert(/data-hnp-gear-confirm[^]*?\u2705<\/span> Confirm<\/button>/.test(noPack.html),
+      'and the close-out reads just "Confirm" on a trip with no pack bridge (got '
+        + (noPack.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
+    t.assert(noPack.html.indexOf('Confirm these meals') === -1,
+      '…never the longer subject line');
     t.assert(noPack.html.indexOf('hnp-gear-foot') !== -1
       && noPack.html.indexOf('data-hnp-pack-all') === -1
       && noPack.html.indexOf('data-hnp-open-pack') !== -1,

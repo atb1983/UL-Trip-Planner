@@ -7681,10 +7681,13 @@ function _packOpenHtml() {
       // (`globalConfirmMeals`), not the pack's — so losing the pack bridge must
       // not take it away from a live trip. The gear hand-off it normally does
       // is guarded inside the handler, so the press is still honest here.
+      // The label states the ACTION, not the subject (user request: "do not say
+      // in this case Confirm these meals, just say Confirm") — with no pack to
+      // report on, this strip has one thing to press and the words now match it.
       var noSeamConfirm = _hasTrip()
         ? '<div class="hnp-gf-line hnp-gf-line--acts"><button type="button" class="hnp-gf-confirm" data-hnp-gear-confirm aria-pressed="false" title="'
-            + _esc(_t('panel.hydrationNutrition.footConfirmMeals', 'Confirm these meals')) + '"><span aria-hidden="true">\u2705</span> '
-            + _esc(_t('panel.hydrationNutrition.footConfirmMeals', 'Confirm these meals')) + '</button></div>'
+            + _esc(_t('panel.hydrationNutrition.footConfirm', 'Confirm')) + '"><span aria-hidden="true">\u2705</span> '
+            + _esc(_t('panel.hydrationNutrition.footConfirm', 'Confirm')) + '</button></div>'
         : '';
       var covNoSeam = _footCoverage
         ? '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
