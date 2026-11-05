@@ -524,3 +524,390 @@ export function readPlannedMealServings(draft) {
 export function readHnpPlanSummary(draft) {
   return { water: readHydrationTargetL(draft), meals: readPlannedMealServings(draft) };
 }
+
+// ── Dashboard radar facts (ONE descriptor, ONE reader per fact) ─────────────
+//
+// The compact dialer's 4-cell strip and the full widget's telemetry grid report
+// the SAME facts — home base, gear closet, saved routes, favourites, trip
+// history, achievements, the SOS contact and the crew. They had already drifted
+// twice: Favourites wore 📍 on one surface and 🌟 on the other, and only one of
+// them gated its cards on the owning plugin. So the FACT lives here, once:
+//   • which facts exist and in what order (the pool the 4-cell floor fills from),
+//   • the icon, the label key, the widget whose panel the cell opens,
+//   • the owning plugin (a fact whose plugin is off is skipped, never shown
+//     dangling), and
+//   • the reader — the ONE implementation of each count.
+// A surface keeps its own chrome (a compact `.tele-cell` vs a
+// `.tp-full-tele-card`) and its own secondary copy; it must not keep its own
+// fact. Readers below take no arguments and never throw: a missing store
+// degrades to the neutral value (0 / ''), so an absent plugin store reads as
+// empty rather than as an error.
+
+// The home base name. `fallback` is the caller's word for a home that is SET
+// but has no resolved name (never for a home that is not set at all).
+//
+// GlobalLocationStore.homeLabel() answers first when the bridge exists, because
+// it is the owner of the three branches — no home (`''`), a named home, and a
+// nameless-but-set home (the fallback word) — and its coordinate-pair guard is
+// what stops a stored "38.9838, -3.9305" from being printed under a Home Base
+// label (user report). Reading `user_location_name` directly is the fallback
+// for surfaces where that bridge is absent, not a second opinion.
+export function readRadarHomeBase(fallback) {
+  try {
+    var store = window.globalLocationStore;
+    if (store && typeof store.homeLabel === 'function') {
+      var label = store.homeLabel({ fallback: fallback });
+      return label == null ? '' : String(label).trim();
+    }
+  } catch (_) {}
+  try {
+    var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+      ? window.globalLocationStore.getHomeLocationFlat()
+      : null;
+    if (loc && loc.name) return String(loc.name).trim();
+  } catch (_) {}
+  try {
+    var name = window.localStorage && window.localStorage.getItem('user_location_name');
+    if (name && String(name).trim()) return String(name).trim();
+  } catch (_) {}
+  return '';
+}
+
+// The SOS channel (td_user_profile → emergencyName/emergencyPhone).
+export function readRadarEmergencyContact() {
+  if (typeof window === 'undefined' || !window.localStorage) return { name: '', phone: '' };
+  try {
+    var raw = window.localStorage.getItem('td_user_profile');
+    if (raw) {
+      var parsed = JSON.parse(raw) || {};
+      return {
+        name: String(parsed.emergencyName || '').trim(),
+        phone: String(parsed.emergencyPhone || '').trim()
+      };
+    }
+  } catch (_) {}
+  return { name: '', phone: '' };
+}
+
+// The gear closet's own count, through the ordered chain both dialers use: the
+// canonical store accessor, then the closet store's `count()`, then the one key
+// that exists.
+export function readRadarGearCount() {
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getGearCount === 'function') {
+      var c = window.appDataStore.getGearCount();
+      if (typeof c === 'number') return c;
+    }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.gearClosetStore &&
+        typeof window.gearClosetStore.count === 'function') {
+      var n = window.gearClosetStore.count();
+      if (typeof n === 'number') return n;
+    }
+  } catch (_) {}
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var raw = window.localStorage.getItem('td_gear_closet');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.length;
+      if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
+    }
+  } catch (_) {}
+  return 0;
+}
+
+// Saved routes: count + summed distance (km). `td_saved_routes` is the key
+// SavedRoutesPanel writes; the two older spellings are read so a user whose
+// library predates the rename is not told their routes are gone.
+export function readRadarRouteSummary() {
+  var out = { count: 0, km: 0 };
+  if (typeof window === 'undefined' || !window.localStorage) return out;
+  try {
+    var raw = window.localStorage.getItem('td_saved_routes')
+      || window.localStorage.getItem('saved_routes_list')
+      || window.localStorage.getItem('saved_routes');
+    if (!raw) return out;
+    var parsed = JSON.parse(raw);
+    var list = Array.isArray(parsed) ? parsed
+      : (parsed && typeof parsed === 'object' ? Object.keys(parsed).map(function (k) { return parsed[k]; }) : []);
+    out.count = list.length;
+    for (var i = 0; i < list.length; i++) {
+      var d = Number(list[i] && list[i].distance);
+      if (isFinite(d) && d > 0) out.km += d;
+    }
+    out.km = Math.round(out.km * 10) / 10;
+  } catch (_) {}
+  return out;
+}
+
+export function readRadarFavouriteCount() {
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getFavourites === 'function') {
+      var f = window.appDataStore.getFavourites();
+      if (Array.isArray(f)) return f.length;
+    }
+  } catch (_) {}
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var raw = window.localStorage.getItem('td_favourite_places')
+      || window.localStorage.getItem('saved_favorite_places')
+      || window.localStorage.getItem('favourite_locations')
+      || window.localStorage.getItem('favourites');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.length;
+      if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
+    }
+  } catch (_) {}
+  return 0;
+}
+
+// Completed-trip history. The real history lives under the key cascade every
+// stats surface reads (UserStatsRepository, StatsPanel, AchievementRepository,
+// AchievementsPanel), in this order, taking the first non-empty array. The
+// in-memory repository is preferred so this fact and the dashboard hero cannot
+// disagree about the same number; `td_trip_history` and `lastApiResult.trips`
+// are NOT in the list because nothing ever writes them.
+export var RADAR_TRIP_HISTORY_KEYS = [
+  'trip_dialed_pastLogs_cache',
+  'mission_history_logs',
+  'td_trips',
+  'td_trip_logs',
+  'td_past_trips',
+];
+export function readRadarTripCount() {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var repo = window.UserStatsRepository;
+    if (repo && typeof repo.get === 'function') {
+      var stats = repo.get();
+      if (stats && typeof stats.tripsCount === 'number' && stats.tripsCount > 0) {
+        return stats.tripsCount;
+      }
+    }
+  } catch (_) {}
+  try {
+    for (var ki = 0; ki < RADAR_TRIP_HISTORY_KEYS.length; ki++) {
+      var raw = window.localStorage.getItem(RADAR_TRIP_HISTORY_KEYS[ki]);
+      if (!raw) continue;
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.length;
+      if (parsed && typeof parsed === 'object') {
+        var inner = parsed.logs || parsed.trips;
+        if (Array.isArray(inner) && inner.length > 0) return inner.length;
+      }
+    }
+  } catch (_) {}
+  return 0;
+}
+
+// Active crew roster (humans `type:'explorer'` + pets `type:'partner'`, the
+// CrewPanel convention). appDataStore preferred, localStorage fallback;
+// inactive members (`isActive === false`) are excluded.
+export function readRadarCrewMembers() {
+  var members = null;
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getCrewMembers === 'function') {
+      var m = window.appDataStore.getCrewMembers();
+      if (Array.isArray(m)) members = m;
+    }
+  } catch (_) {}
+  if (!members && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var list = [];
+      ['crew_explorers_list', 'crew_partners_list'].forEach(function (key) {
+        var raw = window.localStorage.getItem(key);
+        var parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) list = list.concat(parsed);
+      });
+      members = list;
+    } catch (_) {}
+  }
+  if (!Array.isArray(members)) return [];
+  var active = [];
+  for (var i = 0; i < members.length; i++) {
+    var cm = members[i];
+    if (cm && cm.isActive !== false) active.push(cm);
+  }
+  return active;
+}
+
+export function readRadarCrewHumans() {
+  var out = [];
+  var members = readRadarCrewMembers();
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].type !== 'partner') out.push(members[i]);
+  }
+  return out;
+}
+
+export function readRadarCrewPets() {
+  var out = [];
+  var members = readRadarCrewMembers();
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].type === 'partner') out.push(members[i]);
+  }
+  return out;
+}
+
+// Crew size for the radar: 1 (you, alone = "Solo") unless humans are set. A
+// pet is company, not a second traveller, so pets do not raise this number.
+export function readRadarCrewCount() {
+  var humans = readRadarCrewHumans().length;
+  return humans > 0 ? humans : 1;
+}
+
+// The descriptor. Order is the pool the 4-cell floor is filled from: plugin
+// facts first, then core facts (a surplus of core facts is what keeps the strip
+// at four cells on any plugin set). `target` is the widget whose panel the cell
+// opens, and is absent on purpose where no single panel exists — the surfaces
+// then render an inert cell instead of a button that opens something unrelated.
+export var DASHBOARD_RADAR_FACTS = [
+  {
+    key: 'home', icon: '📍', plugin: null, target: null,
+    label: ['dashboard.widget.tripDialer.radarHomeBase', 'Home Base'],
+    read: function (t) {
+      var name = readRadarHomeBase(t('location.home.label', 'Home'));
+      return { ok: !!name, text: name || t('dashboard.widget.tripDialer.radarNotSet', 'Not set') };
+    }
+  },
+  {
+    key: 'gear', icon: '🎒', plugin: 'gearManager', target: 'GearCloset',
+    label: ['dashboard.widget.tripDialer.radarGearCloset', 'Gear Closet'],
+    read: function (t) {
+      var n = readRadarGearCount();
+      var text = n > 0
+        ? (n === 1
+            ? t('dashboard.widget.tripDialer.radarItemOne', '1 Item')
+            : t('dashboard.widget.tripDialer.radarItems', '{n} Items', { n: n }))
+        : t('dashboard.widget.tripDialer.radarItemsEmpty', '0 Items ⚠️');
+      return { ok: n > 0, count: n, text: text };
+    }
+  },
+  {
+    key: 'routes', icon: '🗺️', plugin: 'map', target: 'SavedRoutes',
+    label: ['dashboard.widget.tripDialer.radarSavedRoutes', 'Saved Routes'],
+    read: function (t) {
+      var r = readRadarRouteSummary();
+      var text;
+      if (r.count > 0) {
+        if (r.count === 1 && r.km > 0) text = t('dashboard.widget.tripDialer.radarRouteKmOne', '1 Route ({km} km)', { km: r.km });
+        else if (r.km > 0) text = t('dashboard.widget.tripDialer.radarRoutesKm', '{n} Routes ({km} km)', { n: r.count, km: r.km });
+        else if (r.count === 1) text = t('dashboard.widget.tripDialer.radarRouteOne', '1 Route');
+        else text = t('dashboard.widget.tripDialer.radarRoutes', '{n} Routes', { n: r.count });
+      } else {
+        text = t('dashboard.widget.tripDialer.radarRoutesNone', 'No routes');
+      }
+      return { ok: r.count > 0, count: r.count, text: text };
+    }
+  },
+  {
+    key: 'favourites', icon: '🌟', plugin: 'locations', target: 'Favourites',
+    label: ['dashboard.widget.tripDialer.radarFavourites', 'Favourites'],
+    read: function (t) {
+      var n = readRadarFavouriteCount();
+      var text = n > 0
+        ? (n === 1
+            ? t('dashboard.widget.tripDialer.radarSpotOne', '1 Spot')
+            : t('dashboard.widget.tripDialer.radarSpots', '{n} Spots', { n: n }))
+        : t('dashboard.widget.tripDialer.radarSpotsNone', 'No spots');
+      return { ok: n > 0, count: n, text: text };
+    }
+  },
+  {
+    key: 'history', icon: '📜', plugin: null, target: 'TripHistory',
+    label: ['dashboard.widget.tripDialer.radarTripHistory', 'Trip History'],
+    read: function (t) {
+      var n = readRadarTripCount();
+      var text = n > 0
+        ? (n === 1
+            ? t('dashboard.widget.tripDialer.radarTripOne', '1 Trip')
+            : t('dashboard.widget.tripDialer.radarTrips', '{n} Trips', { n: n }))
+        : t('dashboard.widget.tripDialer.radarTripsNone', 'No trips');
+      return { ok: n > 0, count: n, text: text };
+    }
+  },
+  {
+    key: 'achievements', icon: '🏅', plugin: 'achievements', target: 'Achievements',
+    label: ['dashboard.widget.tripDialer.radarAchievements', 'Achievements'],
+    read: function (t) {
+      var n = readAchievementCount();
+      var text = n > 0
+        ? (n === 1
+            ? t('dashboard.widget.tripDialer.radarUnlockedOne', '1 Unlocked')
+            : t('dashboard.widget.tripDialer.radarUnlocked', '{n} Unlocked', { n: n }))
+        : t('dashboard.widget.tripDialer.radarUnlockedNone', 'None yet');
+      return { ok: n > 0, count: n, text: text };
+    }
+  },
+  {
+    key: 'sos', icon: '🚨', plugin: 'travelHelper', target: null,
+    label: ['dashboard.widget.tripDialer.radarEmergency', 'Emergency Contact'],
+    read: function (t) {
+      var contact = readRadarEmergencyContact();
+      var name = (contact && contact.name) ? String(contact.name) : '';
+      return { ok: !!name, text: name || t('dashboard.widget.tripDialer.radarNotSet', 'Not set') };
+    }
+  },
+  {
+    key: 'crew', icon: '👥', plugin: 'adventureTeam', target: null,
+    label: ['dashboard.widget.tripDialer.radarCrew', 'Crew'],
+    read: function (t) {
+      var n = readRadarCrewCount();
+      return {
+        ok: true, // Solo is a complete, healthy crew - never a warn state.
+        count: n,
+        text: n > 1
+          ? t('dashboard.widget.tripDialer.radarCrewN', '{n} Crew', { n: n })
+          : t('dashboard.widget.tripDialer.radarSolo', 'Solo')
+      };
+    }
+  }
+];
+
+// Read the facts a surface should show. `opts`:
+//   • t(localeKey, fallback, vars) — the caller's translator, so every surface
+//     renders the fact with its own locale wiring;
+//   • isPluginEnabled(id) — a fact whose plugin is off is SKIPPED, not shown
+//     dangling (skipping does not consume a slot);
+//   • maxCells — stop after N facts (the compact strip's floor/fixed count).
+// Returns [{ key, icon, plugin, target, label, value, count, ok, tone }].
+export function readDashboardRadarFacts(opts) {
+  opts = opts || {};
+  var t = (typeof opts.t === 'function') ? opts.t : function (_key, fallback, vars) {
+    var out = String(fallback == null ? '' : fallback);
+    if (vars) {
+      for (var vk in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, vk)) out = out.split('{' + vk + '}').join(String(vars[vk]));
+      }
+    }
+    return out;
+  };
+  var enabled = (typeof opts.isPluginEnabled === 'function') ? opts.isPluginEnabled : function () { return true; };
+  var max = (typeof opts.maxCells === 'number' && opts.maxCells > 0) ? Math.floor(opts.maxCells) : 0;
+  var facts = [];
+  for (var i = 0; i < DASHBOARD_RADAR_FACTS.length; i++) {
+    if (max && facts.length >= max) break;
+    var f = DASHBOARD_RADAR_FACTS[i];
+    if (f.plugin && !enabled(f.plugin)) continue;
+    var r = f.read(t) || {};
+    var n = Number(r.count);
+    facts.push({
+      key: f.key,
+      icon: f.icon,
+      plugin: f.plugin,
+      target: f.target,
+      label: t(f.label[0], f.label[1]),
+      value: String(r.text == null ? '' : r.text),
+      count: isFinite(n) ? n : 0,
+      ok: !!r.ok,
+      tone: r.ok ? 'is-succ' : 'is-warn'
+    });
+  }
+  return facts;
+}
