@@ -802,28 +802,42 @@ function openOnTrailMap() {
   return false;
 }
 
+// Returns the checklist pair AND the NAMES of the rows still unpacked
+// (`unpacked`), because a count alone is unactionable: the gear suggestion read
+// "3 items remaining in checklist" beside a 15-row pack and the user could not
+// tell which three it meant (report 2026-11: "we don't know what those 3 items
+// are … it is a blind pack all"). Names come from the SAME read as the count, so
+// the sentence can never cite a number the list below it does not hold.
 function readGearChecklist() {
-  if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
+  if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0, unpacked: [] };
   try {
     var raw = window.localStorage.getItem('td_gear_checklist');
-    if (!raw) return { packed: 0, total: 0 };
+    if (!raw) return { packed: 0, total: 0, unpacked: [] };
     var data = JSON.parse(raw);
-    if (!data || typeof data !== 'object') return { packed: 0, total: 0 };
+    if (!data || typeof data !== 'object') return { packed: 0, total: 0, unpacked: [] };
     var packed = 0;
+    var unpacked = [];
     if (Array.isArray(data)) {
       for (var i = 0; i < data.length; i++) {
         var entry = data[i];
-        if (entry && typeof entry === 'object') { if (entry.packed) packed++; }
+        if (entry && typeof entry === 'object') {
+          if (entry.packed) packed++;
+          else {
+            var entryName = String(entry.name || entry.item || entry._name || '').trim();
+            if (entryName) unpacked.push(entryName);
+          }
+        }
         else if (entry) { packed++; }
       }
-      return { packed: packed, total: data.length };
+      return { packed: packed, total: data.length, unpacked: unpacked };
     }
     var keys = Object.keys(data);
     for (var k = 0; k < keys.length; k++) {
       if (data[keys[k]]) packed++;
+      else unpacked.push(keys[k]);
     }
-    return { packed: packed, total: keys.length };
-  } catch (_) { return { packed: 0, total: 0 }; }
+    return { packed: packed, total: keys.length, unpacked: unpacked };
+  } catch (_) { return { packed: 0, total: 0, unpacked: [] }; }
 }
 
 // Mark every row of the pack packed, THROUGH THE OWNER (changed 2026-09-29; bulk
@@ -3606,13 +3620,35 @@ function mountTripDialerWidget(slotEl, props) {
     }
     // gear_pack: real unpacked checklist items
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
+      // NAME what is left, and state it against the whole list (user report
+      // 2026-11: "3 items remaining in checklist" … "we don't know what those 3
+      // items are", while the pack showed 15). "3 of 15 left to pack: Tent,
+      // Stove, Rope" both names them and reconciles the two numbers the user was
+      // comparing. The names ride the same read as the count, so they cannot
+      // disagree with it, and they are ESCAPED — gear names are user text.
+      var gearLeft = gc.unpacked || [];
+      var gearShown = gearLeft.slice(0, 3);
+      var gearExtra = Math.max(0, needsAttention - gearShown.length);
+      var gearNamesTxt = gearShown.join(', ')
+        + (gearExtra > 0
+          ? ', +' + gearExtra + ' ' + _t(locale, 'dashboard.widget.tripDialer.sugGearMore', 'more')
+          : '');
+      var gearTxt = gearShown.length
+        ? _t(locale, 'dashboard.widget.tripDialer.sugGearNamed',
+          '{left} of {total} left to pack: {names}',
+          { left: needsAttention, total: gc.total, names: gearNamesTxt })
+        : _t(locale, 'dashboard.widget.tripDialer.sugGear', needsAttention + ' items remaining in checklist.', { n: needsAttention });
       sugs.push({
         // Optional guidance, not a hazard: amber, never the gear plugin's red
         // (user request — "this is optional so it should be amber").
         cls: 'tp-tint-amber', icon: '🎒', id: 'tp-sug-gear',
         title: _t(locale, 'dashboard.widget.tripDialer.titleGearPack', 'Gear Packing'),
-        html: _t(locale, 'dashboard.widget.tripDialer.sugGear', needsAttention + ' items remaining in checklist.', { n: needsAttention }),
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPack', '⚡ Pack All (' + needsAttention + ')', { n: needsAttention }), actionId: 'tp-act-pack',
+        html: _esc(gearTxt),
+        // REVIEW, not a blind bulk pack (user request 2026-11): the button opens
+        // the pack, where each remaining row is a tick the user can see and
+        // check. The pack keeps its own Pack All over those same rows, so the
+        // bulk action lives where its subject does.
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewGear', '🎒 Review gear', { n: needsAttention }), actionId: 'tp-act-pack-review',
         dismissId: 'tp-dsm-gear', rule: 'gear_pack'
       });
     }
@@ -5444,10 +5480,13 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-freeze', function () { dismissSuggestionId('freezing_hazard'); mountTripDialerWidget(slotEl, props); });
 
-  // gear pack → mark all checklist items packed (announces the change, so a
-  // confirmed pack is invalidated by GearPackCore's listener)
-  wireById('tp-act-pack', function () {
-    markAllGearPacked();
+  // gear review → open the PACK, not a blind bulk tick. The card names what is
+  // left, so the next act is to look at those rows; packing is the pack's own
+  // action (its footer's Pack All) where the rows are visible.
+  wireById('tp-act-pack-review', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('GearPack');
+    }
     mountTripDialerWidget(slotEl, props);
   });
 
