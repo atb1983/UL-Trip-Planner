@@ -5173,6 +5173,19 @@ function _gpRunPackAll(names, opts) {
         if (Object.prototype.hasOwnProperty.call(_apSet, _apN)) _adviceListedNames[_apN] = true;
       }
     }
+    // …and neither is a PACKED PLACEHOLDER. A ghost row is drawn from its OWN
+    // map (`td_gear_packed_missing` — "packed and not in your closet"), so it has
+    // no checklist entry to be present under: the card recommended Headlamp
+    // beside the ticked Headlamp row the same pack was already carrying (user
+    // report). A ghost is a statement that the row IS in the bag, so it belongs
+    // in this set with everything else the checklist lists — read through the
+    // name normaliser, the same key `_packedKeyHas` asks with.
+    var _adviceGhosts = _getGhostPacked() || {};
+    for (var _agN in _adviceGhosts) {
+      if (!Object.prototype.hasOwnProperty.call(_adviceGhosts, _agN) || !_adviceGhosts[_agN]) continue;
+      var _agKey = _normGearName(_agN);
+      if (_agKey) _adviceListedNames[_agKey] = true;
+    }
     // ── A SLOT THE PACK ALREADY ANSWERS IS NOT A STARTER ──────────────────
     // A recommendation for the same CATEGORY + SUBCATEGORY as a row the pack
     // already carries is not \"what this trip still needs\" — it is a
