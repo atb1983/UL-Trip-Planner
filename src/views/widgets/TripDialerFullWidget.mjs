@@ -584,6 +584,19 @@ function _openTripMap() {
   return false;
 }
 
+// The crew roster editor — CrewPanel, registered as the `crew` inspector panel
+// (adventureTeam's own surface). ONE opener so every crew drill-down in this
+// widget lands on the roster instead of the SOS contact form.
+function _openCrewPanel() {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+      if (window.globalRightInspector.mountPanel('crew')) return true;
+    }
+  } catch (_) { /* fall through to the full panel */ }
+  return false;
+}
+
 function _runFullAction(act) {
   if (typeof window === 'undefined') return;
   try {
@@ -596,7 +609,23 @@ function _runFullAction(act) {
       if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
         window.globalShellMode.set('designing');
       }
-    } else if (act === 'crew' || act === 'sos') {
+    } else if (act === 'crew') {
+      // The crew ROSTER is its own surface (CrewPanel, adventureTeam's
+      // `crew` inspector panel) — the emergency-contact form belongs to a
+      // different plugin and must not stand in for it (user request 2026-11).
+      if (_openCrewPanel()) return;
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try {
+          if (window.globalRightInspector.mountPanel('profile')) return;
+        } catch (_) {}
+      }
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Profile');
+      }
+    } else if (act === 'sos') {
+      if (window.ProfilePanel && typeof window.ProfilePanel.openEmergencyEditor === 'function') {
+        try { window.ProfilePanel.openEmergencyEditor(); return; } catch (_) {}
+      }
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
         try {
           if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) return;
@@ -1824,17 +1853,12 @@ function _runReadinessAction(key) {
       }
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Profile');
     } else if (key === 'crew') {
-      // Adventure Crew & Profile: open the emergency-contact editor as a
-      // sub-panel (same seam as 'sos') — the crew list and the emergency
-      // contact live in the same Profile surface.
-      if (window.ProfilePanel && typeof window.ProfilePanel.openEmergencyEditor === 'function') {
-        try {
-          window.ProfilePanel.openEmergencyEditor();
-          return;
-        } catch (_) {}
-      }
+      // The crew ROSTER editor (CrewPanel), not the emergency-contact form:
+      // the row states a crew gap, so its Fix must land where a member is
+      // added (user request 2026-11).
+      if (_openCrewPanel()) return;
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        try { if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) return; } catch (_) {}
+        try { if (window.globalRightInspector.mountPanel('profile')) return; } catch (_) {}
       }
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Profile');
     } else if (key === 'rules') {

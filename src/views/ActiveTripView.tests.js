@@ -21810,6 +21810,21 @@ tester.group('Group 45-C — the collapsed sidebar tab names the panel it reveal
   const sideDictText = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
   const summaryHits = (sideDictText.match(/'at\.sidebar\.summary':/g) || []).length;
   tester.assert(summaryHits === 2, 'at.sidebar.summary exists in EN + ES (got ' + summaryHits + ')');
+
+  // …and the BEFORE-ANY-SWITCH label is the panel the column opens on
+  // (Briefing). It read "Summary", which a reader can only reach by FINISHING
+  // the trip — a collapsed sidebar on a live trip announced a wrap-up surface
+  // that does not exist yet (user report 2026-11).
+  const previewHits = sideDictText.match(/'at\.sidebar\.previewTab': '[^']*'/g) || [];
+  tester.assert(previewHits.length === 2,
+    'at.sidebar.previewTab exists in EN + ES (got ' + previewHits.length + ')');
+  tester.assert(previewHits.indexOf("'at.sidebar.previewTab': 'Briefing'") !== -1
+    && previewHits.indexOf("'at.sidebar.previewTab': 'Informe'") !== -1,
+    'the pre-switch tab label names the Briefing column it reveals, in both locales');
+  const expandHits = sideDictText.match(/'at\.sidebar\.expand': '[^']*'/g) || [];
+  tester.assert(expandHits.length === 2 && expandHits.every(function (h) {
+    return h.indexOf('Summary') === -1 && h.indexOf('Resumen') === -1;
+  }), 'at.sidebar.expand is an expand label (aria-label/title), never a panel name');
 });
 
 // ── Group 51 — the two doors out of a LOGGED trip ─────────────────────────
