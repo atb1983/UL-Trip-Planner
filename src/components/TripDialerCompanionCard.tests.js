@@ -1045,6 +1045,21 @@ test('TripDialerCompanionCard: the Water cell carries the real estimate (regress
   }));
   const leftCell = (drank.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-tp-val" title="([^"]*)"/) || [])[1];
   assert.equal(leftCell, '5 L left', 'a recorded consumption turns the plan into what is left');
+
+  // User report 2026-11: this cell read "0.7 L planned" — the engine's
+  // ESTIMATE — while the hydration planner and the gear pack carried the "1.0 L"
+  // the person had stepped to. The panel that owns the stepped amount publishes
+  // it, and the cell must prefer it; the estimate is the fallback above, not the
+  // figure a stepped plan states.
+  const steppedWindow = onTrailWindow(); // its estimate is 9.4 L
+  steppedWindow.HydrationAndNutritionTrackerPanel = { packWaterL: () => 1 };
+  const stepped = withWindow(steppedWindow, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, onTrail: true, weatherData: null },
+  }));
+  const steppedCell = (stepped.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-tp-val" title="([^"]*)"/) || [])[1];
+  assert.equal(steppedCell, '1 L planned',
+    "the plan's stepped litres win over the engine's estimate");
 });
 
 // ── Sun windows ────────────────────────────────────────────────────────

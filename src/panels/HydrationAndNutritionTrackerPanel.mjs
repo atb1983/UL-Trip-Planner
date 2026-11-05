@@ -11008,6 +11008,22 @@ function _packOpenHtml() {
 
   if (typeof window !== 'undefined') {
     window.HydrationAndNutritionTrackerPanel = HydrationAndNutritionTrackerPanel;
+    // The plan's stepped WATER amount, in litres — the figure this panel and the
+    // pack print (user report 2026-11: the Trip Dialer companion's Water cell
+    // read "0.7 L planned" — the engine's estimate — while this panel and the
+    // checklist carried the "1.0 L" the person had stepped to). A surface that
+    // states the plan's water reads it HERE instead of re-deriving it from the
+    // estimate and disagreeing with the planner. Null when nobody has stepped
+    // it, so the caller can fall back to the estimate deliberately.
+    HydrationAndNutritionTrackerPanel.packWaterL = function packWaterL() {
+      try {
+        var stepped = Number(_packAdjust.water);
+        if (isFinite(stepped) && stepped > 0) return stepped;
+        var stored = Number(_readAdjust().water);
+        if (isFinite(stored) && stored > 0) return stored;
+      } catch (_) { /* no plan → no figure */ }
+      return null;
+    };
     // The SHAREABLE export behind the journey's Print stage: the Trip Summary
     // prints the same sheet by calling this, so there is one report renderer
     // rather than a copy that drifts (owner: this panel; removal target: none —

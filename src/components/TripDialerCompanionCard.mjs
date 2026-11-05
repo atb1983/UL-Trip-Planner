@@ -487,6 +487,27 @@ function _trailTempTail(ev, which) {
 // otherwise the honest figure is the plan for the whole trip.
 function _trailWater(draft) {
   try {
+    // THE PLAN'S OWN WATER FIRST (user report 2026-11: this cell read "0.7 L
+    // planned" — the engine's ESTIMATE — while the planner and the pack carried
+    // the "1.0 L" the person had stepped to). The panel that owns the stepped
+    // amount publishes it (`packWaterL` on its existing global); the estimate is
+    // the fallback for a trip nobody has adjusted, not the figure this cell
+    // prefers to state.
+    var planned = null;
+    try {
+      var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+      if (panel && typeof panel.packWaterL === 'function') {
+        var stepped = Number(panel.packWaterL());
+        if (isFinite(stepped) && stepped > 0) planned = Math.round(stepped * 10) / 10;
+      }
+    } catch (_) { planned = null; }
+    if (planned != null) {
+      var steppedDrank = Number(draft && (draft.waterConsumed != null ? draft.waterConsumed : draft.waterLiters));
+      if (isFinite(steppedDrank) && steppedDrank >= 0 && steppedDrank < planned) {
+        return { planned: planned, left: Math.round((planned - steppedDrank) * 10) / 10 };
+      }
+      return { planned: planned, left: null };
+    }
     if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
     var calc = window.HydrationScenarioCalculator;
     if (typeof calc.tripDraftScenario !== 'function' || typeof calc.calculate !== 'function') return null;
@@ -494,7 +515,7 @@ function _trailWater(draft) {
     if (!scen) return null;
     var r = calc.calculate(scen);
     if (!r || typeof r.totalWater !== 'number' || !isFinite(r.totalWater)) return null;
-    var planned = Math.round(r.totalWater * 10) / 10;
+    planned = Math.round(r.totalWater * 10) / 10;
     var drank = Number(draft && (draft.waterConsumed != null ? draft.waterConsumed : draft.waterLiters));
     if (isFinite(drank) && drank >= 0 && drank < planned) {
       return { planned: planned, left: Math.round((planned - drank) * 10) / 10 };
