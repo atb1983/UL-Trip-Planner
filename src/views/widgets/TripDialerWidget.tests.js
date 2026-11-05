@@ -1112,13 +1112,16 @@ async function runTests() {
   });
 
   await tester.group('a DEPLOYED trip whose start is still ahead is not ON TRACK', (t) => {
-    // User report 2026-11: the full panel showed "On Trail" / live milestones
-    // for a trip whose departure was still minutes away. The compact dial reads
-    // the same phase resolver, so it has to hold the same rule: deployed is not
-    // started, and the dial reverts to its pre-trip face.
+    // STARTED BY THE USER IS THE TRIGGER (user request 2026-11: "this is again
+    // not able to detect that we are 'on trail' mode … it should do it when the
+    // user Starts the trip (hence on trail mode)"). `mission_deployed_at` is
+    // written by that press, and the press — not the clock — is what puts a trip
+    // on trail, so starting a few minutes early reads ON TRACK. The
+    // departure-ahead rule still covers a lock the CLOCK put there, with no
+    // start stamp of any kind.
     const i18n = minimalI18nDict();
-    const mountDeployed = (startIso) => {
-      const store = { mission_deployed_at: new Date().toISOString() };
+    const mountTrip = (startIso, stamp) => {
+      const store = stamp ? { mission_deployed_at: stamp } : {};
       const lsMock = {
         _store: store,
         getItem(k) { return this._store[k] || null; },
@@ -1135,16 +1138,20 @@ async function runTests() {
       return slot;
     };
 
-    const future = mountDeployed(new Date(Date.now() + 30 * 60000).toISOString());
-    t.assert(future._innerHTML.indexOf('>ON TRACK<') === -1,
-      'start still ahead: the dial never reads ON TRACK');
-    t.assert(/data-bind="tp-dial-pct">\d+% READY</.test(future._innerHTML)
-      || /data-bind="tp-dial-pct">\d+\/100</.test(future._innerHTML),
-      'start still ahead: the dial keeps a pre-trip label');
+    const early = mountTrip(new Date(Date.now() + 30 * 60000).toISOString(), new Date().toISOString());
+    t.assert(early._innerHTML.indexOf('>ON TRACK<') !== -1,
+      'started early: the dial reads ON TRACK the moment the user starts the trip');
 
-    const started = mountDeployed(new Date(Date.now() - 60 * 60000).toISOString());
+    const clockOnly = mountTrip(new Date(Date.now() + 30 * 60000).toISOString(), null);
+    t.assert(clockOnly._innerHTML.indexOf('>ON TRACK<') === -1,
+      'no start stamp: a clock-derived lock never reads ON TRACK');
+    t.assert(/data-bind="tp-dial-pct">\d+% READY</.test(clockOnly._innerHTML)
+      || /data-bind="tp-dial-pct">\d+\/100</.test(clockOnly._innerHTML),
+      'no start stamp: the dial keeps a pre-trip label');
+
+    const started = mountTrip(new Date(Date.now() - 60 * 60000).toISOString(), new Date().toISOString());
     t.assert(started._innerHTML.indexOf('>ON TRACK<') !== -1,
-      'start passed: the deployed trip reads ON TRACK again');
+      'start passed: the deployed trip reads ON TRACK');
   });
 
   await tester.group('locale="es" renders Spanish translations', (t) => {
