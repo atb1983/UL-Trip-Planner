@@ -1744,7 +1744,7 @@ var AT_HERO_TEMPLATE = `
            every waypoint is checked in, and while a Review Warnings /
            Review gear pack action is still owed (atFooterReviewPending). -->
       <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
-           aria-label="Current location — open waypoint check-in" data-i18n-aria-label="at.currentLoc.aria">
+           aria-label="Current location — open place details" data-i18n-aria-label="at.currentLoc.aria">
         <span class="ha-current-loc-pin" aria-hidden="true">📍</span>
         <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
         <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
@@ -13344,6 +13344,71 @@ function atReleaseFooterHintSlot(canvas) {
 // AND once every waypoint is checked in — a finished trip has nothing left to
 // point at, and atHydrateWrapHub hides the whole footer then, so the band no
 // longer renders a "Trip complete · n/n" state of its own.
+// ── Looking at the place you are standing on ─────────────────────────────
+// The hero's current-location band is a status AND a door (user request
+// 2026-11: "tapping here should show a dialog with info about the location
+// i.e. wikipedia info, photo"). The door is the EXISTING read-only place
+// panel — `SetLocationPanel`'s `viewOnly` mode, the same surface the dashboard
+// Map card opens — so looking at a place has one owner (photo, Wikipedia
+// extract + link, notes, map) and this view adds no second dialog.
+//
+// Wikipedia is the slow half, so it is not on the critical path: the panel
+// opens immediately with the name + coordinates and is enriched in place when
+// the summary lands. `WikiService` already caches (24h) and de-duplicates
+// in-flight requests, so a repeat tap is a cache hit, not a second lookup.
+var _atPlaceWiki = Object.create(null);
+function atOpenPlaceDetails(name, lat, lon) {
+  if (typeof window === 'undefined') return false;
+  var inspector = window.globalRightInspector;
+  if (!inspector || typeof inspector.mountPanel !== 'function') return false;
+  var label = String(name || '').trim();
+  var hasCoords = (typeof lat === 'number' && typeof lon === 'number');
+  if (!label && !hasCoords) return false;
+  var base = { viewOnly: true, name: label, lat: lat, lon: lon };
+  var memoKey = label.toLowerCase();
+  var known = memoKey ? _atPlaceWiki[memoKey] : null;
+  var props = { viewOnly: true, name: label, lat: lat, lon: lon };
+  if (known) props.wiki = known;
+  try { inspector.mountPanel('place-details', props, { push: true }); } catch (_) { return false; }
+  if (!known && label) {
+    atFetchPlaceWiki(label).then(function (wiki) {
+      if (!wiki) return;
+      if (memoKey) _atPlaceWiki[memoKey] = wiki;
+      // Same panel id, no new history entry: the open dialog is refreshed in
+      // place rather than stacked on top of itself.
+      try {
+        inspector.mountPanel('place-details', { viewOnly: true, name: label, lat: lat, lon: lon, wiki: wiki }, { push: false });
+      } catch (_) { /* the dialog stays usable without the extract */ }
+    });
+  }
+  return true;
+}
+
+/** Wikipedia summary shaped for the place panel (`wikiSummary`/`wikiThumbnail`/
+ *  `wikiUrl` — the fields its read-only view renders), or null when the bridge
+ *  is absent. Never throws: a missing/blocked lookup leaves the dialog as-is. */
+function atFetchPlaceWiki(name) {
+  try {
+    if (!name) return Promise.resolve(null);
+    var wiki = (typeof window !== 'undefined') ? window.WikiService : null;
+    if (!wiki || typeof wiki.getSummary !== 'function') return Promise.resolve(null);
+    // The article should read in the app's language when it has one.
+    var lang = 'en';
+    try {
+      var stored = window.localStorage ? window.localStorage.getItem('td_locale') : '';
+      if (stored && /^[a-z]{2}$/i.test(String(stored))) lang = String(stored).toLowerCase();
+    } catch (_) { lang = 'en'; }
+    return Promise.resolve(wiki.getSummary(name, lang)).then(function (data) {
+      if (!data) return null;
+      var extract = data.summary || data.extract || '';
+      var thumb = data.thumbnail || '';
+      var url = data.url || '';
+      if (!extract && !thumb && !url) return null;
+      return { wikiSummary: extract, wikiThumbnail: thumb, wikiUrl: url };
+    }).catch(function () { return null; });
+  } catch (_) { return Promise.resolve(null); }
+}
+
 function atHydrateCurrentLoc(canvas, draft) {
   if (!canvas || !draft) return;
   var box = canvas.querySelector('#at-hero-current-loc');
@@ -13380,11 +13445,17 @@ function atHydrateCurrentLoc(canvas, draft) {
     } else { nextEl.hidden = true; nextEl.textContent = ''; }
   }
   box.hidden = false;
-  // Tap / Enter / Space → open the check-in widget (the action; this band is
-  // the status). Wired once per element.
+  // Tap / Enter / Space → the PLACE's own detail dialog (user request
+  // 2026-11: "tapping here should show a dialog with info about the location
+  // i.e. wikipedia info, photo. etc"). This band is the STATUS (where am I);
+  // the check-in it used to open is the Trip Dialer's job and keeps its own
+  // button there, so one tap no longer has to mean two different things.
   if (box.getAttribute && box.getAttribute('data-wired-at-current-loc') === null) {
     if (box.setAttribute) box.setAttribute('data-wired-at-current-loc', '');
-    var open = function () { if (typeof globalScrollToCheckIn === 'function') globalScrollToCheckIn(); };
+    var open = function () {
+      var here = info.current || {};
+      atOpenPlaceDetails(String(here.name || ''), here.lat, here.lon);
+    };
     if (typeof box.addEventListener === 'function') {
       box.addEventListener('click', open);
       box.addEventListener('keydown', function (e) {
