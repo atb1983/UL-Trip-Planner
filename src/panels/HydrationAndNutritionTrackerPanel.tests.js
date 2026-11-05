@@ -7168,6 +7168,57 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       && noPack.html.indexOf('data-hnp-open-pack') !== -1,
       'but still carries the checkpoint door, which reads no pack state');
 
+    // 6b. GEAR PLUGIN OFF = no door into a checklist the plugin does not own,
+    //     and no confirm hand-off into that panel (user report 2026-11: "hide or
+    //     disable this as the gear plugin is disabled … also this CTA shouldn't
+    //     take me to the gear checklist full panel if that plugin is disabled").
+    //     The BRIDGE is present here on purpose: what must remove the door is the
+    //     plugin gate, not a missing seam — a bridge outliving the plugin is how
+    //     the stage kept drawing "0 of 4 packed".
+    const offCalls = [];
+    const gearOff = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({ u_pack: 1 }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), {
+          deriveHydrationRows() {
+            return [{ name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, _derivedHydration: true, _hydKey: 'water' }];
+          },
+        }),
+        globalIsPluginEnabled(id) { return String(id) !== 'gearManager'; },
+        globalConfirmMeals() { offCalls.push('confirmMeals'); },
+        globalShowPanel(id) { offCalls.push('panel:' + id); return true; },
+        globalOpenWidgetFullPanel(name) { offCalls.push('widget:' + name); return true; },
+        gearPackChecklistProgress: Object.assign(function () { return { total: 4, packed: 0 }; }, {
+          packableCount() { return 4; },
+          addMealRow() { return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState() { return { mode: 'MANUAL', total: 4, present: 0, packed: 0, added: false }; },
+          setPlanMode(next) { return next; },
+          syncPlanRows() { return { changed: true }; },
+          confirmState() { return { packedComplete: false }; },
+        }),
+      },
+    });
+    const offSlot = mkSlot();
+    gearOff.api.mount(offSlot);
+    t.assert(offSlot._html.indexOf('data-hnp-open-pack') === -1,
+      'with the Gear Manager off no Pack stage or footer door claims a pack (got '
+        + ((offSlot._html.match(/data-hnp-open-pack[^>]*/) || ['none'])[0].slice(0, 120)) + ')');
+    t.assert(offSlot._html.indexOf('Gear pack is off') !== -1
+      && /class="hnp-jstep is-static"[^]*?Pack/.test(offSlot._html),
+      'the Pack stage stays as a label that says why it is not a step');
+    t.assert(offSlot._html.indexOf('0 of 4 packed') === -1,
+      'and it states no pack count over a pack the plugin no longer owns');
+    clickAttr(offSlot, '[data-hnp-gear-confirm]', 'data-hnp-gear-confirm', '');
+    t.assert(offCalls.indexOf('confirmMeals') !== -1,
+      'the plan still confirms through its own seam (calls: ' + JSON.stringify(offCalls) + ')');
+    t.assert(offCalls.indexOf('panel:gear-checklist') === -1,
+      'but the press never lands the reader on the gear checklist');
+    t.assert(offCalls.indexOf('widget:GearPack') === -1,
+      'nor on the dashboard Gear Pack widget');
+
     // 7. PINNED (user request: "this should be pinned to the bottom of the modal
     //    panel not inside the tabs … so it is always visible"). Two halves: it
     //    is the panel's LAST child, so nothing scrolls under a bar that never

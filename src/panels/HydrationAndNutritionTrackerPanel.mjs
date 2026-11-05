@@ -6427,6 +6427,11 @@
    *  same way. */
 function _packOpenHtml() {
      if (_dashboardSurface()) return '';
+     // The door leads INTO the checklist, so a disabled Gear Manager takes the
+     // whole control with it (user report 2026-11: "hide or disable this as the
+     // gear plugin is disabled"): a button whose destination the plugin does not
+     // own is a promise the app cannot keep.
+     if (!_packAvailable()) return '';
      return '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
       + ' title="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '"'
       + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
@@ -7371,7 +7376,12 @@ function _packOpenHtml() {
     var packRemaining = 0;
     var packReady = false;
     try {
-      var seam = _gearSeam();
+      // The plugin gate comes FIRST: a bridge left over from a session whose
+      // Gear Manager is now off still answers, so reading it alone let the Pack
+      // stage draw "0 of 4 packed" and open a checklist the plugin no longer
+      // owns (user report 2026-11: "hide or disable this as the gear plugin is
+      // disabled").
+      var seam = _packAvailable() ? _gearSeam() : null;
       if (seam && typeof seam.packableCount === 'function') {
         // The SAME trimmed pair the sheet foot states (see `_packSubjectCounts`),
         // so the rail and the strip cannot count different lists.
@@ -10608,7 +10618,13 @@ function _packOpenHtml() {
             } catch (_) { /* the shell owns the chrome */ }
           };
           closePlannerSurface();
-          if (!wasConfirmedBefore && !gearReviewed && typeof window.globalShowPanel === 'function') {
+          // …and only while the checklist is a surface this build offers: with the
+          // Gear Manager off the hand-off would open a panel for a feature the
+          // user disabled (user report 2026-11: "this CTA shouldn't take me to the
+          // gear checklist full panel if that plugin is disabled"). The press
+          // still confirms the plan and closes this sheet.
+          if (!wasConfirmedBefore && !gearReviewed && _packAvailable()
+            && typeof window.globalShowPanel === 'function') {
             try {
               if (window.globalShowPanel('gear-checklist', { tool: true })) return;
             } catch (_) { /* fall through to the plain close */ }
