@@ -5018,6 +5018,22 @@ async function runTests() {
     t.assert(windowFor(day(1, 2, [5, 1.5])) !== null,
       'a clear DAYLIGHT hour in the same payload is still offered (the gate refuses dark, not advice)');
 
+    // …and the SAME scan reports the window's LENGTH, which is what the CTA
+    // seeds the new trip's duration from (user request 2026-11).
+    const spanFor = (d) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb.sandbox.nextGoodWeatherWindowSpan(
+        { isDemo: false, days: [d], current: { condition: 'Clear', rain: 0 } },
+        { minHours: 0, maxHours: 48 });
+    };
+    const spanClear = spanFor(day(1, 10, [2, 3, 4, 6]));
+    t.assert(spanClear && spanClear.startOffset === 2 && spanClear.hours === 3,
+      'the window reports its span: +2h for 3 CONSECUTIVE clear daylight hours, stopping at the gap (got '
+        + JSON.stringify(spanClear) + ')');
+    t.assert(spanFor(day(1, 2, [5, 7])) === null,
+      'no clear daylight hour → no span (nothing to seed a duration from)');
+
     // 3. The sun decides, not a fixed clock band: the SAME +22h slot is offered
     //    on a day that sets at +30h and refused on a day that sets at +5h.
     //    A 06:00-20:00 band would have given one answer for both.

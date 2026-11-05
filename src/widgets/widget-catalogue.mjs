@@ -205,7 +205,7 @@
     //     gate holds this map to byte-equality: change the fixture, not here.
     //   __WIDGET_PLUGIN_LABELS — deliberately NOT the fixture's `label`. This
     //     is the gallery's own shorter vocabulary ("Weather" where the plugin
-    //     is "Detailed Forecast", "Map" for "In-App Map"), so the gate checks
+    //     is "Weather Forecast", "Map" for "In-App Map"), so the gate checks
     //     its shape and never its words. Seven plugins carry no label
     //     (statusBar, ultralight, mock, adventureTeam, activities, network,
     //     notifications) because none of them owns a widget; a widget added

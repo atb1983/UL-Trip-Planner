@@ -89,7 +89,7 @@ Findings land on the right plugin via:
 | 2 | `statusBar` | Status Bar | system | — | — | — | — | stage 5 — not yet audited |
 | 3 | `ultralight` | Ultralight Loadout Toggle | system | — | — | — | — | stage 5 — not yet audited |
 | 4 | `tripDialer` | Trip Dialer | basic | 2 | — | — | — | **stage 2 — AUDITED** |
-| 5 | `weather` | Detailed Forecast | basic | 2 | 5 | — | 2 | stage 3 — not yet audited |
+| 5 | `weather` | Weather Forecast | basic | 2 | 5 | — | 2 | stage 3 — not yet audited |
 | 6 | `pitch` | Pitch Guide | pro | 1 | 1 | — | 1 | stage 3 — not yet audited |
 | 7 | `celestial` | Celestial Outlook | pro | 2 | 2 | 2 | 1 | stage 3 — not yet audited |
 | 8 | `lunar` | Lunar Forecast | pro | 1 | 2 | 1 | — | stage 3 — not yet audited |

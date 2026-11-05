@@ -238,6 +238,53 @@ export function openCelestialOutlookFullPanel() {
 // load-bearing: `globalShowPanel('location')` is unregistered and no-ops, which
 // is why `no_home_location` routes to 'set-location'.
 
+// ── Plan in the Window: the measured span becomes the trip's LENGTH ────────
+// The compact widget OWNS the scan and leaves its answer here; the rule's
+// `open()` runs from a click and must not measure anything again. One module,
+// one holder, consumed once — no window global for it (AGENTS.md §4.1).
+var _pendingWindowSpan = null;
+
+export function setPendingWeatherWindow(span) {
+  _pendingWindowSpan = (span && typeof span.startOffset === 'number'
+    && typeof span.hours === 'number' && span.hours > 0)
+    ? { startOffset: span.startOffset, hours: span.hours }
+    : null;
+}
+
+function _takePendingWindowSpan() {
+  var s = _pendingWindowSpan;
+  _pendingWindowSpan = null;
+  return s;
+}
+
+// Write the window's length through the designer's OWN duration writer, and
+// select Custom (the trip has no preset: it was just created by this click).
+// The designer mounts on the shell-mode flip and again on its setTimeout retry,
+// so the write is retried until the canvas exists — never a second copy of the
+// duration logic, only the canonical seam.
+function _seedDesignerDuration(hours) {
+  if (!(hours > 0)) return;
+  var days = Math.round((hours / 24) * 10000) / 10000;
+  var attempts = 0;
+  var apply = function () {
+    attempts++;
+    try {
+      var w = _win();
+      if (typeof w.tdSetDuration !== 'function') return false;
+      var canvas = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
+      if (!canvas) return false;
+      w.tdSetDuration(canvas, days, '');
+      if (typeof w.tdSelectCustomPreset === 'function') w.tdSelectCustomPreset(canvas);
+      return true;
+    } catch (_) { return false; }
+  };
+  if (apply()) return;
+  if (typeof setTimeout !== 'function') return;
+  setTimeout(function () {
+    if (!apply() && attempts < 4) setTimeout(apply, 80);
+  }, 0);
+}
+
 function _mountFirst(seams) {
   for (var i = 0; i < seams.length; i++) {
     try {
@@ -279,7 +326,16 @@ export const DASHBOARD_ADVISOR_RULES = {
     tag: 'WEATHER WINDOW', heading: 'Clear Weather Window',
     // Plan in the Window is the same forward seam as all_set_ready: the card
     // points at a clear window to start in, and the designer is where you start.
-    open: function () { openTripDesigner(); },
+    // The window's own LENGTH rides along as the new trip's duration — the card
+    // promised a window, so the form it opens says how long that window runs
+    // (user request 2026-11). The span was measured when the card rendered; a
+    // click cannot re-scan the forecast.
+    open: function () {
+      var span = _takePendingWindowSpan();
+      openTripDesigner();
+      if (span) _seedDesignerDuration(span.hours);
+      return true;
+    },
   },
   active_trip_inprogress: {
     tag: 'ACTIVE TRIP', heading: 'Trip is Live',

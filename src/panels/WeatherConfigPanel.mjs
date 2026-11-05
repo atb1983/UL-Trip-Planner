@@ -1,5 +1,5 @@
 /**
- * WeatherConfigPanel — inspector-slot config for the Detailed Forecast (
+ * WeatherConfigPanel — inspector-slot config for the Weather Forecast (
  * weather) extension.
  * =================================================================================
  *

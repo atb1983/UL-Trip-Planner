@@ -194,7 +194,7 @@ function loadRegistryMetas(filePath = META_CATALOGUE_PATH) {
  *     so this map is held to byte-equality: a divergence is a second copy
  *     drifting, which is the only way a gate can catch it before a user does.
  *   __WIDGET_PLUGIN_LABELS — NOT a copy. It is a deliberately SHORTER gallery
- *     vocabulary ("Weather" where the fixture says "Detailed Forecast", "Map"
+ *     vocabulary ("Weather" where the fixture says "Weather Forecast", "Map"
  *     for "In-App Map"), so its TEXT is a product decision and is not policed.
  *     What can rot is its SHAPE: a key that is not a plugin, or a plugin that
  *     owns a widget and therefore has a gallery card with no name.

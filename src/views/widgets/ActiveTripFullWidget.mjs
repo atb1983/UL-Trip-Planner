@@ -3198,7 +3198,7 @@ function mountActiveTripFull(slotEl, props) {
   var draft = props.draft || _getDraft();
   var state = props.state || _getTripState();
   // Plugin-gated tabs (user request): with the Gear Manager / Map /
-  // Detailed Forecast plugin off the matching tab disappears so the panel
+  // Weather Forecast plugin off the matching tab disappears so the panel
   // never links to a surface its plugin doesn't provide. Briefing is the
   // base tab and always stays.
   var tabGearOn = _pluginEnabled('gearManager');
