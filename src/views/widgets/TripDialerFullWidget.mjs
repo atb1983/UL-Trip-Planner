@@ -269,20 +269,42 @@ function applyI18n(rootHtml, locale) {
   );
 }
 
+// Did the reader START the trip themselves? The deploy press writes
+// `mission_deployed_at`, and that press — not the clock — is what puts a trip
+// on trail. Truthiness is all this needs: a stamp that exists means the action
+// happened (the phase only refines an answer that is already 'active').
+function _startStampPresent() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.atLoadConfirmState === 'function') {
+      var cs = window.atLoadConfirmState();
+      if (cs && cs.mission_deployed_at) return true;
+    }
+    return !!(window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+  } catch (_) { return false; }
+}
+
 function detectPhase(draft) {
-  // DEPLOYED IS NOT STARTED. The state machine says 'active' the moment a
-  // mission is deployed, but a trip whose departure is still ahead has not
-  // begun — "🟢 On Trail" and "📍 Live Trail Milestones" are claims about a
-  // trip nobody has left for (user report 2026-11: start still minutes away,
-  // the panel already showed both). A draft with no start datetime keeps the
-  // deployed answer: an unknown departure is not a FUTURE one, so this cannot
-  // silently demote a live trip whose draft never recorded a start.
+  // STARTED BY THE USER IS THE TRIGGER (user request 2026-11: "it should do it
+  // when the user Starts the trip (hence on trail mode)"). The state machine
+  // says 'active' the moment the mission is deployed, and that press IS the
+  // reader's Start — it writes `mission_deployed_at`. So a started trip is on
+  // trail even when its scheduled hour is still minutes away; starting early is
+  // normal and the Start button must not come back afterwards.
+  //
+  // DEPLOYED IS NOT STARTED still holds for an active state with NO start
+  // stamp — a lock the clock put there, never one the reader chose, where
+  // "🟢 On Trail" / "📍 Live Trail Milestones" would be claims about a trip
+  // nobody has left for. A draft with no start datetime keeps the deployed
+  // answer: an unknown departure is not a FUTURE one, so this cannot silently
+  // demote a live trip whose draft never recorded a start.
   var startMs = _startAtMs(draft);
   var startsLater = startMs != null && startMs > Date.now();
+  var userStarted = _startStampPresent();
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = window.atDeriveTripState();
-      if (st === 'active') return startsLater ? 'prep' : 'active';
+      if (st === 'active') return (startsLater && !userStarted) ? 'prep' : 'active';
       if (st === 'complete') return 'wrap';
     }
   } catch (_) {}
@@ -292,7 +314,7 @@ function detectPhase(draft) {
           (window.localStorage && window.localStorage.getItem('mission_completed_at'))) return 'wrap';
       if (window.isMissionLocked === true ||
           (window.localStorage && window.localStorage.getItem('mission_deployed_at'))) {
-        return startsLater ? 'prep' : 'active';
+        return (startsLater && !userStarted) ? 'prep' : 'active';
       }
     }
   } catch (_) {}

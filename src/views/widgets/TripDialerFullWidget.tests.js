@@ -1800,55 +1800,61 @@ async function runTests() {
       'the one-sentence-for-every-stop description is gone');
   });
 
-  await tester.group('a DEPLOYED trip whose start is still ahead is not on the trail', (t) => {
-    // User report 2026-11: the inspector header read "🟢 On Trail" and the body
-    // headed a "📍 Live Trail Milestones" list for a trip that had not started
-    // (departure still minutes away). `atDeriveTripState` answers "deployed",
-    // and the panel read that as "started". Deployed is not started: until the
-    // draft's departure time passes, the panel keeps its pre-trip face.
-    const mountDeployed = (draft) => {
+  await tester.group('a STARTED trip is on trail even when its scheduled hour is ahead', (t) => {
+    // STARTED BY THE USER IS THE TRIGGER (user request 2026-11: "this is again
+    // not able to detect that we are 'on trail' mode … it should do it when the
+    // user Starts the trip"). `mission_deployed_at` is written by that press, so
+    // an early start is live: the panel must not fall back to its pre-trip face
+    // because the clock has a few minutes still to run.
+    //
+    // DEPLOYED IS NOT STARTED still covers a lock with NO start stamp — the
+    // clock's, never the reader's — which is the state the earlier report was
+    // actually about.
+    const mountTrip = (draft, stamp) => {
+      const store = { td_shell_designer_draft: JSON.stringify(draft) };
+      if (stamp) store.mission_deployed_at = stamp;
       const lsMock = {
-        _store: {
-          mission_deployed_at: '2026-08-22T10:00:00Z',
-          td_shell_designer_draft: JSON.stringify(draft),
-        },
+        _store: store,
         getItem(k) { return this._store[k] || null; },
         setItem(k, v) { this._store[k] = String(v); },
         removeItem(k) { delete this._store[k]; },
       };
       const sb = buildSandbox({ overrides: { localStorage: lsMock } });
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      // No stamp → the lock comes from the clock alone (legacy flag), which is
+      // the only shape the departure-ahead demotion still applies to.
+      if (!stamp) sb.sandbox.window.isMissionLocked = true;
       const slot = buildMockSlot();
       sb.sandbox.window.mountTripDialerFull(slot, {});
       return slot;
     };
 
-    const future = mountDeployed({
+    const early = mountTrip({
       origin: 'Ciudad Real, ES', destination: 'Ciudad Real, ES',
       startDate: new Date(Date.now() + 30 * 60000).toISOString(),
-    });
-    const futureBadge = future.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
-    t.assert(futureBadge && /^\d+% Ready$/.test(futureBadge.textContent || ''),
-      'start still ahead: the badge is a readiness %, not On Trail (got "'
-        + (futureBadge && futureBadge.textContent) + '")');
-    t.assert(future._innerHTML.indexOf('On Trail') === -1,
-      'start still ahead: no On Trail badge anywhere in the panel');
-    t.assert(future._innerHTML.indexOf('Live Trail Milestones') === -1,
-      'start still ahead: no Live Trail Milestones section');
-    t.assert(future._innerHTML.indexOf('Pre-Trail Go / No-Go Radar') !== -1,
-      'start still ahead: the pre-trail radar is what renders');
+    }, '2026-08-22T10:00:00Z');
+    const earlyBadge = early.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
+    t.assert(earlyBadge && earlyBadge.textContent === '\uD83D\uDFE2 On Trail',
+      'started early: the badge reads On Trail (got "'
+        + (earlyBadge && earlyBadge.textContent) + '")');
+    t.assert(early._innerHTML.indexOf('Live Trail Milestones') !== -1,
+      'started early: the live milestones section renders');
 
-    // Control: once the departure has passed, the same deployed trip IS live.
-    const started = mountDeployed({
+    // The control: the SAME draft and clock, with no start press at all.
+    const clockOnly = mountTrip({
       origin: 'Ciudad Real, ES', destination: 'Ciudad Real, ES',
-      startDate: new Date(Date.now() - 60 * 60000).toISOString(),
-    });
-    const startedBadge = started.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
-    t.assert(startedBadge && startedBadge.textContent === '\uD83D\uDFE2 On Trail',
-      'start passed: the badge reads On Trail (got "'
-        + (startedBadge && startedBadge.textContent) + '")');
-    t.assert(started._innerHTML.indexOf('Live Trail Milestones') !== -1,
-      'start passed: the live milestones section renders');
+      startDate: new Date(Date.now() + 30 * 60000).toISOString(),
+    }, null);
+    const clockBadge = clockOnly.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
+    t.assert(clockBadge && /^\d+% Ready$/.test(clockBadge.textContent || ''),
+      'no start press: the badge is a readiness %, not On Trail (got "'
+        + (clockBadge && clockBadge.textContent) + '")');
+    t.assert(clockOnly._innerHTML.indexOf('On Trail') === -1,
+      'no start press: no On Trail badge anywhere in the panel');
+    t.assert(clockOnly._innerHTML.indexOf('Live Trail Milestones') === -1,
+      'no start press: no Live Trail Milestones section');
+    t.assert(clockOnly._innerHTML.indexOf('Pre-Trail Go / No-Go Radar') !== -1,
+      'no start press: the pre-trail radar is what renders');
   });
 
   await tester.group('the radar head counts its own rows in every phase (one tally rule)', (t) => {

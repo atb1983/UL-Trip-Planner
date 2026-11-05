@@ -286,21 +286,37 @@ function _brMoonPhase(date) {
 // and the Focus-grid widget can never disagree on the phase/readiness.
 
 function _brTripDialerPhase(draft) {
-  // DEPLOYED IS NOT STARTED — the same rule both Trip Dialer widgets apply in
-  // their detectPhase: `atDeriveTripState` answers "deployed" from the moment
-  // the mission is launched, so a trip whose departure is still ahead keeps the
-  // pre-trip pill instead of "🟢 On Trail" (user report 2026-11). No start
-  // datetime ⇒ the deployed answer stands: an unknown departure is not a
-  // FUTURE one, so a live trip whose draft never recorded a start is not demoted.
+  // STARTED BY THE USER IS THE TRIGGER — the same rule both Trip Dialer widgets
+  // apply in their detectPhase (user request 2026-11: "it should do it when the
+  // user Starts the trip (hence on trail mode)"). The deploy press writes
+  // `mission_deployed_at`, so a started trip keeps its on-trail reading even
+  // when the scheduled hour is still minutes away.
+  //
+  // DEPLOYED IS NOT STARTED survives for an active state with NO start stamp: a
+  // lock the clock put there, never one the reader chose. No start datetime ⇒
+  // the deployed answer stands: an unknown departure is not a FUTURE one, so a
+  // live trip whose draft never recorded a start is not demoted.
   var startMs = NaN;
   try {
     if (draft && draft.startDate) startMs = Date.parse(draft.startDate);
   } catch (_) {}
   var startsLater = !isNaN(startMs) && startMs > Date.now();
+  var userStarted = false;
+  try {
+    if (typeof window !== 'undefined') {
+      if (typeof window.atLoadConfirmState === 'function') {
+        var cs = window.atLoadConfirmState();
+        if (cs && cs.mission_deployed_at) userStarted = true;
+      }
+      if (!userStarted && window.localStorage && window.localStorage.getItem('mission_deployed_at')) {
+        userStarted = true;
+      }
+    }
+  } catch (_) {}
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = window.atDeriveTripState();
-      if (st === 'active') return startsLater ? 'prep' : 'active';
+      if (st === 'active') return (startsLater && !userStarted) ? 'prep' : 'active';
       if (st === 'complete') return 'wrap';
       return 'prep';
     }
@@ -311,7 +327,7 @@ function _brTripDialerPhase(draft) {
     if (isComplete) return 'wrap';
     var isLocked = !!(window.isMissionLocked === true ||
       (window.localStorage && window.localStorage.getItem('mission_deployed_at')));
-    if (isLocked) return startsLater ? 'prep' : 'active';
+    if (isLocked) return (startsLater && !userStarted) ? 'prep' : 'active';
   } catch (_) {}
   return 'prep';
 }

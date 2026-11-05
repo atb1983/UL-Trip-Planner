@@ -1357,23 +1357,59 @@ function dismissedCount() {
 // ── Trip state derivation (canonical seam first, legacy flags fallback) ──
 // Mirrors atDeriveTripState: 'pre-deploy' | 'active' | 'complete' → widget state
 // 'prep' | 'active' | 'wrap'. No draft → 'idle'.
+// The user's own START stamp. The deploy press writes `mission_deployed_at`
+// (into the confirm state and/or the raw key); the scheduled hour is a plan,
+// not an action. Returns 0 when no start was ever recorded.
+function readStartStampMs() {
+  var parse = function (v) {
+    if (!v) return 0;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atParseDeployStamp === 'function') {
+        var n = window.atParseDeployStamp(v);
+        if (n) return n;
+      }
+    } catch (_) {}
+    var d = Date.parse(v);
+    return isNaN(d) ? 0 : d;
+  };
+  try {
+    if (typeof window === 'undefined') return 0;
+    if (typeof window.atLoadConfirmState === 'function') {
+      var cs = window.atLoadConfirmState();
+      var fromState = parse(cs && cs.mission_deployed_at);
+      if (fromState) return fromState;
+    }
+    return parse(window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+  } catch (_) { return 0; }
+}
+
 function detectPhase(draft) {
   if (!draft) return 'idle';
-  // DEPLOYED IS NOT STARTED (the contract the full widget's detectPhase shares):
-  // the state machine flips to 'active' on deploy, but a mission whose
-  // departure is still ahead has not begun — the dial must not read "ON TRACK"
-  // for a trip nobody has left for (user report 2026-11). An absent or
-  // unparseable start date keeps the deployed answer, so a live trip whose
-  // draft never recorded one is never demoted.
+  // STARTED BY THE USER IS THE TRIGGER (user request 2026-11: "this is again not
+  // able to detect that we are 'on trail' mode … it should do it when the user
+  // Starts the trip (hence on trail mode)").
+  //
+  // The state machine flips to 'active' on deploy, and that press IS the
+  // reader's Start — it writes `mission_deployed_at`. So an active state that
+  // carries a start stamp is ON TRAIL even when the scheduled hour is still a
+  // few minutes ahead (starting early is normal, and the Start Trip button
+  // must not come back after it was used).
+  //
+  // The departure-ahead demotion this used to apply unconditionally survives
+  // for an active state with NO start stamp — a lock the clock put there, never
+  // one the reader chose — where "On Trail" would be a claim about a trip
+  // nobody has left for. An absent or unparseable start date keeps the deployed
+  // answer, so a live trip whose draft never recorded one is never demoted.
   var _startMs = NaN;
   try {
     if (draft.startDate) _startMs = Date.parse(draft.startDate);
   } catch (_) {}
   var _startsLater = !isNaN(_startMs) && _startMs > Date.now();
+  var _startedAt = readStartStampMs();
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = window.atDeriveTripState();
-      if (st === 'active') return _startsLater ? 'prep' : 'active';
+      if (st === 'active') return (_startsLater && !_startedAt) ? 'prep' : 'active';
       if (st === 'complete') return 'wrap';
       return 'prep';
     }
@@ -1384,7 +1420,7 @@ function detectPhase(draft) {
     if (isComplete) return 'wrap';
     var isLocked = window.isMissionLocked === true ||
       !!(window.localStorage && window.localStorage.getItem('mission_deployed_at'));
-    if (isLocked) return _startsLater ? 'prep' : 'active';
+    if (isLocked) return (_startsLater && !_startedAt) ? 'prep' : 'active';
   } catch (_) {}
   return 'prep';
 }
