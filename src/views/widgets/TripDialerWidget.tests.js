@@ -992,19 +992,23 @@ async function runTests() {
   await tester.group('prep telemetry grid always renders 4 metric cells (no holes)', (t) => {
     const i18n = minimalI18nDict();
     function countGridCells(slot) {
-      // Count the compact grid cells only: every cell is a
-      // <div class="tp-metric-item">, while the Conditions row below the
-      // grid is a <button class="tp-metric-item"> (different element), so
-      // div-only counting keeps the weather row out of the grid tally.
+      // Count the compact grid cells only, by class rather than by element:
+      // the Conditions row below the grid is the one cell cut out here (it is
+      // its own row), while inside the grid every cell is a .tp-metric-item —
+      // a <div> for the readouts and a <button> for the ones that open an
+      // editor (🌤️ Conditions, 📡 Emergency SOS, user request 2026-11).
       var seg = slot._innerHTML.slice(slot._innerHTML.indexOf('id="tp-gearcell"'));
       // The grid node ends at the weather row (sibling) or tracker close.
       var cut = seg.indexOf('id="tp-metric-weather"');
       var tail = seg.indexOf('class="tp-tracker-box"');
       var stop = (cut !== -1 && (tail === -1 || cut < tail)) ? cut : (tail !== -1 ? tail : seg.length);
       var node = seg.slice(0, stop);
-      var count = 0, idx = 0;
-      while ((idx = node.indexOf('<div class="tp-metric-item">', idx)) !== -1) { count++; idx += '<div class="tp-metric-item">'.length; }
-      return count;
+      // Readout cells are <div class="tp-metric-item">; the cell that opens an
+      // editor (📡 Emergency SOS → Profile's emergency contact, user request
+      // 2026-11) is a <button id="tp-metric-sos">, counted by its id.
+      var divCount = 0, idx = 0;
+      while ((idx = node.indexOf('<div class="tp-metric-item">', idx)) !== -1) { divCount++; idx += '<div class="tp-metric-item">'.length; }
+      return divCount + (node.split('id="tp-metric-sos"').length - 1);
     }
 
     // All plugins on → exactly 4 compact cells (Start, Gear, Wind, SOS).

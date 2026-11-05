@@ -5835,6 +5835,14 @@ function atWeatherWarningTitles() {
     for (var i = 0; i < advisories.length; i++) {
       var a = advisories[i];
       if (!a || (a.severity !== 'high' && a.severity !== 'med')) continue;
+      // OUTSIDE THE TRIP WINDOW is not a warning for THIS trip. The counts
+      // already excluded those advisories; the titles did not, so the footer's
+      // one-warning row read "1 warning — Heavy rain — up to 100% +1" while the
+      // review dialog listed the single in-window advisory (strong winds) and
+      // the forecast chip pointed at rain four days after the trip ended (user
+      // report 2026-11: "which one is correct? … why do they differ?"). One
+      // set, one statement.
+      if (a.outsideTrip) continue;
       var t = String(a.title || '').trim();
       if (t && titles.indexOf(t) === -1) titles.push(t);
     }
@@ -10599,7 +10607,13 @@ function atHydrateWrapHub(canvas) {
       ? (hnpConsumed + ' / ' + hnpTotal + ' ' + _atT('wrapHub.hnp.count', 'Items logged'))
       : _atT('wrapHub.hnp.empty', 'No items yet');
   }
-  if (cardHnp && badgeHnp) {
+  // …and the STATUS pass must not resurrect a card the plugin gate above hid.
+  // It assigned `cardHnp.className` wholesale, which silently dropped the
+  // `at-wrap-card-hidden` class the gate had just added — so with the plugin
+  // off the card was hidden for one statement and repainted as `status-hnp` by
+  // the next (user report 2026-11: "this keeps showing even if the hydration
+  // and nutrition plugin is disabled"). Guarded, the hidden class survives.
+  if (cardHnp && badgeHnp && atIsPluginEnabled('hydrationNutrition')) {
     if (hnpConsumed > 0) {
       cardHnp.className = 'at-wrap-card status-done';
       badgeHnp.className = 'at-wrap-card-badge emerald';
