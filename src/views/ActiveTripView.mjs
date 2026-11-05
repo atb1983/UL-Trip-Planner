@@ -18329,11 +18329,19 @@ function atShowArchivedPackReview(entry, opts) {
               atFinishEsc(_atT('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET')) +
             '</span>'
           : '') +
+        // THE SPLIT (user request: "NOT IN CLOSET right of the item name … both
+        // the weight and the worn badges to the left of the used button"). The
+        // row reads as two groups — identity (glyph, name, closet state) on the
+        // left, role/weight/verdict on the right — and this empty, growing span
+        // is the ONLY thing allowed to hold the free space between them, so the
+        // badges hug their group instead of floating in the middle.
+        '<span class="at-dw-audit-gap" aria-hidden="true"></span>' +
         // WHY IT CAME HOME UNUSED (user request: "it would be great if the user
         // has the option of adding the reason of not using it"). The answer
         // belongs to THIS item, so it is written on this item's row — the icon
         // opens a two-line box right under it. Only an unused row asks: a used
-        // item has nothing to explain.
+        // item has nothing to explain. It leads the right-hand group, beside
+        // the verdict it explains.
         (editable && it.unused && inCloset
           ? '<button type="button" class="at-dw-audit-reason-btn"' +
               ' data-at-pack-reason="' + atFinishEsc(it.name) + '"' +
@@ -18343,17 +18351,18 @@ function atShowArchivedPackReview(entry, opts) {
               '\uD83D\uDCDD' +
             '</button>'
           : '') +
-        '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(atDwWeightLabel(rowG / 1000)) + '</span>' +
         // The ROLE is its own fact and its own tag: a worn jacket can still be
         // "used" or "never used", and those answer different questions (was it
         // worth carrying / was it worth wearing). Blue, which is the worn colour
         // this app already uses in the pack's role badges. It sits BEFORE the
-        // verdict — the used/unused answer is the row's last word and pins to
-        // the right edge (user request: "the USED badge should be last and
-        // justify right").
+        // weight (user request: "the worn badge should be placed before the
+        // weight") and before the verdict — the used/unused answer is the row's
+        // last word and pins to the right edge (user request: "the USED badge
+        // should be last and justify right").
         (it.worn
           ? '<span class="at-dw-audit-tag is-worn">\uD83D\uDC55 ' + _atT('wrapHub.gear.packWorn', 'Worn') + '</span>'
           : '') +
+        '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(atDwWeightLabel(rowG / 1000)) + '</span>' +
         // The verdict is the row's last word and pins right. In the REOPENED
         // audit it is a toggle, because that is the one thing the unlock
         // exists for — and it stays the last word after the toggle too.
