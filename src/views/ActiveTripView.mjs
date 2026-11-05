@@ -9585,7 +9585,15 @@ function atHydrateDeployBtn(canvas) {
         // "No major concerns" line, and tapping the summary re-opens the
         // issues dialog — same behavior the hero ack bar had. Real <button>
         // = keyboard access for free.
-        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn" id="at-hint-open-issues" aria-label="View the acknowledged warnings">' + ackSummary + '</button>';
+        // ONE WORD (user request 2026-11: "if the user has already acknowledged
+        // … here we could just say 'done' as the only CTA button, to avoid
+        // issues"): the summary still travels in the accessible name and the
+        // tooltip, so nothing is lost to a screen reader, while the visible
+        // control says what is left to do — nothing.
+        var _ackPlain = String(ackSummary || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn" id="at-hint-open-issues"'
+          + ' aria-label="' + escapeHtml(_ackPlain) + '" title="' + escapeHtml(_ackPlain) + '">'
+          + _atT('at.footer.ackDone', 'Done') + '</button>';
         var issuesBtn = (typeof hint.querySelector === 'function')
           ? hint.querySelector('#at-hint-open-issues')
           : null;

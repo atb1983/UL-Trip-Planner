@@ -4187,6 +4187,65 @@ async function runTests() {
       && dashA._innerHTML.indexOf('id="tp-sug-crew"') === -1
       && dashA._innerHTML.indexOf('id="tp-sug-sunset"') === -1,
       'dashboard: no trip-lifecycle suggestions (tp-sug-*) on this surface');
+
+    // (a2) MEALS: a draft with nothing picked has to say so (user report
+    //      2026-11: "Trip dialer I still don't see any suggestions about Meals
+    //      i.e if the user hasn't added any"). The feed returned as soon as it
+    //      pushed the draft card, so the food gap never surfaced on the
+    //      dashboard — the one surface a trip is planned from.
+    const mealDraft = { origin: 'Yosemite', destination: 'Half Dome', nights: 1 };
+    const noPicks = () => ({ hasPicks: false, servings: 0, coveragePct: 0, kcalPerDay: 2000 });
+    const sbMeals = buildSandbox({
+      overrides: {
+        i18nDict: i18n,
+        localStorage: dashLsMock({ td_shell_designer_draft: JSON.stringify(mealDraft) }),
+        mealPlanBrief: noPicks,
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbMeals.sandbox);
+    const dashMeals = mountDash(sbMeals, 'slot-trip-dialer', { draft: mealDraft, span: 2 });
+    // The gap rides the DRAFT card: the dashboard collapses to one card while a
+    // draft is in progress, so a second card would sit behind the carousel's
+    // "2 of 2" — a suggestion nobody turns to.
+    t.assert(dashMeals._innerHTML.indexOf('id="tp-dash-sug-draft"') !== -1,
+      'dashboard: the draft card still renders');
+    t.assert(dashMeals._innerHTML.indexOf('id="tp-dash-act-meals"') !== -1,
+      'dashboard: an empty meal plan puts Plan meals on the draft card (got '
+        + (dashMeals._innerHTML.match(/id="tp-dash-act-[a-z-]+/g) || ['none']).join(', ') + ')');
+    t.assert(dashMeals._innerHTML.indexOf('No meals planned') !== -1,
+      'and it names the gap in words');
+
+    // A plan that HAS picks is not this card's business — the partial case is
+    // `meal_plan_check`'s measurement on the trip feed.
+    const sbPicked = buildSandbox({
+      overrides: {
+        i18nDict: i18n,
+        localStorage: dashLsMock({ td_shell_designer_draft: JSON.stringify(mealDraft) }),
+        mealPlanBrief: () => ({ hasPicks: true, servings: 3, coveragePct: 60, kcalPerDay: 2000 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbPicked.sandbox);
+    const dashPicked = mountDash(sbPicked, 'slot-trip-dialer', { draft: mealDraft, span: 2 });
+    t.assert(dashPicked._innerHTML.indexOf('id="tp-dash-act-meals"') === -1
+      && dashPicked._innerHTML.indexOf('No meals planned') === -1,
+      'a plan with picks adds no "no meals" line');
+
+    // The card follows the plugin that owns the planner: with it off there is no
+    // panel for the press to open.
+    const sbNoPlanner = buildSandbox({
+      overrides: {
+        i18nDict: i18n,
+        localStorage: dashLsMock({
+          td_shell_designer_draft: JSON.stringify(mealDraft),
+          plugin_hydrationNutrition: 'false',
+        }),
+        mealPlanBrief: noPicks,
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbNoPlanner.sandbox);
+    const dashNoPlanner = mountDash(sbNoPlanner, 'slot-trip-dialer', { draft: mealDraft, span: 2 });
+    t.assert(dashNoPlanner._innerHTML.indexOf('id="tp-dash-act-meals"') === -1,
+      'the food line follows its plugin (hydrationNutrition)');
     t.assert(dashA._innerHTML.indexOf('id="tp-readiness-dial"') === -1
       && dashA._innerHTML.indexOf('class="td-readiness-dial"') === -1,
       'dashboard: no readiness dial — readiness is an Active-Trip concern, hidden on the dashboard');

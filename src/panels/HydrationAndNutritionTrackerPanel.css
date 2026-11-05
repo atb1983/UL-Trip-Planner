@@ -1161,6 +1161,17 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    rather than a rule. */
 .hnp-gf-line--measure{flex-wrap:wrap;gap:7px;row-gap:7px;padding:10px 12px 6px}
 .hnp-gf-line--acts{flex-wrap:wrap;gap:8px;padding:8px 12px 10px;border-top:1px solid rgba(255,255,255,.07)}
+/* ONE row, two columns (user request: "place the confirm button to the right of
+   the progress bars section (add a vertical separator) … we should do the same
+   with the show gear cta … in that way we can save some height"). The measure
+   keeps the free width; the controls ride its right behind a vertical rule —
+   the hairline the action row used, turned 90°, so the two jobs still read as
+   two without paying a second band of height for the separation. */
+.hnp-gf-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;padding-left:12px;border-left:1px solid rgba(255,255,255,.09)}
+/* On a phone the row becomes two columns of text and two buttons have to wrap
+   under it — the rule turns back into a horizontal one so the halves stay
+   separated when they stack. */
+@media (max-width:560px){.hnp-gf-acts{margin-left:0;padding-left:0;padding-top:8px;border-left:0;border-top:1px solid rgba(255,255,255,.09);width:100%}}
 /* A control that OPENS something else is not the close-out: it keeps the quiet
    weight (transparent fill, hairline border) so the one green button on the row
    is unmistakably the forward action. */

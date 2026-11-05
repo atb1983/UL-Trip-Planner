@@ -1764,7 +1764,10 @@
   function _libraryEmptyHtml() {
     return '<div class="hnp-own-hint">' +
       '<span>' + _esc(_t('panel.hydrationNutrition.libraryEmpty', 'No meals of your own yet — Add meal creates one you can plan with.')) + '</span>' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-add-meal="1">' +
+      // Blue, not grey (user request: "make this blue"): the empty library is
+      // the one place the first meal comes from, so it wears the button's own
+      // accent weight instead of the quiet one.
+      '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
         _esc(_t('panel.hydrationNutrition.addFirstMeal', 'Add your first meal')) + '</button>' +
     '</div>';
   }
@@ -7704,15 +7707,19 @@ function _packOpenHtml() {
       // in this case Confirm these meals, just say Confirm") — with no pack to
       // report on, this strip has one thing to press and the words now match it.
       var noSeamConfirm = _hasTrip()
-        ? '<div class="hnp-gf-line hnp-gf-line--acts"><button type="button" class="hnp-gf-confirm" data-hnp-gear-confirm aria-pressed="false" title="'
+        ? '<button type="button" class="hnp-gf-confirm" data-hnp-gear-confirm aria-pressed="false" title="'
             + _esc(_t('panel.hydrationNutrition.footConfirm', 'Confirm')) + '"><span aria-hidden="true">\u2705</span> '
-            + _esc(_t('panel.hydrationNutrition.footConfirm', 'Confirm')) + '</button></div>'
+            + _esc(_t('panel.hydrationNutrition.footConfirm', 'Confirm')) + '</button>'
+        : '';
+      // The same ONE row the packed footer draws: the controls sit to the right
+      // of the measurement, behind the vertical rule (user request: save the
+      // height the second band cost).
+      var noSeamActs = (noSeamActions || noSeamConfirm)
+        ? '<div class="hnp-gf-acts">' + noSeamActions + noSeamConfirm + '</div>'
         : '';
       var covNoSeam = _footCoverage
-        ? '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
-          + (noSeamActions ? '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>' : '')
-          + noSeamConfirm
-        : (noSeamActions ? '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>' : '') + noSeamConfirm;
+        ? '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div>' + noSeamActs + '</div>'
+        : '<div class="hnp-gf-line hnp-gf-line--measure">' + noSeamActs + '</div>';
       if (!covNoSeam) return _closeFootHtml();
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
         + covNoSeam
@@ -7992,8 +7999,14 @@ function _packOpenHtml() {
         + '<div class="hnp-gf-cov">'
           + (_footCoverage || '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">' + stateIco + '</span>' + _esc(stateMain) + '</span>')
         + '</div>'
-      + '</div>'
-      + '<div class="hnp-gf-line hnp-gf-line--acts">'
+        // ONE ROW, two columns (user request: "place the confirm button to the
+        // right of the progress bars section (add a vertical separator) … we
+        // should do the same with the show gear cta … in that way we can save
+        // some height"): the measurement keeps the free width, the controls
+        // ride its right behind a vertical rule — the same hairline the action
+        // row used to carry, turned 90°, so the two jobs still read as two
+        // without paying a second band of height for the separation.
+        + '<div class="hnp-gf-acts">'
         // A ✓ for "all packed" and a ☐ for "all unpacked": the two glyphs the
         // rows themselves wear, so the bulk gesture is the drawn version of
         // ticking one box. WHICH two gestures those are is answered per tab in
@@ -8015,6 +8028,7 @@ function _packOpenHtml() {
         + _packOpenHtml()
         + '<button type="button" class="hnp-gf-confirm' + (tabConfirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
           + (tabConfirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
+        + '</div>'
       + '</div>'
       + '</footer>';
   }

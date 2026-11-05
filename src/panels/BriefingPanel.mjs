@@ -71,7 +71,7 @@ function _brBlockerActions() {
       return window.TripDialerCompanionCard.blockerActions;
     }
   } catch (_) {}
-  return { route: 'fix-start', sos: 'emergency' };
+  return { route: 'fix-start', sos: 'emergency', weather: 'weather-warnings' };
 }
 
 // Perform a blocker's action — the ONE resolver, shared with the Active Trip
@@ -148,6 +148,25 @@ function _brRunBlockerAction(action) {
       }
     } catch (_) {}
     return true;
+  }
+  if (action === 'weather-warnings') {
+    // The SAME destination the footer's warnings row opens (user request:
+    // "this should open the same as when we press #at-footer-warn-btn"), with
+    // the row's own fallbacks — never a second copy of the hazards dialog.
+    try {
+      if (typeof window !== 'undefined' && typeof window.atReviewHazards === 'function') {
+        window.atReviewHazards();
+        return true;
+      }
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        if (window.globalOpenWidgetFullPanel('Insights')) return true;
+      }
+      if (typeof window !== 'undefined' && typeof window.globalScrollToInsights === 'function') {
+        window.globalScrollToInsights('med');
+        return true;
+      }
+    } catch (_) {}
+    return false;
   }
   return false;
 }
@@ -743,14 +762,23 @@ function _brTripDialerCompanionHtml(draft) {
   var blockerLabel = verdict.blocker
     ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> ' + _brEsc(verdict.blocker.label)
     : _brEsc(_brT('dashboard.widget.tripDialerCompanion.noBlockers', '✅ No blockers — ready to depart'));
-  var blockerHtml = blockerAction
-    ? '<button type="button" class="br-tp-blocker br-tp-blocker--action' + (verdict.blocker.critical ? ' critical' : '') + '" data-br-blocker-action="' + blockerAction + '">'
-      + blockerLabel
-      + '<span class="br-tp-blocker-cta" aria-hidden="true">→</span>'
-      + '</button>'
-    : '<div class="br-tp-blocker' + (verdict.blocker ? (verdict.blocker.critical ? ' critical' : '') : ' ok') + '">'
-      + blockerLabel
-      + '</div>';
+  // NO BLOCKER = NO LINE (user request 2026-11: "we don't need to show this
+  // '<div class="br-tp-blocker ok">✅ No blockers — ready to depart</div>' we
+  // already have the 100% ready badge"). The pill answers "is this trip ready"
+  // and says 100%; a second green sentence beside it restated the same fact in
+  // a different vocabulary. The line now exists only to name what is HOLDING the
+  // trip back — an alarm that fires when everything is fine is the one readers
+  // learn to ignore.
+  var blockerHtml = !verdict.blocker
+    ? ''
+    : (blockerAction
+      ? '<button type="button" class="br-tp-blocker br-tp-blocker--action' + (verdict.blocker.critical ? ' critical' : '') + '" data-br-blocker-action="' + blockerAction + '">'
+        + blockerLabel
+        + '<span class="br-tp-blocker-cta" aria-hidden="true">→</span>'
+        + '</button>'
+      : '<div class="br-tp-blocker' + (verdict.blocker.critical ? ' critical' : '') + '">'
+        + blockerLabel
+        + '</div>');
 
   return ''
     // The root is the activation target for the host's DELEGATED listener (see
