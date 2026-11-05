@@ -3491,6 +3491,19 @@
     };
 
     window.TravelHelperPanel = TravelHelperPanel;
+    // ONE door to the kit modal for surfaces OUTSIDE this panel — today the Trip
+    // Dialer's first-aid recommendation (user request 2026-11). The modal, its
+    // contents and its Add to Closet action stay this panel's; callers only ask
+    // for it to open, and get false when the trip facts or a seam are missing so
+    // they can fall back to opening the panel rather than pretending it opened.
+    window.travelHelperOpenFirstAidKit = function () {
+      try {
+        var data = _getContextAndItems();
+        var rec = _kitRecordFor(data);
+        if (!rec) return false;
+        return !!_openKitModal(rec);
+      } catch (_) { return false; }
+    };
     _wireOnce();
   }
 })();

@@ -1858,6 +1858,33 @@ function fmtClock(secs) {
 // the existing window.HydrationScenarioCalculator bridge (the same number the
 // Hydration Tracker, Gear Pack and Active Trip conditions card show). No
 // bridge/no scenario → null → the cell renders '—'; never a fabricated litres.
+// Is there a first-aid item in the OWNED closet? ONE reader — `gearClosetStore`,
+// the owner of the closet — never a localStorage re-read here and never an
+// assumption: `null` means the store could not answer, and the recommendation
+// stays away rather than claiming "you have no kit" on a guess.
+function readClosetHasFirstAid() {
+  var items = null;
+  try {
+    var store = (typeof window !== 'undefined') ? window.gearClosetStore : null;
+    if (store) {
+      if (typeof store.list === 'function') items = store.list();
+      else if (typeof store.getAll === 'function') items = store.getAll();
+      else if (typeof store.items === 'function') items = store.items();
+      else if (typeof store.read === 'function') items = store.read();
+      if (items && !Array.isArray(items) && Array.isArray(items.items)) items = items.items;
+    }
+  } catch (_) { items = null; }
+  if (!Array.isArray(items)) return null;
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] || {};
+    var hay = [it.name, it.sub, it.subcategory, it.cat, it.category, it.type]
+      .filter(Boolean).join(' ').toLowerCase();
+    if (!hay) continue;
+    if (/first[\s-]?aid|medic|\bfak\b|botiqu/.test(hay)) return true;
+  }
+  return false;
+}
+
 function readHydrationResult(draft) {
   try {
     if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
@@ -3252,15 +3279,40 @@ function mountTripDialerWidget(slotEl, props) {
           // LOGISTICS, never a hazard: a missing meal plan is not a safety event.
           cls: 'tp-tint-navy', icon: '🍱', id: 'tp-sug-meals',
           title: _t(locale, 'dashboard.widget.tripDialer.titleMealPlan', 'Meals & Water'),
-          html: _t(locale, 'dashboard.widget.tripDialer.sugMealPlan',
-            'Meals aren’t planned for this trip — {n} servings picked, {pct}% of the {kcal} kcal a day covered.',
-            { n: mealServings, pct: mealPct, kcal: mealKcal }),
+          // An EMPTY plan says what to do, not "0 servings · 0%" (a measured
+          // shortfall over a step never taken). The partial case keeps the
+          // numbers, because there they are a measurement.
+          html: !mealBrief.hasPicks
+            ? _t(locale, 'dashboard.widget.tripDialer.sugMealPlanEmpty',
+              'No meals planned for this trip — pick a few before you leave and the planner sizes them to the day.') 
+            : _t(locale, 'dashboard.widget.tripDialer.sugMealPlan',
+              'Meals aren’t planned for this trip — {n} servings picked, {pct}% of the {kcal} kcal a day covered.',
+              { n: mealServings, pct: mealPct, kcal: mealKcal }),
           actionCls: 'tp-btn-action tp-btn-sec',
           actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPlanMeals', '🍱 Plan meals'),
           actionId: 'tp-act-mealplan',
           dismissId: 'tp-dsm-mealplan', rule: 'meal_plan_check'
         });
       }
+    }
+    // first_aid_kit: the closet's one safety essential (user request 2026-11).
+    // The kit itself is COMPOSED per trip by FirstAidKit.mjs and presented by
+    // the Travel Helper panel's own modal — this card is only the door, so it
+    // names the gap and opens that existing surface instead of growing a second
+    // kit. `readClosetHasFirstAid()` answers null when the closet store cannot
+    // be read, and an unreadable closet is not an empty one: no card.
+    if (isPluginEnabled('gearManager') && !isSuggestionDismissed('first_aid_kit')
+        && readClosetHasFirstAid() === false) {
+      sugs.push({
+        cls: 'tp-tint-amber', icon: '🩹', id: 'tp-sug-firstaid',
+        title: _t(locale, 'dashboard.widget.tripDialer.titleFirstAid', 'First Aid Kit'),
+        html: _t(locale, 'dashboard.widget.tripDialer.sugFirstAid',
+          'No first-aid kit in your closet. It is the one item a trip cannot improvise — Travel Helper composes one for this trip’s length and conditions.'),
+        actionCls: 'tp-btn-action',
+        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actFirstAid', '🩹 Build the kit'),
+        actionId: 'tp-act-firstaid',
+        dismissId: 'tp-dsm-firstaid', rule: 'first_aid_kit'
+      });
     }
     // gear_pack: real unpacked checklist items
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
@@ -3631,6 +3683,9 @@ function mountTripDialerWidget(slotEl, props) {
     priority_notes: 88,
     sunset_pitch: 86,
     behind_pace: 84,
+    // A missing first-aid kit outranks the packing nudge: an unpacked item is
+    // a step left, a missing kit is a capability the trip does not have.
+    first_aid_kit: 82,
     gear_pack: 80,
     prime_opportunity: 79,
     pre_trip_check: 78,
@@ -4791,6 +4846,21 @@ function mountTripDialerWidget(slotEl, props) {
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
         window.globalShowPanel('hydration-and-nutrition');
+      }
+    } catch (_) { /* best-effort, like every other card action */ }
+  });
+
+  // The kit is Travel Helper's modal (its only surface): call that panel's
+  // published door so the modal, its contents and its Add to Closet action stay
+  // one implementation. The panel itself is the fallback when the bridge has not
+  // loaded, exactly like the panel's own unavailable path.
+  wireById('tp-act-firstaid', function () {
+    dismissSuggestionId('first_aid_kit');
+    try {
+      if (typeof window !== 'undefined' && typeof window.travelHelperOpenFirstAidKit === 'function'
+          && window.travelHelperOpenFirstAidKit()) return;
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('travel-helper');
       }
     } catch (_) { /* best-effort, like every other card action */ }
   });

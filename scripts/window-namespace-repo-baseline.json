@@ -1,7 +1,10 @@
 {
   "version": 1,
-  "updated": "2026-11-01T20:41:38.444Z",
+  "updated": "2026-11-05T10:29:35.323Z",
   "files": {
+    "Utils/Cache.mjs": [
+      "createTtlCache"
+    ],
     "js/api.service.mjs": [
       "API"
     ],
@@ -325,15 +328,6 @@
     "src/components/BulkActionsBar.html": [
       "FloatingBulkActionsBar"
     ],
-    "src/components/component_stats.html": [
-      "ComponentStats",
-      "__componentStatsLocalGearCount",
-      "__componentStatsRulesHint",
-      "__componentStatsSrgGearCount",
-      "_cachedProfileStats",
-      "_renderProfileStats",
-      "globalToggleStats"
-    ],
     "src/components/CrewQuickEditor.html": [
       "_activeEditIdx",
       "_addExplorerModal",
@@ -372,72 +366,8 @@
     "src/components/FetchBadge.html": [
       "globalIsDevFetchBadgeEnabled"
     ],
-    "src/components/filterEngine.js": [
-      "globalClearAllGearFilters",
-      "globalSortGearTable"
-    ],
     "src/components/FlowCard3D.mjs": [
       "FlowCard3D"
-    ],
-    "src/components/gear-detection.mjs": [
-      "globalGearDetection"
-    ],
-    "src/components/gear-detection.tests.js": [
-      "window"
-    ],
-    "src/components/gearAutofill.tests.js": [
-      "API",
-      "_allAvailableGearTags",
-      "_editingGearItemData",
-      "_gearManualCategory",
-      "globalAddEditGearTag",
-      "globalShowToast",
-      "window"
-    ],
-    "src/components/gearClosetData.mjs": [
-      "_csvHeaders",
-      "_dbDupCount",
-      "_fileDupCount",
-      "_isCSVMode",
-      "_packWizardFileData",
-      "_parsedCSVRows",
-      "_pwFileName",
-      "cachedGearItems",
-      "currentWeightUnit",
-      "globalBulkWeightTypeAction",
-      "globalClickSelectFile",
-      "globalExportGearLibraryToCsv",
-      "globalHandlePackWizardFile",
-      "globalImportDefaultGear",
-      "globalParseCSV",
-      "globalRunPackWizardSync",
-      "globalSelectModalSegment",
-      "globalSelectModalWeightType",
-      "globalSetGearWeightType",
-      "globalSetGearWeightTypeInline",
-      "globalSetWeightUnit"
-    ],
-    "src/components/gearClosetDialogs.mjs": [
-      "_isCSVMode",
-      "_packWizardFileData",
-      "_parsedCSVRows",
-      "globalBulkAction",
-      "globalCloseGcDrawer",
-      "globalCloseImportDialog",
-      "globalCloseImportDialogAndReload",
-      "globalDeleteGearItem",
-      "globalOpenGcDrawer",
-      "globalShowImagePreview",
-      "globalShowImportDialog",
-      "globalTriggerSyncFromModal"
-    ],
-    "src/components/gearDialogs.mjs": [
-      "cachedLogicHtml",
-      "cachedLogicRules",
-      "cachedSleepRules",
-      "globalAddNewLogicRulePrompt",
-      "globalDeleteGearItemFromRule",
-      "globalShowRowPreview"
     ],
     "src/components/GearEditDialog.html": [
       "_allAvailableGearTags",
@@ -459,41 +389,11 @@
       "globalSplitGearMultiValue",
       "globalToggleGearMultiPill"
     ],
-    "src/components/gearImporter.js": [
-      "globalClickSelectFile",
-      "globalCloseImportDialog",
-      "globalCloseImportDialogAndReload",
-      "globalImportDefaultGear",
-      "globalPrepareDefaultGearRows",
-      "invalidateAllGearCache"
-    ],
-    "src/components/gearImporter.tests.js": [
-      "API",
-      "GearDataImporter",
-      "globalGenerateSampleGear",
-      "globalGenerateSampleGearRows"
-    ],
     "src/components/GearItemDetail.mjs": [
       "GearItemDetail"
     ],
-    "src/components/gearLibraryStore.js": [
-      "__storageDiagnosticEmitted",
-      "globalAdjustGearTableFont",
-      "globalApplyPackWizardVisibility",
-      "globalApplySavedColumnVisibilities",
-      "globalGetActiveDocument",
-      "globalSetWeightUnit",
-      "globalStorageDiagnostic",
-      "globalToggleAllGearSettingsPanel",
-      "globalToggleColumnVisibility"
-    ],
     "src/components/GearSwapDialog.mjs": [
       "GearSwapDialog"
-    ],
-    "src/components/gearValidator.js": [
-      "globalDetectGearDuplicates",
-      "globalParseCSV",
-      "globalValidateGearCSVHeaders"
     ],
     "src/components/HeroRing.mjs": [
       "HeroRing"
@@ -514,17 +414,6 @@
       "globalSelectImportMode",
       "globalStartProcessImport"
     ],
-    "src/components/inspirationWidget.js": [
-      "UNSPLASH_ASSETS",
-      "__inspirationPrefillLocation",
-      "__lastInspirationChoice",
-      "__startInspirationTrip",
-      "globalBootstrapInspirationMoodBar",
-      "globalGenerateInspiration",
-      "globalRefreshInspiration",
-      "globalSendToBasecampSetup",
-      "globalSetInspirationMood"
-    ],
     "src/components/Journal.html": [
       "__journalAutosaveWired",
       "globalSaveJournalDraft"
@@ -541,15 +430,6 @@
       "globalInitLocationComponent",
       "globalRestoreLocationFromStorage",
       "globalSaveLocationToStorage"
-    ],
-    "src/components/mapLeaflet.js": [
-      "ensureLeaflet",
-      "mapLeaflet"
-    ],
-    "src/components/mapLeaflet.tests.js": [
-      "FragmentLoader",
-      "MAP_CONFIG",
-      "ResizeObserver"
     ],
     "src/components/MapView.html": [
       "MapService",
@@ -766,6 +646,129 @@
       "globalOpenWidgetsPanelInline",
       "globalRenderWidgetGallery"
     ],
+    "src/components/component_stats.html": [
+      "ComponentStats",
+      "__componentStatsLocalGearCount",
+      "__componentStatsRulesHint",
+      "__componentStatsSrgGearCount",
+      "_cachedProfileStats",
+      "_renderProfileStats",
+      "globalToggleStats"
+    ],
+    "src/components/filterEngine.js": [
+      "globalClearAllGearFilters",
+      "globalSortGearTable"
+    ],
+    "src/components/gear-detection.mjs": [
+      "globalGearDetection"
+    ],
+    "src/components/gear-detection.tests.js": [
+      "window"
+    ],
+    "src/components/gearAutofill.tests.js": [
+      "API",
+      "_allAvailableGearTags",
+      "_editingGearItemData",
+      "_gearManualCategory",
+      "globalAddEditGearTag",
+      "globalShowToast",
+      "window"
+    ],
+    "src/components/gearClosetData.mjs": [
+      "_csvHeaders",
+      "_dbDupCount",
+      "_fileDupCount",
+      "_isCSVMode",
+      "_packWizardFileData",
+      "_parsedCSVRows",
+      "_pwFileName",
+      "cachedGearItems",
+      "currentWeightUnit",
+      "globalBulkWeightTypeAction",
+      "globalClickSelectFile",
+      "globalExportGearLibraryToCsv",
+      "globalHandlePackWizardFile",
+      "globalImportDefaultGear",
+      "globalParseCSV",
+      "globalRunPackWizardSync",
+      "globalSelectModalSegment",
+      "globalSelectModalWeightType",
+      "globalSetGearWeightType",
+      "globalSetGearWeightTypeInline",
+      "globalSetWeightUnit"
+    ],
+    "src/components/gearClosetDialogs.mjs": [
+      "_isCSVMode",
+      "_packWizardFileData",
+      "_parsedCSVRows",
+      "globalBulkAction",
+      "globalCloseGcDrawer",
+      "globalCloseImportDialog",
+      "globalCloseImportDialogAndReload",
+      "globalDeleteGearItem",
+      "globalOpenGcDrawer",
+      "globalShowImagePreview",
+      "globalShowImportDialog",
+      "globalTriggerSyncFromModal"
+    ],
+    "src/components/gearDialogs.mjs": [
+      "cachedLogicHtml",
+      "cachedLogicRules",
+      "cachedSleepRules",
+      "globalAddNewLogicRulePrompt",
+      "globalDeleteGearItemFromRule",
+      "globalShowRowPreview"
+    ],
+    "src/components/gearImporter.js": [
+      "globalClickSelectFile",
+      "globalCloseImportDialog",
+      "globalCloseImportDialogAndReload",
+      "globalImportDefaultGear",
+      "globalPrepareDefaultGearRows",
+      "invalidateAllGearCache"
+    ],
+    "src/components/gearImporter.tests.js": [
+      "API",
+      "GearDataImporter",
+      "globalGenerateSampleGear",
+      "globalGenerateSampleGearRows"
+    ],
+    "src/components/gearLibraryStore.js": [
+      "__storageDiagnosticEmitted",
+      "globalAdjustGearTableFont",
+      "globalApplyPackWizardVisibility",
+      "globalApplySavedColumnVisibilities",
+      "globalGetActiveDocument",
+      "globalSetWeightUnit",
+      "globalStorageDiagnostic",
+      "globalToggleAllGearSettingsPanel",
+      "globalToggleColumnVisibility"
+    ],
+    "src/components/gearValidator.js": [
+      "globalDetectGearDuplicates",
+      "globalParseCSV",
+      "globalValidateGearCSVHeaders"
+    ],
+    "src/components/inspirationWidget.js": [
+      "UNSPLASH_ASSETS",
+      "__inspirationPrefillLocation",
+      "__lastInspirationChoice",
+      "__startInspirationTrip",
+      "globalBootstrapInspirationMoodBar",
+      "globalGenerateInspiration",
+      "globalRefreshInspiration",
+      "globalSendToBasecampSetup",
+      "globalSetInspirationMood"
+    ],
+    "src/components/mapLeaflet.js": [
+      "ensureLeaflet",
+      "mapLeaflet"
+    ],
+    "src/components/mapLeaflet.tests.js": [
+      "FragmentLoader",
+      "MAP_CONFIG",
+      "ResizeObserver"
+    ],
     "src/controllers/DashboardController.html": [
       "_dashboardExtrasRefreshed",
       "completedTabConfettiFired",
@@ -959,13 +962,6 @@
       "isWelcomeActive",
       "localStorage"
     ],
-    "src/panels/_shared-panel.mjs": [
-      "__tdInspirationDraft",
-      "_sharedPanel"
-    ],
-    "src/panels/_shared-panel.tests.js": [
-      "__ls"
-    ],
     "src/panels/AchievementsPanel.mjs": [
       "AchievementsPanel"
     ],
@@ -1084,13 +1080,6 @@
     "src/panels/NotificationsConfigPanel.mjs": [
       "NotificationsConfigPanel"
     ],
-    "src/panels/panel-content.tests.js": [
-      "UL_ICONS",
-      "globalDestroySetLocationPicker",
-      "globalGetSetLocationPickerHtml",
-      "globalInitSetLocationPicker",
-      "globalOpenSetLocationSubpanel"
-    ],
     "src/panels/PitchGuidePanel.mjs": [
       "PitchGuidePanel",
       "pitchGuideCloseFullPanel",
@@ -1154,6 +1143,20 @@
       "WidgetPanel",
       "__pendingRegistrations"
     ],
+    "src/panels/_shared-panel.mjs": [
+      "__tdInspirationDraft",
+      "_sharedPanel"
+    ],
+    "src/panels/_shared-panel.tests.js": [
+      "__ls"
+    ],
+    "src/panels/panel-content.tests.js": [
+      "UL_ICONS",
+      "globalDestroySetLocationPicker",
+      "globalGetSetLocationPickerHtml",
+      "globalInitSetLocationPicker",
+      "globalOpenSetLocationSubpanel"
+    ],
     "src/presenters/PluginsPresenter.js": [
       "PluginsPresenter"
     ],
@@ -1183,9 +1186,6 @@
     ],
     "src/services/GearLogicCore.mjs": [
       "GearLogicCore"
-    ],
-    "src/services/gearNameKey.mjs": [
-      "GearNameKey"
     ],
     "src/services/GearTaxonomy.mjs": [
       "GearTaxonomy"
@@ -1227,9 +1227,6 @@
     "src/services/StarlinkDataService.mjs": [
       "StarlinkDataService"
     ],
-    "src/services/travel-helper-first-aid-bridge.mjs": [
-      "TravelHelperFirstAidKit"
-    ],
     "src/services/TravelHelperCatalog.mjs": [
       "TravelHelperCatalog"
     ],
@@ -1250,9 +1247,23 @@
     "src/services/WindowNetworkMonitorService.tests.js": [
       "__testNetworkMonitor"
     ],
+    "src/services/gearNameKey.mjs": [
+      "GearNameKey"
+    ],
+    "src/services/travel-helper-first-aid-bridge.mjs": [
+      "TravelHelperFirstAidKit"
+    ],
     "src/shared/EventImageHelper.mjs": [
       "EventImageHelper",
       "__celUnsplashCache"
+    ],
+    "src/shell/InspectorSlot.mjs": [
+      "__pendingRegistrations",
+      "__tdDiagDumpPanel",
+      "__tdDiagPanel"
+    ],
+    "src/shell/TripDialedBridge.mjs": [
+      "TripDialed"
     ],
     "src/shell/chrome/ChromeMounts.mjs": [
       "__topbarLastSync",
@@ -1268,11 +1279,6 @@
     ],
     "src/shell/chrome/RailMounts.mjs": [
       "_railT"
-    ],
-    "src/shell/InspectorSlot.mjs": [
-      "__pendingRegistrations",
-      "__tdDiagDumpPanel",
-      "__tdDiagPanel"
     ],
     "src/shell/shell.tests.js": [
       "ConnectionMonitor",
@@ -1300,9 +1306,6 @@
       "globalT",
       "removeEventListener",
       "tdReadCreatedDraft"
-    ],
-    "src/shell/TripDialedBridge.mjs": [
-      "TripDialed"
     ],
     "src/stores/appDataStore.mjs": [
       "appDataStore",
@@ -1431,9 +1434,6 @@
     "src/utils/LunarUtils.mjs": [
       "LunarUtils"
     ],
-    "src/utils/offline-support-gate.mjs": [
-      "isOfflineSupportAllowed"
-    ],
     "src/utils/Storage.html": [
       "Storage"
     ],
@@ -1493,13 +1493,8 @@
     "src/utils/WeatherGrades.mjs": [
       "WeatherGrades"
     ],
-    "src/views/active-trip/calculations.mjs": [
-      "applyIntensityAdjustment",
-      "clampScore",
-      "computeRainPenalty",
-      "computeUvPenalty",
-      "computeWindPenalty",
-      "parseFeel"
+    "src/utils/offline-support-gate.mjs": [
+      "isOfflineSupportAllowed"
     ],
     "src/views/ActiveTripExport.tests.js": [
       "JournalService",
@@ -1831,23 +1826,6 @@
       "globalToggleSkyTimelineFullScreen",
       "globalToggleTrendsFullScreen"
     ],
-    "src/views/index-shell.html": [
-      "MealLibrary",
-      "MealPlanner",
-      "MealShoppingList",
-      "__bootLog",
-      "__buildReport",
-      "__logBuildReport",
-      "__tripDesignerReady",
-      "globalGetWeatherBackground",
-      "globalGetWeatherEmoji",
-      "globalIsNight",
-      "globalReapplyI18n",
-      "globalSelectLocation",
-      "globalStartImportFlow",
-      "globalT",
-      "hnpConsumptionStore"
-    ],
     "src/views/JournalView.html": [
       "_pendingDeleteIndex",
       "addTag",
@@ -1978,6 +1956,31 @@
       "tdRefreshForecastForLocation",
       "userlocation"
     ],
+    "src/views/active-trip/calculations.mjs": [
+      "applyIntensityAdjustment",
+      "clampScore",
+      "computeRainPenalty",
+      "computeUvPenalty",
+      "computeWindPenalty",
+      "parseFeel"
+    ],
+    "src/views/index-shell.html": [
+      "MealLibrary",
+      "MealPlanner",
+      "MealShoppingList",
+      "__bootLog",
+      "__buildReport",
+      "__logBuildReport",
+      "__tripDesignerReady",
+      "globalGetWeatherBackground",
+      "globalGetWeatherEmoji",
+      "globalIsNight",
+      "globalReapplyI18n",
+      "globalSelectLocation",
+      "globalStartImportFlow",
+      "globalT",
+      "hnpConsumptionStore"
+    ],
     "src/views/widgets/AchievementsWidget.mjs": [
       "mountAchievementsWidget",
       "refreshAchievementsWidget",
@@ -2033,9 +2036,6 @@
     ],
     "src/views/widgets/BaseWidget.tests.js": [
       "window"
-    ],
-    "src/views/widgets/borrowed-facts-shapes.tests.js": [
-      "localStorage"
     ],
     "src/views/widgets/CalendarFullWidget.mjs": [
       "CalendarFullTemplate",
@@ -2559,9 +2559,6 @@
       "lastApiResult",
       "localStorage"
     ],
-    "src/views/widgets/trip-dialer-facts.mjs": [
-      "__tdEditActivePending"
-    ],
     "src/views/widgets/TripDialerFullWidget.mjs": [
       "TripDialerFullTemplate",
       "__tdEditActivePending",
@@ -2629,6 +2626,12 @@
       "document",
       "window"
     ],
+    "src/views/widgets/TripSummaryWidget.mjs": [
+      "mountTripSummary",
+      "mountTripSummaryCard",
+      "setTripSummaryDeps",
+      "unmountTripSummary"
+    ],
     "src/views/widgets/WeatherFullWidget.mjs": [
       "WeatherFullTemplate",
       "mountWeatherFull",
@@ -2667,6 +2670,12 @@
       "console",
       "document"
     ],
+    "src/views/widgets/borrowed-facts-shapes.tests.js": [
+      "localStorage"
+    ],
+    "src/views/widgets/trip-dialer-facts.mjs": [
+      "__tdEditActivePending"
+    ],
     "src/widgets/ids.mjs": [
       "WidgetIds",
       "WidgetPersistence"
@@ -2693,9 +2702,6 @@
     "src/widgets/widget-renderer.mjs": [
       "__wgRender",
       "_wgGroupBy"
-    ],
-    "Utils/Cache.mjs": [
-      "createTtlCache"
     ]
   }
 }
