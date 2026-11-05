@@ -20423,6 +20423,51 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'while the CLOSET still owns the item (Remove is a trip decision, never a delete)');
   });
 
+  await tester.group('an item already carried on the checklist is not offered as a starter', (t) => {
+    // User report: the Pack advice card recommended "Headlamp" (✨ RECOMMENDED +
+    // NOT IN CLOSET) while the checklist already drew a ticked Headlamp row \u2014
+    // "this is recommending me an item that I already have in my gear checklist
+    // and it is packed". A packed placeholder is drawn from its OWN map
+    // (`td_gear_packed_missing`), so it has no checklist entry to be present
+    // under and the guard that drops what the checklist lists never saw it.
+    const BASE = {
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 2, weather: [{ main: 'Clear' }], wind: { speed: 3 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 4, max: 9 } }], hourly: [] }),
+      'td_gear_checklist': '{}',
+    };
+    const startersOf = (extra) => {
+      const sb = buildSandbox({ storage: Object.assign({}, BASE, extra || {}) });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const entry = (sb.sandbox._gpLiveMounts() || []).filter((e) => e.slot === slot)[0];
+      return { sb: sb, slot: slot, starters: (entry && entry.starterItems) || [] };
+    };
+
+    const plain = startersOf();
+    t.assert(plain.starters.length > 0,
+      'precondition: the trip publishes starter rows (got ' + plain.starters.length + ')');
+    // …and one whose name the sandbox's plan list does not already hold: a ghost
+    // is merged only where the list has no twin, so reusing a plan row's name
+    // would test the merge instead of the guard.
+    const seeded = ['Puffy Jacket', 'Rain Shell', 'Quilt'];
+    const fresh = plain.starters.filter((r) => seeded.indexOf(String(r.name || '')) === -1)[0];
+    const name = String((fresh || {}).name || '');
+    t.assert(name !== '', 'precondition: a starter row names an item the plan does not already carry ('
+      + plain.starters.map((r) => r.name).join(', ') + ')');
+
+    // The SAME name, now a packed placeholder \u2014 exactly the state the checklist
+    // draws as a ticked "NOT IN CLOSET" row.
+    const packed = startersOf({
+      'td_gear_packed_missing': JSON.stringify((function () { var g = {}; g[name] = { wt: 60 }; return g; })()),
+    });
+    t.assert(packed.slot._innerHTML.indexOf('data-gp-item="' + name + '"') !== -1,
+      'PRECONDITION: the checklist draws the carried row (got no row for ' + name + ')');
+    t.assert(packed.starters.every((r) => String(r.name) !== name),
+      'and the advice card no longer recommends it (starters: '
+        + packed.starters.map((r) => r.name).join(', ') + ')');
+  });
+
   return tester.report();
 }
 
