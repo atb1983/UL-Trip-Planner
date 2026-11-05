@@ -672,46 +672,82 @@ function _gearNoPlanMsg() {
 // call the journal's seeding and the full-panel HNP tab make), never from a
 // second copy of the formula. The meal picks come from the ONE library seam
 // (`MealLibrary.getSelection`), exactly as `_jfHydrationPayload` reads them.
-function _hydrationPlanTargets() {
+// The plan's water figure: the HUMAN share of the scenario's demand, per day
+// for a multi-day trip — not the human + pets trip total. `hydrationTarget` (the
+// field this preferred) has no writer any more, so reading it here let the card
+// state 0.5 L over a pack row saying 0.4 L for one trip (user report: "they are
+// differing"). ONE rule, used by the record's scenario and the live one, so the
+// two can never disagree about the same plan.
+function _planWaterOf(scen) {
+  if (!scen || typeof scen !== 'object') return null;
+  if (typeof scen.waterPerDay === 'number' && scen.waterPerDay > 0
+      && typeof scen.tripDays === 'number' && scen.tripDays > 1) return scen.waterPerDay;
+  if (typeof scen.humanWater === 'number' && scen.humanWater > 0) return scen.humanWater;
+  if (typeof scen.totalWater === 'number' && scen.totalWater > 0) return scen.totalWater;
+  return null;
+}
+
+// `record` is the archived trip when the journal is open over one (the summary
+// audit, the Edit Journal modal): that record's own plan and picks ARE the
+// trip's answer. The live seams below are keyed by the CURRENT trip, so over a
+// finished trip they answered with the next trip's bucket — section 9 read
+// "No meals picked — choose them in the Hydration & Nutrition planner" on a
+// trip the planner had filled (user report 2026-11).
+function _hydrationPlanTargets(record) {
+  record = record || _archiveEntry;
   var out = { water: null, electrolytes: null, calories: null, protein: null, foodKg: null, meals: [] };
   var draft = {};
   try { draft = _readJournalTripDraft() || {}; } catch (_) { draft = {}; }
+  // THE RECORD'S FINISH SNAPSHOT FIRST (the same `review.hnp` the full panel's
+  // HNP tab reads, and that the finish path captured while the plan still
+  // described THIS trip).
+  var rec = null;
   try {
-    var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    if (calc && typeof calc.calculate === 'function') {
-      var input = (typeof calc.tripDraftScenario === 'function') ? calc.tripDraftScenario(draft) : draft;
-      var scen = calc.calculate(input) || {};
-      // `warning` is the calculator saying it could not derive a scenario; a
-      // half-filled scenario would put invented numbers beside the day.
-      if (!scen.warning) {
-        // The plan's water is the figure the Hydration & Nutrition panel's
-        // "Water Carry" row is built from — the HUMAN share of the scenario's
-        // demand, per day for a multi-day trip — not the human + pets trip
-        // total. `hydrationTarget` (the field this preferred) has no writer any
-        // more, so reading it here let the card state 0.5 L over a pack row
-        // saying 0.4 L for one trip (user report: "they are differing").
-        var planWater = null;
-        if (typeof scen.waterPerDay === 'number' && scen.waterPerDay > 0
-            && typeof scen.tripDays === 'number' && scen.tripDays > 1) {
-          planWater = scen.waterPerDay;
-        } else if (typeof scen.humanWater === 'number' && scen.humanWater > 0) {
-          planWater = scen.humanWater;
-        } else if (typeof scen.totalWater === 'number' && scen.totalWater > 0) {
-          planWater = scen.totalWater;
-        }
-        out.water = _formatNumber(planWater);
-        out.electrolytes = _formatNumber(scen.electrolytes);
-        out.calories = _formatNumber(scen.humanCalories != null ? scen.humanCalories : scen.totalCalories);
-        out.protein = _formatNumber(scen.protein);
-        out.foodKg = _formatNumber(scen.foodKg);
-      }
+    if (record && typeof record === 'object') {
+      if (record.review && record.review.hnp && typeof record.review.hnp === 'object') rec = record.review.hnp;
+      else if (record.hnp && typeof record.hnp === 'object') rec = record.hnp;
     }
-  } catch (_) { /* no calculator yet → the targets stay unknown, not zero */ }
+  } catch (_) { rec = null; }
+  var recScen = (rec && rec.scenario && typeof rec.scenario === 'object' && !rec.scenario.warning)
+    ? rec.scenario : null;
+  var scen = recScen;
+  if (!scen) {
+    try {
+      var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      if (calc && typeof calc.calculate === 'function') {
+        var input = (typeof calc.tripDraftScenario === 'function') ? calc.tripDraftScenario(draft) : draft;
+        var liveScen = calc.calculate(input) || {};
+        // `warning` is the calculator saying it could not derive a scenario; a
+        // half-filled scenario would put invented numbers beside the day.
+        if (!liveScen.warning) scen = liveScen;
+      }
+    } catch (_) { /* no calculator yet → the targets stay unknown, not zero */ }
+  }
+  if (scen) {
+    out.water = _formatNumber(_planWaterOf(scen));
+    out.electrolytes = _formatNumber(scen.electrolytes);
+    out.calories = _formatNumber(scen.humanCalories != null ? scen.humanCalories : scen.totalCalories);
+    out.protein = _formatNumber(scen.protein);
+    out.foodKg = _formatNumber(scen.foodKg);
+  }
   // The planner's per-day water target is the draft's own field; the scenario
   // can be unavailable on early boot while the draft already knows it.
   if (out.water == null && typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0) {
     out.water = draft.hydrationTarget;
   }
+  // THE RECORD'S OWN PICKS, before the live bucket is asked.
+  var recMeals = (rec && Array.isArray(rec.meals)) ? rec.meals : [];
+  for (var rmi = 0; rmi < recMeals.length; rmi++) {
+    var rMeal = recMeals[rmi] || {};
+    var rMealName = String(rMeal.name || '');
+    if (!rMealName) continue;
+    out.meals.push({
+      name: rMealName,
+      servings: Number(rMeal.servings) || 1,
+      icon: rMeal.icon || '🍽️'
+    });
+  }
+  if (out.meals.length) return out;
   try {
     var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
     if (M && typeof M.getSelection === 'function' && typeof M.listLibrary === 'function') {
@@ -1855,7 +1891,7 @@ function mountJournalWidget(slotEl, props) {
   var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
   // Section 9's plan seam, read ONCE so the rendered card and the live delta
   // handler can never disagree about what the plan said.
-  var hydTargets = _hydrationPlanTargets();
+  var hydTargets = _hydrationPlanTargets(_archiveEntry || _tripRecord);
   var waterDelta = _planVsActual(hydTargets.water, dayData.waterConsumed, { unit: 'L' });
   var kcalDelta = _planVsActual(hydTargets.calories, dayData.nutritionCalories, { unit: 'kcal', round: 'int' });
   var hydMealsHtml = _hydrationMealsHtml(hydTargets);
