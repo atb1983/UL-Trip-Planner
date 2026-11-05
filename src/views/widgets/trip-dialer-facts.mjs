@@ -478,3 +478,49 @@ export function runDashboardAdvisorAction(rule, slot) {
   entry.open();
   return true;
 }
+
+// ── Hydration & Nutrition plan facts ────────────────────────────────────────
+//
+// The Trip Dialer's readiness row and any other surface that summarises the
+// meal/water plan ask THESE two questions, through the bridges that already own
+// the answers — never a second read of the plan stores:
+//   • the water target, from the canonical HydrationScenarioCalculator bridge
+//     (the same number the Hydration Tracker, Gear Pack and AT card show);
+//   • the planned servings, from MealLibrary's per-trip selection.
+//
+// Both return 0 when the bridge or the plan is absent: these functions answer
+// "what is planned", and an unreadable plan is not a plan. A caller that needs
+// to distinguish "unknown" from "nothing" must ask the bridge directly.
+export function readHydrationTargetL(draft) {
+  try {
+    if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return 0;
+    var hsc = window.HydrationScenarioCalculator;
+    if (typeof hsc.tripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return 0;
+    var r = hsc.calculate(hsc.tripDraftScenario(draft || {}));
+    var litres = (r && typeof r.totalWater === 'number') ? r.totalWater : 0;
+    return litres > 0 ? Math.round(litres * 10) / 10 : 0;
+  } catch (_) { return 0; }
+}
+
+export function readPlannedMealServings(draft) {
+  try {
+    if (typeof window === 'undefined') return 0;
+    var M = window.MealLibrary;
+    if (!M || typeof M.getSelection !== 'function') return 0;
+    var key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(draft || {})
+      : (typeof M.mealTripKey === 'function' ? M.mealTripKey(draft || {}) : null);
+    var sel = key ? M.getSelection(key) : null;
+    if (!sel || typeof sel !== 'object') return 0;
+    var total = 0;
+    for (var id in sel) {
+      if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
+      var n = Number(sel[id]);
+      if (n > 0) total += n;
+    }
+    return total;
+  } catch (_) { return 0; }
+}
+
+export function readHnpPlanSummary(draft) {
+  return { water: readHydrationTargetL(draft), meals: readPlannedMealServings(draft) };
+}

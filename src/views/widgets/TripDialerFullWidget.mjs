@@ -51,6 +51,7 @@ import {
   runDashboardAdvisorAction,
   isBadgeEarned,
   readAchievements,
+  readHnpPlanSummary,
 } from '/js/widgets/trip-dialer-facts.mjs';
 
 var FULL_CSS = ''
@@ -606,8 +607,6 @@ function _runFullAction(act) {
       window.__tdEditActivePending = true;
       if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
         window.globalShellMode.set('designing');
-      } else if (typeof window.globalReturnToDesigner === 'function') {
-        window.globalReturnToDesigner();
       }
     } else if (act === 'crew') {
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
@@ -908,38 +907,14 @@ function mountTripDialerFull(slotEl, props) {
   // plugin (user report 2026-11: a user who switched the Gear Closet off was
   // still shown "🎒 Gear Closet — 0 Items" wearing a warning dot, i.e. a gap to
   // act on for a surface they do not have).
-  var teleGearOn = _isPluginEnabled('gearManager');
-  var teleRoutesOn = _isPluginEnabled('map');
-  var teleFavsOn = _isPluginEnabled('locations');
-  var sectionDashboardHtml = '<div class="tp-full-box" data-box="telemetry">'
-    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.dashLogicHead', '📊 Foundation & Dashboard Telemetry') + '</span>'
-    + '<span class="tp-mono">LIVE</span></div>'
-    + '<div class="tp-full-telemetry-grid">'
-    +   (teleGearOn ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="closet">'
-    +     '<div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleGear', '🎒 Gear Closet') + '</span><span class="tp-full-tele-dot' + (closetCount > 0 ? '' : ' warn') + '"></span></div>'
-    +     '<div class="tp-full-tele-val">' + (closetCount > 0 ? _t(locale, 'dashboard.widget.tripDialerFull.teleGearItems', '{n} Items', { n: closetCount }) : _t(locale, 'dashboard.widget.tripDialerFull.teleGearZero', '0 Items')) + '</div>'
-    +     '<div class="tp-full-tele-sub">' + (closetCount > 0 ? _t(locale, 'dashboard.widget.tripDialerFull.teleGearSynced', 'Catalog synced') : _t(locale, 'dashboard.widget.tripDialerFull.teleGearEmpty', 'Empty closet')) + '</div>'
-    +   '</button>' : '')
-    +   (teleRoutesOn ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="routes">'
-    +     '<div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleRoutes', '🗺️ Saved Routes') + '</span><span class="tp-full-tele-dot' + (routesCount > 0 ? '' : ' warn') + '"></span></div>'
-    +     '<div class="tp-full-tele-val">' + (routesCount > 0 ? _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesCount', '{n} Routes', { n: routesCount }) : _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesZero', '0 Routes')) + '</div>'
-    +     '<div class="tp-full-tele-sub">' + (routesCount > 0 ? _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesReady', 'Library ready') : _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesNone', 'No routes saved')) + '</div>'
-    +   '</button>' : '')
-    +   (teleFavsOn ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="favourites">'
-    +     '<div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleFavs', '📍 Favourites') + '</span><span class="tp-full-tele-dot' + (favCount > 0 ? '' : ' warn') + '"></span></div>'
-    +     '<div class="tp-full-tele-val">' + (favCount > 0 ? _t(locale, 'dashboard.widget.tripDialerFull.teleFavsCount', '{n} Spots', { n: favCount }) : _t(locale, 'dashboard.widget.tripDialerFull.teleFavsZero', '0 Spots')) + '</div>'
-    +     '<div class="tp-full-tele-sub">' + (favCount > 0 ? _t(locale, 'dashboard.widget.tripDialerFull.teleFavsReady', 'Peaks & camps') : _t(locale, 'dashboard.widget.tripDialerFull.teleFavsNone', 'No saved pins')) + '</div>'
-    +   '</button>' : '')
-    +   (teleGearOn ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="rules">'
-    +     '<div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleRules', '⚙️ Rules Engine') + '</span><span class="tp-full-tele-dot"></span></div>'
-    +     '<div class="tp-full-tele-val" style="color:var(--text-success,#34d399);">' + _t(locale, 'dashboard.widget.tripDialerFull.teleRulesActive', 'Active') + '</div>'
-    +     '<div class="tp-full-tele-sub">' + _t(locale, 'dashboard.widget.tripDialerFull.teleRulesTriggers', 'Real-time triggers') + '</div>'
-    +   '</button>' : '')
-    + '</div>'
-    + '</div>';
-  // A grid with no cards left is not a surface — drop the box rather than
-  // showing its head over an empty row.
-  if (!teleGearOn && !teleRoutesOn && !teleFavsOn) sectionDashboardHtml = '';
+  var _teleGrid = _telemetryGridHtml(locale, { gear: closetCount, routes: routesCount, favs: favCount, rules: true });
+  var sectionDashboardHtml = _teleGrid
+    ? '<div class="tp-full-box" data-box="telemetry">'
+      + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.dashLogicHead', '📊 Foundation & Dashboard Telemetry') + '</span>'
+      + '<span class="tp-mono">LIVE</span></div>'
+      + _teleGrid
+      + '</div>'
+    : '';
 
   // ── Section 3: advisor controls (restore dismissed) ──
   var dismissed = readDismissed();
@@ -1232,38 +1207,106 @@ function _runDashboardAdvisorAction(rule, slotEl, props, slot) {
 // / Gear Closet / Routes / Emergency SOS / Logic Rules) — each row reflects
 // live app data, carries a check state, and drills into its resolving
 // surface. Reuses the .tp-full-item row chrome from the active-trip radar.
+// ── ONE telemetry grid for both dashboard surfaces ─────────────────────────
+// The active view's "Foundation & Dashboard Telemetry" box and the dashboard
+// logic view's "App Telemetry & Foundation" grid are the same facts rendered
+// twice — and they had already drifted: Favourites wore 📍 in one and 🌟 in the
+// other, and only one of them gated its cards on the owning plugin. One
+// descriptor list plus one renderer, parameterised by the surface's own
+// readings, so a card can never describe the same plugin two ways.
+//
+// Every card here reports a PLUGIN's data, so the card goes with the plugin;
+// Home Base is core and is passed in by the surface that shows it.
+function _telemetryCards(locale, opts) {
+  opts = opts || {};
+  var num = function (v) { var x = Number(v); return isFinite(x) ? x : 0; };
+  var out = [];
+  if (opts.withHome) {
+    var homeName = String(opts.homeName || '');
+    out.push({
+      act: 'home',
+      label: _t(locale, 'dashboard.widget.tripDialerFull.teleHome', '📍 Home Base'),
+      val: _esc(homeName || _t(locale, 'dashboard.widget.tripDialerFull.teleNotSet', 'Not Set')),
+      sub: homeName
+        ? _t(locale, 'dashboard.widget.tripDialerFull.teleHomeSet', 'Location configured')
+        : _t(locale, 'dashboard.widget.tripDialerFull.teleHomeMissing', 'No base location'),
+      warn: !homeName
+    });
+  }
+  if (_isPluginEnabled('gearManager')) {
+    var gear = num(opts.gear);
+    out.push({
+      act: 'closet',
+      label: _t(locale, 'dashboard.widget.tripDialerFull.teleGear', '🎒 Gear Closet'),
+      val: _t(locale, 'dashboard.widget.tripDialerFull.teleGearItems', '{n} Items', { n: gear }),
+      sub: gear > 0
+        ? _t(locale, 'dashboard.widget.tripDialerFull.teleGearSynced', 'Catalog synced')
+        : _t(locale, 'dashboard.widget.tripDialerFull.teleGearEmpty', 'Empty closet'),
+      warn: gear <= 0
+    });
+  }
+  if (_isPluginEnabled('map')) {
+    var routes = num(opts.routes);
+    out.push({
+      act: 'routes',
+      label: _t(locale, 'dashboard.widget.tripDialerFull.teleRoutes', '🗺️ Saved Routes'),
+      val: _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesCount', '{n} Routes', { n: routes }),
+      sub: routes > 0
+        ? _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesReady', 'Library ready')
+        : _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesNone', 'No routes saved'),
+      warn: routes <= 0
+    });
+  }
+  if (_isPluginEnabled('locations')) {
+    var favs = num(opts.favs);
+    out.push({
+      act: 'favourites',
+      label: _t(locale, 'dashboard.widget.tripDialerFull.teleFavs', '🌟 Favourites'),
+      val: _t(locale, 'dashboard.widget.tripDialerFull.teleFavsCount', '{n} Spots', { n: favs }),
+      sub: favs > 0
+        ? _t(locale, 'dashboard.widget.tripDialerFull.teleFavsReady', 'Peaks & camps')
+        : _t(locale, 'dashboard.widget.tripDialerFull.teleFavsNone', 'No saved pins'),
+      warn: favs <= 0
+    });
+  }
+  if (opts.rules && _isPluginEnabled('gearManager')) {
+    out.push({
+      act: 'rules',
+      label: _t(locale, 'dashboard.widget.tripDialerFull.teleRules', '⚙️ Rules Engine'),
+      val: _t(locale, 'dashboard.widget.tripDialerFull.teleRulesActive', 'Active'),
+      sub: _t(locale, 'dashboard.widget.tripDialerFull.teleRulesTriggers', 'Real-time triggers'),
+      warn: false,
+      succ: true
+    });
+  }
+  return out;
+}
+
+function _telemetryGridHtml(locale, opts) {
+  var cards = _telemetryCards(locale, opts);
+  if (!cards.length) return '';
+  var html = '<div class="tp-full-telemetry-grid">';
+  for (var i = 0; i < cards.length; i++) {
+    var c = cards[i];
+    html += '<button type="button" class="tp-full-tele-card" data-tp-tele-act="' + c.act + '">'
+      + '<div class="tp-full-tele-top"><span class="tp-full-tele-label">' + c.label + '</span>'
+      + '<span class="tp-full-tele-dot' + (c.warn ? ' warn' : '') + '"></span></div>'
+      + '<div class="tp-full-tele-val"' + (c.succ ? ' style="color:var(--text-success,#34d399);"' : '') + '>' + c.val + '</div>'
+      + '<div class="tp-full-tele-sub">' + c.sub + '</div></button>';
+  }
+  return html + '</div>';
+}
+
 // Hydration & Nutrition readiness — the two facts the plan owns, read through
 // the bridges that already serve them (never a second reader of the plan
 // stores): the canonical water target and the planner's planned servings. An
 // unreadable half is ZERO here on purpose: this row states what is planned, and
 // "nothing read" is not a plan.
+// The plan facts are owned by trip-dialer-facts.mjs (readHnpPlanSummary), so
+// this widget and any other summarising surface cannot disagree about what the
+// same trip plans to eat and drink.
 function _readHnpReadiness(draft) {
-  var out = { water: 0, meals: 0 };
-  try {
-    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    if (hsc && typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
-      var r = hsc.calculate(hsc.tripDraftScenario(draft || {}));
-      if (r && typeof r.totalWater === 'number' && r.totalWater > 0) {
-        out.water = Math.round(r.totalWater * 10) / 10;
-      }
-    }
-  } catch (_) { /* bridge absent */ }
-  try {
-    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
-    if (M && typeof M.getSelection === 'function') {
-      var key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(draft || {})
-        : (typeof M.mealTripKey === 'function' ? M.mealTripKey(draft || {}) : null);
-      var sel = key ? M.getSelection(key) : null;
-      if (sel && typeof sel === 'object') {
-        for (var id in sel) {
-          if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
-          var n = Number(sel[id]);
-          if (n > 0) out.meals += n;
-        }
-      }
-    }
-  } catch (_) { /* bridge absent */ }
-  return out;
+  return readHnpPlanSummary(draft || {});
 }
 
 function _dashboardReadinessRows(locale, home, gear, routes, contact, draft) {
@@ -1914,12 +1957,8 @@ function mountTripDialerDashboard(slotEl, props) {
 
   var dashboardHtml = '<div class="tp-full-box highlight" data-dashboard-view="logic">'
     + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.teleHead', '📡 App Telemetry & Foundation') + '</span><span class="tp-mono"><span class="tp-live-dot" aria-hidden="true"></span><span class="tp-live-live">' + _t(locale, 'dashboard.widget.tripDialerFull.teleLiveLive', 'LIVE') + '</span> <span class="tp-live-muted">' + _t(locale, 'dashboard.widget.tripDialerFull.teleLiveMuted', 'LOCAL CACHE') + '</span></span></div>'
-    + '<div class="tp-full-telemetry-grid">'
-    + '<button type="button" class="tp-full-tele-card" data-tp-tele-act="home"><div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleHome', '📍 Home Base') + '</span><span class="tp-full-tele-dot' + (home ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + _esc(home || _t(locale, 'dashboard.widget.tripDialerFull.teleNotSet', 'Not Set')) + '</div><div class="tp-full-tele-sub">' + (home ? _t(locale, 'dashboard.widget.tripDialerFull.teleHomeSet', 'Location configured') : _t(locale, 'dashboard.widget.tripDialerFull.teleHomeMissing', 'No base location')) + '</div></button>'
-    + (gearEnabled ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="closet"><div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleGear', '🎒 Gear Closet') + '</span><span class="tp-full-tele-dot' + (gear ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + _t(locale, 'dashboard.widget.tripDialerFull.teleGearItems', '{n} Items', { n: gear }) + '</div><div class="tp-full-tele-sub">' + (gear ? _t(locale, 'dashboard.widget.tripDialerFull.teleGearSynced', 'Catalog synced') : _t(locale, 'dashboard.widget.tripDialerFull.teleGearEmpty', 'Empty closet')) + '</div></button>' : '')
-    + (routesEnabled ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="routes"><div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleRoutes', '🗺️ Saved Routes') + '</span><span class="tp-full-tele-dot' + (routes ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesCount', '{n} Routes', { n: routes }) + '</div><div class="tp-full-tele-sub">' + (routes ? _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesReady', 'Library ready') : _t(locale, 'dashboard.widget.tripDialerFull.teleRoutesNone', 'No routes saved')) + '</div></button>' : '')
-    + (favouritesEnabled ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="favourites"><div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleFavs', '🌟 Favourites') + '</span><span class="tp-full-tele-dot' + (favourites ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + _t(locale, 'dashboard.widget.tripDialerFull.teleFavsCount', '{n} Spots', { n: favourites }) + '</div><div class="tp-full-tele-sub">' + (favourites ? _t(locale, 'dashboard.widget.tripDialerFull.teleFavsReady', 'Peaks & camps') : _t(locale, 'dashboard.widget.tripDialerFull.teleFavsNone', 'No saved pins')) + '</div></button>' : '')
-    + '</div></div>'
+    + _telemetryGridHtml(locale, { withHome: true, homeName: home, gear: gear, routes: routes, favs: favourites })
+    + '</div>'
     + _dashboardAdvisorHtml(locale, draft);
   var contact = _readEmergencyContact();
   // Order the readiness checklist by enabled: active (non-n/a) foundations
