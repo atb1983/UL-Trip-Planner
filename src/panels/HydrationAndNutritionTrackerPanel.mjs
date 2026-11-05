@@ -9089,6 +9089,16 @@ function _packOpenHtml() {
 
   function mount(slotEl, props) {
     if (!slotEl) return false;
+    // A caller may request a STAGE (`props.tab`), exactly like the shell asking
+    // for a profile section: which surface this opens on is the caller's
+    // decision. `_activeTab` is sticky for the session (`applyTab` sets it on
+    // every press), so without this request a summarising row — the dashboard's
+    // Hydration & Nutrition readiness row, which states the MEAL plan — landed
+    // on whatever stage the last visit left behind (Shop or Log) instead of the
+    // plan it describes. Unknown values fall back to the meal planner.
+    if (props && typeof props.tab === 'string') {
+      _activeTab = (props.tab === 'shop' || props.tab === 'consume') ? props.tab : 'plan';
+    }
     // The plan's own amounts come back FIRST (see `_readAdjust`): a press made
     // where no checklist was listening belongs to the trip, not to the tab that
     // happened to make it. With a checklist present it is handed over at once,
