@@ -7401,6 +7401,24 @@
   .at-dw-audit-tag.is-wt:last-child {
     margin-left: auto;
   }
+  /* THE SPLIT (user request: "NOT IN CLOSET right of the item name … both the
+     weight and the worn badges to the left of the used button"). A pack row
+     (the only one carrying data-pack-role) reads as two groups: identity
+     (glyph, name, closet state) on the left, role/weight/verdict on the right.
+     Its empty gap span is the ONLY item allowed to take the free space — so
+     these resets zero the auto margin that every tag and the verdict button
+     would otherwise split it with, and the badges hug their own group instead
+     of drifting to the middle. Scoped to data-pack-role so the meals, metrics
+     and dead-weight rows — which ship no gap span and right-align a trailing
+     tag — keep the rules above untouched. */
+  .at-dw-audit-row[data-pack-role] .at-dw-audit-gap {
+    flex: 1 1 auto;
+    min-width: 8px;
+  }
+  .at-dw-audit-row[data-pack-role] .at-dw-audit-tag,
+  .at-dw-audit-row[data-pack-role] .at-dw-audit-toggle {
+    margin-left: 0;
+  }
   .at-dw-audit-cat {
     display: flex;
     align-items: center;

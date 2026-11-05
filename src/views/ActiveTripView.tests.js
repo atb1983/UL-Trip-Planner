@@ -21824,6 +21824,18 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
   tester.assert(iIco !== -1 && iIco < iName, 'the item\u2019s glyph leads the row');
   tester.assert(iWorn !== -1 && iVerdict !== -1 && iWorn < iVerdict,
     'the worn ROLE comes before the used/unused verdict');
+  // The row split into two groups (user request: "the NOT IN CLOSET should be
+  // placed at the right of the item name … the worn badge before the weight …
+  // both the weight and the worn badges to the left of the used button").
+  const iMissing = body.indexOf('is-missing');
+  const iWeight = body.indexOf('is-wt');
+  const iGap = body.indexOf('at-dw-audit-gap');
+  tester.assert(iMissing !== -1 && iName !== -1 && iMissing > iName && iMissing < iGap,
+    'NOT IN CLOSET sits with the identity group, right of the name and before the gap span');
+  tester.assert(iGap !== -1 && iWorn > iGap && iWeight > iWorn,
+    'worn and weight sit together, right of the gap');
+  tester.assert(iWeight > iWorn && iWeight < iVerdict,
+    'worn before weight, and both left of the used/unused verdict');
   tester.assert(/function atDwCategoryIcon\(cat\)[\s\S]*?'other': '\\uD83D\\uDCE6'[\s\S]*?return map\[key\] \|\| '\\uD83D\\uDCE6';/.test(viewSrc),
     'the category fallback map is complete and has an 📦 last resort');
 
