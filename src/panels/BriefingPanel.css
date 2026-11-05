@@ -92,10 +92,15 @@
 .br-card--tripprep   { --br-accent: #818cf8; }
 
 /* ── Card head ───────────────────────────────────────────────────── */
+/* The title takes the slack, so the head's controls pack together against the
+   right edge (user request 2026-11: "place the maximize icon to the left of the
+   collapse/expandable toggle"). `space-between` treated each control as its own
+   column, which floated ⛶ into the middle of the row and left a gap between the
+   two controls; with the title elastic they read as one cluster, expand first. */
 .br-card-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   margin-bottom: 10px;
 }
@@ -103,6 +108,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-right: auto;
   font-size: 9px;
   font-weight: 800;
   color: var(--text-secondary, #94a3b8);
