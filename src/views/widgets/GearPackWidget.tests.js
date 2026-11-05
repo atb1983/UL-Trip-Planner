@@ -1182,20 +1182,17 @@ async function runTests() {
     // the drop list and moved the stove into the "and N more" remainder (still
     // reported, no longer in the printed top three). A literal name pinned the
     // ordering; the contract is that the sentence reports the engine's drops.
-    // Tags stripped first: the chip bolds the item name, so a regex over the raw
-    // HTML stops at the `<` and reports "none" for a sentence that plainly names
-    // three drops.
-    const coldText = cold.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ');
-    const dropMatch = coldText.match(/drops ([^;]+?) \(\d+ g\)/);
-    t.assert(!!dropMatch && dropMatch[1].trim().length > 1,
-      'and names concrete items the engine drops, with their weights ('
-        + (dropMatch ? dropMatch[1].trim() : 'none') + '), not a hand-rolled guess');
-    t.assert(/and \d+ more/.test(cold),
-      'the drops it does not print are COUNTED ("and N more"), so the sentence never overstates what it showed');
-    t.assert(cold.indexOf('Soak Container') !== -1,
-      '…and what ultralight puts in its place');
+    // NET WEIGHT ONLY (user request 2026-11: "here just say the net weight. we
+    // don't need the details about the items dropped in this case"). The chip
+    // used to name both lists, their per-item weights and the row count.
+    const chipHtml = (/<div class="gp-bp-chip gp-bp-chip--ok">[\s\S]*?<\/div>/.exec(cold) || [''])[0];
+    t.assert(chipHtml.length > 0, 'precondition: the delta chip renders');
     t.assert(/Net: <b>−\d/.test(cold) || /Net: <b>\+/.test(cold),
       'a signed net weight is stated, so the saving is checkable');
+    t.assert(chipHtml.indexOf('<em>') === -1 && chipHtml.indexOf(' g)') === -1,
+      'and NO item names or per-item weights — the chip is the number, not the list');
+    t.assert(chipHtml.indexOf('items vs') === -1 && chipHtml.indexOf('and ') === -1,
+      'nor the row-count parenthetical or a remainder count');
     t.assert(/class="gp-bp-chip/.test(cold) && cold.indexOf('data-gp-bp-advisory="1"') !== -1,
       'it is a chip in the existing advisory card, not a second card');
 
@@ -1247,9 +1244,8 @@ async function runTests() {
     // difference here, and it is the honest one: ultralight declines a
     // just-in-case layer rather than paying 180 g for it.
     const hot = buildFor({ origin: 'Sierra' }, 'ultralight');
-    t.assert(hot.indexOf('Ultralight vs Recommended') !== -1
-      && hot.indexOf('Packable Windbreaker') !== -1,
-      'a HOT day trip states the delta the mode gate created, naming the windbreaker it declines');
+    t.assert(hot.indexOf('Ultralight vs Recommended') !== -1,
+      'a HOT day trip states the delta the mode gate created');
     t.assert(/Net: <b>\u2212180 g/.test(hot) || /Net: <b>\u2212\d/.test(hot),
       '…and the saving it does state is the windbreaker\'s 180 g, read from the catalog');
 
