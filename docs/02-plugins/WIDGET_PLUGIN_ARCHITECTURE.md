@@ -54,7 +54,7 @@ Every plugin is declared here, including its **widget surfaces**:
   id: 'weather',
   tier: 'basic',
   location: 'plugin',
-  label: 'Detailed Forecast',
+  label: 'Weather Forecast',
   icon: '🌤️',
   isCard: true,
   surfaces: {
@@ -154,7 +154,7 @@ audit treats them differently on purpose:
 | Map | What it is | What the audit holds it to |
 |---|---|---|
 | `__WIDGET_PLUGIN_ICONS` | a **copy** of each plugin's `icon` from the fixture | byte-equality with `plugin-surfaces.json5`. Change the fixture, not the copy |
-| `__WIDGET_PLUGIN_LABELS` | the gallery's own **shorter vocabulary** (`Weather` for `Detailed Forecast`, `Map` for `In-App Map`) | keys must be real plugin ids, and every widget-owning plugin must have an entry. Its **words** are a product decision and are never policed |
+| `__WIDGET_PLUGIN_LABELS` | the gallery's own **shorter vocabulary** (`Weather` for `Weather Forecast`, `Map` for `In-App Map`) | keys must be real plugin ids, and every widget-owning plugin must have an entry. Its **words** are a product decision and are never policed |
 | `__WIDGET_PLUGIN_SVG` | twenty hand-written filenames under `assets/svg/plugins/` | every path must resolve to a file that exists |
 
 Every key in all three must be a real plugin id, and every plugin that owns a

@@ -353,7 +353,7 @@ Dashboard Sponsor widget displaying sponsored gear recommendations.
 
 ### Weather and environment
 
-#### Detailed Forecast — basic
+#### Weather Forecast — basic
 
 Deployed Weather Detail and Hydration sidebar tabs; Dashboard Weather Window and Hydration widgets; Active Trip Alpine Conditions, Timeline, and Water Radar widgets; Weather and Hydration panels. Includes severe-weather, temperature, precipitation, hydration, freeze, lightning, and electrolyte notifications according to tier/settings.
 

@@ -60,6 +60,7 @@ import {
   readTipsViewed,
   readHydrationTargetL,
   readDashboardRadarFacts,
+  setPendingWeatherWindow,
 } from '/js/widgets/trip-dialer-facts.mjs';
 // The meal plan's progress, from the module that owns those numbers. It returns
 // null when a seam is missing, which is the rule's own gate: a card must say
@@ -1578,41 +1579,65 @@ function rainAtStart(wData, hour) {
 // The daylight half is load-bearing, not decoration: the card this feeds
 // says "ideal for planning your trip start", so without it the advisor was
 // recommending 02:00 starts because the air was dry. See isDaylightHour.
-function nextGoodWeatherWindow(wData, opts) {
+// The ONE slot predicate the window scan uses: dry, clear, and an hour you can
+// actually leave in. `day` carries the sun times the daylight gate compares, so
+// a clear night is not a planning window — the card asks the user to start a
+// trip, and a trip that starts in the dark is not a trip to recommend.
+function _wxWindowSlotOk(h, day, rainOk) {
+  if (!h || typeof h.dt !== 'number') return false;
+  var rainVal = (h.slot && typeof h.slot.rain === 'number') ? h.slot.rain : h.rain;
+  if (rainVal != null && rainVal > rainOk) return false;
+  var cond = String(((h.slot && h.slot.condition) || h.condition || '')).toLowerCase();
+  if (cond.indexOf('rain') !== -1 || cond.indexOf('storm') !== -1 || cond.indexOf('thunder') !== -1
+    || cond.indexOf('snow') !== -1 || cond.indexOf('sleet') !== -1) return false;
+  return isDaylightHour(h, day);
+}
+
+// The window as a SPAN, not just a start: `startOffset` is the hour offset the
+// card names, and `hours` is how many CONSECUTIVE clear daylight hours it runs
+// for. The length is what "Plan in the Window" seeds the new trip's duration
+// from — the card promises a window to start in, so the form it opens states
+// how long that window lasts instead of the designer's default (user request
+// 2026-11). Day boundaries are crossed by walking the flattened slot list, so a
+// window that runs past sunset is cut at sunset like everywhere else.
+function nextGoodWeatherWindowSpan(wData, opts) {
   if (!wData || wData.isDemo || !wData.days) return null;
   var minH = (opts && typeof opts.minHours === 'number') ? opts.minHours : 2;
   var maxH = (opts && typeof opts.maxHours === 'number') ? opts.maxHours : 48;
   var rainOk = (opts && typeof opts.maxRain === 'number') ? opts.maxRain : 30;
   var now = Math.floor(Date.now() / 1000);
-  var best = null;
   try {
+    var slots = [];
     for (var d = 0; d < wData.days.length; d++) {
       var day = wData.days[d];
       if (!day || !Array.isArray(day.hourly)) continue;
-      for (var i = 0; i < day.hourly.length; i++) {
-        var h = day.hourly[i];
-        if (!h || typeof h.dt !== 'number') continue;
-        var offset = Math.round((h.dt - now) / 3600);
-        if (offset < minH || offset > maxH) continue;
-        var rainVal = (h.slot && typeof h.slot.rain === 'number') ? h.slot.rain : h.rain;
-        if (rainVal != null && rainVal > rainOk) continue;
-        var cond = String(((h.slot && h.slot.condition) || h.condition || '')).toLowerCase();
-        if (cond.indexOf('rain') !== -1 || cond.indexOf('storm') !== -1 || cond.indexOf('thunder') !== -1
-          || cond.indexOf('snow') !== -1 || cond.indexOf('sleet') !== -1) continue;
-        // ...and the hour must be one you can actually leave in. A clear night
-        // is not a planning window: the card asks the user to start a trip,
-        // and a trip that starts in the dark is not a trip the advisor should
-        // be recommending. Checked last so a slot is rejected for being wet OR
-        // for being dark, and so the scan keeps looking for a later DAYLIGHT
-        // hour in the same day rather than settling on the first clear one.
-        if (!isDaylightHour(h, day)) continue;
-        if (best === null || offset < best) best = offset;
-        break;
-      }
-      if (best !== null) break;
+      for (var i = 0; i < day.hourly.length; i++) slots.push({ h: day.hourly[i], day: day });
     }
+    var startIdx = -1;
+    for (var s = 0; s < slots.length; s++) {
+      var h = slots[s].h;
+      if (!h || typeof h.dt !== 'number') continue;
+      var offset = Math.round((h.dt - now) / 3600);
+      if (offset < minH || offset > maxH) continue;
+      if (!_wxWindowSlotOk(h, slots[s].day, rainOk)) continue;
+      startIdx = s;
+      break;
+    }
+    if (startIdx < 0) return null;
+    var hours = 1;
+    for (var k = startIdx + 1; k < slots.length; k++) {
+      if (Math.round((slots[k].h.dt - slots[k - 1].h.dt) / 3600) !== 1) break;
+      if (!_wxWindowSlotOk(slots[k].h, slots[k].day, rainOk)) break;
+      hours++;
+    }
+    return { startOffset: Math.round((slots[startIdx].h.dt - now) / 3600), hours: hours };
   } catch (_) {}
-  return best;
+  return null;
+}
+
+function nextGoodWeatherWindow(wData, opts) {
+  var span = nextGoodWeatherWindowSpan(wData, opts);
+  return span ? span.startOffset : null;
 }
 
 // The peak wind the trip actually has to camp in — the number the Camp Wind
@@ -2531,12 +2556,16 @@ function buildDashboardSuggestions(locale, draft, opts) {
       var wOrigin = (draft && draft.origin) || (homeLoc && homeLoc.name) || null;
       if (wOrigin) {
         var wWin = readWeatherData({ origin: wOrigin, forecastSource: 'live' });
-        var winOff = nextGoodWeatherWindow(wWin, { minHours: 2, maxHours: 48 });
-        if (winOff != null) {
+        var winSpan = nextGoodWeatherWindowSpan(wWin, { minHours: 2, maxHours: 48 });
+        if (winSpan) {
+          // The span (start + LENGTH) travels to the rule's click handler: the
+          // CTA seeds the new trip's duration from the window it names. Set at
+          // render time because the click cannot re-scan the forecast.
+          setPendingWeatherWindow(winSpan);
           push({
             cls: 'tp-sug-succ', icon: '⏱️', id: 'tp-dash-sug-weather-window',
             html: _t(locale, 'dashboard.widget.tripDialerDash.weatherWindow',
-              'Clear weather window in ~{h}h — ideal for planning your trip start.', { h: winOff }),
+              'Clear weather window in ~{h}h — ideal for planning your trip start.', { h: winSpan.startOffset }),
             actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actWeatherWindow', '⏱️ Plan in the Window'), actionId: 'tp-dash-act-weather-window',
             dismissId: 'tp-dash-dsm-weather-window', rule: 'weather_planning_window',
             weight: 45, dashRule: true, pluginId: 'weather', action: 'Plan in the Window'
