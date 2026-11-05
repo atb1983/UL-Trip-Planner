@@ -1222,9 +1222,54 @@ function _runDashboardAdvisorAction(rule, slotEl, props, slot) {
 // / Gear Closet / Routes / Emergency SOS / Logic Rules) — each row reflects
 // live app data, carries a check state, and drills into its resolving
 // surface. Reuses the .tp-full-item row chrome from the active-trip radar.
-function _dashboardReadinessRows(locale, home, gear, routes, contact) {
+// Hydration & Nutrition readiness — the two facts the plan owns, read through
+// the bridges that already serve them (never a second reader of the plan
+// stores): the canonical water target and the planner's planned servings. An
+// unreadable half is ZERO here on purpose: this row states what is planned, and
+// "nothing read" is not a plan.
+function _readHnpReadiness(draft) {
+  var out = { water: 0, meals: 0 };
+  try {
+    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (hsc && typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
+      var r = hsc.calculate(hsc.tripDraftScenario(draft || {}));
+      if (r && typeof r.totalWater === 'number' && r.totalWater > 0) {
+        out.water = Math.round(r.totalWater * 10) / 10;
+      }
+    }
+  } catch (_) { /* bridge absent */ }
+  try {
+    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    if (M && typeof M.getSelection === 'function') {
+      var key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(draft || {})
+        : (typeof M.mealTripKey === 'function' ? M.mealTripKey(draft || {}) : null);
+      var sel = key ? M.getSelection(key) : null;
+      if (sel && typeof sel === 'object') {
+        for (var id in sel) {
+          if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
+          var n = Number(sel[id]);
+          if (n > 0) out.meals += n;
+        }
+      }
+    }
+  } catch (_) { /* bridge absent */ }
+  return out;
+}
+
+function _dashboardReadinessRows(locale, home, gear, routes, contact, draft) {
   var gearEnabled = _isPluginEnabled('gearManager');
   var routesEnabled = _isPluginEnabled('map');
+  // Each of these foundations is OWNED by a plugin: the crew roster by
+  // `adventureTeam`, the emergency contact by `travelHelper`, the rules engine by
+  // `gearManager` and the meal/water plan by `hydrationNutrition`. With the owner
+  // off the row is not a gap the user can fix — it is a surface they do not have
+  // — so it renders as the same tappable Enable row the gear/routes rows use
+  // instead of sitting on the checklist demanding an emergency contact from a
+  // user who switched the plugin off (user report 2026-11).
+  var crewEnabled = _isPluginEnabled('adventureTeam');
+  var sosEnabled = _isPluginEnabled('travelHelper');
+  var rulesEnabled = _isPluginEnabled('gearManager');
+  var hnpEnabled = _isPluginEnabled('hydrationNutrition');
   var hasSos = !!(contact.name || contact.phone);
   // Adventure crew / profile completion as a dashboard readiness row
   // (optional UX from TODO): the row is green when the profile has an
@@ -1235,6 +1280,12 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact) {
   var crewCount = (crewStats && typeof crewStats.humans === 'number')
     ? (crewStats.humans + (typeof crewStats.pets === 'number' ? crewStats.pets : 0)) : 0;
   var crewDone = hasSos && crewCount > 0;
+  // The HNP row states what the plan actually holds, in the plan's own units.
+  var hnpInfo = _readHnpReadiness(draft);
+  var hnpParts = [];
+  if (hnpInfo.water > 0) hnpParts.push(_t(locale, 'dashboard.widget.tripDialerFull.readinessHnpWater', '{n} L water', { n: hnpInfo.water }));
+  if (hnpInfo.meals > 0) hnpParts.push(_t(locale, 'dashboard.widget.tripDialerFull.readinessHnpMeals', '{n} servings planned', { n: hnpInfo.meals }));
+  var hnpSummary = hnpParts.join(' \u00b7 ');
   return [
     { key: 'home', icon: '📍', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessHome', 'Home Location Configured'),
       desc: home
@@ -1242,10 +1293,12 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact) {
         : _t(locale, 'dashboard.widget.tripDialerFull.readinessHomeDescMissing', 'No home location set'),
       done: !!home, na: false },
     { key: 'crew', icon: '👥', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessCrew', 'Adventure Crew & Profile Ready'),
-      desc: crewDone
-        ? _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescSet', '{n} crew synced · emergency contact ready', { n: crewCount })
-        : _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescMissing', 'Add crew members and an emergency contact in Profile'),
-      done: crewDone, na: false },
+      desc: !crewEnabled
+        ? _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.')
+        : (crewDone
+          ? _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescSet', '{n} crew synced · emergency contact ready', { n: crewCount })
+          : _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescMissing', 'Add crew members and an emergency contact in Profile')),
+      done: crewEnabled && crewDone, na: !crewEnabled },
     { key: 'gear', icon: '🎒', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessGear', 'Gear Closet Initialized'),
       desc: gearEnabled
         ? (gear > 0
@@ -1261,13 +1314,24 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact) {
         : _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.'),
       done: routesEnabled && routes > 0, na: !routesEnabled },
     { key: 'sos', icon: '🆘', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessSos', 'Emergency SOS Contact Set'),
-      desc: hasSos
-        ? _t(locale, 'dashboard.widget.tripDialerFull.readinessSosDescSet', 'Emergency contact + satellite protocol ready')
-        : _t(locale, 'dashboard.widget.tripDialerFull.readinessSosDescMissing', 'No emergency contact configured'),
-      done: hasSos, na: false },
+      desc: !sosEnabled
+        ? _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.')
+        : (hasSos
+          ? _t(locale, 'dashboard.widget.tripDialerFull.readinessSosDescSet', 'Emergency contact + satellite protocol ready')
+          : _t(locale, 'dashboard.widget.tripDialerFull.readinessSosDescMissing', 'No emergency contact configured')),
+      done: sosEnabled && hasSos, na: !sosEnabled },
     { key: 'rules', icon: '⚙️', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessRules', 'Logic Rules Baseline Enabled'),
-      desc: _t(locale, 'dashboard.widget.tripDialerFull.readinessRulesDesc', 'Safety temperature thresholds & water alerts active'),
-      done: true, na: false }
+      desc: !rulesEnabled
+        ? _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.')
+        : _t(locale, 'dashboard.widget.tripDialerFull.readinessRulesDesc', 'Safety temperature thresholds & water alerts active'),
+      done: rulesEnabled, na: !rulesEnabled },
+    { key: 'hnp', icon: '💧', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessHnp', 'Hydration & Nutrition Planned'),
+      desc: !hnpEnabled
+        ? _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.')
+        : (hnpSummary
+          ? _t(locale, 'dashboard.widget.tripDialerFull.readinessHnpDescSet', '{summary} · plan ready', { summary: hnpSummary })
+          : _t(locale, 'dashboard.widget.tripDialerFull.readinessHnpDescMissing', 'No water target or meals planned yet')),
+      done: hnpEnabled && (hnpInfo.water > 0 || hnpInfo.meals > 0), na: !hnpEnabled }
   ];
 }
 
@@ -1697,6 +1761,14 @@ function _runReadinessAction(key) {
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Profile');
     } else if (key === 'rules') {
       _openLogicRules();
+    } else if (key === 'hnp') {
+      // The Hydration & Nutrition planner is the surface this row summarises —
+      // its own inspector panel first, then the widget's full panel (the route
+      // every other HNP entry point uses).
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { if (window.globalRightInspector.mountPanel('hydration-and-nutrition')) return; } catch (_) {}
+      }
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('HydrationTracker');
     }
   } catch (_) { /* best-effort drill-down */ }
 }
@@ -1708,7 +1780,12 @@ function _runReadinessAction(key) {
 // existing .plugin-jump-flash affordance on [data-plugin-card].
 function _runReadinessNaAction(key) {
   if (typeof window === 'undefined') return;
-  var pluginId = key === 'gear' ? 'gearManager' : (key === 'routes' ? 'map' : null);
+  var pluginId = key === 'gear' ? 'gearManager'
+    : key === 'routes' ? 'map'
+      : key === 'crew' ? 'adventureTeam'
+        : key === 'sos' ? 'travelHelper'
+          : key === 'rules' ? 'gearManager'
+            : key === 'hnp' ? 'hydrationNutrition' : null;
   try {
     if (typeof window.globalOpenPreferencesModal === 'function') {
       window.globalOpenPreferencesModal('plugins');
@@ -1835,7 +1912,7 @@ function mountTripDialerDashboard(slotEl, props) {
   // Order the readiness checklist by enabled: active (non-n/a) foundations
   // first, disabled-plugin rows pushed to the bottom so the actionable state
   // reads top-down (user request).
-  var readinessRows = _dashboardReadinessRows(locale, home, gear, routes, contact);
+  var readinessRows = _dashboardReadinessRows(locale, home, gear, routes, contact, draft);
   readinessRows = readinessRows.filter(function (r) { return !r.na; }).concat(readinessRows.filter(function (r) { return r.na; }));
   var readiness = _dashboardReadinessHtml(locale, readinessRows);
   var readinessHtml = '<div class="tp-full-box highlight" data-dashboard-view="readiness"><div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.readinessHead', '🛡️ System Readiness & Data Gaps') + '</span><span class="tp-mono">' + readiness.done + ' / ' + readiness.applicable + '</span></div><div class="tp-full-list">' + readiness.items + '</div></div>';
@@ -1869,7 +1946,11 @@ function mountTripDialerDashboard(slotEl, props) {
     var n = _activeRuleCount(list);
     return n ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: n }) : _t(locale, 'dashboard.widget.tripDialerFull.rulesNoneActive', '0 Active');
   };
-  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + (rulesOn ? _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', rulesBadge(rulesList, rulesState), false) : '') + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabActive', '🏕️ Active Mission'), 'active', '', false);
+  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + (rulesOn ? _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', rulesBadge(rulesList, rulesState), false) : '');
+  // The Active Mission tab is a DEPLOYED-phase surface. This is the dashboard
+  // mount, where there is no mission to show, so the tab is not offered (user
+  // report 2026-11: "don't show the active mission tab if we are in dashboard
+  // mode"). The AT inspector reaches the navigator through its own mount.
   body.innerHTML = dashboardHtml + readinessHtml + achHtml + rulesHtml;
   // The badge reports the real readiness ratio shown in the Readiness & Gaps
   // tab, never a fabricated constant.
