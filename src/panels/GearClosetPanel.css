@@ -995,6 +995,18 @@
    anymore"). The chip and its value button already centre against each other;
    this is the row-level half of the same fix. */
 .gc-table-row > td { vertical-align: middle; }
+/* The name cell's two inline neighbours are 32px boxes, but the value button
+   used to size itself to its TWO LINES — so its baseline, and therefore its
+   `vertical-align: middle` midpoint, sat lower than the photo chip beside it and
+   the row still read off-centre beside an image (user report 2026-11, second
+   pass). Give the button the chip's height and centre its stack inside it, so
+   both neighbours share one midpoint and the row centres as a whole. */
+.gc-table .gc-td-name .gc-td-inline-edit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  text-align: left;
+}
 /* No border override for the name cell — see the rule above. It paints the
    same 1px row separator as every other cell because it is laid out the same
    way; a `border-bottom: none` here is what made the name column look like it
