@@ -4043,10 +4043,13 @@ function _gpRunPackAll(names, opts) {
           window.globalShowToast('\u2705 ' + _tGp('widget.gearpack.modal.deadweight.updated', 'Gear updated'),
             _tGp('widget.gearpack.modal.deadweight.updatedHint', 'Your pack review is saved.'));
         }
+        _gpTrace('acknowledge:close:start');
         try { _gearPackEditModalController.close({ reason: 'acknowledged' }); } catch (_) {}
+        _gpTrace('acknowledge:close:done');
       },
       onConfirm: function () {
         // Confirming the pack is a save the user should HEAR.
+        _gpTrace('confirm:start', { open: _gearPackEditModalController.isOpen() });
         _gpPlaySound('success');
         try { _capturePackSnapshot(); } catch (_) {}
         // CLOSE FIRST, THEN REPAINT. `globalFinishPacking` ends in
@@ -4068,8 +4071,11 @@ function _gpRunPackAll(names, opts) {
         // Focus goes back to the opener through the controller's own restore
         // path, so closing does not strand keyboard focus on a removed node.
         try { _gearPackEditModalController.close({ reason: 'confirmed' }); } catch (_) {}
+        _gpTrace('confirm:closed');
         if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
+          _gpTrace('confirm:globalFinishPacking:start');
           try { window.globalFinishPacking(); } catch (_) {}
+          _gpTrace('confirm:globalFinishPacking:done');
         } else {
           _persistConfirm({ packedComplete: true });
           if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.gearPacked', '🔒 Gear packed'), _tGp('widget.gearpack.modal.readyToStart', 'All gear confirmed — ready to start!'));
@@ -4084,13 +4090,17 @@ function _gpRunPackAll(names, opts) {
 
 
   function _closeEditPackModal(slotEl, props, restoreFocus, options) {
+    var _t0 = _gpNow();
     if (!_gearPackEditModalController.isOpen()) return false;
     var current = _gearPackEditModalController.session();
     if (slotEl && current && current.slot !== slotEl) return false;
     var closeOptions = options || {};
     if (restoreFocus && current && !current.opener) current.opener = restoreFocus;
     closeOptions.slot = slotEl || (current && current.slot);
-    return _gearPackEditModalController.close(closeOptions);
+    _gpTrace('editPack:close:start', { slot: (closeOptions.slot && closeOptions.slot.id) || '', reason: closeOptions.reason || '', remount: closeOptions.remount !== false });
+    var closed = _gearPackEditModalController.close(closeOptions);
+    _gpTrace('editPack:close:done', { closed: closed, ms: Math.round(_gpNow() - _t0) });
+    return closed;
   }
 
   /* The Pack Summary as a TRUE VIEWPORT MODAL — teleported to <body> so the
@@ -4126,6 +4136,7 @@ function _gpRunPackAll(names, opts) {
   /* Close it: hide, drop the modal variant, and hand the node back to the card it
      was teleported out of. ONE closer, called by both cards. */
   function _closeSummaryModal(slotEl) {
+    var _t0 = _gpNow();
     var sumOv = _findSummaryOverlay(slotEl);
     if (!sumOv) return false;
     sumOv.setAttribute('hidden', '');
@@ -4133,6 +4144,7 @@ function _gpRunPackAll(names, opts) {
     if (_gpSummaryOvHome && sumOv.parentNode !== _gpSummaryOvHome) {
       try { _gpSummaryOvHome.appendChild(sumOv); } catch (_) {}
     }
+    _gpTrace('summary:close:done', { ms: Math.round(_gpNow() - _t0) });
     return true;
   }
 
@@ -4156,6 +4168,7 @@ function _gpRunPackAll(names, opts) {
   }
 
   function _openSummaryModal(slotEl) {
+    var _t0 = _gpNow();
     var sumOv = _findSummaryOverlay(slotEl);
     if (!sumOv) return false;
     _gpSummaryOvHome = sumOv.parentNode || null;
@@ -4166,6 +4179,7 @@ function _gpRunPackAll(names, opts) {
     sumOv.removeAttribute('hidden');
     // No dock to fill: the Category Distribution is the last section of this
     // overlay's own body, built with it.
+    _gpTrace('summary:open:done', { ms: Math.round(_gpNow() - _t0) });
     return true;
   }
 
@@ -4241,6 +4255,7 @@ function _gpRunPackAll(names, opts) {
   }
 
   function _openEditPackModal(slotEl, props, opener) {
+    var _t0 = _gpNow();
     /* A FINISHED TRIP OPENS READ-ONLY (user report: "after I finish the trip …
        all the gear packed or dead weight is gone"). The pack is closed at that
        point: the finish teardown has already cleared the live checklist, so this
@@ -4248,7 +4263,10 @@ function _gpRunPackAll(names, opts) {
        Summary mode is the honest surface for it — the edit affordances are not
        shown, and the read-only record is where the trip's own pack lives. */
     var readOnly = !!(props && (props.readOnly === true || props.summary === true)) || _gpTripFinished();
-    return _gearPackEditModalController.open({ slot: slotEl, props: props, opener: opener, summary: readOnly });
+    _gpTrace('editPack:open:start', { slot: (slotEl && slotEl.id) || '', readOnly: readOnly });
+    var opened = _gearPackEditModalController.open({ slot: slotEl, props: props, opener: opener, summary: readOnly });
+    _gpTrace('editPack:open:done', { opened: opened, ms: Math.round(_gpNow() - _t0) });
+    return opened;
   }
 
   // Open a row's detail popover — the SAME popover the ⋯ button toggles.
@@ -4922,8 +4940,45 @@ function _gpRunPackAll(names, opts) {
     return removed;
   }
 
+  // console-seam: temporary GP-FREEZE diagnostic (user report: the full Gear
+  // Checklist freezes for 20–30 s on any modal open/close). console.warn is the
+  // sanctioned seam, not console.log. Remove this block and the `_gpTrace`
+  // call sites once the stall is identified.
+  function _gpNow() {
+    try {
+      return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+        ? performance.now() : Date.now();
+    } catch (_) { return Date.now(); }
+  }
+  function _gpTrace(label, data) {
+    try {
+      var now = Math.round(_gpNow());
+      if (data !== undefined) console.warn('[GP-TRACE] ' + now + 'ms ' + label, data);
+      else console.warn('[GP-TRACE] ' + now + 'ms ' + label);
+    } catch (_) { /* diagnostics must never throw */ }
+  }
+  // A 20–30 s freeze is a LONG TASK, and the Long Tasks API reports it even
+  // when the handler that caused it has no useful entry/exit timing.
+  try {
+    if (typeof PerformanceObserver === 'function') {
+      var _gpLongTaskObs = new PerformanceObserver(function (list) {
+        var es = list && list.getEntries ? list.getEntries() : [];
+        for (var li = 0; li < es.length; li++) {
+          var le = es[li];
+          if (le && le.duration >= 150) {
+            console.warn('[GP-TRACE] LONG TASK ' + Math.round(le.duration)
+              + 'ms starting at ' + Math.round(le.startTime) + 'ms');
+          }
+        }
+      });
+      _gpLongTaskObs.observe({ entryTypes: ['longtask'] });
+      console.warn('[GP-TRACE] long-task observer armed');
+    }
+  } catch (_) { /* Long Tasks API unavailable */ }
+
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
+    _gpTrace('mount:start', { slot: (slotEl && slotEl.id) || '', summary: !!(props && (props.summary || props.readOnly)) });
     if (!slotEl) return;
     // A stored aggregate Food Rations row leaves the checklist BEFORE anything
     // is read below, so the paint cannot draw a row nothing derives any more
@@ -8383,6 +8438,7 @@ function _gpRunPackAll(names, opts) {
   }
 
   function unmountGearPackWidget(slotEl) {
+    _gpTrace('unmount:start', { slot: (slotEl && slotEl.id) || '' });
     // Drop this slot's live-mount record FIRST: a later td:hydration-changed
     // must not re-mount a torn-down surface (the contract
     // HydrationTrackerWidget's unmount already follows), and an entry left
@@ -8447,6 +8503,7 @@ function _gpRunPackAll(names, opts) {
       _gpDriftOvHome = null;
     }
     _removeMobileBar(slotEl);
+    _gpTrace('unmount:done', { slot: (slotEl && slotEl.id) || '' });
   }
 
   // ── Inject styles ────────────────────────────────────────────────────
@@ -9857,15 +9914,21 @@ function _gpRunPackAll(names, opts) {
       try { return new Ctor(element); } catch (_) { return null; }
     },
     beforeClose: function (session, view) {
+      var _t0 = _gpNow();
+      _gpTrace('beforeClose:start');
       var mainEl = view && view.main ? view.main() : null;
       if (mainEl) { try { _removeMobileBar(mainEl); } catch (_) {} }
+      _gpTrace('beforeClose:done', { ms: Math.round(_gpNow() - _t0) });
     },
     afterClose: function (session, options) {
       if (!session || !session.slot || (options && options.remount === false)) return;
+      var _t0 = _gpNow();
       var remount = (typeof window !== 'undefined' && typeof window.mountGearPackWidget === 'function')
         ? window.mountGearPackWidget
         : mountGearPackWidget;
+      _gpTrace('afterClose:remount:start', { slot: (session.slot && session.slot.id) || '' });
       try { remount(session.slot, session.props); } catch (_) {}
+      _gpTrace('afterClose:remount:done', { ms: Math.round(_gpNow() - _t0) });
     }
   });
 
@@ -9875,7 +9938,9 @@ function _gpRunPackAll(names, opts) {
     // Close the singleton gear-pack edit modal (if open) so another full-screen
     // surface (e.g. the meals planner) can take over instead of painting behind it.
     window.closeGearPackEditModal = function () {
+      _gpTrace('externalClose:start');
       try { if (_gearPackEditModalController && typeof _gearPackEditModalController.close === 'function') _gearPackEditModalController.close({ reason: 'external' }); } catch (_) {}
+      _gpTrace('externalClose:done');
     };
     // Closet-drift alert surface (Active Trip mount calls both).
     window.gearPackCheckClosetDrift = gearPackCheckClosetDrift;
