@@ -2710,6 +2710,25 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         + '<span class="gp-em-jstep-meta">' + _esc(meta[m] || '') + '</span>'
         + '</span></button></li>';
     }
+    // The strip's LAST item is not a stage: it is the gate the four stages all
+    // lead to. The footer states it too, but the footer is a scroll away on a
+    // long list, and a pack that is 16 of 16 packed still cannot start the trip
+    // until it is confirmed — the one fact the strip was silent about (user
+    // request: a "mini step" in the journey list saying whether the pack still
+    // needs confirming). A STATUS, not a fifth stage: confirming has one home
+    // (the footer CTA), and a navigation target with no view behind it would be
+    // a control that lies.
+    var confirmState = {};
+    try { confirmState = _readConfirmState() || {}; } catch (_) { confirmState = {}; }
+    var confirmed = confirmState.packedComplete === true;
+    var confirmTxt = confirmed
+      ? _tGp('widget.gearpack.journey.confirmDone', 'Pack confirmed')
+      : _tGp('widget.gearpack.journey.confirmPending', 'Confirm the pack');
+    body += '<li class="gp-em-jstep gp-em-jstep--status ' + (confirmed ? 'is-done' : 'is-pending') + '">'
+      + '<span class="gp-em-jconfirm" role="status">'
+      + '<span class="gp-em-jconfirm-dot" aria-hidden="true"></span>'
+      + '<span class="gp-em-jconfirm-txt">' + _esc(confirmTxt) + '</span>'
+      + '</span></li>';
     return '<nav class="gp-em-journey" aria-label="'
       + _esc(_tGp('widget.gearpack.journey.aria', 'Pack flow')) + '">'
       + '<ol class="gp-em-journey-list">' + body + '</ol></nav>'

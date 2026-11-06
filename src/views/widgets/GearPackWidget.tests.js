@@ -2824,6 +2824,13 @@ async function runTests() {
     t.assert(/function _gpCompareScenario\(\)[\s\S]{0,800}?tempLow[\s\S]{0,400}?tempHigh[\s\S]{0,600}?simTemp/.test(mjsSrc)
       && /function _gpCompareScenario\(\)[\s\S]{0,1400}?act !== 'any'[\s\S]{0,120}?scenario\.act/.test(mjsSrc),
       'the scenario is the trip\u2019s own temperature and activity');
+    // The strip ends in a MINI STEP for the pack's last gate: four stages, then
+    // "confirm the pack" as a status (user request). It states a fact, so it is
+    // a live region with no button — confirming still has one home, the footer.
+    t.assert(/_readConfirmState\(\)[\s\S]{0,800}?gp-em-jstep--status/.test(mjsSrc)
+      && /widget\.gearpack\.journey\.confirmPending/.test(mjsSrc)
+      && /widget\.gearpack\.journey\.confirmDone/.test(mjsSrc),
+      'the flow strip carries a confirm-status mini step');
     t.assert(/mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(mjsSrc)
       && /closeGearPackEditModal/.test(mjsSrc),
       'and keeps the panel handoff as the fallback when that dialog has nothing to show');
