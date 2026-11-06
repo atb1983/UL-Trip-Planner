@@ -4999,6 +4999,130 @@
     return (Number(grams || 0) / 1000).toFixed(2) + ' kg';
   }
 
+  // ── The comparison dialog, SHAREABLE ──────────────────────────────────────
+  // The pack's delta chip states a number that is a claim about a trade; the
+  // dialog that shows the trade used to be reachable only by leaving the pack,
+  // opening this panel and finding its savings banner (user request: "can this
+  // … show the directly? perhaps make the modal shareable so we don't need to
+  // open the gear optimizer").
+  //
+  // This is the SAME model, markup and wiring the panel's own copy uses — one
+  // builder, one string — so the rows a reader opens from the pack cannot
+  // disagree with the rows this panel shows. It is teleported to <body>, which
+  // is what makes it callable by a surface that never mounts the panel.
+  //
+  // The ids are suffixed because a mounted panel may still be behind it with its
+  // own copy of this dialog, and two elements sharing `id="gop-compare-title"`
+  // would break the shared dialog's accessible name.
+  var _sharedCompareOverlay = null;
+  var _sharedComparePrevFocus = null;
+
+  // `opts` speaks for the CALLER's scenario (a pack showing a 12 °C trip), and
+  // is borrowed for the build and given back in `finally`: opening a dialog must
+  // never re-point the panel's own simulator.
+  function planComparisonHtml(opts) {
+    var o = opts || {};
+    var prevTemp = _simTemp;
+    var prevAct = _activeAct;
+    var prevEnabled = _simEnabled;
+    var prevMode = _mode;
+    try {
+      if (o.simTemp != null && isFinite(Number(o.simTemp))) _simTemp = Number(o.simTemp);
+      if (o.act) _activeAct = String(o.act);
+      if (o.simEnabled != null) _simEnabled = !!o.simEnabled;
+      if (o.mode === 'manual' || o.mode === 'recommended' || o.mode === 'ultralight') _mode = o.mode;
+      var ultra = _simWeightTotals('ultralight');
+      var recommended = _simWeightTotals('recommended');
+      // Two unknown numbers are not a comparison: no markup, so the caller keeps
+      // its own door instead of showing 0.00 kg as if it were a finding.
+      if (!ultra.knownWeights || !recommended.knownWeights) return '';
+      return _strategyCompareModalHtml(_strategyCompareModel(), ultra, recommended)
+        .replace(/id="gop-compare-modal"/g, 'id="gop-compare-modal-shared"')
+        .replace(/id="gop-compare-title"/g, 'id="gop-compare-title-shared"')
+        .replace(/aria-labelledby="gop-compare-title"/g, 'aria-labelledby="gop-compare-title-shared"')
+        .replace(/id="btn-close-compare"/g, 'id="btn-close-compare-shared"')
+        .replace(/id="btn-done-compare"/g, 'id="btn-done-compare-shared"');
+    } catch (_) {
+      return '';
+    } finally {
+      _simTemp = prevTemp;
+      _activeAct = prevAct;
+      _simEnabled = prevEnabled;
+      _mode = prevMode;
+    }
+  }
+
+  function _sharedCompareClose(restoreFocus) {
+    var ov = _sharedCompareOverlay;
+    var prev = _sharedComparePrevFocus;
+    _sharedCompareOverlay = null;
+    _sharedComparePrevFocus = null;
+    if (ov) {
+      try { ov.removeEventListener('keydown', _sharedCompareKeydown); } catch (_) {}
+      try {
+        if (ov.parentNode && ov.parentNode.removeChild) ov.parentNode.removeChild(ov);
+        else if (typeof ov.remove === 'function') ov.remove();
+      } catch (_) {}
+    }
+    _trapDeactivate('compareShared');
+    // The trap restores its own trigger when it is the one that took focus;
+    // this is the fallback for a DOM without the FocusTrap bridge, so the reader
+    // lands back on the chip they came from rather than at the top of the page.
+    if (restoreFocus !== false && prev && typeof prev.focus === 'function') {
+      try { prev.focus(); } catch (_) {}
+    }
+    return false;
+  }
+
+  function _sharedCompareKeydown(e) {
+    if (!e || (e.key !== 'Escape' && e.key !== 'Esc')) return;
+    // Escape closes the COMPARISON only: the pack dialog underneath is still
+    // open, and its own document-level Escape handler must not take this one
+    // keypress as a request to close both.
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
+    _sharedCompareClose();
+  }
+
+  function openPlanComparison(opts) {
+    if (typeof document === 'undefined' || !document.createElement) return false;
+    var html = planComparisonHtml(opts);
+    if (!html) return false;
+    _sharedCompareClose(false);
+    var host = document.createElement('div');
+    host.innerHTML = html;
+    var overlay = host.querySelector ? host.querySelector('#gop-compare-modal-shared') : null;
+    if (!overlay || !document.body || typeof document.body.appendChild !== 'function') return false;
+    // Above the pack dialog (z-index 9990): the comparison is opened FROM the
+    // pack, so it has to stack above it rather than behind it.
+    var z = (opts && opts.zIndex != null) ? Number(opts.zIndex) : 9998;
+    try { if (isFinite(z) && overlay.style) overlay.style.zIndex = String(z); } catch (_) {}
+    var active = (document.activeElement && typeof document.activeElement.focus === 'function')
+      ? document.activeElement : null;
+    document.body.appendChild(overlay);
+    overlay.removeAttribute('hidden');
+    _sharedCompareOverlay = overlay;
+    _sharedComparePrevFocus = active;
+    var dialog = overlay.querySelector ? overlay.querySelector('.gop-score-modal') : null;
+    _trapActivate('compareShared', dialog || overlay);
+    try {
+      var closeBtn = overlay.querySelector('#btn-close-compare-shared');
+      var doneBtn = overlay.querySelector('#btn-done-compare-shared');
+      if (closeBtn && closeBtn.addEventListener) closeBtn.addEventListener('click', function () { _sharedCompareClose(); });
+      if (doneBtn && doneBtn.addEventListener) doneBtn.addEventListener('click', function () { _sharedCompareClose(); });
+      overlay.addEventListener('click', function (e) {
+        if (e && e.target === overlay) _sharedCompareClose();
+      });
+      overlay.addEventListener('keydown', _sharedCompareKeydown);
+      var first = doneBtn || closeBtn;
+      if (first && typeof first.focus === 'function') first.focus();
+    } catch (_) {
+      // A stub DOM without listeners still gets the markup; the dialog just has
+      // no handlers, the same contract the panel's own modal has when unwired.
+    }
+    return true;
+  }
+
   // ═══ The strategy comparison — WHY Ultralight is lighter ═══
   //
   // The savings banner states a number ("1.23 kg saved") and nothing else, so
@@ -8389,6 +8513,9 @@
     // mount's latch.
     _closetFetchDone = false;
     _chipPopClose();
+    // A comparison opened from ANOTHER surface is not this mount's to outlive:
+    // the panel going away must not leave an overlay on <body>.
+    if (_sharedCompareOverlay) _sharedCompareClose(false);
     _trapReset();
   }
 
@@ -8408,7 +8535,16 @@
     getPackSummaryBodyHtml: function (opts) { return _packSummaryBodyHtml(null, opts && opts.listId); },
     getPrintPackSummaryButtonHtml: function (opts) { return _printPackSummaryButtonHtml(opts); },
     wirePackSummaryPrint: function (root) { _wirePackSummaryPrint(root); },
-    printPackSummary: function () { _printPackSummary(); }
+    printPackSummary: function () { _printPackSummary(); },
+    // Shareable strategy comparison (user request: "make the modal shareable so
+    // we don't need to open the gear optimizer") — the SAME model, markup and
+    // wiring as the panel's own dialog:
+    //   planComparisonHtml(opts?) → overlay markup, '' when weights are unknown
+    //   openPlanComparison(opts?) → teleport it over any surface; false if none
+    //   closePlanComparison()     → close it from the surface that opened it
+    planComparisonHtml: function (opts) { return planComparisonHtml(opts); },
+    openPlanComparison: function (opts) { return openPlanComparison(opts); },
+    closePlanComparison: function () { return _sharedCompareClose(); }
   };
 
   if (typeof window !== 'undefined') {

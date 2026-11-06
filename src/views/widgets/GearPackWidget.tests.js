@@ -2815,9 +2815,11 @@ async function runTests() {
     // The handoff itself moved to the chip's host, intact: close the pack dialog
     // (it stacks above the inspector), then ask the optimizer for its comparison.
     t.assert(/\[data-gp-compare\]/.test(mjsSrc)
-      && /mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(mjsSrc)
+      && /GearOptimizerPanel[\s\S]{0,160}?openPlanComparison\(\)\) return/.test(mjsSrc),
+      'the chip opens the optimizer\u2019s shareable comparison dialog directly');
+    t.assert(/mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(mjsSrc)
       && /closeGearPackEditModal/.test(mjsSrc),
-      'the chip closes the pack dialog first and asks the optimizer for its comparison');
+      'and keeps the panel handoff as the fallback when that dialog has nothing to show');
 
     // ── Starters: an empty pack offers the ENGINE's rows, one chip per category ──
     // User request: "if nothing is packed, based on the weather conditions and the

@@ -3137,6 +3137,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // ABOVE the inspector, so it is closed first — the same handoff the modal's
   // own Gear Closet / Optimizer buttons use.
   function _openStrategyCompare() {
+    // The comparison opens ON TOP of the pack first, through the optimizer's
+    // shareable dialog (user request: "can this … show the directly? perhaps
+    // make the modal shareable so we don't need to open the gear optimizer").
+    // Same model and markup the optimizer shows, so no second comparison exists;
+    // the handoff below is the fallback for when that dialog has nothing honest
+    // to show (a closet without weights), because a door that opens nothing is
+    // worse than the longer route.
+    try {
+      var seam = (typeof window !== 'undefined') ? window.GearOptimizerPanel : null;
+      if (seam && typeof seam.openPlanComparison === 'function' && seam.openPlanComparison()) return;
+    } catch (_) { /* fall through to the handoff */ }
     try {
       if (typeof window.closeGearPackEditModal === 'function') window.closeGearPackEditModal();
     } catch (_) { /* the chip also renders outside the dialog */ }
