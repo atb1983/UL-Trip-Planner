@@ -2522,7 +2522,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
 
   // ── Which segments a trip's phase offers (user request) ────────────────
   // The trip's lifecycle decides what the pack surface is FOR:
-  //   created  (pre-deploy) → checklist only;         default checklist
+  //   created  (pre-deploy) → checklist, plus the dead-weight audit once the
+  //                            pack is confirmed;    default checklist
   //   started  (active)     → checklist + dead weight; default dead weight
   //   finished (complete)   → dead weight + summary;   default summary
   // Editing the checklist is planning the load you still have to carry; dead
@@ -2594,7 +2595,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     } catch (_) { hasRows = false; }
     if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, def: 'deadweight' };
     if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, def: 'deadweight' };
-    return { edit: true, packmap: hasRows, deadweight: false, summary: hasRows, def: 'edit' };
+    // PRE-DEPLOY: the audit unlocks when the pack is CONFIRMED, not when the
+    // trip starts (user request: "this is available when the user confirms the
+    // pack, otherwise remains locked"). Confirming is the act that says "this is
+    // the bag I am carrying", which is exactly what a used/unused review is
+    // about; before it the list is still being drafted. The ACTIVE phase keeps
+    // its own unlock, so a user who never confirms still reaches the audit by
+    // starting the trip.
+    var packConfirmed = false;
+    try { packConfirmed = (_readConfirmState() || {}).packedComplete === true; } catch (_) { packConfirmed = false; }
+    return { edit: true, packmap: hasRows, deadweight: packConfirmed, summary: hasRows, def: 'edit' };
   }
 
   // Segment labels: the DICT VALUE carries the icon, so a label is resolved
@@ -2618,7 +2628,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       return _tGp('widget.gearpack.seg.summaryNeedsGear',
         'Summary shows once there is gear on the checklist');
     }
-    return _tGp('widget.gearpack.seg.deadweightLocked', 'Dead weight unlocks once you start the trip');
+    return _tGp('widget.gearpack.seg.deadweightLocked', 'Dead weight unlocks once you confirm the pack');
   }
 
   // Summary is a stage of every phase now: a finished trip opens on Dead Weight

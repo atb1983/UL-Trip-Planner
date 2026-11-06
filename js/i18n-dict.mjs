@@ -2014,7 +2014,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.seg.edit': 'Edit Pack',
     'widget.gearpack.seg.deadweight': 'Dead Weight',
     'widget.gearpack.seg.summary': 'Summary',
-    'widget.gearpack.seg.deadweightLocked': 'Dead weight unlocks once you start the trip',
+    'widget.gearpack.seg.deadweightLocked': 'Dead weight unlocks once you confirm the pack',
     'widget.gearpack.seg.summaryLocked': 'Summary unlocks once you finish the trip',
     'widget.gearpack.modal.title': 'Gear Checklist',
 
@@ -10888,7 +10888,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.seg.edit': 'Editar mochila',
     'widget.gearpack.seg.deadweight': 'Peso muerto',
     'widget.gearpack.seg.summary': 'Resumen',
-    'widget.gearpack.seg.deadweightLocked': 'El peso muerto se activa al iniciar el viaje',
+    'widget.gearpack.seg.deadweightLocked': 'El peso muerto se activa al confirmar la mochila',
     'widget.gearpack.seg.summaryLocked': 'El resumen se activa al terminar el viaje',
     'widget.gearpack.modal.title': 'Lista de equipo',
 

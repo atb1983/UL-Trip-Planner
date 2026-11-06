@@ -1673,7 +1673,7 @@ function createGearPackEditModalController(adapter) {
     var tabs = host.querySelectorAll('[data-gp-em-mode]') || [];
     if (!tabs.length) return;
     // Roving moves over ALL segments, LOCKED included: arrowing onto a locked
-    // tab is how its "unlocks once you start the trip" reason gets read. It
+    // tab is how its "unlocks once you confirm the pack" reason gets read. It
     // only moves FOCUS there — activation is a separate decision, so a locked
     // tab is never selected. (Previously the set was filtered to enabled tabs,
     // so the arrow keys skipped exactly the tabs that needed explaining.)
