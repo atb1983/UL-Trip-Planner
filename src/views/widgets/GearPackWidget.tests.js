@@ -4215,6 +4215,25 @@ async function runTests() {
       && pre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
       'created: clicking a locked segment never selects it (the checklist stays)');
 
+    // ── done: a stage the user completes is marked done ─────────────────
+    // User request: "mark as done what the user completes". Leaving a review
+    // stage is the evidence it was read; the checklist's completion is
+    // objective (every row packed), so it never ticks just by being opened.
+    // The tick is asserted on the live controls, not the static header string:
+    // the strip is painted once per open, so `updateTabs` is what repaints a
+    // stage as done while the dialog stays open.
+    const donePass = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
+    t.assert(donePass.ov._innerHTML.indexOf('data-gp-em-done="1"') === -1,
+      'a stage the user has not been through is not marked done');
+    donePass.clickSeg(2); // Summary — now the stage on screen
+    t.assert(donePass.segBtns[3].getAttribute('data-gp-em-done') === '1'
+      && donePass.segBtns[2].getAttribute('data-gp-em-done') === 'false',
+      'a stage left behind is done; the stage the user is working in is not');
+    donePass.clickSeg(0); // back to the checklist
+    t.assert(donePass.segBtns[2].getAttribute('data-gp-em-done') === '1'
+      && donePass.segBtns[0].getAttribute('data-gp-em-done') === 'false',
+      'the summary is marked done once it is behind the user, and the checklist is not done until every row is packed');
+
     // ── created + CONFIRMED: the audit unlocks without starting the trip ──
     // User request: the audit "is available when the user confirms the pack,
     // otherwise remains locked". Confirming is the act that names the bag the
