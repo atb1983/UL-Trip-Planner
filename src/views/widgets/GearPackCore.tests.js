@@ -173,6 +173,41 @@ async function runTests() {
       'HTML row builder lives in GearPackRender, not core');
   });
 
+  await tester.group('missing rows answer the MODE\u2019s pick, not the Recommended row', (t) => {
+    // User report: "I changed to ultralight mode but it is still showing me the
+    // elements from the recommended mode." The scan named its catalog pick by
+    // `must`, which is the Recommended row in every mode; Ultralight's own rule
+    // (lightest candidate) was only applied by the strategy delta.
+    const stub = {
+      TEMP_IDX: { range8_15: 4 },
+      strategyPlan: function () {
+        return {
+          bandKey: 'range8_15', actKey: 'hiking', shapeKey: 'day',
+          required: { req: ['shoes'], optional: [], reasons: {} },
+          suggestions: [
+            { name: 'Trail Running Shoes', layer: 'shoes', wt: '520 g', must: true, recommended: true },
+            { name: 'UL Trail Runners', layer: 'shoes', wt: '230 g' },
+          ],
+          categories: { Clothing: { inShape: true, required: { req: ['shoes'], reasons: {} }, suggestions: [] } },
+        };
+      },
+    };
+    const wxCtx = { tempLow: 10, tempHigh: 16, rain: 0 };
+    const rec = buildCore({ gearKit: stub, storage: { td_gear_pack_strategy: 'recommended' } });
+    const ultra = buildCore({ gearKit: stub, storage: { td_gear_pack_strategy: 'ultralight' } });
+    const pickName = function (api) {
+      const rows = api._detectMissingMandatory([], wxCtx, { activity: 'hiking' }) || [];
+      const row = rows.filter(function (r) { return r && r.name; })[0];
+      return row ? row.name : '';
+    };
+    t.assert(pickName(rec.api) === 'Trail Running Shoes',
+      'Recommended names the catalog pick it recommends (got: ' + pickName(rec.api) + ')');
+    t.assert(pickName(ultra.api) === 'UL Trail Runners',
+      'Ultralight names the LIGHTEST pick for the same layer (got: ' + pickName(ultra.api) + ')');
+    t.assert(pickName(rec.api) !== pickName(ultra.api),
+      'the two modes do not hand the same row to a user who switched');
+  });
+
   await tester.group('packed-name lookup is normalized (audit O4) and agrees with GearLogicCore', (t) => {
     const { api } = buildCore({});
     const set = api._packedKeySet({ 'Puffy Jacket 🧥': true, Tent: true, 'Fuel Canister': false });
