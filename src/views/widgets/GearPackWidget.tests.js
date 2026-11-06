@@ -10446,11 +10446,21 @@ async function runTests() {
       },
     };
     vm.runInContext(stripEsm(mjsSrc), sbWt.sandbox);
+    // The pack on screen, so the row has a NET figure to state (the comparison
+    // this badge exists for). Overrides the published seam before the mount.
+    sbWt.sandbox.window.gearPackChecklistProgress.packWeightKg = function () { return 3.9; };
     const slotWt = buildMockSlot();
     sbWt.sandbox.window.mountGearPackWidget(slotWt);
     const wtHtml = slotWt._innerHTML;
     t.assert((wtHtml.match(/class="gp-strat-radio-wt"/g) || []).length === 2,
       'the two engine rows quote a weight and "Your pack" does not');
+    // User request: "perhaps highlight the net weight" — the comparison against
+    // the pack on screen is a tinted badge of its own, not the last clause of a
+    // run-on sentence.
+    t.assert((wtHtml.match(/class="gp-strat-net/g) || []).length === 2
+      && /gp-strat-net--(up|down)/.test(wtHtml),
+      'each row highlights its net delta vs the pack on screen (got '
+        + (wtHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
     t.assert(/≈ [\d.]+ kg carried · [\d.]+ kg consumables/.test(wtHtml)
       || /≈ [\d.]+ g carried · [\d.]+ g consumables/.test(wtHtml),
       'each quote is carry + consumables, not carry alone');

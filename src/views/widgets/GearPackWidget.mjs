@@ -6158,35 +6158,48 @@ function _gpRunPackAll(names, opts) {
       var _pwKg = (typeof _pwSeam === 'function') ? Number(_pwSeam()) : NaN;
       if (isFinite(_pwKg) && _pwKg > 0) packG = Math.round(_pwKg * 1000);
     } catch (_) { packG = 0; }
-    var _stratWeightTxt = function (mode) {
+    var _stratWeightHtml = function (mode) {
       var w = stratWts && stratWts[mode];
       if (!w) return '';
-      var txt = _tGpFormat('widget.gearpack.strategy.weightLine',
-        '\u2248 {carry} carried \u00b7 {cons} consumables',
-        { carry: _fmtWt(w.carryG), cons: _fmtWt(w.consumG) });
+      var carried = _fmtWt(w.carryG);
+      var cons = _fmtWt(w.consumG);
+      // THE NET NUMBER IS THE DECISION, so it gets the badge: what choosing this
+      // list changes about the pack on screen. The carried/consumable breakdown
+      // stays beneath it, dimmed, because it is context for the badge rather than
+      // a second headline (user request: "perhaps highlight the net weight").
+      var vsPackG = 0;
+      if (packG > 0 && isFinite(w.carryG)) vsPackG = Math.round(w.carryG - packG);
+      var net, netCls, rest;
+      if (vsPackG !== 0) {
+        net = _tGpFormat(vsPackG < 0
+          ? 'widget.gearpack.strategy.netLighter'
+          : 'widget.gearpack.strategy.netHeavier',
+          vsPackG < 0 ? '{delta} lighter than your pack' : '{delta} heavier than your pack',
+          { delta: _fmtWt(Math.abs(vsPackG)) });
+        netCls = vsPackG < 0 ? ' gp-strat-net--down' : ' gp-strat-net--up';
+        rest = _tGpFormat('widget.gearpack.strategy.weightLine',
+          '\u2248 {carry} carried \u00b7 {cons} consumables',
+          { carry: carried, cons: cons });
+      } else {
+        // No pack to compare against (empty checklist, or the seam is not up
+        // yet): the list's own carried weight IS the net figure. A blank badge
+        // would hide the one number the row exists to state.
+        net = _tGpFormat('widget.gearpack.strategy.netCarried',
+          '{wt} carried', { wt: carried });
+        netCls = '';
+        rest = _tGpFormat('widget.gearpack.strategy.weightConsLine',
+          '{cons} consumables', { cons: cons });
+      }
       if (mode === 'ultralight' && stratWts.recommended &&
           stratWts.recommended.carryG > w.carryG) {
-        txt += _tGpFormat('widget.gearpack.strategy.lighterLine',
+        rest += _tGpFormat('widget.gearpack.strategy.lighterLine',
           ' \u00b7 {delta} lighter than Recommendations',
           { delta: _fmtWt(stratWts.recommended.carryG - w.carryG) });
       }
-      // …and the delta that includes the MANUAL column: what choosing this list
-      // would change about the pack on screen. A zero delta is stated by saying
-      // nothing (the row already quotes its own weight), so the line never grows
-      // a "±0 g" that reads as a broken control.
-      if (packG > 0 && isFinite(w.carryG)) {
-        var vsPackG = Math.round(w.carryG - packG);
-        if (vsPackG !== 0) {
-          txt += _tGpFormat(vsPackG < 0
-            ? 'widget.gearpack.strategy.vsPackLighter'
-            : 'widget.gearpack.strategy.vsPackHeavier',
-            vsPackG < 0 ? ' \u00b7 {delta} lighter than your pack' : ' \u00b7 {delta} heavier than your pack',
-            { delta: _fmtWt(Math.abs(vsPackG)) });
-        }
-      }
-      return txt;
+      return '<span class="gp-strat-net' + netCls + '">' + _esc(net) + '</span>'
+        + '<span class="gp-strat-wt-rest">' + _esc(rest) + '</span>';
     };
-    var stratRadio = function (mode, label, hint, iconName, weightTxt) {
+    var stratRadio = function (mode, label, hint, iconName, weightHtml) {
       var off = !hasWeather && mode !== 'manual';
       var titleId = 'gp-strat-t-' + mode;
       var hintId = 'gp-strat-h-' + mode;
@@ -6198,7 +6211,7 @@ function _gpRunPackAll(names, opts) {
         + ' data-gp-strategy="' + mode + '"'
         + (off ? ' aria-disabled="true"' : '')
         + ' aria-labelledby="' + titleId + '"'
-        + ' aria-describedby="' + hintId + (weightTxt ? ' ' + wtId : '') + (off ? ' ' + noteId : '') + '"'
+        + ' aria-describedby="' + hintId + (weightHtml ? ' ' + wtId : '') + (off ? ' ' + noteId : '') + '"'
         + '>' + _gpModalIcon(iconName, 'gp-strat-radio-ico')
         + '<span class="gp-strat-radio-body">'
         + '<span class="gp-strat-radio-t" id="' + titleId + '">' + _esc(label) + '</span>'
@@ -6209,7 +6222,7 @@ function _gpRunPackAll(names, opts) {
         // numbers are the engine's own plan sums (GearPackCore
         // `_strategyModeWeights`), so the row cannot promise a saving the
         // checklist then fails to deliver.
-        + (weightTxt ? '<span class="gp-strat-radio-wt" id="' + wtId + '">' + _esc(weightTxt) + '</span>' : '')
+        + (weightHtml ? '<span class="gp-strat-radio-wt" id="' + wtId + '">' + weightHtml + '</span>' : '')
         + '</span>'
         // The selection mark sits on the SELECTED row, and every row carries the
         // slot so the geometry does not move when the choice moves.
@@ -6257,11 +6270,11 @@ function _gpRunPackAll(names, opts) {
             stratRadio('recommended',
               _tGp('widget.gearpack.strategy.recommended', 'Show Recommendations'),
               _tGp('widget.gearpack.strategy.recommendedHint', "The trip's own list for this forecast, one best pick per layer."),
-              'svgLayers', _stratWeightTxt('recommended')) +
+              'svgLayers', _stratWeightHtml('recommended')) +
             stratRadio('ultralight',
               _tGp('widget.gearpack.strategy.ultralight', 'Show Ultralight'),
               _tGp('widget.gearpack.strategy.ultralightHint', 'One lightest pick per layer, band-agnostic.'),
-              'svgScale', _stratWeightTxt('ultralight')) +
+              'svgScale', _stratWeightHtml('ultralight')) +
           '</div>' +
           // The trade the weights above describe is not free: the lighter list
           // trims safety/comfort margin, and saying so once under the choice is
@@ -9227,6 +9240,13 @@ function _gpRunPackAll(names, opts) {
       // numbers line up for a glance comparison.
       '.gp-strat-radio-wt { display:block; margin-top:3px; font-size:10px; font-weight:750; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; font-feature-settings:\'tnum\' on; } ' +
       '.gp-strat-radio.is-active .gp-strat-radio-wt { color:#bae6fd; } ' +
+      // The net delta is the row's headline number, so it is a tinted badge on
+      // its own line: amber when the list is HEAVIER than the pack on screen,
+      // green when it is lighter, neutral when there is nothing to compare.
+      '.gp-strat-net { display:inline-flex; align-items:center; gap:4px; width:auto; margin-top:4px; padding:1px 7px; border-radius:99px; font-size:10px; font-weight:800; line-height:1.5; color:var(--gp-strat-fg); background:rgba(255,255,255,0.07); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.10); font-variant-numeric:tabular-nums; } ' +
+      '.gp-strat-net--up { color:#fbbf24; background:rgba(251,191,36,0.14); box-shadow:inset 0 0 0 1px rgba(251,191,36,0.30); } ' +
+      '.gp-strat-net--down { color:#34d399; background:rgba(52,211,153,0.14); box-shadow:inset 0 0 0 1px rgba(52,211,153,0.30); } ' +
+      '.gp-strat-wt-rest { display:block; margin-top:3px; font-size:10px; font-weight:650; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; } ' +
       // Separated by a hairline so the caveat reads as the panel's footer rather
       // than as a fourth, dimmer option.
       '.gp-strat-note { margin:8px 2px 0; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); font-size:10px; line-height:1.5; color:var(--gp-strat-fg-dim); } ' +
