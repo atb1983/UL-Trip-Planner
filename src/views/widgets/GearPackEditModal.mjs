@@ -181,6 +181,16 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} .gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
     '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
+    // ONE FRAME, NOT TWO. The panel is the stage host, so it carries the frame
+    // for the stages that paint their own content (Dead Weight, Summary). The
+    // checklist and pack-map stages mount the pack CARD into it, and the card
+    // already draws its own border/background/radius — so the panel stood 4px
+    // outside it as a second rounded box (user report: `#gp-em-panel` and
+    // `at-card widget gp-card` both have a border, "we only need 1 (the later)").
+    // Scoped with :has(> .gp-card) so the card's own frame is the only one, and
+    // the frameless stages keep theirs. Browsers without :has() simply keep the
+    // old double frame — no layout break.
+    '#gp-em-panel:has(> .gp-card) { border:0; background:transparent; border-radius:0; padding:0; } ' +
     // The Summary stage embeds the pack-summary dialog's own markup. Those rules
     // describe a viewport modal (fixed height, its own scroll body, its own
     // shadow), so inside this canvas the shell is neutralised and the modal body
