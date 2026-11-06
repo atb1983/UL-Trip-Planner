@@ -162,16 +162,6 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-jstep-ico{font-size:11px;line-height:1;} ' +
     '.gp-em-jstep-meta{font:700 9.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} ' +
     '.gp-em-jstep.is-current .gp-em-jstep-meta{color:#bae6fd;} ' +
-    /* The strip's fifth slot is a STATUS, not a stage: the pack's confirm gate
-       stated beside the four steps that lead to it (user request: a "mini step"
-       for "does the pack still need confirming"). Dashed where a stage is solid,
-       and no hover/pressed affordance — nothing here is tappable. */
-    '.gp-em-jstep--status{flex:0 0 auto;display:flex;align-items:stretch;} ' +
-    '.gp-em-jconfirm{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 11px;border:1px dashed rgba(255,255,255,0.22);border-radius:11px;background:rgba(255,255,255,0.03);font:800 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:0.2px;color:var(--text-tertiary,#94a3b8);white-space:nowrap;} ' +
-    '.gp-em-jconfirm-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:0 0 auto;} ' +
-    '.gp-em-jconfirm-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;} ' +
-    '.gp-em-jstep--status.is-pending .gp-em-jconfirm{border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.10);color:#fcd34d;} ' +
-    '.gp-em-jstep--status.is-done .gp-em-jconfirm{border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.10);color:#6ee7b7;} ' +
     '@media (prefers-reduced-motion:reduce){.gp-em-jstep-btn{transition:none;}} ' +
     '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
     '.gp-em-seg-btn{margin:0;width:auto;min-height:44px;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
