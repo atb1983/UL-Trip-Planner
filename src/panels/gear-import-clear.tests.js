@@ -114,6 +114,19 @@ test('the import’s Replace mode clears BOTH keys', () => {
     'both clears must live in the same Replace-mode block');
 });
 
+test('Replace mode comes from the mode radios, not a second checkbox', () => {
+  // User request: remove the dialog's "Delete current gear data after a
+  // successful import" checkbox. Replace mode already had a home — the
+  // preview step's merge-vs-replace radios — so the dialog must not ship a
+  // second control that can disagree with them.
+  assert.equal(IMPORT.indexOf('onboarding-clear-first'), -1,
+    'the legacy replace-mode checkbox is gone');
+  assert.match(IMPORT, /function isClearFirst\(\) \{\s*return chosenImportMode === 'delete';/,
+    'replace mode reads the one mode choice');
+  assert.doesNotMatch(IMPORT, /applyImportModeToCheckbox/,
+    'no seam writes a removed checkbox');
+});
+
 test('every clear in the app removes both keys', () => {
   // The asymmetry is the defect, so it is checked wherever a clear happens —
   // not only at the site that was wrong. `gearClosetData.mjs` already did it
