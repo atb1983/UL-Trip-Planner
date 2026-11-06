@@ -2769,7 +2769,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     } catch (_) {
       return false;
     }
-    try { _gearPackEditModalController.refresh(); } catch (_) {}
+    // THE CHIP IS PAINTED BY THE CANVAS, so a refresh alone left it stating the
+    // mode the pack had just left (user report: after pressing the card's
+    // shortcut, the Strategy chip still read "Show Recommendations"). `refresh()`
+    // repaints only the header cluster, the companions and the footer. Running
+    // the controller's `setMode` with the mode it is ALREADY on is its one canvas
+    // repaint path (`renderMode`, then `refresh`), so the chip, the strategy menu
+    // and the side column all re-read the mode that was just written.
+    try {
+      _gearPackEditModalController.setMode(_gearPackEditModalController.mode());
+    } catch (_) {
+      try { _gearPackEditModalController.refresh(); } catch (_) {}
+    }
     return true;
   }
 
