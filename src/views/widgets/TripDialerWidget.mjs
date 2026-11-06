@@ -812,6 +812,43 @@ function openOnTrailMap() {
   return false;
 }
 
+// The BASE of a plan-derived row name: "Water Carry 2.7L" → "water carry",
+// "Electrolyte Tabs x5" → "electrolyte tabs", "Agua para llevar 1.0L" →
+// "agua para llevar". Localized names are filtered in the locale they were
+// written in, so no English vocabulary lives here.
+function _gearRowBase(name) {
+  return String(name == null ? '' : name)
+    .replace(/\s+\d+(?:[.,]\d+)?\s*(?:L|kg|g)?\s*$/i, '')
+    .replace(/\s+x\d+\s*$/i, '')
+    .trim()
+    .toLowerCase();
+}
+
+// The hydration rows to LEAVE OUT of the gear suggestion while the Hydration &
+// Nutrition plugin is off, or null when it is on.
+//
+// The pack already stands its derived Water Carry / Electrolyte Tabs rows down
+// (GearPackWidget `_gpHydRows`), but this suggestion reads the STORED checklist,
+// so a row an earlier session wrote outlived the switch: the card named "Water
+// Carry 0.7L, Electrolyte Tabs x2" over a plugin the user had turned off (user
+// report 2026-11). The bridge's `hydrationRowNames()` is the engine's own list,
+// so the exclusion cannot drift from the rows the pack would have drawn.
+function _hydrationRowBasesWhenOff() {
+  try {
+    if (isPluginEnabled('hydrationNutrition')) return null;
+    var bridge = (typeof window !== 'undefined' && window.gearPackChecklistProgress) || null;
+    var names = bridge && typeof bridge.hydrationRowNames === 'function'
+      ? (bridge.hydrationRowNames() || [])
+      : [];
+    var set = {};
+    for (var i = 0; i < names.length; i++) {
+      var base = _gearRowBase(names[i]);
+      if (base) set[base] = true;
+    }
+    return set;
+  } catch (_) { return null; }
+}
+
 // Returns the checklist pair AND the NAMES of the rows still unpacked
 // (`unpacked`), because a count alone is unactionable: the gear suggestion read
 // "3 items remaining in checklist" beside a 15-row pack and the user could not
@@ -825,9 +862,16 @@ function readGearChecklist() {
     if (!raw) return { packed: 0, total: 0, unpacked: [] };
     var data = JSON.parse(raw);
     if (!data || typeof data !== 'object') return { packed: 0, total: 0, unpacked: [] };
+    var blockedBases = _hydrationRowBasesWhenOff();
     var packed = 0;
     var unpacked = [];
     if (Array.isArray(data)) {
+      data = data.filter(function (entry) {
+        var nm = entry && typeof entry === 'object'
+          ? (entry.name || entry.item || entry._name)
+          : entry;
+        return !(blockedBases && blockedBases[_gearRowBase(nm)]);
+      });
       for (var i = 0; i < data.length; i++) {
         var entry = data[i];
         if (entry && typeof entry === 'object') {
@@ -842,10 +886,14 @@ function readGearChecklist() {
       return { packed: packed, total: data.length, unpacked: unpacked };
     }
     var keys = Object.keys(data);
+    var visible = 0;
     for (var k = 0; k < keys.length; k++) {
+      if (blockedBases && blockedBases[_gearRowBase(keys[k])]) continue;
+      visible++;
       if (data[keys[k]]) packed++;
       else unpacked.push(keys[k]);
     }
+    keys = { length: visible };
     return { packed: packed, total: keys.length, unpacked: unpacked };
   } catch (_) { return { packed: 0, total: 0, unpacked: [] }; }
 }

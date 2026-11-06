@@ -1210,6 +1210,44 @@ async function runTests() {
       'stepping to next suggestion reveals gear suggestion from real unpacked checklist');
   });
 
+  await tester.group('hydration rows leave the gear suggestion while the hydration plugin is off', (t) => {
+    // User report: "the hydratation plugin is trying to add water carry, electrolite
+    // tabs into the trip even if that plugin is not enabled", evidenced by the
+    // suggestion "2 of 2 left to pack: Water Carry 0.7L, Electrolyte Tabs x2". The
+    // pack stands its derived rows down, but this card reads the STORED checklist,
+    // so a row an earlier session wrote survived the switch.
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+        td_gear_checklist: JSON.stringify({
+          'Water Carry 2.7L': false, 'Electrolyte Tabs x5': false, Tent: false,
+        }),
+        plugin_hydrationNutrition: 'false',
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    sb.sandbox.window.gearPackChecklistProgress = function () {};
+    sb.sandbox.window.gearPackChecklistProgress.hydrationRowNames = function () {
+      return ['Water Carry 1.0L', 'Electrolyte Tabs x2'];
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    t.assert(slot._innerHTML.indexOf('tp-sug-gear') !== -1,
+      'precondition: the gear suggestion renders');
+    t.assert(slot._innerHTML.indexOf('Water Carry') === -1
+      && slot._innerHTML.indexOf('Electrolyte Tabs') === -1,
+      'neither hydration row is named while the plugin is off (got '
+        + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
+    t.assert(slot._innerHTML.indexOf('1 of 1 left to pack: Tent') !== -1,
+      'and the count states only the user\u2019s own row (got '
+        + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
+  });
+
   await tester.group('weather rule stays silent WITHOUT a weather service (no fabricated facts)', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {
