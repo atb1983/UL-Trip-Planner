@@ -2961,7 +2961,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
             // Whether the auto lists are gated. The card answers the mode the
             // pack is really running from this, so the caption and the list can
             // never describe different packs — see `_gpWeatherState`.
-            needsForecast: needsForecast === true
+            needsForecast: needsForecast === true,
+            // The list was built from THIS context (see mount's `wxCtx`), so the
+            // advice's plan-to-plan delta must read the same one: a self-fetched
+            // forecast can name storm rows the list does not carry.
+            weather: (typeof _getWeather === 'function' ? _getWeather() : null),
+            draft: (typeof _readDraft === 'function' ? _readDraft() : null)
           });
         } catch (_) { aEl.innerHTML = ''; }
       } else if (aEl.innerHTML || aEl._gpaBody) {

@@ -2318,6 +2318,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // (js/card-toggle.mjs), labelled for this card so the accessible name
     // says WHAT collapses rather than a generic "this card".
     'widget.gearPack.badge.recommended': 'Recommended',
+    'widget.gearPack.badge.ultralightPick': 'Ultralight pick',
     'widget.gearPack.badge.recGhost': 'Packed as a placeholder. Add it to the closet to make it real.',
     // The derived hydration row's badge. It NAMES the plan the amounts come from
     // (it used to say AUTO, which named the mechanism): one builder prints it on
@@ -2414,6 +2415,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.deltaAdds': 'Switching to Ultralight would add {wt}',
     'widget.gearPack.advice.deltaSavesHere': 'Ultralight saves {wt} on this pack',
     'widget.gearPack.advice.deltaAddsHere': 'Ultralight adds {wt} to this pack',
+    'widget.gearPack.advice.deltaPlanLighter': 'Ultralight is {wt} lighter than Recommendations',
+    'widget.gearPack.advice.deltaPlanLighterHere': 'This pack is {wt} lighter than Recommendations',
     'widget.gearPack.advice.deltaSwaps': 'Switching to Ultralight would swap items at the same weight',
     // A replacement in the mode trade is neither an add nor a drop: one rule
     // moving one slot (user request: the rows said "Adds" under a saving).
@@ -11142,6 +11145,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.companionLocked': 'El etiquetado del armario se desbloquea al iniciar el viaje.',
     'widget.gearpack.modal.deadweight.companionNoCloset': 'Nada que etiquetar: {n} elemento(s) sin usar no están en tu armario de equipo. Añádelos allí para poder seguirlos.',
     'widget.gearPack.badge.recommended': 'Recomendado',
+    'widget.gearPack.badge.ultralightPick': 'Elección ultraligera',
     'widget.gearPack.badge.recGhost': 'Empacado como marcador de posición. Añádelo al armario para que sea real.',
     'widget.gearpack.badge.hydration': 'Hidratación / Nutrición',
     'widget.gearpack.badge.hydrationTip': 'Calculado con tu plan de Hidratación y Nutrición — las cantidades siguen la tarjeta lateral; marca la fila para empacar el artículo',
@@ -11206,6 +11210,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.deltaAdds': 'Cambiar a Ultraligero añadiría {wt}',
     'widget.gearPack.advice.deltaSavesHere': 'Ultraligero ahorra {wt} en esta mochila',
     'widget.gearPack.advice.deltaAddsHere': 'Ultraligero añade {wt} a esta mochila',
+    'widget.gearPack.advice.deltaPlanLighter': 'Ultraligero es {wt} más ligero que Recomendaciones',
+    'widget.gearPack.advice.deltaPlanLighterHere': 'Este equipo es {wt} más ligero que Recomendaciones',
     'widget.gearPack.advice.deltaSwaps': 'Cambiar a Ultraligero intercambiaría artículos con el mismo peso',
     'widget.gearPack.advice.deltaSwapTag': 'Cambio',
     'widget.gearPack.advice.deltaSwapsHere': 'Ultraligero intercambia artículos con el mismo peso',

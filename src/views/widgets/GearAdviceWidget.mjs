@@ -364,7 +364,13 @@ function gearPackAdviceModel(ctx) {
   // manual mode's advice; see the `m.mode === 'manual'` branch in `_gpaBodyHtml`.
   var delta = null;
   if (!needsForecast && mode !== 'manual' && MODE_LABELS[mode]) {
-    try { delta = _strategyModeDelta('ultralight'); } catch (_) { delta = null; }
+    // ONE WEATHER CONTEXT. The delta used to let Core re-read the forecast for
+    // itself while the checklist was built from the host's `wxCtx`, so the card
+    // could advertise `severeOnly` storm rows a calm trip's list never carries
+    // (user report: the advice named UL Storm Pants/Boots over a list that had
+    // none of them). The host hands its own context through, so both surfaces
+    // answer one forecast.
+    try { delta = _strategyModeDelta('ultralight', host.weather || null, host.draft || null); } catch (_) { delta = null; }
   }
   // ── MEALS: has the Hydration & Nutrition planner been used for this trip? ──
   // The pack's food comes FROM that planner: no picks means the checklist is
@@ -552,14 +558,10 @@ function _deltaRows(delta, present) {
     added: (useSwap ? swapped.added : trade.added).slice()
   };
   var held = present || {};
-  rows.dropped = rows.dropped.filter(function (row) {
-    var nm = row && row.name;
-    return !nm || held[_normGearName(nm)] === true;
-  });
-  rows.added = rows.added.filter(function (row) {
-    var nm = row && row.name;
-    return !nm || held[_normGearName(nm)] !== true;
-  });
+  // Presence gates what CHANGES THIS CHECKLIST; it must not gate what the
+  // TRADE IS. Pair from the full trade, so an empty pack still reads as a swap
+  // ("Trail Pants → UL Storm Pants") instead of a list of additions.
+
   var slotKey = function (row) {
     var r = row || {};
     var cat = '';
@@ -574,6 +576,9 @@ function _deltaRows(delta, present) {
   for (i = 0; i < rows.added.length; i++) {
     var toRow = rows.added[i] || {};
     var toName = _normGearName(toRow.name);
+    // Already in the pack: the trade to this row has happened, so it is not a
+    // row the press would change.
+    if (toName && held[toName] === true) continue;
     var fromRow = null;
     for (pi = 0; toName && pi < pool.length; pi++) {
       if (_normGearName(pool[pi] && pool[pi].to) === toName) { fromRow = pool[pi]; pool.splice(pi, 1); break; }
@@ -591,7 +596,13 @@ function _deltaRows(delta, present) {
   }
   var dropped = rows.dropped.filter(function (row) {
     var nm = row && row.name;
-    return !nm || pairedNames[_normGearName(nm)] !== true;
+    if (!nm) return true;
+    var key = _normGearName(nm);
+    // A PAIR IS A SWAP even when the pack does not hold the outgoing row yet:
+    // the trade is what the mode changes about the plan, and that is exactly
+    // what an empty pack is deciding whether to adopt.
+    if (pairedNames[key] === true) return false;
+    return held[key] === true;
   });
   var swapCount = 0;
   for (i = 0; i < addPairs.length; i++) if (addPairs[i].from) swapCount++;
@@ -603,7 +614,11 @@ function _deltaRows(delta, present) {
       ? (inWt - Math.abs(Number(addPairs[i].from.wt) || 0))
       : inWt;
   }
-  return { dropped: dropped, added: rows.added, addPairs: addPairs, swapCount: swapCount, netShown: netShown };
+  var added = rows.added.filter(function (row) {
+    var nm = row && row.name;
+    return !nm || held[_normGearName(nm)] !== true;
+  });
+  return { dropped: dropped, added: added, addPairs: addPairs, swapCount: swapCount, netShown: netShown };
 }
 
 function _deltaBlockHtml(m, delta) {
@@ -678,6 +693,22 @@ function _deltaBlockHtml(m, delta) {
     : (isUl
       ? _t('widget.gearPack.advice.deltaAddsHere', 'Ultralight adds {wt} to this pack', { wt: _fmtWt(dwG) })
       : _t('widget.gearPack.advice.deltaAdds', 'Switching to Ultralight would add {wt}', { wt: _fmtWt(dwG) }));
+  // ADD-ONLY VISIBLE ROWS over a plan that is NET LIGHTER is the one case the
+  // rows cannot speak for: the drops are in other slots, outside the list under
+  // the headline. State the plan's own figure instead of an "adds N g" the
+  // reader would take as the mode's outcome (the reported "+770 g" headline
+  // beside "−710 g" plan comparison).
+  if (!dropCount && !swapCount && addPairs.length && dwG > 0
+      && delta && isFinite(delta.dwG) && delta.dwG < 0) {
+    // Mode-relative like every other headline in this block: on the Ultralight
+    // card the comparison describes THIS pack, not a switch that already
+    // happened.
+    headline = isUl
+      ? _t('widget.gearPack.advice.deltaPlanLighterHere',
+        'This pack is {wt} lighter than Recommendations', { wt: _fmtWt(Math.abs(delta.dwG)) })
+      : _t('widget.gearPack.advice.deltaPlanLighter',
+        'Ultralight is {wt} lighter than Recommendations', { wt: _fmtWt(Math.abs(delta.dwG)) });
+  }
   // ── Only what the press would CHANGE ───────────────────────────────────
   // A trade row is news only if it moves this checklist: "adds Windshirt" beside
   // a checklist already carrying a Windshirt of the same weight describes
@@ -1035,6 +1066,12 @@ function _starterItemsHtml(group, groupIdx) {
   // time and full width, so every row has the whole column and nothing is hidden
   // behind an "and N more".
   var rows = '';
+  // The ✨ badge names the TIER (the plan's pick), not the Recommended strategy.
+  // In Ultralight it says so — otherwise a switched pack's advice list still
+  // read like the Recommended mode (user report).
+  var tierLabel = _gearMode() === 'ultralight'
+    ? _t('widget.gearPack.badge.ultralightPick', 'Ultralight pick')
+    : _t('widget.gearpack.v2.tagRec', 'Recommended');
   for (var i = 0; i < items.length; i++) {
     var it = items[i] || {};
     var name = String(it.name || '');
@@ -1083,8 +1120,8 @@ function _starterItemsHtml(group, groupIdx) {
         + '<span class="gpa-item-name" title="' + _esc(name) + '">' + _esc(name) + '</span>'
         + (recommended
           ? '<span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="'
-            + _esc(_t('widget.gearpack.v2.tagRec', 'Recommended')) + '" title="'
-            + _esc(_t('widget.gearpack.v2.tagRec', 'Recommended')) + '">\u2728</span>'
+            + _esc(tierLabel) + '" title="'
+            + _esc(tierLabel) + '">\u2728</span>'
           : '')
         // NOT IN YOUR CLOSET, in the checklist's own purple identity and its
         // compact icon form: the word would eat the name at a 360px column, and
