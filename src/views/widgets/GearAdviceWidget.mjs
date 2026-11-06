@@ -475,12 +475,40 @@ function _modeNoun(mode) {
 function _rowHtml(kind, row) {
   var it = row || {};
   var wt = Number(it.wt) || 0;
-  // A SWAP names BOTH halves: the pick it brings in, and the row it replaces.
-  // "swapped for X" is the sentence the drop side already carries, read from
-  // the other end of the same trade — one vocabulary, either direction.
-  var to = ((kind === 'drop' || kind === 'swap') && it.to)
-    ? '<span class="gpa-to">' + _esc(_t('widget.gearPack.advice.swappedFor', 'swapped for {name}',
-      { name: it.to })) + '</span>'
+  // A SWAP states BOTH halves as two stacked lines — the row it replaces on top,
+  // the pick taking its place below — instead of a sentence. The "swapped for
+  // <name>" note is gone (user report: "we do not need the word swapped for … we
+  // are showing 150 g but we do not know if 150 g is lighter or heavier than the
+  // old element, or it is just the weight of the new item"): the tag beside it
+  // already said Swap, so the words only repeated the tag, and ONE weight under
+  // two names could not say whose it was. Each line carries its own name and its
+  // own weight, and the saving between them is the third column — the same shape
+  // the per-row swaps block uses, so the card has ONE idea of what a swap looks
+  // like. The arrow is CSS (`.gpa-swap-new .gpa-to`), not a word to translate.
+  if (kind === 'swap') {
+    var fromWt = Number(it.fromWt) || 0;
+    var saved = (fromWt > 0 && wt > 0) ? (fromWt - wt) : 0;
+    return '<li class="gpa-row gpa-row--swap gpa-row--tagged">'
+      + '<span class="gpa-tag gpa-tag--swap">'
+      + _esc(_t('widget.gearPack.advice.deltaSwapTag', 'Swap')) + '</span>'
+      + '<span class="gpa-swap-lines">'
+      + (it.to
+        ? '<span class="gpa-swap-line gpa-swap-old"><span class="gpa-name">' + _esc(it.to) + '</span>'
+          + (fromWt > 0 ? '<span class="gpa-wt gpa-wt--before">' + _esc(_fmtWt(fromWt)) + '</span>' : '')
+          + '</span>'
+        : '')
+      + '<span class="gpa-swap-line gpa-swap-new"><span class="gpa-to">' + _esc(it.name || '') + '</span>'
+      + (wt > 0 ? '<span class="gpa-wt">' + _esc(_fmtWt(wt)) + '</span>' : '')
+      + '</span></span>'
+      + (saved > 0 ? '<span class="gpa-save">\u2212' + _esc(_fmtWt(saved)) + '</span>' : '')
+      + '</li>';
+  }
+  // The DROP side of a trade the OWNER stated: this row leaves and the named pick
+  // takes its place. Named once, behind the arrow that says so, instead of the
+  // retired phrase — a drop is not a swap, so it keeps its tag and takes no
+  // second weight line.
+  var to = (kind === 'drop' && it.to)
+    ? '<span class="gpa-to gpa-to--arrow">' + _esc(it.to) + '</span>'
     : '';
   return '<li class="gpa-row"><span class="gpa-tag gpa-tag--' + kind + '">'
     // The chip's own words for the two lists (`widget.gearPack.delta.drops`
@@ -707,7 +735,16 @@ function _deltaBlockHtml(m, delta) {
   for (i = 0; i < dropped.length; i++) rows += _rowHtml('drop', dropped[i]);
   for (i = 0; i < addPairs.length; i++) {
     rows += addPairs[i].from
-      ? _rowHtml('swap', { name: addPairs[i].to.name, wt: addPairs[i].to.wt, to: addPairs[i].from.name })
+      // BOTH weights travel with the row: the swap line states the outgoing row's
+      // weight beside its name and the incoming one's beside its own, which is
+      // the only way the reader can tell a lighter pick from a heavier one
+      // without doing arithmetic on a single figure.
+      ? _rowHtml('swap', {
+        name: addPairs[i].to.name,
+        wt: addPairs[i].to.wt,
+        to: addPairs[i].from.name,
+        fromWt: addPairs[i].from.wt
+      })
       : _rowHtml('add', addPairs[i].to);
   }
   // The rebuild note states what the ONE button below it will do, so the two

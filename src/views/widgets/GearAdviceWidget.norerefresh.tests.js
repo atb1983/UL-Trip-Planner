@@ -502,10 +502,25 @@ async function runTests() {
     }));
     t.assert(html.indexOf('gpa-tag gpa-tag--swap">Swap<') !== -1,
       'THE REPORT: a replacement is tagged Swap (got ' + html + ')');
-    t.assert(/gpa-name">UL Softshell</.test(html) && html.indexOf('swapped for Softshell') !== -1,
-      'and names the row it would replace (got ' + html + ')');
-    t.assert(html.indexOf('gpa-name">Softshell</') === -1,
-      'the paired drop is not also listed as a second row');
+    // TWO LINES, EACH WITH ITS OWN WEIGHT (user report: "we do not need the word
+    // swapped for … we are showing 150 g but we do not know if 150 g is lighter
+    // or heavier than the old element, or it is just the weight of the new
+    // item"). The upper line is the row leaving the pack, the lower the pick
+    // taking its place, so a single figure under two names cannot be misread.
+    t.assert(html.indexOf('swapped for') === -1,
+      'the retired "swapped for" phrase is gone (got ' + html + ')');
+    t.assert(html.indexOf('gpa-name">Softshell</span><span class="gpa-wt gpa-wt--before">420 g<') !== -1,
+      'the row it replaces is named on the upper line with ITS weight (got ' + html + ')');
+    t.assert(html.indexOf('gpa-to">UL Softshell</span><span class="gpa-wt">320 g<') !== -1,
+      'and the incoming pick sits on the lower line with its own weight (got ' + html + ')');
+    t.assert(html.indexOf('\u2212100 g') !== -1,
+      'so the difference between them is stated rather than left to arithmetic (got ' + html + ')');
+    // Named ONCE — on the swap row's upper line — and never again as its own
+    // Drops row, which is the double listing this guarded against.
+    t.assert((html.match(/gpa-name">Softshell</g) || []).length === 1,
+      'the paired drop is named once, on the swap row (got ' + html + ')');
+    t.assert(!/gpa-tag--drop[\s\S]{0,200}Softshell/.test(html),
+      'and no Drops row carries it');
     t.assert(html.indexOf('gpa-tag gpa-tag--add">Adds<') !== -1
       && html.indexOf('gpa-name">Windshirt</') !== -1,
       'an addition with no counterpart in the trade stays an add (got ' + html + ')');
