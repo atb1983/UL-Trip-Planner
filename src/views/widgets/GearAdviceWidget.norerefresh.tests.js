@@ -1180,8 +1180,13 @@ async function runTests() {
     t.assert(dark.html.indexOf('gpa-block gpa-starters') !== -1 && hasLampRow(dark.html),
       'the lamp is a row on the starters block (got '
         + (dark.html.match(/gpa-starters[\s\S]{0,80}/) || [''])[0] + ')');
-    t.assert(dark.html.indexOf('class="gpa-items-cat">Essentials') !== -1,
-      'under the Essentials category');
+    t.assert(/data-gpa-starter="0"[^>]*aria-pressed="true"/.test(dark.html)
+      && dark.html.indexOf('\u271A Essentials') !== -1,
+      'under the Essentials category, which the selected chip already names');
+    t.assert(dark.html.indexOf('gpa-items-cap') === -1
+      && dark.html.indexOf('gpa-note--total') === -1,
+      'and a one-category card repeats neither a caption nor a total (user report: '
+        + '"Essentials 1 item \u00b7 60 g is repeated twice and then 1 item \u00b7 60 g known")');
     t.assert(/04:30/.test(dark.html),
       'and its own reason names the departure that made it dark (got '
         + (dark.html.match(/gpa-item-why">[^<]+/) || [''])[0] + ')');

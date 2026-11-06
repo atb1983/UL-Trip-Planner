@@ -2918,8 +2918,10 @@ async function runTests() {
           { name: 'Hoodie', wt: 300, must: true, rec: false }] },
       { key: 'Essentials', cat: 'Essentials', label: 'Essentials',
         items: [{ name: 'Map', wt: 85, must: true, rec: false }] }] }));
-    t.assert(mixed.indexOf('2 items · 300 g known · 1 unweighed') !== -1,
-      'a partly-weighed list says how much of its total is a floor');
+    t.assert(mixed.indexOf('gpa-items-cap') === -1,
+      'the selected chip is the one place the category is named — no caption repeats it');
+    t.assert(mixed.indexOf('2 items · 300 g known · 1 unweighed') === -1,
+      'and no per-category total is printed now that the caption is gone');
     t.assert(mixed.indexOf('3 items · 385 g known · 1 unweighed') !== -1,
       'and so does the block total — never a bare sum that reads as the cost of everything');
     const allDark = render(Object.assign({}, starterModel, { starters: [

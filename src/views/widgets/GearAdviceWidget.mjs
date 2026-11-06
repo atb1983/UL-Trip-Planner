@@ -146,15 +146,6 @@ function _starterTotals(items) {
  * the real app printed the right thing: a fallback that disagrees with its own
  * key is a second, quieter vocabulary. So the fallback lives with the key.
  */
-var CAT_TOTAL_FB = {
-  'widget.gearPack.advice.catTotalOne': '{n} item · {wt}',
-  'widget.gearPack.advice.catTotal': '{n} items · {wt}',
-  'widget.gearPack.advice.catTotalPartialOne': '{n} item · {wt} known · {u} unweighed',
-  'widget.gearPack.advice.catTotalPartial': '{n} items · {wt} known · {u} unweighed',
-  'widget.gearPack.advice.catTotalNoWeightsOne': '{n} item · weights unknown',
-  'widget.gearPack.advice.catTotalNoWeights': '{n} items · weights unknown'
-};
-
 var START_TOTAL_FB = {
   'widget.gearPack.advice.startTotalOne': '{n} item · {wt} known',
   'widget.gearPack.advice.startTotal': '{n} items · {wt} known',
@@ -163,22 +154,6 @@ var START_TOTAL_FB = {
   'widget.gearPack.advice.startTotalNoWeightsOne': '{n} item · weights unknown',
   'widget.gearPack.advice.startTotalNoWeights': '{n} items · weights unknown'
 };
-
-/** The picked category's caption key. */
-function _catTotalKey(t) {
-  if (t.knownG <= 0) {
-    return t.n === 1 ? 'widget.gearPack.advice.catTotalNoWeightsOne'
-      : 'widget.gearPack.advice.catTotalNoWeights';
-  }
-  // The `n` count needs BOTH numbers in the same key pair: the first version of
-  // this hard-pluralised every shape and printed "1 items" on a single-item
-  // list — caught by the test that pins the caption, not by reading it.
-  if (t.unweighed > 0) {
-    return t.n === 1 ? 'widget.gearPack.advice.catTotalPartialOne'
-      : 'widget.gearPack.advice.catTotalPartial';
-  }
-  return t.n === 1 ? 'widget.gearPack.advice.catTotalOne' : 'widget.gearPack.advice.catTotal';
-}
 
 /** The whole block's total key. */
 function _startTotalKey(t) {
@@ -1217,9 +1192,13 @@ function _startersHtml(m, opts) {
     { n: all.n, wt: _fmtWt(all.knownG), u: all.unweighed });
 
   var st = _starterTotals(sel.items);
-  var capKey = _catTotalKey(st);
-  var cap = _t(capKey, CAT_TOTAL_FB[capKey],
-    { n: st.n, wt: _fmtWt(st.knownG), u: st.unweighed });
+  // ONE STATEMENT PER FACT. The selected chip already names the category, its
+  // item count and its weight, so a caption above the rows repeated it verbatim
+  // and the footer repeated it a third time (user report: "Essentials 1 item ·
+  // 60 g is repeated twice and then 1 item · 60 g known"). The footer earns its
+  // place only when it sums MORE than one category, or when it has to disclose
+  // unweighed items the chip's known-weight figure cannot.
+  var showTotal = groups.length > 1 || all.unweighed > 0;
   var selIdx = groups.indexOf(sel);
   var addThese = _t(st.n === 1 ? 'widget.gearPack.advice.addTheseOne'
     : 'widget.gearPack.advice.addThese',
@@ -1237,8 +1216,6 @@ function _startersHtml(m, opts) {
     + '<div class="gpa-chips" role="group" aria-label="' + _esc(_t('widget.gearPack.advice.pickCategory',
       'Categories this trip asks for')) + '">' + chips + '</div>'
     + '<div class="gpa-items-wrap" aria-live="polite">'
-    + '<div class="gpa-items-cap"><span class="gpa-items-cat">' + _esc(sel.label) + '</span> '
-    + '<span class="gpa-items-cap-t">' + _esc(cap) + '</span></div>'
     + _starterItemsHtml(sel, selIdx)
     + '<div class="gpa-acts"><button type="button" class="'
     + (opts.primary === false ? 'gpa-btn gpa-btn--ghost' : 'gpa-btn gpa-btn--primary')
@@ -1247,7 +1224,7 @@ function _startersHtml(m, opts) {
       { n: st.n, cat: sel.label })) + '">'
     + _esc(addThese) + '</button></div>'
     + '</div>'
-    + '<p class="gpa-note gpa-note--total">' + _esc(blockTotal) + '</p>'
+    + (showTotal ? '<p class="gpa-note gpa-note--total">' + _esc(blockTotal) + '</p>' : '')
     + '</div>';
 }
 
