@@ -100,6 +100,25 @@ assert(controller.open({ slot: ownerSlot }) === true
 assert(controller.close({ slot: ownerSlot }) === true && controller.isOpen() === false,
   'the source slot can tear down its modal session');
 
+/* ── THE ✕ CLOSES BY ITSELF (user report: "the X button is no longer closing
+   the gear checklist"). The delegated bubble handler on the overlay is not
+   enough: an ancestor that stops propagation — the focus trap, the shell —
+   leaves a ✕ that takes focus and does nothing. So the button carries its own
+   capture-phase listener, and this asserts the control itself ends the
+   session, not merely that a handler exists somewhere. */
+const beforeClosePress = closes.length;
+assert(controller.open({ slot: { id: 'close-slot' } }) === true,
+  'opens a session so the ✕ can be pressed');
+const closeHost = controller.element();
+const closeHandlers = closeHost && closeHost.close && closeHost.close._events && closeHost.close._events.click;
+assert(Array.isArray(closeHandlers) && closeHandlers.length === 1,
+  'the ✕ carries its own click listener (the delegated path can be swallowed)');
+if (Array.isArray(closeHandlers) && closeHandlers.length) {
+  closeHandlers[0]({ stopPropagation() {} });
+}
+assert(controller.isOpen() === false && closes.length === beforeClosePress + 1,
+  'and pressing the ✕ closes the dialog (got open=' + controller.isOpen() + ')');
+
 const styleNode = makeNode('style', false);
 const styleDoc = { head: { appendChild(node) { styleNode.id = node.id; styleNode.textContent = node.textContent; } }, createElement() { return makeNode('style', false); } };
 assert(context.injectGearPackEditModalStyles(styleDoc) === true
