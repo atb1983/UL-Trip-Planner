@@ -349,7 +349,7 @@ function makeFakeEl(tag) {
       if (html.indexOf('data-gp-em-mode="edit"') !== -1) {
         // Parse the LOCKED state out of the painted markup rather than assuming
         // it. A locked segment must be focusable (aria-disabled, never native
-        // disabled) so its "unlocks once you start the trip" reason can be
+        // disabled) so its "unlocks once you confirm the pack" reason can be
         // announced — a stub that hard-codes availability would let a regression
         // that re-adds `disabled` pass.
         this._els['[data-gp-em-mode]'] = ['edit', 'packmap', 'deadweight', 'summary'].map((mode, mi) => {
@@ -4079,7 +4079,8 @@ async function runTests() {
   await tester.group('Edit Pack modal: segmented control (Edit Pack / Dead Weight / Summary)', (t) => {
     // User request: the trip lifecycle decides which segments the modal
     // offers AND which one it opens on —
-    //   created  (pre-deploy) → checklist only;          default checklist
+    //   created  (pre-deploy) → checklist (+ dead weight once confirmed);
+    //                           default checklist
     //   started  (active)     → checklist + dead weight;  default dead weight
     //   finished (complete)   → dead weight + summary;    default summary
     //                           (the checklist / Edit Pack segment is DISABLED)
@@ -4148,7 +4149,16 @@ async function runTests() {
         mounts.push({ el: el, props: p || {} });
         return realMount.apply(sb.sandbox.window, arguments);
       };
-      editPackHandler({ stopPropagation: function () {} });
+      // An UNCONFIRMED pack renders the checklist card, which has no "Edit
+      // Pack" action to intercept — so the dialog is opened through the
+      // widget's own published seam in that case. Without this the locked-step
+      // cases could only be written against a CONFIRMED pack, which is exactly
+      // the state where they are no longer locked.
+      if (typeof editPackHandler === 'function') {
+        editPackHandler({ stopPropagation: function () {} });
+      } else if (sb.sandbox.window.gearPackOpenEditModal) {
+        sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+      }
       const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
       const segBtns = ov.querySelectorAll('[data-gp-em-mode]');
       return {
@@ -4177,8 +4187,9 @@ async function runTests() {
       };
     }
 
-    // ── created: the checklist is the only view ─────────────────────────
-    const pre = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
+    // ── created: the checklist is the only writing view ─────────────────
+    // An UNCONFIRMED pack keeps the audit locked: the list is still a draft.
+    const pre = openModal({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
     t.assert(pre.ov, 'Edit Pack modal opens');
     // The count is read from the SHIPPED markup, not from the mock's synthesized
     // buttons (the mock always materializes the full mode list, so it cannot
@@ -4193,16 +4204,26 @@ async function runTests() {
       && segMarkup(pre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1,
       'created: the checklist segment is active and the modal opens on it');
     t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') !== -1,
-      'created: Dead Weight is disabled (nothing carried yet)');
+      'created: Dead Weight is locked until the pack is confirmed');
     t.assert(segMarkup(pre.ov._innerHTML, 'summary') !== '',
       'created: the Summary stage is painted — the flow is readable before it unlocks');
-    t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('title="Dead weight unlocks once you start the trip"') !== -1,
-      'created: the disabled Dead Weight segment states its reason');
+    t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('title="Dead weight unlocks once you confirm the pack"') !== -1,
+      'created: the locked Dead Weight segment states its reason');
     pre.clickSeg(2);
     t.assert(pre.segBtns[0].getAttribute('aria-current') === 'step'
       && pre.segBtns[1].getAttribute('aria-current') !== 'step'
       && pre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
       'created: clicking a disabled segment never selects it (the checklist stays)');
+
+    // ── created + CONFIRMED: the audit unlocks without starting the trip ──
+    // User request: the audit "is available when the user confirms the pack,
+    // otherwise remains locked". Confirming is the act that names the bag the
+    // review is about, so it is the gate — not the trip's start.
+    const confirmedPre = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
+    t.assert(segMarkup(confirmedPre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') === -1,
+      'created: confirming the pack unlocks Dead Weight');
+    t.assert(segMarkup(confirmedPre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1,
+      'created: …while the checklist stays the segment it opens on');
 
     // ── started: dead weight leads, the checklist stays available ────────
     const live = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
@@ -4280,7 +4301,7 @@ async function runTests() {
     // made them unreachable by EVERY path: a disabled button cannot take focus,
     // the roving tabindex had already put them at -1, and the arrow handler
     // filtered on `.disabled`. So the title explaining what would unlock them
-    // ("Dead weight unlocks once you start the trip") could never be hovered,
+    // ("Dead weight unlocks once you confirm the pack") could never be hovered,
     // focused, or announced — the user saw a dead control and no way to learn
     // why. APG's tabs pattern keeps disabled tabs focusable for exactly this
     // reason: aria-disabled + a described-by reason.
@@ -4306,17 +4327,19 @@ async function runTests() {
       '…and the selected stage is unchanged by focusing a locked one');
 
     // ── the PHASE outranks a leftover legacy stamp (user report) ───────────
-    // An Active Trip the user has NOT started must open on the checklist with
-    // Dead Weight + Summary locked — even when an earlier trip left a deploy
-    // or completion stamp in localStorage. The stamps are a rescue for a
-    // confirm state that predates the phase key, never an override of one.
+    // An Active Trip the user has NOT started must open on the checklist — even
+    // when an earlier trip left a deploy or completion stamp in localStorage.
+    // The stamps are a rescue for a confirm state that predates the phase key,
+    // never an override of one. Dead Weight follows the CONFIRM state on this
+    // phase, so a confirmed pre-deploy pack keeps the audit reachable while the
+    // stamp still cannot make the trip look started.
     const stampPre = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
       { storage: { 'mission_deployed_at': '1700000000000' } });
     t.assert(segMarkup(stampPre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1,
       'unstarted trip + leftover mission_deployed_at: Edit Pack is the default segment');
-    t.assert(segMarkup(stampPre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') !== -1
+    t.assert(segMarkup(stampPre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') === -1
       && segMarkup(stampPre.ov._innerHTML, 'summary') !== '',
-      'unstarted trip + leftover stamp: Dead Weight stays locked, and the flow still shows every stage');
+      'unstarted trip + leftover stamp: the confirmed pack keeps Dead Weight open, and the flow shows every stage');
     t.assert(stampPre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
       'unstarted trip + leftover stamp: the modal opens on the checklist, not the audit');
 
