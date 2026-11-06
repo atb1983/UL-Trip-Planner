@@ -1783,15 +1783,16 @@ async function runTests() {
   await tester.group('pack-context has one collapsible detail (disclosure + status row)', (t) => {
     // v2 consolidation: ONE gp-pack-context panel; detail folds via the
     // disclosure button / status row (data-gp-wx-toggle), not a second head.
-    t.assert(/\.gp-pc-disclose \{[^}]*cursor:pointer/.test(mjsSrc),
-      'disclosure button is interactive (cursor:pointer)');
-    t.assert(/\.gp-pack-context\.gp-wx-collapsed \.gp-pc-chev \{[^}]*rotate\(-90deg\)/.test(mjsSrc),
-      'collapsed state rotates the disclosure chevron -90deg');
-    t.assert(/\.gp-pack-context\.gp-wx-collapsed \.gp-wx-body/.test(mjsSrc)
-      && /display:none/.test((/\.gp-pack-context\.gp-wx-collapsed \.gp-wx-body[^{]*\{[^}]*\}/.exec(mjsSrc) || [''])[0]),
-      'collapsed state hides the detail body');
-    t.assert(/\.gp-pack-context:not\(\.gp-wx-collapsed\) \.gp-fc-strip--mini \{[^}]*display:none/.test(mjsSrc),
-      'expanded state hides the mini row so pills never duplicate the full strip');
+    // SIMPLIFIED (user request: "let's just have 1 line with the strategy
+    // component and then the pills … show the expanded version in just a dialog
+    // that can be accessed by a ? button"). The `?` is the only door; the dialog
+    // is a floating card and `hidden` is its one open/closed owner.
+    t.assert(/\.gp-pc-help \{[^}]*cursor:pointer/.test(mjsSrc),
+      'the `?` that opens the rules is interactive (cursor:pointer)');
+    t.assert(/\.gp-wx-dialog\[hidden\] \{[^}]*display:none/.test(mjsSrc),
+      'a closed dialog is hidden by its own `hidden` attribute');
+    t.assert(/\.gp-pc-pills \{[^}]*flex:1 1 auto/.test(mjsSrc),
+      'the pills share the one row with the strategy chip');
     t.assert(/\.gp-pc-right \{[^}]*margin-left:auto/.test(mjsSrc),
       'shortcuts stay pinned to the RIGHT of row 1 (margin-left:auto)');
 
@@ -1804,99 +1805,81 @@ async function runTests() {
       'one pack-context panel renders');
     t.assert(slot._innerHTML.indexOf('gp-strategy-bar') === -1,
       'old separate strategy bar is gone');
-    t.assert(slot._innerHTML.indexOf('data-gp-wx-toggle="1"') !== -1,
-      'disclosure/status carry the toggle hook');
-    t.assert(slot._innerHTML.indexOf('aria-controls="gp-wx-body"') !== -1,
-      'toggle controls the detail body');
-    t.assert(/aria-expanded="false"/.test(slot._innerHTML)
-      && slot._innerHTML.indexOf('gp-wx-collapsed') !== -1,
-      'detail condensed by default (aria-expanded=false + gp-wx-collapsed)');
+    t.assert(slot._innerHTML.indexOf('data-gp-wx-open="1"') !== -1
+      && slot._innerHTML.indexOf('aria-controls="gp-wx-body"') !== -1,
+      'the `?` opens the rules dialog and names the element it controls');
+    t.assert(/class="gp-wx-dialog[^"]*" id="gp-wx-body"[^>]*role="dialog"[^>]*hidden/.test(slot._innerHTML)
+      && /data-gp-wx-open="1"[^>]*aria-expanded="false"/.test(slot._innerHTML.replace(/<span[^>]*>/g, '')),
+      'the dialog is closed by default (`hidden` + aria-expanded=false)');
     t.assert(slot._innerHTML.indexOf('gp-fc-strip--mini') !== -1
       && slot._innerHTML.indexOf('gp-pc-pills') !== -1,
-      'status row ships the mini trigger-pill row');
-    t.assert(slot._innerHTML.indexOf('gp-pc-disclose') !== -1,
-      'disclosure button present when weather detail can expand');
+      'the one row ships the mini trigger-pill row');
+    t.assert(slot._innerHTML.indexOf('gp-pc-help') !== -1,
+      'the `?` is present whenever there are rules to explain');
     t.assert(slot._innerHTML.indexOf('gp-wx-ctx') !== -1
         && slot._innerHTML.indexOf('gp-wx-ctx') > slot._innerHTML.indexOf('gp-wx-body'),
-      'advisory lives INSIDE the collapsible detail body');
+      'advisory lives INSIDE the rules dialog');
+    t.assert(slot._innerHTML.indexOf('gp-pc-row2') === -1
+      && slot._innerHTML.indexOf('gp-pc-row3') === -1,
+      'there is no second or third row: one line, then the dialog');
     t.assert(slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') !== -1
       && slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"') !== -1,
       'shortcuts render inside the pack-context row-1 right cluster');
 
-    // Click the disclosure → EXPANDS (persisted '0'); second click collapses.
+    // THE `?` OPENS THE RULES DIALOG (user request), its ✕ closes it, and the
+    // dialog's own `hidden` is the single open/closed owner. The choice is still
+    // remembered under td_gear_wx_banner_fold, so the dialog reopens the way the
+    // user left it.
+    const wxDlg = { hidden: true, querySelector() { return null; } };
+    const wxTriggers = [{ _expanded: 'false', setAttribute(a, v) { if (a === 'aria-expanded') this._expanded = v; } }];
     const wxPanel = {
-      _klass: 'gp-pack-context gp-wx-collapsed',
-      classList: {
-        contains(c) { return wxPanel._klass.split(/\s+/).indexOf(c) !== -1; },
-        toggle(c, force) {
-          const has = wxPanel.classList.contains(c);
-          const on = force === undefined ? !has : !!force;
-          wxPanel._klass = on ? (wxPanel._klass + ' ' + c).trim() : wxPanel._klass.split(/\s+/).filter((k) => k !== c).join(' ');
-          return on;
-        },
-      },
-      querySelectorAll() { return []; },
+      querySelector(sel) { return sel === '#gp-wx-body' ? wxDlg : null; },
+      querySelectorAll() { return wxTriggers; },
     };
-    const wxHead = {
-      _expanded: 'true',
-      setAttribute(a, v) { if (a === 'aria-expanded') wxHead._expanded = v; },
+    const wxOpen = {
+      closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : sel === '.gp-pack-context' ? wxPanel : null; },
       click() {
-        slot._card.fire('click', {
-          target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : null; } },
-        });
+        slot._card.fire('click', { target: { closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : null; } } });
       },
-      // Real DOM closest(): toggle resolves itself, then walks up to the panel
-      // — the widget calls toggle.closest('.gp-pack-context').
-      closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-pack-context' ? wxPanel : null; },
     };
-    const fireToggle = () => slot._card.fire('click', {
-      target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-pack-context' ? wxPanel : null; } },
-    });
-    fireToggle();
-    t.assert(!wxPanel.classList.contains('gp-wx-collapsed'),
-      'clicking the disclosure EXPANDS the condensed-by-default detail');
-    t.assert(wxHead._expanded === 'true',
-      'aria-expanded flips to true when expanded');
-    t.assert(sb.storage['td_gear_wx_banner_fold'] === '0',
-      'expand persisted as 0 under td_gear_wx_banner_fold');
-    fireToggle();
-    t.assert(wxPanel.classList.contains('gp-wx-collapsed'),
-      'second click re-collapses the detail');
-    t.assert(wxHead._expanded === 'false',
-      'aria-expanded flips to false when collapsed');
-    t.assert(sb.storage['td_gear_wx_banner_fold'] === '1',
-      'collapse persisted as 1');
+    wxOpen.click();
+    t.assert(wxDlg.hidden === false, 'the `?` opens the rules dialog');
+    t.assert(wxTriggers[0]._expanded === 'true', 'aria-expanded flips to true while it is open');
+    t.assert(sb.storage['td_gear_wx_banner_fold'] === '0', 'the open choice is persisted as 0');
+    const wxClose = {
+      closest(sel) { return sel === '[data-gp-wx-close]' ? wxClose : sel === '.gp-pack-context' ? wxPanel : null; },
+    };
+    slot._card.fire('click', { target: { closest(sel) { return sel === '[data-gp-wx-close]' ? wxClose : null; } } });
+    t.assert(wxDlg.hidden === true, 'its ✕ closes the dialog');
+    t.assert(wxTriggers[0]._expanded === 'false', 'aria-expanded returns to false');
+    t.assert(sb.storage['td_gear_wx_banner_fold'] === '1', 'and the closed choice is persisted as 1');
 
-    // Keyboard: Enter on the disclosure toggles through the delegated click path.
+    // Keyboard: Enter on the `?` goes through the same delegated click path.
     slot._card.fire('keydown', {
       key: 'Enter',
       preventDefault() {},
-      target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : null; } },
+      target: { closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : null; } },
     });
-    t.assert(!wxPanel.classList.contains('gp-wx-collapsed'),
-      'Enter on the disclosure expands the collapsed detail');
+    t.assert(wxDlg.hidden === false, 'Enter on the `?` opens the dialog');
 
-    // Re-mount restores the persisted fold: seeded collapsed ('1') renders
-    // closed, seeded expanded ('0') renders open.
+    // Re-mount: the remembered choice decides whether the dialog starts open.
     const sb2 = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}', 'td_gear_wx_banner_fold': '1' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearPackWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('gp-wx-collapsed') !== -1,
-      'persisted collapsed state restores on re-mount');
-    t.assert(/aria-expanded="false"/.test(slot2._innerHTML),
-      're-render keeps aria-expanded=false');
+    t.assert(/id="gp-wx-body"[^>]*hidden/.test(slot2._innerHTML),
+      'a remembered CLOSED choice renders the dialog closed');
     const sb3 = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}', 'td_gear_wx_banner_fold': '0' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
     const slot3 = buildMockSlot();
     sb3.sandbox.window.mountGearPackWidget(slot3);
-    t.assert(slot3._innerHTML.indexOf('gp-wx-collapsed') === -1
-      && /aria-expanded="true"/.test(slot3._innerHTML),
-      'persisted EXPANDED state restores on re-mount (user choice wins)');
+    t.assert(slot3._innerHTML.indexOf('id="gp-wx-body"') !== -1
+      && !/id="gp-wx-body"[^>]*hidden/.test(slot3._innerHTML),
+      'and a remembered OPEN choice renders it open');
   });
 
   await tester.group('Rec 4: confirm bar renders in AT context (opt-in prop) when gear not confirmed', (t) => {
@@ -9477,11 +9460,10 @@ async function runTests() {
     // PR-GP-1: the strategy group is `.gp-pc-strat` (the mode CHIP + the `⋯`
     // trigger + its popover); the three-segment bar it replaced is gone.
     const stratSegIdx = slot._innerHTML.indexOf('gp-pc-strat"');
-    const row2Idx = slot._innerHTML.indexOf('gp-pc-row2');
-    t.assert(stratSegIdx !== -1 && rightIdx > stratSegIdx
-      && slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') > rightIdx
-      && row2Idx > rightIdx,
-      'shortcuts sit in .gp-pc-right after the strategy chip and before the status row');
+    const pillsIdx = slot._innerHTML.indexOf('gp-pc-pills');
+    t.assert(stratSegIdx !== -1 && pillsIdx > stratSegIdx && rightIdx > pillsIdx
+      && slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') > rightIdx,
+      'one row: strategy, then the weather pills, then the right cluster with the shortcuts');
     // Two-path placeholder (user: "it is a search and you can also add
     // elements to your gear pack directly without gear closet") — the bar
     // must say it searches the closet AND can pack new items directly.
@@ -9676,8 +9658,8 @@ async function runTests() {
     sb2.sandbox.window.mountGearPackWidget(slot2);
     t.assert(slot2._innerHTML.indexOf('gp-pc--nw') !== -1
       && slot2._innerHTML.indexOf('gp-pc-chip--warn') !== -1
-      && slot2._innerHTML.indexOf('gp-pc-disclose') === -1,
-      'no weather → static amber status, no disclosure');
+      && slot2._innerHTML.indexOf('gp-pc-help') !== -1,
+      'no weather → static amber status, and the `?` still explains why');
     t.assert(slot2._innerHTML.indexOf('data-gp-action="open-gear-closet"') !== -1
       && slot2._innerHTML.indexOf('gp-pc-right') !== -1,
       'no weather keeps shortcuts on the RIGHT of row 1');
@@ -9709,11 +9691,12 @@ async function runTests() {
       && slot._innerHTML.indexOf('MUST / AUTO badges') === -1
       && !/\d+ rules/.test(slot._innerHTML),
       'the rules-count chip and the MUST/AUTO sentence are gone');
-    const recStatus = /<span class="gp-pc-status-txt">([\s\S]*?)<\/span>\s*<span class="gp-pc-pills">/.exec(slot._innerHTML);
-    t.assert(!!recStatus, 'the status row renders');
-    t.assert(recStatus && recStatus[1].trim() === '',
-      '...and in recommended mode the status row adds no chip and no empty sentence span (got: '
-        + (recStatus ? JSON.stringify(recStatus[1]) : 'NO MATCH') + ')');
+    // NO STATUS ROW ANY MORE: the readings are the pills in the one row, and the
+    // explanation lives in the `?` dialog, so recommended mode adds no chip and
+    // no empty sentence where a second row used to be.
+    t.assert(slot._innerHTML.indexOf('gp-pc-status-txt') === -1
+      && slot._innerHTML.indexOf('gp-pc-pills') !== -1,
+      'the one row states the weather as pills, with no second status line');
     // Ultralight is a DIFFERENT plan, not a synonym for recommended, so the
     // chip names it rather than borrowing the recommended word.
     const sbU = buildSandbox({ storage: {
@@ -19432,9 +19415,9 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // 1. One expander, covering all four families. A control added to the
     //    selector list but not to the pseudo-element rule would get
     //    `position:relative` and no target at all.
-    t.assert(/\.cat-tab, \.gp-sub-chip, \.gp-strat-chip, \.gp-pc-disclose \{ position:relative; \}/.test(mjsSrc),
+    t.assert(/\.cat-tab, \.gp-sub-chip, \.gp-strat-chip, \.gp-pc-help \{ position:relative; \}/.test(mjsSrc),
       'all four small-control families get a positioning context');
-    t.assert(/\.cat-tab::after, \.gp-sub-chip::after, \.gp-strat-chip::after, \.gp-pc-disclose::after \{/.test(mjsSrc),
+    t.assert(/\.cat-tab::after, \.gp-sub-chip::after, \.gp-strat-chip::after, \.gp-pc-help::after \{/.test(mjsSrc),
       'the expander pseudo-element covers the same four families');
 
     // 2. The expander is 44px tall and paints nothing.
