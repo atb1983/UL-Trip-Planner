@@ -4712,13 +4712,15 @@ function mountActiveTripFull(slotEl, props) {
                 '<span aria-hidden="true">🩺</span>' +
                 '<span data-i18n="travelHelper.panel.triageStart">' + _esc(_t('travelHelper.panel.triageStart', 'I have a problem')) + '</span>' +
               '</button>' +
-              '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 Emergency SOS</button>' +
+              '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 ' + _esc(_t('at.footer.sos', 'Emergency SOS')) + '</button>' +
             '</div>'
           : '';
         return '<div class="atf-footer">' + safety +
         '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
           '<span>' + (state === 'active' ? (journalOn ? '📓' : '🏁') : (launchReview ? '⚠️' : '🚀')) + '</span>' +
-          '<span>' + (state === 'active' ? (journalOn ? 'LOG MY TRIP' : 'FINISH TRIP') : 'START TRIP · LAUNCH TIMER') + '</span>' +
+          '<span>' + _esc(state === 'active'
+            ? (journalOn ? _t('at.footer.logTrip', 'LOG MY TRIP') : _t('at.footer.finishTrip', 'FINISH TRIP'))
+            : _t('at.footer.startTrip', 'START TRIP · LAUNCH TIMER')) + '</span>' +
         '</button>' +
         '</div>' +
         '</div>';
