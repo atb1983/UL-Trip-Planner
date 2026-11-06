@@ -305,7 +305,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       ov.className = 'gw-summary-overlay';
       ov.setAttribute('data-gw-summary-overlay', '');
       ov.innerHTML = _buildPackSummaryModalHtml(stamped, packed, {
-        title: 'Packed Items Summary',
+        title: _tGw('widget.gearpack.summary.title', 'Packed Items Summary'),
         closeAttr: 'data-gw-summary-close',
       });
       document.body.appendChild(ov);
@@ -314,7 +314,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // uses, so this surface is not a second design for the same dialog. It takes
       // the rows the overlay was rendered from (`stamped`, ghosts merged in above),
       // not a re-read of the pack.
-      _wirePackSummaryActions(ov, { title: 'Packed Items Summary', gear: stamped });
+      _wirePackSummaryActions(ov, { title: _tGw('widget.gearpack.summary.title', 'Packed Items Summary'), gear: stamped });
       // The Category Distribution rides in this overlay's own body now — the
       // last section of the list, built by the same builder that wrote the rows
       // it summarises, so there is nothing to mount and nothing to keep in step.
