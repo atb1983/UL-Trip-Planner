@@ -320,15 +320,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return fallback || key;
   }
 
-  // Module-scope state for forecast fold
-  // Weather banner fold — canonical collapsible head (label + rule + right
-  // chevron, mirrors .ov-section-head). CONDENSED BY DEFAULT (user request):
-  // the collapsed pack-context keeps a short pill row (.gp-pc-pills)
-  // and the full body only shows once the user expands. The choice is
-  // persisted (td_gear_wx_banner_fold) so an explicit expand survives
-  // reloads; same namespace pattern as the other td_gear_* keys.
-  var _gpWxBannerCollapsed = true;
-  var GP_WX_BANNER_FOLD_KEY = 'td_gear_wx_banner_fold';
+  // The weather detail is NOT persisted any more: it is a DIALOG that always
+  // starts closed, so the state saved for the old inline body (td_gear_wx_banner_fold)
+  // cannot pop a panel open on load. The old key is simply ignored — nothing
+  // reads it, nothing needs migrating.
   // Trip-fit relevance filter for quick-add results (user request: a
   // permanent toggle left of the category pill). ON (default) narrows the
   // dropdown to items GearKit rates for this trip's activity × temperature
@@ -5319,13 +5314,10 @@ function _gpRunPackAll(names, opts) {
     // so a stale pill can't leak across re-mounts into an unrelated search.
     var _qaPill = null;
     // Best-effort restore of the weather-banner fold state (guarded like the
-    // other widget storage reads; '1' = collapsed). Condensed is the DEFAULT
-    // (user request): only an explicit expand ('0') keeps the banner open,
-    // an absent key renders collapsed.
+    // Relevance is still remembered (a filter preference is a setting); the
+    // weather panel is deliberately NOT — it is a dialog and opens closed.
     try {
       if (window.localStorage) {
-        var _storedFold = window.localStorage.getItem(GP_WX_BANNER_FOLD_KEY);
-        _gpWxBannerCollapsed = _storedFold === null ? true : _storedFold === '1';
         var _storedRel = window.localStorage.getItem(GP_QA_RELEVANCE_KEY);
         _qaRelevanceOn = _storedRel === null ? true : _storedRel === '1';
       }
@@ -6384,7 +6376,11 @@ function _gpRunPackAll(names, opts) {
     // shortcuts stay on the RIGHT of row 1 in every state, including the
     // no-forecast / weather-off variant.)
     var pcNoWx = !hasWeather || !weatherPluginEnabled || isApiKeyMissing;
-    var pcCollapsed = pcNoWx ? true : _gpWxBannerCollapsed;
+    // ALWAYS CLOSED ON MOUNT. It is a dialog, not a body that remembers being
+    // expanded: honouring the old inline preference opened a panel over the
+    // card on load (and, while that panel was visible, the shell treated the
+    // card as modal and the search input could not be typed into).
+    var pcCollapsed = true;
     // The chip states the MODE, and now it is the ONLY place it is stated
     // (PR-GP-1): row 1 carries it beside the `⋯` that opens the mode choices,
     // and row 2's duplicate chip is gone. The mode changes the LIST'S UNIVERSE
@@ -6622,8 +6618,8 @@ function _gpRunPackAll(names, opts) {
       '<div class="gp-pc-right">' +
         _getGearShortcutsHtml() +
         (pcCanExpand
-          ? '<button type="button" class="gp-pc-help" data-gp-wx-open="1" aria-haspopup="dialog"'
-            + ' aria-expanded="' + (pcCollapsed ? 'false' : 'true') + '" aria-controls="gp-wx-body"'
+          ? '<button type="button" class="gp-pc-help" data-gp-wx-open="1"'
+            + ' aria-expanded="false" aria-controls="gp-wx-body"'
             + ' aria-label="' + _esc(pcDiscloseLbl) + '" title="' + _esc(pcDiscloseLbl) + '">?</button>'
           : '') +
       '</div>' +
@@ -6634,7 +6630,7 @@ function _gpRunPackAll(names, opts) {
     // context band and every rule chip have their one home here, and the chips
     // are still the only rendering of the rules (no second pill strip inside).
     if (pcCanExpand) {
-      body += '<div class="gp-wx-dialog gp-wx-body" id="gp-wx-body" role="dialog"'
+      body += '<div class="gp-wx-dialog gp-wx-body" id="gp-wx-body" role="group"'
         + ' aria-label="' + _esc(pcDiscloseLbl) + '"' + (pcCollapsed ? ' hidden' : '') + '>'
         + '<div class="gp-wx-dialog-head">'
         +   '<h2 class="gp-wx-dialog-h">' + _esc(pcDiscloseLbl) + '</h2>'
@@ -7191,8 +7187,8 @@ function _gpRunPackAll(names, opts) {
           for (var wxi = 0; wxi < wxTriggers.length; wxi++) {
             if (wxTriggers[wxi].setAttribute) wxTriggers[wxi].setAttribute('aria-expanded', wxNext ? 'true' : 'false');
           }
-          _gpWxBannerCollapsed = !wxNext;
-          try { window.localStorage.setItem(GP_WX_BANNER_FOLD_KEY, wxNext ? '0' : '1'); } catch (_) {}
+          // No persistence: the dialog closes when the card is re-mounted, and
+          // that is the honest default for a panel the user opened to read.
           // Focus follows the dialog: into it when it opens, back to the `?`
           // when it closes, so the keyboard never lands nowhere.
           var wxFocus = wxNext
@@ -8618,7 +8614,7 @@ function _gpRunPackAll(names, opts) {
     { kind: 'cb', own: 'data-gp-cb', host: 'data-gp-item' },
     { kind: 'cbpack', own: 'data-gp-cb-pack', host: 'data-gp-item' },
     { kind: 'cbmissing', own: 'data-gp-cb-pack', host: 'data-gp-missing' },
-    { kind: 'wx', own: 'data-gp-wx-toggle', host: null },
+    { kind: 'wx', own: 'data-gp-wx-open', host: null },
     { kind: 'act', own: 'data-gp-action', host: null },
   ];
 
@@ -8652,7 +8648,7 @@ function _gpRunPackAll(names, opts) {
         var spec = GP_FOCUS_KINDS[k];
         var own = _gpAttrValue(active, spec.own);
         if (own === null) continue;
-        // data-gp-cb and data-gp-wx-toggle are valueless markers; a keyed
+        // data-gp-cb is a valueless marker; a keyed
         // attribute (action / item name) is the identity.
         var keyVal = own === '' ? null : own;
         if (spec.host) {
@@ -9181,7 +9177,9 @@ function _gpRunPackAll(names, opts) {
       // The search component wraps icon + input + embedded clear ✕; it is the
       // flex item (flex:1), so the input fills it and the pill/panel icons
       // stay right. position:relative anchors the icon + clear to the input.
-      '.gp-qa-wrap { position:relative; flex:1; min-width:0; display:flex; align-items:center; } ' +
+      // z-index on the search control: no sibling popover may sit over the field
+      // it belongs to — an overlay above it would eat the caret's clicks.
+      '.gp-qa-wrap { position:relative; z-index:1; flex:1; min-width:0; display:flex; align-items:center; } ' +
       '.gp-qa-wrap .search-input-canonical { margin:0; flex:1; min-width:0; width:100%; } ' +
       '.gp-qa-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:14px; opacity:0.7; flex-shrink:0; color:var(--accent,#06b6d4); line-height:1; pointer-events:none; } ' +
       // The quick-add input IS the canonical search input
