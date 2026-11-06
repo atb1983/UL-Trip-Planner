@@ -3479,7 +3479,21 @@ function _scanTripTemps(dayArr, draft) {
     // pack shows, and this seam is the ONLY writer of the key. A write of the
     // value already stored changes nothing, so it announces nothing — a
     // re-render that re-writes the same mode must not refresh every companion.
-    if (m !== before) _emitPackListChanged('mode');
+    if (m !== before) {
+      // A MODE SWITCH UNPACKS THE PACK (user request: "when switching modes we
+      // need to unpack all. otherwise we run into some issues"). The modes list
+      // DIFFERENT rows, so a tick that survived the switch describes a row the
+      // new list may not carry: the footer then counts packed gear the list no
+      // longer shows, the dead-weight audit reviews rows the new trip never
+      // packed, and the confirmation gate can be reached from a stale set. The
+      // mode owns the list, so the bag starts empty against it — through the
+      // pack's own Unpack All seam (which also clears the ghost map and the
+      // used-state audit, the other two statements of packed-ness).
+      // Re-writing the SAME mode is excluded by the guard above: a re-render
+      // that re-states the current mode must not wipe the user's ticks.
+      try { gearPackChecklistMutation('unpackAll'); } catch (_) {}
+      _emitPackListChanged('mode');
+    }
     return m;
   }
 
