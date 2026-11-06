@@ -1475,21 +1475,35 @@ async function runTests() {
     // The pairing is now explicit: a layer in BOTH lists is a replacement, the
     // dropped row names the pick it moves to (`to`), and only the HEAVIEST row
     // in a slot is written — a layer packed twice is not emptied.
-    const { api } = buildCore({
-      storage: {
-        td_gear_checklist: JSON.stringify({
-          'Rain Shell': true, 'Packable Windbreaker': true,
-          'Pocket Rocket Stove': true, 'Down Quilt': true,
-        }),
-        td_gear_closet: JSON.stringify([
-          { name: 'Rain Shell', category: 'Clothing', weight: 320, subcategory: 'Clothing \uD83E\uDDE5>Shell' },
-          { name: 'Packable Windbreaker', category: 'Clothing', weight: 180, subcategory: 'Clothing \uD83E\uDDE5>Shell' },
-          { name: 'Pocket Rocket Stove', category: 'Cook & Hydration', weight: 90, subcategory: 'Cook & Hydration \uD83C\uDF73>Stove' },
-          { name: 'Down Quilt', category: 'Sleep', weight: 600, subcategory: 'Sleep \uD83D\uDECC>Bag' },
-        ]),
-        td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', nights: 2, durationDays: 2, activity: 'Hike' }),
-      },
-    });
+    const storage = {
+      td_gear_checklist: JSON.stringify({
+        'Rain Shell': true, 'Packable Windbreaker': true,
+        'Pocket Rocket Stove': true, 'Down Quilt': true,
+      }),
+      td_gear_closet: JSON.stringify([
+        { name: 'Rain Shell', category: 'Clothing', weight: 320, subcategory: 'Clothing \uD83E\uDDE5>Shell' },
+        { name: 'Packable Windbreaker', category: 'Clothing', weight: 180, subcategory: 'Clothing \uD83E\uDDE5>Shell' },
+        { name: 'Pocket Rocket Stove', category: 'Cook & Hydration', weight: 90, subcategory: 'Cook & Hydration \uD83C\uDF73>Stove' },
+        { name: 'Down Quilt', category: 'Sleep', weight: 600, subcategory: 'Sleep \uD83D\uDECC>Bag' },
+      ]),
+      td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', nights: 2, durationDays: 2, activity: 'Hike' }),
+    };
+    // THE PACK MUST OWN THE PICK IT SWAPS TO. A replacement of a slot the pack
+    // already fills is advice only when the incoming pick is in the closet (the
+    // mode's list is built from the closet — see the hold rule below), so this
+    // fixture owns the Ultralight shell pick it trades to. Without it the trade
+    // would be suppressed, which is what the following group pins.
+    const probe = buildCore({ storage }).api._strategyModeDelta('ultralight');
+    const ultraShell = (probe.added || []).find((a) => a.layer === 'shell');
+    const closet = JSON.parse(storage.td_gear_closet);
+    if (ultraShell) {
+      closet.push({
+        name: ultraShell.name, category: 'Clothing', weight: 150,
+        subcategory: 'Clothing \uD83E\uDDE5>Shell'
+      });
+    }
+    storage.td_gear_closet = JSON.stringify(closet);
+    const { api } = buildCore({ storage });
     const delta = api._strategyModeDelta('ultralight');
     const dropped = delta.swap.dropped;
     const droppedNames = dropped.map((r) => r.name);
@@ -1521,6 +1535,53 @@ async function runTests() {
       'dropped weights are grams numbers');
     t.assert(delta.swap.added.every((r) => typeof r.wt === 'number' && isFinite(r.wt)),
       'added weights are grams numbers, parsed from the catalog\'s display string');
+  });
+
+  await tester.group('the trade never offers a replacement the pack does not own', (t) => {
+    // User report: the card offered "Trail Pants -> UL Storm Pants" (and Boots,
+    // and an unowned Softshell) beside "switch to Ultralight and update my
+    // checklist" — but those UL rows are not in the closet, and the Ultralight
+    // list is built FROM the closet, so switching keeps the user's own rows and
+    // the press added gear the mode itself never carries.
+    //
+    // The rule: a replacement of a slot the pack ALREADY fills is advice only
+    // when the incoming pick is owned. An UNCOVERED role may still be filled
+    // from the catalog, because that is a genuinely missing row.
+    const storage = {
+      td_gear_checklist: JSON.stringify({ 'Rain Shell': true, 'Packable Windbreaker': true }),
+      td_gear_closet: JSON.stringify([
+        { name: 'Rain Shell', category: 'Clothing', weight: 320, subcategory: 'Clothing \uD83E\uDDE5>Shell' },
+        { name: 'Packable Windbreaker', category: 'Clothing', weight: 180, subcategory: 'Clothing \uD83E\uDDE5>Shell' },
+      ]),
+      td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', nights: 2, durationDays: 2, activity: 'Hike' }),
+    };
+    const first = buildCore({ storage }).api._strategyModeDelta('ultralight');
+    // The SHELL slot, because this fixture's pack really holds it: the catalog
+    // trade replaces that layer, so the pack's own shell row is the row a
+    // replacement would have to displace.
+    const replace = (first.dropped || []).find(function (d) { return d.layer === 'shell'; });
+    const incomingRow = (first.added || []).find(function (a) { return a.layer === 'shell'; });
+    t.assert(!!replace && !!incomingRow,
+      'precondition: the catalog trade replaces the shell layer (dropped: '
+        + JSON.stringify((first.dropped || []).map(function (d) { return d.layer; }))
+        + ', added: ' + JSON.stringify((first.added || []).map(function (a) { return a.layer; })) + ')');
+    const incoming = incomingRow.name;
+    const owns = function (name) {
+      return JSON.parse(storage.td_gear_closet).some(function (r) { return r.name === name; });
+    };
+    t.assert(!owns(incoming),
+      'precondition: the replacement is not in this closet (' + incoming + ')');
+    t.assert(!first.swap.added.some(function (r) { return r.name === incoming; })
+      && !first.swap.dropped.some(function (r) { return r.to === incoming; }),
+      'an unowned replacement is neither added nor used to drop the packed row (added: '
+        + JSON.stringify(first.swap.added.map(function (r) { return r.name; })) + ')');
+    const owned = JSON.parse(storage.td_gear_closet);
+    owned.push({ name: incoming, category: 'Clothing', weight: 150 });
+    storage.td_gear_closet = JSON.stringify(owned);
+    const second = buildCore({ storage }).api._strategyModeDelta('ultralight');
+    t.assert(second.swap.added.some(function (r) { return r.name === incoming; }),
+      'and it IS offered once the closet holds it (added: '
+        + JSON.stringify(second.swap.added.map(function (r) { return r.name; })) + ')');
   });
 
   await tester.group('_satisfiesLayer: owned closet item matches its mandatory layer', (t) => {
