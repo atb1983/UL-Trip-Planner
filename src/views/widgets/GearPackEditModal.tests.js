@@ -181,6 +181,17 @@ assert(Array.from(emittedClasses).filter((cls) => stylesheetText.indexOf('.' + c
   'no emitted class is missing from the stylesheet: '
     + Array.from(emittedClasses).filter((cls) => stylesheetText.indexOf('.' + cls) === -1).join(', '));
 
+// ONE FRAME, NOT TWO. The stage host (`#gp-em-panel`, the `[data-gp-em-main]`
+// element) draws the frame for the stages that paint their own content, but the
+// checklist mounts the pack CARD into it and the card already has a border — so
+// the dialog showed a rounded box 4px outside the card's own (user report:
+// "#gp-em-panel has a rounded border and at-card widget gp-card has border line,
+// we only need 1 (the later)"). The card's frame wins wherever a card is mounted.
+assert(/#gp-em-panel:has\(> \.gp-card\) \{ border:0; background:transparent; border-radius:0; padding:0; \}/.test(stylesheetText),
+  'the stage host drops its own border/background/radius/padding when the pack card supplies one');
+assert(/\.gp-em-main\{border-radius:16px;border:1px solid/.test(stylesheetText),
+  '…and the frameless stages (dead weight, summary) keep the panel frame, so they are not left borderless');
+
 // A flex row that pairs an ICON with a TEXT NODE must declare a `gap`.
 //
 // The companion's title shipped as `<span class="gp-em-ico">⚖️</span> Dead Weight
