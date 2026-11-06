@@ -9131,41 +9131,60 @@ function _gpRunPackAll(names, opts) {
       // These three are chosen against the LIGHTER gradient stop (the worst
       // case): fg 16.0:1, dim 7.5:1, accent 8.7:1 — and dim still measures
       // 4.5:1 through the `--off` row's 0.72 opacity.
-      '.gp-strat-pop { --gp-strat-ico:18px; position:absolute; top:calc(100% + 6px); left:0; z-index:61; width:min(320px, calc(100vw - 48px)); padding:8px; border-radius:12px; background:linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 18px 40px rgba(0,0,0,0.6); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
+      // WIDER AND LESS DULL (user request: "make this dialog wider. and currently it
+      // is a bit dull can you improve it?"). At 320px every weight line broke into
+      // short fragments beside its name, and one flat tone for three different
+      // lists read as a system menu. It is 364px now, each option is a CARD on the
+      // tinted surface, and the selected one carries a gradient, an accent edge and
+      // a check badge. The gradient the copy is measured against is UNCHANGED \u2014
+      // two stops, still the first `linear-gradient` in the rule \u2014 because the AA
+      // arithmetic in the suite reads it out of this string; the sheen is a radial
+      // layer painted over it.
+      '.gp-strat-pop { --gp-strat-ico:26px; --gp-strat-pad:11px; --gp-strat-gap:9px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(364px, calc(100vw - 48px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:14px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
+      // The option rows transition their surface, so reduced motion turns that
+      // off as well. Stated HERE and not at the end of the block on purpose: the
+      // suite reads the LAST `.gp-strat-radio { … }` rule to prove the icon + body
+      // + badge share one line, and a trailing rule keyed on this selector would
+      // be the one it measured instead.
+      '@media (prefers-reduced-motion:reduce) { .gp-strat-radio { transition:none!important; } } ' +
       // `margin:0` is load-bearing, not defensive: this rule styles a real
       // <h2>, and the UA sheet gives every h2 a block margin. The global reset
       // zeroes form controls only, so without this the heading pushes the first
       // radio down by ~0.83em.
-      '.gp-strat-pop-h { margin:0; font-size:9.5px; font-weight:800; letter-spacing:0.7px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 4px 8px; } ' +
+      '.gp-strat-pop-h { margin:0; display:flex; align-items:center; gap:7px; font-size:10px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 2px 10px; } ' +
+      // The accent tick beside the heading: the panel's one bit of chrome, and it
+      // costs no copy (nothing to translate) while giving the three cards a
+      // visible top edge to belong to.
+      '.gp-strat-pop-h::before { content:""; flex:none; width:3px; height:11px; border-radius:2px; background:var(--gp-strat-accent); box-shadow:0 0 8px rgba(125,211,252,0.6); } ' +
       // The heading used to sit flush with the ROW EDGE while every row's text sat
       // 30px in (9px padding + a 21px glyph), so it looked like it belonged to the
       // container rather than to the column the eye actually scans. The indent is
       // now DERIVED from the same padding/gap/icon the row uses — two literal
       // numbers agreeing by hand is exactly the kind of thing that drifts.
-      '.gp-strat-pop-h { padding-left:calc(9px + var(--gp-strat-ico) + 7px); padding-right:calc(9px + 18px); } ' +
+      '.gp-strat-pop-h { padding-left:calc(var(--gp-strat-pad) + var(--gp-strat-gap) - 2px); padding-right:calc(var(--gp-strat-pad) + 16px); } ' +
       // GRID, not a column flex box, for equal row heights. Two earlier attempts
       // could not do it: `align-items:stretch` is the CROSS axis in a column (so it is
       // about width), and `flex:1 1 auto` only distributes SURPLUS space, which a
       // content-sized container does not have \u2014 measured 64/64/50 with both.
       // `grid-auto-rows:1fr` is the property that actually states "same height",
       // and the 4px gap carries over unchanged, so the rhythm is untouched.
-      '.gp-strat-group { display:grid; grid-auto-rows:1fr; gap:4px; } ' +
-      '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px 9px; text-align:left; cursor:pointer; font-family:inherit; border-radius:8px; background:transparent; border:1px solid transparent; } ' +
-      '.gp-strat-radio:hover { background:rgba(255,255,255,0.07); } ' +
+      '.gp-strat-group { display:grid; grid-auto-rows:1fr; gap:6px; } ' +
+      '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:10px var(--gp-strat-pad); text-align:left; cursor:pointer; font-family:inherit; color:inherit; border-radius:11px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.07); transition:background .15s ease, border-color .15s ease, box-shadow .15s ease; } ' +
+      '.gp-strat-radio:hover { background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.15); } ' +
       '.gp-strat-radio:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       // The checked row carries THREE cues, because one tint is not enough to
       // tell "selected" from "tinted": the accent edge, the surface, and the mark
       // at its right. The edge is a left inset shadow rather than a border so the
       // row keeps its measured width and its 8px radius.
-      '.gp-strat-radio.is-active { background:rgba(6,182,212,0.16); border-color:rgba(6,182,212,0.5); box-shadow:inset 3px 0 0 var(--gp-strat-accent); } ' +
+      '.gp-strat-radio.is-active { background:linear-gradient(120deg,rgba(6,182,212,0.22),rgba(6,182,212,0.06)); border-color:rgba(6,182,212,0.55); box-shadow:inset 3px 0 0 var(--gp-strat-accent),0 6px 18px rgba(6,182,212,0.12); } ' +
       // `display:block` is the fix, and it was MISSING: both of these are bare
       // <span>s with no display declaration, so they were INLINE — the hint ran on
       // from the label as one run of text and, because an inline box has no
       // block line box, the hint measured 13px ABOVE the label's bottom
       // (overlapping it). A vertical gap between two inline spans is not a
       // thing `gap` can express, because they are not two flex items.
-      '.gp-strat-radio-t { display:block; font-size:12.5px; font-weight:750; color:var(--gp-strat-fg); } ' +
-      '.gp-strat-radio-h { display:block; margin-top:2px; font-size:10.5px; line-height:1.4; color:var(--gp-strat-fg-dim); } ' +
+      '.gp-strat-radio-t { display:block; font-size:13px; font-weight:750; letter-spacing:0.1px; color:var(--gp-strat-fg); } ' +
+      '.gp-strat-radio-h { display:block; margin-top:3px; font-size:11px; line-height:1.45; color:var(--gp-strat-fg-dim); } ' +
       
       // Unavailable is a STATED reason, not a 0.4-opacity greyed button: the
       // old segments explained themselves only in a `title` hover. The dim is
@@ -9177,14 +9196,20 @@ function _gpRunPackAll(names, opts) {
       // mark were therefore stacking one per line instead of sharing one — the
       // row read as three stacked blocks (measured: 71.9 / 97.9 / 81.6px tall
       // instead of 50.6px).
-      '.gp-strat-radio { display:flex; flex-direction:row; align-items:flex-start; gap:7px; } ' +
-      '.gp-strat-radio-ico { flex:none; display:inline-flex; justify-content:flex-start; width:var(--gp-strat-ico); margin-top:1px; color:var(--gp-strat-fg-dim); } ' +
-      '.gp-strat-radio.is-active .gp-strat-radio-ico { color:var(--gp-strat-accent); } ' +
+      '.gp-strat-radio { display:flex; flex-direction:row; align-items:flex-start; gap:var(--gp-strat-gap); } ' +
+      // The glyph sits in its own tile: three bare 18px glyphs on a flat panel is
+      // most of why the dialog read as dull, and a tile gives each option a
+      // leading edge to scan by without changing any text.
+      '.gp-strat-radio-ico { flex:none; display:inline-flex; align-items:center; justify-content:center; width:var(--gp-strat-ico); height:var(--gp-strat-ico); margin-top:1px; border-radius:8px; background:rgba(255,255,255,0.06); font-size:15px; color:var(--gp-strat-fg-dim); } ' +
+      '.gp-strat-radio.is-active .gp-strat-radio-ico { background:rgba(6,182,212,0.20); color:var(--gp-strat-accent); } ' +
       // The selection slot: present on every row so nothing reflows when the
       // check moves, filled only on the checked one. `margin-left:auto` puts it
       // in the same right-hand column the switch pill occupied.
-      '.gp-strat-radio-chk { flex:none; display:inline-flex; margin:1px 0 0 auto; color:var(--gp-strat-accent); } ' +
-      '.gp-strat-radio-chk-ico { display:inline-flex; font-size:15px; line-height:1; } ' +
+      '.gp-strat-radio-chk { flex:none; display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; margin:1px 0 0 auto; border-radius:99px; color:var(--gp-strat-accent); } ' +
+      // …and the slot becomes a BADGE on the row that is actually chosen, so the
+      // state is a filled disc rather than a glyph floating in empty space.
+      '.gp-strat-radio.is-active .gp-strat-radio-chk { background:rgba(6,182,212,0.20); box-shadow:inset 0 0 0 1px rgba(125,211,252,0.45); } ' +
+      '.gp-strat-radio-chk-ico { display:inline-flex; font-size:13px; line-height:1; } ' +
       '.gp-strat-radio-body { flex:1 1 auto; min-width:0; } ' +
       '.gp-strat-radio--off .gp-strat-radio-note { font-size:9.5px; font-weight:750; letter-spacing:0.3px; text-transform:uppercase; color:#fbbf24; } ' +
       // Per-mode weight line (user request): a third, quieter row under the
@@ -9193,7 +9218,9 @@ function _gpRunPackAll(names, opts) {
       // numbers line up for a glance comparison.
       '.gp-strat-radio-wt { display:block; margin-top:3px; font-size:10px; font-weight:750; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; font-feature-settings:\'tnum\' on; } ' +
       '.gp-strat-radio.is-active .gp-strat-radio-wt { color:#bae6fd; } ' +
-      '.gp-strat-note { margin:6px 4px 0; font-size:9.5px; line-height:1.45; color:var(--gp-strat-fg-dim); } ' +
+      // Separated by a hairline so the caveat reads as the panel's footer rather
+      // than as a fourth, dimmer option.
+      '.gp-strat-note { margin:8px 2px 0; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); font-size:10px; line-height:1.5; color:var(--gp-strat-fg-dim); } ' +
       '@media (max-width:400px) { .gp-strat-pop { width:calc(100vw - 32px); } } ' +
       '@media (prefers-reduced-motion:reduce) { .gp-strat-pop { transition:none!important; } } ' +
       // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
