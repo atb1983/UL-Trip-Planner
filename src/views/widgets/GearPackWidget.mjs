@@ -2617,14 +2617,25 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       packedN = doneProgress ? (Number(doneProgress.packed) || 0) : 0;
       totalN = doneProgress ? (Number(doneProgress.total) || 0) : 0;
     } catch (_) { packedN = 0; totalN = 0; }
+    // CONFIRMING THE PACK FINISHES THE EDIT STAGE (user request: "this is
+    // confirmed (confirm pack action) mark it as done as well"). Confirming is
+    // the pack's last act, so it is objective evidence of completion the same
+    // way "every row packed" is — it is not a stage the user has merely opened.
+    var packConfirmed = false;
+    try { packConfirmed = (_readConfirmState() || {}).packedComplete === true; } catch (_) { packConfirmed = false; }
     var done = {
-      edit: totalN > 0 && packedN >= totalN,
+      edit: packConfirmed || (totalN > 0 && packedN >= totalN),
       packmap: !!_gpJourneySeen.packmap,
       summary: !!_gpJourneySeen.summary,
       deadweight: !!_gpJourneySeen.deadweight
     };
-    if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, def: 'deadweight', done: done };
-    if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, def: 'deadweight', done: done };
+    // The ONE stage whose tick survives being the stage ON SCREEN: a confirmed
+    // pack is finished even while its own list is in front of the user. The
+    // "never tick the stage you are working in" rule is about a REVIEW stage
+    // that has not been read yet, not about an act the user already performed.
+    var settled = { edit: packConfirmed };
+    if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, def: 'deadweight', done: done, settled: settled };
+    if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, def: 'deadweight', done: done, settled: settled };
     // PRE-DEPLOY: the audit unlocks when the pack is CONFIRMED, not when the
     // trip starts (user request: "this is available when the user confirms the
     // pack, otherwise remains locked"). Confirming is the act that says "this is
@@ -2632,9 +2643,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // about; before it the list is still being drafted. The ACTIVE phase keeps
     // its own unlock, so a user who never confirms still reaches the audit by
     // starting the trip.
-    var packConfirmed = false;
-    try { packConfirmed = (_readConfirmState() || {}).packedComplete === true; } catch (_) { packConfirmed = false; }
-    return { edit: true, packmap: hasRows, deadweight: packConfirmed, summary: hasRows, def: 'edit', done: done };
+    return { edit: true, packmap: hasRows, deadweight: packConfirmed, summary: hasRows, def: 'edit', done: done, settled: settled };
   }
 
   // Segment labels: the DICT VALUE carries the icon, so a label is resolved
@@ -2734,7 +2743,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var current = available && m === st.def;
       // A visited stage is done only once it is BEHIND the user: the stage on
       // screen is never ticked while it is the one being worked in.
-      var done = !!(st.done && st.done[m] === true) && m !== st.def;
+      var done = !!(st.done && st.done[m] === true)
+        && (m !== st.def || !!(st.settled && st.settled[m] === true));
       var lockedCopy = available ? '' : _gpEditSegLockedCopy(m);
       // `data-gp-em-done` is the single carrier of the done state: the strip is
       // painted once and `updateTabs` can only flip attributes on the controls
