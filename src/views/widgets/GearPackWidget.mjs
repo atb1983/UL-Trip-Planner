@@ -3831,6 +3831,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (!session || !mainEl) return;
     var mode = nextMode;
     if (mode === 'packmap') { _renderEditModalPackMap(mainEl); return; }
+    if (mode === 'summary') { _renderEditModalSummary(mainEl); return; }
     var props = session.props || {};
     var mountCanvas = (typeof window !== 'undefined' &&
       typeof window.mountGearPackWidget === 'function' &&
@@ -4305,16 +4306,62 @@ function _gpRunPackAll(names, opts) {
      both must carry it. Emitting it from one seam is what stops the two from
      drifting: the v2 card used to render NO overlay at all, which is why its
      `Summary` shortcut resolved to nothing and did nothing. */
-  function _gpSummaryOverlayHtml(rows, packed, strategy) {
+  // ONE "Strategy: <mode>" label, so the summary dialog and the Summary stage
+  // of the checklist cannot name different modes in the same view.
+  function _gpSummaryStrategyLabel(strategy) {
     var strat = strategy || 'manual';
+    return _tGp('widget.gearpack.strategyUsed', 'Strategy: {mode}')
+      .replace('{mode}', _tGp('widget.gearpack.strategy' + strat.charAt(0).toUpperCase() + strat.slice(1), strat));
+  }
+
+  function _gpSummaryOverlayHtml(rows, packed, strategy) {
     return '<div class="gop-pack-summary-overlay gp-summary-overlay" hidden data-gp-summary-overlay>' +
       _buildPackSummaryModalHtml(rows, packed, {
         title: _tGp('widget.gearpack.summary.title', 'Packed Items Summary'),
         closeAttr: 'data-gp-summary-close',
-        strategyLabel: _tGp('widget.gearpack.strategyUsed', 'Strategy: {mode}')
-          .replace('{mode}', _tGp('widget.gearpack.strategy' + strat.charAt(0).toUpperCase() + strat.slice(1), strat)),
+        strategyLabel: _gpSummaryStrategyLabel(strategy),
       }) +
     '</div>';
+  }
+
+  // THE SUMMARY STAGE IS THE PACK SUMMARY, not a second design of it (user
+  // request: the Summary step should show "the content of the existing
+  // #pack-summary-modal"). `_buildPackSummaryModalHtml` is that dialog's one
+  // builder, so the stage and the 🎒 dialog cannot describe different packs.
+  //
+  // Rendered INLINE: the nested `role="dialog"`/`aria-modal` and the builder's
+  // own footer (Export PDF · Done) are the DIALOG's chrome, which this modal
+  // already provides — leaving them would nest a modal inside a modal and stack
+  // two Done buttons. The content (title, strategy, metrics ribbon, sections) is
+  // untouched.
+  function _renderEditModalSummary(mainEl) {
+    if (!mainEl) return;
+    var rows = [];
+    var packed = {};
+    var strategy = 'manual';
+    try { rows = _gpPackRows() || []; } catch (_) { rows = []; }
+    try { packed = _getPackedState() || {}; } catch (_) { packed = {}; }
+    try {
+      var raw = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || 'manual';
+      strategy = raw === 'balanced' ? 'recommended' : raw;
+    } catch (_) { strategy = 'manual'; }
+    var html = '';
+    try {
+      html = _buildPackSummaryModalHtml(rows, packed, {
+        title: _tGp('widget.gearpack.summary.title', 'Packed Items Summary'),
+        strategyLabel: _gpSummaryStrategyLabel(strategy)
+      });
+    } catch (_) { html = ''; }
+    if (!html) {
+      mainEl.innerHTML = '<div class="gp-em-load-error" role="alert">'
+        + _esc(_tGp('widget.gearpack.modal.loadError', 'The gear checklist could not be loaded. Close this dialog and try again.'))
+        + '</div>';
+      return;
+    }
+    html = html
+      .replace(' role="dialog" aria-modal="true"', '')
+      .replace(/<div class="summary-modal-footer">[\s\S]*$/, '</div>');
+    mainEl.innerHTML = html;
   }
 
   /* Close it: hide, drop the modal variant, and hand the node back to the card it

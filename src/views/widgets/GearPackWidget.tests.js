@@ -4289,12 +4289,15 @@ async function runTests() {
       && liveEditMount[0].props.mode === 'checklist' && liveEditMount[0].props.readOnly === false,
       'started: Edit Pack re-mounts the main canvas as the editable checklist');
     live.clickSeg(2);
-    const liveAfterSummary = live.mainMounts();
+    // The stage paints the SAME pack summary the 🎒 dialog renders (user
+    // request), inline — not the card widget that merely links to it, and not
+    // a nested dialog.
     t.assert(live.segBtns[2].getAttribute('aria-current') === 'step'
-      && liveAfterSummary[liveAfterSummary.length - 1].props.mode === 'summary',
-      'started: Summary is a VIEW of this dialog, not a dialog of its own (got '
-        + live.segBtns[2].getAttribute('aria-current') + ' / '
-        + JSON.stringify(liveAfterSummary.map(function (m) { return m.props.mode; })) + ')');
+      && live.mainEl._innerHTML.indexOf('pack-summary-modal') !== -1
+      && live.mainEl._innerHTML.indexOf('role="dialog"') === -1
+      && live.mainEl._innerHTML.indexOf('gp-summary-card') === -1,
+      'started: Summary is a VIEW of this dialog and paints the pack summary itself (got '
+        + live.segBtns[2].getAttribute('aria-current') + ')');
 
     // ── finished: the summary leads and the checklist is closed ─────────
     // A finished trip still opens on the read-only summary (that is the mode the

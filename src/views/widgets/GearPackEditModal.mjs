@@ -187,7 +187,14 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-close{ order:3; font-family:inherit;margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
     '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} .gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
-    '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} .gp-em-load-error{margin:12px;padding:14px;border:1px solid rgba(248,113,113,0.45);border-radius:10px;background:rgba(239,68,68,0.10);color:#fecaca;font-size:12px;line-height:1.5;} ' +
+    '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
+    // The Summary stage embeds the pack-summary dialog's own markup. Those rules
+    // describe a viewport modal (fixed height, its own scroll body, its own
+    // shadow), so inside this canvas the shell is neutralised and the modal body
+    // keeps the only scroll — otherwise the stage would scroll twice.
+    '.gp-em-main .pack-summary-modal{position:static;width:auto;max-width:none;height:auto;max-height:none;overflow:visible;border:0;border-radius:0;box-shadow:none;background:transparent;animation:none;} ' +
+    '.gp-em-main .pack-summary-modal .summary-modal-body{overflow:visible;max-height:none;flex:0 1 auto;padding:12px 4px;} ' +
+    '.gp-em-load-error{margin:12px;padding:14px;border:1px solid rgba(248,113,113,0.45);border-radius:10px;background:rgba(239,68,68,0.10);color:#fecaca;font-size:12px;line-height:1.5;} ' +
     '.gp-em-side{display:flex;flex-direction:column;gap:14px;} ' +
     // How to Pack is the load map alone: the map is the whole answer to "where
     // does this go", and the weight/advisory column beside it described the
