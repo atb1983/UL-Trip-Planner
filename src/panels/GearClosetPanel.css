@@ -1290,6 +1290,18 @@
 }
 .gc-group-hdr-in > .gc-group-count,
 .gc-group-hdr-in > .gc-add-in-group { margin-left: 0 !important; }
+/* …EXCEPT in the table's header cell, where the count pill and the "+" hug the
+   cell's RIGHT edge (user request). The wrapper fills the band and the pill's
+   auto margin swallows the free space, so the label stays where it is while both
+   controls land flush right (cell side padding still keeps them off the card
+   edge). CSS only — the one-row markup contract above is untouched — and scoped
+   to the cell, so the grid/card headers keep their label-followed-by-pill
+   grouping. `flex: 0 0 auto` keeps the two controls from being squeezed out of
+   shape while a long label wraps at narrow widths. */
+.gc-group-hdr-cell .gc-group-hdr-in { width: 100%; }
+.gc-group-hdr-cell .gc-group-hdr-in > .gc-group-count,
+.gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group { flex: 0 0 auto; }
+.gc-group-hdr-cell .gc-group-hdr-in > .gc-group-count { margin-left: auto !important; }
 /* Same depth ladder for the table view's header rows. */
 .gc-group-hdr-cell[data-gc-depth="2"] { font-size: 9.5px; padding: 6px 10px 6px 18px !important; }
 .gc-group-hdr-cell[data-gc-depth="3"] {

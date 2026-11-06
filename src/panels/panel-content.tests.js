@@ -19146,6 +19146,17 @@ async function runTests() {
     t.assert(!!hdrIn && /display:\s*inline-flex/.test(hdrIn[0]) && /align-items:\s*center/.test(hdrIn[0])
       && /gap:\s*6px/.test(hdrIn[0]) && /vertical-align:\s*middle/.test(hdrIn[0]),
       'the header row centres label + count pill + "+" on one line (inline-flex)');
+    // …and in the TABLE cell those two controls hug the cell's RIGHT edge (user
+    // request: "move the badge count and the + button all the way to the right").
+    // The wrapper fills the band and the pill's auto margin swallows the free
+    // space, so the label stays put and both controls land flush right — CSS
+    // only, so the markup contract asserted above is untouched, and scoped to
+    // the cell so the grid/card headers keep their label-then-pill grouping.
+    t.assert(/\.gc-group-hdr-cell \.gc-group-hdr-in \{[^}]*width:\s*100%;/.test(gcCss)
+      && /\.gc-group-hdr-cell \.gc-group-hdr-in > \.gc-group-count \{[^}]*margin-left:\s*auto !important/.test(gcCss),
+      'the table header’s count pill and "+" are pushed to the cell’s right edge');
+    t.assert(/\.gc-group-hdr-cell \.gc-group-hdr-in > \.gc-add-in-group \{[^}]*flex:\s*0 0 auto/.test(gcCss),
+      '…and neither control is squeezed while a long label wraps at narrow widths');
     const hdrCell = gcCss.match(/\.gc-group-row td\.gc-group-hdr-cell \{[^}]*\}/);
     t.assert(!!hdrCell && /padding:\s*7px 10px/.test(hdrCell[0])
       && /border-bottom:\s*none/.test(hdrCell[0]),
