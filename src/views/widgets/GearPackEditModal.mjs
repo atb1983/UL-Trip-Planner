@@ -1771,6 +1771,13 @@ function createGearPackEditModalController(adapter) {
     }
     if (!state || state[next] !== true) return false;
     mode = next;
+    // THE STAGE BEING LEFT IS THE EVIDENCE ITS JOB IS DONE, and this is the one
+    // moment that knows both sides of the switch. The hook runs BEFORE the strip
+    // is repainted, so a tick earned by the departure is on screen in the same
+    // frame; the state is re-read afterwards for exactly that reason. Optional:
+    // a host without visit semantics ignores it.
+    if (current !== mode) call('stageLeave', [session, current, mode], null);
+    state = call('modeState', [], null) || state;
     // The stage is on the root element so mode-dependent CHROME can be a style
     // rule rather than a branch in every renderer (How to Pack hides the side
     // column this way).

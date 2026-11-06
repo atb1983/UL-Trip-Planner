@@ -2835,6 +2835,21 @@ async function runTests() {
     t.assert(mjsSrc.indexOf('gp-em-jstep--status') === -1
       && mjsSrc.indexOf('gp-em-jconfirm') === -1,
       'and the removed status chip has not come back');
+    // A VISIT IS EARNED BY LEAVING A STAGE, NOT BY PAINTING IT (user report: a
+    // brand-new trip showed How to Pack, Summary and Dead Weight ticked with an
+    // unconfirmed pack, because `renderMode` runs for every mode the controller
+    // paints and each paint recorded a visit).
+    t.assert(mjsSrc.indexOf('_gpJourneySeen[nextMode] = true') === -1
+      && /stageLeave: function \(session, from, to\)/.test(mjsSrc)
+      && /call\('stageLeave'/.test(editModalSrc),
+      'painting a stage records nothing; only leaving one counts as a visit');
+    t.assert(/var reviewDone = !!packConfirmed;/.test(mjsSrc)
+      && /packmap: reviewDone && !!_gpJourneySeen\.packmap/.test(mjsSrc)
+      && /deadweight: reviewDone && !!_gpJourneySeen\.deadweight/.test(mjsSrc),
+      'and the review stages stay open until the pack is confirmed');
+    t.assert(/if \(from && from !== to\) _gpJourneySeen\[from\] = true/.test(mjsSrc)
+      && /session !== _gpJourneySession/.test(mjsSrc),
+      'only the stage being left is recorded, and a new dialog session starts clean');
     t.assert(/mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(mjsSrc)
       && /closeGearPackEditModal/.test(mjsSrc),
       'and keeps the panel handoff as the fallback when that dialog has nothing to show');
@@ -4238,10 +4253,14 @@ async function runTests() {
       && donePass.segBtns[2].getAttribute('data-gp-em-done') === 'false',
       'a confirmed pack ticks Edit Pack; a review stage not yet read is not marked done');
     donePass.clickSeg(2); // Summary — now the stage on screen
+    // A VISIT IS RECORDED WHEN THE STAGE IS LEFT (never when it is painted,
+    // which is the bug that ticked every review on an untouched trip). A started
+    // trip opens on Dead Weight, so switching to Summary finishes Dead Weight and
+    // Summary itself — now on screen — stays open.
     t.assert(donePass.segBtns[3].getAttribute('data-gp-em-done') === '1'
       && donePass.segBtns[2].getAttribute('data-gp-em-done') === 'false'
       && donePass.segBtns[0].getAttribute('data-gp-em-done') === '1',
-      'a stage left behind is done; the stage the user is working in is not — except the confirmed checklist');
+      'the stage left behind is done, the stage on screen is not, and the confirmed checklist stays done');
     donePass.clickSeg(0); // back to the checklist
     t.assert(donePass.segBtns[2].getAttribute('data-gp-em-done') === '1'
       && donePass.segBtns[0].getAttribute('data-gp-em-done') === '1',

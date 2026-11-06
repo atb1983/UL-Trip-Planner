@@ -2596,6 +2596,26 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // In-memory only: a done tick describes this visit, not saved history, so it
   // needs no storage key or migration.
   var _gpJourneySeen = Object.create(null);
+  // The dialog session these ticks belong to: `open()` creates a new session
+  // object, so a trip the user just created inherits nothing from the last one.
+  var _gpJourneySession = null;
+
+  /** Record a visit — by LEAVING a stage, never by painting it.
+   *
+   *  This is the bug the first version shipped: `renderMode` ran for every mode
+   *  the controller painted, so opening the dialog recorded How to Pack, Summary
+   *  and Dead Weight as visited before the user had even seen them, and a brand
+   *  new trip came up with three green ticks and an unconfirmed pack (user
+   *  report). Leaving is the honest evidence: the stage was on screen and the
+   *  user moved on from it. The first paint of a session records nothing, and a
+   *  different `session` object means a different visit. */
+  function _gpJourneyTrack(session, from, to) {
+    if (session !== _gpJourneySession) {
+      _gpJourneySession = session;
+      _gpJourneySeen = Object.create(null);
+    }
+    if (from && from !== to) _gpJourneySeen[from] = true;
+  }
 
   // FOUR STAGES, one flow: Edit Pack → How to Pack → Summary → Dead Weight
   // (user request: the summary belongs BEFORE the audit — review the load, then
@@ -2627,11 +2647,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // way "every row packed" is — it is not a stage the user has merely opened.
     var packConfirmed = false;
     try { packConfirmed = (_readConfirmState() || {}).packedComplete === true; } catch (_) { packConfirmed = false; }
+    // A REVIEW STAGE IS NOT FINISHED BY BEING READ ON A DRAFT. The three reviews
+    // describe the bag the user is actually carrying — the one they CONFIRMED —
+    // so a tick needs both halves: the stage was left (seen) AND the pack is
+    // confirmed. Before confirmation the strip stays open and Dead Weight cannot
+    // even be entered, so an unconfirmed trip never shows a review as done.
+    var reviewDone = !!packConfirmed;
     var done = {
       edit: packConfirmed || (totalN > 0 && packedN >= totalN),
-      packmap: !!_gpJourneySeen.packmap,
-      summary: !!_gpJourneySeen.summary,
-      deadweight: !!_gpJourneySeen.deadweight
+      packmap: reviewDone && !!_gpJourneySeen.packmap,
+      summary: reviewDone && !!_gpJourneySeen.summary,
+      deadweight: reviewDone && !!_gpJourneySeen.deadweight
     };
     // The ONE stage whose tick survives being the stage ON SCREEN: a confirmed
     // pack is finished even while its own list is in front of the user. The
@@ -9994,13 +10020,16 @@ function _gpRunPackAll(names, opts) {
       if (state[requested] === true) return requested;
       return state[current] === true ? current : state.def;
     },
+    // A STAGE IS LEFT, NOT PAINTED. `setMode` calls this hook BEFORE it repaints
+    // the strip, so the tick a departure earns arrives in the same frame — and
+    // because a fresh dialog is a fresh `session`, a trip the user just created
+    // starts with no ticks at all.
+    stageLeave: function (session, from, to) { _gpJourneyTrack(session, from, to); },
     lockedTitle: _gpEditSegLockedCopy,
     renderMode: function (session, nextMode, mainEl, view) {
-      // A stage that has been painted is a stage the user has been through —
-      // see `_gpJourneySeen`. A visited stage is only shown DONE once it is no
-      // longer the one on screen, so the current stage never reads as finished
-      // while the user is still working in it.
-      _gpJourneySeen[nextMode] = true;
+      // Nothing is recorded here on purpose: this runs for every mode the
+      // controller paints, and recording a paint is what ticked all three
+      // reviews on an untouched trip (see `_gpJourneyTrack` / `stageLeave`).
       // The controller renders the canvas and then refreshes the companions +
       // footer itself, so the list-change fan-out is suppressed for the duration
       // (see `_gpRefreshEditModalCompanions`): one open = one companion pass.
