@@ -2582,6 +2582,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // condition elsewhere: the segmented control is built from it.
   var GP_EDIT_SEG_MODES = ['edit', 'packmap', 'summary', 'deadweight'];
 
+  // Stages the user has already been THROUGH (user request: "mark as done what
+  // the user completes"). Leaving a stage is the evidence that its job is done:
+  // the two review stages (How to Pack, Summary, Dead Weight) are reports, so
+  // seeing one is completing it. Recorded when the modal switches AWAY from a
+  // stage, so opening the dialog on Dead Weight never ticks it before it has
+  // been read. Edit Pack ignores this map — its completion is objective (every
+  // row packed), and a fresh 0-of-16 checklist must not look finished.
+  // In-memory only: a done tick describes this visit, not saved history, so it
+  // needs no storage key or migration.
+  var _gpJourneySeen = Object.create(null);
+
   // FOUR STAGES, one flow: Edit Pack → How to Pack → Summary → Dead Weight
   // (user request: the summary belongs BEFORE the audit — review the load, then
   // mark what earned nothing; the audit is the last word, not a step between
@@ -2596,8 +2607,24 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var p = gearPackChecklistProgress();
       hasRows = !!(p && Number(p.total) > 0);
     } catch (_) { hasRows = false; }
-    if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, def: 'deadweight' };
-    if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, def: 'deadweight' };
+    // DONE is a separate axis from AVAILABLE: a stage can be offered and not yet
+    // finished. Edit Pack finishes when every row is packed (and there are
+    // rows); the review stages finish when they have been looked at and left.
+    var packedN = 0;
+    var totalN = 0;
+    try {
+      var doneProgress = gearPackChecklistProgress();
+      packedN = doneProgress ? (Number(doneProgress.packed) || 0) : 0;
+      totalN = doneProgress ? (Number(doneProgress.total) || 0) : 0;
+    } catch (_) { packedN = 0; totalN = 0; }
+    var done = {
+      edit: totalN > 0 && packedN >= totalN,
+      packmap: !!_gpJourneySeen.packmap,
+      summary: !!_gpJourneySeen.summary,
+      deadweight: !!_gpJourneySeen.deadweight
+    };
+    if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, def: 'deadweight', done: done };
+    if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, def: 'deadweight', done: done };
     // PRE-DEPLOY: the audit unlocks when the pack is CONFIRMED, not when the
     // trip starts (user request: "this is available when the user confirms the
     // pack, otherwise remains locked"). Confirming is the act that says "this is
@@ -2607,7 +2634,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // starting the trip.
     var packConfirmed = false;
     try { packConfirmed = (_readConfirmState() || {}).packedComplete === true; } catch (_) { packConfirmed = false; }
-    return { edit: true, packmap: hasRows, deadweight: packConfirmed, summary: hasRows, def: 'edit' };
+    return { edit: true, packmap: hasRows, deadweight: packConfirmed, summary: hasRows, def: 'edit', done: done };
   }
 
   // Segment labels: the DICT VALUE carries the icon, so a label is resolved
@@ -2705,8 +2732,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       seq += 1;
       var available = st[m] === true;
       var current = available && m === st.def;
+      // A visited stage is done only once it is BEHIND the user: the stage on
+      // screen is never ticked while it is the one being worked in.
+      var done = !!(st.done && st.done[m] === true) && m !== st.def;
       var lockedCopy = available ? '' : _gpEditSegLockedCopy(m);
-      body += '<li class="gp-em-jstep' + (current ? ' is-current' : '') + (available ? '' : ' is-locked') + '">'
+      // `data-gp-em-done` is the single carrier of the done state: the strip is
+      // painted once and `updateTabs` can only flip attributes on the controls
+      // it already holds, so an attribute (readable in tests and styleable) is
+      // the honest seam. `.is-current` stays a class because the listener
+      // filters on it.
+      body += '<li class="gp-em-jstep' + (current ? ' is-current' : '') + (available ? '' : ' is-locked') + '"'
+        + ' data-gp-em-done="' + (done ? '1' : 'false') + '">'
         + '<button type="button" class="gp-em-jstep-btn" id="gp-em-tab-' + m + '"'
         + ' data-gp-em-mode="' + m + '" aria-controls="gp-em-panel"'
         + (current ? ' aria-current="step"' : '')
@@ -2719,7 +2755,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         + '><span class="gp-em-jstep-no" aria-hidden="true">' + seq + '</span>'
         + '<span class="gp-em-jstep-copy">'
         + '<span class="gp-em-jstep-lbl">' + _gpModalIcon(icons[m], 'gp-em-jstep-ico')
-        + _esc(_tGp(GP_EDIT_SEG_LABELS[m][0], GP_EDIT_SEG_LABELS[m][1])) + '</span>'
+        + _esc(_tGp(GP_EDIT_SEG_LABELS[m][0], GP_EDIT_SEG_LABELS[m][1]))
+        // Non-colour half of "done" (AGENTS §5.2): a visible tick plus an
+        // .sr-only word, so the state never rests on green alone.
+        + '<span class="gp-em-jstep-mark" aria-hidden="true">\u2713</span>'
+        + (done ? '<span class="sr-only">' + _esc(_tGp('widget.gearpack.modal.done', 'Done')) + '</span>' : '')
+        + '</span>'
         + '<span class="gp-em-jstep-meta">' + _esc(meta[m] || '') + '</span>'
         + '</span></button></li>';
     }
@@ -9860,6 +9901,11 @@ function _gpRunPackAll(names, opts) {
     },
     lockedTitle: _gpEditSegLockedCopy,
     renderMode: function (session, nextMode, mainEl, view) {
+      // A stage that has been painted is a stage the user has been through —
+      // see `_gpJourneySeen`. A visited stage is only shown DONE once it is no
+      // longer the one on screen, so the current stage never reads as finished
+      // while the user is still working in it.
+      _gpJourneySeen[nextMode] = true;
       // The controller renders the canvas and then refreshes the companions +
       // footer itself, so the list-change fan-out is suppressed for the duration
       // (see `_gpRefreshEditModalCompanions`): one open = one companion pass.

@@ -148,6 +148,15 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-jstep-btn[aria-disabled="true"]:hover{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-jstep-no{flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font:850 10px/1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums;} ' +
     '.gp-em-jstep.is-current .gp-em-jstep-no{border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.22);color:#e0f2fe;} ' +
+    // A finished stage: tick beside the label, green number, and the label
+    // tinted — the same "done" language as the journey band and the confirm
+    // status chip. The tick is display:none until the stage is marked done, so
+    // the markup carries it from first paint and `updateTabs` only flips the
+    // `data-gp-em-done` attribute the selectors below read.
+    '.gp-em-jstep-mark{display:none;margin-inline-start:4px;font:850 10px/1 Sora,Inter,sans-serif;color:var(--success,#10b981);} ' +
+    '.gp-em-jstep[data-gp-em-done="1"] .gp-em-jstep-mark{display:inline;} ' +
+    '.gp-em-jstep[data-gp-em-done="1"] .gp-em-jstep-lbl{color:#6ee7b7;} ' +
+    '.gp-em-jstep[data-gp-em-done="1"] .gp-em-jstep-no{border-color:rgba(16,185,129,0.5);background:rgba(16,185,129,0.16);color:#6ee7b7;} ' +
     '.gp-em-jstep-copy{display:flex;flex-direction:column;gap:1px;min-width:0;} ' +
     '.gp-em-jstep-lbl{display:flex;align-items:center;gap:4px;font:800 11px/1.2 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);white-space:nowrap;} ' +
     '.gp-em-jstep-ico{font-size:11px;line-height:1;} ' +
@@ -1561,6 +1570,14 @@ function createGearPackEditModalController(adapter) {
         }
         tab.setAttribute('tabindex', selected ? '0' : '-1');
         tab.setAttribute('aria-disabled', available ? 'false' : 'true');
+        // Done is repainted here so the tick keeps up with the pack as it is
+        // filled, not only at mount. The stage's `li` carries the attribute the
+        // CSS reads; the button echoes it so a control styled on its own still
+        // shows the state.
+        var tabDone = !!(state && state.done && state.done[tabMode] === true) && tabMode !== mode;
+        tab.setAttribute('data-gp-em-done', tabDone ? '1' : 'false');
+        var tabItem = tab.parentNode;
+        if (tabItem && tabItem.setAttribute) tabItem.setAttribute('data-gp-em-done', tabDone ? '1' : 'false');
       }
       if (available) {
         if (tab.removeAttribute) tab.removeAttribute('title');
