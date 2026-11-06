@@ -2767,15 +2767,9 @@
           '<div class="gop-cat-meta"><span class="gop-cnt">' + _t('panel.gearOptimizer.allCategories', 'all categories') + '</span></div>' +
         '</div></button>';
     }
-    // One full activity axis for the mode projection (computed once; the
-    // axis is category-independent once a category HAS an axis — a category
-    // with none, or the plugin off, answers the 'any' pseudo-activity).
-    var axisFull = null;
-    function actsFor(key) {
-      if (!_activitiesPluginEnabled() || !_catHasActivityAxis(key)) return [{ key: 'any' }];
-      if (!axisFull) axisFull = _activityAxis(key);
-      return axisFull;
-    }
+    // One full activity axis for the mode projection. _railActsFor shares the
+    // same rule with the kit header's duplicate check.
+    var actsFor = _railActsFor;
     // The coverage bar is part of the same rail row, so it is measured over
     // the same view the counter and the weight describe (the visible bands ×
     // the selected activity), not over a season-wide audit the table does not
@@ -3214,6 +3208,16 @@
     };
   }
 
+  // The category rail and the kit header answer the same question with two
+  // different projections: the rail counts the category's view inventory, the
+  // kit header counts the items the kit projection actually shows. Share the
+  // activity axis rule, then let the kit header stand only when it adds a
+  // different count/weight; when both say the same thing, the rail is enough.
+  function _railActsFor(key) {
+    if (!_activitiesPluginEnabled() || !_catHasActivityAxis(key)) return [{ key: 'any' }];
+    return _activityAxis(key);
+  }
+
   function _kitHtml() {
     var cat = CATS[_activeCat];
     var viewItems = _searchFiltered(cat.items);
@@ -3235,11 +3239,19 @@
         totalWt += _wtNum(item) || _wtG(item);
       }
     }
-    var html =      '<div class="gop-kit-head">' +
-      '<span class="gop-kit-ico">' + cat.icon + '</span>' +
-      '<span class="gop-kit-name">' + _esc(_activeCat) + '</span>' +
-      '<span class="gop-kit-meta">' + visibleItems.length + ' ' + _t('panel.gearOptimizer.item', 'item') + (visibleItems.length === 1 ? '' : 's') + ' · ' + totalWt + ' g ' + _t('panel.gearOptimizer.total', 'total') + '</span>' +
-    '</div>';
+    var railItems = _railViewItems(_activeCat, _railActsFor(_activeCat));
+    var railWt = 0;
+    for (var rw = 0; rw < railItems.length; rw++) railWt += _wtNum(railItems[rw]) || _wtG(railItems[rw]);
+    var sameSummary = railItems.length === visibleItems.length
+      && Math.round(railWt) === Math.round(totalWt);
+    var html = '';
+    if (!sameSummary) {
+      html += '<div class="gop-kit-head">' +
+        '<span class="gop-kit-ico">' + cat.icon + '</span>' +
+        '<span class="gop-kit-name">' + _esc(_activeCat) + '</span>' +
+        '<span class="gop-kit-meta">' + visibleItems.length + ' ' + _t('panel.gearOptimizer.item', 'item') + (visibleItems.length === 1 ? '' : 's') + ' · ' + totalWt + ' g ' + _t('panel.gearOptimizer.total', 'total') + '</span>' +
+      '</div>';
+    }
     html += '<div class="gop-role-list">';
     for (var pi = 0; pi < picks.length; pi++) {
       var col = picks[pi].col;
@@ -3573,6 +3585,14 @@
     var weakest = null, weakestGaps = -1;
     for (var o = 0; o < TAXONOMY.ORDER.length; o++) {
       var catKey = TAXONOMY.ORDER[o];
+      // The digest describes the SAME trip the rail does. The rail omits a
+      // category the active trip shape does not carry, but this loop used to
+      // score every TAXONOMY category anyway — so a day fastpack's condensed
+      // card charged the user for Sleep/Shelter gaps in categories with no tab
+      // and no planned role (user: "coverage is false … hence the 33 gaps").
+      // Same predicate, same shape; with the simulator off `_catInShape` keeps
+      // every category, so the whole-catalog projection is unchanged.
+      if (!_catInShape(catKey)) continue;
       var cCov = 0, cPar = 0, cGap = 0;
       if (_isKit(catKey)) {
         var st = _coverageState(catKey, TEMPS[0].key, _ACTS[0].key);
