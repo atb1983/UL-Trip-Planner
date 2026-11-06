@@ -2621,6 +2621,30 @@ function _ghostRow(name, entry) {
         _writePackSnapshot(snap);
       }
     } catch (_) { /* the next capture re-baselines anyway */ }
+    // THE ROW'S SOURCE GOES WITH ITS TICK. `_getGearItems` unions the trip's
+    // plan list with the closet, so dropping only the checklist left the
+    // deleted item in the list: the row kept rendering (unpacked, at its old
+    // weight) and its detail card still claimed "In your closet" — the
+    // reported "the deleted item still shows". The list is the LIVE result
+    // every surface reads, not a copy, so it is spliced in place.
+    try {
+      var planList = _planGearItems();
+      for (var pi = planList.length - 1; pi >= 0; pi--) {
+        var pIt = planList[pi] || {};
+        if (keys[_normGearName(pIt.name || pIt.item || pIt._name || '')]) planList.splice(pi, 1);
+      }
+      // The plan-time packed snapshot is the other statement of the same fact:
+      // left behind, it keeps counting a name whose row no longer exists.
+      var packedSnap = (typeof window !== 'undefined' && window.lastApiResult)
+        ? window.lastApiResult.packedItems : null;
+      if (packedSnap && typeof packedSnap === 'object') {
+        for (var bi in packedSnap) {
+          if (Object.prototype.hasOwnProperty.call(packedSnap, bi) && keys[_normGearName(bi)]) {
+            delete packedSnap[bi];
+          }
+        }
+      }
+    } catch (_) { /* a bare harness has no plan list to repair */ }
     return keys;
   }
 
@@ -7316,6 +7340,37 @@ function _scanTripTemps(dayArr, draft) {
     _gearSet(key, JSON.stringify(map || {}), surface);
   }
 
+  // PACKING IS WHEN OWNERSHIP IS TRUE, so record it there. The deletion purge
+  // can only drop a row the snapshot knows was owned; a row packed after the
+  // last full capture left no evidence, and deleting it from the closet then
+  // left it packing for ever — the reported "the deleted item still shows in
+  // the gear checklist". Only NEW evidence is written: the rest of the
+  // baseline is left alone, so a closet weight edit still surfaces as drift
+  // instead of being silently re-baselined by a pack.
+  function _rememberPackedOwnership(state) {
+    try {
+      var byName = _closetByName();
+      var byKey = _closetByKey();
+      var snap = _readPackSnapshot();
+      var changed = false;
+      for (var n in state) {
+        if (!Object.prototype.hasOwnProperty.call(state, n) || state[n] !== true) continue;
+        if (snap && snap.owned && snap.owned[n]) continue;
+        var own = _closetItemFor(byName, byKey, n);
+        if (!own) continue;
+        if (!snap || !snap.items) {
+          snap = { v: 1, ts: Date.now(), items: {}, layers: {}, alts: {}, owned: {} };
+        }
+        if (!snap.owned || typeof snap.owned !== 'object') snap.owned = {};
+        snap.owned[n] = true;
+        if (snap.items[n] === undefined) snap.items[n] = Number(own.weight || 0);
+        if (snap.layers[n] === undefined) snap.layers[n] = _layer(own).cls || '';
+        changed = true;
+      }
+      if (changed) _writePackSnapshot(snap);
+    } catch (_) { /* best-effort: the next capture re-baselines */ }
+  }
+
   // Mutate the one canonical checklist. `action` is deliberately a small,
   // closed vocabulary rather than a general callback bus: callers cannot
   // smuggle a second persistence path into the pack.
@@ -7962,6 +8017,7 @@ function _scanTripTemps(dayArr, draft) {
     if (!result.changed) return result;
 
     _writeChecklist(state);
+    _rememberPackedOwnership(state);
     if (action === 'toggle' || action === 'set' || action === 'unpackAll' || action === 'clear'
       || result.usedChanged) {
       _writeGearMap('td_gear_used_state', used);
