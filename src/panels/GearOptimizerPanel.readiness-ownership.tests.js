@@ -93,6 +93,49 @@ test('the readiness summary states the trip\u2019s dark window through GearKit',
     'and its copy is a dictionary key, so both locales state it');
 });
 
+/** The condensed digest's headline figures + per-category bars, as rendered. */
+function digestOf(html) {
+  const num = (re) => { const m = re.exec(html); return m ? Number(m[1]) : NaN; };
+  const bars = {};
+  const re = /data-gop-cat="([^"]+)"[\s\S]*?gop-cond-bar-val">(\d+)%/g;
+  let m;
+  while ((m = re.exec(html)) !== null) bars[m[1].replace(/&amp;/g, '&')] = Number(m[2]);
+  return {
+    score: num(/gop-cond-stat">🔥 <strong>(\d+)%<\/strong>/),
+    covered: num(/gop-cond-stat">✓ <strong>(\d+)<\/strong>/),
+    partial: num(/gop-cond-stat">◐ <strong>(\d+)<\/strong>/),
+    gaps: num(/gop-cond-stat">⚠️ <strong>(\d+)<\/strong>/),
+    bars,
+  };
+}
+
+// THE SAME BUG, ONE SURFACE FURTHER: the condensed card's headline digest and
+// its per-category bars also scored `_coverageState`, which counts a catalog
+// SUGGESTION as an answer by design. So an empty closet with a catalog behind
+// it read "100% coverage · 68 covered · 0 gaps" on every category — fake
+// coverage (user: "this is still showing fake coverage. the coverage should be
+// based on the real gear closet items the user has").
+test('the CONDENSED digest scores owned gear, not catalog suggestions', () => {
+  const bare = digestOf(loadPanel([]).GearOptimizerPanel.getContent({}));
+  assert.ok(Number.isFinite(bare.score) && bare.bars.Clothing !== undefined,
+    'the condensed digest rendered its score + category bars at all (got ' +
+    JSON.stringify(bare) + ' — the surface moved)');
+  assert.ok(bare.score < 100,
+    'an empty closet cannot read as full coverage (got ' + bare.score + '%)');
+  assert.ok(bare.gaps > 0,
+    'and it states gaps rather than "every category fully covered" (got ' + bare.gaps + ')');
+  assert.equal(bare.bars.Clothing, 0,
+    'Clothing has required layers at every band, so an empty closet owns 0% of them');
+
+  const owned = digestOf(loadPanel([
+    { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+  ]).GearOptimizerPanel.getContent({}));
+  assert.ok(owned.bars.Clothing > bare.bars.Clothing,
+    'owning a real Clothing layer must move its bar off zero (excluding ghosts must ' +
+    'not also exclude real gear: empty=' + bare.bars.Clothing + '%, owned=' +
+    owned.bars.Clothing + '%)');
+});
+
 test('owning a required layer RAISES the score (ghosts excluded, real gear counted)', () => {
   const bare = fractions(loadPanel([]).GearOptimizerPanel.getContent({}));
   const owned = fractions(loadPanel([

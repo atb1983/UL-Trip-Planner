@@ -2151,6 +2151,14 @@
     return missing;
   }
 
+  // The DENOMINATOR `_kitMissing` is read against. A kit is a checklist, so the
+  // digest's one cell per kit category is `owned / required` roles — the same
+  // spec the readiness dial scores.
+  function _kitRoleCount(catKey) {
+    var spec = _requiredLayers(catKey, 'gt18');
+    return spec.req.length + spec.anyOf.length;
+  }
+
   // Per-activity coverage span — coldest/warmest temp that isn't a gap.
   function _spanFor(catKey, actKey) {
     var min = null, max = null;
@@ -3579,6 +3587,16 @@
   // Other) are checklists with a single state, so they count once each.
   // Scoring mirrors the simulator: covered = 1.0, partial = 0.5 — the ring,
   // the hero strip and the full view's simulator all agree.
+  //
+  // OWNERSHIP, not answers. Every cell is scored through `_coverageFraction`
+  // (and a kit through `_kitMissing`), which exclude GHOSTS — a catalog
+  // suggestion the user does not own. The digest used to read
+  // `_coverageState`, which deliberately counts a suggestion as "the engine
+  // answers this layer" for the row badges; scored here, an empty closet with a
+  // catalog behind it read 100% coverage / 0 gaps (user: "this is still showing
+  // fake coverage. the coverage should be based on the real gear closet items
+  // the user has"). Two questions, two readers: the badge may say "the engine
+  // answers this", the digest must say "you own this".
   function _matrixDigest() {
     var covered = 0, partial = 0, gap = 0, total = 0;
     var perCat = [];
@@ -3595,16 +3613,22 @@
       if (!_catInShape(catKey)) continue;
       var cCov = 0, cPar = 0, cGap = 0;
       if (_isKit(catKey)) {
-        var st = _coverageState(catKey, TEMPS[0].key, _ACTS[0].key);
-        if (st === 'covered') cCov = 1;
-        else if (st === 'partial') cPar = 1;
+        // A kit is a checklist with ONE state: owned roles out of required
+        // roles, read from `_kitMissing` — the same ownership answer the
+        // readiness dial uses, so the two surfaces cannot disagree.
+        var kitTotal = _kitRoleCount(catKey);
+        var kitOwned = Math.max(0, kitTotal - _kitMissing(catKey).length);
+        if (!kitTotal || kitOwned >= kitTotal) cCov = 1;
+        else if (kitOwned > 0) cPar = 1;
         else cGap = 1;
       } else {
         for (var t = 0; t < TEMPS.length; t++) {
           for (var a = 0; a < _ACTS.length; a++) {
-            var s = _coverageState(catKey, TEMPS[t].key, _ACTS[a].key);
-            if (s === 'covered') cCov++;
-            else if (s === 'partial') cPar++;
+            var fr = _coverageFraction(catKey, TEMPS[t].key, _ACTS[a].key);
+            // A band that requires nothing is not a gap and not a suggestion
+            // the user failed to own — there is simply nothing to own.
+            if (!fr.total || fr.satisfied >= fr.total) cCov++;
+            else if (fr.satisfied > 0) cPar++;
             else cGap++;
           }
         }
