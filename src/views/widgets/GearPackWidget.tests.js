@@ -4234,6 +4234,17 @@ async function runTests() {
       && donePass.segBtns[0].getAttribute('data-gp-em-done') === 'false',
       'the summary is marked done once it is behind the user, and the checklist is not done until every row is packed');
 
+    // How to Pack is the map alone — no weight/advisory column beside it
+    // (user request). The stage is published on the root so the stylesheet can
+    // drop the column without a branch in the map renderer.
+    const mapPass = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
+    mapPass.clickSeg(1);
+    t.assert(mapPass.ov.getAttribute('data-gp-em-mode') === 'packmap',
+      'How to Pack marks the dialog so its side column is dropped');
+    mapPass.clickSeg(0);
+    t.assert(mapPass.ov.getAttribute('data-gp-em-mode') === 'edit',
+      '…and the side column returns on the checklist');
+
     // ── created + CONFIRMED: the audit unlocks without starting the trip ──
     // User request: the audit "is available when the user confirms the pack,
     // otherwise remains locked". Confirming is the act that names the bag the
