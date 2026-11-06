@@ -1,64 +1,4 @@
 <style>
-/* ── Import Dialog: replace-mode checkbox ──────────────────────────────
-   Scoped legacy-inline component edit: ID-scoped so it cannot leak.
-   Danger-tinted callout built on the --critical token family, with
-   hover / focus-visible / checked micro-states (AGENTS.md §5.2). */
-#onboarding-clear-first-wrap {
-  margin: 16px 0 0;
-  padding: 2px;
-  border-radius: 14px;
-  background: linear-gradient(90deg, rgba(239,68,68,0.10), rgba(239,68,68,0.03) 65%, transparent);
-  border: 1px solid rgba(239,68,68,0.22);
-  border-left: 3px solid var(--critical, rgba(239,68,68,0.6));
-  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-}
-#onboarding-clear-first-wrap:hover {
-  border-color: rgba(239,68,68,0.4);
-  background: linear-gradient(90deg, rgba(239,68,68,0.14), rgba(239,68,68,0.05) 65%, transparent);
-}
-#onboarding-clear-first-wrap:has(#onboarding-clear-first:checked) {
-  border-color: rgba(239,68,68,0.55);
-  box-shadow: 0 0 0 1px rgba(239,68,68,0.15), 0 8px 22px rgba(239,68,68,0.14);
-}
-#onboarding-clear-first-wrap > label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  cursor: pointer;
-  font-size: 12.5px;
-  color: #e8eef8;
-  line-height: 1.4;
-  min-height: 48px; /* touch target ≥ 44px */
-  padding: 10px 14px;
-  border-radius: 12px;
-  user-select: none;
-}
-#onboarding-clear-first {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--critical, #ef4444);
-  flex-shrink: 0;
-  margin: 0;
-  cursor: pointer;
-}
-#onboarding-clear-first:focus-visible {
-  outline: 2px solid var(--critical, #ef4444);
-  outline-offset: 2px;
-}
-#onboarding-clear-first-wrap .ob-clear-title {
-  font-weight: 700;
-  color: #fde3e3;
-}
-#onboarding-clear-first-wrap .ob-clear-desc {
-  display: block;
-  font-size: 11px;
-  color: #94a3b8;
-  margin-top: 3px;
-  line-height: 1.5;
-}
-@media (prefers-reduced-motion: reduce) {
-  #onboarding-clear-first-wrap { transition-duration: 0.01ms !important; }
-}
 
 /* ── Close (X) button — top-right corner of the card ─────────────── */
 #onboarding-import-x {
@@ -260,6 +200,10 @@
 
   window.globalOpenOnboardingImportDialog = function(options = {}) {
     activeOptions = options;
+    // A caller that explicitly asks for replace mode (the Gear Closet
+    // overflow menu) seeds the ONE choice; the preview step's radios own it
+    // from then on.
+    chosenImportMode = options.clearFirst ? 'delete' : 'apply';
     const expectedType = options.expectedType || 'any'; // 'clothing', 'sleep', 'gear', or 'any'
 
     let title = "🎒 Import Gear Closet";
@@ -317,24 +261,6 @@
             </div>
           </div>
 
-          <!-- Replace-mode checkbox (Gear Closet import only) — sits at card
-               level so it stays visible on BOTH the upload view and the CSV
-               preview view. Pre-fills from the Gear Closet overflow-menu
-               checkbox (activeOptions.clearFirst) when that path opened the
-               dialog; applies to CSV imports AND Load Defaults. -->
-          <!-- Replace-mode checkbox (Gear Closet import only) — styling lives
-               in the ID-scoped <style> block at the top of this file; the
-               inline display:none is the JS toggle base (line 151/458/560). -->
-          <div id="onboarding-clear-first-wrap" style="display:none;">
-            <label>
-              <input type="checkbox" id="onboarding-clear-first" />
-              <span>
-                <strong class="ob-clear-title">🗑️ Delete current gear data after a successful import</strong>
-                <span class="ob-clear-desc">Your existing gear items are removed and replaced by the imported data.</span>
-              </span>
-            </label>
-          </div>
-
           <!-- Preview & Verification View (Hidden initially) -->
           <div id="onboarding-import-preview-view" style="display:none;">
             <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; text-align:center;">🔍 Verify Import Data</h3>
@@ -343,9 +269,9 @@
             <!-- Merge-vs-replace lives HERE, not on a separate confirm screen
                  (user request: "combine ... so we save 1 step"). The question
                  and the counts it changes are one screen, so an import is two
-                 steps: choose a file, then Import Now. These two radios drive
-                 the hidden #onboarding-clear-first checkbox that isClearFirst()
-                 and verifyAndRenderPreview() read. -->
+                 steps: choose a file, then Import Now. These two radios are
+                 the ONE place replace mode is chosen — isClearFirst() and
+                 verifyAndRenderPreview() read chosenImportMode. -->
             <p class="ob-merge-label">How should we combine this with your closet?</p>
             <div class="ob-confirm-options" role="radiogroup" aria-label="How should we combine this with your closet?">
               <div class="ob-confirm-opt is-selected" id="ob-opt-apply" role="radio" aria-checked="true" tabindex="0" onclick="window.globalSelectImportMode('apply')">
@@ -445,26 +371,6 @@
     wireOpt(optApply, 'apply');
     wireOpt(optDelete, 'delete');
 
-    // Replace-mode checkbox — only the Gear Closet import gets it; the
-    // checked state pre-fills from activeOptions.clearFirst (the Gear Closet
-    // overflow-menu checkbox) when that path opened the dialog.
-    const clearFirstWrap = document.getElementById('onboarding-clear-first-wrap');
-    const clearFirstCb = document.getElementById('onboarding-clear-first');
-    // The confirm step (not this checkbox) is now the UI for replace vs merge;
-    // keep the legacy checkbox hidden and let the confirm choice drive it.
-    if (clearFirstWrap) clearFirstWrap.style.display = 'none';
-    if (clearFirstCb) {
-      clearFirstCb.checked = !!(activeOptions && activeOptions.clearFirst);
-      // The checkbox stays visible on the CSV preview view — re-run the
-      // duplicate check when it changes so the summary matches the current
-      // replace-mode choice (the actual import re-reads it live regardless).
-      clearFirstCb.addEventListener('change', function () {
-        if (!currentParsed2D || !currentDbRows) return;
-        const previewView = document.getElementById('onboarding-import-preview-view');
-        if (previewView && previewView.style.display === 'block') verifyAndRenderPreview(currentDbRows);
-      });
-    }
-
     // Esc-to-close + autofocus the X button so Enter/Esc dismiss (#task3 — onboarding-import-card UX).
     const overlay = document.getElementById('onboarding-import-overlay');
     if (overlay) {
@@ -539,13 +445,11 @@
     _dlgShow('onboarding-import-initial-view', 'block');
   };
 
-  /** Live read of the replace-mode checkbox. Falls back to the option the
-   *  Gear Closet overflow menu passed when it opened the dialog (the dialog
-   *  checkbox is initialized from it). Reading the live element lets the
-   *  user toggle the choice up until Import Now / Load Defaults runs. */
+  /** Replace mode is the preview step's merge-vs-replace choice — the ONE
+   *  place it exists (user request: the dialog's second "delete current gear
+   *  data" checkbox was removed; the radios already state the consequence). */
   function isClearFirst() {
-    const cb = document.getElementById('onboarding-clear-first');
-    return cb ? cb.checked : !!(activeOptions && activeOptions.clearFirst);
+    return chosenImportMode === 'delete';
   }
 
   // Auto-fill is the import's VALUE, not a preference (user request: "too many
@@ -799,16 +703,6 @@
     if (del) { del.classList.toggle('is-selected', !isApply); del.setAttribute('aria-checked', !isApply ? 'true' : 'false'); }
   }
 
-  /** Map the merge-vs-replace choice onto the legacy replace-mode checkbox
-   *  that isClearFirst() (the import) and verifyAndRenderPreview() (the
-   *  counts) both read. The choice is a radio now, the checkbox is the seam —
-   *  writing it in one place keeps the preview and the import from disagreeing
-   *  about what "Import Now" is about to do. */
-  function applyImportModeToCheckbox() {
-    const clearFirstCb = document.getElementById('onboarding-clear-first');
-    if (clearFirstCb) clearFirstCb.checked = (chosenImportMode === 'delete');
-  }
-
   /** Upload → verification preview, in ONE step. Merge-vs-replace belongs on
    *  the screen that shows its consequence — the duplicate counts below — not
    *  on an earlier screen that renders nothing, which is what made picking a
@@ -817,7 +711,6 @@
     // Keep the recommended default on a fresh upload unless the user already
     // picked a mode earlier this session (preserved across Back).
     if (!chosenImportMode) chosenImportMode = 'apply';
-    applyImportModeToCheckbox();
     syncConfirmSelection();
 
     _dlgShow('onboarding-import-initial-view', 'none');
@@ -837,11 +730,10 @@
   window.globalSelectImportMode = function(mode) {
     chosenImportMode = (mode === 'delete') ? 'delete' : 'apply';
     syncConfirmSelection();
-    applyImportModeToCheckbox();
-    // The choice now sits ON the preview, next to the counts it changes, so
+    // The choice sits ON the preview, next to the counts it changes, so
     // flipping it has to re-render those counts: replace mode does not "skip"
     // rows already in the closet, it overwrites them (verifyAndRenderPreview
-    // reads the checkbox this call just wrote).
+    // reads the mode this call just wrote).
     const previewView = document.getElementById('onboarding-import-preview-view');
     if (currentDbRows && previewView && previewView.style.display === 'block') {
       verifyAndRenderPreview(currentDbRows);
@@ -897,11 +789,6 @@
     _dlgShow('onboarding-import-preview-view', 'none');
     if (progressContainer) progressContainer.style.display = 'block';
 
-    // The replace-mode choice is already captured above — hide the checkbox
-    // during the import so it can't be toggled mid-flight (restored on error).
-    const startClearWrap = document.getElementById('onboarding-clear-first-wrap');
-    if (startClearWrap) startClearWrap.style.display = 'none';
-
     const updateProgress = (percent, status) => {
       if (progressBar) progressBar.style.width = percent + "%";
       if (progressPercent) progressPercent.innerText = percent + "%";
@@ -925,7 +812,7 @@
       const uniqueNewRows = window._uniqueRowsToImport;
       let finalImportRows;
 
-      // "Delete current gear data" (replace mode, in-dialog checkbox): skip
+      // Replace mode (the preview step's "Delete previous data" choice): skip
       // the merge and replace the category entirely with the uploaded rows.
       // Mirrors the Load Defaults path, which also wipes first.
       const clearFirst = isClearFirst();
@@ -1064,9 +951,6 @@
       // Fallback show upload screen again
       _dlgShow('onboarding-import-initial-view', 'block');
       if (progressContainer) progressContainer.style.display = 'none';
-      // Restore the replace-mode checkbox so the user can retry/change it.
-      const errClearWrap = document.getElementById('onboarding-clear-first-wrap');
-      if (errClearWrap) errClearWrap.style.display = (activeOptions && activeOptions.expectedType === 'gear') ? 'block' : 'none';
     }
   };
 
