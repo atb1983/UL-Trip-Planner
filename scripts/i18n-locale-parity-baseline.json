@@ -11,6 +11,7 @@
   "dashboard.widget.stats.unit.km",
   "dashboard.widget.stats.unit.m",
   "dashboard.widget.tripDialer.radarSolo",
+  "dashboard.widget.tripDialer.weatherRange",
   "dashboard.widget.tripDialerCompanion.crewHumansPets",
   "dashboard.widget.tripDialerCompanion.radarSos",
   "dashboard.widget.tripDialerCompanion.trailKm",
