@@ -805,24 +805,20 @@ function _deltaBlockHtml(m, delta) {
   // A list whose rows only ADD weight is reported, never written; a list that
   // TRADES rows is still writeable (it is the trade the user asked to see), and
   // the headline states the net it will leave behind.
-  // The whole-plan comparison has a door. This block can only speak for the
-  // rows THIS checklist can act on, so its net (`dwG`) and the plan figure can
-  // disagree — the number the plan note quotes comes from the strategy
-  // comparison, and the reader can see that comparison rather than take the
-  // two figures on trust. Rendered only when the plan note is (i.e. the two
-  // figures actually differ); otherwise it would open a dialog that repeats
-  // what the headline already says.
-  var compareBtn = planNote
-    ? '<button type="button" class="gpa-btn" data-gpa-compare>'
-      + _esc(_t('widget.gearPack.advice.comparePlan', 'Compare both lists')) + '</button>'
-    : '';
+  // The whole-plan comparison's DOOR IS THE DELTA CHIP, not a button here
+  // (user request: "combine [Compare both lists] with [Ultralight vs
+  // Recommended — Net: …] so the latter is tappable and shows the dialog").
+  // This block can only speak for the rows THIS checklist can act on, so its
+  // net (`dwG`) and the plan figure can disagree; the plan figure is quoted
+  // here and STATED by the pack advisory's chip, which is now the control that
+  // opens the comparison. Two affordances for one destination — one of them in
+  // another card — is exactly what the merge removed.
   var actions = (m.mode === 'ultralight' && dwG > 0 && !dropCount)
-    ? (compareBtn ? '<div class="gpa-acts">' + compareBtn + '</div>' : '')
-      + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.noHeavierWrite',
+    ? '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.noHeavierWrite',
       'No write is offered — this list would not make the pack lighter.')) + '</p>'
     : m.mode === 'ultralight'
     ? '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-apply>'
-      + _esc(applyLabel) + '</button>' + compareBtn + '</div>'
+      + _esc(applyLabel) + '</button></div>'
     // The shortcut the card used to punt to the chip (user request: "here we
     // need a shortcut that enables the ultralight"). It is offered only when the
     // host handed over `onSetMode`, and it writes through the chip's own pair —
@@ -839,7 +835,7 @@ function _deltaBlockHtml(m, delta) {
     : (m.canSwitchMode
       ? '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-mode="ultralight">'
         + _esc(_t('widget.gearPack.advice.ulSwitch',
-          'Switch to Ultralight and update my checklist')) + '</button>' + compareBtn + '</div>'
+          'Switch to Ultralight and update my checklist')) + '</button></div>'
       : '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.changeChip',
         'Ultralight itself is set with the Strategy chip above the checklist.')) + '</p>');
   // Same visual family as the row-by-row block (`gpa-swaps`), because it is the
@@ -2312,26 +2308,9 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
   // just printed. The host re-renders the list, the list's own mount re-renders
   // this card + the footer — so the card does NOT repaint itself here (a second
   // repaint would rebuild the same card twice for one press).
-  // The plan comparison door: a shell panel, not a dialog this card owns. The
-  // gear pack dialog (when this card renders beside its checklist) stacks ABOVE
-  // the inspector, so it is closed first — the same handoff the modal's own
-  // Gear Closet / Optimizer buttons use. The panel is asked to open on its
-  // comparison so the reader lands on the number the note quoted.
-  var compareBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-compare]') : null;
-  if (compareBtn && compareBtn.addEventListener) {
-    compareBtn.addEventListener('click', function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      try {
-        if (typeof window.closeGearPackEditModal === 'function') window.closeGearPackEditModal();
-      } catch (_) { /* the card also renders outside the dialog */ }
-      try {
-        var insp = window.globalRightInspector;
-        if (insp && typeof insp.mountPanel === 'function') {
-          insp.mountPanel('gear-optimizer', { openCompare: true }, { fullscreen: true });
-        }
-      } catch (_) {}
-    });
-  }
+  // The comparison door is no longer wired here: it is the pack advisory's
+  // mode-delta chip (`[data-gp-compare]`, wired by GearPackWidget with the
+  // handoff this card used to duplicate).
   var modeBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-mode]') : null;
   if (modeBtn && modeBtn.addEventListener && typeof ctx.onSetMode === 'function') {
     modeBtn.addEventListener('click', function (ev) {

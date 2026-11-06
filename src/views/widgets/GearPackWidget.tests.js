@@ -1185,7 +1185,7 @@ async function runTests() {
     // NET WEIGHT ONLY (user request 2026-11: "here just say the net weight. we
     // don't need the details about the items dropped in this case"). The chip
     // used to name both lists, their per-item weights and the row count.
-    const chipHtml = (/<div class="gp-bp-chip gp-bp-chip--ok">[\s\S]*?<\/div>/.exec(cold) || [''])[0];
+    const chipHtml = (/<button[^>]*class="gp-bp-chip gp-bp-chip--ok[\s\S]*?<\/button>/.exec(cold) || [''])[0];
     t.assert(chipHtml.length > 0, 'precondition: the delta chip renders');
     t.assert(/Net: <b>−\d/.test(cold) || /Net: <b>\+/.test(cold),
       'a signed net weight is stated, so the saving is checkable');
@@ -1195,6 +1195,17 @@ async function runTests() {
       'nor the row-count parenthetical or a remainder count');
     t.assert(/class="gp-bp-chip/.test(cold) && cold.indexOf('data-gp-bp-advisory="1"') !== -1,
       'it is a chip in the existing advisory card, not a second card');
+    // THE CHIP IS THE DOOR (user request: "combine [Compare both lists] with
+    // [Ultralight vs Recommended — Net: …] so the latter is tappable and shows
+    // the dialog"). A div carrying a number is not a control: no role, no
+    // focus, no Enter/Space — so the chip is a real button and it declares the
+    // dialog it opens.
+    t.assert(/^<button type="button"/.test(chipHtml) && chipHtml.indexOf('data-gp-compare') !== -1,
+      'the delta chip is a <button> carrying the comparison hook');
+    t.assert(chipHtml.indexOf('aria-haspopup="dialog"') !== -1,
+      'and it declares the dialog it opens');
+    t.assert(/aria-label="[^"]{20,}"/.test(chipHtml) && /aria-label="[^"]*Ultralight/.test(chipHtml),
+      'with an accessible name that states what it compares (an icon-and-number chip is not self-describing)');
 
     // The same trip under recommended: there IS no delta to state, so the chip
     // is absent rather than showing a symmetrical "Ultralight saves nothing"
@@ -2750,19 +2761,24 @@ async function runTests() {
       'the whole-plan figure survives as a SECONDARY line, named for what it is');
     t.assert(even.indexOf('gpa-note--plan') === -1,
       'and it is not restated when the plan figure already IS the rows net');
-    // The plan line's number comes from the strategy comparison; the block can
-    // only speak for this checklist's rows, so the two figures can differ. When
-    // they do, the block carries the door onto that comparison instead of asking
-    // the reader to trust a number it cannot show.
-    t.assert(traded.indexOf('data-gpa-compare') !== -1
-      && traded.indexOf('Compare both lists') !== -1,
-      'the plan line carries the way into the full strategy comparison');
+    // The plan line's number comes from the strategy comparison; this block can
+    // only speak for this checklist's rows, so the two figures can differ. The
+    // card states the figure but no longer ships its own door: that door is the
+    // pack advisory's delta chip (user request: "combine [Compare both lists]
+    // with [Ultralight vs Recommended — Net: …] so the latter is tappable and
+    // shows the dialog"). One destination, one affordance, in the card that
+    // carries the number.
+    t.assert(traded.indexOf('data-gpa-compare') === -1
+      && traded.indexOf('Compare both lists') === -1,
+      'the advice card ships no comparison button of its own (the chip is the door)');
     t.assert(even.indexOf('data-gpa-compare') === -1,
-      'and no door is offered when the headline already states the plan figure');
-    t.assert(/\[data-gpa-compare\]/.test(adviceSrc)
-      && /mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(adviceSrc)
-      && /closeGearPackEditModal/.test(adviceSrc),
-      'the door closes the pack dialog first and asks the optimizer for its comparison');
+      'and none comes back when the headline already states the plan figure');
+    // The handoff itself moved to the chip's host, intact: close the pack dialog
+    // (it stacks above the inspector), then ask the optimizer for its comparison.
+    t.assert(/\[data-gp-compare\]/.test(mjsSrc)
+      && /mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(mjsSrc)
+      && /closeGearPackEditModal/.test(mjsSrc),
+      'the chip closes the pack dialog first and asks the optimizer for its comparison');
 
     // ── Starters: an empty pack offers the ENGINE's rows, one chip per category ──
     // User request: "if nothing is packed, based on the weather conditions and the

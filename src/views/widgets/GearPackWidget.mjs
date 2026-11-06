@@ -3050,6 +3050,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
               ghostBtn.addEventListener('click', function () { _openGhostSummary(); });
             }
           } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
+          // …and the mode-delta chip, which is now the ONLY door onto the
+          // strategy comparison (user request: combine it with the advice
+          // card's "Compare both lists"). Re-bound with the markup for the same
+          // reason the ghost row is: this card is rebuilt whenever its numbers
+          // move, and a handler on the previous node leaves a dead control.
+          try {
+            var compareChip = bpEl.querySelector ? bpEl.querySelector('[data-gp-compare]') : null;
+            if (compareChip && compareChip.addEventListener) {
+              compareChip.addEventListener('click', function () { _openStrategyCompare(); });
+            }
+          } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
         }
         // Snapshot AFTER the paint: the View-all modal lists exactly the items this
         // render flagged, and a later repaint cannot change what the open modal
@@ -3073,6 +3084,25 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
       } catch (_) { bpEl.innerHTML = ''; bpEl._gpAdvSig = null; }
     }
+  }
+
+  // Open the Gear Optimizer on its strategy comparison — the destination of
+  // the "Ultralight vs Recommended — Net: …" chip, and before it of the advice
+  // card's "Compare both lists" button. ONE function: the two used to be two
+  // copies of this handoff, which is how a chip and a button in the same modal
+  // can close the dialog in one place and not the other. The pack dialog stacks
+  // ABOVE the inspector, so it is closed first — the same handoff the modal's
+  // own Gear Closet / Optimizer buttons use.
+  function _openStrategyCompare() {
+    try {
+      if (typeof window.closeGearPackEditModal === 'function') window.closeGearPackEditModal();
+    } catch (_) { /* the chip also renders outside the dialog */ }
+    try {
+      var insp = window.globalRightInspector;
+      if (insp && typeof insp.mountPanel === 'function') {
+        insp.mountPanel('gear-optimizer', { openCompare: true }, { fullscreen: true });
+      }
+    } catch (_) { /* no inspector in a sandbox */ }
   }
 
   // Ghost summary modal (moved here with the warning row it belongs to). The
@@ -8672,8 +8702,15 @@ function _gpRunPackAll(names, opts) {
       '.gp-bp-cap { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11.5px; color:var(--text-secondary,#94a3b8); font-weight:600; } ' +
       '.gp-bp-cap b { color:var(--accent,#06b6d4); font-weight:800; } ' +
       '.gp-bp-chip { display:flex; align-items:center; gap:9px; font-size:11.5px; padding:8px 11px; border-radius:9px; border:1px solid; line-height:1.35; } ' +
-      '.gp-bp-chip .ic { font-size:15px; flex-shrink:0; } ' +
-      '.gp-bp-chip .right { margin-left:auto; white-space:nowrap; font-weight:800; font-size:11px; } ' +
+      '.gp-bp-chip .ic { font-size:15px; flex-shrink:0; } ' +      '.gp-bp-chip .right { margin-left:auto; white-space:nowrap; font-weight:800; font-size:11px; } '+
+      // The mode-delta chip is a BUTTON (it opens the item-by-item comparison),
+      // so it carries the resets the legacy unscoped `button { width:100%;
+      // margin-top }` rules would otherwise impose, the app's focus ring, and a
+      // target at least as tall as the rest of this card's controls. Scoped to
+      // the class — never a bare element rule (AGENTS.md §5.1).
+      'button.gp-bp-chip { width:100%; margin:0; padding:8px 11px; font-family:inherit; font-size:11.5px; font-weight:inherit; text-align:left; cursor:pointer; min-height:44px; transition:background 0.14s ease, border-color 0.14s ease; } '+
+      'button.gp-bp-chip:hover { border-color:rgba(110,231,183,0.6); background:rgba(16,185,129,0.14); } '+
+      'button.gp-bp-chip:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } '+
       '.gp-bp-chip--ok { background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.3); color:#6ee7b7; } ' +
       '.gp-bp-chip--amber { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.35); color:#fcd34d; } ' +
       '.gp-bp-chip--red { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.35); color:#fca5a5; } ' +
