@@ -1260,6 +1260,13 @@ function _ghostRow(name, entry) {
   var _packListSubs = [];
   var _packListPending = false;
   var _packListReasons = [];
+  // The state the last delivery announced. A mount's own prune/sync passes can
+  // write the checklist and put it back exactly as it found it, and every write
+  // used to fan out to every live surface — which re-mounted the surface that
+  // wrote, whose mount wrote again. That echo is the Gear Checklist freeze
+  // (2026-11: 20–30 s stall on modal open/close). Announce only when the list
+  // the surfaces caption actually differs from the last announced one.
+  var _packListDeliveredSignature = null;
 
   /** Subscribe to the list-change channel. Returns an unsubscribe function. */
   function onPackListChanged(fn) {
@@ -1274,11 +1281,38 @@ function _ghostRow(name, entry) {
     };
   }
 
+  function _packListStateSignature() {
+    var keys = [
+      'td_gear_checklist',
+      'td_gear_worn_state',
+      'td_gear_used_state',
+      'td_gear_packed_missing',
+      'td_gear_plan_rows',
+      'td_gear_pack_weight_overrides',
+      'td_gear_pack_strategy',
+      'htfp_pack_mode'
+    ];
+    var parts = [];
+    var hasValue = false;
+    for (var i = 0; i < keys.length; i++) {
+      var raw = _gearGet(keys[i]);
+      if (raw != null) hasValue = true;
+      parts.push(keys[i] + '=' + (raw == null ? '' : raw));
+    }
+    return { value: parts.join('\u0001'), hasValue: hasValue };
+  }
+
   function _packListDeliver() {
     var _t0 = _gpCoreNow();
     _packListPending = false;
     var reasons = _packListReasons.slice();
     _packListReasons = [];
+    var signature = _packListStateSignature();
+    if (signature.hasValue && signature.value === _packListDeliveredSignature) {
+      _gpCoreTrace('packList:skip-unchanged', { reasons: reasons.join(',') });
+      return;
+    }
+    if (signature.hasValue) _packListDeliveredSignature = signature.value;
     _gpCoreTrace('packList:deliver:start', { subs: _packListSubs.length, reasons: reasons.join(',') });
     // Snapshot + iterate by index: a subscriber that unsubscribes (or
     // subscribes) during delivery must not shift the list under the loop.
