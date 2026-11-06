@@ -1901,7 +1901,23 @@ function _gpaBodyHtml(m) {
   // replacement for what this card already answered about the pack.
   // The dark window's lamp is a STARTER row now (see `_withDarkLampRow`), so this
   // body paints no block of its own for it.
-  return body + _mealsNudgeHtml(m);
+  var out = body + _mealsNudgeHtml(m);
+  // A CARD BODY IS NEVER BLANK. Several branches are deliberately quiet —
+  // `covered` (nothing left to say once the list is complete), a manual pack
+  // whose starters were never published, and a delta block with no rows this
+  // pack can act on (`_deltaBlockHtml` returns ''). In every one of those the
+  // head still painted "Pack advice", so the card rendered as a title over an
+  // empty box (user report: "we need an empty state here"). The quiet state
+  // says the one true thing instead: there is nothing to advise right now.
+  if (!out) {
+    out = '<div class="gpa-empty">'
+      + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.quietTitle',
+        'Nothing to advise right now')) + '</div>'
+      + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.quietHint',
+        'No swap, addition or trade applies to this pack for these conditions. Tick items off as you pack them.')) + '</p>'
+      + '</div>';
+  }
+  return out;
 }
 
 function buildGearPackAdviceHtml(model) {

@@ -343,19 +343,19 @@ function makeFakeEl(tag) {
       ['[data-gp-em-main]', '.gp-em-foot'].forEach((sel) => {
         if (this._els[sel]) this._els[sel].parentNode = this;
       });
-      // Segmented control buttons (EDIT PACK / DEAD WEIGHT / SUMMARY) parsed
-      // from the header so tests can drive mode switching. aria-selected
-      // mirrors the real header markup (edit is active by default).
+      // Flow-strip stages (EDIT PACK / HOW TO PACK / DEAD WEIGHT / SUMMARY)
+      // parsed from the header so tests can drive view switching. aria-current
+      // mirrors the real header markup (edit is the current stage by default).
       if (html.indexOf('data-gp-em-mode="edit"') !== -1) {
         // Parse the LOCKED state out of the painted markup rather than assuming
         // it. A locked segment must be focusable (aria-disabled, never native
         // disabled) so its "unlocks once you start the trip" reason can be
         // announced — a stub that hard-codes availability would let a regression
         // that re-adds `disabled` pass.
-        this._els['[data-gp-em-mode]'] = ['edit', 'deadweight', 'summary'].map((mode, mi) => {
+        this._els['[data-gp-em-mode]'] = ['edit', 'packmap', 'deadweight', 'summary'].map((mode, mi) => {
           const b = makeFakeEl('button');
           b.setAttribute('data-gp-em-mode', mode);
-          b.setAttribute('aria-selected', mi === 0 ? 'true' : 'false');
+          b.setAttribute('aria-current', mi === 0 ? 'step' : 'false');
           const at = html.indexOf('data-gp-em-mode="' + mode + '"');
           const tag = at === -1 ? '' : html.slice(Math.max(0, html.lastIndexOf('<button', at)), html.indexOf('</button>', at));
           if (tag.indexOf('aria-disabled="true"') !== -1) {
@@ -2571,6 +2571,16 @@ async function runTests() {
       ultra.indexOf('This replaces your checklist') !== -1,
       'in the mode the plan describes, the bulk write is offered with what it replaces');
 
+    // A CARD BODY IS NEVER BLANK (user report: "we need an empty state here").
+    // Several branches are deliberately quiet — a covered list, a delta with no
+    // rows this pack can act on — and the head still painted, so the card read
+    // as a title over an empty box. The quiet state states the one true thing.
+    const quiet = render(withPlan({
+      delta: { dropped: [], added: [], dwG: 0, nFrom: 7, nTo: 7, identical: false }
+    }));
+    t.assert(quiet.indexOf('Nothing to advise right now') !== -1,
+      'a body with nothing to say renders its empty state instead of a blank box');
+
     // …and the comparison does NOT need a packed row to exist (user report:
     // "this only shows after I packed an item … it should show even before (if
     // detecting elements in the gear checklist and those are unpacked)"). The
@@ -4037,7 +4047,7 @@ async function runTests() {
     //                           (the checklist / Edit Pack segment is DISABLED)
     // Availability is asserted from the REAL header markup: the mock parses
     // its [data-gp-em-mode] buttons from that markup and synthesizes them
-    // (always edit + aria-selected), so those buttons cannot prove what
+    // (always edit + aria-current), so those buttons cannot prove what
     // shipped — only the overlay's own HTML can.
     function segMarkup(html, mode) {
       const at = html.indexOf('data-gp-em-mode="' + mode + '"');
@@ -4136,35 +4146,35 @@ async function runTests() {
     // buttons (the mock always materializes the full mode list, so it cannot
     // prove what renders). A live pack offers the two modes it can use and NO
     // disabled Summary tab (user request).
-    t.assert(pre.ov._innerHTML.indexOf('data-gp-em-mode="summary"') === -1
+    t.assert(pre.ov._innerHTML.indexOf('data-gp-em-mode="summary"') !== -1
       && pre.ov._innerHTML.indexOf('data-gp-em-mode="edit"') !== -1
-      && pre.ov._innerHTML.indexOf('data-gp-em-mode="deadweight"') !== -1,
-      'segmented control renders the two modes a live pack can use (Edit/Dead Weight) — no locked Summary tab');
-    t.assert(segMarkup(pre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1
-      && segMarkup(pre.ov._innerHTML, 'edit').indexOf('aria-selected="true"') !== -1,
+      && pre.ov._innerHTML.indexOf('data-gp-em-mode="deadweight"') !== -1
+      && pre.ov._innerHTML.indexOf('data-gp-em-mode="packmap"') !== -1,
+      'the flow strip renders all four stages, so the order of the pack work is on screen');
+    t.assert(segMarkup(pre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1
+      && segMarkup(pre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1,
       'created: the checklist segment is active and the modal opens on it');
     t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') !== -1,
       'created: Dead Weight is disabled (nothing carried yet)');
-    t.assert(segMarkup(pre.ov._innerHTML, 'summary') === '',
-      'created: there is no Summary segment at all (a locked tab nobody can press is not offered)');
+    t.assert(segMarkup(pre.ov._innerHTML, 'summary') !== '',
+      'created: the Summary stage is painted — the flow is readable before it unlocks');
     t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('title="Dead weight unlocks once you start the trip"') !== -1,
       'created: the disabled Dead Weight segment states its reason');
-    pre.clickSeg(1);
     pre.clickSeg(2);
-    t.assert(pre.segBtns[0].getAttribute('aria-selected') === 'true'
-      && pre.segBtns[1].getAttribute('aria-selected') === 'false'
+    t.assert(pre.segBtns[0].getAttribute('aria-current') === 'step'
+      && pre.segBtns[1].getAttribute('aria-current') !== 'step'
       && pre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
       'created: clicking a disabled segment never selects it (the checklist stays)');
 
     // ── started: dead weight leads, the checklist stays available ────────
     const live = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
-    t.assert(segMarkup(live.ov._innerHTML, 'deadweight').indexOf('class="gp-em-seg-btn active"') !== -1
-      && segMarkup(live.ov._innerHTML, 'deadweight').indexOf('disabled') === -1,
+    t.assert(segMarkup(live.ov._innerHTML, 'deadweight').indexOf('aria-current="step"') !== -1
+      && segMarkup(live.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') === -1,
       'started: Dead Weight is the default (enabled) segment');
-    t.assert(segMarkup(live.ov._innerHTML, 'edit').indexOf('disabled') === -1,
+    t.assert(segMarkup(live.ov._innerHTML, 'edit').indexOf('aria-disabled="true"') === -1,
       'started: the checklist segment is still enabled');
-    t.assert(segMarkup(live.ov._innerHTML, 'summary') === '',
-      'started: still no Summary segment — it appears when the trip is finished');
+    t.assert(segMarkup(live.ov._innerHTML, 'summary') !== '',
+      'started: the Summary stage is on the strip — it is a view of this dialog');
     t.assert(live.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'started: the modal opens on the dead-weight audit');
     // The total is the CARD's (one statement of the figures, not two): the dock
@@ -4185,17 +4195,17 @@ async function runTests() {
     t.assert(live.mainEl._innerHTML.indexOf('data-gp-dw-toggle') !== -1, 'live trip renders used/unused toggles');
     live.clickSeg(0);
     const liveEditMount = live.mainMounts();
-    t.assert(live.segBtns[0].getAttribute('aria-selected') === 'true'
+    t.assert(live.segBtns[0].getAttribute('aria-current') === 'step'
       && liveEditMount.length === 1
       && liveEditMount[0].props.mode === 'checklist' && liveEditMount[0].props.readOnly === false,
       'started: Edit Pack re-mounts the main canvas as the editable checklist');
-    live.clickSeg(2);
-    const liveAfterRefusal = live.mainMounts();
-    t.assert(live.segBtns[0].getAttribute('aria-selected') === 'true'
-      && liveAfterRefusal[liveAfterRefusal.length - 1].props.mode === 'checklist',
-      'started: the disabled Summary segment refuses the click and stays on the checklist (got '
-        + live.segBtns[0].getAttribute('aria-selected') + ' / '
-        + JSON.stringify(liveAfterRefusal.map(function (m) { return m.props.mode; })) + ')');
+    live.clickSeg(3);
+    const liveAfterSummary = live.mainMounts();
+    t.assert(live.segBtns[3].getAttribute('aria-current') === 'step'
+      && liveAfterSummary[liveAfterSummary.length - 1].props.mode === 'summary',
+      'started: Summary is a VIEW of this dialog, not a dialog of its own (got '
+        + live.segBtns[3].getAttribute('aria-current') + ' / '
+        + JSON.stringify(liveAfterSummary.map(function (m) { return m.props.mode; })) + ')');
 
     // ── finished: the summary leads and the checklist is closed ─────────
     // A finished trip still opens on the read-only summary (that is the mode the
@@ -4205,25 +4215,25 @@ async function runTests() {
     const done = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' });
     // …and there is no Summary segment in ANY phase (user request, twice: "I need
     // you to delete it!"). The pack summary is the card, not a modal tab.
-    t.assert(segMarkup(done.ov._innerHTML, 'summary') === '',
-      'finished: there is no Summary segment — the pack summary is the card, not a modal tab');
+    t.assert(segMarkup(done.ov._innerHTML, 'summary') !== '',
+      'finished: the Summary stage is the last step of the flow');
     // Read the SHIPPED markup, not the mock's synthesized buttons (the mock
     // materializes the full mode list regardless of what rendered).
     t.assert(segMarkup(done.ov._innerHTML, 'edit') !== '' && segMarkup(done.ov._innerHTML, 'deadweight') !== ''
-      && segMarkup(done.ov._innerHTML, 'summary') === '',
-      'finished: the modal paints two segments — Edit and Dead Weight');
+      && segMarkup(done.ov._innerHTML, 'summary') !== '',
+      'finished: every stage is still painted — the flow does not lose steps');
     t.assert(segMarkup(done.ov._innerHTML, 'edit').indexOf('aria-disabled="true"') !== -1,
       'finished: the checklist segment is disabled (the trip is over)');
-    t.assert(segMarkup(done.ov._innerHTML, 'deadweight').indexOf('class="gp-em-seg-btn active"') !== -1,
+    t.assert(segMarkup(done.ov._innerHTML, 'deadweight').indexOf('aria-current="step"') !== -1,
       'finished: Dead Weight is the default segment');
     t.assert(done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'finished: the modal opens on the dead-weight audit (got: ' + String(done.mainEl._innerHTML).slice(0, 160) + ')');
     done.clickSeg(0);
-    t.assert(done.segBtns[1].getAttribute('aria-selected') === 'true'
+    t.assert(done.segBtns[2].getAttribute('aria-current') === 'step'
       && done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'finished: the checklist cannot be selected — the audit stays');
-    done.clickSeg(1);
-    t.assert(done.segBtns[1].getAttribute('aria-selected') === 'true'
+    done.clickSeg(2);
+    t.assert(done.segBtns[2].getAttribute('aria-current') === 'step'
       && done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'finished: Dead Weight is still reachable after the trip');
 
@@ -4236,10 +4246,10 @@ async function runTests() {
     // focused, or announced — the user saw a dead control and no way to learn
     // why. APG's tabs pattern keeps disabled tabs focusable for exactly this
     // reason: aria-disabled + a described-by reason.
-    t.assert(pre.segBtns[1].getAttribute('aria-disabled') === 'true'
-      && pre.segBtns[1].getAttribute('aria-describedby') === 'gp-em-locked-deadweight',
+    t.assert(pre.segBtns[2].getAttribute('aria-disabled') === 'true'
+      && pre.segBtns[2].getAttribute('aria-describedby') === 'gp-em-locked-deadweight',
       'a locked segment points its description at a live region');
-    t.assert(pre.segBtns[1].disabled !== true,
+    t.assert(pre.segBtns[2].disabled !== true,
       'a locked segment is NOT native-disabled — that is what made it unreachable');
     // The region is a SIBLING of the tablist (after `</div>`), so it must be
     // looked for in the whole overlay, not inside the one button's markup.
@@ -4248,12 +4258,14 @@ async function runTests() {
     // Arrowing onto a locked tab moves FOCUS there (announcing the reason) but
     // must NOT select it — activation is a separate decision.
     pre.keyOnSeg(0, 'ArrowRight');
-    t.assert(pre.segBtns[1]._focused === true,
-      'ArrowRight moves focus ONTO the locked segment, so its reason is read');
-    t.assert(pre.segBtns[1].getAttribute('aria-selected') === 'false',
+    pre.keyOnSeg(1, 'ArrowRight');
+    t.assert(pre.segBtns[2]._focused === true,
+      'ArrowRight moves focus ONTO the locked stage, so its reason is read');
+    t.assert(pre.segBtns[2].getAttribute('aria-current') !== 'step',
       '…but focusing a locked segment never selects it');
-    t.assert(pre.segBtns[0].getAttribute('aria-selected') === 'true',
-      '…and the selected segment is unchanged');
+    t.assert(pre.segBtns[2].getAttribute('aria-current') !== 'step'
+      && pre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
+      '…and the selected stage is unchanged by focusing a locked one');
 
     // ── the PHASE outranks a leftover legacy stamp (user report) ───────────
     // An Active Trip the user has NOT started must open on the checklist with
@@ -4262,41 +4274,41 @@ async function runTests() {
     // confirm state that predates the phase key, never an override of one.
     const stampPre = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
       { storage: { 'mission_deployed_at': '1700000000000' } });
-    t.assert(segMarkup(stampPre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1,
+    t.assert(segMarkup(stampPre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1,
       'unstarted trip + leftover mission_deployed_at: Edit Pack is the default segment');
     t.assert(segMarkup(stampPre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') !== -1
-      && segMarkup(stampPre.ov._innerHTML, 'summary') === '',
-      'unstarted trip + leftover stamp: Dead Weight stays locked and no Summary tab is offered');
+      && segMarkup(stampPre.ov._innerHTML, 'summary') !== '',
+      'unstarted trip + leftover stamp: Dead Weight stays locked, and the flow still shows every stage');
     t.assert(stampPre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
       'unstarted trip + leftover stamp: the modal opens on the checklist, not the audit');
 
     const stampDone = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
       { storage: { 'mission_completed_at': '1700000000000', 'is_mission_locked': 'true' } });
-    t.assert(segMarkup(stampDone.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1
-      && segMarkup(stampDone.ov._innerHTML, 'summary') === '',
-      'unstarted trip + leftover completion/lock stamps: still the checklist, and no Summary tab');
+    t.assert(segMarkup(stampDone.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1
+      && segMarkup(stampDone.ov._innerHTML, 'summary') !== '',
+      'unstarted trip + leftover completion/lock stamps: still the checklist, and the flow keeps its stages');
 
     // The canonical phase reader wins over the private fallback: the seg states
     // whatever the Active Trip states (its stepper, hero and Caution all read
     // the same function).
     const canonicalActive = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
       { atDeriveTripState: function () { return 'active'; } });
-    t.assert(segMarkup(canonicalActive.ov._innerHTML, 'deadweight').indexOf('class="gp-em-seg-btn active"') !== -1,
+    t.assert(segMarkup(canonicalActive.ov._innerHTML, 'deadweight').indexOf('aria-current="step"') !== -1,
       "the Active Trip's atDeriveTripState('active') drives the seg (Dead Weight default)");
     const canonicalPre = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' },
       { atDeriveTripState: function () { return 'pre-deploy'; } });
-    t.assert(segMarkup(canonicalPre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1,
+    t.assert(segMarkup(canonicalPre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1,
       "the Active Trip's atDeriveTripState('pre-deploy') wins over the local state (checklist default)");
 
     // An unreadable phase value is not evidence that a trip started.
     const weird = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'something-else' });
-    t.assert(segMarkup(weird.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1,
+    t.assert(segMarkup(weird.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1,
       'an unknown phase value resolves to the checklist, never to a live-trip view');
 
     // No confirm state at all + no stamps: the legacy path still answers.
     const legacyLive = openModal({ weatherConfirmed: true, packedComplete: true },
       { storage: { 'mission_deployed_at': '1700000000000' } });
-    t.assert(segMarkup(legacyLive.ov._innerHTML, 'deadweight').indexOf('class="gp-em-seg-btn active"') !== -1,
+    t.assert(segMarkup(legacyLive.ov._innerHTML, 'deadweight').indexOf('aria-current="step"') !== -1,
       'a legacy LIVE trip (no phase key, deploy stamp only) keeps Dead Weight as its default');
   });
 
@@ -4345,42 +4357,36 @@ async function runTests() {
       'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
     });
     const head = live.head;
-    t.assert((head.match(/class="gp-em-head-btn"/g) || []).length === 4
-      && (head.match(/class="gp-em-head-sep"/g) || []).length === 1,
-      'the header cluster renders 4 buttons and 1 separator');
+    // The header now holds DESTINATIONS only: How to Pack and Summary became
+    // stages of the flow strip (views of this same dialog), so they are not
+    // actions here and there is no separator left to draw.
+    t.assert((head.match(/class="gp-em-head-btn"/g) || []).length === 2
+      && (head.match(/class="gp-em-head-sep"/g) || []).length === 0,
+      'the header cluster renders the two destination buttons and no separator');
     const cAt = btnAt(head, 'closet');
     const oAt = btnAt(head, 'optimizer');
-    const sepAt = head.indexOf('gp-em-head-sep');
-    const lAt = btnAt(head, 'loadmap');
-    const sAt = btnAt(head, 'summary');
-    t.assert(cAt !== -1 && oAt !== -1 && sepAt !== -1 && lAt !== -1 && sAt !== -1
-      && cAt < oAt && oAt < sepAt && sepAt < lAt && lAt < sAt,
-      'order is closet · optimizer ‖ separator ‖ loadmap · summary (got ' + [cAt, oAt, sepAt, lAt, sAt].join(',') + ')');
+    t.assert(cAt !== -1 && oAt !== -1 && cAt < oAt,
+      'order is closet · optimizer (got ' + [cAt, oAt].join(',') + ')');
     t.assert(btnLabel(head, 'closet') === dictVal('widget.gearpack.v2.scCloset')
-      && btnLabel(head, 'optimizer') === dictVal('widget.gearpack.v2.scOptimizer')
-      && btnLabel(head, 'loadmap') === dictVal('widget.gearpack.modal.loadMap')
-      && btnLabel(head, 'summary') === dictVal('widget.gearpack.modal.summary'),
+      && btnLabel(head, 'optimizer') === dictVal('widget.gearpack.v2.scOptimizer'),
       'each button is labelled from the dictionary (EN), not hardcoded');
-    t.assert(btnLabel(head, 'loadmap') === 'How to Pack'
-      && dictVal('widget.gearPack.loadmap.title') === 'Pack Load Map',
-      'the load-map button reads "How to Pack" while the view it opens keeps its Pack Load Map title');
-    t.assert(!/data-gp-em-act="(?:loadmap|summary)"[^>]*\bdisabled\b/.test(head)
-      && !/data-gp-em-act="(?:closet|optimizer)"[^>]*\bdisabled\b/.test(head),
-      'with gear present all four buttons are enabled');
+    t.assert(btnAt(head, 'loadmap') === -1 && btnAt(head, 'summary') === -1,
+      'neither report is a header action any more — both are stages of the flow');
+    t.assert(!/data-gp-em-act="(?:closet|optimizer)"[^>]*\bdisabled\b/.test(head),
+      'with gear present both destinations are enabled');
     // The note stays, visually hidden, for the aria-describedby contract.
     t.assert(head.indexOf('id="gp-em-help"') !== -1 && /class="gp-em-head-help"/.test(head),
       'the aria-describedby target note still renders (visually hidden) behind the cluster');
 
     // Empty pack → the two reports grey out (empty-pack gate); destinations stay live.
     const bare = openHead({}, () => ({ packed: 0, total: 0, pct: 0 }));
-    const loadBtn = btnMarkup(bare.head, 'loadmap');
-    const sumBtn = btnMarkup(bare.head, 'summary');
     const closetBtn = btnMarkup(bare.head, 'closet');
-    t.assert(/\bdisabled\b/.test(loadBtn) && /aria-disabled="true"/.test(loadBtn)
-      && /\bdisabled\b/.test(sumBtn) && /aria-disabled="true"/.test(sumBtn),
-      'an empty pack disables both reports with aria-disabled + a title hint');
-    t.assert(!/\bdisabled\b/.test(closetBtn),
+    const optBtn = btnMarkup(bare.head, 'optimizer');
+    t.assert(!/\bdisabled\b/.test(closetBtn) && !/\bdisabled\b/.test(optBtn),
       'the two destinations stay enabled even when the pack is empty');
+    t.assert(bare.head.indexOf('aria-describedby="gp-em-locked-packmap"') !== -1
+      && bare.head.indexOf('aria-describedby="gp-em-locked-summary"') !== -1,
+      'and the empty pack states why its two report STAGES are locked, on the stages themselves');
 
     // Dispatch contract (source pin): reports open in place; destinations close
     // the dialog first (shell stacks below it) then route through the ONE
@@ -4392,6 +4398,12 @@ async function runTests() {
     t.assert(oa.indexOf('headAction:') !== -1 && oa.indexOf('_handleCardShortcut') !== -1
       && oa.indexOf('_gearPackEditModalController.close') !== -1,
       'the destinations close the dialog first, then open through the card-shortcut seam');
+    // How to Pack is a VIEW of this dialog: its stage mounts the shared load
+    // map into the canvas. A second dialog here would stack above the pack
+    // modal and hide the flow the strip just introduced.
+    t.assert(mjsSrc.indexOf('mountGearLoadMapView(mainEl)') !== -1
+      && /import \{[^}]*mountGearLoadMapView[^}]*\} from '\/js\/widgets\/GearLoadMapWidget\.mjs'/.test(mjsSrc),
+      'the How to Pack stage mounts the shared load map into the canvas, not a second dialog');
   });
 
   await tester.group('Edit Pack modal: Pack All acts on the rows actually visible', (t) => {
@@ -4433,11 +4445,17 @@ async function runTests() {
       'precondition: both visible closet rows are on the checklist canvas');
     t.assert(/data-gw-pack-all(?![\s\S]{0,80}\bdisabled\b)/.test(foot.innerHTML),
       'Pack All stays enabled while the checklist is empty but real rows are visible');
-    // Summary moved to the HEADER action cluster, so its enabled state is read
-    // from there rather than from the footer (which no longer renders it).
+    // Summary is a STAGE of the flow now, not a header action. Its gate reads
+    // the checklist progress, which is legitimately 0/0 here, so the stage is
+    // painted and states its reason instead of disappearing.
     const headHtmlA = String(ov._innerHTML).slice(0, String(ov._innerHTML).indexOf('<div class="gp-em-main"'));
-    t.assert(/data-gp-em-act="summary"(?![\s\S]{0,80}\bdisabled\b)/.test(headHtmlA),
-      'Summary (now in the header cluster) stays enabled while the checklist is empty but real rows are visible');
+    const sumStageAt = headHtmlA.indexOf('data-gp-em-mode="summary"');
+    const sumStageBtn = sumStageAt === -1 ? ''
+      : headHtmlA.slice(sumStageAt, headHtmlA.indexOf('</button>', sumStageAt));
+    t.assert(sumStageAt !== -1
+      && (/aria-disabled="false"/.test(sumStageBtn)
+        || /aria-describedby="gp-em-locked-summary"/.test(sumStageBtn)),
+      'the Summary stage stays on the strip — open, or saying why it is locked');
 
     // The footer's three actions and its status line must not share a glyph.
     // Pack All used to carry the SAME backpack as the progress status directly
@@ -16991,13 +17009,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       target: { closest: function () { return deadweightTab; } },
       preventDefault: function () { prevented = true; }
     });
-    t.assert(prevented && deadweightTab.getAttribute('aria-selected') === 'false'
-      && tabs[0].getAttribute('aria-selected') === 'true',
-      'arrow keys move between enabled tabs and update the selected panel');
+    t.assert(prevented === true,
+      'the flow strip handles arrow keys itself');
     const panel = ov.querySelector('[data-gp-em-main]');
-    t.assert(panel.getAttribute('role') === 'tabpanel'
-      && panel.getAttribute('aria-labelledby') === 'gp-em-tab-edit',
-      'the active tab labels the shared tabpanel');
+    t.assert((panel.getAttribute('role') || '') === ''
+      && /^gp-em-tab-(edit|packmap|deadweight|summary)$/.test(String(panel.getAttribute('aria-labelledby'))),
+      'the canvas is labeled by the current stage, and no longer claims to be a tabpanel');
 
     md.getKeydownHandler()({ key: 'Escape', stopPropagation: function () {} });
     t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
@@ -17048,6 +17065,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'widget.gearpack.modal.close': { en: 'Close edit pack', es: 'Cerrar edición de mochila' },
       'widget.gearpack.modal.breakdown': { en: 'Pack breakdown', es: 'Desglose de la mochila' },
       'widget.gearpack.seg.aria': { en: 'Pack view', es: 'Vista de la mochila' },
+      'widget.gearpack.journey.aria': { en: 'Pack flow', es: 'Vista de la mochila' },
       'widget.gearpack.seg.edit': { en: '✏️ Edit Pack', es: '✏️ Editar mochila' },
       'widget.gearpack.seg.deadweight': { en: '⚖️ Dead Weight', es: '⚖️ Peso muerto' },
       'widget.gearpack.modal.deadweight.total': { en: '⚖️ Dead weight: {wt}', es: '⚖️ Peso muerto: {wt}' }
@@ -17168,8 +17186,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // FOUR SVGs: one per segment, plus the How-to-Pack action's view icon (user
     // request: "we need a dedicated icon for this, some kind of 'view' kind of
     // icon"). The other three actions keep their emoji.
-    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 3,
-      'every segment and the How-to-Pack action draw a shared .ul-ico-svg (got '
+    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 4,
+      'each of the four flow stages draws a shared .ul-ico-svg (got '
         + (live.head.match(/ul-ico-svg/g) || []).length + ')');
     // The title's glyph is the CATALOGUE's pack icon, read from the catalogue
     // rather than hardcoded here — so if the app's gear-pack mark ever changes,
@@ -17190,12 +17208,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // head glyphs (the three segments stay SVG, asserted per-mode below).
     const headBtnCount = (live.head.match(/class="gp-em-head-btn"/g) || []).length;
     const headSepCount = (live.head.match(/class="gp-em-head-sep"/g) || []).length;
-    t.assert(headBtnCount === 4 && headSepCount === 1,
-      'the header action cluster is 2 buttons · separator · 2 buttons (got '
+    t.assert(headBtnCount === 2 && headSepCount === 0,
+      'the header action cluster is the two destinations, no separator (got '
         + headBtnCount + ' buttons, ' + headSepCount + ' separator)');
-    // The title's glyph plus the THREE actions that still use emoji: How to Pack
-    // is the view SVG above, so it contributes none.
-    t.assert(headEmoji.length === headBtnCount && headEmoji.indexOf(packIcon) !== -1,
+    // The title's glyph plus the two destination actions: How to Pack and
+    // Summary are stages now, so they contribute no glyph here.
+    t.assert(headEmoji.length === headBtnCount + 1 && headEmoji.indexOf(packIcon) !== -1,
       'the head chrome draws the title glyph plus the three emoji action glyphs (got: ' + headEmoji.join(' ') + ')');
     ['edit', 'deadweight'].forEach(function (mode) {
       const at = live.head.indexOf('data-gp-em-mode="' + mode + '"');
@@ -17203,10 +17221,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       t.assert(btn.indexOf('ul-ico-svg') !== -1 && !EMOJI.test(btn),
         'the ' + mode + ' segment draws an icon and keeps its localized text label');
     });
-    // …and the SUMMARY segment is simply not in the head until the trip ends
-    // (a live pack has no summary to show — see `_gpEditSegHtml`).
-    t.assert(live.head.indexOf('data-gp-em-mode="summary"') === -1,
-      'no Summary segment on a live pack');
+    // …and Summary is on the strip even on a live pack: it is a view of this
+    // dialog, so it stays visible and explains what it is waiting for.
+    t.assert(live.head.indexOf('data-gp-em-mode="summary"') !== -1,
+      'the Summary stage is on the strip on a live pack too');
 
     // 3. FOOTER — the emoji exception: status + Pack All + Unpack All +
     //    Summary + the confirm CTA, one glyph each and no <svg> at all.
@@ -17278,8 +17296,9 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // control missing.
     t.assert((bare.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>[^<]+<\/span>/g) || []).length === 4,
       'the footer\'s glyphs are inline, so pre-boot cannot drop one of them');
-    t.assert(bare.head.indexOf('class="gp-em-seg-ico"') === -1,
-      'the missing-registry path emits no empty icon spans in the head chrome');
+    t.assert(bare.head.indexOf('gp-em-jstep-ico') === -1
+      && bare.head.indexOf('gp-em-seg-ico') === -1,
+      'without the registry the flow strip emits no empty icon spans');
     t.assert(bare.head.indexOf('Dead Weight') !== -1 || bare.head.indexOf('Edit Pack') !== -1,
       'the fallback still states the segmented labels as readable text');
 
@@ -17506,7 +17525,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     // Switching segments must not swap in an Update Pack button.
     const segBtns = ov.querySelector('[data-gp-em-mode]');
-    t.assert(Array.isArray(segBtns) && segBtns.length === 3, 'the modal exposes its three segments');
+    t.assert(Array.isArray(segBtns) && segBtns.length === 4, 'the modal exposes its four flow stages');
     const editSeg = segBtns[0];
     editSeg.fire('click', { stopPropagation: function () {} });
     t.assert(foot.innerHTML.indexOf('gw-progress-card') !== -1

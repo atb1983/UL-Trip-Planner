@@ -52,7 +52,7 @@ async function openEditPack(page) {
   await expect(page.locator('.gp-em [data-gp-em-act="closet"]')).toBeVisible({ timeout: 15000 });
 }
 
-test('header cluster is 2 buttons · separator · 2 buttons', async ({ page }) => {
+test('header cluster keeps only the two destination shortcuts', async ({ page }) => {
   test.setTimeout(90_000);
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(String(e)));
@@ -61,7 +61,8 @@ test('header cluster is 2 buttons · separator · 2 buttons', async ({ page }) =
   await stripFirstRunOverlays(page);
   await openEditPack(page);
 
-  // Real DOM shape: four compact action buttons split by one separator.
+  // Real DOM shape: the two DESTINATIONS only — How to Pack and Summary are
+  // stages of the pack flow strip now, not header reports.
   const shape = await page.evaluate(() => {
     const head = document.querySelector('.gp-em-head-actions');
     if (!head) return null;
@@ -70,8 +71,8 @@ test('header cluster is 2 buttons · separator · 2 buttons', async ({ page }) =
     return { btns, seps: head.querySelectorAll('.gp-em-head-sep').length };
   });
   expect(shape, 'the header action cluster must render').not.toBeNull();
-  expect(shape.btns).toEqual(['closet', 'optimizer', 'loadmap', 'summary']);
-  expect(shape.seps, 'exactly one separator between the two pairs').toBe(1);
+  expect(shape.btns).toEqual(['closet', 'optimizer']);
+  expect(shape.seps, 'no separator — there is only one pair left').toBe(0);
 
   expect(pageErrors, 'no page errors while rendering the header cluster').toEqual([]);
 });

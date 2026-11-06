@@ -125,6 +125,28 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-head-btn:hover{background:rgba(255,255,255,0.11);border-color:rgba(255,255,255,0.28);color:var(--text-primary,#f8fafc);} .gp-em-head-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} .gp-em-head-btn:disabled,.gp-em-head-btn[aria-disabled="true"]{opacity:0.45;cursor:not-allowed;} ' +
     '.gp-em-head-ico{font-size:12.5px;line-height:1;flex:0 0 auto;} .gp-em-head-sep{width:1px;align-self:center;min-height:20px;background:rgba(255,255,255,0.18);} ' +
     '.gp-em-head-help{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;} ' +
+    // ── THE PACK FLOW STRIP ───────────────────────────────────────────────
+    // The dialog's views, in the order the trip uses them. Same shape as the
+    // meals panel's journey: a numbered chip per stage with a meta line, the
+    // current one lit, locked ones dimmed but focusable so their reason is
+    // readable. It rides its own full-width row under the title.
+    '.gp-em-journey{flex-basis:100%;order:4;margin:2px 0 0;overflow-x:auto;scrollbar-width:none;} .gp-em-journey::-webkit-scrollbar{display:none;} ' +
+    '.gp-em-journey-list{display:flex;align-items:stretch;gap:6px;margin:0;padding:0;list-style:none;} ' +
+    '.gp-em-jstep{flex:1 1 0;min-width:126px;} ' +
+    '.gp-em-jstep-btn{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:44px;margin:0;padding:6px 9px;border:1px solid rgba(255,255,255,0.10);border-radius:11px;background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font:inherit;text-align:left;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;} ' +
+    'button.gp-em-jstep-btn:hover{background:rgba(56,189,248,0.10);border-color:rgba(56,189,248,0.34);color:#e0f2fe;} ' +
+    '.gp-em-jstep-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    '.gp-em-jstep.is-current .gp-em-jstep-btn{border-color:rgba(56,189,248,0.42);background:linear-gradient(135deg,rgba(56,189,248,0.16),rgba(167,139,250,0.10));color:#e0f2fe;} ' +
+    '.gp-em-jstep-btn[aria-disabled="true"]{opacity:0.5;cursor:not-allowed;} ' +
+    '.gp-em-jstep-btn[aria-disabled="true"]:hover{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-jstep-no{flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font:850 10px/1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums;} ' +
+    '.gp-em-jstep.is-current .gp-em-jstep-no{border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.22);color:#e0f2fe;} ' +
+    '.gp-em-jstep-copy{display:flex;flex-direction:column;gap:1px;min-width:0;} ' +
+    '.gp-em-jstep-lbl{display:flex;align-items:center;gap:4px;font:800 11px/1.2 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);white-space:nowrap;} ' +
+    '.gp-em-jstep-ico{font-size:11px;line-height:1;} ' +
+    '.gp-em-jstep-meta{font:700 9.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} ' +
+    '.gp-em-jstep.is-current .gp-em-jstep-meta{color:#bae6fd;} ' +
+    '@media (prefers-reduced-motion:reduce){.gp-em-jstep-btn{transition:none;}} ' +
     '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
     '.gp-em-seg-btn{margin:0;width:auto;min-height:44px;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
     '.gp-em-seg-btn:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.06);} .gp-em-seg-btn.active{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.4);color:#7dd3fc;} .gp-em-seg-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
@@ -280,7 +302,7 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop{display:block;} ' +
     '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop[hidden]{display:none;} ' +
 
-    '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-actions{order:4;flex-basis:100%;margin-left:0;justify-content:flex-start;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
+    '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-actions{order:4;flex-basis:100%;margin-left:0;justify-content:flex-start;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-journey{order:5;flex-basis:100%;margin-left:0;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
     /* Between 600 and 768px the CHECKLIST card lays its row out so tightly that
        its own action row is starved. The CTA holds its content width (299px of nowrap label,
        `flex:0 0 auto`), the column beside it is `flex:1` with a zero basis, and
@@ -1463,7 +1485,18 @@ function createGearPackEditModalController(adapter) {
         else tab.classList.remove('active');
       }
       if (tab.setAttribute) {
-        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+        // A FLOW STAGE, not a tab: the current stage is `aria-current="step"`,
+        // and no stage claims `aria-selected` (there is no tablist any more —
+        // the strip is a nav/list of stages). Roving tabindex stays, because
+        // arrow-key movement over the stages is how a locked one gets focused
+        // and its reason read.
+        if (selected) {
+          tab.setAttribute('aria-current', 'step');
+          if (tab.classList) tab.classList.add('is-current');
+        } else {
+          if (tab.removeAttribute) tab.removeAttribute('aria-current');
+          if (tab.classList) tab.classList.remove('is-current');
+        }
         tab.setAttribute('tabindex', selected ? '0' : '-1');
         tab.setAttribute('aria-disabled', available ? 'false' : 'true');
       }
@@ -1495,7 +1528,7 @@ function createGearPackEditModalController(adapter) {
     }
     if (main && main.setAttribute) {
       main.setAttribute('id', 'gp-em-panel');
-      main.setAttribute('role', 'tabpanel');
+      if (main.removeAttribute) main.removeAttribute('role');
       main.setAttribute('aria-labelledby', 'gp-em-tab-' + mode);
     }
   }

@@ -143,7 +143,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames } from '/js/widgets/GearPackEditModal.mjs';
 // The Load Map is reached from the footer's `onLoadMap` hook, so the widget is
 // an ordinary static dependency here rather than something resolved at call time.
-import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMapWidget.mjs';
+import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '/js/widgets/GearLoadMapWidget.mjs';
 
   'use strict';
 
@@ -2579,12 +2579,22 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // checklist and the dead-weight audit — and a finished trip opens on the
   // audit. `summary` is deliberately absent from this list, not hidden by a
   // condition elsewhere: the segmented control is built from it.
-  var GP_EDIT_SEG_MODES = ['edit', 'deadweight'];
+  var GP_EDIT_SEG_MODES = ['edit', 'packmap', 'deadweight', 'summary'];
 
+  // FOUR STAGES, one flow: Edit Pack → How to Pack → Dead Weight → Summary.
+  // Whether a stage is OFFERED is still the phase's call, but the two views
+  // that used to be header reports (How to Pack, Summary) are stages now — they
+  // are available whenever there is gear to describe, which is the honest gate
+  // for both (a map of nothing and a summary of nothing are dead ends).
   function _gpEditSegState(phase) {
-    if (phase === 'complete') return { edit: false, deadweight: true, def: 'deadweight' };
-    if (phase === 'active') return { edit: true, deadweight: true, def: 'deadweight', summary: false };
-    return { edit: true, deadweight: false, def: 'edit', summary: false };
+    var hasRows = false;
+    try {
+      var p = gearPackChecklistProgress();
+      hasRows = !!(p && Number(p.total) > 0);
+    } catch (_) { hasRows = false; }
+    if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, def: 'deadweight' };
+    if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, def: 'deadweight' };
+    return { edit: true, packmap: hasRows, deadweight: false, summary: hasRows, def: 'edit' };
   }
 
   // Segment labels: the DICT VALUE carries the icon, so a label is resolved
@@ -2592,6 +2602,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // The fallbacks are the shipped English copy.
   var GP_EDIT_SEG_LABELS = {
     edit: ['widget.gearpack.seg.edit', 'Edit Pack'],
+    packmap: ['widget.gearpack.seg.packmap', 'How to Pack'],
     deadweight: ['widget.gearpack.seg.deadweight', 'Dead Weight'],
     summary: ['widget.gearpack.seg.summary', 'Summary']
   };
@@ -2599,15 +2610,20 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // Why a locked segment is locked — stated on the control itself, so the
   // rule is readable without guessing at the trip's state.
   function _gpEditSegLockedCopy(mode) {
-    return mode === 'summary'
-      ? _tGp('widget.gearpack.seg.summaryLocked', 'Summary unlocks once you finish the trip')
-      : _tGp('widget.gearpack.seg.deadweightLocked', 'Dead weight unlocks once you start the trip');
+    if (mode === 'packmap') {
+      return _tGp('widget.gearpack.seg.packmapLocked',
+        'Add gear to the checklist to see how the pack is arranged');
+    }
+    if (mode === 'summary') {
+      return _tGp('widget.gearpack.seg.summaryNeedsGear',
+        'Summary shows once there is gear on the checklist');
+    }
+    return _tGp('widget.gearpack.seg.deadweightLocked', 'Dead weight unlocks once you start the trip');
   }
 
-  // The Summary segment is still defined above so a finished trip keeps its own
-  // read-only view (the user removed the LOCKED Summary tab on a trip that is not
-  // over, not the finished-trip summary). It is surfaced here only when the trip
-  // has ended.
+  // Summary is a stage of every phase now: a finished trip opens on Dead Weight
+  // with Summary available, and a live pack can review it whenever there is gear
+  // on the checklist.
 
   function _tGpFormat(key, fallback, vars) {
     var value = _tGp(key, fallback);
@@ -2640,40 +2656,67 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // APG's tabs pattern keeps disabled tabs focusable for exactly this reason:
   // `aria-disabled` + a described-by reason keeps it in the accessibility tree
   // and lets the arrow keys land on it, while the click handler still refuses.
-  function _gpEditSegHtml(st) {
-    var html = '<div class="gp-em-seg" role="tablist" aria-label="' +
-      _tGp('widget.gearpack.seg.aria', 'Pack view') + '">';
+  // THE PACK FLOW, as the meals panel's journey strip: four stages with the
+  // order ON SCREEN, the current one marked `aria-current="step"`, and a meta
+  // line under each label that says what the stage is for or where the pack
+  // stands (user request: "the user doesn't really know the flow" — the header
+  // mixed a two-tab switch with two report buttons and two destinations, so
+  // nothing said which control continued the work).
+  //
+  // A LOCKED stage stays focusable (`aria-disabled`, never native `disabled`)
+  // with its reason in a live region: that is the only way a locked step can
+  // explain what would unlock it, and it is the pattern this control already
+  // used. Navigation semantics are a `<nav>` + list, not a tablist: the strip
+  // holds stages, and a tablist would have to call every one of them a tab.
+  function _gpEditJourneyHtml(st) {
+    var progress = null;
+    try { progress = gearPackChecklistProgress(); } catch (_) { progress = null; }
+    var packedN = progress ? (Number(progress.packed) || 0) : 0;
+    var totalN = progress ? (Number(progress.total) || 0) : 0;
+    var meta = {
+      edit: totalN > 0
+        ? _tGpFormat('widget.gearpack.journey.packed', '{packed} of {total} packed', { packed: packedN, total: totalN })
+        : _tGp('widget.gearpack.journey.empty', 'No gear yet'),
+      packmap: _tGp('widget.gearpack.journey.packmap', 'Optional \u00b7 where each item goes'),
+      deadweight: _tGp('widget.gearpack.journey.deadweight', 'Mark what you didn\u2019t use'),
+      summary: _tGp('widget.gearpack.journey.summary', 'Weight, gaps, dead weight')
+    };
+    // Shared registry icons, not glyphs: the strip is chrome, and a text glyph
+    // has no font guarantee (AGENTS §5.1 / UiKit). `svgLayers` stands for the
+    // load map: the pack's contents stacked by where they go.
+    var icons = { edit: 'svgPencil', packmap: 'svgLayers', deadweight: 'svgScale', summary: 'svgChart' };
+    var body = '';
+    var seq = 0;
     for (var i = 0; i < GP_EDIT_SEG_MODES.length; i++) {
       var m = GP_EDIT_SEG_MODES[i];
-      // No LOCKED Summary tab: a trip that is not over has no summary to show,
-      // and a disabled third tab that explains why it cannot be pressed is a
-      // control nobody needs (user request). Edit / Dead Weight keep their
-      // aria-disabled treatment, where the reason IS the useful part. A FINISHED
-      // trip is the one phase that does offer summary, and it opens on it.
-      if (m === 'summary' && !st[m]) continue;
-      var on = st[m] === true && m === st.def;
-      var iconName = m === 'edit' ? 'svgPencil' : (m === 'deadweight' ? 'svgScale' : 'svgChart');
-      html += '<button type="button" class="gp-em-seg-btn' + (on ? ' active' : '') +
-        '" id="gp-em-tab-' + m + '" data-gp-em-mode="' + m + '" role="tab" aria-controls="gp-em-panel"' +
-        ' aria-selected="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '"';
-      if (!st[m]) {
-        // The reason is the accessible DESCRIPTION, not just a tooltip, so it
-        // is announced on focus. `title` stays as the mouse affordance but is
-        // no longer the only carrier (it was, and it was unreadable). Both are
-        // emitted here as well as by updateTabs, because the first paint is
-        // this markup and updateTabs only runs once the modal has a DOM.
-        html += ' aria-disabled="true" aria-describedby="gp-em-locked-' + m +
-          '" data-gp-em-locked="' + _esc(_gpEditSegLockedCopy(m)) +
-          '" title="' + _esc(_gpEditSegLockedCopy(m)) + '"';
-      }
-      // A finished trip offers the Summary segment; a trip that is not over does not paint it at all.
-      html += '>' + _gpModalIcon(iconName, 'gp-em-seg-ico') + _esc(_tGp(GP_EDIT_SEG_LABELS[m][0], GP_EDIT_SEG_LABELS[m][1])) + '</button>';
+      seq += 1;
+      var available = st[m] === true;
+      var current = available && m === st.def;
+      var lockedCopy = available ? '' : _gpEditSegLockedCopy(m);
+      body += '<li class="gp-em-jstep' + (current ? ' is-current' : '') + (available ? '' : ' is-locked') + '">'
+        + '<button type="button" class="gp-em-jstep-btn" id="gp-em-tab-' + m + '"'
+        + ' data-gp-em-mode="' + m + '" aria-controls="gp-em-panel"'
+        + (current ? ' aria-current="step"' : '')
+        + ' tabindex="' + (current ? '0' : '-1') + '"'
+        + ' aria-disabled="' + (available ? 'false' : 'true') + '"'
+        + (lockedCopy
+          ? ' aria-describedby="gp-em-locked-' + m + '" data-gp-em-locked="' + _esc(lockedCopy)
+            + '" title="' + _esc(lockedCopy) + '"'
+          : '')
+        + '><span class="gp-em-jstep-no" aria-hidden="true">' + seq + '</span>'
+        + '<span class="gp-em-jstep-copy">'
+        + '<span class="gp-em-jstep-lbl">' + _gpModalIcon(icons[m], 'gp-em-jstep-ico')
+        + _esc(_tGp(GP_EDIT_SEG_LABELS[m][0], GP_EDIT_SEG_LABELS[m][1])) + '</span>'
+        + '<span class="gp-em-jstep-meta">' + _esc(meta[m] || '') + '</span>'
+        + '</span></button></li>';
     }
-    return html + '</div>' +
-      // One live region per locked segment, so the description resolves. Kept
-      // in step by updateTabs (the reason can change with the phase).
-'<span class="sr-only" id="gp-em-locked-edit"></span>' +
-       '<span class="sr-only" id="gp-em-locked-deadweight"></span>';
+    return '<nav class="gp-em-journey" aria-label="'
+      + _esc(_tGp('widget.gearpack.journey.aria', 'Pack flow')) + '">'
+      + '<ol class="gp-em-journey-list">' + body + '</ol></nav>'
+      + '<span class="sr-only" id="gp-em-locked-edit"></span>'
+      + '<span class="sr-only" id="gp-em-locked-packmap"></span>'
+      + '<span class="sr-only" id="gp-em-locked-deadweight"></span>'
+      + '<span class="sr-only" id="gp-em-locked-summary"></span>';
   }
 
 
@@ -3650,9 +3693,26 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     }
   }
 
+  // THE LOAD MAP AS A VIEW. `mountGearLoadMapView` is the load-map module's own
+  // renderer mounted into THIS canvas — the same builder its dialog paints, so
+  // the stage cannot describe a different bag than the one in the pack.
+  function _renderEditModalPackMap(mainEl) {
+    if (!mainEl) return;
+    var ok = false;
+    try {
+      ok = typeof mountGearLoadMapView === 'function' && mountGearLoadMapView(mainEl) === true;
+    } catch (_) { ok = false; }
+    if (!ok) {
+      mainEl.innerHTML = '<div class="gp-em-load-error" role="alert">'
+        + _esc(_tGp('widget.gearpack.modal.loadMapError',
+          'The load map could not be drawn. Close this dialog and try again.')) + '</div>';
+    }
+  }
+
   function _renderEditModalMode(session, nextMode, mainEl, view) {
     if (!session || !mainEl) return;
     var mode = nextMode;
+    if (mode === 'packmap') { _renderEditModalPackMap(mainEl); return; }
     var props = session.props || {};
     var mountCanvas = (typeof window !== 'undefined' &&
       typeof window.mountGearPackWidget === 'function' &&
@@ -3798,15 +3858,6 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
        closed trip they are doors onto state this dialog is not showing. The two
        DESTINATION buttons stay: they are where the user goes next. */
     var summaryOnly = !!(opts && opts.summary);
-    var progress = null;
-    try { progress = gearPackChecklistProgress(); } catch (_) { progress = null; }
-    var hasGear = !!(progress && Number(progress.total) > 0);
-    var emptyHint = _tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first');
-    // The footer's own gate, kept: an empty pack opens a report dialog with
-    // nothing in it — a dead end rather than an empty state worth offering.
-    var reportsOff = hasGear
-      ? ''
-      : ' disabled aria-disabled="true" title="' + _esc(emptyHint) + '"';
     var btn = function (act, ico, label, title, off) {
       return '<button type="button" class="gp-em-head-btn" data-gp-em-act="' + act + '"'
         + (title ? ' title="' + _esc(title) + '"' : '') + (off || '') + '>'
@@ -3815,23 +3866,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     };
     var closetLbl = _tGp('widget.gearpack.v2.scCloset', 'Gear Closet');
     var optLbl = _tGp('widget.gearpack.v2.scOptimizer', 'Gear Optimizer');
-    var loadLbl = _tGp('widget.gearpack.modal.loadMap', 'How to Pack');
-    var sumLbl = _tGp('widget.gearpack.modal.summary', 'View summary');
     var destButtons = btn('closet', '\uD83D\uDCE6', closetLbl, closetLbl, '')
       + btn('optimizer', '\u2699\uFE0F', optLbl, optLbl, '');
-    if (summaryOnly) return destButtons;
-    return destButtons
-      // Decorative divider between the two destinations and the two reports.
-      + '<span class="gp-em-head-sep" aria-hidden="true"></span>'
-      // A VIEW icon, not another backpack (user request: "we need a dedicated
-      // icon for this, some kind of 'view' kind of icon"). The header already
-      // opens on a backpack (the dialog's own title icon), so a second pack glyph
-      // read as "the pack" rather than "look inside it" — an eye is what this
-      // control does.
-      + btn('loadmap', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>', loadLbl,
-          _tGp('widget.gearpack.modal.loadMapTitle', 'See how the pack is arranged — where each item goes'), reportsOff)
-      + btn('summary', '\uD83C\uDFCA', sumLbl,
-          _tGp('widget.gearpack.modal.summaryTitle', 'View pack summary'), reportsOff);
+    // THE TWO REPORTS ARE STAGES NOW (How to Pack, Summary), so the header keeps
+    // only the two DESTINATIONS: a control that leaves this dialog belongs beside
+    // the title, while the views it offers belong in the flow strip below.
+    return destButtons;
   }
 
   /* ── ONE owner of "what Pack All packs" ────────────────────────────────────
@@ -9726,7 +9766,7 @@ function _gpRunPackAll(names, opts) {
         actionsHtml: _gpEditHeadActionsHtml({ summary: _gpEditModalSummary() }),
         closeLabel: _esc(_tGp('widget.gearpack.modal.close', 'Close edit pack')),
         breakdownLabel: _esc(_tGp('widget.gearpack.modal.breakdown', 'Pack breakdown')),
-        segmentsHtml: _gpEditSegHtml(_gpEditSegState(_gpTripPhase()))
+        segmentsHtml: _gpEditJourneyHtml(_gpEditSegState(_gpTripPhase()))
       };
     },
     modeState: function () { return _gpEditSegState(_gpTripPhase()); },
@@ -9744,6 +9784,10 @@ function _gpRunPackAll(names, opts) {
       try {
         if (nextMode === 'deadweight') {
           _renderEditModalDeadWeightForHost(mainEl, view);
+          return;
+        }
+        if (nextMode === 'packmap') {
+          _renderEditModalPackMap(mainEl);
           return;
         }
         _renderEditModalMode(session, nextMode, mainEl, view);
@@ -9854,7 +9898,11 @@ function _gpRunPackAll(names, opts) {
       // writers would still be focusable).
       var foot = element.querySelector ? element.querySelector('.gp-em-foot') : null;
       if (foot && !_gpEditModalSummary()) {
-        renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
+        // The footer is the CHECKLIST's caption and its two bulk writes. The map
+        // and the summary are reviews of that list, so they render no footer
+        // rather than a Pack All bar under a drawing it cannot act on.
+        if (String(tabMode) === 'packmap') foot.innerHTML = '';
+        else renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
       }
     },
     // The header action cluster's ONE dispatch (the host binds it once,
