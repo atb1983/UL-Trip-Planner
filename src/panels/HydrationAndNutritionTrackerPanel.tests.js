@@ -4359,9 +4359,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // is pinned structurally rather than by mounting.
     const hnpSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
     t.assert(hnpSrc.indexOf("querySelector('.rail-sheet-head')") !== -1
-      && /actions\.insertBefore\(holder, full\.nextSibling\)/.test(hnpSrc)
+      && /actions\.insertBefore\(holder, closeBtn\)/.test(hnpSrc)
       && hnpSrc.indexOf("[data-hnp-head-door]") !== -1,
-      'the door mounts into the sheet head, immediately after the full-screen control');
+      'the door mounts into the sheet head, immediately LEFT of the ✕ control');
     t.assert(css2.indexOf('.rail-sheet-head .actions .hnp-pack-open') !== -1,
       'and the head styles it as one of its own compact controls');
     // The head mounts the same ONE builder (`hnpSrc`, read above), so the door
