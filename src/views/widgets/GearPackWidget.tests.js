@@ -1781,8 +1781,8 @@ async function runTests() {
   });
 
   await tester.group('pack-context has one collapsible detail (disclosure + status row)', (t) => {
-    // v2 consolidation: ONE gp-pack-context panel; detail folds via the
-    // disclosure button / status row (data-gp-wx-toggle), not a second head.
+    // v2 consolidation: ONE gp-pack-context panel; the detail is reachable only
+    // through the `?` (data-gp-wx-open), never a second head.
     // SIMPLIFIED (user request: "let's just have 1 line with the strategy
     // component and then the pills … show the expanded version in just a dialog
     // that can be accessed by a ? button"). The `?` is the only door; the dialog
@@ -1831,9 +1831,9 @@ async function runTests() {
       'shortcuts render inside the pack-context row-1 right cluster');
 
     // THE `?` OPENS THE RULES DIALOG (user request), its ✕ closes it, and the
-    // dialog's own `hidden` is the single open/closed owner. The choice is still
-    // remembered under td_gear_wx_banner_fold, so the dialog reopens the way the
-    // user left it.
+    // dialog's own `hidden` is the single open/closed owner. Nothing is
+    // remembered: the panel is a dialog and always reopens closed (a stored
+    // fold value from the old inline body is ignored, see the mount cases).
     const wxDlg = { hidden: true, querySelector() { return null; } };
     const wxTriggers = [{ _expanded: 'false', setAttribute(a, v) { if (a === 'aria-expanded') this._expanded = v; } }];
     const wxPanel = {
