@@ -1124,6 +1124,17 @@ function _wireDesignerModeMount() {
         }
         return;
       }
+      // Leaving the designer RESTORES the rail this view hid at mount
+      // (`shellRail.style.display = 'none'`, above). That hide is INLINE, so no
+      // class change can undo it: the only restore lived in
+      // globalUnmountTripDesignerView, which nothing in production calls — the
+      // designer's exit is this subscriber. So Back to Dashboard returned to a
+      // 56px rail column holding a `display:none` rail: the sidebar was gone for
+      // the rest of the session (user report: "when I press PLAN NEW TRIP the
+      // sidebar disappears"). Restore on EVERY non-designing transition:
+      // dashboard (Back) and deployed (Create Trip) both leave the designer.
+      var railEl = (typeof document !== 'undefined') ? document.getElementById('shell-rail') : null;
+      if (railEl && railEl.style) railEl.style.display = '';
       // Fresh-entry guarantee (user request): leaving the designer
       // resets the in-memory form state so the next visit starts
       // blank — the previous trip's values must not reappear like a
