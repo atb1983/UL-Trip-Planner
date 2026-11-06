@@ -174,7 +174,10 @@ function injectGearPackEditModalStyles(doc) {
 '.gp-em-seg-btn[aria-disabled="true"]{opacity:0.45;cursor:not-allowed;} .gp-em-seg-btn[aria-disabled="true"]:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
     '.gp-em-seg-btn[aria-disabled="true"]:focus-visible{outline:2px solid var(--text-tertiary,#94a3b8);outline-offset:2px;opacity:0.7;} ' +
     '.gp-em-seg-btn:disabled{opacity:0.45;cursor:not-allowed;} .gp-em-seg-btn:disabled:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
-    '.gp-em-close{ order:3; font-family:inherit;margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
+    /* Sits above the flow strip and the action cluster on purpose: it is the one
+       control that must never be covered by a sibling, and a covered close
+       button is indistinguishable from a broken one. */
+    '.gp-em-close{ position:relative; z-index:3; order:3; font-family:inherit;margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
     '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} .gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
     '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
@@ -1896,6 +1899,21 @@ function createGearPackEditModalController(adapter) {
       element.addEventListener('click', onHostClick);
       element.addEventListener('keydown', onHostKeydown);
     }
+    // THE CLOSE CONTROL CLOSES DIRECTLY, IN THE CAPTURE PHASE. The delegated
+    // handler above is a bubble listener on the overlay, so any ancestor that
+    // stops propagation — the focus trap and the shell both listen around this
+    // dialog — can leave a ✕ that highlights, takes focus, and does nothing
+    // (user report: "the X button is no longer closing the gear checklist").
+    // Capture on the button itself fires before every one of those, so the one
+    // control the user reaches for when the dialog is in their way cannot be
+    // swallowed.
+    var closeButton = element.querySelector ? element.querySelector('[data-gp-em-close]') : null;
+    if (closeButton && closeButton.addEventListener) {
+      closeButton.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        close();
+      }, true);
+    }
     // ONE delegated listener for the header action cluster. Delegated (not one
     // handler per button) so the repaint below can replace the cluster's innerHTML
     // — including its disabled state — without re-binding anything.
@@ -1918,7 +1936,6 @@ function createGearPackEditModalController(adapter) {
     };
     try { document.addEventListener('keydown', escHandler, true); } catch (_) {}
     setMode(mode);
-    var closeButton = element.querySelector ? element.querySelector('[data-gp-em-close]') : null;
     if (closeButton && closeButton.focus) {
       try { closeButton.focus(); } catch (_) {}
     }
