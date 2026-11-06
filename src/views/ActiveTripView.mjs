@@ -8159,12 +8159,16 @@ function atWireHeaderMore(canvas) {
             }
           } catch (_) {}
         };
+        var discardTitle = _atT('at.dialog.discardTrip.title', 'Discard this trip?');
+        var discardBody = _atT('at.dialog.discardTrip.body', 'Trip data, packing state and journal notes will be removed. This cannot be undone.');
+        var discardConfirm = _atT('at.dialog.discardTrip.confirm', 'Discard Trip');
+        var discardCancel = _atT('at.dialog.discardTrip.cancel', 'Cancel');
         if (typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
-            title: 'Discard this trip?',
-            message: 'Trip data, packing state and journal notes will be removed. This cannot be undone.',
-            confirmLabel: 'Discard Trip',
-            cancelLabel: 'Cancel',
+            title: discardTitle,
+            message: discardBody,
+            confirmLabel: discardConfirm,
+            cancelLabel: discardCancel,
             iconHtml: '🗑️',
             type: 'danger',
             onConfirm: doDiscard,
@@ -8172,9 +8176,9 @@ function atWireHeaderMore(canvas) {
         } else if (typeof window.globalShowConfirmDialog === 'function') {
           // Legacy alias (V2 not yet exposed — load-order edge).
           window.globalShowConfirmDialog(
-            'Discard this trip?',
-            'Trip data, packing state and journal notes will be removed. This cannot be undone.',
-            'Discard Trip', 'Cancel', doDiscard);
+            discardTitle,
+            discardBody,
+            discardConfirm, discardCancel, doDiscard);
         } else {
           // Fail-safe: no shared dialog available (early-boot/test edge).
           // Do NOT discard without a confirm surface — a silent trip wipe
@@ -11842,7 +11846,7 @@ function atHydrateHeroTimer(canvas) {
   // fall back to the raw draft — user request (countdown to trip start).
   var draft = atReadTripDraft() || atReadRawTripDraft() || {};
   var timerText = '--:--:--';
-  var subText = 'Not started yet';
+  var subText = _atT('at.hero.timer.notStarted', 'Not started yet');
   // Timestamps come from window OR localStorage — after a reload the
   // window mirrors are gone, so a resumed trip must fall back to storage
   // (mirrors atElapsedSinceDeploy + TimerWidget).
@@ -11859,13 +11863,13 @@ function atHydrateHeroTimer(canvas) {
         // User request: once START TRIP is clicked the stack reads "Started"
         // and the countup starts from 00:00:00 (mission_deployed_at is
         // re-stamped at deploy time by globalDeployMission).
-        subText = 'Started';
+        subText = _atT('at.hero.timer.started', 'Started');
       }
     } catch (_) {}
   } else if (state === 'active') {
     // Item 22: live trip without a deploy timestamp must not read "Not
     // started yet" beside the "Live on Trail" state badge.
-    subText = 'Live on Trail';
+    subText = _atT('at.hero.timer.liveOnTrail', 'Live on Trail');
   } else if (state === 'complete') {
     if (_completedRaw) {
       try {
@@ -16423,10 +16427,10 @@ function globalDeployMission(opts) {
     atSaveConfirmState();
   }
   if (_gearCaution && !_gearAcknowledged && atShowConfirmDialog({
-    title: 'Start with an unconfirmed gear pack?',
-    message: _gearCaution.detail + '. You can review and confirm the pack from the gear checklist.',
-    items: [{ name: 'Gear pack not confirmed — ' + _gearCaution.text, emoji: '🎒' }],
-    confirmLabel: 'Start anyway',
+    title: _atT('at.dialog.gearPackConfirm.title', 'Start with an unconfirmed gear pack?'),
+    message: _gearCaution.detail + _atT('at.dialog.gearPackConfirm.bodySuffix', '. You can review and confirm the pack from the gear checklist.'),
+    items: [{ name: _atT('at.dialog.gearPackConfirm.itemLabel', 'Gear pack not confirmed — ') + _gearCaution.text, emoji: '🎒' }],
+    confirmLabel: _atT('at.dialog.gearPackConfirm.confirm', 'Start anyway'),
     // Row order (user request: "place the start anyway first and then confirm
     // pack & continue"): the extra normally sits left of Confirm, but here the
     // confirm IS the plain decision and the extra is the one that carries on
@@ -16444,7 +16448,7 @@ function globalDeployMission(opts) {
     // renders it beside Confirm and fires `onExtra` (never `onConfirm`); when
     // only the legacy `globalShowDeleteConfirmModal` fallback is present the
     // extra button is simply not drawn, leaving the row to the other actions.
-    extraLabel: 'Confirm Pack & Continue',
+    extraLabel: _atT('at.dialog.gearPackConfirm.extra', 'Confirm Pack & Continue'),
     // The extra button defaults to the destructive red ("Discard & import"),
     // which would advertise the SAFE path as the dangerous one — so this one
     // opts into the success palette.
