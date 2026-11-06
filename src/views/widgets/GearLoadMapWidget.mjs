@@ -3546,6 +3546,28 @@ export function openGearLoadMap(over) {
   } catch (_) { _activeOverride = null; return false; }
 }
 
+/**
+ * Draw the map INSIDE a host element — the Edit Pack dialog's "How to Pack"
+ * stage — using the same builder, styles and wiring as the standalone dialog.
+ *
+ * This exists so the stage is a VIEW of the pack rather than a second dialog:
+ * `openGearLoadMap` mounts the shared modal chrome and reads `#gear-load-map`,
+ * while this renders the identical subtree into the canvas the caller owns and
+ * binds the same controls to it (`_wire(root)`).
+ */
+export function mountGearLoadMapView(hostEl, over) {
+  if (!hostEl) return false;
+  try {
+    injectGearLoadMapStyles();
+    _activeOverride = (over && Array.isArray(over.rows)) ? over : null;
+    _openTab = (over && over.tab === 'layering') ? 'layering' : 'pack';
+    var m = buildModel(_activeOverride);
+    hostEl.innerHTML = bodyHtml(m, pageState(_openTab));
+    _wire(hostEl);
+    return true;
+  } catch (_) { _activeOverride = null; return false; }
+}
+
 /* The population THIS dialog was opened with. A module-scoped value rather than a
    threaded argument because `_wire` rebuilds the model on every selection, zone
    filter and sort, and a projected pack that reverted to the checklist after the
@@ -3554,8 +3576,8 @@ export function openGearLoadMap(over) {
    leave dirty. */
 var _activeOverride = null;
 
-function _wire() {
-  var root = document.getElementById(MODAL_ID);
+function _wire(hostRoot) {
+  var root = hostRoot || document.getElementById(MODAL_ID);
   if (!root) return;
   var m = buildModel(_activeOverride);
   var state = pageState(_openTab);

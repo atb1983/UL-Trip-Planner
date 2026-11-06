@@ -1452,8 +1452,9 @@ control:
 - **With no weather the `recommended`/`ultralight` options are `disabled`** at 0.4
   opacity — two of three options inert in exactly the state a first-run user meets.
 
-The accessible pattern to copy is the Edit Pack modal's own `gp-em-seg` in the same
-widget (`role="tablist"` + `aria-selected`).
+The accessible pattern to copy is the Edit Pack modal's own pack-flow strip
+(`gp-em-journey`: a `<nav>` + list of stages, `aria-current="step"`, locked stages
+focusable with their reason in a live region).
 
 ### 16.5 The surface: a state chip and a card-local popover
 
