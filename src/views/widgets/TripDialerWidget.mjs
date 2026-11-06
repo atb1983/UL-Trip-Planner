@@ -357,9 +357,6 @@ var TP_CSS = ''
   // gone (user request), so the right-justification moves to the trigger — the
   // same edge it produced before, with one control instead of two.
   + '.tp-widget-shell--dash .w-h .wam-trigger{margin-left:auto}'
-  // The hint's dismiss X reuses the ghost button chrome; it is the LAST thing
-  // in the row's action group, sized to the text it sits beside.
-  + '.tp-wn-x{flex:0 0 auto;padding:4px 7px;font-size:11px;line-height:1}'
   // Always-on "I have a problem" (user request 2026-11): a small round "?" in
   // the header row, on every surface and in every phase, because the moment a
   // user needs it is the moment they cannot go looking through panels. 30px is
@@ -4437,11 +4434,6 @@ function mountTripDialerWidget(slotEl, props) {
   var whatsNextClass = '';
   var whatsNextIcon = '💡';
   var whatsNextActionHtml = '';
-  // WHICH RULE the hint stands in for. The hint is a second way to say what a
-  // suggestion would have said, so dismissing it has to dismiss that rule —
-  // otherwise the next repaint brings the hint straight back (user request
-  // 2026-11: "we are missing the X (dismiss button)").
-  var whatsNextRule = '';
   if (surface === 'dashboard') {
     whatsNextIcon = '✨';
     whatsNext = _t(locale, 'dashboard.widget.tripDialerDash.allClearDashboard',
@@ -4463,13 +4455,10 @@ function mountTripDialerWidget(slotEl, props) {
       // switched off (user report 2026-11: "don't show if gear manager
       // extension is disabled"). The fall-through is the briefing hint, which
       // is also the true next step then.
-      whatsNextRule = 'gear_pack';
       whatsNextIcon = '🎒';
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextGear',
         'Pack {n} remaining gear item(s).', { n: needsAttention });
-      var dismissHintAria = _esc(_t(locale, 'dashboard.widget.tripDialer.dismissHint', 'Dismiss this hint'));
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-ghost tp-wn-x" id="tp-act-wn-dismiss" aria-label="' + dismissHintAria + '" title="' + dismissHintAria + '">✕</button>'
         + '<button type="button" class="tp-btn-action" id="tp-act-wn-pack" title="Pack all items">⚡ Pack All</button>'
         + '</div>';
     } else {
@@ -4606,7 +4595,6 @@ function mountTripDialerWidget(slotEl, props) {
       + '</div>';
     // The dismiss X is wired by rule name at click time, so the render has to
     // leave the rule it represents on the slot.
-    try { slotEl._tpWhatsNextRule = whatsNextRule; } catch (_) { /* no slot */ }
   }
   // Gear metric only makes sense when the gearManager plugin is on (no
   // checklist/pack data without it) — hide the 🎒 tp-gearcheck item
@@ -5373,16 +5361,6 @@ function mountTripDialerWidget(slotEl, props) {
 
   wireById('tp-act-wn-designer', function () {
     openTripDesigner();
-  });
-
-  // The hint's own X (user request 2026-11): dismiss the RULE the hint is
-  // standing in for, then repaint — the same dismissal a suggestion card takes,
-  // so the hint cannot return on the next mount.
-  wireById('tp-act-wn-dismiss', function () {
-    var rule = '';
-    try { rule = (slotEl && slotEl._tpWhatsNextRule) || ''; } catch (_) { rule = ''; }
-    if (rule) dismissSuggestionId(rule);
-    mountTripDialerWidget(slotEl, props);
   });
 
   wireById('tp-act-wn-pack', function () {
