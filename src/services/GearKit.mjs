@@ -3271,7 +3271,7 @@ var SUGGEST = {
     // The day-hike static layer for mild weather. The warm-band fleece below is
     // overnight-only, so a 12–15 °C DAY hike had no static row to answer the
     // requirement — the layer would have been required and unfillable.
-    { name: 'Packable Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18'], act: ['walk', 'hiking', 'cycling'], recommended: true },
+    { name: 'Packable Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18'], act: ['walk', 'hiking', 'cycling'], recommended: true, shapes: ['day'] },
     { name: 'Light Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'], strategies: ['recommended'], shapes: ['overnight'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
     // deep cold (thermal gloves are the only must); cycling gloves follow
     // the same tiers

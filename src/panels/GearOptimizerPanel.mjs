@@ -4109,7 +4109,7 @@
     return model;
   }
 
-  function _scoreDetailsModalHtml(model, scoreText, scoreColor) {
+  function _scoreDetailsModalHtml(model, scoreText, scoreColor, readiness) {
     var title = _t('panel.gearOptimizer.scoreDetailsTitle', 'Why {score}?').replace('{score}', model.score + '%');
     var summary = _t('panel.gearOptimizer.scoreSummary', '{covered} fully covered · {partial} partial · {gaps} with no coverage')
       .replace('{covered}', model.covered)
@@ -4132,6 +4132,34 @@
         '</div>' +
         '<div class="gop-score-detail-needs"><span>' + _t('panel.gearOptimizer.scoreNeeds', 'Needs') + ':</span>' + chips + '</div>' +
       '</div>';
+    }
+    // MOST OF THE READINESS CARD'S EXPLANATION LIVES HERE (user request: move
+    // the missing-gear detail into this dialog). The card states the verdict;
+    // this dialog carries the context that made it — the trip's dark window,
+    // what the score counts, and what the selected trip style leaves out.
+    var detailInfo = readiness || {};
+    var darkLine = detailInfo.darkLine || '';
+    var hidden = detailInfo.hidden || [];
+    var styleLabel = detailInfo.styleLabel || '';
+    var styleDesc = detailInfo.styleDesc || '';
+    var hiddenHtml = '';
+    if (hidden.length) {
+      var hidePills = '';
+      for (var hx = 0; hx < hidden.length; hx++) {
+        hidePills += '<span class="sim-hide-pill"><span class="sim-hide-ico" aria-hidden="true">'
+          + hidden[hx].ico + '</span>' + _esc(hidden[hx].label) + '</span>';
+      }
+      var hideLead = _t('panel.gearOptimizer.hideLead', 'Not planned for a {style}:')
+        .replace('{style}', styleLabel);
+      hiddenHtml = '<section class="gop-score-explain gop-score-explain--hidden">' +
+        '<div class="sim-readiness-hide">' +
+          '<span class="sim-readiness-hide-lead">' + _esc(hideLead) + '</span>' +
+          hidePills +
+          // The WHY is the style picker's own sentence — one descriptor, two
+          // readers, so the dialog cannot explain a style the control does not.
+          (styleDesc ? '<span class="sim-readiness-hide-why">' + _esc(styleDesc) + '</span>' : '') +
+        '</div>' +
+        '</section>';
     }
     if (!rows) {
       // Every required layer is met, but some are met only by reuse — so the
@@ -4158,6 +4186,11 @@
         '</div>' +
         '<div class="gop-score-modal-body">' +
           '<div class="gop-score-summary">' + _esc(summary) + '</div>' +
+          '<div class="gop-score-readiness-context">' +
+            (darkLine ? '<span class="sim-readiness-summary-hint">' + _esc(darkLine) + '</span>' : '') +
+            '<span class="sim-readiness-summary-hint">' + _t('panel.gearOptimizer.dialScope', 'Counts every category this trip plans.') + '</span>' +
+          '</div>' +
+          hiddenHtml +
           '<section class="gop-score-explain">' +
             '<h3>' + _t('panel.gearOptimizer.scoreHowTitle', 'How this score works') + '</h3>' +
             '<p>' + _t('panel.gearOptimizer.scoreHowBody', 'The live simulator checks the selected temperature and activity. Required clothing layers are evaluated against that condition; the score is the fraction of required layers covered.') + '</p>' +
@@ -4321,26 +4354,14 @@
     // Read here because the readiness line below is its FIRST reader in this
     // function; the labels further down read the same table.
     var styleMeta = _styleMeta();
-    var hideHtml = '';
+    // The style's exclusions are collected here and rendered INSIDE the gear
+    // readiness dialog (user request). The card only keeps the verdict and the
+    // scenario-extra pills; the exclusions and their reason are detail.
+    var hideItems = [];
+    var hideStyle = null;
     if (_simEnabled) {
-      var hidden = _styleHiddenList(_simTripStyle);
-      if (hidden.length) {
-        var style = styleMeta[_simTripStyle] || styleMeta.overnight;
-        var hidePills = '';
-        for (var h = 0; h < hidden.length; h++) {
-          hidePills += '<span class="sim-hide-pill"><span class="sim-hide-ico" aria-hidden="true">' + hidden[h].ico + '</span>'
-            + _esc(hidden[h].label) + '</span>';
-        }
-        var hideLead = _t('panel.gearOptimizer.hideLead', 'Not planned for a {style}:')
-          .replace('{style}', style.label);
-        hideHtml = '<div class="sim-readiness-hide">' +
-          '<span class="sim-readiness-hide-lead">' + _esc(hideLead) + '</span>' +
-          hidePills +
-          // The WHY is the style picker's own sentence — one descriptor, two
-          // readers, so the card cannot explain a style the control does not.
-          '<span class="sim-readiness-hide-why">' + _esc(style.desc) + '</span>' +
-          '</div>';
-      }
+      hideItems = _styleHiddenList(_simTripStyle);
+      if (hideItems.length) hideStyle = styleMeta[_simTripStyle] || styleMeta.overnight;
     }
 
     var totalClosetWt = 0;
@@ -4632,11 +4653,7 @@
                 + ' title="' + _escAttr(_t('panel.gearOptimizer.extraSummaryHint', 'See what the weather and trip style add')) + '">' + _esc(readinessMessage) + '</button>'
               : '<span class="sim-readiness-summary-text">' + _esc(readinessMessage) + '</span>') +
             '<span class="sim-readiness-summary-hint">' + _t('panel.gearOptimizer.simReadinessHint', 'Change the scenario above to explore other conditions.') + '</span>' +
-            // WHAT the dial counts, stated: it scores every category this trip
-            // plans, a different denominator from the digest's.
-            '<span class="sim-readiness-summary-hint">' + _t('panel.gearOptimizer.dialScope', 'Counts every category this trip plans.') + '</span>' +
-            (darkLine ? '<span class="sim-readiness-summary-hint">' + _esc(darkLine) + '</span>' : '') +
-            extraWhyHtml + hideHtml +
+            extraWhyHtml +
           '</div>' +
         '</div>' +
         '<div class="sim-hud-card sim-hud-pack">' +
@@ -4720,7 +4737,12 @@
           '</div>' +
         '</div>' +
       '</div>' +
-    '</div>' + _scoreDetailsModalHtml(scoreModel, scoreText, scoreColor) + _scenarioExtraModalHtml(extraTriggers);
+    '</div>' + _scoreDetailsModalHtml(scoreModel, scoreText, scoreColor, {
+      darkLine: darkLine,
+      hidden: hideItems,
+      styleLabel: hideStyle ? hideStyle.label : '',
+      styleDesc: hideStyle ? hideStyle.desc : ''
+    }) + _scenarioExtraModalHtml(extraTriggers);
   }
 
   // Ultralight-only comparison beside the live simulator matrix notice. It

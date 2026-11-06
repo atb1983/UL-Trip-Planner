@@ -5702,13 +5702,19 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-freeze', function () { dismissSuggestionId('freezing_hazard'); mountTripDialerWidget(slotEl, props); });
 
-  // gear review → open the PACK, not a blind bulk tick. The card names what is
-  // left, so the next act is to look at those rows; packing is the pack's own
-  // action (its footer's Pack All) where the rows are visible.
+  // gear review → open the gear-checklist FULL PANEL, not a blind bulk tick
+  // and not the Gear Pack widget. This is the same route the Active Trip
+  // footer's #at-footer-gear-btn takes (`globalShowPanel('gear-checklist')`),
+  // so both "review gear" actions land on the surface that packs + confirms
+  // the list. The card names what is left; packing stays the user's decision.
   wireById('tp-act-pack-review', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('GearPack');
-    }
+    try {
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('gear-checklist');
+      } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('gear-checklist'); } catch (_) {}
+      }
+    } catch (_) { /* best-effort */ }
     mountTripDialerWidget(slotEl, props);
   });
 

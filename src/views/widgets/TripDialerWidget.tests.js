@@ -3943,7 +3943,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const opened = [];
-    sb.sandbox.window.globalOpenWidgetFullPanel = function (id) { opened.push(id); };
+    sb.sandbox.window.globalShowPanel = function (id) { opened.push(id); };
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
 
@@ -3961,8 +3961,8 @@ async function runTests() {
     t.assert(reviewBtn && reviewBtn._handlers && reviewBtn._handlers.click && reviewBtn._handlers.click.length > 0,
       'the Review action is wired');
     reviewBtn._handlers.click[0]({ stopPropagation: function () {} });
-    t.assert(opened.indexOf('GearPack') !== -1,
-      'Review gear opens the Gear Pack, where the remaining rows are (opened ' + opened.join(',') + ')');
+    t.assert(opened.indexOf('gear-checklist') !== -1,
+      'Review gear opens the gear checklist full panel — the same route as the Active Trip footer gear button (opened ' + opened.join(',') + ')');
     t.assert(JSON.parse(lsMock.getItem('td_gear_checklist')).Stove === false,
       'and it packs nothing — the tick stays the user\u2019s decision');
   });
