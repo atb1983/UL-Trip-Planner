@@ -290,6 +290,22 @@ function injectGearPackEditModalStyles(doc) {
     // never runs the group under the OK beside it — the row itself wraps as a
     // last resort. The OK keeps `0 0 auto`: it is the one control that must
     // never be the thing that gives way.
+    /* THE CONFIRM STAGE's view — a state, the list's standing, and what the
+       gate does. It offers no second write: confirming has ONE control, the
+       footer's button, and this stage points at it. */
+    '.gp-em-cf{display:flex;flex-direction:column;gap:10px;padding:14px 16px;} ' +
+    '.gp-em-cf-head{display:flex;align-items:baseline;gap:10px;} ' +
+    '.gp-em-cf-state{font:800 13px/1.25 Sora,Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);} ' +
+    '.gp-em-cf.is-done .gp-em-cf-state{color:#6ee7b7;} ' +
+    '.gp-em-cf-pct{margin-left:auto;font:800 12px/1 Sora,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-cf-lead{margin:0;font-size:12px;line-height:1.5;color:var(--text-secondary,#cbd5e1);} ' +
+    '.gp-em-cf-track{height:5px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;} ' +
+    '.gp-em-cf-fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(6,182,212,0.9),rgba(16,185,129,0.9));} ' +
+    '.gp-em-cf.is-done .gp-em-cf-fill{background:rgba(16,185,129,0.9);} ' +
+    '.gp-em-cf-note{margin:0;padding:9px 11px;border-radius:10px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.09);font-size:11px;font-weight:700;line-height:1.45;color:#fcd34d;} ' +
+    '.gp-em-cf-h{margin:4px 0 0;font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-cf-list{margin:0;padding:0 0 0 16px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;line-height:1.45;color:var(--text-secondary,#cbd5e1);} ' +
+    '.gp-em-cf-hint{margin:0;font-size:11px;font-weight:700;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-acts{display:flex;gap:8px;min-width:0;flex:1 1 auto;} ' +
     '.gp-em-dw-acts .gw-pack-btn{flex:1 1 0;min-width:0;justify-content:center;} ' +
     '.gp-em-dw-acts .gw-pack-btn[aria-pressed="true"]{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.55);color:#67e8f9;} ' +
@@ -1122,6 +1138,72 @@ function discoverVisiblePackNames(footEl, norm, resolveName) {
   return names;
 }
 
+/*
+ * THE CONFIRM STAGE'S VIEW.
+ *
+ * The gate used to ride the flow strip as a status chip with no view behind it,
+ * which read as a step that could not be walked into. It is a real fifth stage
+ * now, so it has a page: where the pack stands, whether it is already locked in,
+ * and what the act does.
+ *
+ * NO SECOND WRITE. Confirming has one control — the footer's button, which
+ * writes through the host's `onConfirm` seam. This stage states the gate and
+ * points at that control instead of shipping a duplicate that could be wired
+ * differently.
+ */
+function renderGearPackConfirm(mainEl, context) {
+  if (!mainEl || typeof mainEl.innerHTML === 'undefined') return false;
+  var ctx = context || {};
+  var esc = ctx.esc || escapeHtml;
+  var t = ctx.t || function (_key, fallback) { return fallback; };
+  var tFormat = ctx.tFormat || function (key, fallback, vars) {
+    var value = t(key, fallback);
+    Object.keys(vars || {}).forEach(function (name) { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  };
+  var progress = typeof ctx.progress === 'function' ? (ctx.progress() || {}) : (ctx.progress || {});
+  var packed = Number(progress.packed) || 0;
+  var total = Number(progress.total) || 0;
+  var confirmed = ctx.confirmed === true;
+  var unpacked = Math.max(0, total - packed);
+  var pct = total > 0 ? Math.round((packed / total) * 100) : 0;
+  var lead = confirmed
+    ? t('widget.gearpack.confirm.leadDone', 'Confirmed — this is the bag the trip starts with.')
+    : tFormat('widget.gearpack.confirm.leadPending',
+      'Nothing is locked in yet: {packed} of {total} rows are packed. Confirming takes this list exactly as it stands.',
+      { packed: packed, total: total });
+  var html = '<div class="gp-em-cf' + (confirmed ? ' is-done' : '') + '">'
+    + '<div class="gp-em-cf-head">'
+      + '<span class="gp-em-cf-state">' + esc(confirmed
+        ? t('widget.gearpack.confirm.doneTitle', 'Pack confirmed')
+        : t('widget.gearpack.confirm.title', 'Confirm the pack')) + '</span>'
+      + (total > 0 ? '<span class="gp-em-cf-pct" aria-hidden="true">' + pct + '%</span>' : '')
+    + '</div>'
+    + '<p class="gp-em-cf-lead">' + esc(lead) + '</p>'
+    + (total > 0 ? '<div class="gp-em-cf-track" aria-hidden="true"><span class="gp-em-cf-fill" style="width:' + pct + '%"></span></div>' : '')
+    + (total === 0
+      ? '<p class="gp-em-cf-note">' + esc(t('widget.gearpack.confirm.empty',
+        'The checklist is empty. The pack is optional, so an empty one confirms like any other.')) + '</p>'
+      : (unpacked > 0
+        ? '<p class="gp-em-cf-note">' + esc(tFormat('widget.gearpack.confirm.unpacked',
+          '{n} rows are still unpacked — confirming keeps the list exactly as it stands.', { n: unpacked })) + '</p>'
+        : ''))
+    + '<h4 class="gp-em-cf-h">' + esc(t('widget.gearpack.confirm.what', 'What confirming does')) + '</h4>'
+    + '<ul class="gp-em-cf-list">'
+      + '<li>' + esc(t('widget.gearpack.confirm.bulletLock',
+        'Locks the checklist so the trip starts from this exact pack.')) + '</li>'
+      + '<li>' + esc(t('widget.gearpack.confirm.bulletStart',
+        'Unlocks Start Trip and the dead-weight review.')) + '</li>'
+      + '<li>' + esc(t('widget.gearpack.confirm.bulletChange',
+        'Changing the pack afterwards clears the confirmation, so it always names the bag you last agreed to.')) + '</li>'
+    + '</ul>'
+    + '<p class="gp-em-cf-hint">' + esc(t('widget.gearpack.confirm.cta',
+      'Confirm with the button below.')) + '</p>'
+    + '</div>';
+  mainEl.innerHTML = html;
+  return true;
+}
+
 function renderGearPackEditFooter(footEl, context) {
   if (!footEl || !context) return false;
   context = context || {};
@@ -1915,4 +1997,4 @@ function createGearPackEditModalController(adapter) {
   };
 }
 
-export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, deadWeightSummary, closetTagToastBody, deadWeightFilterActive, deadWeightFilterReset, deadWeightSortActive, deadWeightToggleSort, renderGearPackEditFooter, discoverVisiblePackNames };
+export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackConfirm, deadWeightSummary, closetTagToastBody, deadWeightFilterActive, deadWeightFilterReset, deadWeightSortActive, deadWeightToggleSort, renderGearPackEditFooter, discoverVisiblePackNames };
