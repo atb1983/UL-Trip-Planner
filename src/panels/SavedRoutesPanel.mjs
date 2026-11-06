@@ -1339,7 +1339,8 @@
   // activity with zero matches). Known activities render with their emoji +
   // label; any other activity falls back to a capitalised key. "Any" is
   // always first.
-  var ACTIVITY_ORDER = ['hiking', 'cycling', 'running', 'walking'];
+  // The app's one activity order: walk, hike, cycling, running (user request).
+  var ACTIVITY_ORDER = ['walking', 'hiking', 'cycling', 'running'];
   function _activityFilterOptions(routes) {
     var present = {};
     for (var i = 0; i < routes.length; i++) {

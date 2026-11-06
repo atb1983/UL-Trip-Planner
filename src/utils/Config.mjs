@@ -346,11 +346,15 @@ export function getPluginTiers() { return PLUGIN_TIERS; }
 export function getMapConfig() { return MAP_CONFIG; }
 
 // ── Browser-only config (merged from Config_App.js) ─────────────────
+// ONE activity order across the app: Walk, Hike, Cycling, Running
+// (user request). Every surface that lists activities reads this catalog, so
+// the order in this array is the order the Preferences grid, the plugin
+// manager, the activities config and the import pickers render.
 export const UNIFIED_ACTIVITIES = [
   { value: 'walk',  icon: '🚶',  label: 'Walk',  planningLabel: 'Walk 🚶',     tooltip: '<b>LOW INTENSITY</b><br>Baseline metabolism. Calculations use standard 1x hydration and energy multipliers.' },
   { value: 'hike',  icon: '🏔️', label: 'Hike',  planningLabel: 'Hiking 🏔️',  tooltip: '<b>MEDIUM INTENSITY</b><br>Calculations include a 20% boost to energy and hydration needs based on trail dynamics.' },
-  { value: 'run',   icon: '🏃',  label: 'Run',   planningLabel: 'Running 🏃',   tooltip: '<b>HIGH INTENSITY</b><br>Accelerated depletion (+50% hydration). Triggers chafe alerts and stricter pet safety thresholds.' },
-  { value: 'cycle', icon: '🚴',  label: 'Cycle', planningLabel: 'Cycling 🚴',  tooltip: '<b>HIGH INTENSITY</b><br>Peak hydration needs. Triggers wind stability alerts and increased convective cooling.' }
+  { value: 'cycle', icon: '🚴',  label: 'Cycle', planningLabel: 'Cycling 🚴',  tooltip: '<b>HIGH INTENSITY</b><br>Peak hydration needs. Triggers wind stability alerts and increased convective cooling.' },
+  { value: 'run',   icon: '🏃',  label: 'Run',   planningLabel: 'Running 🏃',   tooltip: '<b>HIGH INTENSITY</b><br>Accelerated depletion (+50% hydration). Triggers chafe alerts and stricter pet safety thresholds.' }
 ];
 
 export const UNIFIED_ACTIVITIES_WITH_ALL = [

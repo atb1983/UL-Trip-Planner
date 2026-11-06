@@ -3809,7 +3809,7 @@
   // inline here. Falls back to the legacy literals when GearKit is absent.
   function _activityOptionsHtml() {
     var out = '';
-    var order = ['hiking', 'walk', 'running', 'cycling'];
+    var order = ['walk', 'hiking', 'cycling', 'running'];
     for (var a = 0; a < order.length; a++) {
       var meta = (GK && typeof GK.actMeta === 'function') ? GK.actMeta(order[a]) : null;
       if (!meta) {
