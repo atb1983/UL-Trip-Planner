@@ -2373,6 +2373,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // the mode differing, so the copy states items and a net weight — the
     // shapes a user can check against the rows above it.
     'widget.gearPack.delta.title': 'Ultralight vs Recommended',
+    'widget.gearPack.delta.compareAria': 'Compare both plans item by item — Ultralight is {wt} versus Recommended.',
     'widget.gearPack.delta.drops': 'drops',
     'widget.gearPack.delta.adds': 'adds',
     'widget.gearPack.delta.net': 'Net:',
@@ -2410,7 +2411,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.setTitle': 'Nothing worth swapping',
     'widget.gearPack.advice.setHint': 'Recommendations and Ultralight pick the same items for these conditions, so there is no trade to offer.',
     'widget.gearPack.advice.deltaScope': 'The swaps above change one row at a time; this applies the mode to the whole list.',
-    'widget.gearPack.advice.comparePlan': 'Compare both lists',
     'widget.gearPack.advice.deltaSaves': 'Switching to Ultralight would save {wt}',
     'widget.gearPack.advice.deltaAdds': 'Switching to Ultralight would add {wt}',
     'widget.gearPack.advice.deltaSavesHere': 'Ultralight saves {wt} on this pack',
@@ -11176,6 +11176,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.dwNoWeight': '{n} marcados, sin peso registrado',
     'widget.gearPack.advisory.dwNoWeightHint': 'Los artículos marcados sin peso registrado no pueden sumar al total de peso muerto: define su peso en el armario.',
     'widget.gearPack.delta.title': 'Ultraligero vs Recomendado',
+    'widget.gearPack.delta.compareAria': 'Compara ambos planes elemento por elemento — Ultraligero pesa {wt} frente a Recomendado.',
     'widget.gearPack.delta.drops': 'quita',
     'widget.gearPack.delta.adds': 'añade',
     'widget.gearPack.delta.net': 'Neto:',
@@ -11205,7 +11206,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.setTitle': 'Nada que valga la pena cambiar',
     'widget.gearPack.advice.setHint': 'Recomendaciones y Ultraligero eligen los mismos artículos para estas condiciones, así que no hay cambio que ofrecer.',
     'widget.gearPack.advice.deltaScope': 'Los cambios de arriba van fila a fila; esto aplica el modo a toda la lista.',
-    'widget.gearPack.advice.comparePlan': 'Comparar ambas listas',
     'widget.gearPack.advice.deltaSaves': 'Cambiar a Ultraligero ahorraría {wt}',
     'widget.gearPack.advice.deltaAdds': 'Cambiar a Ultraligero añadiría {wt}',
     'widget.gearPack.advice.deltaSavesHere': 'Ultraligero ahorra {wt} en esta mochila',

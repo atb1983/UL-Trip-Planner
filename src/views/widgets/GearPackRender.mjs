@@ -1201,13 +1201,31 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // parenthetical — a paragraph in a narrow column for the one number the mode
     // actually bought. The rows it named are a tap away in the plan itself.
     var net = delta.dwG;
-    var netTxt = net === 0
-      ? _esc(_tR('widget.gearPack.delta.netZero', 'same weight'))
+    var netPlain = net === 0
+      ? _tR('widget.gearPack.delta.netZero', 'same weight')
       : (net < 0 ? '−' : '+') + _fmtWt(Math.abs(net));
-    return '<div class="gp-bp-chip gp-bp-chip--ok"><span class="ic">&#129718;</span>' +
+    var netTxt = _esc(netPlain);
+    // THE CHIP IS THE DOOR (user request: "combine [Compare both lists] with
+    // [Ultralight vs Recommended — Net: …] so the latter is tappable and shows
+    // the dialog"). The chip states a number that is a CLAIM about a trade, so
+    // the control that can show that trade is the number itself — one
+    // affordance, in the card that carries the figure, instead of a second
+    // button two blocks away in another card.
+    //
+    // A real <button>, not a div with a handler: as a div the number had no
+    // keyboard or screen-reader entry point at all. The host owns the click
+    // (`[data-gp-compare]` in GearPackWidget) because it also owns the handoff
+    // — closing this pack dialog before the inspector opens above it.
+    var compareAria = _tR('widget.gearPack.delta.compareAria',
+      'Compare both plans item by item — Ultralight is {wt} versus Recommended.')
+      .replace('{wt}', netPlain);
+    return '<button type="button" class="gp-bp-chip gp-bp-chip--ok gp-bp-chip--btn" data-gp-compare' +
+      ' aria-haspopup="dialog" aria-label="' + _esc(compareAria) + '"' +
+      ' title="' + _esc(compareAria) + '">' +
+      '<span class="ic">&#129718;</span>' +
       '<span><b>' + _esc(_tR('widget.gearPack.delta.title', 'Ultralight vs Recommended')) + '</b> — ' +
       _esc(_tR('widget.gearPack.delta.net', 'Net:')) + ' <b>' + netTxt + '</b>' +
-      '</span></div>';
+      '</span><span class="right" aria-hidden="true">→</span></button>';
   }
 
   // Backpack-as-gear (docs/backpack-gear-feature.md §4.1): capacity + comfort
