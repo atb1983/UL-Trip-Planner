@@ -1950,7 +1950,17 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // hydration & nutrition items … also allow me to pack and unpack
         // manualy"). The checklist is the only statement that counts for a
         // plan row; every other ghost keeps "a ghost IS a packed placeholder".
-        var isPacked = _packedKeyHas(packedKeys, g._name) || (g._ghost === true && !planOwned);
+        // …and a ghost only implies the tick when the CHECKLIST has not spoken.
+        // An adviser add writes the row with its placeholder identity and an
+        // explicit `false` (user report: "when adding to the gear checklist do
+        // not pack them automatically"), and this fallback read that identity as
+        // "in the bag": the row drew a green tick over the checklist's own
+        // `false`. A ghost with NO checklist entry is still packed — that is the
+        // bulk write's shape, which registers the placeholder for a row it has
+        // just ticked.
+        var ghostCkKey = _checklistKeyFor(packed, g._name);
+        var ghostCkStated = !!ghostCkKey && Object.prototype.hasOwnProperty.call(packed, ghostCkKey);
+        var isPacked = _packedKeyHas(packedKeys, g._name) || (g._ghost === true && !planOwned && !ghostCkStated);
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
