@@ -333,6 +333,20 @@ function _brTripDialerPhase(draft) {
 }
 
 function _brTripDialerGear() {
+  // THE PACK OWNS THIS PAIR. `gearPackChecklistProgress` counts the list the
+  // pack DREW — plan rows included — while `td_gear_checklist` only holds the
+  // rows that have an entry, so the cell said "0/3 pkd" over a pack the Gear
+  // card counted differently (user report: the gear stat is stale). The stored
+  // read below is the fallback for a document with no pack bridge yet.
+  try {
+    var seam = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (typeof seam === 'function') {
+      var p = seam();
+      if (p && typeof p.total === 'number') {
+        return { packed: Number(p.packed) || 0, total: Number(p.total) || 0 };
+      }
+    }
+  } catch (_) { /* no bridge answer: the stored checklist is the fallback */ }
   if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
   try {
     var raw = window.localStorage.getItem('td_gear_checklist');

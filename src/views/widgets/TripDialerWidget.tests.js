@@ -1248,6 +1248,39 @@ async function runTests() {
         + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
   });
 
+  await tester.group('the gear card counts the PACK\u2019s list, not the stored checklist key', (t) => {
+    // User report: "this is not detecting the items added to the gear checklist
+    // … it shows only 1 but I have more items added (via the recommendation
+    // mode)". The raw `td_gear_checklist` map holds only rows with an entry;
+    // recommendation-mode rows live on the plan until ticked, so reading the key
+    // under-counted the pack. The pack's bridge answers over the drawn list, and
+    // names the unpacked rows from that same scan.
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', nights: 1 }),
+        // ONE stored row, while the pack holds seven.
+        td_gear_checklist: JSON.stringify({ Headlamp: false }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    sb.sandbox.window.gearPackChecklistProgress = function () {
+      return { packed: 3, total: 7, pct: 43, unpacked: ['Tent', 'Stove', 'Rope', 'Quilt'] };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
+    t.assert(slot._innerHTML.indexOf('3/7 pkd') !== -1,
+      'the gear metric states the pack\u2019s own pair (got '
+        + (slot._innerHTML.match(/tp-cell-val[^>]*>[^<]*/) || ['?'])[0] + ')');
+    t.assert(slot._innerHTML.indexOf('4 of 7 left to pack: Tent, Stove, Rope, +1 more') !== -1,
+      'and the card names what the SAME scan says is left (got '
+        + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
+  });
+
   await tester.group('weather rule stays silent WITHOUT a weather service (no fabricated facts)', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {

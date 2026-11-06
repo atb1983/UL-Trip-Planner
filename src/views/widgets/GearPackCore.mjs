@@ -1090,6 +1090,14 @@ function _ghostRow(name, entry) {
     var explicitlyUnpacked = _untickedKeySet(map);
     var universe = opts.universe || _gearUniverse({ planItems: plan, ghosts: ghosts, closetItems: opts.closetItems });
     var packed = 0;
+    // The rows a press would still have to tick, named from the SAME universe
+    // and the SAME rules as the counts beside them. Surfaces that name what is
+    // left (the Trip Dialer's gear card) used to scan the raw checklist for
+    // their own names, which cannot see the plan-drawn rows — so the card said
+    // "1 of 1 left to pack: Headlamp" beside a pack holding more (user report:
+    // "this is not detecting the items added to the gear checklist"). One scan,
+    // one answer.
+    var unpackedNames = [];
     for (var u = 0; u < universe.length; u++) {
       var e = universe[u];
       if (packedKeys[e.key] === true || planPacked[e.key] === true) { packed++; continue; }
@@ -1106,7 +1114,8 @@ function _ghostRow(name, entry) {
       // hydration & nutrition items"). Plan rows are packed from the checklist
       // alone, exactly as their row renders.
       if (e.source === 'ghost' && explicitlyUnpacked[e.key] !== true
-          && !gearPackIsPlanRow(e.name || e.key)) packed++;
+          && !gearPackIsPlanRow(e.name || e.key)) { packed++; continue; }
+      unpackedNames.push(String(e.name || e.key));
     }
     var total = universe.length;
     // Checklist entries the universe no longer lists (a removed recommendation,
@@ -1119,9 +1128,17 @@ function _ghostRow(name, entry) {
         universe.push({ key: k, name: k, source: 'checklist' });
         total++;
         if (packedKeys[k] === true) packed++;
+        // The checklist's OWN spelling, not the normalized key, so a name this
+        // bridge hands a surface reads like the row it stands for.
+        else unpackedNames.push(String(_checklistKeyFor(map, k) || k));
       }
     }
-    return { packed: packed, total: total, pct: total > 0 ? Math.round((packed / total) * 100) : 0 };
+    return {
+      packed: packed,
+      total: total,
+      pct: total > 0 ? Math.round((packed / total) * 100) : 0,
+      unpacked: unpackedNames
+    };
   }
 
   function _universeHas(universe, key) {

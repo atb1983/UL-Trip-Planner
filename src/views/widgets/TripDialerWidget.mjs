@@ -856,6 +856,29 @@ function _hydrationRowBasesWhenOff() {
 // are … it is a blind pack all"). Names come from the SAME read as the count, so
 // the sentence can never cite a number the list below it does not hold.
 function readGearChecklist() {
+  // THE PACK'S OWN ANSWER FIRST. A raw `td_gear_checklist` read only sees rows
+  // that HAVE a checklist entry; the rows the active plan draws — and every
+  // recommendation-mode row, which lives on the plan until it is ticked — are
+  // not in that map, so the card read "1 of 1 left to pack: Headlamp" beside a
+  // pack holding more (user report: "this is not detecting the items added to
+  // the gear checklist"). `window.gearPackChecklistProgress` is the owner's
+  // count over the list the pack DREW, and its `unpacked` names come from the
+  // same scan, so the count and the names cannot disagree. The stored-checklist
+  // read below stays as the fallback for a document with no pack bridge yet
+  // (early boot, or a harness that loads this widget without GearPackWidget).
+  try {
+    var seam = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (typeof seam === 'function') {
+      var p = seam();
+      if (p && typeof p.total === 'number') {
+        return {
+          packed: Number(p.packed) || 0,
+          total: Number(p.total) || 0,
+          unpacked: Array.isArray(p.unpacked) ? p.unpacked.slice() : []
+        };
+      }
+    }
+  } catch (_) { /* no bridge answer: the stored checklist is the fallback */ }
   if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0, unpacked: [] };
   try {
     var raw = window.localStorage.getItem('td_gear_checklist');
