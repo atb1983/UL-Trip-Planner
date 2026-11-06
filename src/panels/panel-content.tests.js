@@ -14931,6 +14931,88 @@ async function runTests() {
       'the SAFE reuse badge is still green — the warning must be a difference, not a repaint of everything');
   });
 
+  await tester.group('GearOptimizerPanel: the comparison dialog is shareable from other surfaces', async (t) => {
+    // User request: "can this [Ultralight vs Recommended — Net: …] show the
+    // [comparison] directly? perhaps make the modal shareable so we don't need
+    // to open the gear optimizer". The pack's delta chip states a trade it can
+    // only name, so the dialog that shows the trade has to be openable by the
+    // surface that carries the number.
+    const sharedLs = (extra) => {
+      const vals = Object.assign({
+        'td_gop_view': 'table', 'td_gop_sim': '1', 'td_gop_temp': '5',
+        'td_gop_act': 'hiking', 'td_gop_mode': 'ultralight',
+      }, extra || {});
+      return {
+        getItem: (k) => (vals[k] === undefined ? null : vals[k]),
+        setItem() {}, removeItem() {},
+      };
+    };
+    const sharedBase = (extra) => ({
+      localStorage: sharedLs(extra),
+      cachedGearItems: [
+        { id: '1', name: 'Rain Shell', weight: 320, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: 'range2_5', bestForActivity: 'hiking' },
+        { id: '2', name: 'Merino Tee', weight: 180, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range2_5', bestForActivity: 'hiking' },
+      ],
+      globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    });
+    const mountShared = (extra) => {
+      const slot = createMockElement('div');
+      const win = loadPanel('GearOptimizerPanel.mjs', sharedBase(extra));
+      win.GearOptimizerPanel.mount(slot, {});
+      return win.GearOptimizerPanel;
+    };
+
+    // 1. One model, one markup: the dialog opened from the pack is the dialog
+    //    the panel shows, so the two can never state different trades.
+    {
+      const api = mountShared();
+      const html = api.planComparisonHtml();
+      t.assert(typeof html === 'string' && html.length > 0,
+        'the seam builds the comparison markup on demand');
+      t.assert(/role="dialog"/.test(html) && /gop-compare-table/.test(html),
+        'it is the same labelled dialog with the item-by-item table');
+      t.assert(/id="gop-compare-modal-shared"/.test(html)
+        && /aria-labelledby="gop-compare-title-shared"/.test(html),
+        'its ids are suffixed so a mounted panel copy cannot shadow its accessible name');
+      t.assert(html.indexOf('id="gop-compare-modal"') === -1,
+        'the unsuffixed panel id never appears in the shared copy');
+    }
+
+    // 2. A caller's scenario is borrowed for the build and given back — opening
+    //    a dialog must never re-point the panel's own simulator.
+    {
+      const api = mountShared();
+      const own = api.planComparisonHtml();
+      t.assert(own.length > 0, 'the stored scenario yields a comparison (got ' + own.length + ' chars)');
+      api.planComparisonHtml({ simTemp: -5, act: 'cycling' });
+      t.assert(api.planComparisonHtml() === own,
+        'the override is restored, so the panel answers its OWN scenario again');
+    }
+
+    // 3. Open / close. A surface that opens the dialog owns no dialog state, so
+    //    closing it twice must be a no-op rather than a second removal.
+    {
+      const api = mountShared();
+      const opened = api.openPlanComparison();
+      t.assert(opened === true, 'the seam opens the dialog (got ' + opened + ')');
+      t.assert(api.closePlanComparison() === false,
+        'close reports that nothing is open any more');
+      t.assert(api.closePlanComparison() === false,
+        'closing it twice is a no-op, not a second removeChild');
+    }
+
+    // 4. Unknown weights → no markup, and the caller keeps its own door instead
+    //    of showing a dialog of 0.00 kg as if it were a finding.
+    {
+      const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+      const seam = src.slice(src.indexOf('function planComparisonHtml'), src.indexOf('function _sharedCompareClose'));
+      t.assert(seam.length > 0, 'the seam exists');
+      t.assert(/!ultra\.knownWeights \|\| !recommended\.knownWeights\) return '';/.test(seam),
+        'unknown weights return no markup, so the caller falls back');
+    }
+  });
+
   await tester.group('GearOptimizerPanel: the savings banner opens an item-by-item strategy comparison', async (t) => {
     // User request: "the user could click on this and see a comparation
     // between teh selected items (maybe in a quick modal view or something)
