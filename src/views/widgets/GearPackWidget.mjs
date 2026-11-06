@@ -2580,13 +2580,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // checklist and the dead-weight audit — and a finished trip opens on the
   // audit. `summary` is deliberately absent from this list, not hidden by a
   // condition elsewhere: the segmented control is built from it.
-  var GP_EDIT_SEG_MODES = ['edit', 'packmap', 'deadweight', 'summary'];
+  var GP_EDIT_SEG_MODES = ['edit', 'packmap', 'summary', 'deadweight'];
 
-  // FOUR STAGES, one flow: Edit Pack → How to Pack → Dead Weight → Summary.
-  // Whether a stage is OFFERED is still the phase's call, but the two views
-  // that used to be header reports (How to Pack, Summary) are stages now — they
-  // are available whenever there is gear to describe, which is the honest gate
-  // for both (a map of nothing and a summary of nothing are dead ends).
+  // FOUR STAGES, one flow: Edit Pack → How to Pack → Summary → Dead Weight
+  // (user request: the summary belongs BEFORE the audit — review the load, then
+  // mark what earned nothing; the audit is the last word, not a step between
+  // the plan and its report). Whether a stage is OFFERED is still the phase's
+  // call, but the two views that used to be header reports (How to Pack,
+  // Summary) are stages now — they are available whenever there is gear to
+  // describe, which is the honest gate for both (a map of nothing and a summary
+  // of nothing are dead ends).
   function _gpEditSegState(phase) {
     var hasRows = false;
     try {

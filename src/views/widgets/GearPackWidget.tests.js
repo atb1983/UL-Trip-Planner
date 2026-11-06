@@ -343,7 +343,7 @@ function makeFakeEl(tag) {
       ['[data-gp-em-main]', '.gp-em-foot'].forEach((sel) => {
         if (this._els[sel]) this._els[sel].parentNode = this;
       });
-      // Flow-strip stages (EDIT PACK / HOW TO PACK / DEAD WEIGHT / SUMMARY)
+      // Flow-strip stages (EDIT PACK / HOW TO PACK / SUMMARY / DEAD WEIGHT)
       // parsed from the header so tests can drive view switching. aria-current
       // mirrors the real header markup (edit is the current stage by default).
       if (html.indexOf('data-gp-em-mode="edit"') !== -1) {
@@ -352,7 +352,7 @@ function makeFakeEl(tag) {
         // disabled) so its "unlocks once you confirm the pack" reason can be
         // announced — a stub that hard-codes availability would let a regression
         // that re-adds `disabled` pass.
-        this._els['[data-gp-em-mode]'] = ['edit', 'packmap', 'deadweight', 'summary'].map((mode, mi) => {
+        this._els['[data-gp-em-mode]'] = ['edit', 'packmap', 'summary', 'deadweight'].map((mode, mi) => {
           const b = makeFakeEl('button');
           b.setAttribute('data-gp-em-mode', mode);
           b.setAttribute('aria-current', mi === 0 ? 'step' : 'false');
@@ -4209,11 +4209,11 @@ async function runTests() {
       'created: the Summary stage is painted — the flow is readable before it unlocks');
     t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('title="Dead weight unlocks once you confirm the pack"') !== -1,
       'created: the locked Dead Weight segment states its reason');
-    pre.clickSeg(2);
+    pre.clickSeg(3);
     t.assert(pre.segBtns[0].getAttribute('aria-current') === 'step'
-      && pre.segBtns[1].getAttribute('aria-current') !== 'step'
+      && pre.segBtns[3].getAttribute('aria-current') !== 'step'
       && pre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
-      'created: clicking a disabled segment never selects it (the checklist stays)');
+      'created: clicking a locked segment never selects it (the checklist stays)');
 
     // ── created + CONFIRMED: the audit unlocks without starting the trip ──
     // User request: the audit "is available when the user confirms the pack,
@@ -4258,12 +4258,12 @@ async function runTests() {
       && liveEditMount.length === 1
       && liveEditMount[0].props.mode === 'checklist' && liveEditMount[0].props.readOnly === false,
       'started: Edit Pack re-mounts the main canvas as the editable checklist');
-    live.clickSeg(3);
+    live.clickSeg(2);
     const liveAfterSummary = live.mainMounts();
-    t.assert(live.segBtns[3].getAttribute('aria-current') === 'step'
+    t.assert(live.segBtns[2].getAttribute('aria-current') === 'step'
       && liveAfterSummary[liveAfterSummary.length - 1].props.mode === 'summary',
       'started: Summary is a VIEW of this dialog, not a dialog of its own (got '
-        + live.segBtns[3].getAttribute('aria-current') + ' / '
+        + live.segBtns[2].getAttribute('aria-current') + ' / '
         + JSON.stringify(liveAfterSummary.map(function (m) { return m.props.mode; })) + ')');
 
     // ── finished: the summary leads and the checklist is closed ─────────
@@ -4288,11 +4288,11 @@ async function runTests() {
     t.assert(done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'finished: the modal opens on the dead-weight audit (got: ' + String(done.mainEl._innerHTML).slice(0, 160) + ')');
     done.clickSeg(0);
-    t.assert(done.segBtns[2].getAttribute('aria-current') === 'step'
+    t.assert(done.segBtns[3].getAttribute('aria-current') === 'step'
       && done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'finished: the checklist cannot be selected — the audit stays');
-    done.clickSeg(2);
-    t.assert(done.segBtns[2].getAttribute('aria-current') === 'step'
+    done.clickSeg(3);
+    t.assert(done.segBtns[3].getAttribute('aria-current') === 'step'
       && done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'finished: Dead Weight is still reachable after the trip');
 
@@ -4305,10 +4305,10 @@ async function runTests() {
     // focused, or announced — the user saw a dead control and no way to learn
     // why. APG's tabs pattern keeps disabled tabs focusable for exactly this
     // reason: aria-disabled + a described-by reason.
-    t.assert(pre.segBtns[2].getAttribute('aria-disabled') === 'true'
-      && pre.segBtns[2].getAttribute('aria-describedby') === 'gp-em-locked-deadweight',
+    t.assert(pre.segBtns[3].getAttribute('aria-disabled') === 'true'
+      && pre.segBtns[3].getAttribute('aria-describedby') === 'gp-em-locked-deadweight',
       'a locked segment points its description at a live region');
-    t.assert(pre.segBtns[2].disabled !== true,
+    t.assert(pre.segBtns[3].disabled !== true,
       'a locked segment is NOT native-disabled — that is what made it unreachable');
     // The region is a SIBLING of the tablist (after `</div>`), so it must be
     // looked for in the whole overlay, not inside the one button's markup.
@@ -4318,11 +4318,12 @@ async function runTests() {
     // must NOT select it — activation is a separate decision.
     pre.keyOnSeg(0, 'ArrowRight');
     pre.keyOnSeg(1, 'ArrowRight');
-    t.assert(pre.segBtns[2]._focused === true,
+    pre.keyOnSeg(2, 'ArrowRight');
+    t.assert(pre.segBtns[3]._focused === true,
       'ArrowRight moves focus ONTO the locked stage, so its reason is read');
-    t.assert(pre.segBtns[2].getAttribute('aria-current') !== 'step',
+    t.assert(pre.segBtns[3].getAttribute('aria-current') !== 'step',
       '…but focusing a locked segment never selects it');
-    t.assert(pre.segBtns[2].getAttribute('aria-current') !== 'step'
+    t.assert(pre.segBtns[3].getAttribute('aria-current') !== 'step'
       && pre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
       '…and the selected stage is unchanged by focusing a locked one');
 
