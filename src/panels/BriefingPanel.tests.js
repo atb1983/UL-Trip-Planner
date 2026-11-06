@@ -189,6 +189,25 @@ function targetInside(classes) {
 async function runTests() {
   const tester = new SimpleTester();
 
+  await tester.group('the companion gear cell reads the pack\u2019s pair, not the stored checklist key', (t) => {
+    // User report: the gear stat read stale ("0/3 pkd") while the pack held more.
+    // `td_gear_checklist` only has an entry for rows written to it, and the rows
+    // the active plan draws live on the plan — so counting that key under-counts
+    // the trip. The pack's bridge counts the list it DREW; the cell states that
+    // pair, exactly as the Gear card does.
+    const DRAFT = JSON.stringify({ origin: 'Trailhead', destination: 'Estes Park', startDate: '2099-05-01T07:00' });
+    const sb = buildSandbox({
+      storage: { td_gear_checklist: JSON.stringify({ Headlamp: false }) },
+      winExtras: { gearPackChecklistProgress: function () { return { packed: 9, total: 12 }; } },
+    });
+    const html = vm.runInContext('_brTripDialerCompanionHtml(' + DRAFT + ')', sb);
+    t.assert(html.indexOf('9/12 pkd') !== -1,
+      'the gear cell states the pack bridge\u2019s pair (got '
+        + (html.match(/<strong class="br-tp-val" title="[^"]*">[^<]*/g) || []).join(' | ') + ')');
+    t.assert(html.indexOf('0/1 pkd') === -1,
+      'and no longer counts the single stored checklist key');
+  });
+
   await tester.group('BriefingPanel.mjs: static source contract (window panel object)', (t) => {
     // The "NO import statements" assertion this replaces was load-bearing for the
     // wrong reason, and it licensed a private copy of the shared toggle. The real

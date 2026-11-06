@@ -990,6 +990,22 @@ async function runTests() {
     t.assert(none.total === 0 && none.packed === 0 && none.pct === 0,
       'an empty checklist with no plan states 0/0 at 0%');
 
+    // The NAMES come from the same scan as the pair: surfaces that name what is
+    // left (the Trip Dialer's gear card) used to scan the raw checklist, which
+    // cannot see plan-drawn rows — so the card said "1 of 1 left to pack"
+    // beside a pack holding more (user report).
+    const left = api({}).gearPackChecklistProgress({
+      planItems: [{ name: 'Tent' }, { name: 'Quilt', packed: true }, { name: 'Stove' }],
+      ghosts: {}, checklist: { Tent: true }
+    });
+    t.assert(left.packed === 2 && left.total === 3
+      && Array.isArray(left.unpacked) && left.unpacked.length === 1
+      && left.unpacked[0] === 'Stove',
+      'the bridge names the rows still unpacked, from the same universe as the pair (got '
+        + JSON.stringify(left) + ')');
+    t.assert(Array.isArray(none.unpacked) && none.unpacked.length === 0,
+      'an empty pack names nothing');
+
     // The plan alone answers the size before the first tick.
     const planned = api({}).gearPackChecklistProgress({
       planItems: [{ name: 'Tent' }, { name: 'Quilt' }, { name: 'Stove' }],
