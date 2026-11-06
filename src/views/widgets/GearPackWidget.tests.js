@@ -2815,8 +2815,15 @@ async function runTests() {
     // The handoff itself moved to the chip's host, intact: close the pack dialog
     // (it stacks above the inspector), then ask the optimizer for its comparison.
     t.assert(/\[data-gp-compare\]/.test(mjsSrc)
-      && /GearOptimizerPanel[\s\S]{0,160}?openPlanComparison\(\)\) return/.test(mjsSrc),
+      && /GearOptimizerPanel[\s\S]{0,160}?openPlanComparison\(_gpCompareScenario\(\)\)/.test(mjsSrc),
       'the chip opens the optimizer\u2019s shareable comparison dialog directly');
+    // Seeded with the TRIP's scenario, not the optimizer's last simulator
+    // setting: the chip's figure is computed for this trip, and a dialog that
+    // answered for another temperature would contradict the number that opened
+    // it (user request). The single band is the middle of the trip window.
+    t.assert(/function _gpCompareScenario\(\)[\s\S]{0,800}?tempLow[\s\S]{0,400}?tempHigh[\s\S]{0,600}?simTemp/.test(mjsSrc)
+      && /function _gpCompareScenario\(\)[\s\S]{0,1400}?act !== 'any'[\s\S]{0,120}?scenario\.act/.test(mjsSrc),
+      'the scenario is the trip\u2019s own temperature and activity');
     t.assert(/mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(mjsSrc)
       && /closeGearPackEditModal/.test(mjsSrc),
       'and keeps the panel handoff as the fallback when that dialog has nothing to show');
