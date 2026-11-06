@@ -853,6 +853,13 @@
 .hnp-pack-open{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:6px;margin-left:6px;padding:6px 10px;min-height:32px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:var(--text-secondary,#94a3b8);font:750 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
 .hnp-pack-open:hover{background:rgba(255,255,255,.08);border-color:rgba(148,163,184,.4);color:var(--text-primary,#f8fafc)}
 .hnp-pack-open:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* The sheet-head door (InspectorSlot's .rail-sheet-head .actions): the head's
+   controls are one compact row, so the button drops its own margins and matches
+   their height instead of pushing the row taller. The label is hidden when the
+   sheet is narrow — the 🎒 and the aria-label still name it. */
+.rail-sheet-head .actions .hnp-head-door{display:inline-flex;align-items:center;flex:0 0 auto}
+.rail-sheet-head .actions .hnp-pack-open{margin:0;min-height:30px;padding:0 9px;font-size:10.5px}
+@media (max-width:520px){.rail-sheet-head .actions .hnp-pack-open .hnp-pack-open-lbl{display:none}}
 .hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45;border-top:2px solid rgba(148,163,184,.45);margin-top:10px}
 /* The state box inside a card needs a step of its own above it. MEASURED in
    the served panel: the box's top sat at 291.23px and the coverage caption

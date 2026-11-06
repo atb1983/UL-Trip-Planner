@@ -601,8 +601,8 @@ tester.group('the simulator still states what the trip would carry', (t) => {
     'with no checklist to write, the rows carry no pack toggle');
   t.assert(html.indexOf('data-hnp-adj=') === -1 && html.indexOf('data-hnp-adj-dir') === -1,
     'and no stepper \u2014 the scenario owns the amounts');
-  t.assert(html.indexOf('data-hnp-open-pack') !== -1,
-    'while the way into the real pack is still offered');
+  t.assert(html.indexOf('data-hnp-open-pack') === -1,
+    'and the checklist door is not painted into the body — it belongs to the sheet head');
 });
 
 tester.group('the scenario controls are the Gear Optimizer pills', (t) => {
@@ -4342,10 +4342,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'a complete checklist offers no write (got ' + done.section.slice(0, 300) + ')');
     t.assert(done.section.indexOf('hnp-pack-action') === -1 && done.section.indexOf('In your checklist') === -1,
       'and no status pill restates the rows above it (user request: remove it)');
-    // The door is the SHEET's now: one control in the footer strip, on every
-    // tab, instead of an acts row inside the card.
-    t.assert(/class="hnp-pack-open" data-hnp-open-pack="1"/.test(done.html),
-      'the way into the checklist is offered by the panel\u2019s footer strip');
+    // The door is the SHEET HEAD's now (user request): one control beside the
+    // ⛶ / Exit button, on every tab — not a button in this strip and not an
+    // acts row inside the card.
+    t.assert(done.html.indexOf('data-hnp-open-pack') === -1,
+      'the footer strip no longer carries the checklist door — it moved to the sheet head');
     t.assert(done.section.indexOf('hnp-sec-acts') === -1,
       'and the section carries no acts row of its own any more');
     // …and the pill left no rule behind: a dead box in the cascade is the next
@@ -4353,10 +4354,22 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const css2 = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
     t.assert(css2.indexOf('hnp-pack-action') === -1,
       'the removed pill keeps no CSS rule behind it');
-    t.assert(done.html.indexOf('🎒') !== -1,
-      'the way into the pack wears the backpack, not the clipboard (user request)');
-    t.assert(done.html.indexOf('Open checklist') === -1 && done.html.indexOf('🎒') !== -1 && done.html.indexOf('See My Gear Pack') !== -1,
-      'and is named after where it goes — "See My Gear Pack"');
+    // …and the door's NEW home is the sheet head, immediately after the ⛶ / Exit
+    // control. The harness has no sheet chrome and no document, so the placement
+    // is pinned structurally rather than by mounting.
+    const hnpSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
+    t.assert(hnpSrc.indexOf("querySelector('.rail-sheet-head')") !== -1
+      && /actions\.insertBefore\(holder, full\.nextSibling\)/.test(hnpSrc)
+      && hnpSrc.indexOf("[data-hnp-head-door]") !== -1,
+      'the door mounts into the sheet head, immediately after the full-screen control');
+    t.assert(css2.indexOf('.rail-sheet-head .actions .hnp-pack-open') !== -1,
+      'and the head styles it as one of its own compact controls');
+    // The head mounts the same ONE builder (`hnpSrc`, read above), so the door
+    // keeps its identity: the backpack and the destination name.
+    t.assert(hnpSrc.indexOf('🎒') !== -1
+      && hnpSrc.indexOf("'panel.hydrationNutrition.packOpen', 'See My Gear Pack'") !== -1
+      && hnpSrc.indexOf('hnp-pack-open-lbl') !== -1,
+      'the door the head mounts wears the backpack and is named after where it goes');
     t.assert(done.section.indexOf('class="hnp-sec-note"') === -1,
       'with no second sentence beside it — one statement, not two');
     t.assert(done.section.indexOf('class="hnp-sec-cap"') === -1 && css2.indexOf('hnp-sec-cap') === -1,
@@ -5172,8 +5185,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     const slot = mkSlot();
     api.mount(slot);
-    t.assert(slot._html.indexOf('data-hnp-open-pack') !== -1 && slot._html.indexOf('See My Gear Pack') !== -1,
-      'the pack sync strip offers the way to the checklist it describes, named for the pack');
+    // The door is in the sheet head now (see the footer-strip group); the
+    // panel's ONE delegated handler still answers the press wherever the button
+    // is mounted — that is the part worth pinning here.
     slot.clickHandler({
       target: { closest: (s) => (s === '[data-hnp-open-pack]' ? { getAttribute: () => '1' } : null) },
     });
@@ -7165,8 +7179,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       '…never the longer subject line');
     t.assert(noPack.html.indexOf('hnp-gear-foot') !== -1
       && noPack.html.indexOf('data-hnp-pack-all') === -1
-      && noPack.html.indexOf('data-hnp-open-pack') !== -1,
-      'but still carries the checkpoint door, which reads no pack state');
+      && noPack.html.indexOf('data-hnp-open-pack') === -1,
+      'but the strip stays a close-out only — the checklist door lives in the sheet head');
 
     // 6b. GEAR PLUGIN OFF = no door into a checklist the plugin does not own,
     //     and no confirm hand-off into that panel (user report 2026-11: "hide or

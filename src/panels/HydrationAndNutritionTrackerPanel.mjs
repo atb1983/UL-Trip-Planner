@@ -6425,9 +6425,8 @@
     return html;
   }
 
-  /** The "See My Gear Pack" door — one builder for the gear foot (its only home
-   *  since the cards lost theirs), so every surface names the destination the
-   *  same way. */
+  /** The "See My Gear Pack" door — one builder, used by the SHEET HEAD (its
+   *  only home now), so every surface names the destination the same way. */
 function _packOpenHtml() {
      if (_dashboardSurface()) return '';
      // The door leads INTO the checklist, so a disabled Gear Manager takes the
@@ -6439,7 +6438,59 @@ function _packOpenHtml() {
       + ' title="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '"'
       + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
       + '<span aria-hidden="true">🎒</span> '
-      + _esc(_t('panel.hydrationNutrition.packOpen', 'See My Gear Pack')) + '</button>';
+      + '<span class="hnp-pack-open-lbl">' + _esc(_t('panel.hydrationNutrition.packOpen', 'See My Gear Pack')) + '</span></button>';
+  }
+
+  // ── The checklist door's home: the SHEET HEAD ──────────────────────────
+  // It used to sit inside the footer strip, which scrolls with the body on a
+  // narrow sheet and shares its row with the confirm CTA. The door is a way OUT
+  // of the panel, so it belongs beside the sheet's own controls (⛶ / ✕) and
+  // stays put on every tab (user request: move it into `.rail-sheet-head`,
+  // to the right of the full-screen control).
+  //
+  // The head belongs to InspectorSlot, so this mounts INTO it rather than
+  // restructuring the chrome: one holder span, removed on unmount because the
+  // next panel inherits the same head. The click is handled by the panel's ONE
+  // delegated `onClick`, bound to the head's `.actions` the same way it is
+  // bound to the sheet footer.
+  var _sheetHeadActionsEl = null;
+  var _headDoorEl = null;
+
+  function _mountPackDoorInHead(slotEl) {
+    var head = null;
+    try {
+      var panel = (slotEl && typeof slotEl.closest === 'function') ? slotEl.closest('.rail-sheet-panel') : null;
+      head = (panel && typeof panel.querySelector === 'function') ? panel.querySelector('.rail-sheet-head') : null;
+    } catch (_) { head = null; }
+    var actions = (head && typeof head.querySelector === 'function') ? head.querySelector('.actions') : null;
+    if (!actions || typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    _clearPackDoorInHead();
+    var html = _packOpenHtml();
+    if (!html) return actions;
+    var holder = document.createElement('span');
+    holder.className = 'hnp-head-door';
+    holder.setAttribute('data-hnp-head-door', '1');
+    holder.innerHTML = html;
+    var full = actions.querySelector ? actions.querySelector('[data-sheet-fullscreen]') : null;
+    if (full && full.parentNode === actions && full.nextSibling) actions.insertBefore(holder, full.nextSibling);
+    else if (full && full.parentNode === actions) actions.appendChild(holder);
+    else actions.insertBefore(holder, actions.firstChild || null);
+    _headDoorEl = holder;
+    return actions;
+  }
+
+  function _clearPackDoorInHead() {
+    if (_headDoorEl && _headDoorEl.parentNode) {
+      try { _headDoorEl.parentNode.removeChild(_headDoorEl); } catch (_) { /* already gone */ }
+    }
+    _headDoorEl = null;
+    try {
+      var left = (_sheetHeadActionsEl && typeof _sheetHeadActionsEl.querySelectorAll === 'function')
+        ? (_sheetHeadActionsEl.querySelectorAll('[data-hnp-head-door]') || []) : [];
+      for (var i = 0; i < left.length; i++) {
+        if (left[i] && left[i].parentNode) left[i].parentNode.removeChild(left[i]);
+      }
+    } catch (_) { /* the head may already be torn down */ }
   }
 
   /**
@@ -7667,24 +7718,20 @@ function _packOpenHtml() {
           + '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
           + '</footer>';
       }
-      var doorOnly = _packAvailable() ? _packOpenHtml() : '';
       // The day's coverage is the strip's MEASURE wherever the plan can state
       // one — a trip with no pack still covers (or falls short of) a day, so the
-      // block is not conditional on a checklist existing.
-      var covOnly = _footCoverage
-        ? '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
-          + (doorOnly ? '<div class="hnp-gf-line hnp-gf-line--acts">' + doorOnly + '</div>' : '')
-        : (doorOnly ? '<div class="hnp-gf-line hnp-gf-line--acts">' + doorOnly + '</div>' : '');
-      if (!covOnly) return _closeFootHtml();
+      // block is not conditional on a checklist existing. The checklist door is
+      // NOT part of this strip any more: it lives in the sheet head.
+      if (!_footCoverage) return _closeFootHtml();
+      var covOnly = '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>';
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
         + covOnly
         + '</footer>';
     }
     // The PROGRESS, the two bulk ticks and the confirm all read the pack's own
-    // seam, so without it there is no state to state. The DOOR into the
-    // checklist does not (`_packOpenHtml` opens a panel), and this strip is its
-    // only home now: dropping it with the seam would delete an action that still
-    // works.
+    // seam, so without it there is no state to state. The panel's CONFIRM does
+    // not read it, and this strip is its only home: dropping it with the seam
+    // would delete an action that still works.
     // The seam less the PLUGIN is the same surface: a bridge left over from a
     // session whose gear manager is now off must not resurrect the pack's
     // state, its switch or its door (user request: "if gear manager plugin is
@@ -7694,9 +7741,9 @@ function _packOpenHtml() {
     if (!seam) {
       // A trip with no pack bridge is the case the user hit: the progress, the
       // bulk ticks and the confirm all read the seam, so the strip dropped its
-      // whole markup — footer gone, nothing to press. The DOOR and the panel's
-      // close-out do not read the seam, so they are what it shows instead.
-      var noSeamActions = _packAvailable() ? _packOpenHtml() : '';
+      // whole markup — footer gone, nothing to press. The panel's close-out
+      // does not read the seam, so it is what the strip shows instead (the
+      // checklist door lives in the sheet HEAD now, not in this strip).
       // The CONFIRM survives the missing seam (user report 2026-11: "we are
       // missing the Confirm button (if gear plugin is disabled)"). It is the
       // planner's own close-out — on the Meals tab it writes the PLAN's flag
@@ -7714,8 +7761,8 @@ function _packOpenHtml() {
       // The same ONE row the packed footer draws: the controls sit to the right
       // of the measurement, behind the vertical rule (user request: save the
       // height the second band cost).
-      var noSeamActs = (noSeamActions || noSeamConfirm)
-        ? '<div class="hnp-gf-acts">' + noSeamActions + noSeamConfirm + '</div>'
+      var noSeamActs = noSeamConfirm
+        ? '<div class="hnp-gf-acts">' + noSeamConfirm + '</div>'
         : '';
       var covNoSeam = _footCoverage
         ? '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div>' + noSeamActs + '</div>'
@@ -8023,9 +8070,6 @@ function _packOpenHtml() {
             + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.backLabel) + '</span>'
             + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.backN + '</span></button>'
           : '')
-        // The DOOR into the checklist, on every tab: the planner only states the
-        // list and never ticks it, so the way to see and pack it must be here.
-        + _packOpenHtml()
         + '<button type="button" class="hnp-gf-confirm' + (tabConfirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
           + (tabConfirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
         + '</div>'
@@ -9223,6 +9267,9 @@ function _packOpenHtml() {
     // …and the sheet's strip, which is NOT in that markup (it is a sibling of
     // the scrollable body, so the shell owns the element and we own its content).
     _paintSheetFoot();
+    // The checklist door's home is the sheet HEAD (user request), beside the
+    // ⛶ / Exit control, so it no longer scrolls away with the body.
+    _sheetHeadActionsEl = _mountPackDoorInHead(slotEl);
     // Which surface this opens on is the CALLER'S decision, not the panel's
     // (AGENTS.md §4.4 — the shell owns chrome). The dashboard rail mounts it in
     // the right column, exactly like the Gear Closet (user request: "if we are
@@ -10882,6 +10929,10 @@ function _packOpenHtml() {
     if (_sheetFootEl && typeof _sheetFootEl.addEventListener === 'function') {
       _sheetFootEl.addEventListener('click', onClick);
     }
+    // The head is the door's new host; the same delegated handler answers it.
+    if (_sheetHeadActionsEl && typeof _sheetHeadActionsEl.addEventListener === 'function') {
+      _sheetHeadActionsEl.addEventListener('click', onClick);
+    }
     slotEl.addEventListener('change', onChange);
     slotEl.addEventListener('input', onInput);
     slotEl.addEventListener('keydown', onKey);
@@ -10931,6 +10982,11 @@ function _packOpenHtml() {
       if (_sheetFootEl && typeof _sheetFootEl.removeEventListener === 'function') {
         _sheetFootEl.removeEventListener('click', onClick);
       }
+      if (_sheetHeadActionsEl && typeof _sheetHeadActionsEl.removeEventListener === 'function') {
+        _sheetHeadActionsEl.removeEventListener('click', onClick);
+      }
+      _sheetHeadActionsEl = null;
+      _clearPackDoorInHead();
       slotEl.removeEventListener('change', onChange);
       slotEl.removeEventListener('input', onInput);
       slotEl.removeEventListener('keydown', onKey);
@@ -10986,6 +11042,8 @@ function _packOpenHtml() {
       try { _sheetFootEl.innerHTML = ''; } catch (_) { /* the shell may own it */ }
     }
     _sheetFootEl = null;
+    _clearPackDoorInHead();
+    _sheetHeadActionsEl = null;
     if (!slotEl) return;
     if (typeof slotEl.__hnpCleanup === 'function') slotEl.__hnpCleanup();
     slotEl.innerHTML = '';

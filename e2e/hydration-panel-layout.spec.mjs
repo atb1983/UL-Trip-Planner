@@ -1686,7 +1686,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // …and the strip is ONE row carrying the door and the close-out.
     const foot = page.locator('.rail-sheet-foot .hnp-gear-foot');
     await expect(foot.locator('.hnp-gf-line--single')).toHaveCount(1);
-    await expect(foot.locator('[data-hnp-open-pack]')).toHaveCount(1);
+    // The checklist door moved OUT of the strip into the sheet head, beside
+    // ⛶ / Exit (user request) — the strip is the close-out only now.
+    await expect(foot.locator('[data-hnp-open-pack]')).toHaveCount(0);
+    await expect(page.locator('.rail-sheet-head [data-hnp-open-pack]')).toHaveCount(1);
     await expect(foot.locator('[data-hnp-gear-confirm]')).toHaveCount(1);
   });
 
