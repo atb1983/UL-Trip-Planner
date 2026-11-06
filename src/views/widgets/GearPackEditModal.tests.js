@@ -191,6 +191,7 @@ function makeFooterNode(rowNames) {
     '[data-gw-load-map]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gp-dw-filter]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gp-dw-mark-all]': { addEventListener(type, fn) { this.fn = fn; } },
+    '[data-gp-em-done]': { addEventListener(type, fn) { this.fn = fn; } },
   };
   const rows = (rowNames || []).map((entry) => {
     const missing = entry && typeof entry === 'object';
@@ -597,6 +598,39 @@ context.renderGearPackEditFooter(editTabFooter, {
 });
 assert(/data-gw-pack-all/.test(editTabFooter.innerHTML) && /gw-pp-track/.test(editTabFooter.innerHTML),
   'the checklist tab is untouched — only the deadweight tab changes');
+
+// ── The review steps' footer: progress + the ONE thing they can do ──
+// User request: the pack footer belongs to EVERY step of the stepper, and it
+// has to be context aware — "for how to pack a Done button should be enough".
+// The map and the summary draw no checklist rows, so the footer cannot count
+// them; it reads the pack owner's progress seam and offers the way back.
+for (const mode of ['packmap', 'summary']) {
+  const reviewFooter = makeFooterNode(['Tent', 'Stove']);
+  let back = 0;
+  context.renderGearPackEditFooter(reviewFooter, {
+    mode,
+    progress() { return { packed: 1, total: 2, pct: 50 }; },
+    t(key, fallback) { return fallback; },
+    tFormat(key, fallback, vars) {
+      let value = fallback;
+      Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+      return value;
+    },
+    icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+    onDone() { back++; },
+  });
+  assert(reviewFooter.innerHTML.indexOf('data-gp-em-done') !== -1
+    && reviewFooter.innerHTML.indexOf('1 of 2 Packed (50%)') !== -1,
+    mode + ': the review footer states the pack progress and offers Done');
+  assert(reviewFooter.innerHTML.indexOf('data-gw-pack-all') === -1
+    && reviewFooter.innerHTML.indexOf('data-gw-unpack-all') === -1
+    && reviewFooter.innerHTML.indexOf('data-gw-confirm') === -1,
+    mode + ': and it ships none of the checklist writes');
+  const doneBtn = reviewFooter.controls['[data-gp-em-done]'];
+  assert(doneBtn && typeof doneBtn.fn === 'function', mode + ': the Done button is wired');
+  if (doneBtn) doneBtn.fn({ stopPropagation() {} });
+  assert(back === 1, mode + ': Done returns to the pack tab through the host seam');
+}
 
 let toggled = '';
 const deadweightButton = {

@@ -206,6 +206,10 @@ function injectGearPackEditModalStyles(doc) {
     // targets fighting for 320px. Wrapping puts the OK on its own line — a gap
     // is honest, an overlap is not.
     '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
+    /* The review steps (How to Pack · Summary) keep the progress card and one short
+       Done button, so the confirm column does not need its 200px hold for a CTA
+       caption — letting it shrink keeps the progress line the wide element. */
+    '.gp-em-foot--review .gw-confirm-wrap{min-width:0;} ' +
     '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-ico img{display:block;width:17px;height:17px;object-fit:cover;border-radius:4px;} .gp-em-dw-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;} .gp-em-dw-label>.gp-badge{flex:0 0 auto;} .gp-em-dw-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
     // The next-trip TIP is the one line here that asks for an ACTION, so it is
@@ -1319,6 +1323,47 @@ function renderGearPackEditFooter(footEl, context) {
     : (visibleNames.length > 0
       ? esc(tFormat('widget.gearpack.modal.progressEmptyList', 'Nothing packed yet \u2014 {n} items listed', { n: visibleNames.length }))
       : esc(t('widget.gearWeight.emptyChecklist', 'No items in your checklist yet'))));
+  // ── The REVIEW tabs (How to Pack · Summary) get a footer of their own ────
+  // Both draw a review of the checklist, not the checklist: the map paints the
+  // bag and the summary reports it, so under either one the three checklist
+  // writes would be captioning a list that is not on screen. But a step with no
+  // footer reads as a dead end (user request: the pack footer belongs to EVERY
+  // step, and for How to Pack "a Done button should be enough"). So these tabs
+  // state the pack's progress from the OWNER's seam (the rows this footer used
+  // to count are not drawn here) and offer the one thing they can do: go back
+  // to the list.
+  var reviewMode = String(context.mode || '').trim().toLowerCase();
+  if (reviewMode === 'packmap' || reviewMode === 'summary') {
+    var reviewProgress = {};
+    try {
+      reviewProgress = (typeof context.progress === 'function' ? context.progress() : context.progress) || {};
+    } catch (_) { reviewProgress = {}; }
+    var reviewPacked = Number(reviewProgress.packed) || 0;
+    var reviewTotal = Number(reviewProgress.total) || 0;
+    var reviewPct = reviewTotal > 0 ? Math.round((reviewPacked / reviewTotal) * 100) : 0;
+    var reviewStatus = reviewTotal > 0
+      ? tFormat('widget.gearpack.modal.progress', '{packed} of {total} Packed ({pct}%)', { packed: reviewPacked, total: reviewTotal, pct: reviewPct })
+      : t('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
+    var doneLbl = t('widget.gearpack.modal.done', 'Done');
+    var doneTitle = t('widget.gearpack.modal.doneTitle', 'Back to the checklist');
+    footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--review">' +
+      '<div class="gw-pp-col">' +
+        '<div class="gw-pp-top"><span class="gw-pp-status"><span class="gp-em-foot-status-ico" aria-hidden="true">' + ICO_STATUS + '</span>' + esc(reviewStatus) + '</span></div>' +
+        '<div class="gw-pp-track"><div class="gw-pp-fill' + (reviewPacked === 0 ? ' warn' : '') + '" style="width:' + reviewPct + '%;"></div></div>' +
+      '</div>' +
+      '<div class="gw-confirm-wrap">' +
+        '<button type="button" class="gw-confirm-btn dialed" data-gp-em-done aria-label="' + esc(doneLbl + ' \u2014 ' + doneTitle) + '" title="' + esc(doneTitle) + '">' +
+          '<span class="gw-confirm-ico">' + footIco(ICO_OK) + '</span>' +
+          '<span class="gw-confirm-lbl">' + esc(doneLbl) + '</span>' +
+        '</button>' +
+      '</div>' +
+    '</div>';
+    if (!footEl.querySelector) return true;
+    bind('[data-gp-em-done]', function () {
+      if (typeof context.onDone === 'function') context.onDone();
+    });
+    return true;
+  }
   var confirmState = typeof context.confirmState === 'function'
     ? (context.confirmState() || {})
     : (context.confirmState || {});

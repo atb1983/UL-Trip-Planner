@@ -2092,6 +2092,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.confirmCount': 'Confirm gear packed ({packed}/{total})',
     'widget.gearpack.modal.confirmHint': 'Locks in your checklist and unlocks Start Trip.',
     'widget.gearpack.modal.packAll': 'Pack All',
+    // The review steps' (How to Pack · Summary) single footer action.
+    'widget.gearpack.modal.done': 'Done',
+    'widget.gearpack.modal.doneTitle': 'Back to the checklist',
     'widget.gearpack.modal.packAllTitle': 'Pack all {n} remaining',
     'widget.gearpack.modal.unpackAll': 'Unpack All',
     'widget.gearpack.modal.unpackAllTitle': 'Unpack all {n} packed',
@@ -10950,6 +10953,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.confirmCount': 'Confirmar equipo preparado ({packed}/{total})',
     'widget.gearpack.modal.confirmHint': 'Fija tu lista y desbloquea Iniciar viaje.',
     'widget.gearpack.modal.packAll': 'Preparar todo',
+    'widget.gearpack.modal.done': 'Listo',
+    'widget.gearpack.modal.doneTitle': 'Volver a la lista',
     'widget.gearpack.modal.packAllTitle': 'Preparar {n} restantes',
     'widget.gearpack.modal.unpackAll': 'Vaciar mochila',
     'widget.gearpack.modal.unpackAllTitle': 'Quitar {n} preparados',
