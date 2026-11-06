@@ -10358,6 +10358,28 @@ async function runTests() {
         'kit categories render no temperature matrix');
       t.assert(html.indexOf('gop-kit-view') !== -1 && html.indexOf('Zpacks Duplex') !== -1,
         'kit categories render the checklist with items');
+      t.assert(html.indexOf('gop-kit-head') === -1,
+        'the kit view omits its header when the active rail tab states the same count and weight');
+    }
+
+    // 10a. The condensed digest describes the SAME trip shape as the rail.
+    //      A day fastpack has no Sleep or Shelter tab, so it must not score
+    //      their gaps into the headline either — that was the user's "33
+    //      gaps" over categories the trip does not plan.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_sim': '1', 'td_gop_style': 'day' }),
+      }));
+      const html = win.GearOptimizerPanel.getContent({});
+      const barCats = (html.match(/class="gop-cond-bar[^"]*" data-gop-cat="([^"]+)"/g) || [])
+        .map((m) => /data-gop-cat="([^"]+)"/.exec(m)[1])
+        .map((k) => k.replace(/&amp;/g, '&'));
+      t.assert(barCats.length === 6,
+        'a Day Fastpack digest scores the same 6 categories as its rail (got: ' + barCats.join(', ') + ')');
+      t.assert(barCats.indexOf('Sleep') === -1 && barCats.indexOf('Shelter') === -1,
+        'the digest drops Sleep/Shelter gaps when the trip shape does not carry them');
+      t.assert(barCats.indexOf('Clothing') !== -1,
+        'the digest keeps the categories the Day Fastpack still plans');
     }
 
     // 10b. Recommended kit checklists are gap-fill, not a second catalog:
@@ -12320,7 +12342,9 @@ async function runTests() {
       && noSim.indexOf('Bivy Sack') !== -1
       && noSim.indexOf('Groundsheet') !== -1
       && noSim.indexOf('Titanium Stakes') !== -1
-      && noSim.indexOf('5 items \u00b7 1750 g total') !== -1
+      // The rail states the same 5-item / 1.75 kg summary, so the kit header
+      // is deliberately omitted inside this kit-view slice.
+      && noSim.indexOf('gop-kit-head') === -1
       && noSim.indexOf('Tent Footprint') === -1,
       'simulator-off Shelter shows all three systems plus one ground product and the stakes');
     // The exclusivity rule applies to owned systems too: a closet containing
@@ -12334,7 +12358,7 @@ async function runTests() {
     t.assert(noSimOwned.indexOf('UL Trekking Pole Tent') !== -1
       && noSimOwned.indexOf('Flat Tarp') !== -1
       && noSimOwned.indexOf('Bivy Sack') !== -1
-      && noSimOwned.indexOf('5 items · 1750 g total') !== -1
+      && noSimOwned.indexOf('gop-kit-head') === -1
       && noSimOwned.indexOf('Tent Footprint') === -1,
       'simulator-off Shelter also shows every owned shelter system, and still only ONE ground product');
 
@@ -12344,9 +12368,9 @@ async function runTests() {
     t.assert(ownedCool.indexOf('UL Trekking Pole Tent') !== -1
       && ownedCool.indexOf('Flat Tarp') === -1
       && ownedCool.indexOf('Bivy Sack') === -1
-      && ownedCool.indexOf('3 items · 1160 g total') !== -1
+      && ownedCool.indexOf('gop-kit-head') === -1
       && ownedCool.indexOf('Tent Footprint') === -1,
-      'owned Shelter systems show only the cool-condition tent and count the tent plus accessories once');
+      'owned Shelter systems show only the cool-condition tent and omit the duplicate kit header');
     // The BAND and the MODE pick the shelter system. The old pin was
     // "Recommended keeps the conventional Tent at every temperature", which is
     // the condition that left a warm trip offered a groundsheet, a footprint
