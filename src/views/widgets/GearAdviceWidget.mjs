@@ -810,11 +810,18 @@ function _deltaBlockHtml(m, delta) {
     // host handed over `onSetMode`, and it writes through the chip's own pair —
     // so the chip, the list, the footer and this card cannot disagree about the
     // mode. It says what it does: re-lists the pack, packs nothing.
+    // ONE PRESS, BOTH HALVES (user report: the shortcut "doesn't work as
+    // expected … it should update [the strategy chip]. also it should do the same
+    // as Update my checklist to Ultralight. we could combine those buttons"). This
+    // was a ghost button that only switched the mode, plus a note promising it
+    // packed nothing — so the reader had to switch, wait for the card to turn into
+    // the Ultralight one, and press its write. It is the SAME write that card
+    // offers, made in the same press as the switch, so it carries the primary
+    // weight: this press changes the checklist.
     : (m.canSwitchMode
-      ? '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--ghost" data-gpa-mode="ultralight">'
-        + _esc(_t('widget.gearPack.advice.ulSwitch', 'Switch to Ultralight')) + '</button></div>'
-        + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.ulSwitchHint',
-          'Re-lists this pack one lightest pick per layer. Nothing is packed for you.')) + '</p>'
+      ? '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-mode="ultralight">'
+        + _esc(_t('widget.gearPack.advice.ulSwitch',
+          'Switch to Ultralight and update my checklist')) + '</button></div>'
       : '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.changeChip',
         'Ultralight itself is set with the Strategy chip above the checklist.')) + '</p>');
   // Same visual family as the row-by-row block (`gpa-swaps`), because it is the
@@ -1884,10 +1891,17 @@ function buildGearPackAdviceHtml(model) {
  *
  * @returns {boolean} true when the checklist changed.
  */
-function applyGearPackAdvice(model) {
+function applyGearPackAdvice(model, opts) {
+  var o = opts || {};
   var m = model || gearPackAdviceModel();
   var delta = m.delta;
-  if (!delta || delta.identical || m.mode !== 'ultralight') return false;
+  // The bulk write belongs to the mode it describes — with ONE exception: a press
+  // that is switching TO that mode in the same gesture (the card's single button;
+  // see `_gpaWireControls`). The rows on screen ARE that mode's trade against this
+  // pack, and recomputing them after the switch would find a pack already on the
+  // target mode with nothing left to write, so here the write follows the switch.
+  var target = o.toMode || m.mode;
+  if (!delta || delta.identical || target !== 'ultralight') return false;
   // The pack-relative swap when the owner computed one; the trade is the
   // fallback for a caller that hands over a delta without it (an older shape,
   // or a hand-built model in a test).
@@ -2261,19 +2275,26 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       _openMealsPlanner();
     });
   }
-  // The Ultralight shortcut: one call to the host's owner of the mode. The host
-  // re-renders the list, and the list's own mount re-renders this card + the
-  // footer — so the card does NOT repaint itself here (a second repaint would
-  // rebuild the same card twice for one press).
+  // The Ultralight switch: the host's owner of the mode, then the rows this card
+  // just printed. The host re-renders the list, the list's own mount re-renders
+  // this card + the footer — so the card does NOT repaint itself here (a second
+  // repaint would rebuild the same card twice for one press).
   var modeBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-mode]') : null;
   if (modeBtn && modeBtn.addEventListener && typeof ctx.onSetMode === 'function') {
     modeBtn.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
+      var next = modeBtn.getAttribute('data-gpa-mode') || 'ultralight';
       // No try/catch: the host OWNS the mode and already reports its own
       // failures. A swallowed call here is how a shortcut that does nothing
       // looks identical to one that worked (the card's write path keeps its
       // guard because `gearPackChecklistMutation` is per-row and best-effort).
-      ctx.onSetMode(modeBtn.getAttribute('data-gpa-mode') || 'ultralight');
+      var switched = ctx.onSetMode(next);
+      // …and the WRITE, which is what makes this one press instead of two. It is
+      // `model`, never a recomputed model: after the switch the pack IS the target
+      // mode, so its delta is empty and there would be nothing left to write.
+      // A host that refused the switch (`false`) gets no write either — the rows on
+      // screen describe a mode the pack is not in.
+      if (switched !== false) applyGearPackAdvice(model, { toMode: next });
     });
   }
 }

@@ -3129,8 +3129,12 @@ async function runTests() {
       'with the host\'s writer in hand the card offers the shortcut, not a pointer at the chip');
     t.assert(shortcut.indexOf('Ultralight itself is set with the Strategy chip') === -1,
       'the shortcut REPLACES the punt rather than sitting beside it');
-    t.assert(shortcut.indexOf('Nothing is packed for you') !== -1,
-      'and it states what the press does — re-lists the pack, packs nothing');
+    // User report: the switch "should do the same as Update my checklist to
+    // Ultralight. we could combine those buttons". One press now does both, so the
+    // old note promising it packed nothing is gone — it described half a button.
+    t.assert(shortcut.indexOf('Nothing is packed for you') === -1
+      && shortcut.indexOf('Switch to Ultralight and update my checklist') !== -1,
+      'and it states BOTH halves of the press — the switch and the checklist write');
     t.assert(render(Object.assign(withPlan({ mode: 'ultralight' }), { canSwitchMode: true }))
       .indexOf('data-gpa-mode=') === -1,
       'no shortcut inside the mode it would switch to');
@@ -3562,18 +3566,31 @@ async function runTests() {
     const after = adviceEl._innerHTML;
     t.assert(/Showing Ultralight/.test(after) && /Showing Recommendations/.test(after) === false,
       'the advice card names the mode it is now answering');
+    // THE CHIP, which is the half the report was about: the Strategy chip is
+    // painted by the CANVAS, so the shortcut's old `refresh()` (header + companions
+    // + footer) left it naming the mode the pack had just left.
+    t.assert(/gp-strat-chip-lbl">Show Ultralight</.test(mainEl._innerHTML),
+      'and the Strategy chip beside the list follows the switch (got '
+        + ((/gp-strat-chip-lbl">([^<]*)</.exec(mainEl._innerHTML)) || ['', '(none)'])[1] + ')');
+    // …and the WRITE travelled with it: the card's own rows are the ones written,
+    // so the checklist is no longer the one the switch started from.
+    const checklistAfter = sb.storage['td_gear_checklist'];
+    t.assert(checklistAfter !== JSON.stringify({ Tent: true, Quilt: true }),
+      'and the same press wrote Ultralight\u2019s trade into the checklist (got ' + checklistAfter + ')');
+    // The press wrote the rows too, so the card states the OUTCOME instead of
+    // re-arguing a switch that has already been made and carried out.
     t.assert(/Switching to Ultralight/.test(after) === false &&
-      /Ultralight (saves|adds)/.test(after),
-      'the delta headline is mode-relative: it no longer describes a switch that already happened '
+      after.indexOf('Nothing left to pack') !== -1,
+      'the card states the result of the press rather than re-arguing the switch '
         + '(got: ' + (after.match(/class="gpa-headline">([^<]*)/) || ['', ''])[1] + ')');
     // In Ultralight the shortcut is meaningless, so it must be gone. What stands
     // in its place is the mode's OWN answer: its write when the printed rows make
     // a trade, or the note stating why this list is not written when they only
     // add weight (`dropCount` gates the write).
     t.assert(adviceEl.querySelector('[data-gpa-mode]') === null &&
-      (!!adviceEl.querySelector('[data-gpa-apply]') || after.indexOf('No write is offered') !== -1),
-      'the card swaps the shortcut for Ultralight\u2019s own write \u2014 the mode it just entered (got: '
-        + (after.match(/class="gpa-headline">([^<]*)/) || ['', '(no headline)'])[1] + ')');
+      adviceEl.querySelector('[data-gpa-apply]') === null,
+      'the card offers neither half again \u2014 the switch AND its write already happened in '
+        + 'one press (got: ' + (after.match(/class="gpa-headline">([^<]*)/) || ['', '(no headline)'])[1] + ')');
     // The footer follows the same switch. NOT asserted as "its bytes changed":
     // the two auto modes can legitimately draw the same rows for a small pack, so
     // a byte comparison would read as a broken seam on a healthy card (measured
@@ -3583,8 +3600,9 @@ async function runTests() {
     // the group below measures the out-of-band case end to end.
     const shortcutSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
     const shortcutBody = shortcutSrc.slice(shortcutSrc.indexOf('function _gpApplyStrategyFromAdvice'));
-    t.assert(/_gearPackEditModalController\.refresh\(\)/.test(shortcutBody.slice(0, 2000)),
-      'the shortcut asks the controller for the same refresh the chip does');
+    t.assert(/_gearPackEditModalController\.setMode\(/.test(shortcutBody.slice(0, 2000)),
+      'the shortcut repaints the CANVAS through the controller, which is what re-paints the chip '
+        + '(a refresh alone leaves every control inside it stating the old mode)');
     t.assert(footBefore !== '' && foot.innerHTML !== '',
       'and the footer is not left empty by it');
   });
