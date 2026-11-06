@@ -3778,16 +3778,47 @@
       });
     });
 
+    // Optional Specs open/closed is a USER PREFERENCE, not a per-open accident
+    // (user request 2026-11: "persist this, if collapsed or expanded"). The
+    // drawer re-opens the way the user left it, on every item and after a
+    // reload.
+    //
+    // Key: td_gear_edit_advanced_open — owner: this dialog (the ONLY reader
+    // and writer). Shape: the strings '1' (open) / '0' (closed); a missing key
+    // means the shipped default, COLLAPSED. No migration is needed: nothing
+    // else has ever written this key, and anything other than '1' is treated
+    // as closed. Sensitive data: none (one boolean preference). Removal plan:
+    // delete this block and drop the key; a leftover key is inert.
+    const ADV_SPECS_KEY = 'td_gear_edit_advanced_open';
+    const readAdvSpecsOpen = () => {
+      try {
+        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
+        return !!(ls && ls.getItem(ADV_SPECS_KEY) === '1');
+      } catch (_) { return false; }
+    };
+    const writeAdvSpecsOpen = (open) => {
+      try {
+        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
+        if (ls) ls.setItem(ADV_SPECS_KEY, open ? '1' : '0');
+      } catch (_) { /* private mode: the toggle still works, it just isn't remembered */ }
+    };
+
     const advToggle = topDoc.getElementById('advanced-toggle-trigger');
     if (advToggle) {
+      const drawer = topDoc.getElementById('advanced-drawer');
+      const arrow = topDoc.getElementById('adv-toggle-arrow');
+      // ONE applier for the stored read and the click, so the aria state, the
+      // chevron and the drawer can never disagree about whether it is open.
+      const applyAdvSpecsOpen = (open) => {
+        if (drawer) drawer.classList.toggle('open', open);
+        advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (arrow) arrow.innerText = open ? '▲' : '▼';
+      };
+      applyAdvSpecsOpen(readAdvSpecsOpen());
       advToggle.addEventListener('click', () => {
-        const drawer = topDoc.getElementById('advanced-drawer');
-        const arrow = topDoc.getElementById('adv-toggle-arrow');
-        if (drawer) {
-          drawer.classList.toggle('open');
-          advToggle.setAttribute('aria-expanded', drawer.classList.contains('open') ? 'true' : 'false');
-          if (arrow) arrow.innerText = drawer.classList.contains('open') ? '▲' : '▼';
-        }
+        const open = !(drawer && drawer.classList.contains('open'));
+        applyAdvSpecsOpen(open);
+        writeAdvSpecsOpen(open);
       });
     }
 
