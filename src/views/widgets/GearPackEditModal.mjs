@@ -1582,7 +1582,12 @@ function createGearPackEditModalController(adapter) {
         // filled, not only at mount. The stage's `li` carries the attribute the
         // CSS reads; the button echoes it so a control styled on its own still
         // shows the state.
-        var tabDone = !!(state && state.done && state.done[tabMode] === true) && tabMode !== mode;
+        // `settled` is the host's "this stage is finished even while it is the
+        // one on screen" flag — a CONFIRMED pack's Edit stage (see the host's
+        // `_gpEditSegState`). Everything else keeps the rule that a stage is
+        // ticked only once it is behind the user.
+        var tabDone = !!(state && state.done && state.done[tabMode] === true)
+          && (tabMode !== mode || !!(state.settled && state.settled[tabMode] === true));
         tab.setAttribute('data-gp-em-done', tabDone ? '1' : 'false');
         var tabItem = tab.parentNode;
         if (tabItem && tabItem.setAttribute) tabItem.setAttribute('data-gp-em-done', tabDone ? '1' : 'false');

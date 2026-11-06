@@ -4226,16 +4226,24 @@ async function runTests() {
     // the strip is painted once per open, so `updateTabs` is what repaints a
     // stage as done while the dialog stays open.
     const donePass = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
-    t.assert(donePass.ov._innerHTML.indexOf('data-gp-em-done="1"') === -1,
-      'a stage the user has not been through is not marked done');
+    // A CONFIRMED pack is a finished checklist (user request: "this is confirmed
+    // (confirm pack action) mark it as done as well"): Edit is the ONE stage
+    // ticked while it is still on screen, because the user already performed the
+    // act the stage is about. The rule "never tick the stage you are working in"
+    // still holds for the REVIEW stages nobody has opened yet.
+    t.assert(donePass.segBtns[0].getAttribute('data-gp-em-done') === '1'
+      && donePass.segBtns[1].getAttribute('data-gp-em-done') === 'false'
+      && donePass.segBtns[2].getAttribute('data-gp-em-done') === 'false',
+      'a confirmed pack ticks Edit Pack; a review stage not yet read is not marked done');
     donePass.clickSeg(2); // Summary — now the stage on screen
     t.assert(donePass.segBtns[3].getAttribute('data-gp-em-done') === '1'
-      && donePass.segBtns[2].getAttribute('data-gp-em-done') === 'false',
-      'a stage left behind is done; the stage the user is working in is not');
+      && donePass.segBtns[2].getAttribute('data-gp-em-done') === 'false'
+      && donePass.segBtns[0].getAttribute('data-gp-em-done') === '1',
+      'a stage left behind is done; the stage the user is working in is not — except the confirmed checklist');
     donePass.clickSeg(0); // back to the checklist
     t.assert(donePass.segBtns[2].getAttribute('data-gp-em-done') === '1'
-      && donePass.segBtns[0].getAttribute('data-gp-em-done') === 'false',
-      'the summary is marked done once it is behind the user, and the checklist is not done until every row is packed');
+      && donePass.segBtns[0].getAttribute('data-gp-em-done') === '1',
+      'the summary is marked done once it is behind the user, and the confirmed checklist stays done');
 
     // How to Pack is the map alone — no weight/advisory column beside it
     // (user request). The stage is published on the root so the stylesheet can
