@@ -18054,9 +18054,19 @@ async function runTests() {
         'recommended counts SUGGEST chips toward coverage — more ✓ covered rows than manual');
       t.assert(count(sManual, '.gop-row-state--partial') > count(sRec, '.gop-row-state--partial'),
         'manual keeps the closet-only truth (more ~ partial rows than recommended)');
-      t.assert(count(sUl, '.gop-row-state--covered') === count(sRec, '.gop-row-state--covered')
-        && count(sUl, '.gop-row-state--gap') === count(sRec, '.gop-row-state--gap'),
-        'ultralight matches recommended coverage (same SUGGEST fills the cells)');
+      // UL and Recommended no longer have identical requirement sets: the mild-
+      // weather stop layer is Recommended-only by design (Ultralight's premise
+      // is to keep moving), and the new packable pick is a Recommended row. What
+      // must stay true is that UL still counts ITS OWN SUGGEST chips toward
+      // coverage — the closet-only view is the one it has to beat.
+      t.assert(count(sUl, '.gop-row-state--covered') > count(sManual, '.gop-row-state--covered')
+        && count(sUl, '.gop-row-state--covered') > 0,
+        'ultralight counts its own SUGGEST chips toward coverage (covered: manual '
+          + count(sManual, '.gop-row-state--covered') + ', ultralight '
+          + count(sUl, '.gop-row-state--covered') + ', recommended '
+          + count(sRec, '.gop-row-state--covered') + ')');
+      t.assert(count(sUl, '.gop-row-state--partial') < count(sManual, '.gop-row-state--partial'),
+        'and fewer partial rows than the closet-only view');
     }
 
     // 7. Mode note: one note per mode, and the ✕ dismisses it forever.

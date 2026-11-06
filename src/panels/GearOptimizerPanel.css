@@ -1350,6 +1350,10 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sim-readiness-summary-btn:hover { color: var(--accent, #22d3ee); }
 .sim-readiness-summary-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 .sim-readiness-summary-hint { font-size: 10px; line-height: 1.4; color: var(--text-secondary, #94a3b8); }
+/* The readiness dialog's context block: the trip's dark window and the dial's
+   scope, moved off the HUD card so the card states only the verdict. */
+.gop-score-readiness-context { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.gop-score-explain--hidden .sim-readiness-hide { margin: 6px 0 8px; }
 /* The digest's denominator, stated beside its number (the simulator's dial is a
    different scope: one band, one activity). */
 .gop-cond-scope { font-style: normal; font-weight: 600; font-size: 9.5px; color: var(--text-tertiary, #64748b); }
