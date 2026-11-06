@@ -3949,6 +3949,24 @@ async function runTests() {
     t.assert(log.length === 3,
       '…and they arrive as ONE delivery, not three (got ' + log.length + ' deliveries for 3 writes)');
 
+    // 6b. A write that leaves the list exactly as the last delivery announced
+    //     must not fan out. A mount's prune/sync passes can write and then
+    //     restore the same state; replaying that to every live surface re-mounts
+    //     the writer, whose mount writes again — the 20–30 s freeze reported on
+    //     modal open/close. The write still reaches storage; it just is not a
+    //     CHANGE any companion needs to re-read.
+    const settled = sb.storage['td_gear_checklist'];
+    sb.sandbox._writeChecklist(settled);
+    await gpNextTurn();
+    t.assert(log.length === 3,
+      'a write of the state already announced does not re-mount every surface (got '
+        + log.length + ' deliveries)');
+    sb.sandbox._writeChecklist(JSON.stringify(Object.assign(JSON.parse(settled), { 'Extra Item': true })));
+    await gpNextTurn();
+    t.assert(log.length === 4,
+      '…but a genuinely different checklist still announces exactly once (got '
+        + log.length + ' deliveries)');
+
     // 7. A subscriber that throws does not silence the others — and the reason
     //    is that delivery iterates a SNAPSHOT, so a subscriber that subscribes
     //    or unsubscribes mid-delivery cannot shift the list under the loop.
