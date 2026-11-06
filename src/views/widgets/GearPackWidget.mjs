@@ -9172,7 +9172,12 @@ function _gpRunPackAll(names, opts) {
       // clear pill + the two panel-shortcut icons sit on the right. The
       // width:100% on the canonical class is neutralized with flex:1/min-width
       // so the icons never wrap under the input.
-      '.gp-quick-add-bar { position:relative; margin-bottom:14px; display:flex; align-items:center; gap:6px; } ' +
+      // NO GAP between the field and its filter: the trip-fit pill is PART of the
+      // search control now (user request: "integrate as pills the for this trip
+      // button … it feels more integrated"), so the two share an edge and one
+      // silhouette. Anything else in the bar spaces itself.
+      '.gp-quick-add-bar { position:relative; margin-bottom:14px; display:flex; align-items:center; gap:0; } ' +
+      '.gp-quick-add-bar .gp-qa-wrap .search-input-canonical { border-top-right-radius:0; border-bottom-right-radius:0; } ' +
       // The search component wraps icon + input + embedded clear ✕; it is the
       // flex item (flex:1), so the input fills it and the pill/panel icons
       // stay right. position:relative anchors the icon + clear to the input.
@@ -9216,11 +9221,14 @@ function _gpRunPackAll(names, opts) {
       // (no [hidden] guard — the control is always on screen). ON paints
       // cyan like the context pill; OFF goes neutral so the active filter
       // is the one that pops.
-      '.gp-qa-rel { width:auto; margin:0; flex:0 0 auto; align-self:stretch; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); padding:4px 8px; border-radius:6px; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
+      // The trip-fit pill is the field's OWN trailing pill: square on its left
+      // edge (it continues the input's border), rounded on the right, and pulled
+      // 1px over the input so the two 1px borders read as one seam.
+      '.gp-qa-rel { width:auto; margin:0 0 0 -1px; flex:0 0 auto; align-self:stretch; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); border-left:0; padding:4px 10px; border-radius:0 8px 8px 0; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
       '.gp-qa-rel[aria-pressed="false"] { color:var(--text-tertiary,#64748b); background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.14); } ' +
       '.gp-qa-rel:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.6); color:#fff; } ' +
       '.gp-qa-rel[aria-pressed="false"]:hover { background:rgba(255,255,255,0.12); border-color:rgba(255,255,255,0.28); color:var(--text-primary,#f8fafc); } ' +
-      '.gp-qa-pill { width:auto; margin:0; flex:0 0 auto; align-self:stretch; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); padding:4px 8px; border-radius:6px; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
+      '.gp-qa-pill { width:auto; margin:0 0 0 6px; flex:0 0 auto; align-self:stretch; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); padding:4px 8px; border-radius:6px; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
       '.gp-qa-pill[hidden] { display:none !important; } /* display:inline-flex above would override the hidden attribute */ ' +
       '.gp-qa-pill:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.6); color:#fff; } ' +
       '.gp-qa-pill-x { opacity:0.65; font-size:9px; margin-left:2px; } ' +
