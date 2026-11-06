@@ -6223,9 +6223,14 @@ function atGearPackCautionText() {
     // The checklist's own size — the pair the Gear Weight card states, so the
     // hero hint cannot read "1 of 67" beside a card reading "1 of 12".
     var total = packed + counts.unpacked;
+    // The count is translated as a WHOLE string, not glued together from an
+    // English count plus a translated suffix — that composition rendered
+    // "No gear packed yet — opcional" for a Spanish reader.
     var text = packed === 0
-      ? 'No gear packed yet'
-      : (packed < total ? packed + ' of ' + total + ' packed' : 'All ' + total + ' packed');
+      ? _atT('at.gearCaution.none', 'No gear packed yet')
+      : (packed < total
+        ? _atT('at.gearCaution.partial', '{p} of {t} packed', { p: packed, t: total })
+        : _atT('at.gearCaution.all', 'All {t} packed', { t: total }));
     return {
       text: text,
       packed: packed,
