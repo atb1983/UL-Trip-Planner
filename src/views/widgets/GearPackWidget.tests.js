@@ -12897,6 +12897,17 @@ async function runTests() {
     const pillIdx = renderSrc.indexOf('gp-qa-pill');
     t.assert(relIdx !== -1 && pillIdx !== -1 && relIdx < pillIdx,
       'toggle sits LEFT of the category pill in the bar markup');
+    // INTEGRATED WITH THE FIELD (user request: "integrate as pills the for this
+    // trip button … it feels more integrated"): no gap between the search and
+    // its filter, the input loses its right radius, and the pill carries it —
+    // one control group with one silhouette, not two buttons side by side.
+    t.assert(/'\.gp-quick-add-bar \{ position:relative; margin-bottom:14px; display:flex; align-items:center; gap:0; \}/.test(mjsSrc)
+      && /\.gp-quick-add-bar \.gp-qa-wrap \.search-input-canonical \{ border-top-right-radius:0; border-bottom-right-radius:0; \}/.test(mjsSrc),
+      'the field and its trip pill share one edge (no gap, square inner corners)');
+    t.assert(/\.gp-qa-rel \{[^}]*border-left:0/.test(mjsSrc)
+      && /\.gp-qa-rel \{[^}]*border-radius:0 8px 8px 0/.test(mjsSrc)
+      && /\.gp-qa-rel \{[^}]*margin:0 0 0 -1px/.test(mjsSrc),
+      'the pill continues the input’s border: no inner border, rounded outside only');
     t.assert(/\.gp-qa-rel \{/.test(mjsSrc)
       && /\.gp-qa-rel\[aria-pressed="false"\]/.test(mjsSrc)
       && !/\.gp-qa-rel\[hidden\]/.test(mjsSrc),

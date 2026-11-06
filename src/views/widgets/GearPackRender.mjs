@@ -2381,12 +2381,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // with the search component instead of sitting between bar items.
         '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">\u2715</button>' +
       '</div>' +
-      // Trip-fit toggle (user request): a permanent switch LEFT of the
-      // context pill — same pill chrome, never removable. ON (default)
-      // filters results to the trip's activity × best-for temperature band
-      // via GearKit.matchForBandActivity; OFF shows the whole closet.
-      // State lives in the widget (td_gear_qa_relevance); this builder only
-      // ships the shell the mount paints.
+      // Trip-fit toggle (user request): the search field's OWN trailing pill —
+      // the same control group, not a separate button beside it (user request:
+      // "integrate as pills the for this trip button … it feels more
+      // integrated"). Permanent and never removable. ON (default) filters
+      // results to the trip's activity × best-for temperature band via
+      // GearKit.matchForBandActivity; OFF shows the whole closet. State lives in
+      // the widget (td_gear_qa_relevance); this builder only ships the shell the
+      // mount paints.
       '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="For this trip — only gear that fits this trip’s activity and temperature">🎯 For this trip</button>' +
       // Context pill (user request): when the search opens from a sub-chip or
       // a group ✕, a clearable pill shows the destination category (+ sub)
