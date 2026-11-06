@@ -8392,23 +8392,40 @@ function _packOpenHtml() {
       try { handed += _packAllPickedMeals(); } catch (_) { /* no bridge */ }
       try { handed += _packAllPendingRows(); } catch (_) { /* no bridge */ }
       // What this pass owns, so the removal reconcile knows which labels are
-      // this planner's to take back.
-      try { _syncedPackNames = _packSubjectNames(); } catch (_) { /* names stay */ }
+      // this planner's to take back. MERGED, not replaced: a pick the user just
+      // dropped is still in the ledger, and a pass that runs on the same paint
+      // must not erase the label before `_syncPackRemovals` reads it (that would
+      // leave the dropped meal's row in the checklist forever). The reconcile
+      // trims the ledger to what it kept once it has taken the stale names.
+      try {
+        var namesNow = _packSubjectNames();
+        for (var nI = 0; nI < namesNow.length; nI++) {
+          if (_syncedPackNames.indexOf(namesNow[nI]) === -1) _syncedPackNames.push(namesNow[nI]);
+        }
+      } catch (_) { /* names stay */ }
       return handed;
     } catch (_) { return 0; }
   }
 
-  // The trip the sync already ran for. `mount` is also `refresh`, so the pass
-  // must not re-run on every repaint of the same trip — only on a NEW one (user
-  // report: "when the user creates a new trip … it should pack all the meals
-  // and nutrition automatically"). A write that changes the subject calls
-  // `_syncPackNow` directly, which is the only other entry point it needs.
-  var _autoPackTrip = null;
+  // Hand the plan's subject to the checklist whenever it is not there yet.
+  // `mount` is also `refresh`, so this runs on every paint — which is what makes
+  // a pick arriving AFTER the first paint reach the checklist. That is safe
+  // because the pass is idempotent: every row is checked with `hasRow` before it
+  // is written, so a paint with nothing pending writes nothing.
+  //
+  // There used to be a "once per trip" latch here, spent BEFORE the check. On a
+  // fresh trip the first paint can happen with `_meals()` still null
+  // (`_ensureBridges` is fire-and-forget), so the latch was spent on a pass that
+  // could not see a single pick — and meals then never reached the checklist,
+  // while the water/electrolyte rows did, because those are written by the
+  // derived-row path (user report 2026-11: "meals are now not added when I
+  // create a trip to the gear checklist … it does add the water and
+  // electrolytes").
   function _syncPackOnce() {
-    var key = '';
-    try { key = String(_tripKey() || ''); } catch (_) { key = ''; }
-    if (_autoPackTrip === key) return 0;
-    _autoPackTrip = key;
+    // Nothing can be handed over until the meal engine answers; returning here
+    // (instead of remembering the trip) is what lets the repaint that follows
+    // the load do the sync.
+    if (!_meals()) return 0;
     // A paint with nothing left to do writes NOTHING: `mount` is also `refresh`,
     // and a strip that quietly rewrites an already-complete checklist on every
     // repaint is a side effect no reader asked for. Only a row still to hand

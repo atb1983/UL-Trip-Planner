@@ -8307,5 +8307,43 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + 'compare the two, which is its job)');
   });
 
+  // ── The first paint of a fresh trip must not spend the sync ──
+  // User report 2026-11: creating a trip added the water/electrolytes to the
+  // checklist but no meal. The sync used to remember the trip BEFORE it checked
+  // anything, so a paint with no picks yet (the meal engine loads async) spent
+  // the trip's one chance and every later pick was ignored.
+  await tester.group('a pick that arrives after the first paint still reaches the checklist', (t) => {
+    const sel = {};
+    const added = [];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return sel; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow(row) { added.push(row); return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState() { return { mode: 'MANUAL', total: 0, present: 0, packed: 0, added: false }; },
+          syncPlanRows() { return { changed: false }; },
+          carriedRowFor() { return null; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    // FIRST PAINT: no pick yet — nothing to hand over, and the trip must NOT be
+    // remembered as already synced.
+    api.mount(slot);
+    t.assert(added.length === 0, 'a trip with no picks hands nothing over');
+    // THE PICK LANDS AFTER THE PAINT (the plan's own selection write) — the
+    // repaint that follows it is the one that must sync.
+    sel.oat = 1;
+    api.refresh(slot);
+    t.assert(added.some((r) => String(r.name || '').indexOf('Oats & nuts') === 0),
+      'the meal picked after the first paint reaches the checklist (got '
+        + JSON.stringify(added.map((r) => r.name)) + ')');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();
