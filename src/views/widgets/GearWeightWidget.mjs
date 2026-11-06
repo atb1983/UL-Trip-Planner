@@ -886,22 +886,27 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
              mandatory, remove the 1 element must be packed validation"). The
              pack is the user's checklist to answer for — the app does not
              insist they put anything in it. */
+          // This card is ALSO mounted inside the gear-checklist modal's side
+          // dock. There, the card's own confirm must dismiss that modal too:
+          // the modal is a different surface this widget cannot close itself,
+          // so it passes `onConfirmed` for exactly that (user report: confirming
+          // gear left the gear checklist modal open). A standalone mount — the
+          // AT side stack, the dashboard — passes nothing, so this is a no-op.
+          //
+          // CLOSE FIRST, THEN REPAINT: `globalFinishPacking` ends in
+          // `globalUpdateTripUI`, which force-remounts the gear slot. With the
+          // dock's dialog still open, that re-mount's unmount is what tears the
+          // dialog down — from inside the repaint, under the press, on a page the
+          // overlay has inert. That ordering is the reported freeze when tapping
+          // Confirm gear packed.
+          if (props && typeof props.onConfirmed === 'function') {
+            try { props.onConfirmed(); } catch (_) {}
+          }
           if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
             try { window.globalFinishPacking(); } catch (_) {}
           } else {
             _persistConfirm({ packedComplete: true });
             if (window.globalShowToast) window.globalShowToast('🔒 Gear packed', 'All gear confirmed — ready to start!');
-          }
-          // This card is ALSO mounted inside the gear-checklist modal's side
-          // dock. There, the card's own confirm must dismiss that modal too:
-          // the handler above runs `globalFinishPacking`, which closes the SIDE
-          // tool panel, but the full-screen modal is a different surface this
-          // widget cannot close itself. The modal passes `onConfirmed` for
-          // exactly that (user report: confirming gear left the gear checklist
-          // modal open). A standalone mount — the AT side stack, the dashboard —
-          // passes nothing, so this is a no-op there.
-          if (props && typeof props.onConfirmed === 'function') {
-            try { props.onConfirmed(); } catch (_) {}
           }
           _refreshSideAndPack();
         });
