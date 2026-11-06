@@ -6427,11 +6427,21 @@ function _gpRunPackAll(names, opts) {
         ? 'Your list \u00b7 weather is <b>advisory</b> only'
         : '');
     var pcDiscloseLbl = currentStrategy === 'manual' ? 'Advisory' : 'Weather rules';
-    // Expandable detail only when live weather context can say more than the
-    // status row (no forecast / plugin off / key missing = static status).
-    var pcCanExpand = !pcNoWx;
+    // The `?` is ALWAYS offered: the dialog is the one home for the rules and
+    // for why there are none ("Weather off", "No weather key"). A static card
+    // needs that explanation just as much as a live one — it used to have it
+    // printed in a status row of its own.
+    var pcCanExpand = true;
 
-    body += '<div class="gp-pack-context' + (pcNoWx ? ' gp-pc--static gp-pc--nw' : '') + (pcCollapsed ? ' gp-wx-collapsed' : '') + '">';
+    /* ONE ROW, and the detail behind a `?` (user request: "let's just have 1 line
+       with the strategy component and then the pills … show the expanded
+       version in just a dialog that can be accessed by a ? button"). The
+       three-row panel this replaces put the readings on screen twice (a mini
+       pill row, then a status row restating them, then the rule chips) and spent
+       two rows of the card on chrome. The row now carries only the one control
+       the card needs (which list), the pills that state the weather, and a `?`
+       that opens the rules. */
+    body += '<div class="gp-pack-context' + (pcNoWx ? ' gp-pc--static gp-pc--nw' : '') + '">';
     // Row 1 — the mode CHIP + the `⋯` that opens the mode choices, then the
     // panel shortcuts (always right) + the weather disclosure.
     //
@@ -6605,40 +6615,36 @@ function _gpRunPackAll(names, opts) {
             : '') +
         '</div>' +
       '</div>' +
+      // THE WEATHER READINGS SIT BESIDE THE STRATEGY THEY QUALIFY — same row,
+      // no second status line. The warn chip ("Needs a forecast") belongs here
+      // too: it is one word about the readings next to it, not a row of its own.
+      '<span class="gp-pc-pills">' + _triggerStrip(wxCtx, draft, hasWeather, true) + pcChip + '</span>' +
       '<div class="gp-pc-right">' +
         _getGearShortcutsHtml() +
         (pcCanExpand
-          ? '<button type="button" class="gp-pc-disclose" data-gp-wx-toggle="1" aria-controls="gp-wx-body" aria-expanded="' + (pcCollapsed ? 'false' : 'true') + '">' +
-              pcDiscloseLbl + ' <span class="gp-pc-chev" aria-hidden="true">\u25BE</span>' +
-            '</button>'
+          ? '<button type="button" class="gp-pc-help" data-gp-wx-open="1" aria-haspopup="dialog"'
+            + ' aria-expanded="' + (pcCollapsed ? 'false' : 'true') + '" aria-controls="gp-wx-body"'
+            + ' aria-label="' + _esc(pcDiscloseLbl) + '" title="' + _esc(pcDiscloseLbl) + '">?</button>'
           : '') +
       '</div>' +
     '</div>';
-    // Row 2 — always-visible status line (was the banner head + mini pills).
-    // Clicking it toggles detail when expandable; static amber status when not.
-    body += '<div class="gp-pc-row2"' +
-      (pcCanExpand
-        ? ' data-gp-wx-toggle="1" role="button" tabindex="0" aria-controls="gp-wx-body" aria-expanded="' + (pcCollapsed ? 'false' : 'true') + '"'
-        : '') + '>' +
-      '<span class="gp-pc-status-ic" aria-hidden="true">' + pcIcon + '</span>' +
-      '<span class="gp-pc-status-txt">' + pcChip
-        + (pcStatusTxt ? '<span>' + pcStatusTxt + '</span>' : '') + '</span>' +
-      '<span class="gp-pc-pills">' + _triggerStrip(wxCtx, draft, hasWeather, true) + '</span>' +
-      '</div>';
-    // Row 3 — expandable detail only (no second collapsible head).
-    //
-    // NO second `_triggerStrip` here. The collapsed row already states the
-    // readings as small pills, and repeating them as full-size pills one click
-    // later meant the expanded body said the same four things twice while the
-    // explanation sat between them (user request: "small pills when collapsed but
-    // show the wx-rule-chip type for when it is expanded … we should have as many
-    // pills as we have wx-rule-chip and viceversa"). The chips are now rendered
-    // in every mode by `_weatherContext`, so the expanded body has exactly one
-    // rendering of each rule.
+    // THE EXPANDED VERSION IS A DIALOG (user request), not a third row that
+    // pushes the checklist down: the `?` opens it, its ✕ and Escape close it,
+    // and focus returns to the `?`. Nothing it said is lost — the advisory, the
+    // context band and every rule chip have their one home here, and the chips
+    // are still the only rendering of the rules (no second pill strip inside).
     if (pcCanExpand) {
-      body += '<div class="gp-pc-row3 gp-wx-body" id="gp-wx-body">';
-      body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing, draft);
-      body += '</div>';
+      body += '<div class="gp-wx-dialog gp-wx-body" id="gp-wx-body" role="dialog"'
+        + ' aria-label="' + _esc(pcDiscloseLbl) + '"' + (pcCollapsed ? ' hidden' : '') + '>'
+        + '<div class="gp-wx-dialog-head">'
+        +   '<h2 class="gp-wx-dialog-h">' + _esc(pcDiscloseLbl) + '</h2>'
+        +   '<button type="button" class="gp-wx-dialog-x" data-gp-wx-close="1"'
+        +     ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.closeDetail', 'Close weather rules')) + '">\u2715</button>'
+        + '</div>'
+        + '<p class="gp-wx-dialog-lead"><span class="gp-pc-status-ic" aria-hidden="true">' + pcIcon + '</span>'
+        +   (pcStatusTxt ? '<span>' + pcStatusTxt + '</span>' : '') + '</p>'
+        + _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing, draft)
+        + '</div>';
     }
     body += '</div>';
 
@@ -7169,23 +7175,30 @@ function _gpRunPackAll(names, opts) {
         return;
       }
 
-      // Pack-context weather detail fold — disclosure button + status row
-      // share data-gp-wx-toggle; the panel class is the one open/closed owner.
-      var wxToggle = e.target.closest('[data-gp-wx-toggle]');
-      if (wxToggle) {
-        var wxPanel = wxToggle.closest('.gp-pack-context');
-        if (wxPanel && !wxPanel.classList.contains('gp-pc--static')) {
-          var wxClosed = wxPanel.classList.toggle('gp-wx-collapsed');
-          wxToggle.setAttribute('aria-expanded', wxClosed ? 'false' : 'true');
-          // Keep any sibling toggle (disclosure + status row) in sync.
-          try {
-            var wxSibs = wxPanel.querySelectorAll('[data-gp-wx-toggle][aria-expanded]');
-            for (var wxi = 0; wxi < wxSibs.length; wxi++) {
-              wxSibs[wxi].setAttribute('aria-expanded', wxClosed ? 'false' : 'true');
-            }
-          } catch (_) { /* mock slots without querySelectorAll */ }
-          _gpWxBannerCollapsed = wxClosed;
-          try { window.localStorage.setItem(GP_WX_BANNER_FOLD_KEY, wxClosed ? '1' : '0'); } catch (_) {}
+      // THE WEATHER DETAIL IS A DIALOG (user request: one row + a `?`). The `?`
+      // opens it, its ✕ closes it, `aria-expanded` is true only while it is open,
+      // and the preference is still remembered under td_gear_wx_banner_fold so
+      // the dialog opens the way the user left it.
+      var wxCloseBtn = e.target.closest ? e.target.closest('[data-gp-wx-close]') : null;
+      var wxOpenBtn = wxCloseBtn ? null : (e.target.closest ? e.target.closest('[data-gp-wx-open]') : null);
+      if (wxOpenBtn || wxCloseBtn) {
+        var wxPanel = (wxOpenBtn || wxCloseBtn).closest('.gp-pack-context');
+        var wxDlg = wxPanel && wxPanel.querySelector ? wxPanel.querySelector('#gp-wx-body') : null;
+        if (wxDlg) {
+          var wxNext = wxOpenBtn ? wxDlg.hidden === true : false;
+          wxDlg.hidden = !wxNext;
+          var wxTriggers = wxPanel.querySelectorAll ? wxPanel.querySelectorAll('[data-gp-wx-open]') : [];
+          for (var wxi = 0; wxi < wxTriggers.length; wxi++) {
+            if (wxTriggers[wxi].setAttribute) wxTriggers[wxi].setAttribute('aria-expanded', wxNext ? 'true' : 'false');
+          }
+          _gpWxBannerCollapsed = !wxNext;
+          try { window.localStorage.setItem(GP_WX_BANNER_FOLD_KEY, wxNext ? '0' : '1'); } catch (_) {}
+          // Focus follows the dialog: into it when it opens, back to the `?`
+          // when it closes, so the keyboard never lands nowhere.
+          var wxFocus = wxNext
+            ? (wxDlg.querySelector ? wxDlg.querySelector('[data-gp-wx-close]') : null)
+            : (wxPanel.querySelector ? wxPanel.querySelector('[data-gp-wx-open]') : null);
+          if (wxFocus && wxFocus.focus) { try { wxFocus.focus(); } catch (_) {} }
         }
         return;
       }
@@ -8558,14 +8571,23 @@ function _gpRunPackAll(names, opts) {
     card.addEventListener('keydown', function (e) {
       // A11y: Esc closes the swap drawer and restores focus to the trigger.
       if (e.key === 'Escape') {
+        // The weather dialog is a dialog: Escape closes it and hands focus back
+        // to the `?` that opened it.
+        var wxOpenDlg = e.target.closest ? e.target.closest('.gp-wx-dialog') : null;
+        if (wxOpenDlg && !wxOpenDlg.hidden) {
+          var wxX = wxOpenDlg.querySelector ? wxOpenDlg.querySelector('[data-gp-wx-close]') : null;
+          if (wxX && wxX.click) { wxX.click(); return; }
+          wxOpenDlg.hidden = true;
+          return;
+        }
         var ovK = _findSwapOverlay(slotEl);
         if (ovK && !ovK.hidden) { _closeSwapDrawer(slotEl); return; }
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        // Pack-context disclosure / status row are role=button — Enter/Space
-        // toggles the fold via the same delegated click path (bubbles to card).
-        var wxHead = e.target.closest('[data-gp-wx-toggle]');
-        if (wxHead) { e.preventDefault(); wxHead.click(); return; }
+        // The `?` is a real button, but Enter/Space comes through the same
+        // delegated click path this handler already owns.
+        var wxOpenKey = e.target.closest('[data-gp-wx-open]');
+        if (wxOpenKey) { e.preventDefault(); wxOpenKey.click(); return; }
         var cb = e.target.closest('[data-gp-cb]');
         // Recommendation-row pack checkboxes (data-gp-cb-pack) behave like
         // the real ones: Enter/Space clicks them, and the click bubbles to
@@ -9254,14 +9276,19 @@ function _gpRunPackAll(names, opts) {
       // ── Pack Context (one chrome box: strategy + weather status/detail) ──
       '.gp-pack-context { display:flex; flex-direction:column; margin-bottom:14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); overflow:hidden; } ' +
       '.gp-pack-context.gp-pc--nw { background:linear-gradient(135deg,rgba(245,158,11,0.07),rgba(15,23,42,0.55)); border-color:rgba(245,158,11,0.16); } ' +
-      '.gp-pc-row1 { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.06); } ' +
+      // ONE ROW (user request): strategy, then the weather pills, then the `?`
+      // and the panel shortcuts. No bottom rule — there is no second row under
+      // it any more, and a divider with nothing beneath it reads as a seam.
+      '.gp-pc-row1 { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; } ' +
       '.gp-pc-strat { display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; } ' +
       '.gp-pc-strat-lbl { font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8); } ' +
       // Shortcuts stay pinned to the RIGHT of row 1 in every state (incl. no forecast).
       '.gp-pc-right { display:flex; align-items:center; gap:6px; margin-left:auto; flex-shrink:0; } ' +
-      '.gp-pc-disclose { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:750; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:999px; padding:4px 10px; cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; min-height:28px; } ' +
-      '.gp-pc-disclose:hover { border-color:rgba(6,182,212,0.4); color:#fff; } ' +
-      '.gp-pc-disclose:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      // The `?` that opens the weather dialog: a round icon button, not a wordy
+      // disclosure — the row's job is to stay one line.
+      '.gp-pc-help { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; margin:0; border:1px solid rgba(255,255,255,0.14); border-radius:999px; background:rgba(255,255,255,0.05); color:var(--text-secondary,#94a3b8); font:850 12px/1 Sora,Inter,sans-serif; cursor:pointer; flex:0 0 auto; } ' +
+      '.gp-pc-help:hover { border-color:rgba(6,182,212,0.45); color:#fff; } ' +
+      '.gp-pc-help:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       // TAP AREA vs VISUAL SIZE (audit §9.1q). Four control families here are
       // 19–28px tall, below the 44px target, with no enclosing row to fall back on:
       // the category tabs, the "+ Add gear" sub-section chips, the strategy chip and
@@ -9272,31 +9299,27 @@ function _gpRunPackAll(names, opts) {
       // unchanged. Vertical only: they sit in horizontal rows with ~6px gaps, so a
       // vertical hit area spills into the gap and cannot reach a neighbour — a
       // square 44x44 box would overlap the chips beside it and steal their taps.
-      '.cat-tab, .gp-sub-chip, .gp-strat-chip, .gp-pc-disclose { position:relative; } ' +
-      '.cat-tab::after, .gp-sub-chip::after, .gp-strat-chip::after, .gp-pc-disclose::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); } ' +
+      '.cat-tab, .gp-sub-chip, .gp-strat-chip, .gp-pc-help { position:relative; } ' +
+      '.cat-tab::after, .gp-sub-chip::after, .gp-strat-chip::after, .gp-pc-help::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); } ' +
       '.gp-pc-chev { font-size:9px; opacity:0.55; transition:transform 0.2s ease; display:inline-block; } ' +
-      '.gp-pack-context.gp-wx-collapsed .gp-pc-chev { transform:rotate(-90deg); } ' +
-      // Status row — always visible; clickable only when detail can expand.
-      '.gp-pc-row2 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 12px; background:rgba(0,0,0,0.18); border-bottom:1px solid rgba(255,255,255,0.05); user-select:none; } ' +
-      '.gp-pack-context:not(.gp-pc--static) .gp-pc-row2 { cursor:pointer; } ' +
-      '.gp-pack-context:not(.gp-pc--static) .gp-pc-row2:hover { background:rgba(0,0,0,0.28); } ' +
-      '.gp-pack-context:not(.gp-wx-collapsed) .gp-pc-row2 { border-bottom:none; } ' +
-      '.gp-pc-row2:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:-2px; } ' +
       '.gp-pc-status-ic { font-size:12px; line-height:1; flex-shrink:0; } ' +
-      '.gp-pc-status-txt { font-size:11px; color:var(--text-secondary,#94a3b8); min-width:0; flex:1; display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; } ' +
-      '.gp-pc-status-txt b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
       '.gp-pc-chip { font-size:8.5px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; padding:1px 6px; border-radius:999px; white-space:nowrap; } ' +
       '.gp-pc-chip--rec { background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#6ee7b7; } ' +
       '.gp-pc-chip--manual { background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.3); color:#38bdf8; } ' +
       '.gp-pc-chip--warn { background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); color:#fbbf24; } ' +
-      '.gp-pc-pills { display:flex; flex-wrap:wrap; gap:5px; min-width:0; } ' +
+      '.gp-pc-pills { display:flex; flex-wrap:wrap; gap:5px; min-width:0; flex:1 1 auto; align-items:center; } ' +
       '.gp-pc-pills:empty { display:none; } ' +
-      // Expandable detail — hidden while collapsed (one fold owner).
-      '.gp-pc-row3 { display:flex; flex-direction:column; gap:10px; padding:10px 12px 12px; } ' +
-      '.gp-pack-context.gp-wx-collapsed .gp-wx-body, .gp-pack-context.gp-wx-collapsed .gp-pc-row3 { display:none; } ' +
-      // While the full strip is open the mini row stands down — same pills
-      // twice on screen (user report: duplicate Activity/Min/Hot/… chips).
-      '.gp-pack-context:not(.gp-wx-collapsed) .gp-fc-strip--mini { display:none; } ' +
+      // THE EXPANDED RULES, AS A DIALOG: a floating card under the one row, not a
+      // third row in the panel's flow. `hidden` is the only open/closed owner.
+      '.gp-wx-dialog { margin:0 12px 12px; padding:12px; border-radius:12px; border:1px solid rgba(6,182,212,0.28); background:rgba(2,6,23,0.97); box-shadow:0 18px 40px rgba(0,0,0,0.45); display:flex; flex-direction:column; gap:10px; } ' +
+      '.gp-wx-dialog[hidden] { display:none; } ' +
+      '.gp-wx-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
+      '.gp-wx-dialog-h { margin:0; font:850 11px/1.2 Sora,Inter,sans-serif; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
+      '.gp-wx-dialog-x { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; margin:0; border:1px solid rgba(255,255,255,0.14); border-radius:8px; background:rgba(255,255,255,0.05); color:var(--text-primary,#f8fafc); font:inherit; cursor:pointer; } ' +
+      '.gp-wx-dialog-x:hover { border-color:rgba(6,182,212,0.45); } ' +
+      '.gp-wx-dialog-x:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-wx-dialog-lead { display:flex; align-items:center; gap:6px; margin:0; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-wx-dialog-lead b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
       '.gp-fc-strip--mini { margin:0; flex-wrap:wrap; padding-top:0; } ' +
       '.gp-fc-strip--mini .gp-fc-pill { flex:0 0 auto; padding:3px 8px; } ' +
       '.gp-fc-strip--mini .gp-fc-l { font-size:8px; } ' +
