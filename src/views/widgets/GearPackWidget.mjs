@@ -4079,6 +4079,12 @@ function _gpRunPackAll(names, opts) {
       onLoadMap: function () {
         try { injectGearLoadMapStyles(); openGearLoadMap(); } catch (_) {}
       },
+      // The review footer's ONE action: back to the writer's tab. It asks the
+      // controller (not the header or the body directly) so the stage, the
+      // canvas and this footer move together through the one mode writer.
+      onDone: function () {
+        try { _gearPackEditModalController.setMode('edit'); } catch (_) {}
+      },
       // ── The dead-weight tab's footer ──────────────────────────────────────
       // Three controls, all writes this card does NOT perform itself: the
       // module that renders the footer has no dependency on the checklist, the
@@ -9909,11 +9915,15 @@ function _gpRunPackAll(names, opts) {
       // writers would still be focusable).
       var foot = element.querySelector ? element.querySelector('.gp-em-foot') : null;
       if (foot && !_gpEditModalSummary()) {
-        // The footer is the CHECKLIST's caption and its two bulk writes. The map
-        // and the summary are reviews of that list, so they render no footer
-        // rather than a Pack All bar under a drawing it cannot act on.
-        if (String(tabMode) === 'packmap') foot.innerHTML = '';
-        else renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
+        // EVERY tab gets a footer, and each tab's footer is its own (user
+        // request): Edit Pack the checklist's writes, Dead Weight its review
+        // controls, and How to Pack / Summary a progress line plus the one
+        // action those reviews can take — back to the list. Those two draw no
+        // rows, so the footer's drawn-row discovery finds none; its review
+        // branch reads the pack's progress seam instead. The read-only
+        // CLOSED-pack summary still renders nothing: a review opened to be read
+        // has no writer to caption and nowhere to navigate.
+        renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
       }
     },
     // The header action cluster's ONE dispatch (the host binds it once,
