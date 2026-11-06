@@ -18157,10 +18157,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // Both callers must hand their rows over, or the export renders no pack.
     t.assert(/import \{[^}]*_wirePackSummaryActions[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
       'the widget imports the shared actions wiring');
-    t.assert(/_wirePackSummaryActions\(gpSumOv, \{ title: 'Packed Items Summary', gear: _summaryRows \}\)/.test(mjsSrc),
+    t.assert(/_wirePackSummaryActions\(gpSumOv, \{ title: _tGp\('widget\.gearpack\.summary\.title', 'Packed Items Summary'\), gear: _summaryRows \}\)/.test(mjsSrc),
       'the widget binds the actions with the rows its modal rendered');
     const gwSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
-    t.assert(/_wirePackSummaryActions\(ov, \{ title: 'Packed Items Summary', gear: stamped \}\)/.test(gwSrc),
+    t.assert(/_wirePackSummaryActions\(ov, \{ title: _tGw\('widget\.gearpack\.summary\.title', 'Packed Items Summary'\), gear: stamped \}\)/.test(gwSrc),
       'the gear-weight summary binds the same shared actions with its own rows');
   });
 

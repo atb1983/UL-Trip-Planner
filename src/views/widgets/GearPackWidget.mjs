@@ -2457,7 +2457,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     try {
       var gp2SumOv = _findSummaryOverlay(slotEl);
       if (gp2SumOv) {
-        _wirePackSummaryActions(gp2SumOv, { title: 'Packed Items Summary', gear: summaryRows });
+        _wirePackSummaryActions(gp2SumOv, { title: _tGp('widget.gearpack.summary.title', 'Packed Items Summary'), gear: summaryRows });
         _bindSummaryOverlayDismiss(slotEl, gp2SumOv);
       }
     } catch (_) {}
@@ -4101,7 +4101,7 @@ function _gpRunPackAll(names, opts) {
     var strat = strategy || 'manual';
     return '<div class="gop-pack-summary-overlay gp-summary-overlay" hidden data-gp-summary-overlay>' +
       _buildPackSummaryModalHtml(rows, packed, {
-        title: 'Packed Items Summary',
+        title: _tGp('widget.gearpack.summary.title', 'Packed Items Summary'),
         closeAttr: 'data-gp-summary-close',
         strategyLabel: _tGp('widget.gearpack.strategyUsed', 'Strategy: {mode}')
           .replace('{mode}', _tGp('widget.gearpack.strategy' + strat.charAt(0).toUpperCase() + strat.slice(1), strat)),
@@ -6446,7 +6446,7 @@ function _gpRunPackAll(names, opts) {
     try {
       var gpSumOv = _findSummaryOverlay(slotEl);
       if (gpSumOv) {
-        _wirePackSummaryActions(gpSumOv, { title: 'Packed Items Summary', gear: _summaryRows });
+        _wirePackSummaryActions(gpSumOv, { title: _tGp('widget.gearpack.summary.title', 'Packed Items Summary'), gear: _summaryRows });
         _bindSummaryOverlayDismiss(slotEl, gpSumOv);
       }
     } catch (_) {}
