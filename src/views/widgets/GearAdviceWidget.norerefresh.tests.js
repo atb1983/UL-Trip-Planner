@@ -497,7 +497,12 @@ async function runTests() {
           { name: 'UL Softshell', cat: 'Clothing', wt: 320, layer: 'shell' },
           { name: 'Windshirt', cat: 'Clothing', wt: 56, layer: 'wind' },
         ],
-        swap: { dropped: [], added: [] },
+        // NO `swap` here on purpose: this group is about the card's PAIRING of a
+        // catalog trade (the legacy shape a hand-built model still uses). A
+        // present-but-empty `swap` now means the owner answered "nothing to
+        // trade" and must not be re-read as the catalog trade — that is the
+        // reported "offers UL Storm Pants, then updates my checklist to
+        // Ultralight" card, and `GearPackWidget.tests.js` pins it.
       },
     }));
     t.assert(html.indexOf('gpa-tag gpa-tag--swap">Swap<') !== -1,

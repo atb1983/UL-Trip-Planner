@@ -4067,6 +4067,28 @@ function _scanTripTemps(dayArr, draft) {
     var rows = [];
     try { rows = _mergeGhostRows(_getGearItems()) || []; } catch (_) { rows = []; }
     var packedNames = _packedNameSet();
+    // WHAT THE PACK CAN HOLD. The mode's list is built from the CLOSET
+    // (`selectStrategyItems` over the owned rows), so a catalog pick the user
+    // does not own is not something switching modes puts in the bag — the
+    // checklist keeps its own row. Offering it as a swap was the reported
+    // defect: the card said "Trail Pants -> UL Storm Pants" and offered to
+    // "update my checklist to Ultralight", but that UL row is not in the
+    // closet and the Ultralight list this press writes never carries it. A
+    // replacement of a slot the pack ALREADY fills is therefore advice only
+    // when the incoming pick is owned; an UNCOVERED role may still be filled
+    // from the catalog, which is exactly what the missing-row advice does.
+    var ownedNames = {};
+    try {
+      var ownedList = _getOwnedClosetItems() || [];
+      for (var ownI = 0; ownI < ownedList.length; ownI++) {
+        var ownName = ownedList[ownI] && (ownedList[ownI].name || ownedList[ownI].item);
+        if (ownName) ownedNames[_normGearName(ownName)] = true;
+      }
+    } catch (_) { ownedNames = {}; }
+    var isOwned = function (name) {
+      var key = name ? _normGearName(name) : '';
+      return !!key && ownedNames[key] === true;
+    };
     var clsOf = function (pick) {
       return ((SUG_LAYER_MAP[(pick || {}).layer] || {}).cls) || '';
     };
@@ -4158,6 +4180,14 @@ function _scanTripTemps(dayArr, draft) {
         if (incoming.name) placed[_normGearName(incoming.name)] = true;
         continue;
       }
+      // A REPLACEMENT THIS PACK CANNOT HOLD is not a swap: the pack already
+      // fills the slot with its own row, and an unowned catalog pick would not
+      // reach the list the mode builds. Skip BOTH halves — a drop with no
+      // replacement would state a removal the switch does not perform.
+      if (row && incoming && incoming.name && !isOwned(incoming.name)) {
+        placed[rowKey] = true;
+        continue;
+      }
       // An ADD-only slot the pack already answers needs nothing: the trade adds
       // a layer Recommended never offered, and the user's own row covers it.
       if (row && outgoing) {
@@ -4193,6 +4223,14 @@ function _scanTripTemps(dayArr, draft) {
         if (_normGearName(nameOf(packedRows[li])) === looseKey) { carried = true; break; }
       }
       if (carried) { placed[looseKey] = true; continue; }
+      // The same hold rule for a pick that paired with no slot: an unowned
+      // catalog row dropped onto a role the pack already fills is the false
+      // swap this gate exists for.
+      var looseCls = clsOf(loose);
+      if (looseCls && !isOwned(loose.name) && occupantOf(looseCls, loose.cat)) {
+        placed[looseKey] = true;
+        continue;
+      }
       placed[looseKey] = true;
       out.added.push({ name: loose.name, cat: loose.cat, wt: _parseGrams(loose.wt) });
     }

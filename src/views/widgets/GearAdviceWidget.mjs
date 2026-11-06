@@ -555,7 +555,13 @@ function _deltaRows(delta, present) {
     dropped: swap && Array.isArray(swap.dropped) ? swap.dropped : [],
     added: swap && Array.isArray(swap.added) ? swap.added : []
   };
-  var useSwap = swapped.dropped.length > 0 || swapped.added.length > 0;
+  // A PRESENT `swap` IS THE ANSWER, even when it is empty. The owner computes it
+  // against the pack, so `{dropped: [], added: []}` means "switching changes
+  // nothing this checklist holds" — not "fall back to the catalog trade". That
+  // fallback re-advertised catalog picks the pack cannot hold (the reported
+  // "offers UL Storm Pants, then updates my checklist to Ultralight" card). The
+  // trade remains the fallback for a delta built without one.
+  var useSwap = !!(delta.swap && typeof delta.swap === 'object');
   var rows = {
     dropped: (useSwap ? swapped.dropped : trade.dropped).slice(),
     added: (useSwap ? swapped.added : trade.added).slice()

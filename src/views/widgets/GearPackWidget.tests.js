@@ -2602,6 +2602,19 @@ async function runTests() {
     t.assert(recHead.indexOf('Switching to Ultralight would save 600 g') !== -1,
       'outside Ultralight the headline is the switch the user has not made yet');
 
+    // AN ANSWERED-EMPTY TRADE IS AN ANSWER (user report: the card listed UL
+    // Storm Pants/Boots/Softshell swaps for gear the user does not own, beside
+    // "switch to Ultralight and update my checklist"). When the owner computes
+    // the pack-relative swap and it is empty, the catalog trade must NOT be
+    // re-read as rows the press would write.
+    const answeredEmpty = render(withPlan({
+      mode: 'recommended',
+      delta: Object.assign({}, plan, { swap: { dropped: [], added: [] } })
+    }));
+    t.assert(answeredEmpty.indexOf('Switching to Ultralight') === -1
+      && answeredEmpty.indexOf('data-gpa-mode=') === -1,
+      'an owner-answered empty trade offers no rows and no switch — the catalog trade is not a fallback');
+
     // A HEAVIER list is not a recommendation (user report: "in recommended mode
     // it is even recommending heavier elements!"). The comparison is stated as
     // the reason NOT to switch, and no write is offered for it.
