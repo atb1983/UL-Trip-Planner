@@ -284,7 +284,9 @@ export const MODE_WORDED = {
   },
   'widget.gearPack.advice.deltaPlanLighterHere': {
     kind: 'resident', mode: 'ultralight',
-    reason: 'the same comparison stated about THIS pack; only true while the pack is Ultralight',
+    reason: 'the same comparison, stated about the PLAN because the rows this pack can act on '
+      + 'only add weight — attributing the figure to the pack was a claim its own rows '
+      + 'contradicted; only true while the pack is Ultralight',
   },
 };
 
