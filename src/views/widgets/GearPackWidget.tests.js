@@ -19225,16 +19225,20 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the confirmed CTA says the action it performs (got: ' + (en ? en[1] : 'no key') + ')');
     const modal = fs.readFileSync(path.join(__dirname, 'GearPackEditModal.mjs'), 'utf8');
     const weight = fs.readFileSync(path.join(__dirname, 'GearWeightWidget.mjs'), 'utf8');
-    t.assert(/widget\.gearpack\.modal\.confirmed/.test(modal) && /widget\.gearpack\.modal\.confirmed/.test(weight),
-      'both surfaces read that one key — no second, hardcoded copy of the label');
+    // The CARD's button RE-OPENS the pack ("Update gear"); the MODAL's
+    // confirmed footer button leaves it, so it says "Done" (user request). Two
+    // promises, two dict keys — and neither renderer hardcodes a label.
+    const modalKey = /'widget\.gearpack\.modal\.confirmedDone', '([^']+)'/.exec(modal);
+    const modalEn = /'widget\.gearpack\.modal\.confirmedDone': '([^']+)'/.exec(dict);
+    t.assert(/widget\.gearpack\.modal\.confirmed'/.test(weight) && !!modalKey,
+      'the card and the modal read their own keys — no second, hardcoded copy of either label');
     t.assert(!/Gear Confirmed/.test(modal.replace(/\/\*[\s\S]*?\*\//g, ' ')) && !/Gear Confirmed/.test(weight),
       'and the string itself is gone from both renderers');
     // The inline English fallback must equal the dict value, or the two
     // languages disagree about the same button (the repo's i18n rule).
-    const fb = /widget\.gearpack\.modal\.confirmed', '([^']+)'/.exec(modal);
-    t.assert(!!fb && fb[1] === en[1],
-      'the modal\'s inline EN fallback is byte-identical to the dict value (got: '
-        + (fb ? fb[1] : 'none') + ')');
+    t.assert(!!modalEn && /done/i.test(modalEn[1]) && modalKey[1] === modalEn[1],
+      'the modal footer says Done and its inline EN fallback is byte-identical to the dict value (got: '
+        + (modalKey ? modalKey[1] : 'none') + ')');
   });
 
   await tester.group('sound: a pack action ticks, and confirming the pack is the save you hear (master plan §A)', (t) => {

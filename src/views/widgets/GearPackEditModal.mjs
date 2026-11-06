@@ -1390,7 +1390,11 @@ function renderGearPackEditFooter(footEl, context) {
   var ctaIco, ctaLbl, ctaCls;
   if (packedComplete && packedCount > 0) {
     ctaIco = ICO_LOCK;
-    ctaLbl = t('widget.gearpack.modal.confirmed', 'Update gear');
+    // A confirmed pack's footer CTA says what pressing it leaves you with —
+    // the checklist is done, the modal closes — so it reads "Done" (user
+    // request). The gear CARD keeps its own "Update gear" action for the same
+    // key: there the button OPENS this dialog, which is a different promise.
+    ctaLbl = t('widget.gearpack.modal.confirmedDone', 'Done');
     ctaCls = ' dialed';
   } else {
     // Confirming an EMPTY pack is legitimate — the gear pack is optional
