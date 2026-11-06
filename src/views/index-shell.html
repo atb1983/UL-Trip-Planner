@@ -2162,6 +2162,11 @@
     import '/js/widgets/TripHistoryFullWidget.mjs';
     import '/js/widgets/LunarPhaseWidget.mjs';
     import '/js/widgets/GearClosetWidget.mjs';
+    // The ONE used/never-used verdict the pack's Dead Weight stage and the
+    // archived "Packed gear review" both render. Imported for its side effect:
+    // it publishes `window.DeadWeightAudit`, which is the classic include's
+    // only door into a module (see the file's header).
+    import '/js/widgets/DeadWeightAudit.mjs';
     import '/js/widgets/GearPackWidget.mjs';
     import '/js/widgets/GearPackFullWidget.mjs';
     import '/js/widgets/GearWeightWidget.mjs';

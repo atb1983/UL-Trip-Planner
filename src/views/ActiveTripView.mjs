@@ -18535,21 +18535,49 @@ function atShowArchivedPackReview(entry, opts) {
         // The verdict is the row's last word and pins right. In the REOPENED
         // audit it is a toggle, because that is the one thing the unlock
         // exists for — and it stays the last word after the toggle too.
-        (editable
-          ? '<button type="button" class="at-dw-audit-toggle' +
-              (it.unused ? ' is-bad' : ' is-ok') + '"' +
-              ' data-at-pack-toggle="' + atFinishEsc(it.name) + '"' +
-              ' data-at-pack-unused="' + (it.unused ? '1' : '0') + '"' +
-              ' aria-pressed="' + (it.unused ? 'true' : 'false') + '"' +
-              ' title="' +
-                atFinishEsc(_atT('wrapHub.record.toggleTitle', 'Change the answer: used \u2194 never used')) + '">' +
-              (it.unused
-                ? '\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused')
-                : '\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used')) +
-            '</button>'
-          : (it.unused
-            ? '<span class="at-dw-audit-tag is-bad">\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused') + '</span>'
-            : '<span class="at-dw-audit-tag is-ok">\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used') + '</span>')) +
+        // THE VERDICT IS SHARED (DeadWeightAudit.mjs): the pack flow's Dead
+        // Weight stage asks the same question of the same kind of row, and the
+        // two lists used to answer it with their own wording, their own
+        // `aria-pressed` direction and their own state class. The module is the
+        // one control; this surface keeps its own shell (reasons, stamp, lead).
+        // The bridge is read at call time; the fallback is the old markup, for a
+        // sandbox that has not injected the shared file.
+        (function () {
+          var labels = {
+            used: _atT('wrapHub.gear.packUsed', 'Used'),
+            unused: _atT('wrapHub.gear.packUnused', 'Unused')
+          };
+          var audit = (typeof window !== 'undefined') ? window.DeadWeightAudit : null;
+          if (audit && typeof audit.verdict === 'function') {
+            return audit.verdict({
+              base: 'at-dw-audit',
+              unused: it.unused === true,
+              editable: editable === true,
+              toggleAttrs: 'data-at-pack-toggle="' + atFinishEsc(it.name) + '"'
+                + ' data-at-pack-unused="' + (it.unused ? '1' : '0') + '"',
+              label: it.unused ? labels.unused : labels.used,
+              title: _atT('wrapHub.record.toggleTitle', 'Change the answer: used \u2194 never used'),
+              iconHtml: it.unused ? '\u2696\uFE0F ' : '\u2713 ',
+              // This surface's OWN state vocabulary (`is-bad` / `is-ok`), passed
+              // in rather than restated as a second verdict rule.
+              toggleStateClass: { used: 'is-ok', unused: 'is-bad' },
+              tagStateClass: { used: 'is-ok', unused: 'is-bad' }
+            });
+          }
+          return editable
+            ? '<button type="button" class="at-dw-audit-toggle' +
+                (it.unused ? ' is-bad' : ' is-ok') + '"' +
+                ' data-at-pack-toggle="' + atFinishEsc(it.name) + '"' +
+                ' data-at-pack-unused="' + (it.unused ? '1' : '0') + '"' +
+                ' aria-pressed="' + (it.unused ? 'true' : 'false') + '"' +
+                ' title="' +
+                  atFinishEsc(_atT('wrapHub.record.toggleTitle', 'Change the answer: used \u2194 never used')) + '">' +
+                (it.unused ? '\u2696\uFE0F ' + labels.unused : '\u2713 ' + labels.used) +
+              '</button>'
+            : (it.unused
+              ? '<span class="at-dw-audit-tag is-bad">\u2696\uFE0F ' + labels.unused + '</span>'
+              : '<span class="at-dw-audit-tag is-ok">\u2713 ' + labels.used + '</span>');
+        })() +
         // The answer already given is shown as its own full-width line, so the
         // fact and the note read together instead of the note hiding behind
         // another tap.
