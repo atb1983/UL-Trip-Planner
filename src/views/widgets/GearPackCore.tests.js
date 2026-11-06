@@ -4247,6 +4247,37 @@ async function runTests() {
   // and unpack hydration & nutrition items as normal items"). The sync writes a
   // plan row's NAME and amount, not its tick, so Unpack All empties the checklist
   // whatever the mode — there is no row it leaves behind and none to report.
+  await tester.group('a mode switch unpacks the pack first', (t) => {
+    // User request: "when switching modes we need to unpack all. otherwise we
+    // run into some issues". The modes list DIFFERENT rows, so a tick that
+    // survives the switch describes a row the new list may not carry — the
+    // footer counts packed gear the list no longer shows and the confirmation
+    // gate can be reached from a stale set.
+    const storage = {
+      td_gear_pack_strategy: 'recommended',
+      td_gear_checklist: JSON.stringify({ 'Rain Shell': true, 'Puffer Jacket': true }),
+      td_gear_closet: JSON.stringify([
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+        { name: 'Puffer Jacket', category: 'Clothing', weight: 450 },
+      ]),
+      td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', nights: 2, durationDays: 2, activity: 'Hike' }),
+    };
+    const { api } = buildCore({ storage });
+    t.assert(storage.td_gear_checklist.indexOf('true') !== -1,
+      'precondition: the pack has packed rows');
+    t.assert(api._setGearMode('ultralight') === 'ultralight', 'the mode write lands');
+    t.assert(storage.td_gear_checklist === '{}',
+      'and the switch unpacked every row (got ' + storage.td_gear_checklist + ')');
+    // …but re-writing the mode it is ALREADY on is not a switch: a re-render
+    // that re-states the current mode must not wipe the user's ticks.
+    api.gearPackChecklistMutation('toggle', { name: 'Rain Shell' });
+    const packedAgain = storage.td_gear_checklist;
+    t.assert(packedAgain.indexOf('true') !== -1, 'precondition: a row is packed again');
+    api._setGearMode('ultralight');
+    t.assert(storage.td_gear_checklist === packedAgain,
+      're-selecting the current mode leaves the pack alone (got ' + storage.td_gear_checklist + ')');
+  });
+
   await tester.group('Unpack All empties every row, plan rows included', (t) => {
     const seed = () => ({
       'htfp_pack_mode': 'AUTO',

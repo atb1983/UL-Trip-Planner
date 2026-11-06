@@ -3973,8 +3973,9 @@ async function runTests() {
     //    all, and therefore the case a write-triggered channel cannot see.
     sb.sandbox._setGearMode('ultralight');
     await gpNextTurn();
-    t.assert(log.length === 2 && log[1].reasons.join(',') === 'mode',
-      'a mode change announces as a `mode` with no write behind it (got ' + JSON.stringify(log) + ')');
+    t.assert(log.length === 2 && log[1].reasons.indexOf('mode') !== -1,
+      'a mode change announces as a `mode` — and, because the switch unpacks the pack, '
+        + 'the same delivery carries its `write` too (got ' + JSON.stringify(log) + ')');
 
     // 4. Re-writing the SAME mode is not a change: a re-render that re-writes the
     //    stored strategy must not mount every companion card for nothing.
@@ -3987,22 +3988,29 @@ async function runTests() {
     //    returns before `_writeChecklist` when `changed` is false, so the
     //    channel cannot be reached by a no-op. The row is one the fixture
     //    already holds as `true`, so this is genuinely the same value twice.
+    // The mode switch above unpacked the pack, so the row is seeded first and
+    // then written with the value it already holds.
+    sb.sandbox.gearPackChecklistMutation('set', { name: 'Tent', packed: true });
+    await gpNextTurn();
+    const settledCount = log.length;
     const noop = sb.sandbox.gearPackChecklistMutation('set', { name: 'Tent', packed: true });
     await gpNextTurn();
-    t.assert(noop.changed === false && log.length === 2,
+    t.assert(noop.changed === false && log.length === settledCount,
       'a no-op write (the row already holds that value) announces nothing (changed='
         + noop.changed + ', log=' + JSON.stringify(log) + ')');
 
     // 6. N writes in ONE turn are ONE delivery. The advice card\\u2019s "add every
     //    suggestion" is one `add` per item, and the companions are MOUNTED, not
     //    patched — so N deliveries would mount the weight card N times.
+    const beforeBatch = log.length;
     sb.sandbox.gearPackChecklistMutation('add', { name: 'Puffy Jacket', category: 'Clothing', weight: 450 });
     sb.sandbox.gearPackChecklistMutation('add', { name: 'Rain Shell', category: 'Clothing', weight: 320 });
     sb.sandbox.gearPackChecklistMutation('add', { name: 'Ground Sheet', category: 'Shelter', weight: 210 });
-    t.assert(log.length === 2, 'three writes in one turn have not been delivered yet');
+    t.assert(log.length === beforeBatch, 'three writes in one turn have not been delivered yet');
     await gpNextTurn();
-    t.assert(log.length === 3,
-      '…and they arrive as ONE delivery, not three (got ' + log.length + ' deliveries for 3 writes)');
+    t.assert(log.length === beforeBatch + 1,
+      '…and they arrive as ONE delivery, not three (got ' + (log.length - beforeBatch)
+        + ' deliveries for 3 writes)');
 
     // 6b. A write that leaves the list exactly as the last delivery announced
     //     must not fan out. A mount's prune/sync passes can write and then
@@ -4011,16 +4019,17 @@ async function runTests() {
     //     modal open/close. The write still reaches storage; it just is not a
     //     CHANGE any companion needs to re-read.
     const settled = sb.storage['td_gear_checklist'];
+    const settledDeliveries = log.length;
     sb.sandbox._writeChecklist(settled);
     await gpNextTurn();
-    t.assert(log.length === 3,
+    t.assert(log.length === settledDeliveries,
       'a write of the state already announced does not re-mount every surface (got '
-        + log.length + ' deliveries)');
+        + (log.length - settledDeliveries) + ' deliveries)');
     sb.sandbox._writeChecklist(JSON.stringify(Object.assign(JSON.parse(settled), { 'Extra Item': true })));
     await gpNextTurn();
-    t.assert(log.length === 4,
+    t.assert(log.length === settledDeliveries + 1,
       '…but a genuinely different checklist still announces exactly once (got '
-        + log.length + ' deliveries)');
+        + (log.length - settledDeliveries) + ' deliveries)');
 
     // 7. A subscriber that throws does not silence the others — and the reason
     //    is that delivery iterates a SNAPSHOT, so a subscriber that subscribes
@@ -9388,7 +9397,9 @@ async function runTests() {
 
     // 4. Recommended is a LIST, never a pack action (user rule: "recommended
     //    mode must not pack items automatically"): the click persists the
-    //    mode and writes NOTHING — no checklist row, no worn state. Packing
+    //    mode and adds no checklist row, no worn state. It DOES unpack — a
+    //    different list must not inherit the previous list's ticks (user
+    //    request: "when switching modes we need to unpack all"). Packing
     //    happens on the rows themselves.
     const card = slot._card;
     const balanceBtn = {
@@ -9398,11 +9409,11 @@ async function runTests() {
           : null;
       },
     };
-    const beforeRecPack = sb.storage['td_gear_checklist'] || null;
     const beforeRecWorn = sb.storage['td_gear_worn_state'] || null;
     card.fire('click', { target: balanceBtn });
-    t.assert((sb.storage['td_gear_checklist'] || null) === beforeRecPack,
-      'recommended strategy packs nothing (checklist untouched)');
+    t.assert(sb.storage['td_gear_checklist'] === '{}',
+      'recommended strategy unpacks the pack on the switch (got '
+        + sb.storage['td_gear_checklist'] + ')');
     t.assert((sb.storage['td_gear_worn_state'] || null) === beforeRecWorn,
       'recommended strategy marks nothing worn');
     t.assert(sb.storage['td_gear_pack_strategy'] === 'recommended',
@@ -10631,9 +10642,10 @@ async function runTests() {
     // rows' own checkboxes (and a missing row's Pack CTA) are the only
     // writers, and the uncovered gloves/beanie layers still render as
     // NOT-IN-CLOSET recommendation rows below.
-    t.assert(!sbR.storage['td_gear_checklist'],
-      'recommended packs nothing (no checklist write)');
-    t.assert(!sbR.storage['td_gear_packed_missing'],
+    t.assert(sbR.storage['td_gear_checklist'] === '{}',
+      'recommended packs nothing — and unpacks the pack the switch left behind (got '
+        + sbR.storage['td_gear_checklist'] + ')');
+    t.assert(!sbR.storage['td_gear_packed_missing'] || sbR.storage['td_gear_packed_missing'] === '{}',
       'recommended adds no suggestion ghosts');
     t.assert(!sbR.storage['td_gear_worn_state'],
       'recommended marks nothing worn');
@@ -10717,12 +10729,12 @@ async function runTests() {
         return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } } : null;
       },
     };
-    const beforeUlChecklist = sbU.storage['td_gear_checklist'] || null;
-    const beforeUlGhosts = sbU.storage['td_gear_packed_missing'] || null;
     const beforeUlWorn = sbU.storage['td_gear_worn_state'] || null;
     cardU.fire('click', { target: ulTarget });
-    t.assert(!sbU.storage['td_gear_checklist'], 'ultralight does not write a checklist');
-    t.assert(!sbU.storage['td_gear_packed_missing'], 'ultralight does not write ghost recommendations');
+    t.assert(sbU.storage['td_gear_checklist'] === '{}',
+      'ultralight unpacks the checklist on the switch (got ' + sbU.storage['td_gear_checklist'] + ')');
+    t.assert(!sbU.storage['td_gear_packed_missing'] || sbU.storage['td_gear_packed_missing'] === '{}',
+      'and clears the ghost map — packed-ness is stated in two stores');
     t.assert(!sbU.storage['td_gear_worn_state'], 'ultralight does not mark items worn');
     t.assert(ulToasts.some((toast) => toast.title === '\uD83E\uDEB6 Ultralight'
       && toast.body.indexOf('Ultralight gear listed') !== -1),
@@ -10734,10 +10746,10 @@ async function runTests() {
       + (ulHtml.indexOf('data-gp-item="Puffy Jacket"') !== -1 ? 1 : 0);
     t.assert(ulInsulation === 1,
       'ultralight lists ONE insulation pick without ticking it (got ' + ulInsulation + ')');
-    t.assert((sbU.storage['td_gear_checklist'] || null) === beforeUlChecklist
-      && (sbU.storage['td_gear_packed_missing'] || null) === beforeUlGhosts
+    t.assert(sbU.storage['td_gear_checklist'] === '{}'
+      && (!sbU.storage['td_gear_packed_missing'] || sbU.storage['td_gear_packed_missing'] === '{}')
       && (sbU.storage['td_gear_worn_state'] || null) === beforeUlWorn,
-      'ultralight leaves checklist, ghost, and worn state unchanged');
+      'the switch unpacks the pack (no stale tick or ghost) and leaves worn state alone');
     t.assert(weightRefreshes.length === 1 && weightRefreshes[0] === weightSlot,
       'switching strategy refreshes the Gear Weight progress card from the unchanged checklist');
 
@@ -10815,18 +10827,16 @@ async function runTests() {
         return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } } : null;
       },
     };
-    const beforeSaveChecklist = sbSave.storage['td_gear_checklist'];
-    const beforeSaveGhosts = sbSave.storage['td_gear_packed_missing'];
     const beforeSaveWorn = sbSave.storage['td_gear_worn_state'] || null;
     cardSave.fire('click', { target: ulTarget2 });
-    const ulPack2 = JSON.parse(sbSave.storage['td_gear_checklist']);
-    t.assert(ulPack2['Puffy Jacket'] === true && ulPack2['Down Vest'] === true
-      && ulPack2['Sun Hoody'] === true && ulPack2['Wool Socks'] === true,
-      'ultralight leaves the user checklist untouched, including heavier alternatives');
-    t.assert(sbSave.storage['td_gear_checklist'] === beforeSaveChecklist
-      && sbSave.storage['td_gear_packed_missing'] === beforeSaveGhosts
+    // THE SWITCH UNPACKS (user request): the seeded ticks — heavier
+    // alternatives included — do not survive a list the mode did not carry.
+    t.assert(sbSave.storage['td_gear_checklist'] === '{}',
+      'ultralight unpacks the seeded pack on the switch (got '
+        + sbSave.storage['td_gear_checklist'] + ')');
+    t.assert((sbSave.storage['td_gear_packed_missing'] || '{}') === '{}'
       && (sbSave.storage['td_gear_worn_state'] || null) === beforeSaveWorn,
-      'ultralight leaves existing checklist, ghost, and worn state untouched');
+      'the ghost map goes with the ticks, and worn state is untouched');
     const saveToast = saveToasts.find((toast) => toast.title === '\uD83E\uDEB6 Ultralight');
     t.assert(!!saveToast && saveToast.body.indexOf('Ultralight gear listed') !== -1,
       'ultralight reports a list action rather than a weight delta');
@@ -10853,9 +10863,9 @@ async function runTests() {
     };
     cardAdd.fire('click', { target: recTarget2 });
     const recPack2 = JSON.parse(sbAdd.storage['td_gear_checklist'] || '{}');
-    t.assert(recPack2['Down Vest'] === true && !recPack2['Sun Hoody'] && !recPack2['Puffy Jacket']
-      && !recPack2['Rain Shell'] && !recPack2['Wool Socks'] && !recPack2['Hiking Pants'] && !recPack2['Trail Shoes'],
-      'recommended leaves the pack exactly as the user left it (no rebuild, no auto-pack)');
+    t.assert(Object.keys(recPack2).length === 0,
+      'recommended packs nothing — the tick from the old list is unpacked, not carried '
+        + '(got ' + JSON.stringify(recPack2) + ')');
     const addToast = addToasts.find((t) => t.title === '\u2728 Recommended');
     t.assert(!!addToast && addToast.body.indexOf('Recommended gear listed') !== -1,
       'the toast says the mode LISTED gear rather than packing it (got ' + JSON.stringify(addToast) + ')');
@@ -13012,8 +13022,9 @@ async function runTests() {
       },
     });
     const packedState = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(Object.keys(packedState).length === 1 && packedState['Puffy Jacket'] === false,
-      'recommended packs nothing — the manual row is left exactly as the user left it');
+    t.assert(Object.keys(packedState).length === 0,
+      'recommended packs nothing — the switch unpacks the manual row rather than carrying it '
+        + '(got ' + JSON.stringify(packedState) + ')');
     t.assert(slot._innerHTML.indexOf('data-gp-item="Rain Shell"') !== -1,
       'and the LIST now offers the rest of the closet the strategy recommends (not just the manual rows)');
     t.assert(slot._innerHTML.indexOf('data-gp-item="Quilt"') !== -1,

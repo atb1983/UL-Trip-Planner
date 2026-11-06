@@ -1430,14 +1430,21 @@ A day-1 consequence worth stating because it is easy to mistake for a bug: a
 manual pack legitimately shows NO missing rows and NO suggestion rows. That is the
 mode working, not the scan failing.
 
-### 16.3 Switching the mode writes nothing, and that stays
+### 16.3 Switching the mode UNPACKS the pack, and writes nothing else
 
 `_applyPackStrategy` (`GearPackWidget.mjs`) does the same three things for all
-three modes — toast, `_capturePackSnapshot`, re-mount — and says why: recommended
-and ultralight are **LIST** actions, and "a strategy switch must not turn a
-recommendation into a packed item behind the user's back". The only writers are the
-row checkbox and a missing row's Pack CTA. §16.6 extends this rather than
-replacing it.
+three modes — toast, `_capturePackSnapshot`, re-mount. The mode write itself is
+`GearPackCore._setGearMode`, the key's only writer, and when the stored value
+genuinely changes it runs the pack's own Unpack All
+(`gearPackChecklistMutation('unpackAll')`) before announcing the new list. The modes
+list DIFFERENT rows, so a tick that survived a switch described a row the new list
+no longer carried — the footer counted packed gear the list did not show and the
+confirmation gate could be reached from a stale set (user request: "when switching
+modes we need to unpack all"). The unpack also clears the ghost map and the
+used-state audit, the other two statements of packed-ness. Recommended and
+ultralight still never PACK anything: the only packers are the row checkbox and a
+missing row's Pack CTA. Re-writing the mode already stored is not a switch and
+leaves the ticks alone.
 
 ### 16.4 The control costs, measured on the built widget
 
