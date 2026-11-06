@@ -9865,6 +9865,23 @@ function _gpRunPackAll(names, opts) {
     // The mandatory-gap answer rides on that same bridge object (see
     // gearPackMissingMandatory). No new window name.
     try { gearPackChecklistProgress.missingMandatory = gearPackMissingMandatory; } catch (_) {}
+    // WHAT THE HYDRATION ENGINE WOULD NAME, whether or not its plugin is on.
+    // The pack itself stands its derived rows down when the plugin is OFF, but a
+    // surface that reads the STORED checklist (the Trip Dialer's gear
+    // suggestion) cannot re-derive them and so named Water Carry / Electrolyte
+    // Tabs over a plugin the user had switched off (user report 2026-11). This
+    // rides the same bridge object: no new window name, and the names are the
+    // engine's own localized rows, so a reader filters the exact strings the
+    // pack would have written.
+    try {
+      gearPackChecklistProgress.hydrationRowNames = function () {
+        try {
+          return (deriveHydrationRows(_gpHydResult(), _tGp) || [])
+            .map(function (r) { return r && r.name ? String(r.name) : ''; })
+            .filter(function (n) { return !!n; });
+        } catch (_) { return []; }
+      };
+    } catch (_) {}
     // The PACKED-published-rows seam on the same bridge, for surfaces that
     // cannot import it (the dashboard Pack Weight card is a classic GAS
     // include — see src/shell/README.md "Known Gotcha"). It answers "which

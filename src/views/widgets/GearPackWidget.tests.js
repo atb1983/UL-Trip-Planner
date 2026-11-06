@@ -20546,6 +20546,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         html: String(slot._innerHTML),
         rows: (String(slot._innerHTML).match(/data-gp-item="[^"]*"/g) || []).join(', '),
         stored: JSON.parse(sb.storage['td_gear_checklist'] || '{}'),
+        win: sb.sandbox.window,
       };
     };
 
@@ -20557,6 +20558,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + '(stored: ' + JSON.stringify(off.stored) + ')');
     t.assert(off.stored['test'] === true,
       'while the user\u2019s own row is untouched (stored: ' + JSON.stringify(off.stored) + ')');
+    // …and the bridge still NAMES those rows, because a surface that reads the
+    // stored checklist (the Trip Dialer's gear suggestion) cannot derive them
+    // and must be able to leave them out.
+    t.assert(typeof off.win.gearPackChecklistProgress.hydrationRowNames === 'function'
+      && /Water Carry/.test(off.win.gearPackChecklistProgress.hydrationRowNames().join(', ')),
+      'the shared bridge names the hydration rows while the plugin is off, so a storage reader can filter them');
 
     // FALSIFIER: the same fixture with the plugin ON still derives the row, so what
     // stood it down was the switch and not the fixture.
