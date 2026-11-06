@@ -272,6 +272,26 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return calculateScenario(scen);
   }
 
+  /**
+   * The plan-derived rows this render may show, or NONE.
+   *
+   * Hydration & Nutrition is a plugin, and with it OFF there is no plan to
+   * follow — but the pack derived Water Carry and Electrolyte Tabs anyway, so
+   * they entered the trip as rows of the checklist: the dashboard's gear
+   * suggestion named them over a plugin the user had switched off (user report
+   * 2026-11: "3 of 18 left to pack: Water Carry 2.7L, Electrolyte Tabs x5, test"),
+   * and `gearPackChecklistProgress` counted them in its total. The renderer had
+   * already stood the plan BAND down for the same reason (`_planSectionHtml` →
+   * `_planRowsVisible`), which hid the paint and not the row.
+   *
+   * A host with NO plugin seam (a sandbox, a partial boot) still derives: "there
+   * is no switch" is not "the plugin is off", the same rule the renderer applies.
+   */
+  function _gpHydRows() {
+    if (!_isPluginEnabled('hydrationNutrition')) return [];
+    try { return deriveHydrationRows(_gpHydResult(), _tGp) || []; } catch (_) { return []; }
+  }
+
   // Sound effects go through the AudioContext owner (`window.NotificationCenter`,
   // master plan §A). Best-effort by contract: the pack must never fail to pack
   // because a sound could not play, and the master toggle is the user's — a
@@ -510,15 +530,38 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
    * entries with it) — a hand-made entry with the same name is left alone.
    * Returns how many plan rows it removed.
    */
-  var _pruningFoodRations = false;
-  function _prunePlanFoodRations() {
+  var _pruningPlanDerived = false;
+  /**
+   * Remove every stored row of a PLAN-derived family, matched by NAME BASE.
+   *
+   * A stored row is not re-derived, so a family the plan stops deriving has to be
+   * taken off the checklist by its own pass — through the ONE owner
+   * (`gearPackChecklistMutation('remove')`, which clears its ghost/worn/used
+   * entries with it). A row the user OWNS (their closet has an item of that name)
+   * is left alone: a hand-made "Food Rations" or "Water Carry Bottle" is their
+   * gear, not the plan's answer.
+   *
+   * `bases` are already-resolved display names; the matching is normalized, so a
+   * translated family is pruned in the locale that wrote it.
+   */
+  function _prunePlanDerivedRows(bases) {
     // A write can re-mount this widget (the pack announces its own changes), so
     // the prune must not run inside its own run.
-    if (_pruningFoodRations) return 0;
-    _pruningFoodRations = true;
+    if (_pruningPlanDerived) return 0;
+    var list = [];
+    for (var bi = 0; bi < (bases || []).length; bi++) {
+      var bn = _normGearName(bases[bi]);
+      if (bn) list.push(bn);
+    }
+    if (!list.length) return 0;
+    _pruningPlanDerived = true;
+    var matchesBase = function (norm) {
+      for (var mi = 0; mi < list.length; mi++) {
+        if (norm.indexOf(list[mi]) === 0) return true;
+      }
+      return false;
+    };
     try {
-      var base = _normGearName(_tGp('widget.gearPack.foodRations', 'Food Rations'));
-      if (!base) return 0;
       var planNames = gearPackPlanRowNames() || [];
       var removed = 0;
       var seen = {};
@@ -533,7 +576,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       for (var i = 0; i < planNames.length; i++) {
         var pn = String(planNames[i] || '');
         if (!pn) continue;
-        if (_normGearName(pn).indexOf(base) !== 0) continue;
+        if (!matchesBase(_normGearName(pn))) continue;
         dropRow(pn);
       }
       // …AND the entry that survived without authorship. A rations row written
@@ -556,13 +599,34 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       for (var lk in live) {
         if (!Object.prototype.hasOwnProperty.call(live, lk)) continue;
         var ln = _normGearName(lk);
-        if (!ln || ln.indexOf(base) !== 0) continue;
+        if (!ln || !matchesBase(ln)) continue;
         if (owned[ln]) continue;
         dropRow(lk);
       }
       return removed;
     } catch (_) { return 0; }
-    finally { _pruningFoodRations = false; }
+    finally { _pruningPlanDerived = false; }
+  }
+
+  /** The retired aggregate rations family (see `_prunePlanDerivedRows`). */
+  function _prunePlanFoodRations() {
+    return _prunePlanDerivedRows([_tGp('widget.gearPack.foodRations', 'Food Rations')]);
+  }
+
+  /**
+   * …and the same pass for the HYDRATION families while their plugin is OFF: the
+   * derivation above stops new rows, and this takes off the ones an earlier
+   * session wrote — otherwise the dashboard keeps counting rows of a plan the
+   * user has switched off.
+   */
+  function _prunePlanHydrationRows() {
+    if (_isPluginEnabled('hydrationNutrition')) return 0;
+    return _prunePlanDerivedRows([
+      _tGp('widget.gearPack.waterCarry', 'Water Carry'),
+      _tGp('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
+      _tGp('widget.gearPack.petWater', 'Pet Water'),
+      _tGp('widget.gearPack.petFood', 'Pet Food')
+    ]);
   }
 
   /**
@@ -3793,7 +3857,7 @@ function _gpPackAllTargetNames(opts) {
   } catch (_) { return { names: [], derived: derived }; }
   try {
     if (_readHydrationPackMode() !== 'MANUAL') {
-      var rows = deriveHydrationRows(_gpHydResult(), _tGp) || [];
+      var rows = _gpHydRows();
       for (var hr = 0; hr < rows.length; hr++) {
         var hname = rows[hr] && rows[hr].name;
         if (!hname) continue;
@@ -4851,6 +4915,10 @@ function _gpRunPackAll(names, opts) {
     // is read below, so the paint cannot draw a row nothing derives any more
     // (see `_prunePlanFoodRations`).
     _prunePlanFoodRations();
+    // …and the hydration families while that plugin is off, for the same reason:
+    // a row the plan no longer derives is not re-derived, so it needs its own
+    // pass or it stays on the trip (`_prunePlanHydrationRows`).
+    _prunePlanHydrationRows();
     // …and one row per plan base: a checklist a previous build left with two
     // spellings of the same plan row is collapsed BEFORE anything is read, so
     // the paint cannot draw the stale amount beside the current one
@@ -5712,7 +5780,7 @@ function _gpRunPackAll(names, opts) {
       // Rows are user-facing copy, so the SAME flat-key resolver every other
       // pack string uses is passed in (they used to render English-only) — and
       // the same one the planner writes its checklist keys with.
-      var _hydRows = deriveHydrationRows(_gpHydResult(), _tGp);
+      var _hydRows = _gpHydRows();
       // NO FOOD-ROW SUPPRESSION HERE, and nothing to suppress: the engine derives
       // the plan's food as the MEALS it lists, so `deriveHydrationRows` states no
       // aggregate rations row at all (user request: "we shouldn't add that generic
