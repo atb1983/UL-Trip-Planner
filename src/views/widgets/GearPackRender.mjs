@@ -85,7 +85,15 @@ export function countsAsPill(countsAs) {
 }
 
 function _recBadge(reason) {
-  var label = resolveText('widget.gearPack.badge.recommended', 'Recommended');
+  // The badge names the TIER, not the Recommended strategy: in Ultralight the
+  // same ✨ marks the lightest pick for the layer, and printing "Recommended"
+  // there made a switched pack still read like the Recommended mode (user
+  // report). Several layers have no UL variant, so an identical row is correct.
+  var ultralight = false;
+  try { ultralight = _gearMode() === 'ultralight'; } catch (_) { /* no storage → Recommended */ }
+  var label = ultralight
+    ? resolveText('widget.gearPack.badge.ultralightPick', 'Ultralight pick')
+    : resolveText('widget.gearPack.badge.recommended', 'Recommended');
   var tip = reason ? (label + ' \u00b7 ' + reason) : label;
   return '<span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="' + _esc(tip) +
     '" title="' + _esc(tip) + '">\u2728</span>';

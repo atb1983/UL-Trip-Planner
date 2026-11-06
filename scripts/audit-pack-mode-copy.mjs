@@ -277,6 +277,15 @@ export const MODE_WORDED = {
     kind: 'resident', mode: 'ultralight',
     reason: 'the same effect stated as an addition \u2014 the branch this grid\u2019s trip reaches',
   },
+  'widget.gearPack.advice.deltaPlanLighter': {
+    kind: 'transition', target: 'ultralight',
+    reason: 'states what the comparison would make the pack; on a Recommended card it '
+      + 'describes the switch that has NOT happened',
+  },
+  'widget.gearPack.advice.deltaPlanLighterHere': {
+    kind: 'resident', mode: 'ultralight',
+    reason: 'the same comparison stated about THIS pack; only true while the pack is Ultralight',
+  },
 };
 
 /**

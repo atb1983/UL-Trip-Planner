@@ -2150,6 +2150,28 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, 
   // every existing consumer already reads) and `optional` (what the mode
   // OFFERS), each with its own tier projection. A surface paints both and counts
   // only the first, and the two can never be confused again.
+  // COMFORT STATIC for walking, hiking and cycling. The ladder used to ask for a
+  // static layer only from 0–2 °C, so a 12–15 °C hike carried the moving layer
+  // and nothing to put on the moment the body stopped producing heat (user
+  // report: "for a hiking at 12-15º … we should recommend … just in case a
+  // 'static' layer"). A static layer is not cold-weather kit; it is the stop
+  // layer, and foot travel in mild weather needs one — the same is true on a
+  // bike, where the descent wind is colder than the climb. Up to and including
+  // 15–18 °C for foot travel (walking/hiking is not "very hot" until `gt18`),
+  // and up to 12–15 °C for cycling. Never in Ultralight (whose premise is to
+  // carry less and keep moving).
+  if (catKey === 'Clothing' && m !== 'ultralight' && req.indexOf('static') === -1) {
+    var staticAct = String(activity || '').toLowerCase().trim();
+    var footTravel = staticAct === 'walk' || staticAct === 'walking'
+      || staticAct === 'hike' || staticAct === 'hiking';
+    var cycling = staticAct === 'cycling';
+    var staticBandIdx = TEMP_IDX[tempKey] != null ? TEMP_IDX[tempKey] : 7;
+    var staticMaxIdx = cycling ? 5 : 6;
+    if ((footTravel || cycling) && staticBandIdx <= staticMaxIdx) {
+      req.push('static');
+      reasons['static'] = 'temp';
+    }
+  }
   var optional = [];
   if (policy && policy.addOptionalLayers && policy.addOptionalLayers.length) {
     var optBands = policy.addOptionalBands;
@@ -2998,6 +3020,11 @@ var SUGGEST = {
     // insulated trousers'. Apex/Primaloft hiking pants land near 280 g.
     { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
     { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },
+    // LONG pants are the comfort answer at 8–15 °C: the shorts row below stays
+    // available as the alternative, but the recommended pick for a mild hike is
+    // a long leg (user report: "for a hiking at 12-15º for recommended (comfort
+    // focus) we should recommend perhaps some long pants").
+    { name: 'Trail Pants',          icon: '👖', layer: 'bottom', wt: '260 g', temp: ['range12_15'], act: ['walk', 'hiking'], recommended: true, replaceOnSevere: true },
     { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'], replaceOnSevere: true },
     // Running's own bottoms. The hiking `Trail Pants / Shorts` row covers two
     // garments and names neither, so a runner was handed hiking shorts; these
@@ -3241,6 +3268,10 @@ var SUGGEST = {
     // the ordinary Insulated Pants as the only answer.
     { name: 'UL Insulated Pants',   icon: '👖', layer: 'bottom', wt: '170 g', temp: ['range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true, strategies: ['ultralight'] },
     { name: 'Fleece / Grid Jacket', icon: '🧥', layer: 'static', wt: '250 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
+    // The day-hike static layer for mild weather. The warm-band fleece below is
+    // overnight-only, so a 12–15 °C DAY hike had no static row to answer the
+    // requirement — the layer would have been required and unfillable.
+    { name: 'Packable Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18'], act: ['walk', 'hiking', 'cycling'], recommended: true },
     { name: 'Light Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'], strategies: ['recommended'], shapes: ['overnight'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
     // deep cold (thermal gloves are the only must); cycling gloves follow
     // the same tiers

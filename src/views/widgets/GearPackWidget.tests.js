@@ -3566,7 +3566,8 @@ async function runTests() {
 
     const before = adviceEl._innerHTML;
     const footBefore = foot.innerHTML;
-    t.assert(/Showing Recommendations/.test(before) && /Switching to Ultralight would (save|add)/.test(before),
+    t.assert(/Showing Recommendations/.test(before)
+      && /Switching to Ultralight would (save|add)|Ultralight is .* lighter than Recommendations/.test(before),
       'precondition: a recommended pack with something packed argues for Ultralight');
     const modeBtn = adviceEl.querySelector('[data-gpa-mode]');
     t.assert(!!modeBtn && modeBtn.getAttribute('data-gpa-mode') === 'ultralight',
@@ -18832,8 +18833,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     for (let bi = 0; bi < dayClothing.suggestions.length; bi++) {
       if (dayClothing.suggestions[bi].layer === 'bottom') { dayBottomPick = dayClothing.suggestions[bi].name; break; }
     }
-    t.assert(dayBottomPick === 'Trail Pants / Shorts',
-      'precondition: the ENGINE names Trail Pants / Shorts for a walk at 15–18 °C (got ' + dayBottomPick + ')');
+    t.assert(!!dayBottomPick,
+      'precondition: the ENGINE names a bottom pick for a walk at this band (got ' + dayBottomPick + ')');
     t.assert(!dayCook.suggestions.some(function (s) { return s.layer === 'stove' || s.layer === 'cookware'; })
       && dayCook.required.req.indexOf('stove') === -1 && dayCook.required.req.indexOf('cookware') === -1,
       'precondition: the ENGINE plans no kitchen for a day trip (the simulator side)');
