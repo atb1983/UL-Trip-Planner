@@ -208,6 +208,16 @@ var TP_CSS = ''
   + '.tp-btn-ghost{background:rgba(255,255,255,0.06);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:99px;cursor:pointer;transition:all 0.15s;margin:0;width:auto;white-space:nowrap}'
   + '.tp-btn-ghost:hover{background:rgba(255,255,255,0.12);color:#fff}'
   + '.tp-btn-ghost:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  // The suggestion card's two CTAs now carry the card's own tint (user request:
+  // "the ctas need some color"). A transparent bordered pill and a near-invisible
+  // ghost read as DISABLED beside a tinted card, and the tint is what names the
+  // action: Check In wears the sky accent its own card wears, Take a break the
+  // violet that says "pause, not progress". Scoped to `.tp-sug-actions` on
+  // purpose — the same two classes elsewhere keep the shell's neutral hierarchy.
+  + '.tp-sug-actions .tp-btn-action.tp-btn-sec{background:linear-gradient(135deg,var(--accent,#06b6d4),#3b82f6);color:#fff;border:1px solid rgba(125,211,252,0.55);box-shadow:0 4px 14px rgba(6,182,212,0.32)}'
+  + '.tp-sug-actions .tp-btn-action.tp-btn-sec:hover{filter:brightness(1.08);box-shadow:0 6px 20px rgba(6,182,212,0.48)}'
+  + '.tp-sug-actions .tp-btn-ghost{background:rgba(167,139,250,0.16);border:1px solid rgba(167,139,250,0.45);color:#e9e3ff}'
+  + '.tp-sug-actions .tp-btn-ghost:hover{background:rgba(167,139,250,0.26);color:#fff}'
   // Neutralize the legacy unscoped _forms.css `button { width:100%; margin-top:10px; padding:20px }` / `button { margin-top:25px }` leaks (AGENTS.md §5.2): the ✕ was pushed downwards into the box. Same width:auto/margin:0/box-sizing pattern as .tp-btn-action and the other in-card buttons.
   + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-family:var(--font-display,"Sora",sans-serif);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;line-height:1}'
 
@@ -2538,6 +2548,29 @@ function trailChainState(draft) {
   };
 }
 
+// The NEXT stop, BY NAME — the card has to say WHERE it is asking the reader to
+// check in (user request: "the check in should mention what location we are
+// checking in"). It resolves through the same id rule `trailChainState` counts
+// with, so the card can never name a stop that count has already logged.
+function nextTrailStopName(chain) {
+  var wps = (chain && chain.waypoints) || [];
+  var logged = (chain && chain.logged) || {};
+  for (var i = 0; i < wps.length; i++) {
+    var wid = '';
+    try {
+      if (typeof window !== 'undefined' && window.WaypointCheckins
+          && typeof window.WaypointCheckins.waypointId === 'function') {
+        wid = window.WaypointCheckins.waypointId(wps[i], i);
+      }
+    } catch (_) { wid = ''; }
+    if (!wid) wid = (wps[i] && wps[i].id != null && String(wps[i].id)) ? String(wps[i].id) : ('wp-' + i);
+    if (logged[String(wid)]) continue;
+    var nm = String((wps[i] && (wps[i].name || wps[i].label || wps[i].title)) || '').trim();
+    if (nm) return nm;
+  }
+  return '';
+}
+
 function readTrailPace(draft) {
   try {
     if (typeof window !== 'undefined' && window.PaceEngine &&
@@ -3905,6 +3938,11 @@ function mountTripDialerWidget(slotEl, props) {
         // one of the chain, so the press names it instead of "Check In" (a
         // generic label on the final press is how a trip gets left open).
         var _returnOnly = _chain.returnOnly;
+        // …and the stop the press is about. An unnamed stop keeps the generic
+        // sentence rather than printing an empty slot into it. The name is
+        // user data, and the card's body is an innerHTML boundary — escape it
+        // here, where it enters the template (AGENTS.md §3.6).
+        var _nextStop = _returnOnly ? '' : _esc(nextTrailStopName(_chain));
         // The break is its OWN record (`js/waypoint-checkins.mjs`,
         // `td_trip_breaks`), never a check-in: a pause must not move the
         // progress pointer or the pace math. One reader answers "is one
@@ -3925,9 +3963,13 @@ function mountTripDialerWidget(slotEl, props) {
             : _returnOnly
               ? _t(locale, 'dashboard.widget.tripDialer.sugCheckinReturn',
                 'Every route stop is logged — check in at Return to close the loop.')
-              : _t(locale, 'dashboard.widget.tripDialer.sugWaypoint',
-                '{done} of {total} waypoints logged — check in at the next one.',
-                { done: Math.min(_chain.done, _chain.total), total: _chain.total }),
+              : (_nextStop
+                ? _t(locale, 'dashboard.widget.tripDialer.sugWaypointAt',
+                  '{done} of {total} waypoints logged — check in at {name}.',
+                  { done: Math.min(_chain.done, _chain.total), total: _chain.total, name: _nextStop })
+                : _t(locale, 'dashboard.widget.tripDialer.sugWaypoint',
+                  '{done} of {total} waypoints logged — check in at the next one.',
+                  { done: Math.min(_chain.done, _chain.total), total: _chain.total })),
           actionCls: 'tp-btn-action tp-btn-sec',
           actionLabel: _allLogged
             ? _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')

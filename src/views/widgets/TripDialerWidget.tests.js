@@ -5479,8 +5479,31 @@ async function runTests() {
       'live trip + route waypoints → the waypoint check-in card renders');
     t.assert(a.slot._innerHTML.indexOf('1 of 3 waypoints logged') !== -1,
       'the check-in card counts the REAL logged waypoints (1 of 3)');
+    // The card says WHERE it is asking the reader to check in (user request:
+    // "the check in should mention what location we are checking in").
+    t.assert(a.slot._innerHTML.indexOf('check in at Ridge') !== -1,
+      'the card names the next unlogged stop (Ridge), not just "the next one"');
+    t.assert(a.slot._innerHTML.indexOf('check in at the next one') === -1,
+      '…and drops the anonymous phrasing once it knows the name');
     t.assert(a.slot._innerHTML.indexOf('id="tp-act-checkin"') !== -1,
       'the check-in card offers its action');
+
+    // The name comes from the SAME id rule the count uses, so the card can
+    // never name a stop that count has already logged; an unnamed stop keeps
+    // the generic sentence rather than printing an empty slot into it.
+    const nextTrailStopName = a.sb.sandbox.nextTrailStopName;
+    t.assert(typeof nextTrailStopName === 'function',
+      'the next-stop resolver is reachable from the widget');
+    if (typeof nextTrailStopName === 'function') {
+      t.assert(nextTrailStopName({ waypoints: [{ id: 'w1', name: 'Creek' }, { id: 'w2', name: 'Ridge' }], logged: { w1: true } }) === 'Ridge',
+        'the resolver skips logged stops and returns the next one');
+      t.assert(nextTrailStopName({ waypoints: [{ id: 'w1' }, { id: 'w2', label: 'Ridge' }], logged: {} }) === 'Ridge',
+        'a stop named only by label still resolves');
+      t.assert(nextTrailStopName({ waypoints: [{ id: 'w1' }], logged: {} }) === '',
+        'an unnamed stop resolves to no name (the card falls back to the generic copy)');
+      t.assert(nextTrailStopName({ waypoints: [{ id: 'w1', name: 'Creek' }], logged: { w1: true } }) === '',
+        'a fully logged chain resolves to no name');
+    }
     t.assert(a.slot._innerHTML.indexOf('id="tp-act-break"') !== -1
       && a.slot._innerHTML.indexOf('Take a break') !== -1,
       'and a break control: a pause is logged, never counted as a check-in');
@@ -5609,6 +5632,8 @@ async function runTests() {
     // Return stop off `!draft.destination`, which a route trip leaves empty).
     t.assert(routeTrip.slot._innerHTML.indexOf('1 of 2 waypoints logged') !== -1,
       'the card counts the route-scoped check-ins and adds no phantom Return stop');
+    t.assert(routeTrip.slot._innerHTML.indexOf('check in at Ridge') !== -1,
+      'and it names the route’s next stop (Ridge) from the saved-route store');
     t.assert(routeTrip.slot._innerHTML.indexOf('Check in at Return') === -1,
       'a route-backed trip is never told to check in at a Return it does not have');
     t.assert(routeTrip.keysRead.indexOf('r1') !== -1 && routeTrip.keysRead.indexOf('default') === -1,
