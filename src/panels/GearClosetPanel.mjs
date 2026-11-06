@@ -954,7 +954,7 @@
   function _recoActs(GK) {
     return (GK && GK.ACT_BASE_ICONS)
       ? Object.keys(GK.ACT_BASE_ICONS)
-      : ['hiking', 'walk', 'running', 'cycling'];
+      : ['walk', 'hiking', 'cycling', 'running'];
   }
   function _recoBands(GK) {
     return (GK && GK.TEMPS && GK.TEMPS.length) ? GK.TEMPS : RECO_TEMPS;

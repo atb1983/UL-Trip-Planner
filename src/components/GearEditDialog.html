@@ -1537,7 +1537,7 @@
     const esc = (v) => (globalEscapeEditGearTag
       ? globalEscapeEditGearTag(v)
       : String(v == null ? '' : v));
-    const ACTIVITY_LABELS = { any: 'Any activity', hiking: 'Hiking', walk: 'Walk', cycling: 'Cycling', running: 'Running' };
+    const ACTIVITY_LABELS = { any: 'Any activity', walk: 'Walk', hiking: 'Hiking', cycling: 'Cycling', running: 'Running' };
     // Custom activity pills carry the user's own name — resolve it live so
     // the summary badge shows the real label, not a placeholder.
     //
@@ -2491,7 +2491,8 @@
     // activity when one is defined. Mirrors the app-wide plugin gate
     // (PluginsManager: pro-tier plugin fails closed for non-pro users).
     const GEAR_ACT_STORAGE_LABEL = { hiking: 'Hike', walk: 'Walk', running: 'Run', cycling: 'Cycle' };
-    const GEAR_ACT_ORDER = ['hiking', 'walk', 'cycling', 'running'];
+    // The app's one activity order: walk, hike, cycling, running (user request).
+    const GEAR_ACT_ORDER = ['walk', 'hiking', 'cycling', 'running'];
     const GEAR_ACT_META = {
       hiking: { icon: '🏔️', label: 'Hiking' },
       walk: { icon: '🚶', label: 'Walk' },

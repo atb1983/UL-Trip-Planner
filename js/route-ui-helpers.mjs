@@ -1369,11 +1369,13 @@ export function activeRouteKey(draft) {
   catch (_) { return 'default'; }
 }
 
+// Key order is the app's activity order — walk, hike, cycling, running
+// (user request) — so Object.keys() consumers list it the same way.
 export const ACTIVITY_EMOJI = {
-  hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶'
+  walking: '🚶', hiking: '⛰️', cycling: '🚴', running: '🏃'
 };
 export const ACTIVITY_LABELS = {
-  hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking'
+  walking: 'Walking', hiking: 'Hiking', cycling: 'Cycling', running: 'Running'
 };
 // Dict keys for the four canonical activities. ACTIVITY_LABELS above stays the
 // English vocabulary (it is what an export, a route name and a PDF read), and
@@ -1381,8 +1383,8 @@ export const ACTIVITY_LABELS = {
 // was English because every surface indexed ACTIVITY_LABELS directly, and the
 // map has no locale of its own.
 export const ACTIVITY_LABEL_KEYS = {
-  hiking: 'route.activity.hiking', cycling: 'route.activity.cycling',
-  running: 'route.activity.running', walking: 'route.activity.walking'
+  walking: 'route.activity.walking', hiking: 'route.activity.hiking',
+  cycling: 'route.activity.cycling', running: 'route.activity.running'
 };
 
 /**

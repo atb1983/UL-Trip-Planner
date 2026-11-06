@@ -170,7 +170,7 @@ function hiddenActivityValue(bodyHtml) {
   );
   assert.deepEqual(
     pillIds(body),
-    ['any', 'hiking', 'walk', 'cycling', 'custom'],
+    ['any', 'walk', 'hiking', 'cycling', 'custom'],
     'plugin on hides disabled Run and appends the custom activity pill'
   );
   assert.ok(body.includes('>✨ Kayaking</button>'), 'custom pill carries the user name');
@@ -203,7 +203,7 @@ function hiddenActivityValue(bodyHtml) {
   );
   assert.deepEqual(
     pillIds(body),
-    ['any', 'hiking', 'walk', 'cycling', 'running', 'custom'],
+    ['any', 'walk', 'hiking', 'cycling', 'running', 'custom'],
     'designer custom-activity seam surfaces the custom pill'
   );
   assert.ok(body.includes('>✨ Trail Running</button>'), 'custom pill shows the designer name');

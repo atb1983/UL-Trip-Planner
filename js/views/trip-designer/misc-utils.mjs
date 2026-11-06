@@ -98,7 +98,7 @@ globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state,
   // Skipped on the mount-time call ({ refresh: false }) — deferred init
   // renders the chips once; the sandbox also asserts an exact chip count.
   var isMountSync = !!(opts && opts.refresh === false);
-  var availSig = ['walk', 'hike', 'run', 'cycle'].map(function (a) {
+  var availSig = ['walk', 'hike', 'cycle', 'run'].map(function (a) {
     return a + ':' + tdActivityAvailable(a);
   }).join(',') + '|custom:' + tdActivityAvailable('custom');
   if (!isMountSync && availSig !== canvasEl._tdLastAvailSig) {

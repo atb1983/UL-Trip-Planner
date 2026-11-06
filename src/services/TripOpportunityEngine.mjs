@@ -8,7 +8,7 @@
  * trail windows (proactive coaching) alongside tactical adjustments.
  *
  * Single Source of Truth Alignment:
- *   • Canonical Activities: UNIFIED_ACTIVITIES (walk, hike, run, cycle)
+ *   • Canonical Activities: UNIFIED_ACTIVITIES (walk, hike, cycle, run)
  *   • Canonical Temperature Bands: UNIFIED_TEMP_RANGES & GearKit.TEMPS
  *   • Canonical Thermal Thresholds: fixtures/score-thresholds.json5
  *     (THERMAL_CRITICAL_HIGH 35, THERMAL_ADVISORY_HIGH_NORMAL 30,
@@ -128,7 +128,7 @@ function _badge(tagKey) {
 }
 
 /**
- * Normalizes activity to standard canonical ID: walk, hike, run, cycle.
+ * Normalizes activity to standard canonical ID: walk, hike, cycle, run.
  * Falls back to intensity tier: low, mod, high.
  */
 export function normalizeActivity(activityRaw) {

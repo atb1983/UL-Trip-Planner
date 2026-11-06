@@ -165,7 +165,7 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         // not know).
         var pickWeightedActivity = function (archetype, hist) {
           var counts = (hist && hist.activityCounts) ? hist.activityCounts : null;
-          var pool = ['walk', 'hike', 'run', 'cycle'];
+          var pool = ['walk', 'hike', 'cycle', 'run'];
           if (tdActivityAvailable('custom')) pool.push('custom');
           var candidates = [];
           for (var pi = 0; pi < pool.length; pi++) {
