@@ -791,9 +791,34 @@ function renderGearPackDeadWeight(mainEl, context) {
     var label = isUnused ? t('widget.gearpack.modal.deadweight.unused', 'Unused') : t('widget.gearpack.modal.deadweight.used', 'Used');
     var stateIcon = icon(isUnused ? 'svgX' : 'svgCheck', 'gp-em-dw-state-ico');
     var title = isUnused ? t('widget.gearpack.modal.deadweight.markUsed', 'Mark as used') : t('widget.gearpack.modal.deadweight.markUnused', 'Mark as unused');
-    var toggle = live
-      ? '<button type="button" class="gp-em-dw-toggle' + (isUnused ? ' unused' : '') + '" data-gp-dw-toggle="1" data-gp-dw-name="' + esc(name) + '" aria-pressed="' + (isUnused ? 'false' : 'true') + '" title="' + esc(title) + '">' + stateIcon + esc(label) + '</button>'
-      : '<span class="gp-em-dw-tag ' + (isUnused ? 'unused' : 'used') + '">' + stateIcon + esc(label) + '</span>';
+    // THE VERDICT IS SHARED (DeadWeightAudit.mjs). The archived trip's "Packed
+    // gear review" asks the same question of the same kind of row, and it had
+    // its own wording, its own `aria-pressed` direction and its own state class
+    // — so a fix landed on one list and the other kept the old answer. Both
+    // surfaces now render THIS control; the shell around it (groups, sort,
+    // filter, totals, reasons) stays with its owner.
+    //
+    // The module is read at call time through its documented bridge, and the
+    // fallback below is byte-for-byte the old markup, for a bare sandbox load
+    // that has not injected the shared file.
+    var verdictAudit = (typeof window !== 'undefined') ? window.DeadWeightAudit : null;
+    var toggle = (verdictAudit && typeof verdictAudit.verdict === 'function')
+      ? verdictAudit.verdict({
+        base: 'gp-em-dw',
+        unused: isUnused,
+        editable: live === true,
+        toggleAttrs: 'data-gp-dw-toggle="1" data-gp-dw-name="' + esc(name) + '"',
+        label: label,
+        title: title,
+        iconHtml: stateIcon,
+        // The pressed tint is `.unused` on the button; the TAG needs an explicit
+        // `.used` too, because its styles are driven by the state class.
+        toggleStateClass: { used: '', unused: 'unused' },
+        tagStateClass: { used: 'used', unused: 'unused' }
+      })
+      : (live
+        ? '<button type="button" class="gp-em-dw-toggle' + (isUnused ? ' unused' : '') + '" data-gp-dw-toggle="1" data-gp-dw-name="' + esc(name) + '" aria-pressed="' + (isUnused ? 'false' : 'true') + '" title="' + esc(title) + '">' + stateIcon + esc(label) + '</button>'
+        : '<span class="gp-em-dw-tag ' + (isUnused ? 'unused' : 'used') + '">' + stateIcon + esc(label) + '</span>');
     // Clicking a row opens the SHARED gear-item detail popover
     // (GearItemDetail, the same dialog the pack rows and the optimizer show),
     // so a dead-weight review can answer "what exactly is this?" without
