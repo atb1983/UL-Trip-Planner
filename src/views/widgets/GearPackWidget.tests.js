@@ -20545,6 +20545,35 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const theirsLayer = { name: 'Theirs', _layer: { cls: 'insulation' } };
     t.assert(answered({ cls: 'insulation' }, theirsLayer, [mineLayer]) === true,
       'the engine LAYER is the fallback when neither row carries a filing');
+
+    // …and the SLOT's row may have no `_layer` field at all, which is the case
+    // for every catalogue / recommendation row the checklist displays (a NOT IN
+    // CLOSET pick). Reading the field alone made the fallback blind to them, so
+    // the card offered a 300 g pair of boots above the ~230 g trail runners
+    // already standing in the list (user report: "why is the pack adviser
+    // recommending me a heavier element?").
+    const runners = {
+      name: 'UL Trail Runners', category: 'Clothing',
+      subcategory: 'Clothing \uD83E\uDDFE>Footwear \u00B7 Traction', layer: 'shoes'
+    };
+    const boots = {
+      name: 'UL Storm Boots', category: 'Clothing',
+      subcategory: 'Clothing \uD83E\uDDFE>Footwear \u00B7 Traction'
+    };
+    const derived = sb.sandbox._layer(runners);
+    t.assert(derived && derived.cls === 'shoes',
+      'the harness derives a layer for a row without the field (got '
+        + JSON.stringify(derived && derived.cls) + ')');
+    t.assert(answered(null, boots, [runners]) === true,
+      'a row with no `_layer` field still answers its layer through the job it does');
+
+    // The HEAVIER rule reads the rows the checklist SHOWS, not just the closet:
+    // an unowned recommendation lives outside `allItems`, and scanning the
+    // closet alone is how a heavier catalogue row was offered over it.
+    const heavierAt = mjsSrc.indexOf('A recommendation HEAVIER than the kit');
+    const heavierGuard = heavierAt === -1 ? '' : mjsSrc.slice(heavierAt, heavierAt + 1800);
+    t.assert(/allItems\.concat\(Array\.isArray\(missingItems\)/.test(heavierGuard),
+      'the heavier-than-what-the-list-shows scan includes the NOT IN CLOSET rows');
   });
 
   await tester.group('a strategy switch re-asks the open Edit Pack modal', (t) => {

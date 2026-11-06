@@ -5006,7 +5006,17 @@ function _gpRunPackAll(names, opts) {
     for (var i = 0; i < list.length; i++) {
       var other = list[i] || {};
       if (key && key !== '|' && _adviceSlotKeyOf(other) === key) return true;
+      // The row's layer FIELD when it has one, else the layer of the job it
+      // does. A catalogue / recommendation row carries no `_layer` of its own,
+      // so reading the field alone made the fallback blind to exactly the rows
+      // the checklist displays most (a NOT IN CLOSET pick): the card then
+      // offered a second shoe beside the shoe already standing in the list
+      // (user report: "adds UL Storm Boots 300 g" over their ~230 g pair).
       var otherLayer = (other._layer && other._layer.cls) || '';
+      if (!otherLayer) {
+        try { otherLayer = (typeof _layer === 'function' && _layer(other) && _layer(other).cls) || ''; }
+        catch (_) { otherLayer = ''; }
+      }
       if (layerCls && otherLayer && otherLayer === layerCls) return true;
     }
     return false;
@@ -5580,15 +5590,22 @@ function _gpRunPackAll(names, opts) {
       // answer (`_layer`), and the comparison is against the rows this pack
       // actually carries, so the card can only ever propose "as light or
       // lighter" for a job the user has already answered.
+      // …and the comparison reads the ROWS THE CHECKLIST SHOWS, not just the
+      // closet. A recommendation the pack displays without owning it (NOT IN
+      // CLOSET, `missingItems`) lives outside `allItems`, so scanning the closet
+      // alone could not see the ~230 g trail runners already standing in the
+      // list and offered a 300 g pair above them (user report). `missingItems`
+      // is still the full list at this point, so the heavier row is visible.
       try {
         var srLayer = null;
         if (typeof _layer === 'function') srLayer = sr._layer && sr._layer.cls ? sr._layer : _layer(sr);
         var srWt = Number(sr.wt != null ? sr.wt : sr.weight) || 0;
         if (srLayer && srLayer.cls && srWt > 0) {
           var srHeavier = false;
-          for (var hw = 0; hw < allItems.length; hw++) {
-            var hi = allItems[hw];
-            if (!hi) continue;
+          var hwList = allItems.concat(Array.isArray(missingItems) ? missingItems : []);
+          for (var hw = 0; hw < hwList.length; hw++) {
+            var hi = hwList[hw];
+            if (!hi || hi === sr) continue;
             if (!_satisfiesLayer(hi, srLayer.cls, rank, sr._displayCategory || _catOfItem(sr))) continue;
             var hwG = Number(hi.wt != null ? hi.wt : hi.weight) || 0;
             if (hwG > 0 && hwG < srWt) { srHeavier = true; break; }
