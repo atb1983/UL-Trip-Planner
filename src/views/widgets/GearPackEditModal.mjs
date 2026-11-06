@@ -189,6 +189,13 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
     '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} .gp-em-load-error{margin:12px;padding:14px;border:1px solid rgba(248,113,113,0.45);border-radius:10px;background:rgba(239,68,68,0.10);color:#fecaca;font-size:12px;line-height:1.5;} ' +
     '.gp-em-side{display:flex;flex-direction:column;gap:14px;} ' +
+    // How to Pack is the load map alone: the map is the whole answer to "where
+    // does this go", and the weight/advisory column beside it described the
+    // checklist the user is no longer looking at (user request). Dropping the
+    // column also collapses the grid, so the map gets the full width instead of
+    // leaving an empty 360px track behind.
+    '.gp-em[data-gp-em-mode="packmap"] .gp-em-side{display:none;} ' +
+    '.gp-em[data-gp-em-mode="packmap"] .gp-em-body{grid-template-columns:minmax(0,1fr);} ' +
     '.gp-em-foot{display:flex;align-items:stretch;justify-content:stretch;gap:14px;padding:12px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
     '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;flex-direction:row;align-items:center;gap:16px;padding:10px 14px;} ' +
     '.gp-em-foot .gw-pp-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:200px;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:nowrap;padding:11px 18px;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
@@ -1655,6 +1662,10 @@ function createGearPackEditModalController(adapter) {
     }
     if (!state || state[next] !== true) return false;
     mode = next;
+    // The stage is on the root element so mode-dependent CHROME can be a style
+    // rule rather than a branch in every renderer (How to Pack hides the side
+    // column this way).
+    if (host && host.setAttribute) host.setAttribute('data-gp-em-mode', mode);
     updateTabs(state);
     call('renderMode', [session, mode, main, view()], null);
     refresh();

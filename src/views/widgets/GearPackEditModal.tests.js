@@ -115,6 +115,8 @@ assert(context.injectGearPackEditModalStyles(styleDoc) === true
    which reads the same session flag this asserts. */
 assert(styleNode.textContent.indexOf('.gp-em--summary .gp-em-foot{display:none;}') !== -1,
   'the stylesheet hides the write footer in summary mode');
+assert(styleNode.textContent.indexOf('.gp-em[data-gp-em-mode="packmap"] .gp-em-side{display:none;}') !== -1,
+  'the stylesheet drops the side column in How to Pack');
 assert(controller.open({ slot: { id: 'summary-card' }, summary: true }) === true
   && controller.session().summary === true,
   'a summary session records the flag the header and the footer both read');
