@@ -181,7 +181,13 @@ var BLOCKER_ACTIONS = {
   // its blocker opens THAT surface: the hazards review dialog (atReviewHazards),
   // the same seam #at-footer-warn-btn calls (user request 2026-11: "this should
   // open the same as when we press #at-footer-warn-btn").
-  weather: 'weather-warnings'
+  weather: 'weather-warnings',
+  // "16 of 16 packed — confirm the pack" names the surface that packs AND
+  // confirms, so it opens THAT surface — the same route the Active Trip
+  // footer's "Gear pack" row takes (`atWireFooterGearBtn`). User request
+  // 2026-11: the blocker "should open or perform the same action as tapping"
+  // that row.
+  gear: 'gear-checklist'
 };
 
 function runBlockerAction(action) {
@@ -220,6 +226,21 @@ function runBlockerAction(action) {
       }
       if (typeof window.globalScrollToInsights === 'function') {
         try { window.globalScrollToInsights('med'); return true; } catch (_) { /* fall through */ }
+      }
+    }
+    return false;
+  }
+  if (action === 'gear-checklist') {
+    // The footer row's own route, then its documented fallback: the
+    // gear-checklist panel, where the pack is packed and confirmed. The blocker
+    // is the only gear door on the card, so it must not grow a destination of
+    // its own beside the row's.
+    if (typeof window !== 'undefined') {
+      if (typeof window.globalShowPanel === 'function') {
+        try { window.globalShowPanel('gear-checklist'); return true; } catch (_) { /* fall through */ }
+      }
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('gear-checklist'); return true; } catch (_) { /* fall through */ }
       }
     }
     return false;

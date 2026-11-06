@@ -141,7 +141,7 @@ test('TripDialerCompanionCard: a RED hazard blocker escalates the line (user req
   const gearVerdict = computeCompanionReadiness(draft, { packed: 1, total: 3 }, gearEnv);
   assert.equal(gearVerdict.blocker.critical, undefined, 'a plain blocker carries no severity');
   const gearHtml = renderCompanionCardHtml({ draft, gear: { packed: 1, total: 3 }, env: gearEnv, departs: '3d left' });
-  assert.match(gearHtml, /class="br-tp-blocker"/, 'an ordinary blocker keeps the amber line');
+  assert.match(gearHtml, /class="br-tp-blocker/, 'an ordinary blocker keeps the amber line');
   assert.doesNotMatch(gearHtml, /br-tp-blocker critical/);
 
   // All-clear is still green, never red.
@@ -193,13 +193,20 @@ test('TripDialerCompanionCard: a blocker that names its remedy is a real button'
   const sosHtml = renderCompanionCardHtml({ draft: sosDraft, gear: { packed: 3, total: 3 }, env, departs: '3d left' });
   assert.match(sosHtml, /data-br-blocker-action="emergency"/, 'the SOS blocker is actionable too');
 
-  // 3. A blocker with NO single destination keeps the plain line.
+  // 3. An unpacked / UNCONFIRMED pack names the gear checklist, so the blocker
+  //    opens that surface — the Active Trip footer's "Gear pack" row route
+  //    (user request 2026-11: "16 of 16 packed — confirm the pack" "should open
+  //    or perform the same action as tapping here").
   const gearDraft = { origin: 'Trailhead', startDate: '2099-04-10T06:00' };
   const gearVerdict = computeCompanionReadiness(gearDraft, { packed: 1, total: 3 }, env);
   assert.equal(gearVerdict.blocker.key, 'gear', 'an unpacked kit is the top blocker here');
   const gearHtml = renderCompanionCardHtml({ draft: gearDraft, gear: { packed: 1, total: 3 }, env, departs: '3d left' });
-  assert.match(gearHtml, /<div class="br-tp-blocker/, 'a blocker with no single editor stays a plain line');
-  assert.doesNotMatch(gearHtml, /data-br-blocker-action/, 'and it carries no action');
+  assert.match(gearHtml, /<button[^>]*class="br-tp-blocker br-tp-blocker--action/,
+    'the gear blocker is a real <button>, not a line that names a repair it will not perform');
+  assert.match(gearHtml, /data-br-blocker-action="gear-checklist"/,
+    'it carries the gear-checklist action');
+  assert.doesNotMatch(gearHtml, /<div class="br-tp-blocker[^"]*">[^<]*<span class="br-tp-ico"/,
+    'no plain div carries the actionable gear blocker');
 });
 
 test('TripDialerCompanionCard: one resolver performs every blocker action', () => {
@@ -210,11 +217,11 @@ test('TripDialerCompanionCard: one resolver performs every blocker action', () =
   // Dialer over the top of the editor it had just promised.
   assert.equal(typeof TripDialerCompanionCard.runBlockerAction, 'function',
     'the action resolver is exported for the hosts');
-  // Three single-destination blockers: a passed start, a missing contact, and
-  // "Review the weather warnings" — the last one opens the Active Trip footer's
-  // own warnings row (user request).
+  // Four single-destination blockers: a passed start, a missing contact,
+  // "Review the weather warnings", and the gear pack — the last two open the
+  // Active Trip footer's own rows (user requests).
   assert.deepEqual(TripDialerCompanionCard.blockerActions,
-    { route: 'fix-start', sos: 'emergency', weather: 'weather-warnings' },
+    { route: 'fix-start', sos: 'emergency', weather: 'weather-warnings', gear: 'gear-checklist' },
     'exactly the blockers with one destination are actionable');
 
   // fix-start → the ONE canonical past-start repair (the same seam the Trip
@@ -240,6 +247,23 @@ test('TripDialerCompanionCard: one resolver performs every blocker action', () =
     assert.equal(TripDialerCompanionCard.runBlockerAction('emergency'), true);
   });
   assert.equal(openedSos, 1, 'the emergency action opens the emergency-contact editor');
+
+  // gear-checklist → the gear checklist panel, the footer "Gear pack" row's own
+  // route (that is where the pack is packed AND confirmed).
+  let openedGear = 0, gearPanel = '';
+  withWindow({ globalShowPanel: (p) => { openedGear++; gearPanel = p; } }, () => {
+    assert.equal(TripDialerCompanionCard.runBlockerAction('gear-checklist'), true);
+  });
+  assert.equal(openedGear, 1, 'the gear action opens a panel');
+  assert.equal(gearPanel, 'gear-checklist', 'and it is the gear checklist, not a second destination');
+
+  // The shell's panel route may be absent before boot; the inspector mount is
+  // the footer row's documented fallback, so the action uses it too.
+  let mountedGear = '';
+  withWindow({ globalRightInspector: { mountPanel: (p) => { mountedGear = p; } } }, () => {
+    assert.equal(TripDialerCompanionCard.runBlockerAction('gear-checklist'), true);
+  });
+  assert.equal(mountedGear, 'gear-checklist', 'without the panel route it mounts the same panel in the inspector');
 
   // An unknown action is refused, so a typo cannot fire something arbitrary.
   let any = 0;
