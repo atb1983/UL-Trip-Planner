@@ -22174,6 +22174,132 @@ tester.group('the packed gear review can record why an item was not used', funct
   });
 });
 
+// "Save reason should be saved or written in the notes field of the item"
+// (user request 2026-11). The trip record stays the audit trail; the closet
+// item's Notes & Specs now states the reason too — written ONLY through the
+// one closet store, one line per trip that a re-save REPLACES (never stacks,
+// in either locale), and mirrored to the server so the next library read
+// cannot carry the line away.
+tester.group('a saved reason is written into the gear item’s notes', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+
+  // Wiring: the reason submit hands its text to the closet writer, and the
+  // toast claims the notes mirror only when the writer said it happened.
+  tester.assert(/notedR = atWriteClosetReasonNote\(reasonName, taEl \? taEl\.value : '',/.test(src),
+    'the reason submit hands the saved text to the closet writer');
+  tester.assert(/notedR\s*\?\s*_atT\('wrapHub\.gear\.reasonHintNote'/.test(src),
+    'the toast announces the notes mirror only when it actually happened');
+  const writerSrc = (/function atWriteClosetReasonNote[\s\S]*?\n\}/.exec(src) || [''])[0];
+  tester.assert(writerSrc.indexOf('store.write(closet)') !== -1,
+    'the write goes through the ONE closet writer — no second owner of the keys');
+  const pushSrc = (/function atPushClosetReasonNote[\s\S]*?\n\}/.exec(src) || [''])[0];
+  tester.assert(pushSrc.indexOf("window.API.rpc('editGearItemServer'") !== -1
+    && pushSrc.indexOf("invalidateMethod('getGearLibraryFull')") !== -1,
+    'the same line reaches the server, and the stale cached library read is dropped after it');
+
+  // Every new key ships both locales.
+  ['wrapHub.gear.reasonHintNote', 'wrapHub.gear.closetReasonNote',
+    'wrapHub.gear.closetReasonNoteNoTrip'].forEach(function (key) {
+    const hits = (dictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length;
+    tester.assert(hits === 2, key + ' exists in EN + ES (got ' + hits + ')');
+  });
+
+  // BEHAVIOR. Top-level functions land on the vm context, so the writer is
+  // reachable WITHOUT publishing a new window global (window-namespace gate).
+  const sb = runOrchestratorInSandbox();
+  const write = sb.atWriteClosetReasonNote || (sb.window && sb.window.atWriteClosetReasonNote);
+  tester.assert(typeof write === 'function', 'the closet note writer is reachable from the view');
+  if (typeof write !== 'function') return;
+
+  sb.window.i18nDict = {
+    'wrapHub.gear.closetReasonNote': { en: 'Not used on "{trip}": {reason}', es: 'No usado en "{trip}": {reason}' },
+    'wrapHub.gear.closetReasonNoteNoTrip': { en: 'Not used: {reason}', es: 'No usado: {reason}' },
+  };
+  const items = [
+    { name: 'Camp Stove', desc: 'R-value 4.5, includes pump sack', description: 'R-value 4.5, includes pump sack' },
+    { item: 'Ghost Bivy', desc: '', description: '' },
+    { name: 'Quilt', desc: '18 g fill', description: '18 g fill', notes: '18 g fill' },
+    { name: 'Pack Liner', desc: '50 L', description: '50 L', notes: 'my own words' },
+  ];
+  let writes = 0;
+  sb.window.gearClosetStore = {
+    read: function () { return items; },
+    write: function (arr) { writes += 1; return Array.isArray(arr); },
+  };
+  const rpcCalls = [];
+  sb.window.API = {
+    rpc: function (m, a, b) { rpcCalls.push({ m: m, a: a, b: b }); return Promise.resolve({ success: true }); },
+  };
+
+  // 1. Append: the user's own notes stay, the reason becomes one line.
+  tester.assert(write('Camp Stove', '  Never got cold enough  ', 'Ridge Run') === true,
+    'the writer reports the item took the line');
+  tester.assert(items[0].desc === 'R-value 4.5, includes pump sack\nNot used on "Ridge Run": Never got cold enough',
+    'the reason is appended as ONE line after the user’s own notes (got ' + JSON.stringify(items[0].desc) + ')');
+  tester.assert(items[0].description === items[0].desc,
+    'desc and description stay in step — the detail sheet and the edit dialog read both');
+  tester.assert(writes === 1, 'the closet was written through the store exactly once');
+
+  // 2. Re-save REPLACES this trip's line — never a stacked duplicate.
+  write('Camp Stove', 'Too heavy for the ridge', 'Ridge Run');
+  tester.assert(items[0].desc === 'R-value 4.5, includes pump sack\nNot used on "Ridge Run": Too heavy for the ridge',
+    'a re-save replaces the line instead of stacking a duplicate (got ' + JSON.stringify(items[0].desc) + ')');
+  tester.assert((items[0].desc.match(/Ridge Run/g) || []).length === 1,
+    '…and exactly one line still names this trip');
+
+  // 3. A save under the OTHER locale replaces the line written under the
+  // first — the composer strips BOTH of the trip's prefixes.
+  sb.window.localStorage.setItem('td_locale', 'es');
+  write('Camp Stove', 'Demasiado pesado para la cresta', 'Ridge Run');
+  tester.assert(items[0].desc === 'R-value 4.5, includes pump sack\nNo usado en "Ridge Run": Demasiado pesado para la cresta',
+    'a locale switch rewrites the line rather than stranding an orphan (got ' + JSON.stringify(items[0].desc) + ')');
+  sb.window.localStorage.removeItem('td_locale');
+
+  // 4. Clearing removes exactly the line, leaving the user's own notes.
+  write('Camp Stove', '', 'Ridge Run');
+  tester.assert(items[0].desc === 'R-value 4.5, includes pump sack',
+    'clearing the reason removes exactly its line and nothing else');
+
+  // 5. A legacy `notes` that MIRRORED desc keeps mirroring it (the detail
+  // sheet hides `notes` only while it equals desc); a divergent one is the
+  // user's own words and is never touched.
+  write('Quilt', 'Left it behind in August', 'Ridge Run');
+  tester.assert(items[2].notes === items[2].desc && /Ridge Run/.test(items[2].notes || ''),
+    'a notes value that mirrored desc keeps mirroring it');
+  write('Pack Liner', 'Brought it, never opened', 'Ridge Run');
+  tester.assert(items[3].notes === 'my own words',
+    'a notes value of the user’s own words is left alone');
+  tester.assert(/Brought it, never opened/.test(items[3].desc),
+    '…while the reason still lands in the Notes & Specs field');
+
+  // 6. No trip name falls back to the generic prefix.
+  tester.assert(write('Ghost Bivy', 'Never opened', '') === true
+    && items[1].desc === 'Not used: Never opened',
+    'an unnamed trip still writes a self-contained line');
+
+  // 7. Fail closed: no store, no matching item — and no write attempted.
+  const writesBefore = writes;
+  const savedStore = sb.window.gearClosetStore;
+  delete sb.window.gearClosetStore;
+  tester.assert(write('Camp Stove', 'x', 'Ridge Run') === false,
+    'no store → no claim (the ONE-writer seam has no fallback path)');
+  sb.window.gearClosetStore = savedStore;
+  tester.assert(write('Not In The Closet', 'x', 'Ridge Run') === false,
+    'an item the closet does not have reports no mirror');
+  tester.assert(writes === writesBefore, '…and neither case wrote the closet');
+
+  // 8. The server half is addressed by the closet item's OWN name and
+  // carries the composed notes (the dialog's edit round-trip).
+  const pushes = rpcCalls.filter(function (c) { return c.m === 'editGearItemServer'; });
+  tester.assert(pushes.length >= 1,
+    'the line is pushed to the server through the dialog’s own round-trip');
+  const lastPush = pushes[pushes.length - 1];
+  tester.assert(lastPush.a === 'Ghost Bivy' && lastPush.b && typeof lastPush.b === 'object'
+    && /Never opened/.test(lastPush.b.description || ''),
+    'the push names the closet item and carries the composed notes');
+});
+
 // The milestones review was three paragraphs and a button (user report:
 // "improve this a bit . it is a bit dull"). It now leads with a state medal,
 // this trip's own count, and a REAL <progress> meter for overall unlocks,

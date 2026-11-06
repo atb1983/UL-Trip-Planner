@@ -7428,6 +7428,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.gear.reasonCancel': 'Cancel',
     'wrapHub.gear.reasonSaved': 'Reason saved ✓',
     'wrapHub.gear.reasonHint': 'Saved with the trip and counted as an edit after the trip.',
+    'wrapHub.gear.reasonHintNote': 'Saved with the trip and written to the item’s notes.',
+    // The reason mirrored into the gear item's Notes & Specs. The rendered
+    // prefix IS the line's identity: atReasonNoteApply strips it (in BOTH
+    // locales) before appending, so a re-save replaces instead of stacking.
+    'wrapHub.gear.closetReasonNote': 'Not used on "{trip}": {reason}',
+    'wrapHub.gear.closetReasonNoteNoTrip': 'Not used: {reason}',
     'panel.stats.clearSearch': 'Clear search',
     'panel.stats.filterEarned': 'Show unlocked badges only',
     'panel.stats.jumpCats': 'Jump to the category filter',
@@ -15557,6 +15563,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.gear.reasonCancel': 'Cancelar',
     'wrapHub.gear.reasonSaved': 'Motivo guardado ✓',
     'wrapHub.gear.reasonHint': 'Se guarda con el viaje y cuenta como una edición después del viaje.',
+    'wrapHub.gear.reasonHintNote': 'Se guarda con el viaje y se escribe en las notas del artículo.',
+    'wrapHub.gear.closetReasonNote': 'No usado en "{trip}": {reason}',
+    'wrapHub.gear.closetReasonNoteNoTrip': 'No usado: {reason}',
     'panel.stats.clearSearch': 'Borrar búsqueda',
     'panel.stats.filterEarned': 'Mostrar solo las insignias desbloqueadas',
     'panel.stats.jumpCats': 'Ir al filtro de categorías',

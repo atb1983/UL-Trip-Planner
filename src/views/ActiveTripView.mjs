@@ -18248,6 +18248,166 @@ function atBuildTripReviewSnapshot() {
  *  so the totals and the stamp can never disagree with the rows they describe.
  *  Every toggle writes through js/trip-record-edit.mjs and re-renders this
  *  modal on the edited record. */
+/* ── THE SAVED REASON, mirrored into the item's own notes ─────────────────
+ *
+ * The reason's first home stays the trip record (`M.setReason` → the
+ * archived entry) — that is the audit trail. But a reason only reachable by
+ * opening THIS trip is a reason the closet cannot use: next time, planning
+ * the same kit reads the CLOSET, and its "Notes & Specs" field is where
+ * "this came home unused, because …" belongs (user request 2026-11: "save
+ * reason should be saved or written in the notes field of the item").
+ *
+ * The COMPOSER (`atReasonNoteApply`) is pure and holds two rules:
+ *   • APPEND, never overwrite — notes are free text the user wrote; the
+ *     reason is one more LINE, and clearing it removes exactly that line.
+ *   • ONE line per trip, in EITHER locale — every line this feature writes
+ *     starts with a rendered prefix (`Not used on "X": ` / `No usado en
+ *     "X": `). Both locale prefixes for the trip are stripped before the
+ *     current line is appended, so a re-save REPLACES instead of stacking a
+ *     duplicate, and switching the UI language cannot strand an orphan.
+ *
+ * The WRITER (`atWriteClosetReasonNote`) owns the rest: it matches the
+ * row's name to the closet on the same normalized key `atClosetNameSet`
+ * uses, writes ONLY through `window.gearClosetStore.write()` (the ONE
+ * writer of the closet keys — the same door `gearTagLowUtilization` uses),
+ * keeps `desc`/`description` in step (the closet detail reads
+ * `desc || description`, the edit dialog likewise, so updating one side
+ * only would show the old text), and keeps a legacy `notes` that MIRRORED
+ * desc mirroring it — the detail sheet hides `notes` only while it equals
+ * desc, so appending on one side alone would surface the stale twin as a
+ * second card.
+ *
+ * …then it best-effort pushes the same line to the server
+ * (`editGearItemServer` — the round-trip the Gear Edit dialog makes)
+ * because a LOCAL-only line is a line the next `getGearLibraryFull` read
+ * carries away: the closet panel re-reads the server library on mount and
+ * writes it through that same store, over the local copy. No store / no
+ * matching item / offline: the record still holds the reason, and the
+ * caller's toast claims only what actually happened. */
+function atReasonNotePrefixes(tripName) {
+  var trip = String(tripName == null ? '' : tripName).trim();
+  var key = trip ? 'wrapHub.gear.closetReasonNote' : 'wrapHub.gear.closetReasonNoteNoTrip';
+  var fb = trip ? 'Not used on "{trip}": {reason}' : 'Not used: {reason}';
+  // CURRENT locale first: the composer appends with prefixes[0], and both
+  // locales' prefixes are always present so a locale switch cannot strand
+  // (or fail to strip) the line written under the other one.
+  var cur = (typeof atGetLocale === 'function') ? atGetLocale() : 'en';
+  var locales = (cur === 'es') ? ['es', 'en'] : ['en', 'es'];
+  var out = [];
+  for (var li = 0; li < locales.length; li++) {
+    var tpl = null;
+    try {
+      var entry = (typeof window !== 'undefined' && window.i18nDict) ? window.i18nDict[key] : null;
+      if (entry && entry[locales[li]]) tpl = entry[locales[li]];
+      else if (entry && entry.en) tpl = entry.en;
+    } catch (_) { tpl = null; }
+    if (!tpl) tpl = fb;
+    var prefix = tpl.split('{trip}').join(trip).split('{reason}').join('');
+    if (out.indexOf(prefix) === -1) out.push(prefix);
+  }
+  return out;
+}
+
+/** Apply the reason to a notes body: strip every previous reason line for
+ *  this trip (either locale), then append the current one. Pure — no store,
+ *  no DOM — so the two rules above are testable on their own. */
+function atReasonNoteApply(body, prefixes, reason) {
+  var lines = String(body == null ? '' : body).split('\n');
+  var kept = [];
+  for (var i = 0; i < lines.length; i++) {
+    var ln = lines[i];
+    var mine = false;
+    for (var p = 0; p < prefixes.length; p++) {
+      if (prefixes[p] && ln.indexOf(prefixes[p]) === 0) { mine = true; break; }
+    }
+    if (!mine) kept.push(ln);
+  }
+  // Edge blank lines only — the user's own text is otherwise byte-stable.
+  while (kept.length && !kept[0].trim()) kept.shift();
+  while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
+  var reasonText = String(reason == null ? '' : reason).trim();
+  if (reasonText) kept.push((prefixes[0] || '') + reasonText);
+  return kept.join('\n');
+}
+
+/** The server half of the same line: the round-trip the Gear Edit dialog
+ *  makes, so the note survives the next `getGearLibraryFull` read instead of
+ *  being carried away by it. Best-effort by design — offline or signed out,
+ *  the local closet already carries the line and the record holds the
+ *  reason; neither half may break the save. */
+function atPushClosetReasonNote(item, desc) {
+  try {
+    if (typeof window === 'undefined' || !window.API || typeof window.API.rpc !== 'function') return;
+    var name = String(item.name || item.item || '').trim();
+    if (!name) return;
+    var payload = {};
+    try {
+      for (var k in item) {
+        if (Object.prototype.hasOwnProperty.call(item, k)) payload[k] = item[k];
+      }
+    } catch (_) { return; }
+    payload.name = name;
+    payload.item = name;
+    payload.description = desc;
+    payload.desc = desc;
+    var p = window.API.rpc('editGearItemServer', name, payload);
+    if (p && typeof p.then === 'function') {
+      p.then(function () {
+        // The cached library read is now pre-note; drop it (the PR-R1.7
+        // mutation seam) so the next closet mount cannot serve the old copy
+        // back over this write.
+        try {
+          if (window.AppCache && typeof window.AppCache.invalidateMethod === 'function') {
+            window.AppCache.invalidateMethod('getGearLibraryFull');
+          }
+        } catch (_) { /* best-effort */ }
+        try {
+          if (window.parent && window.parent !== window && window.parent.AppCache
+              && typeof window.parent.AppCache.invalidateMethod === 'function') {
+            window.parent.AppCache.invalidateMethod('getGearLibraryFull');
+          }
+        } catch (_) { /* best-effort */ }
+      }).catch(function () { /* offline/unauthed: the local line still stands */ });
+    }
+  } catch (_) { /* never break the save */ }
+}
+
+/** Write the saved reason into the closet item's "Notes & Specs" (best
+ *  effort). Returns TRUE only when the item's notes now state the reason —
+ *  the caller's toast claims the mirror exactly that far. */
+function atWriteClosetReasonNote(itemName, reason, tripName) {
+  try {
+    if (typeof window === 'undefined') return false;
+    var store = window.gearClosetStore || null;
+    if (!store || typeof store.read !== 'function' || typeof store.write !== 'function') return false;
+    var closet = store.read();
+    if (!Array.isArray(closet)) return false;
+    var key = String(itemName == null ? '' : itemName).trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!key) return false;
+    var item = null;
+    for (var i = 0; i < closet.length; i++) {
+      var it = closet[i];
+      if (!it) continue;
+      var n = String(it.name || it.item || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (n && n === key) { item = it; break; }
+    }
+    if (!item) return false;
+    var prefixes = atReasonNotePrefixes(tripName);
+    var oldDesc = String(item.desc || item.description || '');
+    var newDesc = atReasonNoteApply(oldDesc, prefixes, reason);
+    if (newDesc !== oldDesc) {
+      item.desc = newDesc;
+      item.description = newDesc;
+      if (item.notes && String(item.notes) === oldDesc) item.notes = newDesc;
+      try { store.write(closet); } catch (_) { return false; }
+    }
+    // Push even when the local copy was already current: a line whose earlier
+    // push failed (offline) heals here instead of waiting for a re-save.
+    atPushClosetReasonNote(item, newDesc);
+    return true;
+  } catch (_) { return false; }
+}
+
 function atShowArchivedPackReview(entry, opts) {
   var options = (opts && typeof opts === 'object') ? opts : {};
   var review = atArchivedTripReview(entry);
@@ -18524,10 +18684,22 @@ function atShowArchivedPackReview(entry, opts) {
           } catch (_) {}
           return;
         }
+        // THE MIRROR (user request: "save reason should be saved or written
+        // in the notes field of the item"): the record write above is the
+        // save; this copies the SAME text into the closet item's Notes &
+        // Specs — best-effort, and only claimed by the toast when the item
+        // actually took the line.
+        var notedR = false;
+        try {
+          notedR = atWriteClosetReasonNote(reasonName, taEl ? taEl.value : '',
+            String((nextR && (nextR.title || nextR.name || nextR.tripName || nextR.locationName)) || '').trim());
+        } catch (_) { notedR = false; }
         try {
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast('\uD83D\uDCDD ' + _atT('wrapHub.gear.reasonSaved', 'Reason saved \u2713'),
-              _atT('wrapHub.gear.reasonHint', 'Saved with the trip and counted as an edit after the trip.'));
+              notedR
+                ? _atT('wrapHub.gear.reasonHintNote', 'Saved with the trip and written to the item’s notes.')
+                : _atT('wrapHub.gear.reasonHint', 'Saved with the trip and counted as an edit after the trip.'));
           }
         } catch (_) {}
         try {
