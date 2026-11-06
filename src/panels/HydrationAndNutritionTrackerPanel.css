@@ -1522,6 +1522,11 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
    you are ON is tinted with the panel's own accent. */
 .hnp-jstep.is-done .hnp-jstep-no{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.18);color:#a7f3d0}
 .hnp-jstep.is-done .hnp-jstep-meta{color:#6ee7b7}
+.hnp-jstep.is-done .hnp-jstep-lbl{color:#a7f3d0}
+/* The done mark sits BESIDE the label and never replaces the number, so the
+   order survives a finished stage (the gear checklist's strip reads the same
+   way). It is decorative: the `sr-only` word and the green are the carriers. */
+.hnp-jstep-mark{flex:0 0 auto;font:900 9px/1 Inter,system-ui,sans-serif;color:#34d399}
 .hnp-jstep.is-current .hnp-jstep-btn{border-color:rgba(56,189,248,.42);background:linear-gradient(135deg,rgba(56,189,248,.16),rgba(167,139,250,.1));color:#e0f2fe}
 .hnp-jstep.is-current .hnp-jstep-no{border-color:rgba(56,189,248,.55);background:rgba(56,189,248,.22);color:#e0f2fe}
 .hnp-jstep.is-current .hnp-jstep-meta{color:#bae6fd}

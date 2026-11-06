@@ -1558,6 +1558,25 @@ tester.group('the journey holds the plan, the picks and the library; Shopping is
   // ingredients), not the total on the list.
   t.assert(/hnp-jstep-meta">1 serving\(s\) picked</.test(html),
     'the Meals stage counts the picked servings');
+  // DONE IS A MARK BESIDE THE LABEL, the gear checklist strip's contract: the
+  // stage keeps its number and order, a ✓ rides after the label, and the state
+  // is carried for assistive tech in words, not by colour alone. Picking a meal
+  // finishes Meals immediately — including while Meals is the stage on screen.
+  t.assert(/class="hnp-jstep-mark" aria-hidden="true">✓</.test(html)
+    && /data-hnp-done="1"/.test(html),
+    'and picking meals finishes the Meals stage at once');
+  t.assert(html.indexOf('class="hnp-jstep-no" aria-hidden="true">1<') !== -1,
+    'a done stage keeps its number, so the flow still reads as step 1 of N');
+  t.assert(/class="sr-only">Done</.test(html),
+    'the mark is named in words for non-visual readers');
+  t.assert(!/\(o\.done && !current \?/.test(MJS_SRC),
+    'the number is never swapped for a tick (that hid the tick on the current stage)');
+  // Log finishes when the WHOLE day is logged; Print when the sheet was asked
+  // for. Both are acts, so neither can be inferred from another tab's state.
+  t.assert(/logTotal > 0 && logged >= logTotal/.test(MJS_SRC)
+    && /done: !!_journeyPrinted/.test(MJS_SRC)
+    && /_journeyPrinted = true/.test(MJS_SRC),
+    'Log is done when the day is fully logged and Print when the sheet was printed');
   t.assert(/hnp-jstep-meta">2 to buy</.test(html),
     'and the Shop stage carries the outstanding-item count');
   t.assert(/id="hnp-tab-plan" role="region" aria-label="Meals" data-hnp-tabpanel="plan">/.test(html),
@@ -7462,10 +7481,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(at('hnp-journey') !== -1, 'a planned trip states the flow');
     t.assert(at('hnp-journey') < at('data-hnp-tabpanel="plan"'),
       'and states it ABOVE the panels it switches');
-    const iMeals = at('Meals</span>');
-    const iShop = at('Shop</span>');
-    const iPack = at('Pack</span>');
-    const iLog = at('Log</span>');
+    // Ordered by each stage's own hook, not by its label text: a DONE stage now
+    // carries the ✓ mark inside its label span, so "Meals</span>" no longer
+    // closes a label and a text anchor would quietly match the next occurrence.
+    const iMeals = at('data-hnp-tab="plan"');
+    const iShop = at('data-hnp-tab="shop"');
+    const iPack = at('class="hnp-jstep-btn" data-hnp-open-pack="1"');
+    const iLog = at('data-hnp-tab="consume"');
     t.assert(iMeals !== -1 && iShop > iMeals && iPack > iShop && iLog > iPack,
       'the stages read Meals → Shop → Pack → Log (got ' + [iMeals, iShop, iPack, iLog] + ')');
     // The current stage is the one the reader's tab is on — marked on the STEP

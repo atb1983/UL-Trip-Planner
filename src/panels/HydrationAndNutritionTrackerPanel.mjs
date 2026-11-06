@@ -7415,6 +7415,37 @@ function _packOpenHtml() {
    * navigation rather than a tablist. A stage with no panel to switch to is not
    * rendered at all — see the guards below.
    */
+  // Has the trip sheet been printed in this session? The Print stage's own
+  // done-mark, and nothing else reads it: the printed document is not app
+  // state, so it is remembered for the session that printed it and no longer.
+  var _journeyPrinted = false;
+
+  /** Tick the Print stage the moment its sheet is asked for.
+   *
+   *  Printing does not change any store, so nothing re-renders the rail on its
+   *  own: the stage would keep saying "Full trip sheet" until the panel was next
+   *  mounted, which reads as a press that did nothing. This marks the stage that
+   *  was actually pressed — `is-done` plus the ✓ and the spoken word, the same
+   *  three carriers `_journeyHtml` writes — and touches nothing else. Guarded
+   *  throughout: a missing mark is an affordance lost, never a failed print. */
+  function _markPrintStageDone(btn) {
+    try {
+      var li = btn && btn.closest ? btn.closest('.hnp-jstep') : null;
+      if (!li || !li.classList) return;
+      li.classList.add('is-done');
+      if (li.setAttribute) li.setAttribute('data-hnp-done', '1');
+      var lbl = li.querySelector ? li.querySelector('.hnp-jstep-lbl') : null;
+      if (lbl && lbl.insertAdjacentHTML && !(lbl.querySelector && lbl.querySelector('.hnp-jstep-mark'))) {
+        lbl.insertAdjacentHTML('beforeend', '<span class="hnp-jstep-mark" aria-hidden="true">✓</span>');
+      }
+      var copy = li.querySelector ? li.querySelector('.hnp-jstep-copy') : null;
+      if (copy && copy.insertAdjacentHTML && !(copy.querySelector && copy.querySelector('.sr-only'))) {
+        copy.insertAdjacentHTML('beforeend', '<span class="sr-only">'
+          + _esc(_t('panel.hydrationNutrition.journeyDone', 'Done')) + '</span>');
+      }
+    } catch (_) { /* see above: a mark must never break the print */ }
+  }
+
   function _journeyHtml(chosen, opts) {
     opts = opts || {};
     var picked = 0;
@@ -7487,21 +7518,33 @@ function _packOpenHtml() {
       var current = !!target && active === target;
       var cls = 'hnp-jstep' + (current ? ' is-current' : '')
         + (o.done ? ' is-done' : '') + (o.static ? ' is-static' : '');
-      var inner = '<span class="hnp-jstep-no" aria-hidden="true">' +
-          (o.done && !current ? '✓' : String(seq)) + '</span>' +
+      // DONE IS A MARK, NOT A REPLACED NUMBER (the gear checklist's strip has the
+      // same contract): the stage keeps its place in the order, and the ✓ rides
+      // beside the label so a finished stage still reads as "this is step 1, and
+      // it is done" — including while it is the step on screen. Swapping the
+      // number for a ✓ erased the order the moment a step was finished, and hid
+      // the tick entirely on the current stage, which is exactly where the user
+      // performs the act that finishes it (pick the meals, confirm the pack).
+      // The tick is decorative (the number is too); the word is for non-visual
+      // readers, because colour and glyph are not the only carrier of `is-done`.
+      var inner = '<span class="hnp-jstep-no" aria-hidden="true">' + String(seq) + '</span>' +
         '<span class="hnp-jstep-copy">' +
-          '<span class="hnp-jstep-lbl"><span class="hnp-jstep-ico" aria-hidden="true">' + icon + '</span>' + _esc(label) + '</span>' +
+          '<span class="hnp-jstep-lbl"><span class="hnp-jstep-ico" aria-hidden="true">' + icon + '</span>' + _esc(label) +
+            (o.done ? '<span class="hnp-jstep-mark" aria-hidden="true">✓</span>' : '') +
+          '</span>' +
           (meta ? '<span class="hnp-jstep-meta">' + _esc(meta) + '</span>' : '') +
+          (o.done ? '<span class="sr-only">' + _esc(_t('panel.hydrationNutrition.journeyDone', 'Done')) + '</span>' : '') +
         '</span>';
+      var doneAttr = o.done ? ' data-hnp-done="1"' : '';
       if (o.static) {
-        return '<li class="' + cls + '"><span class="hnp-jstep-btn">' + inner + '</span></li>';
+        return '<li class="' + cls + '"' + doneAttr + '><span class="hnp-jstep-btn">' + inner + '</span></li>';
       }
       // A panel stage wears the panel's own hook — `data-hnp-tab` and the id the
       // old tab strip used — because it IS the switch now: `applyTab` reads
       // those, and it repaints this stage's marker in place. Pack carries its
       // own action attribute instead, and claims no panel.
       var attrs = o.attr || (' data-hnp-tab="' + target + '" id="hnp-tabbtn-' + target + '"');
-      return '<li class="' + cls + '"><button type="button" class="hnp-jstep-btn"' + attrs +
+      return '<li class="' + cls + '"' + doneAttr + '><button type="button" class="hnp-jstep-btn"' + attrs +
         (current ? ' aria-current="step"' : '') + '>' + inner + '</button></li>';
     };
 
@@ -7548,7 +7591,10 @@ function _packOpenHtml() {
           ? _t('panel.hydrationNutrition.journeyLogged', '{n} of {m} today')
               .replace('{n}', String(logged)).replace('{m}', String(logTotal))
           : _t('panel.hydrationNutrition.journeyLogEmpty', 'Nothing to log yet'),
-        { done: false });
+        // The day is finished when every row on it is logged — the same
+        // "finished means the whole list" rule Pack and Shop use. A day with
+        // nothing on it is not a finished day, so it makes no claim.
+        { done: logTotal > 0 && logged >= logTotal });
       // The LAST stage is not a panel: it is the sheet you take with you. It
       // claims no tab (its own hook), so `applyTab` never treats it as a
       // destination (user request: "class=hnp-journey add a new element. it is
@@ -7556,7 +7602,11 @@ function _packOpenHtml() {
       body += step('', '🖨️',
         _t('panel.hydrationNutrition.journeyPrint', 'Print'),
         _t('panel.hydrationNutrition.journeyPrintMeta', 'Full trip sheet'),
-        { attr: ' data-hnp-trip-report="1"' });
+        // Printing is an ACT, so it finishes the stage once it has happened in
+        // this session: there is no stored "printed" state to read (a sheet is
+        // not app state), and claiming it from the store would be a second
+        // truth beside the document itself.
+        { attr: ' data-hnp-trip-report="1"', done: !!_journeyPrinted });
     }
     return '<nav class="hnp-journey" aria-label="' + _esc(_t('panel.hydrationNutrition.journeyAria', 'Trip flow')) + '">' +
       '<ol class="hnp-journey-list">' + body + '</ol>' +
@@ -10093,7 +10143,15 @@ function _packOpenHtml() {
       // The journey's Print stage: the whole trip on one sheet (meals +
       // recipes, the pack's verdict, the shopping split and every logged day).
       var tripReportBtn = target.closest ? target.closest('[data-hnp-trip-report]') : null;
-      if (tripReportBtn) { _printTripReport(tripKey); return; }
+      if (tripReportBtn) {
+        // The Print stage's tick follows the act, not the intent: set it after
+        // the sheet is asked for, then repaint the rail so the tick appears
+        // without a second navigation.
+        _printTripReport(tripKey);
+        _journeyPrinted = true;
+        _markPrintStageDone(tripReportBtn);
+        return;
+      }
       // The same sheet, plus the meals and consumables the trip carries and
       // whether each is packed — the page you take to the shop AND to the pack.
       if (target.closest('[data-hnp-export-trip-list-pdf]')) {
