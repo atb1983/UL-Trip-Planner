@@ -1253,6 +1253,14 @@
     vertical-align: middle;
   }
 
+  /* The label owns the left edge (user request: "move the group label justify
+     left"). It stretches to fill the row, so state the alignment here rather
+     than leaving it to whatever text-align the table happens to inherit. */
+  .wg-group-head .wg-group-label {
+    text-align: left;
+    min-width: 0;
+  }
+
   .wg-group-head .wg-group-cnt {
     font-size: 10px;
     color: var(--text-tertiary, #64748b);
@@ -1269,6 +1277,9 @@
   }
 
   .wg-group-head .wg-sec-chevron {
+    /* A gap between the count pill and the chevron (user request) — they sat
+       flush, so the control read as part of the number. */
+    margin-left: 8px;
     font-size: 16px;
     font-weight: 800;
     color: var(--gs-accent, var(--accent, #06b6d4));
