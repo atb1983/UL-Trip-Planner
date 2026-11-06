@@ -16088,9 +16088,19 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         wt: 80, must: true, rec: true, notInCloset: true }],
     });
     t.assert(ok === true, 'the press writes the row');
+    // …but ADDING IS NOT PACKING (user report: "when adding to the gear
+    // checklist do not pack them automatically"). `add` ticks by default, so the
+    // press used to put the row in the bag as well; the checklist entry is the
+    // statement that has to stay `false`, and the ghost map — which means
+    // "packed and not in the closet" — must stay empty, because a ghost entry is
+    // what re-draws the row as packed on the next load.
+    const checklist = JSON.parse(storage.td_gear_checklist || '{}');
+    const sockKey = Object.keys(checklist).filter((k) => k === 'Merino Wool Hiking Socks')[0] || null;
+    t.assert(!!sockKey && checklist[sockKey] === false,
+      'THE REPORT: the row lands UNTICKED (got ' + JSON.stringify(checklist) + ')');
     const ghosts = JSON.parse(storage.td_gear_packed_missing || '{}');
-    t.assert(Object.keys(ghosts).indexOf('Merino Wool Hiking Socks') !== -1,
-      'as a packed placeholder, the pack own record for one (got '
+    t.assert(Object.keys(ghosts).indexOf('Merino Wool Hiking Socks') === -1,
+      'and no packed-placeholder record is written for it, or the next load packs it (got '
         + JSON.stringify(ghosts) + ')');
 
     // …and the pack's OWN row list carries it: `_ghost` is the one flag the
@@ -16100,7 +16110,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const socksRow = rowOf(sb.sandbox._gpPackRows(), 'Merino Wool Hiking Socks');
     t.assert(!!socksRow, 'THE REPORT: the pack draws the added row');
     t.assert(socksRow._ghost === true,
-      'as a placeholder, so it wears NOT IN CLOSET and claims no membership (got '
+      'its placeholder identity survives the unpacked write, so it still wears NOT IN CLOSET and claims no membership (got '
         + JSON.stringify(socksRow) + ')');
 
     // An OWNED add is untouched: no placeholder identity, no badge.

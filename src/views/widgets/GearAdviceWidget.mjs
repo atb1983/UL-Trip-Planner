@@ -2035,6 +2035,13 @@ function applyGearPackAdviceStarters(group) {
         weight: it.wt,
         must: it.must,
         rec: it.rec,
+        // ADDING IS NOT PACKING (user report: "when adding to the gear
+        // checklist do not pack them automatically"). `add` ticks the row by
+        // default, so the press that writes a suggestion used to put it in the
+        // bag as well — the reader then had to UNtick a row they had only asked
+        // to see on the list. The tick is the reader's statement; this write only
+        // states that the row belongs on the trip.
+        unpacked: true,
         // THE ROW'S CLOSET FACT, written where the row is written. Without it
         // the press created an ordinary checklist row: the advice row had worn
         // the purple NOT IN CLOSET badge, and the row it became wore nothing
