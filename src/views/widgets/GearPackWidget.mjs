@@ -4043,13 +4043,16 @@ function _gpRunPackAll(names, opts) {
       onConfirm: function () {
         // Confirming the pack is a save the user should HEAR.
         _gpPlaySound('success');
-        if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
-          try { window.globalFinishPacking(); } catch (_) {}
-        } else {
-          _persistConfirm({ packedComplete: true });
-          if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.gearPacked', '🔒 Gear packed'), _tGp('widget.gearpack.modal.readyToStart', 'All gear confirmed — ready to start!'));
-        }
         try { _capturePackSnapshot(); } catch (_) {}
+        // CLOSE FIRST, THEN REPAINT. `globalFinishPacking` ends in
+        // `globalUpdateTripUI`, which force-remounts `#slot-gearpack-at` on every
+        // confirm-state sync. That unmount owns this dialog (`ownsSlot`) and tears
+        // it down from inside the repaint — while the press is still on the
+        // footer that lives in it, with the overlay inerting the page. The user
+        // reported that path as a freeze ("it also freezes when tapping [Confirm
+        // gear packed]"). Closing here, before the repaint, means the re-mount has
+        // no dialog to tear down and the press returns through ordinary DOM.
+        //
         // Confirming ENDS the interaction: the user has answered the only
         // question this modal asks, and leaving it open on top of a trip that
         // just unlocked its Start button reads as "did it work?" (user: "IF THE
@@ -4060,6 +4063,12 @@ function _gpRunPackAll(names, opts) {
         // Focus goes back to the opener through the controller's own restore
         // path, so closing does not strand keyboard focus on a removed node.
         try { _gearPackEditModalController.close({ reason: 'confirmed' }); } catch (_) {}
+        if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
+          try { window.globalFinishPacking(); } catch (_) {}
+        } else {
+          _persistConfirm({ packedComplete: true });
+          if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.gearPacked', '🔒 Gear packed'), _tGp('widget.gearpack.modal.readyToStart', 'All gear confirmed — ready to start!'));
+        }
       },
       refresh: function () {
         if (_gearPackEditModalController.isOpen()) _gearPackEditModalController.setMode(_gearPackEditModalController.mode());

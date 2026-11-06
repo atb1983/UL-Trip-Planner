@@ -195,8 +195,39 @@ function mountGearPackAdvice(host, ctx) {
 `;
 }
 
+/**
+ * The FIXTURE surface renders the Saves pair only (it is a small synthetic
+ * card), while the REAL sweep's trip nets out as an addition. `reach` is a
+ * claim about a particular grid, so the fixture restates the two delta pairs
+ * for its own grid: the shipped `MODE_WORDED` describes the real one, where the
+ * `Adds` branch is the one a cell reaches.
+ */
+const FIXTURE_MODE_WORDED = Object.assign({}, MODE_WORDED, {
+  'widget.gearPack.advice.deltaSaves': {
+    kind: 'transition', target: 'ultralight',
+    reason: 'the fixture surface renders the Saves transition',
+  },
+  'widget.gearPack.advice.deltaSavesHere': {
+    kind: 'resident', mode: 'ultralight',
+    reason: 'the fixture surface renders the Saves resident branch',
+  },
+  'widget.gearPack.advice.deltaAdds': {
+    kind: 'transition', target: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the fixture surface renders only the Saves pair',
+    reason: 'the adding transition twin',
+  },
+  'widget.gearPack.advice.deltaAddsHere': {
+    kind: 'resident', mode: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the fixture surface renders only the Saves pair',
+    reason: 'the adding resident twin',
+  },
+});
+
 /** Run the gate over a fixture surface, with nothing read from the real pack. */
 function auditFixture(cfg = {}, opts = {}) {
+  const runOpts = opts.runAudit || {};
   const files = Object.assign({ [ADVICE]: fixtureSurface(cfg) }, opts.files || {});
   const sources = opts.sources || [ADVICE, ...Object.keys(opts.files || {})];
   const { findings, cells, scanned } = runAudit(opts.dict || FIXTURE_DICT, {
@@ -210,13 +241,13 @@ function auditFixture(cfg = {}, opts = {}) {
     // head caption already states the mode), so its registration belongs with the
     // fixture that needs it rather than in the shipped registry, where it would
     // be an entry nothing on the card resolves.
-    modeWorded: Object.assign({}, MODE_WORDED, {
+    ...runOpts,
+    modeWorded: Object.assign({}, FIXTURE_MODE_WORDED, {
       'widget.gearPack.advice.recommendedNote': {
         kind: 'state', mode: 'recommended',
         reason: 'test probe: the fixture renders this note in every mode so the state-lie rule has a string to catch',
       },
-    }),
-    ...(opts.runAudit || {}),
+    }, runOpts.modeWorded || {}),
   });
   return { findings, cells, scanned, kinds: findings.map((f) => f.kind) };
 }
@@ -388,11 +419,11 @@ test('a vocabulary token the dictionary no longer contains is token-real', () =>
 test('a registered string that nothing resolves any more is an orphaned string', () => {
   const r = auditFixture({}, {
     runAudit: {
-      modeWorded: Object.assign({}, MODE_WORDED, {
+      modeWorded: {
         'widget.gearPack.advice.neverRendered': {
           kind: 'state', mode: 'manual', reason: 'probe: a registry entry nothing reaches',
         },
-      }),
+      },
     },
   });
   const hits = r.findings.filter((f) => f.kind === 'unresolved');
@@ -403,14 +434,14 @@ test('a registered string that nothing resolves any more is an orphaned string',
 test('an exemption for a string that DOES resolve is a stale exemption', () => {
   const r = auditFixture({}, {
     runAudit: {
-      modeWorded: Object.assign({}, MODE_WORDED, {
+      modeWorded: {
         'widget.gearPack.advice.ulSwitchHint': {
           kind: 'cta', target: 'ultralight',
           reach: 'grid-cannot-reach',
           reason_unreachable: 'probe: a lie',
           reason: 'probe',
         },
-      }),
+      },
     },
   });
   const hits = r.findings.filter((f) => f.kind === 'stale-exemption');

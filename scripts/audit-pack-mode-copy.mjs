@@ -239,13 +239,18 @@ export const MODE_WORDED = {
   },
   'widget.gearPack.advice.deltaSaves': {
     kind: 'transition', target: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the grid\u2019s trip is one this pack cannot trim: Ultralight swaps in '
+      + 'picks the packed checklist does not carry, so the printed rows NET out as an addition '
+      + 'and the headline takes the `adds` branch. The check stays live in the other direction '
+      + '\u2014 the exemption FAILS the moment a cell resolves this key, so a delta that starts '
+      + 'trimming again cannot pass unnoticed',
     reason: 'frames the change to Ultralight; it describes a switch that has NOT happened',
   },
   'widget.gearPack.advice.deltaAdds': {
     kind: 'transition', target: 'ultralight',
-    reach: 'grid-cannot-reach',
-    reason_unreachable: 'see `deltaAddsHere` \u2014 the trim-only delta never reaches this branch',
-    reason: 'the same transition, stated as an addition',
+    reason: 'the same transition, stated as an addition \u2014 the branch this grid\u2019s '
+      + 'trip actually reaches',
   },
   'widget.gearPack.advice.ulSwitch': {
     kind: 'cta', target: 'ultralight',
@@ -262,17 +267,15 @@ export const MODE_WORDED = {
   },
   'widget.gearPack.advice.deltaSavesHere': {
     kind: 'resident', mode: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'same trip as `deltaSaves`: the printed rows net out heavier, so in '
+      + 'Ultralight the resident branch is the `adds` one. The check is still live in the OTHER '
+      + 'direction: the exemption FAILS if a cell ever resolves this key here.',
     reason: 'states Ultralight\u2019s effect on THIS pack; only true while the pack is Ultralight',
   },
   'widget.gearPack.advice.deltaAddsHere': {
     kind: 'resident', mode: 'ultralight',
-    reach: 'grid-cannot-reach',
-    reason_unreachable: 'the engine\u2019s Ultralight delta only ever TRIMS (it drops items; it '
-      + 'rarely adds), so for every trip this grid builds the headline takes the `saves` '
-      + 'branch and this key cannot resolve. The check is still live in the OTHER direction: '
-      + 'the exemption FAILS if the key ever starts resolving here, so a sign change in '
-      + '`GearPackCore._strategyModeDelta` cannot pass unnoticed.',
-    reason: 'the same effect stated as an addition',
+    reason: 'the same effect stated as an addition \u2014 the branch this grid\u2019s trip reaches',
   },
 };
 

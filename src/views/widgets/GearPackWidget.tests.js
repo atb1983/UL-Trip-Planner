@@ -4809,7 +4809,16 @@ async function runTests() {
     const md = buildModalDoc();
     sb.sandbox.document = md.document;
     let finishCalls = 0;
-    sb.sandbox.window.globalFinishPacking = function () { finishCalls++; };
+    let modalOpenAtFinish = null;
+    sb.sandbox.window.globalFinishPacking = function () {
+      finishCalls++;
+      // The real `globalFinishPacking` ends in `globalUpdateTripUI`, whose gear
+      // re-mount tears down any Edit Pack dialog this slot still owns — from
+      // inside the repaint, under the press. Record whether the dialog is still
+      // up when the repaint starts: user report "it also freezes when tapping
+      // [Confirm gear packed]".
+      modalOpenAtFinish = md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1);
+    };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     let editPackHandler = null;
@@ -4834,6 +4843,9 @@ async function runTests() {
     t.assert(finishCalls === 1,
       'and it still confirms the pack exactly once (the dismissal is in ADDITION to the confirm, got '
         + finishCalls + ')');
+    t.assert(modalOpenAtFinish === false,
+      'the dialog is already closed when the trip repaint runs — closing after it re-entered the '
+        + 'unmount that owns this modal (reported as a freeze)');
     t.assert(typeof md.getKeydownHandler() !== 'function',
       'the Escape handler is unbound with the dialog, so a later Escape cannot close a second surface');
     // The scope contract that caused it: a MODULE-scope adapter may not name
