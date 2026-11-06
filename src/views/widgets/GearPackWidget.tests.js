@@ -1808,7 +1808,11 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('data-gp-wx-open="1"') !== -1
       && slot._innerHTML.indexOf('aria-controls="gp-wx-body"') !== -1,
       'the `?` opens the rules dialog and names the element it controls');
-    t.assert(/class="gp-wx-dialog[^"]*" id="gp-wx-body"[^>]*role="dialog"[^>]*hidden/.test(slot._innerHTML)
+    // `role="group"`, never `role="dialog"` — the shell treats any visible
+    // dialog-role element as a MODAL and stops handling the card's own controls,
+    // which is what made the search input untouchable while this panel was open.
+    t.assert(/class="gp-wx-dialog[^"]*" id="gp-wx-body"[^>]*role="group"[^>]*hidden/.test(slot._innerHTML)
+      && slot._innerHTML.indexOf('id="gp-wx-body" role="dialog"') === -1
       && /data-gp-wx-open="1"[^>]*aria-expanded="false"/.test(slot._innerHTML.replace(/<span[^>]*>/g, '')),
       'the dialog is closed by default (`hidden` + aria-expanded=false)');
     t.assert(slot._innerHTML.indexOf('gp-fc-strip--mini') !== -1
@@ -1845,14 +1849,15 @@ async function runTests() {
     wxOpen.click();
     t.assert(wxDlg.hidden === false, 'the `?` opens the rules dialog');
     t.assert(wxTriggers[0]._expanded === 'true', 'aria-expanded flips to true while it is open');
-    t.assert(sb.storage['td_gear_wx_banner_fold'] === '0', 'the open choice is persisted as 0');
+    t.assert(sb.storage['td_gear_wx_banner_fold'] === undefined,
+      'the dialog does not persist its open state (it is a dialog, not a remembered body)');
     const wxClose = {
       closest(sel) { return sel === '[data-gp-wx-close]' ? wxClose : sel === '.gp-pack-context' ? wxPanel : null; },
     };
     slot._card.fire('click', { target: { closest(sel) { return sel === '[data-gp-wx-close]' ? wxClose : null; } } });
     t.assert(wxDlg.hidden === true, 'its ✕ closes the dialog');
     t.assert(wxTriggers[0]._expanded === 'false', 'aria-expanded returns to false');
-    t.assert(sb.storage['td_gear_wx_banner_fold'] === '1', 'and the closed choice is persisted as 1');
+
 
     // Keyboard: Enter on the `?` goes through the same delegated click path.
     slot._card.fire('keydown', {
@@ -1870,7 +1875,7 @@ async function runTests() {
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearPackWidget(slot2);
     t.assert(/id="gp-wx-body"[^>]*hidden/.test(slot2._innerHTML),
-      'a remembered CLOSED choice renders the dialog closed');
+      'the dialog renders closed on mount');
     const sb3 = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}', 'td_gear_wx_banner_fold': '0' },
     });
@@ -1878,8 +1883,8 @@ async function runTests() {
     const slot3 = buildMockSlot();
     sb3.sandbox.window.mountGearPackWidget(slot3);
     t.assert(slot3._innerHTML.indexOf('id="gp-wx-body"') !== -1
-      && !/id="gp-wx-body"[^>]*hidden/.test(slot3._innerHTML),
-      'and a remembered OPEN choice renders it open');
+      && /id="gp-wx-body"[^>]*hidden/.test(slot3._innerHTML),
+      'even a stale expanded preference from the old inline body renders it closed');
   });
 
   await tester.group('Rec 4: confirm bar renders in AT context (opt-in prop) when gear not confirmed', (t) => {
