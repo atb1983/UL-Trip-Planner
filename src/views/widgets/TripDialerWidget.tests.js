@@ -4217,6 +4217,19 @@ async function runTests() {
     t.assert(weatherOff._innerHTML.indexOf('id="tp-act-water"') === -1,
       'weather plugin off → no orphan water action button either');
 
+    // …and the card follows the plugin that OWNS the Hydration surface, not
+    // just its weather dependency (user report: "this is an hydration plugin
+    // related. it shouldnt be shown if the plugin is disabled"). Weather is ON
+    // here, so only the hydration gate can hide it.
+    const hydrationOff = mountOn('slot-trip-dialer-at', {
+      plugin_hydrationNutrition: 'false',
+      td_guide_dismissed_suggestions: JSON.stringify(['sunset_pitch']),
+    });
+    t.assert(hydrationOff._innerHTML.indexOf('id="tp-sug-water"') === -1,
+      'hydrationNutrition off → no water_refill card (weather alone is not its owner)');
+    t.assert(hydrationOff._innerHTML.indexOf('id="tp-act-water"') === -1,
+      'hydrationNutrition off → no orphan water action button either');
+
     // (c) ACTIVE-TRIP slot + a PREP-phase trip (pre-deploy): the AT canvas
     //     owns the FULL trip lifecycle — the prep-phase feed (What's next /
     //     suggestions) runs here, and the dashboard §12 app-level feed
