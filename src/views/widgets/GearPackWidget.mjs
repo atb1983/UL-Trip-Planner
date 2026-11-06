@@ -8421,6 +8421,15 @@ function _gpRunPackAll(names, opts) {
       // Icon-only, still a 44px target: the two lines above already name what is
       // swapped, so the press states it to assistive tech and shows the glyph.
       '.gpa-row--swap .gpa-swap-ico { justify-self:end; align-self:center; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; font-size:16px; line-height:1; } ' +
+      // The MODE-TRADE swap row keeps its Swap tag, so the tag takes the first
+      // column and the two lines share the rest. Without this the tag landed in
+      // the lines' column (the base rule is 1fr|auto|auto) and the names were
+      // squeezed into a weight cell.
+      '.gpa-row.gpa-row--tagged { grid-template-columns:auto minmax(0,1fr) auto; } ' +
+      // The glyph that stands in for "swapped for": a direction, not a sentence,
+      // so it is painted rather than translated \u2014 the swap lines carry the same
+      // one for the same reason.
+      '.gpa-to--arrow::before { content:"\u2192"; margin-right:6px; color:var(--text-muted,#64748b); font-weight:400; } ' +
       '.gpa-wt--before { opacity:0.55; text-decoration:line-through; font-variant-numeric:tabular-nums; } ' +
       '.gpa-save { color:var(--success,#34d399); font-variant-numeric:tabular-nums; font-weight:750; white-space:nowrap; } ' +
       '.gpa-btn--mini { min-height:44px; min-width:44px; padding:6px 12px; font-size:11px; } ' +
@@ -8440,8 +8449,8 @@ function _gpRunPackAll(names, opts) {
       '.gpa-row { display:flex; align-items:center; gap:8px; padding:3px 0; font-size:11.5px; border-top:1px solid rgba(255,255,255,0.05); } ' +
       '.gpa-row:first-child { border-top:0; } ' +
       '.gpa-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-primary,#f8fafc); } ' +
-      // The swap note beside a dropped row ("swapped for <pick>"). It shrinks
-      // like the name does rather than pushing the weight off the row.
+      // The pick that takes a dropped row's place, behind a CSS arrow. It
+      // shrinks like the name does rather than pushing the weight off the row.
       '.gpa-to { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-wt { margin-left:auto; flex:none; font-variant-numeric:tabular-nums; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-tag { flex:none; font-size:9px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:2px 7px; border-radius:99px; } ' +
