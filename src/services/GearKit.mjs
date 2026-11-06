@@ -3020,12 +3020,13 @@ var SUGGEST = {
     // insulated trousers'. Apex/Primaloft hiking pants land near 280 g.
     { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
     { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },
-    // LONG pants are the comfort answer at 8–15 °C: the shorts row below stays
-    // available as the alternative, but the recommended pick for a mild hike is
-    // a long leg (user report: "for a hiking at 12-15º for recommended (comfort
-    // focus) we should recommend perhaps some long pants").
+    // LONG pants are the ONLY bottom answer at 12–15 °C, and the shorts row
+    // starts at 15–18 °C. They used to overlap at 12–15, so the same layer was
+    // offered twice — a required long pant beside a "suggested" short. One
+    // layer, one pick (user request: "we recommend trail pants and trail shorts,
+    // let's have just 1").
     { name: 'Trail Pants',          icon: '👖', layer: 'bottom', wt: '260 g', temp: ['range12_15'], act: ['walk', 'hiking'], recommended: true, replaceOnSevere: true },
-    { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'], replaceOnSevere: true },
+    { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking'], replaceOnSevere: true },
     // Running's own bottoms. The hiking `Trail Pants / Shorts` row covers two
     // garments and names neither, so a runner was handed hiking shorts; these
     // are the sport's two answers (tights when it is cold, shorts when it is

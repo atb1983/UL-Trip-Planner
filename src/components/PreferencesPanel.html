@@ -3516,7 +3516,6 @@
     // Search/filter + clear. Operates on visible content only:
     // ... (rest of search stays the same)
     const searchInput = root.querySelector('[data-pref-search-input]');
-    const searchClear = root.querySelector('[data-pref-search-clear]');
     const searchEmpty = root.querySelector('[data-pref-search-empty]');
     const searchCount = root.querySelector('[data-pref-search-count]');
     const prefMain = root.querySelector('[data-pref-main]');
@@ -3526,19 +3525,33 @@
       const q = (rawQuery || '').trim().toLowerCase();
       const hasQuery = q.length > 0;
       root.classList.toggle('pref-searching', hasQuery);
-      if (searchClear) searchClear.style.display = hasQuery ? 'inline-flex' : 'none';
+      const clearBtn = root.querySelector('[data-pref-search-clear]');
+      if (clearBtn) clearBtn.style.display = hasQuery ? 'inline-flex' : 'none';
       const sections = Array.from(prefMain.querySelectorAll('.pref-section'));
       let totalMatches = 0;
       sections.forEach(sec => {
-        const secText = (sec.querySelector('h3') ? sec.querySelector('h3').textContent : '') +
+        // The section heading is .pref-section-title in the current markup
+        // (the old h3 was replaced). Reading only h3 made a search for a
+        // section name miss every tile inside it.
+        const secTitle = sec.querySelector('.pref-section-title, h3');
+        const secText = (secTitle ? secTitle.textContent : '') +
           ' ' + (sec.getAttribute('data-section') || '');
         const secMatches = secText.toLowerCase().indexOf(q) !== -1;
         let visibleChildren = 0;
-        const candidates = Array.from(sec.querySelectorAll('.pref-tile, .pref-card'));
+        // Include every row shape the hub renders, not just grid tiles: the
+        // API overview, extension table, support and developer rows are all
+        // searchable content and used to be invisible to this filter.
+        const candidates = Array.from(sec.querySelectorAll(
+          '.pref-tile, .pref-card, .pref-api-overview-card, .pref-plugin-table-row, .pref-support-row, .pref-dev-btn, .pref-restore-row, .pref-act-row'
+        ));
         candidates.forEach(node => {
-          const text = ((node.querySelector('.pref-tile-name, .pref-card-title') || {}).textContent || '') +
-            ' ' + ((node.querySelector('.pref-tile-desc, .pref-card-desc') || {}).textContent || '');
-          const match = !hasQuery || secMatches || text.toLowerCase().indexOf(q) !== -1;
+          const nameNode = node.querySelector('.pref-tile-name, .pref-card-title, .pref-plugin-table-title, .pref-api-overview-name, .pref-support-title');
+          const descNode = node.querySelector('.pref-tile-desc, .pref-card-desc, .pref-plugin-table-desc, .pref-api-overview-desc, .pref-support-desc');
+          const text = ((nameNode || {}).textContent || '') + ' ' + ((descNode || {}).textContent || '');
+          // Rows without a dedicated name/desc pair still search their own
+          // text, so a new row shape never silently escapes filtering.
+          const haystack = (text.trim() || node.textContent || '');
+          const match = !hasQuery || secMatches || haystack.toLowerCase().indexOf(q) !== -1;
           if (match) {
             node.style.display = '';
             visibleChildren++;
@@ -3546,10 +3559,10 @@
             node.style.display = 'none';
           }
         });
-        const hasTokenChildren = candidates.length > 0;
-        const showSection = !hasQuery
-          ? true
-          : (secMatches || visibleChildren > 0 || !hasTokenChildren);
+        // During a search a section survives only when its heading or one
+        // of its rows matches. Keeping empty sections visible made a real
+        // query look like it did nothing.
+        const showSection = !hasQuery ? true : (secMatches || visibleChildren > 0);
         sec.style.display = showSection ? '' : 'none';
         if (showSection) totalMatches += visibleChildren;
 
@@ -3572,17 +3585,30 @@
         }
       }
     };
-    if (searchInput) {
-      searchInput.addEventListener('input', () => {
+    // Delegate from the persistent pref-root rather than binding to the
+    // input node. Content refreshes replace the section DOM, and a direct
+    // listener on the old input was how the filter silently went dead.
+    if (!root.__prefSearchInputWired) {
+      root.__prefSearchInputWired = true;
+      root.addEventListener('input', (ev) => {
+        const input = ev.target;
+        if (!input || !input.hasAttribute || !input.hasAttribute('data-pref-search-input')) return;
         if (searchTimer) clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => { searchTimer = null; applySearch(searchInput.value); }, 80);
+        searchTimer = setTimeout(() => { searchTimer = null; applySearch(input.value); }, 80);
       });
-    }
-    if (searchClear) {
-      searchClear.addEventListener('click', () => {
-        if (searchInput) searchInput.value = '';
+      root.addEventListener('search', (ev) => {
+        const input = ev.target;
+        if (!input || !input.hasAttribute || !input.hasAttribute('data-pref-search-input')) return;
+        if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+        applySearch(input.value);
+      });
+      root.addEventListener('click', (ev) => {
+        const clear = ev.target && ev.target.closest ? ev.target.closest('[data-pref-search-clear]') : null;
+        if (!clear) return;
+        const input = root.querySelector('[data-pref-search-input]');
+        if (input) input.value = '';
         applySearch('');
-        if (searchInput) searchInput.focus();
+        if (input) input.focus();
       });
     }
     if (searchInput) {

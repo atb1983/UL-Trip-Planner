@@ -1346,7 +1346,7 @@
     // the silent half of the same defect this note exists to prevent.
     if (reason === 'optional') {
       var optWhy = _t('panel.gearOptimizer.extraCellWhyOptional',
-        'Extra layer: a just-in-case layer for these temperatures — suggested, not required.');
+        'Extra layer: a just-in-case layer for these temperatures.');
       return '<button type="button" class="cell-why-icon" data-gop-why="optional"' +
         ' aria-label="' + _escAttr(optWhy) + '" title="' + _escAttr(optWhy) + '">' + _whyIconSvg() + '</button>';
     }
@@ -1354,7 +1354,7 @@
     var label = _t(meta.key, meta.fallback);
     var why = reason === 'weather'
       ? _t('panel.gearOptimizer.extraCellWhy', 'Extra layer: added by the {trigger} scenario, not by the temperature.').replace('{trigger}', label)
-      : _t('panel.gearOptimizer.extraCellWhyShape', 'Extra layer: added by the {trigger} trip style — a suggestion, not a hard requirement.').replace('{trigger}', label);
+      : _t('panel.gearOptimizer.extraCellWhyShape', 'Extra layer: added by the {trigger} trip style.').replace('{trigger}', label);
     return '<button type="button" class="cell-why-icon" data-gop-why="' + reason + '"' +
       ' aria-label="' + _escAttr(why) + '" title="' + _escAttr(why) + '">' + _whyIconSvg() + '</button>';
   }
@@ -1739,7 +1739,13 @@
         if (!_searchOk(catalog[s])) continue;
         if (_ownedNames(catKey)[_nameKey(catalog[s].name)] === true) continue;
         if (anyOnly ? catalog[s].temp.indexOf('any') !== -1 : !_matchesSug(catalog[s], tempKey, actKey)) continue;
-        sugs.push(catalog[s]);
+        // The TIER follows the LAYER, not the catalog flag. This layer is a
+        // requirement (`scopeAdmits`), so its answer is recommended even when
+        // the row has no `recommended: true` flag — the flag says "this is the
+        // catalogue's favourite", not "this garment is optional". Reading the
+        // flag made a required active layer (Sun Hoody) display as optional on
+        // a walk, which is never true.
+        sugs.push(Object.assign({}, catalog[s], { required: isReq }));
       }
     }
     // A risky reuse is still real gear, so it covers; a SAFE one may also
@@ -2311,7 +2317,7 @@
       // Icon-only badges (user: text badges take too much space): MUST ⚠ /
       // rec ✦ / NOT-IN-CLOSET 🚫 as single glyphs with their badge color;
       // the title (and the hover item-detail overlay) carries the full text.
-      '<span class="gop-c-badge gop-b-ico ' + (s.recommended ? 'gop-b-must' : 'gop-b-rec') + '" title="' + (s.recommended ? _t('panel.gearOptimizer.reqEssential', 'REQUIRED — essential') : _t('panel.gearOptimizer.recSuggested', 'RECOMMENDED — suggested')) + '">' + (s.recommended ? '&#9888;' : '&#10022;') + '</span>' +
+      '<span class="gop-c-badge gop-b-ico ' + ((s.required || s.recommended) ? 'gop-b-must' : 'gop-b-rec') + '" title="' + _t('panel.gearOptimizer.recSuggested', 'RECOMMENDED') + '">' + ((s.required || s.recommended) ? '&#9888;' : '&#10022;') + '</span>' +
       // NOT-IN-CLOSET badge: CSS-drawn closet + ✕ (user: the 🚫 emoji
       // rendered RED — it ignores the badge color; the drawn icon uses
       // currentColor so it always reads purple like the legend).
@@ -2384,7 +2390,7 @@
       // very class, so it disappears with it rather than lying about a badge
       // that is no longer there.
       (isReuse ? '<span class="gop-c-badge gop-b-reuse">' + (crossCat ? '🛌 ' + _t('panel.gearOptimizer.sleepBadge', 'sleep') : _t('panel.gearOptimizer.reuseBadge', 'reuse')) + '</span>' : '') +
-      (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-rec" title="RECOMMENDED — suggested">&#10022;</span>' : '') +
+      (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-rec" title="' + _t('panel.gearOptimizer.recSuggested', 'RECOMMENDED') + '">&#10022;</span>' : '') +
       // Ultralight suggestion chips are NOT in the closet — keep the purple
       // NOT-IN-CLOSET badge alongside the rec/feather (same rule as the
       // matrix suggestion chips).
@@ -2512,7 +2518,7 @@
       // contradiction the Recommended cell already fixes with `req-missing`.
       var reqBadgeUl = (_showGaps && isReq && resolved.reqTier === _tierRec() && !anyOnly)
         ? (isSug
-          ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqNotInCloset', 'Required layer — suggestion only, not in your closet') + '">\u26A0\uFE0F</span>'
+          ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqNotInCloset', 'Required layer — not in your closet') + '">\u26A0\uFE0F</span>'
           : '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>')
         : '';
       // Cell-level ultralight risk warning (user: when the lightest pick is
@@ -2574,7 +2580,7 @@
       // so here or the cell claims a green ✓ the row badge and the score are
       // both discounting.
       reqBadgeNorm = onlySuggestion
-        ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqNotInCloset', 'Required layer — suggestion only, not in your closet') + '">\u26A0\uFE0F</span>'
+        ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqNotInCloset', 'Required layer — not in your closet') + '">\u26A0\uFE0F</span>'
         : ((_mode === 'recommended' && reuseRisky)
           ? '<span class="cell-req-indicator req-risk" title="' + _riskTitleEsc(_t('panel.gearOptimizer.reuseRiskTitle', 'Required layer — only reused gear, and it is {why}'), reuseRiskAxes) + '">\u26A0\uFE0F</span>'
           : '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>');
@@ -5942,8 +5948,16 @@
     var hasWhyWeather = viewHtml.indexOf('data-why="weather"') !== -1;
     var parts = [];
 
-    if (hasMust) parts.push('<span class="gop-bl-item gop-bl-must">&#9888; ' + _t('panel.gearOptimizer.lgRequired', 'REQUIRED — essential') + '</span>');
-    if (hasRecommended) parts.push('<span class="gop-bl-item gop-bl-rec">&#10022; ' + _t('panel.gearOptimizer.lgRecommended', 'RECOMMENDED — suggested') + '</span>');
+    // ONE recommendation key: required gear and ordinary picks are both
+    // "recommended" now. "essential" and "suggested" were two verdicts on
+    // the same answer, and a required layer could read as a suggestion.
+    if (hasMust || hasRecommended) {
+      // A manual matrix with only required gaps keeps the must-only key; the
+      // extra class is present only when a recommended (non-required) chip is
+      // actually drawn, so the legend never advertises a meaning it lacks.
+      var recLegendCls = hasRecommended ? ' gop-bl-rec' : '';
+      parts.push('<span class="gop-bl-item gop-bl-must' + recLegendCls + '">&#9888; ' + _t('panel.gearOptimizer.lgRequired', 'RECOMMENDED') + '</span>');
+    }
     if (hasAny) parts.push('<span class="gop-bl-item gop-bl-any">🔵 ' + _t('panel.gearOptimizer.lgAny', 'any — counts everywhere') + '</span>');
     if (hasMissing) parts.push('<span class="gop-bl-item gop-bl-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> ' + _t('panel.gearOptimizer.lgNotInCloset', 'not in closet') + '</span>');
     if (hasReuse) parts.push('<span class="gop-bl-item gop-bl-reuse">🟢 ' + _t('panel.gearOptimizer.lgReuse', 'reuse — in closet, works here') + '</span>');
@@ -6608,9 +6622,9 @@
       // "RECOMMENDED — suggested and similar should have their icon"): ⚠
       // RECOMMENDED, ✦ OPTIONAL, drawn closet ✕ NOT IN CLOSET. The two tier
       // words are the engine's, and the badge shows the tier it is in.
-      badgeHtml += cur.recommended
-        ? '<span class="gp-badge gp-badge-must">&#9888; ' + _t('panel.gearOptimizer.reqEssential', 'RECOMMENDED — essential') + '</span>'
-        : '<span class="gp-badge gp-badge-rec">&#10022; ' + _t('panel.gearOptimizer.recSuggested', 'OPTIONAL — suggested') + '</span>';
+      badgeHtml += (cur.required || cur.recommended)
+        ? '<span class="gp-badge gp-badge-must">&#9888; ' + _t('panel.gearOptimizer.recSuggested', 'RECOMMENDED') + '</span>'
+        : '<span class="gp-badge gp-badge-rec">&#10022; ' + _t('panel.gearOptimizer.recSuggested', 'RECOMMENDED') + '</span>';
       // Suggestions are by definition not in the closet — first-class purple
       // badge (same as the pack's missing rows).
       badgeHtml += '<span class="gp-badge gp-badge-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> ' + _t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET') + '</span>';
@@ -7138,7 +7152,7 @@
       // NOT-IN-CLOSET badge next to the must/rec badge (user request),
       // mirroring the chip popover.
       list += '<button type="button" class="gop-compact-pick gop-compact-pick--sug" data-gop-swap-sug="' + _esc(sugArr[s2].name) + '">' +
-        '<span class="gop-c-badge gop-b-ico ' + (sugArr[s2].recommended ? 'gop-b-must' : 'gop-b-rec') + '" title="' + (sugArr[s2].recommended ? _t('panel.gearOptimizer.reqEssential', 'RECOMMENDED — essential') : _t('panel.gearOptimizer.recSuggested', 'OPTIONAL — suggested')) + '">' + (sugArr[s2].recommended ? '&#9888;' : '&#10022;') + '</span>' +
+        '<span class="gop-c-badge gop-b-ico ' + ((sugArr[s2].required || sugArr[s2].recommended) ? 'gop-b-must' : 'gop-b-rec') + '" title="' + _t('panel.gearOptimizer.recSuggested', 'RECOMMENDED') + '">' + ((sugArr[s2].required || sugArr[s2].recommended) ? '&#9888;' : '&#10022;') + '</span>' +
         '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' +
         '<span class="gop-c-ico">' + (sugArr[s2].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(sugArr[s2].name) + '</span><span class="gop-c-wt">' + _esc(sugArr[s2].wt) + '</span></button>';
     }
