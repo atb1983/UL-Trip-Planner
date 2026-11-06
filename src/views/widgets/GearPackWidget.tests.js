@@ -20588,6 +20588,82 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and their category write is offered with them');
   });
 
+  await tester.group('a packed row whose closet item was deleted leaves the list, not just the tick', async (t) => {
+    // User report: the item was packed, then deleted from the Gear Closet, and
+    // its row stayed in the pack — with its photo, weight and "In your closet".
+    // The purge dropped the checklist tick, but `_getGearItems` unions the trip
+    // plan list, and the plan still held the deleted item, so the row rendered
+    // from there while its detail card claimed a closet record that was gone.
+    const snapshot = (owned) => JSON.stringify({
+      v: 1, ts: 1, items: { test: 500 }, layers: { test: 'accessory' },
+      alts: {}, owned: owned ? { test: true } : {},
+    });
+    const build = (closet, owned) => {
+      const sb = buildSandbox({
+        gear: [{ name: 'test', category: 'Essentials', weight: 500 }],
+        storage: {
+          'td_gear_checklist': JSON.stringify({ test: true }),
+          'td_gear_pack_snapshot': snapshot(owned),
+          'td_gear_closet': JSON.stringify(closet),
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb, html: String(slot._innerHTML) };
+    };
+
+    // CONTROL: packed and still in the closet — the row must stay.
+    const kept = build([{ name: 'test', category: 'Essentials', weight: 500 }], true);
+    t.assert(kept.html.indexOf('data-gp-item="test"') !== -1,
+      'PRECONDITION: an owned, packed item is drawn');
+    t.assert(JSON.parse(kept.sb.storage['td_gear_checklist']).test === true,
+      'and its tick is untouched');
+
+    // THE REPORT: deleted from the closet after it was packed.
+    const gone = build([], true);
+    t.assert(gone.html.indexOf('data-gp-item="test"') === -1,
+      'the deleted item leaves the pack list (rows kept: '
+        + (gone.html.match(/data-gp-item="[^"]*"/g) || []).join(', ') + ')');
+    t.assert(JSON.parse(gone.sb.storage['td_gear_checklist']).test === undefined,
+      'and its packed tick is gone');
+    const planNames = (gone.sb.sandbox.window.lastApiResult.totalList || [])
+      .map((i) => i.name || i.item);
+    t.assert(planNames.indexOf('test') === -1,
+      'and the trip plan no longer carries a row for it (plan: ' + planNames.join(', ') + ')');
+
+    // ANTI-NO-OP: a placeholder the user typed was never in the closet, so its
+    // absence is not a deletion. Without this, a purge that dropped every
+    // packed name would still satisfy the three assertions above.
+    const placeholder = build([], false);
+    t.assert(!JSON.parse(placeholder.sb.storage['td_gear_pack_snapshot']).owned.test,
+      'PRECONDITION: the snapshot records no closet ownership');
+    t.assert(JSON.parse(placeholder.sb.storage['td_gear_checklist']).test === true,
+      'a packed placeholder survives \u2014 it is the user\u2019s own row, not a deleted one');
+
+    // THE OTHER HALF: a row packed AFTER the snapshot was taken. The purge can
+    // only drop a row it has evidence was owned, so packing must record that
+    // evidence — otherwise the deletion leaves the row in the pack for ever.
+    const late = buildSandbox({
+      gear: [],
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'late', category: 'Essentials', weight: 300 }]),
+        'td_gear_pack_snapshot': JSON.stringify({ v: 1, ts: 1, items: {}, layers: {}, alts: {}, owned: {} }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), late.sandbox);
+    late.sandbox.gearPackChecklistMutation('toggle', { name: 'late' });
+    t.assert(JSON.parse(late.storage['td_gear_pack_snapshot']).owned.late === true,
+      'PRECONDITION: packing records that the row was owned');
+    late.storage['td_gear_closet'] = JSON.stringify([]);
+    const lateSlot = buildMockSlot();
+    late.sandbox.window.mountGearPackWidget(lateSlot);
+    t.assert(String(lateSlot._innerHTML).indexOf('data-gp-item="late"') === -1,
+      'and deleting it afterwards removes its packed row');
+    t.assert(JSON.parse(late.storage['td_gear_checklist']).late === undefined,
+      'and its packed tick is gone too');
+  });
+
   return tester.report();
 }
 
