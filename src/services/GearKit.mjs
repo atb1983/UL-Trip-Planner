@@ -2157,17 +2157,17 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, 
   // 'static' layer"). A static layer is not cold-weather kit; it is the stop
   // layer, and foot travel in mild weather needs one — the same is true on a
   // bike, where the descent wind is colder than the climb. Up to and including
-  // 15–18 °C for foot travel (walking/hiking is not "very hot" until `gt18`),
-  // and up to 12–15 °C for cycling. Never in Ultralight (whose premise is to
-  // carry less and keep moving).
+  // 12–15 °C. The next band is a WARM day (a 15–18 °C low can be an 18–26 °C
+  // afternoon) and the engine's warm-day answer stays "no insulation layer";
+  // the shape/weather triggers still add one where the night or the forecast
+  // asks. Never in Ultralight (whose premise is to carry less and keep moving).
   if (catKey === 'Clothing' && m !== 'ultralight' && req.indexOf('static') === -1) {
     var staticAct = String(activity || '').toLowerCase().trim();
     var footTravel = staticAct === 'walk' || staticAct === 'walking'
       || staticAct === 'hike' || staticAct === 'hiking';
     var cycling = staticAct === 'cycling';
     var staticBandIdx = TEMP_IDX[tempKey] != null ? TEMP_IDX[tempKey] : 7;
-    var staticMaxIdx = cycling ? 5 : 6;
-    if ((footTravel || cycling) && staticBandIdx <= staticMaxIdx) {
+    if ((footTravel || cycling) && staticBandIdx <= 5) {
       req.push('static');
       reasons['static'] = 'temp';
     }
@@ -3271,7 +3271,7 @@ var SUGGEST = {
     // The day-hike static layer for mild weather. The warm-band fleece below is
     // overnight-only, so a 12–15 °C DAY hike had no static row to answer the
     // requirement — the layer would have been required and unfillable.
-    { name: 'Packable Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18'], act: ['walk', 'hiking', 'cycling'], recommended: true, shapes: ['day'] },
+    { name: 'Packable Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '180 g', temp: ['range8_12', 'range12_15'], act: ['walk', 'hiking', 'cycling'], recommended: true, shapes: ['day'] },
     { name: 'Light Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'], strategies: ['recommended'], shapes: ['overnight'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
     // deep cold (thermal gloves are the only must); cycling gloves follow
     // the same tiers
