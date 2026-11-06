@@ -844,6 +844,10 @@ function buildSandbox(opts) {
       return node;
     },
   };
+  // #shell-rail — the designer hides it on mount (inline display:none) and the
+  // exit transition must restore it. A real node is needed to pin that
+  // round-trip; the sandbox document otherwise resolves only #shell-canvas.
+  const shellRail = { style: {} };
   const mockDoc = {
     _handlers: docListeners,
     body: mockBody,
@@ -857,7 +861,11 @@ function buildSandbox(opts) {
       const i = arr.indexOf(fn);
       if (i !== -1) arr.splice(i, 1);
     },
-    getElementById(id) { if (id === 'shell-canvas') return canvas; return null; },
+    getElementById(id) {
+      if (id === 'shell-canvas') return canvas;
+      if (id === 'shell-rail') return shellRail;
+      return null;
+    },
     // querySelector/querySelectorAll stubs — tdFetchRealForecast resolves
     // #td-canvas-env from the document and tdWireCustomPackPanel scans
     // #td-custom-* controls; the sandbox has none of these, so return
@@ -930,7 +938,7 @@ function buildSandbox(opts) {
   // exhaustion rather than an assertion. The owner only needs `window` and the
   // built-ins, all of which `sb` already carries.
   customActivityScript.runInContext(sb);
-  return { sandbox: sb, canvas: canvas, win: win, localStorage: localStorageMock };
+  return { sandbox: sb, canvas: canvas, win: win, localStorage: localStorageMock, shellRail: shellRail };
 }
 
 // The ONE owner of the custom activity, compiled once and run into every sandbox
@@ -6070,8 +6078,38 @@ async function runTests() {
     st.destination = 'Lakeside Trail';
     st.tripName = 'Weekend Loop';
     st.durationDays = 3;
+    // The designer hides the left rail while it is mounted (it is dead space
+    // next to the designer's own header). That hide is INLINE, so only an
+    // explicit restore can undo it — and the restore used to live only in
+    // globalUnmountTripDesignerView, which production never calls. Back to
+    // Dashboard therefore returned to a 56px column holding a display:none
+    // rail: the sidebar was gone for the rest of the session (user report:
+    // "when I press PLAN NEW TRIP the sidebar disappears").
+    t.assert(sb.shellRail.style.display === 'none',
+      'mount hides the left rail (got display: ' + JSON.stringify(sb.shellRail.style.display) + ')');
     t.assert(modeCb !== null, 'shellMode.onChange registered the mode callback');
     if (modeCb) modeCb('dashboard');
+    t.assert(sb.shellRail.style.display === '',
+      'leaving for the dashboard RESTORES the rail (got display: ' +
+      JSON.stringify(sb.shellRail.style.display) + ')');
+    // …and the other exit (Create Trip → 'deployed', owned by ActiveTripView)
+    // restores it too: every non-designing transition leaves the designer. A
+    // fresh sandbox with no mount is enough — the restore runs before the
+    // canvas branch, so it must not depend on which exit fired.
+    const sbX = buildSandbox({ overrides: { i18nDict: i18n } });
+    let modeCbX = null;
+    sbX.win.globalShellMode = {
+      currentMode: 'designing',
+      set(m) { this.currentMode = m; return true; },
+      init() {},
+      onChange(fn) { modeCbX = fn; return function () {}; },
+    };
+    runDesigner(sbX);
+    sbX.shellRail.style.display = 'none';
+    if (modeCbX) modeCbX('deployed');
+    t.assert(sbX.shellRail.style.display === '',
+      'Create Trip (deployed) also restores the rail (got display: ' +
+      JSON.stringify(sbX.shellRail.style.display) + ')');
     const st2 = sb.sandbox.window.__tripDesignerState;
     t.assert(st2 && !st2.destination,
       'leave: destination cleared from state (got: ' + (st2 && st2.destination) + ')');
