@@ -178,34 +178,11 @@
     } catch (_) { return null; }
   }
 
-  // console-seam: temporary GP-FREEZE diagnostic (full Gear Checklist stalls on
-  // modal open/close). Logs KEYS and byte counts only — never values. Remove
-  // with the matching block in GearPackWidget/GearPackEditModal.
-  function _gpCoreNow() {
-    try {
-      return (typeof performance !== 'undefined' && typeof performance.now === 'function')
-        ? performance.now() : Date.now();
-    } catch (_) { return Date.now(); }
-  }
-  function _gpCoreTrace(label, data) {
-    try {
-      var now = Math.round(_gpCoreNow());
-      if (data !== undefined) console.warn('[GP-TRACE] ' + now + 'ms ' + label, data);
-      else console.warn('[GP-TRACE] ' + now + 'ms ' + label);
-    } catch (_) { /* diagnostics must never throw */ }
-  }
-
   function _gearSet(name, value, surface) {
-    var _t0 = _gpCoreNow();
     try {
       var ls = window.localStorage;
       if (ls) ls.setItem(gearPackStorageKey(name, surface), value);
     } catch (_) {}
-    _gpCoreTrace('storage:set', {
-      key: gearPackStorageKey(name, surface),
-      bytes: String(value == null ? '' : value).length,
-      ms: Math.round(_gpCoreNow() - _t0)
-    });
   }
 
   function _gearRemove(name, surface) {
@@ -1303,33 +1280,23 @@ function _ghostRow(name, entry) {
   }
 
   function _packListDeliver() {
-    var _t0 = _gpCoreNow();
     _packListPending = false;
     var reasons = _packListReasons.slice();
     _packListReasons = [];
     var signature = _packListStateSignature();
-    if (signature.hasValue && signature.value === _packListDeliveredSignature) {
-      _gpCoreTrace('packList:skip-unchanged', { reasons: reasons.join(',') });
-      return;
-    }
+    if (signature.hasValue && signature.value === _packListDeliveredSignature) return;
     if (signature.hasValue) _packListDeliveredSignature = signature.value;
-    _gpCoreTrace('packList:deliver:start', { subs: _packListSubs.length, reasons: reasons.join(',') });
     // Snapshot + iterate by index: a subscriber that unsubscribes (or
     // subscribes) during delivery must not shift the list under the loop.
     var subs = _packListSubs.slice();
     for (var i = 0; i < subs.length; i++) {
-      var _st = _gpCoreNow();
       try { subs[i]({ reasons: reasons }); } catch (_) {}
-      var _sms = Math.round(_gpCoreNow() - _st);
-      if (_sms >= 40) _gpCoreTrace('packList:subscriber:slow', { index: i, ms: _sms });
     }
-    _gpCoreTrace('packList:deliver:done', { ms: Math.round(_gpCoreNow() - _t0) });
   }
 
   function _emitPackListChanged(reason) {
     var why = String(reason || 'change');
     if (_packListReasons.indexOf(why) === -1) _packListReasons.push(why);
-    _gpCoreTrace('packList:emit', { reason: why, pending: _packListPending, subs: _packListSubs.length });
     if (_packListPending) return;
     _packListPending = true;
     // DEFERRED, and coalesced — both are load-bearing:
@@ -1358,13 +1325,6 @@ function _ghostRow(name, entry) {
   // packedComplete brings the widget's confirm bar back and re-enables the
   // AT gear-step CTA / stepper badge. Accepts an object or a raw JSON string.
   function _writeChecklist(state, surface) {
-    var _t0 = _gpCoreNow();
-    var _keys = 0;
-    try {
-      var _parsed = typeof state === 'string' ? JSON.parse(state) : state;
-      for (var _k in _parsed) if (Object.prototype.hasOwnProperty.call(_parsed, _k)) _keys++;
-    } catch (_) { /* malformed state is the caller's finding, not this trace's */ }
-    _gpCoreTrace('writeChecklist:start', { surface: surface || '', keys: _keys });
     _gearSet('td_gear_checklist', typeof state === 'string' ? state : JSON.stringify(state), surface);
     _invalidateGearConfirmation();
     // User request: the Active Trip footer gear-confirm CTA (X/N) must track
@@ -1398,7 +1358,6 @@ function _ghostRow(name, entry) {
     // The list itself is now different — announce it on the pack's own channel
     // (see `_emitPackListChanged`), so every surface captioning it can re-read.
     _emitPackListChanged('write');
-    _gpCoreTrace('writeChecklist:done', { surface: surface || '', keys: _keys, ms: Math.round(_gpCoreNow() - _t0) });
   }
 
   function _invalidateGearConfirmation() {
@@ -1413,10 +1372,7 @@ function _ghostRow(name, entry) {
       if (typeof window.globalUpdateTripUI === 'function') {
         var c = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('shell-canvas') : null;
         if (c) {
-          var _ut0 = _gpCoreNow();
-          _gpCoreTrace('invalidateConfirmation:updateTripUI:start');
           try { window.globalUpdateTripUI(c); } catch (_) {}
-          _gpCoreTrace('invalidateConfirmation:updateTripUI:done', { ms: Math.round(_gpCoreNow() - _ut0) });
         }
       }
     } catch (_) {}

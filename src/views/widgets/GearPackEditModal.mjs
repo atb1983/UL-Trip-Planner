@@ -15,22 +15,6 @@
 
 var _stylesInjected = false;
 
-// console-seam: temporary GP-FREEZE diagnostic shared with GearPackWidget.
-// Remove once the 20–30 s modal stall is identified.
-function _traceNow() {
-  try {
-    return (typeof performance !== 'undefined' && typeof performance.now === 'function')
-      ? performance.now() : Date.now();
-  } catch (_) { return Date.now(); }
-}
-function _trace(label, data) {
-  try {
-    var now = Math.round(_traceNow());
-    if (data !== undefined) console.warn('[GP-TRACE] ' + now + 'ms ' + label, data);
-    else console.warn('[GP-TRACE] ' + now + 'ms ' + label);
-  } catch (_) { /* diagnostics must never throw */ }
-}
-
 /* THE open-row marker for a Gear Pack detail row — one class, one owner.
  *
  * A row is open when, and only when, it carries this class. The Dead Weight list
@@ -1518,11 +1502,8 @@ function createGearPackEditModalController(adapter) {
 
   function refresh() {
     if (!session || !host) return;
-    var _t0 = _traceNow();
     renderHeadActions();
     call('onContentChange', [session, view()], null);
-    var _ms = Math.round(_traceNow() - _t0);
-    if (_ms >= 40) _trace('modal:refresh:slow', { mode: mode, ms: _ms });
   }
 
   // Repaint the header action cluster from the SAME provider that built it at
@@ -1550,7 +1531,6 @@ function createGearPackEditModalController(adapter) {
 
   function setMode(requested) {
     if (!session || !host) return false;
-    var _t0 = _traceNow();
     var current = mode;
     var next = call('normalizeMode', [requested, current], requested || current);
     var state = call('modeState', [], null);
@@ -1562,7 +1542,6 @@ function createGearPackEditModalController(adapter) {
     updateTabs(state);
     call('renderMode', [session, mode, main, view()], null);
     refresh();
-    _trace('modal:setMode', { mode: mode, ms: Math.round(_traceNow() - _t0) });
     return true;
   }
 
@@ -1583,12 +1562,10 @@ function createGearPackEditModalController(adapter) {
     }
     if (e.target.closest && e.target.closest('[data-gp-em-close]')) {
       if (e.stopPropagation) e.stopPropagation();
-      _trace('modal:clickClose');
       close();
       return;
     }
     if (e.target.classList && e.target.classList.contains('gp-em')) {
-      _trace('modal:clickBackdrop');
       close();
     }
   }
@@ -1709,8 +1686,6 @@ function createGearPackEditModalController(adapter) {
   function open(next) {
     next = next || {};
     if (!next.slot) return false;
-    var _t0 = _traceNow();
-    _trace('modal:open', { summary: next.summary === true, alreadyOpen: !!session });
     if (session) {
       if (next.slot === main && mode === 'summary') return setMode('edit');
       return call('reroute', [session, next], true) !== false;
@@ -1726,18 +1701,13 @@ function createGearPackEditModalController(adapter) {
     };
     if (!mount(session)) {
       session = null;
-      _trace('modal:open:failed');
       return false;
     }
-    _trace('modal:open:done', { ms: Math.round(_traceNow() - _t0) });
     return true;
   }
 
   function teardown(current, options) {
-    var _t0 = _traceNow();
-    _trace('modal:teardown:start', { reason: (options && options.reason) || '', remount: !(options && options.remount === false) });
     call('beforeClose', [current, view(), options], null);
-    _trace('modal:teardown:beforeClose:done', { ms: Math.round(_traceNow() - _t0) });
     if (escHandler && typeof document !== 'undefined') {
       try { document.removeEventListener('keydown', escHandler, true); } catch (_) {}
     }
@@ -1752,30 +1722,23 @@ function createGearPackEditModalController(adapter) {
     host = null;
     main = null;
     mode = 'edit';
-    _trace('modal:teardown:domRemoved', { ms: Math.round(_traceNow() - _t0) });
     restoreBackground();
     restoreScroll();
-    _trace('modal:teardown:scrollRestored', { ms: Math.round(_traceNow() - _t0) });
     call('afterClose', [current, options], null);
-    _trace('modal:teardown:afterClose', { ms: Math.round(_traceNow() - _t0) });
     if (!options || options.remount !== false) {
       var target = current && (current.opener || (current.props && current.props.opener));
       if (target && target.focus && target.isConnected !== false) {
         try { target.focus(); } catch (_) {}
       }
     }
-    _trace('modal:teardown:done', { ms: Math.round(_traceNow() - _t0) });
   }
 
   function close(options) {
     var current = session;
     if (!current) return false;
     if (options && options.slot && options.slot !== current.slot) return false;
-    var _t0 = _traceNow();
-    _trace('modal:close:start', { reason: (options && options.reason) || '', remount: !(options && options.remount === false) });
     session = null;
     teardown(current, options || {});
-    _trace('modal:close:done', { ms: Math.round(_traceNow() - _t0) });
     return true;
   }
 

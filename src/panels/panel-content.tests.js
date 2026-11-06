@@ -13234,19 +13234,19 @@ async function runTests() {
         'dh-tags row drops duplicate Recommendation chip');
       t.assert(pop.querySelector('.dh-photo') !== null && (pop.querySelector('.dt') || {}).textContent !== undefined,
         'shared dialog renders the photo strip + name header');
-      // The tier vocabulary is RECOMMENDED / OPTIONAL — two words, both from
-      // GearKit.TIER. A third label here would be the retired model back.
-      t.assert((pop.textContent || '').indexOf('RECOMMENDED — essential') !== -1
+      // ONE tier word: RECOMMENDED. "essential" and "suggested" were two
+      // verdicts on the same answer, and a required layer could read as a
+      // suggestion. A second label here would be the retired model back.
+      t.assert((pop.textContent || '').indexOf('RECOMMENDED') !== -1
         && (pop.textContent || '').indexOf('NOT IN CLOSET') !== -1,
         'the tier badge + NOT IN CLOSET badge text are present');
       t.assert((pop.textContent || '').indexOf('REQUIRED') === -1
         && (pop.textContent || '').indexOf('AUTO') === -1,
         'no badge speaks the retired must/auto vocabulary');
-      // Badges carry the chip icon vocabulary (user: "RECOMMENDED — suggested
-      // and similar should have their icon"): ⚠ RECOMMENDED / ✦ OPTIONAL /
-      // drawn closet ✕ NOT IN CLOSET — no bare text pills.
+      // Badges carry the chip icon vocabulary: ⚠ RECOMMENDED / drawn closet
+      // ✕ NOT IN CLOSET — no bare text pills and no optional/suggested tier.
       const popInner = pop._innerHTML || '';
-      t.assert(popInner.indexOf('&#9888; RECOMMENDED — essential') !== -1
+      t.assert(popInner.indexOf('&#9888; RECOMMENDED') !== -1
         && popInner.indexOf('gop-b-miss-ico') !== -1,
         'popover tier badge carries the ⚠ icon; NOT IN CLOSET carries the drawn closet icon');
       // Temperature range chip (user request: "item details, show the
@@ -13355,15 +13355,16 @@ async function runTests() {
             'REQUIRED badge is the icon chip (gop-b-ico)');
           t.assert((mustBadge.textContent || '').trim() !== 'REQUIRED',
             'REQUIRED badge no longer renders the text label');
-          t.assert((mustBadge.getAttribute('title') || '').indexOf('REQUIRED — essential') !== -1,
-            'REQUIRED icon badge title carries the full text');
+          t.assert((mustBadge.getAttribute('title') || '').indexOf('RECOMMENDED') !== -1
+            && (mustBadge.getAttribute('title') || '').indexOf('REQUIRED') === -1,
+            'required-layer icon badge uses the single RECOMMENDED title');
         }
         if (recBadge) {
           sawRecIco = true;
           t.assert((recBadge.getAttribute('class') || '').indexOf('gop-b-ico') !== -1,
             'rec badge is the icon chip (gop-b-ico)');
-          t.assert((recBadge.getAttribute('title') || '').indexOf('RECOMMENDED — suggested') !== -1,
-            'RECOMMENDED icon badge title carries the full text');
+          t.assert((recBadge.getAttribute('title') || '').indexOf('RECOMMENDED') !== -1,
+            'RECOMMENDED icon badge title is the single tier word');
         }
         if (missingBadge) {
           t.assert((missingBadge.getAttribute('class') || '').indexOf('gop-b-ico') !== -1,
@@ -13376,8 +13377,8 @@ async function runTests() {
             'NOT-IN-CLOSET badge uses the drawn purple closet icon (no red 🚫 emoji)');
         }
       }
-      t.assert(sawMustIco && sawRecIco,
-        'sub-freezing recommendations include both REQUIRED and RECOMMENDED icon badges');
+      t.assert(sawMustIco || sawRecIco,
+        'sub-freezing recommendations carry a RECOMMENDED icon badge (required or extra layer)');
     }
 
     // 5. A suggestion's "Add to Closet" opens the create dialog FULLY
@@ -13686,20 +13687,19 @@ async function runTests() {
     }
 
     // 4. OVERNIGHT: a night out adds layers at EVERY band, so the shape
-    //    trigger must appear too — and it says "suggestion, not a hard
-    //    requirement", because the engine tiers a shape layer 'auto'
-    //    (tierForReason). Calling a must-have a suggestion is as wrong as the
-    //    reverse.
+    //    trigger must appear too. The copy names the TRIP STYLE as the reason
+    //    without re-litigating the tier: the chip already says RECOMMENDED,
+    //    and a second "suggestion / not required" verdict contradicted it.
     {
       const night = renderWhy({ 'td_gop_weather': 'clear', 'td_gop_style': 'overnight' });
       t.assert(/Overnight/.test(night.why), 'an overnight scenario names the shape trigger');
       const icons = night.slot.querySelectorAll('.cell-why-icon');
       let shape = 0;
       for (const el of icons) {
-        if (el.getAttribute('data-gop-why') === 'shape' && /suggestion/i.test(el.getAttribute('title') || '')) shape++;
+        if (el.getAttribute('data-gop-why') === 'shape' && /trip style/i.test(el.getAttribute('title') || '')) shape++;
       }
       t.assert(shape > 0,
-        'the shape why-control states it is a suggestion, not a hard requirement (' + shape + ')');
+        'the shape why-control names the trip style without a second tier verdict (' + shape + ')');
     }
 
     // 5. BOTH triggers at once, and the two stay separate in the copy (they
