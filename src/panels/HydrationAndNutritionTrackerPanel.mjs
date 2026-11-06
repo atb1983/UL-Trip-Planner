@@ -7558,7 +7558,14 @@ function _packOpenHtml() {
         .replace('{packed}', String(Math.max(0, packTotal - packRemaining)))
         .replace('{total}', String(packTotal));
     }
-    var body = step('plan', '🍽️',
+    // INLINE SVG, NOT THE GLYPH. `🍽` U+1F37D is Emoji_Presentation=No, so an
+    // icon position that asks for it gets a TEXT glyph no ordinary font carries
+    // and the platform answers with the boxed hex code (audit:emoji-presentation,
+    // the same family as the bin and the thermometer). The glyph stays as the
+    // FALLBACK for a surface that never loaded the UiKit registry, so the stage
+    // can't render blank. The SVG strokes with `currentColor`, so the icon
+    // follows the label's state colours (green when done) for free.
+    var body = step('plan', _svgIcon('svgMeal', '🍽️'),
       _t('panel.hydrationNutrition.journeyPlan', 'Meals'),
       picked
         ? _t('panel.hydrationNutrition.journeyPicked', '{n} serving(s) picked').replace('{n}', String(picked))

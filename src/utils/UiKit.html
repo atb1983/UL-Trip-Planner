@@ -246,6 +246,16 @@ svgTrash: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" 
     svgLink: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.7"></path>'
       + '<path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path></svg>',
+    // "A meal" — fork and knife. `🍽` U+1F37D is text-default (the same family
+    // as the bin and the thermometer), so as an ICON it asks a text font for a
+    // glyph nothing carries and the platform answers with a boxed hex code; the
+    // meals stage of the H&N journey and the meal rows drew it that way. Two
+    // straight utensils instead of plate-and-cutlery: a plate ring plus two
+    // utensils collapses into a blob at the 11px this renders at, while the
+    // fork's tines and the knife's edge still read as "food" at that size.
+    svgMeal: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M4 3v6a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V3"></path><path d="M7 3v18"></path>'
+      + '<path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3z"></path><path d="M21 15v7"></path></svg>',
   });
 
   // ── 2. HTML-escape helper (loud-failure-safe) ────────────────────────

@@ -1558,6 +1558,21 @@ tester.group('the journey holds the plan, the picks and the library; Shopping is
   // ingredients), not the total on the list.
   t.assert(/hnp-jstep-meta">1 serving\(s\) picked</.test(html),
     'the Meals stage counts the picked servings');
+  // THE MEALS STAGE'S MARK IS INLINE SVG, not the plate glyph. `🍽` U+1F37D is
+  // text-default, so an icon position asking for it gets a text glyph no text
+  // font carries and the platform draws a boxed hex code (audit:emoji-
+  // presentation). The glyph is kept as the FALLBACK only, so a surface without
+  // the UiKit registry still shows a mark instead of a blank slot.
+  t.assert(/step\('plan', _svgIcon\('svgMeal', '🍽️'\)/.test(MJS_SRC),
+    'the Meals stage asks for the SVG meal icon, with the glyph as its fallback only');
+  const uikitSrc = fs.readFileSync(path.join(__dirname, '..', 'utils', 'UiKit.html'), 'utf8');
+  const mealIconSrc = (uikitSrc.match(/svgMeal:[\s\S]*?<\/svg>',/) || [''])[0];
+  t.assert(mealIconSrc.indexOf('class="ul-ico-svg"') !== -1
+    && mealIconSrc.indexOf('viewBox="0 0 24 24"') !== -1
+    && mealIconSrc.indexOf('aria-hidden="true"') !== -1,
+    'and UiKit ships that icon under the registry contract (ul-ico-svg, 24-box, aria-hidden)');
+  t.assert(html.indexOf('hnp-jstep-ico" aria-hidden="true">🍽️<') !== -1,
+    'without the registry the stage falls back to the glyph, so the slot is never blank');
   // DONE IS A MARK BESIDE THE LABEL, the gear checklist strip's contract: the
   // stage keeps its number and order, a ✓ rides after the label, and the state
   // is carried for assistive tech in words, not by colour alone. Picking a meal
