@@ -453,7 +453,7 @@ function _modeNoun(mode) {
 // carries `to` — the pick its slot moves to — so a drop reads as a replacement
 // rather than as "you go without a shell". It is reported, never inferred: a
 // row without `to` simply has no such note.
-function _rowHtml(kind, row) {
+function _rowHtml(kind, row, act) {
   var it = row || {};
   var wt = Number(it.wt) || 0;
   // A SWAP states BOTH halves as two stacked lines — the row it replaces on top,
@@ -502,6 +502,9 @@ function _rowHtml(kind, row) {
     + '</span><span class="gpa-name">' + _esc(it.name || '') + '</span>'
     + to
     + (wt > 0 ? '<span class="gpa-wt">' + _esc(_fmtWt(wt)) + '</span>' : '')
+    // `act` is the row's OWN press, when the block has one to offer — appended
+    // last so the weight keeps the edge it shares with every other row.
+    + (act || '')
     + '</li>';
 }
 
@@ -621,6 +624,23 @@ function _deltaRows(delta, present) {
   return { dropped: dropped, added: added, addPairs: addPairs, swapCount: swapCount, netShown: netShown };
 }
 
+/**
+ * The press that adds ONE row, for the rows the bulk write refuses.
+ *
+ * An "adds" row names an item this pack does not carry, and the block offers no
+ * BULK write over a list that only adds weight — so the row sat there with
+ * nothing to press (user report: "how can I swap or add them? there is not +
+ * button"). The bulk refusal is right: the list as a whole would make the pack
+ * heavier. The row on its own is still the reader's decision, so it carries the
+ * same icon-only 44px press the swap rows use, and one write.
+ */
+function _gpaAddBtnHtml(row, idx) {
+  var nm = String((row && row.name) || '');
+  var aria = _t('widget.gearPack.advice.addAria', 'Add {name} to checklist', { name: nm });
+  return '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini gpa-add-ico" data-gpa-add="' + idx
+    + '" title="' + _esc(aria) + '" aria-label="' + _esc(aria) + '">+</button>';
+}
+
 function _deltaBlockHtml(m, delta) {
   // THE ROWS THE BUTTON WILL WRITE, not the catalog rows the engine compared.
   // `delta.dropped`/`.added` are the mode-to-mode TRADE: catalog entries the
@@ -705,7 +725,7 @@ function _deltaBlockHtml(m, delta) {
     // happened.
     headline = isUl
       ? _t('widget.gearPack.advice.deltaPlanLighterHere',
-        'This pack is {wt} lighter than Recommendations', { wt: _fmtWt(Math.abs(delta.dwG)) })
+        'Ultralight\u2019s plan is {wt} lighter than Recommendations', { wt: _fmtWt(Math.abs(delta.dwG)) })
       : _t('widget.gearPack.advice.deltaPlanLighter',
         'Ultralight is {wt} lighter than Recommendations', { wt: _fmtWt(Math.abs(delta.dwG)) });
   }
@@ -751,7 +771,7 @@ function _deltaBlockHtml(m, delta) {
         to: addPairs[i].from.name,
         fromWt: addPairs[i].from.wt
       })
-      : _rowHtml('add', addPairs[i].to);
+      : _rowHtml('add', addPairs[i].to, _gpaAddBtnHtml(addPairs[i].to, i));
   }
   // The rebuild note states what the ONE button below it will do, so the two
   // must agree. It used to be emitted whenever the mode was Ultralight, which
@@ -815,7 +835,7 @@ function _deltaBlockHtml(m, delta) {
   // another card — is exactly what the merge removed.
   var actions = (m.mode === 'ultralight' && dwG > 0 && !dropCount)
     ? '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.noHeavierWrite',
-      'No write is offered — this list would not make the pack lighter.')) + '</p>'
+      'No bulk write is offered — these items add weight. Add any of them on their own.')) + '</p>'
     : m.mode === 'ultralight'
     ? '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-apply>'
       + _esc(applyLabel) + '</button></div>'
@@ -2037,6 +2057,52 @@ function applyGearPackAdviceSwap(swap) {
   return changed;
 }
 
+/**
+ * Add ONE row of the mode's trade that this pack does not carry.
+ *
+ * The block refuses a BULK write over a list whose rows only add weight, and
+ * that refusal is the honest one — but each row is still a decision the reader
+ * may want to make (user report: "how can I swap or add them? there is not +
+ * button"). One row, one write, snapshot first, and the toast says what landed
+ * so a silent no-op cannot look like a success.
+ *
+ * @param {{name: string, cat?: string, sub?: string, wt?: number, notInCloset?: boolean}} row
+ * @returns {boolean} true when the checklist changed.
+ */
+function applyGearPackAdviceAdd(row) {
+  var r = row || {};
+  if (!r.name) return false;
+  try { _setPackPreApply(); } catch (_) {}
+  var res = null;
+  try {
+    res = gearPackChecklistMutation('add', {
+      name: r.name,
+      category: r.cat,
+      // The layer the row was listed under. Without it the add falls back to a
+      // name-derived layer — the same defect the starter writer documents.
+      sub: r.sub || '',
+      weight: r.wt,
+      // ADDING IS NOT PACKING, exactly as in the starter writer: the press puts
+      // the row on the list, and the tick stays the reader's statement.
+      unpacked: true,
+      // The row's closet fact travels with it, so the checklist row keeps the
+      // NOT IN CLOSET badge the advice row wore.
+      ghost: r.notInCloset === true
+    });
+  } catch (_) { res = null; }
+  var changed = !!(res && res.changed);
+  if (changed && typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    try {
+      window.globalShowToast(
+        _t('widget.gearPack.advice.addedTitle', '\uD83C\uDF92 Added to checklist'),
+        _t('widget.gearPack.advice.addedHint',
+          '{name} is on the list \u2014 tick it when you pack it.', { name: r.name })
+      );
+    } catch (_) {}
+  }
+  return changed;
+}
+
 function applyGearPackAdviceStarters(group) {
   var items = group && Array.isArray(group.items) ? group.items : [];
   if (!items.length) return false;
@@ -2286,6 +2352,25 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
         repaint();
       });
     }(swapBtns[swi]));
+  }
+  // ONE ADD at a time, for a trade the block will not write as a list. Resolved
+  // against the SAME rows the markup printed (`_deltaRows` over this checklist),
+  // so the index cannot point one row away from the press under the finger.
+  var addBtns = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-add]') : [];
+  for (var adi = 0; adi < addBtns.length; adi++) {
+    (function (btn) {
+      btn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var idx = parseInt(btn.getAttribute('data-gpa-add') || '', 10);
+        var shown = _deltaRows(model && model.delta, _packPresentSet());
+        var pair = (idx >= 0 && shown.addPairs[idx]) ? shown.addPairs[idx] : null;
+        // A PAIRED row is a swap, and the swap row has its own press: adding
+        // its incoming half alone would leave the outgoing row in the pack.
+        if (!pair || pair.from) return;
+        applyGearPackAdviceAdd(pair.to);
+        repaint();
+      });
+    }(addBtns[adi]));
   }
   var packAllBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-pack-all]') : null;
   if (packAllBtn && packAllBtn.addEventListener) {

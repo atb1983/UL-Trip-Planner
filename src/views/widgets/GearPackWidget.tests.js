@@ -2612,6 +2612,22 @@ async function runTests() {
       '…and outside Ultralight the same figure is stated as the switch it would be');
     t.assert(adds.indexOf('>Drops<') === -1,
       'an empty half is not labelled — no heading for a list with no rows');
+    // AN ADD-ONLY trade refuses the BULK write, and that refusal is right — but
+    // each row is still the reader's decision, so it carries its own press. The
+    // block printed three additions with nothing to press (user report: "how can
+    // I swap or add them? there is not + button").
+    t.assert(adds.indexOf('data-gpa-add="0"') !== -1
+      && adds.indexOf('aria-label="Add Down Parka to checklist"') !== -1,
+      'an add-only row carries its own + press, named after the row it writes');
+    t.assert(adds.indexOf('No bulk write is offered') !== -1,
+      'and the note says the LIST is not written, not that nothing can be');
+    // The plan figure belongs to the PLAN. Beside rows that only add weight,
+    // "this pack is lighter" was a claim the rows above it contradicted.
+    const addOnlyLighterPlan = Object.assign({}, addsPlan, { dwG: -710 });
+    const addOnlyLighter = render(withPlan({ delta: addOnlyLighterPlan }));
+    t.assert(addOnlyLighter.indexOf('plan is 710 g lighter than Recommendations') !== -1
+      && addOnlyLighter.indexOf('This pack is 710 g lighter') === -1,
+      'the plan comparison is stated about the plan, not about a pack its rows make heavier');
 
     const notUltra = render(withPlan({ mode: 'recommended' }));
     t.assert(notUltra.indexOf('data-gpa-apply') === -1 &&

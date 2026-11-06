@@ -2416,7 +2416,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.deltaSavesHere': 'Ultralight saves {wt} on this pack',
     'widget.gearPack.advice.deltaAddsHere': 'Ultralight adds {wt} to this pack',
     'widget.gearPack.advice.deltaPlanLighter': 'Ultralight is {wt} lighter than Recommendations',
-    'widget.gearPack.advice.deltaPlanLighterHere': 'This pack is {wt} lighter than Recommendations',
+    'widget.gearPack.advice.deltaPlanLighterHere': 'Ultralight\u2019s plan is {wt} lighter than Recommendations',
     'widget.gearPack.advice.deltaSwaps': 'Switching to Ultralight would swap items at the same weight',
     // A replacement in the mode trade is neither an add nor a drop: one rule
     // moving one slot (user request: the rows said "Adds" under a saving).
@@ -2427,7 +2427,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.applyAll': 'Add all to checklist',
     'widget.gearPack.advice.applyReplace': 'Replace my checklist',
     'widget.gearPack.advice.applyUpdateUl': 'Update my checklist to Ultralight',
-    'widget.gearPack.advice.noHeavierWrite': 'No write is offered — this list would not make the pack lighter.',
+    'widget.gearPack.advice.noHeavierWrite': 'No bulk write is offered — these items add weight. Add any of them on their own.',
     'widget.gearPack.advice.replaced': '🎒 Checklist replaced',
     'widget.gearPack.advice.replacedHint': '{d} dropped · {a} added',
     'widget.gearPack.advice.replaceNoop': '🎒 Nothing to change',
@@ -2471,6 +2471,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.addTheseOne': 'Add this {n} item',
     'widget.gearPack.advice.addThese': 'Add these {n} items',
     'widget.gearPack.advice.addOne': 'Add {name}',
+    'widget.gearPack.advice.addAria': 'Add {name} to checklist',
+    'widget.gearPack.advice.addedTitle': '\uD83C\uDF92 Added to checklist',
+    'widget.gearPack.advice.addedHint': '{name} is on the list \u2014 tick it when you pack it.',
     // A total is never printed without saying how much of it is a FLOOR. On the
     // reported trip one category had no weights at all and four did, so a bare
     // "1.21 kg" would have read as the cost of the whole block while covering
@@ -11211,7 +11214,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.deltaSavesHere': 'Ultraligero ahorra {wt} en esta mochila',
     'widget.gearPack.advice.deltaAddsHere': 'Ultraligero añade {wt} a esta mochila',
     'widget.gearPack.advice.deltaPlanLighter': 'Ultraligero es {wt} más ligero que Recomendaciones',
-    'widget.gearPack.advice.deltaPlanLighterHere': 'Este equipo es {wt} más ligero que Recomendaciones',
+    'widget.gearPack.advice.deltaPlanLighterHere': 'El plan de Ultraligero es {wt} más ligero que Recomendaciones',
     'widget.gearPack.advice.deltaSwaps': 'Cambiar a Ultraligero intercambiaría artículos con el mismo peso',
     'widget.gearPack.advice.deltaSwapTag': 'Cambio',
     'widget.gearPack.advice.deltaSwapsHere': 'Ultraligero intercambia artículos con el mismo peso',
@@ -11220,7 +11223,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.applyAll': 'Añadir todo a la lista',
     'widget.gearPack.advice.applyReplace': 'Reemplazar mi lista',
     'widget.gearPack.advice.applyUpdateUl': 'Actualizar mi lista a Ultraligero',
-    'widget.gearPack.advice.noHeavierWrite': 'No se ofrece ningún cambio — esta lista no aligeraría la mochila.',
+    'widget.gearPack.advice.noHeavierWrite': 'No se ofrece un cambio masivo — estos artículos suman peso. Añade cualquiera por separado.',
     'widget.gearPack.advice.replaced': '🎒 Lista reemplazada',
     'widget.gearPack.advice.replacedHint': '{d} eliminados · {a} añadidos',
     'widget.gearPack.advice.replaceNoop': '🎒 Nada que cambiar',
@@ -11258,6 +11261,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.addTheseOne': 'Añadir este {n} artículo',
     'widget.gearPack.advice.addThese': 'Añadir estos {n} artículos',
     'widget.gearPack.advice.addOne': 'Añadir {name}',
+    'widget.gearPack.advice.addAria': 'Añadir {name} a la lista',
+    'widget.gearPack.advice.addedTitle': '\uD83C\uDF92 Añadido a la lista',
+    'widget.gearPack.advice.addedHint': '{name} está en la lista \u2014 márcalo cuando lo guardes.',
     'widget.gearPack.advice.startTotalOne': '{n} artículo · {wt} conocidos',
     'widget.gearPack.advice.startTotal': '{n} artículos · {wt} conocidos',
     'widget.gearPack.advice.startTotalPartialOne': '{n} artículo · {wt} conocidos · {u} sin peso',

@@ -8584,6 +8584,10 @@ function _gpRunPackAll(names, opts) {
       '.gpa-rows { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; } ' +
       '.gpa-row { display:flex; align-items:center; gap:8px; padding:3px 0; font-size:11.5px; border-top:1px solid rgba(255,255,255,0.05); } ' +
       '.gpa-row:first-child { border-top:0; } ' +
+      // The per-row ADD press, for a trade the block will not write as a list.
+      // Same icon-only 44px target as the swap press, and the weight keeps its
+      // own `margin-left:auto` edge to its left.
+      '.gpa-row .gpa-add-ico { flex:none; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; font-size:16px; line-height:1; } ' +
       '.gpa-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-primary,#f8fafc); } ' +
       // The pick that takes a dropped row's place, behind a CSS arrow. It
       // shrinks like the name does rather than pushing the weight off the row.
