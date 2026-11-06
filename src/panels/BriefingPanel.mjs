@@ -71,7 +71,7 @@ function _brBlockerActions() {
       return window.TripDialerCompanionCard.blockerActions;
     }
   } catch (_) {}
-  return { route: 'fix-start', sos: 'emergency', weather: 'weather-warnings' };
+  return { route: 'fix-start', sos: 'emergency', weather: 'weather-warnings', gear: 'gear-checklist' };
 }
 
 // Perform a blocker's action — the ONE resolver, shared with the Active Trip
@@ -148,6 +148,22 @@ function _brRunBlockerAction(action) {
       }
     } catch (_) {}
     return true;
+  }
+  if (action === 'gear-checklist') {
+    // The SAME destination the footer's "Gear pack" row opens: the
+    // gear-checklist panel, where the pack is packed AND confirmed.
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('gear-checklist');
+        return true;
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector
+          && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('gear-checklist');
+        return true;
+      }
+    } catch (_) {}
+    return false;
   }
   if (action === 'weather-warnings') {
     // The SAME destination the footer's warnings row opens (user request:
