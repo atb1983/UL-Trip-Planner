@@ -1728,6 +1728,7 @@
       "atReadTripDraft",
       "atReviewHazards",
       "atWireWrapHub",
+      "gearClosetStore",
       "gearPackCheckClosetDrift",
       "gearPackOpenEditModal",
       "gearPackSurfaceDriftToasts",
