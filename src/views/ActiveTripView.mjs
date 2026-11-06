@@ -20211,6 +20211,13 @@ if (typeof window !== 'undefined') {
   window.atCurrentLocation = atCurrentLocation;
   window.atResolveRouteWaypoints = atResolveRouteWaypoints;
   window.atHydrateCurrentLoc = atHydrateCurrentLoc;
+  // Place-details door (user request 2026-11) — ONE opener for the read-only
+  // place panel (photo, Wikipedia extract, notes, map preview), shared with
+  // the ActiveTripFullWidget's title / next-stop names. Owner: ActiveTripView
+  // (it also owns the Wikipedia enrichment); removal target: when the AT
+  // surfaces move to ESM imports of a shared PlaceDetails module. Bridged via
+  // window because the full widget is a separate include that cannot import.
+  window.atOpenPlaceDetails = atOpenPlaceDetails;
   window.atFooterReviewPending = atFooterReviewPending;
   // The live-footer weather window (pure seam + its copy), exported so the
   // suite can drive it with a fixture instead of the live weather service.

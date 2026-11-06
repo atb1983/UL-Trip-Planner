@@ -1613,6 +1613,7 @@
       "atLoadTrailLaunched",
       "atMarkPitchGuideShown",
       "atOpenLockedStepModal",
+      "atOpenPlaceDetails",
       "atOpenWrapExportDialog",
       "atOpenWrapSummaryDetails",
       "atParseDeployStamp",

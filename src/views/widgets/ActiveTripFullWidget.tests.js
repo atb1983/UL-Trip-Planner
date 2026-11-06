@@ -150,6 +150,16 @@ function buildMockSlot() {
     },
     _els: {},
     _all: {},
+    // Delegated listeners + the wired-marker attribute, so a group can drive
+    // a card-level handler the module attaches with addEventListener.
+    _handlers: {},
+    _attrs: {},
+    addEventListener(type, fn) { this._handlers[type] = fn; },
+    fire(type, ev) { if (this._handlers[type]) this._handlers[type](ev || { target: null }); },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null;
+    },
+    setAttribute(k, v) { this._attrs[k] = String(v); },
   };
   slot._card = {
     _handlers: {},
@@ -5401,6 +5411,73 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'with no contact saved the SOS dialog asks for one instead of dialling nothing');
     t.assert(!!dialog && dialog.onConfirm === w.atOpenEmergencySetup,
       'and its confirm action IS the emergency-setup seam (one answer, not two)');
+  });
+
+  // User request 2026-11: the trip card's place name ("🚩 Ciudad Real, ES")
+  // and the next-stop name ("Return to Ciudad Real, ES") must open a dialog
+  // with what we know about the place — Wikipedia, photo, map. Both are doors
+  // to the SAME read-only place panel the hero's current-location band opens;
+  // this group pins the door markup, the escape boundary and the delegation.
+  await tester.group('place names are doors to the read-only place panel', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Both renderers (full card + compact Focus card) draw the title through
+    // the door; a bare _esc(tripName) would be a dead label again.
+    const titleDoors = (mjsSrc.match(/class="atf-title"><span class="emoji">' \+ _wpRoleIco \+ '<\/span> ' \+ _atfPlaceDoorHtml\(tripName/g) || []).length;
+    t.assert(titleDoors === 2,
+      'the full AND compact titles render the place as a door (got ' + titleDoors + ')');
+    t.assert(mjsSrc.indexOf('_atfPlaceDoorHtml(nextWp.name, nextWp.lat, nextWp.lon)') !== -1,
+      'the next-stop name is a door too, carrying the stop coordinates');
+
+    // Markup: a real button with an accessible name, coordinates as data.
+    const btn = sb.sandbox._atfPlaceDoorHtml('Ciudad Real, ES', 38.98, -3.93);
+    t.assert(btn.indexOf('type="button"') !== -1, 'the door is a real button (keyboard + focus ring for free)');
+    t.assert(btn.indexOf('data-atf-place="Ciudad Real, ES"') !== -1
+      && btn.indexOf('data-atf-place-lat="38.98"') !== -1
+      && btn.indexOf('data-atf-place-lon="-3.93"') !== -1, 'and carries the place name + coordinates');
+    t.assert(btn.indexOf('aria-label="Open location details for Ciudad Real, ES"') !== -1,
+      'with an accessible name that says what the tap does');
+
+    // A name is TEXT, never markup: a quote in it must not end the attribute.
+    const evil = sb.sandbox._atfPlaceDoorHtml('A" onmouseover="x', null, null);
+    t.assert(evil.indexOf('data-atf-place="A&quot; onmouseover=&quot;x"') !== -1,
+      'a quote in the place name is escaped, so it cannot close the attribute');
+    t.assert(evil.indexOf(' onmouseover="x"') === -1, 'and no event handler is injected');
+
+    // Delegation: one listener on the card, resolved through closest(). The
+    // hero's opener is preferred when the AT canvas is behind the card (it adds
+    // the photo + Wikipedia enrichment); with no canvas the same read-only
+    // panel opens on what this card knows. This fixture is the no-canvas case,
+    // so the documented inspector seam is what must receive the click.
+    t.assert(/window\.atOpenPlaceDetails\(name, lat, lon\)/.test(mjsSrc),
+      'the door prefers the hero\u2019s opener (photo + Wikipedia enrichment) when it is present');
+    const mounted = [];
+    sb.sandbox.window.globalRightInspector = {
+      mountPanel(id, props, opts) { mounted.push({ id: id, props: props, opts: opts }); return true; },
+    };
+    const slot = buildMockSlot();
+    sb.sandbox._wireAtfPlaceDoors(slot);
+    const door = {
+      getAttribute(k) {
+        return {
+          'data-atf-place': 'Ciudad Real, ES',
+          'data-atf-place-lat': '38.98',
+          'data-atf-place-lon': '-3.93',
+        }[k];
+      },
+    };
+    slot.fire('click', { target: { closest: function () { return door; } } });
+    t.assert(mounted.length === 1 && mounted[0].id === 'place-details'
+      && mounted[0].props.viewOnly === true && mounted[0].props.name === 'Ciudad Real, ES'
+      && mounted[0].props.lat === 38.98 && mounted[0].props.lon === -3.93,
+      'tapping the door opens place details for THAT place (got ' + JSON.stringify(mounted) + ')');
+    t.assert(mounted[0].opts && mounted[0].opts.push === true,
+      'as a new navigation entry (Back returns to the trip)');
+
+    // A click elsewhere in the card is not a door click.
+    slot.fire('click', { target: { closest: function () { return null; } } });
+    t.assert(mounted.length === 1, 'a click on the card body is not mistaken for a door');
   });
 
   return tester.report();
