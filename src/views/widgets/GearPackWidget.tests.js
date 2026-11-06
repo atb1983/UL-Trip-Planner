@@ -20486,6 +20486,48 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + packed.starters.map((r) => r.name).join(', ') + ')');
   });
 
+  await tester.group('the hydration rows stay out of the trip while their plugin is off', async (t) => {
+    // User report: "the hydratation plugin is trying to add water carry, electrolite
+    // tabs into the trip even if that plugin is not enabled", evidenced by the
+    // dashboard's gear suggestion naming them: "3 of 18 left to pack: Water Carry
+    // 2.7L, Electrolyte Tabs x5, test". The pack derived the rows regardless of the
+    // plugin; that suggestion reads the STORED checklist, so a row an earlier
+    // session wrote had to come off it too.
+    const build = (pluginOn) => {
+      const sb = buildSandbox({
+        storage: {
+          'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true, 'test': true }),
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, startTime: '08:00' }),
+        },
+        gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+        globalIsPluginEnabled: pluginOn ? (id) => id === 'hydrationNutrition' : () => false,
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return {
+        html: String(slot._innerHTML),
+        rows: (String(slot._innerHTML).match(/data-gp-item="[^"]*"/g) || []).join(', '),
+        stored: JSON.parse(sb.storage['td_gear_checklist'] || '{}'),
+      };
+    };
+
+    const off = build(false);
+    t.assert(!/Water Carry/.test(off.html) && !/Electrolyte Tabs/.test(off.html),
+      'with the plugin off the pack derives no water or electrolyte rows (rows: ' + off.rows + ')');
+    t.assert(off.stored['Water Carry 1.0L'] === undefined,
+      'and the row an earlier session wrote is off the checklist, so no surface counts it '
+        + '(stored: ' + JSON.stringify(off.stored) + ')');
+    t.assert(off.stored['test'] === true,
+      'while the user\u2019s own row is untouched (stored: ' + JSON.stringify(off.stored) + ')');
+
+    // FALSIFIER: the same fixture with the plugin ON still derives the row, so what
+    // stood it down was the switch and not the fixture.
+    const on = build(true);
+    t.assert(/Water Carry [\d.]+L/.test(on.html),
+      'with the plugin on the water row is still derived and drawn (rows: ' + on.rows + ')');
+  });
+
   await tester.group('switching to Manual fills the advice card straight away', async (t) => {
     // User report: "in manual mode this is showing only after I packed an item. it
     // should show as soon as I switch to manual". The starters are published per
