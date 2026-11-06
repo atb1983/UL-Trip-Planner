@@ -38,6 +38,62 @@ function _esc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// A PLACE NAME IS A DOOR (user request 2026-11): the card's title and the
+// next-stop name open the SAME read-only place panel the Active Trip hero's
+// current-location band opens (`place-details`, owned by SetLocationPanel;
+// the Wikipedia enrichment is owned by atOpenPlaceDetails in ActiveTripView).
+// One opener, one dialog — this widget adds no second place surface.
+function _atfPlaceDoorHtml(name, lat, lon, cls) {
+  var label = String(name == null ? '' : name).trim();
+  if (!label) return '';
+  var attrs = ' data-atf-place="' + _esc(label) + '"';
+  if (typeof lat === 'number' && isFinite(lat)) attrs += ' data-atf-place-lat="' + _esc(String(lat)) + '"';
+  if (typeof lon === 'number' && isFinite(lon)) attrs += ' data-atf-place-lon="' + _esc(String(lon)) + '"';
+  var aria = _t('widget.activeTrip.place.openDetails', 'Open location details for {name}', { name: label });
+  return '<button type="button" class="atf-place-door' + (cls ? ' ' + cls : '') + '"' + attrs
+    + ' aria-label="' + _esc(aria) + '" title="' + _esc(aria) + '">' + _esc(label) + '</button>';
+}
+
+// Normalized place key — the same shape the place panel pairs names with.
+function _atfPlaceKey(s) {
+  return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+// ONE delegated listener on the card body: the doors are re-rendered (compact
+// vs full, tab switches) so per-element wiring would leak. Real <button>s, so
+// Enter/Space and focus ring come for free.
+function _wireAtfPlaceDoors(slotEl) {
+  if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+  if (slotEl.getAttribute && slotEl.getAttribute('data-atf-place-wired') !== null) return;
+  if (slotEl.setAttribute) slotEl.setAttribute('data-atf-place-wired', '');
+  slotEl.addEventListener('click', function (ev) {
+    var door = null;
+    try {
+      var t = ev && ev.target;
+      door = (t && typeof t.closest === 'function') ? t.closest('[data-atf-place]') : null;
+    } catch (_) { door = null; }
+    if (!door || typeof door.getAttribute !== 'function') return;
+    var name = String(door.getAttribute('data-atf-place') || '').trim();
+    if (!name) return;
+    var la = parseFloat(door.getAttribute('data-atf-place-lat'));
+    var lo = parseFloat(door.getAttribute('data-atf-place-lon'));
+    var lat = isFinite(la) ? la : null;
+    var lon = isFinite(lo) ? lo : null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atOpenPlaceDetails === 'function'
+          && window.atOpenPlaceDetails(name, lat, lon)) return;
+    } catch (_) { /* fall through to the bare panel mount */ }
+    // No AT canvas behind this card (a standalone mount): open the SAME panel
+    // with what the card knows. The panel resolves photo/favourite itself.
+    try {
+      var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+      if (insp && typeof insp.mountPanel === 'function') {
+        insp.mountPanel('place-details', { viewOnly: true, name: name, lat: lat, lon: lon }, { push: true });
+      }
+    } catch (_) { /* nothing to open — the click is inert, not a crash */ }
+  });
+}
+
 // RT-3/RT-4: every distance label in this companion goes through the
 // canonical Units module (the same formatter the Saved Routes panel, the map
 // card and the Trip Route widget use), so an imperial user never reads
@@ -696,6 +752,13 @@ function _injectActiveTripStyles() {
     // read as the same chrome family (user request: match the briefing).
     '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary, #94a3b8); display:flex; align-items:center; gap:8px; }' +
     '.atf-title .emoji { font-size:16px; line-height:1; }' +
+    // Place-name doors (title + next stop): the text keeps the surrounding
+    // type, gains a dotted underline as the affordance, and a visible focus
+    // ring — they are real buttons, not spans pretending to be one.
+    '.atf-place-door { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:pointer; text-align:left; border-bottom:1px dashed rgba(255,255,255,0.28); }' +
+    '.atf-place-door:hover { color:var(--accent, #22d3ee); border-bottom-color:currentColor; }' +
+    '.atf-place-door:focus-visible { outline:2px solid var(--accent, #22d3ee); outline-offset:2px; border-radius:3px; }' +
+    '.atf-status-next-name .atf-place-door { display:inline; min-width:0; overflow:hidden; text-overflow:ellipsis; }' +
     '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; height:26px; line-height:1; box-sizing:border-box; }' +
     '.atf-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--success, #10b981); box-shadow:0 0 8px var(--success, #10b981); animation:atfPulse 1.8s infinite ease-in-out; }' +
     '@keyframes atfPulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.85); } }' +
@@ -3667,6 +3730,23 @@ function mountActiveTripFull(slotEl, props) {
   if (routeWps.length > 1) nextWp = routeWps[1];
   else if (routeWps.length === 1) nextWp = routeWps[0];
 
+  // The title's place coordinates (optional — the door still opens on a name
+  // alone): the route stop carrying the same name, else a coordinate label.
+  var atfTitlePlace = { lat: null, lon: null };
+  (function () {
+    var want = _atfPlaceKey(tripName);
+    for (var _ti = 0; _ti < routeWps.length; _ti++) {
+      var _rw = routeWps[_ti];
+      if (!_rw || !_rw.name) continue;
+      if (_atfPlaceKey(_rw.name) === want) { atfTitlePlace.lat = _rw.lat; atfTitlePlace.lon = _rw.lon; return; }
+    }
+    if (_tripNameCoordMatch) {
+      var _la = parseFloat(_tripNameCoordMatch[1]);
+      var _lo = parseFloat(_tripNameCoordMatch[2]);
+      if (isFinite(_la) && isFinite(_lo)) { atfTitlePlace.lat = _la; atfTitlePlace.lon = _lo; }
+    }
+  })();
+
   var baseElev = (routeWps[0] && routeWps[0].elev != null) ? routeWps[0].elev : null;
   var elevDiff = (nextWp && nextWp.elev != null && baseElev != null) ? Math.round(nextWp.elev - baseElev) : null;
   // Elevation deltas honour the m/ft preference (same seam as every other
@@ -3739,7 +3819,7 @@ function mountActiveTripFull(slotEl, props) {
                 _esc(roundTrip
                   ? _t('widget.activeTrip.status.returnToStop', 'Return to')
                   : _t('widget.activeTrip.status.nextStop', 'Next Stop')) + '</span>' +
-              _esc(nextWp.name) + '</div>' +
+              _atfPlaceDoorHtml(nextWp.name, nextWp.lat, nextWp.lon) + '</div>' +
             // Only when there IS a distance: the old placeholder ("Next trail
             // target") restated the row's own label.
             (nextWp.dist != null
@@ -4154,7 +4234,7 @@ function mountActiveTripFull(slotEl, props) {
     var compactHtml =
       '<div class="atf-widget atf-compact">' +
         '<div class="atf-head">' +
-          '<div class="atf-title"><span class="emoji">' + _wpRoleIco + '</span> ' + _esc(tripName) + '</div>' +
+          '<div class="atf-title"><span class="emoji">' + _wpRoleIco + '</span> ' + _atfPlaceDoorHtml(tripName, atfTitlePlace.lat, atfTitlePlace.lon) + '</div>' +
           '<span class="atf-badge' + (atfBadge.cls ? ' ' + atfBadge.cls : '') + '"><span class="dot" aria-hidden="true"></span> ' + _esc(atfBadge.label) + '</span>' +
         '</div>' +
         '<div class="atf-body">' +
@@ -4185,6 +4265,7 @@ function mountActiveTripFull(slotEl, props) {
         '</div>' +
       '</div>';
     slotEl.innerHTML = compactHtml;
+    _wireAtfPlaceDoors(slotEl);
     var compactLaunch = slotEl.querySelector('.atf-launch-btn');
     if (compactLaunch) {
       compactLaunch.addEventListener('click', function () {
@@ -4248,7 +4329,7 @@ function mountActiveTripFull(slotEl, props) {
       
       // Header
       '<div class="atf-head">' +
-        '<div class="atf-title"><span class="emoji">' + _wpRoleIco + '</span> ' + _esc(tripName) + '</div>' +
+        '<div class="atf-title"><span class="emoji">' + _wpRoleIco + '</span> ' + _atfPlaceDoorHtml(tripName, atfTitlePlace.lat, atfTitlePlace.lon) + '</div>' +
         '<span class="atf-badge' + (atfBadge.cls ? ' ' + atfBadge.cls : '') + '"><span class="dot" aria-hidden="true"></span> ' + _esc(atfBadge.label) + '</span>' +
       '</div>' +
 
@@ -4645,6 +4726,7 @@ function mountActiveTripFull(slotEl, props) {
 
 
   slotEl.innerHTML = html;
+  _wireAtfPlaceDoors(slotEl);
 
   // Trip Dialer companion card: collapse toggle + open-the-dialer tap.
   _wireCompanionCard(slotEl);

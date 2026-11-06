@@ -3569,6 +3569,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // The AT panel speaks in STOPS (user request) — its own keys, so this copy
     // can be renamed without moving the designer's "waypoints" vocabulary.
     'widget.activeTrip.status.nextStop': 'Next Stop',
+    // Place-name doors on the full widget's title + next stop (open the
+    // read-only place panel). {name} is the place's own name.
+    'widget.activeTrip.place.openDetails': 'Open location details for {name}',
     'widget.activeTrip.tab.route': 'Route & Stops',
     'widget.activeTrip.tab.gearChecklist': 'Gear checklist',
     'widget.activeTrip.tabs.all': 'All',
@@ -12166,6 +12169,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // The AT panel speaks in STOPS (user request) — its own keys, so this copy
     // can be renamed without moving the designer's "waypoints" vocabulary.
     'widget.activeTrip.status.nextStop': 'Próxima parada',
+    'widget.activeTrip.place.openDetails': 'Abrir detalles de la ubicación de {name}',
     'widget.activeTrip.tab.route': 'Ruta y paradas',
     'widget.activeTrip.tab.gearChecklist': 'Lista de equipo',
     'widget.activeTrip.tabs.all': 'Todas',
