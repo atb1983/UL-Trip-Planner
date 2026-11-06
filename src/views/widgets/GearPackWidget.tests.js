@@ -2750,6 +2750,19 @@ async function runTests() {
       'the whole-plan figure survives as a SECONDARY line, named for what it is');
     t.assert(even.indexOf('gpa-note--plan') === -1,
       'and it is not restated when the plan figure already IS the rows net');
+    // The plan line's number comes from the strategy comparison; the block can
+    // only speak for this checklist's rows, so the two figures can differ. When
+    // they do, the block carries the door onto that comparison instead of asking
+    // the reader to trust a number it cannot show.
+    t.assert(traded.indexOf('data-gpa-compare') !== -1
+      && traded.indexOf('Compare both lists') !== -1,
+      'the plan line carries the way into the full strategy comparison');
+    t.assert(even.indexOf('data-gpa-compare') === -1,
+      'and no door is offered when the headline already states the plan figure');
+    t.assert(/\[data-gpa-compare\]/.test(adviceSrc)
+      && /mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(adviceSrc)
+      && /closeGearPackEditModal/.test(adviceSrc),
+      'the door closes the pack dialog first and asks the optimizer for its comparison');
 
     // ── Starters: an empty pack offers the ENGINE's rows, one chip per category ──
     // User request: "if nothing is packed, based on the weather conditions and the

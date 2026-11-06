@@ -8281,6 +8281,23 @@
     _ensureSwapDialog(slotEl);
     _bindEvents(slotEl, props);
     _updateGearBadge();
+    // A caller can ask for the strategy comparison directly (the gear card's
+    // plan note does), so the panel opens on the answer it was opened for
+    // instead of on the matrix behind it. The flag is consumed once, so a
+    // later refresh for an unrelated reason does not re-open a dialog the
+    // reader closed.
+    if (props && props.openCompare) {
+      try {
+        var compareModalEl = slotEl.querySelector('#gop-compare-modal');
+        var compareBtnEl = slotEl.querySelector('#btn-compare-strategies');
+        if (compareModalEl) {
+          compareModalEl.removeAttribute('hidden');
+          if (compareBtnEl) compareBtnEl.setAttribute('aria-expanded', 'true');
+          _trapActivate('compare', compareModalEl.querySelector('.gop-score-modal'));
+        }
+      } catch (_) { /* the panel still opens; the dialog is the optional part */ }
+      try { props.openCompare = false; } catch (_) {}
+    }
   }
 
   function unmount() {
