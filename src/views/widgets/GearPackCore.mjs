@@ -6413,13 +6413,30 @@ function _scanTripTemps(dayArr, draft) {
     // stays pack-specific.
     function sugPick(layerKey) {
       if (!plan || !plan.suggestions) return null;
-      var best = null;
+      var candidates = [];
       for (var si = 0; si < plan.suggestions.length; si++) {
         var se = plan.suggestions[si];
         if (!se || se.layer !== layerKey) continue;
-        if (!best || (se.must && !best.must)) best = se;
+        candidates.push(se);
       }
-      return best;
+      if (!candidates.length) return null;
+      // WHICH candidate answers a layer is the MODE's question, and it is the
+      // same rule `_strategyModeDelta.pickOfLayer` applies: Ultralight takes the
+      // lightest row, every other mode the catalog's `recommended` row (else the
+      // lightest). Preferring `must` here made the scan name the Recommended pick
+      // in every mode, so a pack switched to Ultralight kept listing Trail Pants
+      // / Shorts, Sun Hoody and Trail Running Shoes with a ✨ RECOMMENDED badge
+      // (user report: "I changed to ultralight mode but it is still showing me
+      // the elements from the recommended mode").
+      var lightest = candidates[0];
+      for (var li = 1; li < candidates.length; li++) {
+        if (_parseGrams(candidates[li].wt) < _parseGrams(lightest.wt)) lightest = candidates[li];
+      }
+      if (gearMode === 'ultralight') return lightest;
+      for (var ri = 0; ri < candidates.length; ri++) {
+        if (candidates[ri].recommended === true) return candidates[ri];
+      }
+      return lightest;
     }
     // Applies the catalog name/icon to a row; returns true when found.
     function nameRow(row, layerKey) {
