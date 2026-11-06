@@ -3136,6 +3136,40 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // can close the dialog in one place and not the other. The pack dialog stacks
   // ABOVE the inspector, so it is closed first — the same handoff the modal's
   // own Gear Closet / Optimizer buttons use.
+  // The pack's OWN scenario, handed to the shared comparison. The chip states a
+  // trade computed for THIS trip, so the dialog it opens must not answer for
+  // whatever scenario the optimizer's simulator was last left on (user request:
+  // seed the shared dialog "from the pack's trip temperature so its totals
+  // match the chip").
+  //
+  // The optimizer compares at ONE temperature band while the pack's plan reads
+  // both ends of the trip window, so the single reading that stands for the
+  // range is its middle; the activity rides along for the same reason —
+  // otherwise the optimizer's own last pick decides which catalog family
+  // answers. No weather context → no override, and the dialog keeps the
+  // scenario the optimizer shows, exactly as it did before.
+  function _gpCompareScenario() {
+    try {
+      var wx = (typeof _getWeather === 'function') ? (_getWeather() || {}) : {};
+      // `Number(null)` is 0, so an ABSENT reading has to be rejected before the
+      // conversion — otherwise a trip with no forecast would seed 0 \u00b0C and
+      // silently re-point the dialog at the freezing band.
+      var rawLo = wx.tempLow, rawHi = wx.tempHigh;
+      var lo = (rawLo == null || rawLo === '') ? NaN : Number(rawLo);
+      var hi = (rawHi == null || rawHi === '') ? NaN : Number(rawHi);
+      if (!isFinite(lo) && !isFinite(hi)) return null;
+      if (!isFinite(lo)) lo = hi;
+      if (!isFinite(hi)) hi = lo;
+      var mid = (lo + hi) / 2;
+      if (!isFinite(mid)) return null;
+      var scenario = { simTemp: Math.round(mid * 10) / 10 };
+      var act = '';
+      try { act = String(_tripActivityKey() || ''); } catch (_) { act = ''; }
+      if (act && act !== 'any') scenario.act = act;
+      return scenario;
+    } catch (_) { return null; }
+  }
+
   function _openStrategyCompare() {
     // The comparison opens ON TOP of the pack first, through the optimizer's
     // shareable dialog (user request: "can this … show the directly? perhaps
@@ -3146,7 +3180,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // worse than the longer route.
     try {
       var seam = (typeof window !== 'undefined') ? window.GearOptimizerPanel : null;
-      if (seam && typeof seam.openPlanComparison === 'function' && seam.openPlanComparison()) return;
+      if (seam && typeof seam.openPlanComparison === 'function' && seam.openPlanComparison(_gpCompareScenario())) return;
     } catch (_) { /* fall through to the handoff */ }
     try {
       if (typeof window.closeGearPackEditModal === 'function') window.closeGearPackEditModal();
