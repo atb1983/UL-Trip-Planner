@@ -7173,8 +7173,8 @@ function _gpRunPackAll(names, opts) {
 
       // THE WEATHER DETAIL IS A DIALOG (user request: one row + a `?`). The `?`
       // opens it, its ✕ closes it, `aria-expanded` is true only while it is open,
-      // and the preference is still remembered under td_gear_wx_banner_fold so
-      // the dialog opens the way the user left it.
+      // and nothing is remembered: it is a dialog, so it reopens closed on the
+      // next mount instead of opening itself over the card.
       var wxCloseBtn = e.target.closest ? e.target.closest('[data-gp-wx-close]') : null;
       var wxOpenBtn = wxCloseBtn ? null : (e.target.closest ? e.target.closest('[data-gp-wx-open]') : null);
       if (wxOpenBtn || wxCloseBtn) {
