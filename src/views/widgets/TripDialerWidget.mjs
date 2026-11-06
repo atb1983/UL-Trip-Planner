@@ -3987,12 +3987,19 @@ function mountTripDialerWidget(slotEl, props) {
         });
       }
     }
-    // water_refill: the WEATHER plugin owns the Hydration surface
-    // (slot-hydration), which is where this card's action goes — the map gate
-    // it used to carry was the wrong owner and left the card action-less
-    // whenever weather was off (audit 2026-09 D4). The action always renders:
-    // a nudge with nothing to tap is a dead card.
-    if (isPluginEnabled('weather') && !isSuggestionDismissed('water_refill')) {
+    // water_refill: the HYDRATION plugin owns the surface this card's action
+    // opens (`slot-hydration` / `slot-hydration-at`, see
+    // fixtures/plugin-surfaces.json5), so its owning plugin decides whether the
+    // card exists at all (user report: "this is an hydration plugin related. it
+    // shouldnt be shown if the plugin is disabled"). The old gate read `weather`
+    // — a dependency of hydration, never its owner — so turning hydration off
+    // left the card offering a surface that was not mounted. `weather` stays as
+    // the declared dependency check (`requires: ['weather']`): the engine reads
+    // its targets from the forecast, and a hydration surface on an app with no
+    // weather is not a state the catalogue allows either. The action always
+    // renders: a nudge with nothing to tap is a dead card.
+    if (isPluginEnabled('hydrationNutrition') && isPluginEnabled('weather')
+        && !isSuggestionDismissed('water_refill')) {
       // LOG-DRIVEN, not a standing nudge. The old copy said "log your next water
       // refill" while nothing in the app could log one, and the card fired on
       // every active trip whether you had drunk anything or not.
@@ -4048,7 +4055,10 @@ function mountTripDialerWidget(slotEl, props) {
     // food_checkin: the gap between planned meal times, derived (see the action
     // handler). Fires only when the trip actually carries calories and the last
     // food entry is older than that gap.
-    if (isPluginEnabled('weather') && !isSuggestionDismissed('food_checkin')) {
+    // Same owner as the water card above: the meal gap is the HYDRATION plugin's
+    // question, so it stands down with that plugin rather than with weather.
+    if (isPluginEnabled('hydrationNutrition') && isPluginEnabled('weather')
+        && !isSuggestionDismissed('food_checkin')) {
       var foodRes = readHydrationResult(draft);
       var kcalTrip = foodRes ? Number(foodRes.totalCalories) : 0;
       if (kcalTrip > 0) {
