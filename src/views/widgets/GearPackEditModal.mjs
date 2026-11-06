@@ -92,8 +92,15 @@ function injectGearPackEditModalStyles(doc) {
   style.id = 'gp-edit-modal-styles';
   style.textContent =
     '.gp-em{position:fixed;inset:0;z-index:9990;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(10,16,30,0.985),rgba(8,12,24,0.995));color:var(--text-primary,#f8fafc);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:gp-em-in 0.18s ease;}@keyframes gp-em-in{from{opacity:0}to{opacity:1}} ' +
-    '.gp-em-head{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.9);} ' +
-    '.gp-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
+    // THE HEAD IS TWO ROWS (user request: "this needs to be in 2 rows"). Row 1
+    // is chrome — title, the destination buttons and close — and row 2 is the
+    // whole pack flow strip. `flex-wrap` in the BASE rule is what makes that
+    // true at every width: it used to wrap only inside the ≤900px query, so on
+    // a desktop the strip's `flex-basis:100%` was squeezed into row 1 and the
+    // four stages rendered as a sliver. Explicit `order` keeps the two rows
+    // independent of DOM order (the strip is emitted right after the title).
+    '.gp-em-head{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:10px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.9);} ' +
+    '.gp-em-title{display:flex;align-items:center;gap:10px;min-width:0;order:1;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
     '.gp-em-ico,.gp-em-seg-ico,.gp-em-dw-state-ico,.gp-em-foot-status-ico,.gp-em-foot-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:1;} ' +
     '.gp-em-ico{font-size:20px;color:#7dd3fc;filter:drop-shadow(0 0 10px rgba(6,182,212,0.6));} ' +
     '.gp-em-seg-ico{font-size:13px;margin-right:6px;} .gp-em-dw-state-ico{font-size:12px;margin-right:4px;} ' +
@@ -112,7 +119,7 @@ function injectGearPackEditModalStyles(doc) {
     // replacing the static "Toggles save to your pack instantly." note, which
     // now rides along VISUALLY HIDDEN so the dialog's aria-describedby contract
     // (`#gp-em-help`) is unchanged.
-    '.gp-em-head-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;} ' +
+    '.gp-em-head-actions{order:2;margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;} ' +
     /* SUMMARY MODE (user request: "we need a summary mode where we hide the
        gp-em-foot") — the footer is the pack's WRITE surface (Pack All / Unpack
        All / Update gear), so a read-only review does not render it at all rather
@@ -130,7 +137,7 @@ function injectGearPackEditModalStyles(doc) {
     // meals panel's journey: a numbered chip per stage with a meta line, the
     // current one lit, locked ones dimmed but focusable so their reason is
     // readable. It rides its own full-width row under the title.
-    '.gp-em-journey{flex-basis:100%;order:4;margin:2px 0 0;overflow-x:auto;scrollbar-width:none;} .gp-em-journey::-webkit-scrollbar{display:none;} ' +
+    '.gp-em-journey{order:4;flex:1 0 100%;min-width:0;margin:2px 0 0;overflow-x:auto;scrollbar-width:none;} .gp-em-journey::-webkit-scrollbar{display:none;} ' +
     '.gp-em-journey-list{display:flex;align-items:stretch;gap:6px;margin:0;padding:0;list-style:none;} ' +
     '.gp-em-jstep{flex:1 1 0;min-width:126px;} ' +
     '.gp-em-jstep-btn{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:44px;margin:0;padding:6px 9px;border:1px solid rgba(255,255,255,0.10);border-radius:11px;background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font:inherit;text-align:left;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;} ' +
@@ -158,7 +165,7 @@ function injectGearPackEditModalStyles(doc) {
 '.gp-em-seg-btn[aria-disabled="true"]{opacity:0.45;cursor:not-allowed;} .gp-em-seg-btn[aria-disabled="true"]:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
     '.gp-em-seg-btn[aria-disabled="true"]:focus-visible{outline:2px solid var(--text-tertiary,#94a3b8);outline-offset:2px;opacity:0.7;} ' +
     '.gp-em-seg-btn:disabled{opacity:0.45;cursor:not-allowed;} .gp-em-seg-btn:disabled:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
-    '.gp-em-close{ font-family:inherit;margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
+    '.gp-em-close{ order:3; font-family:inherit;margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
     '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} .gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
     '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} .gp-em-load-error{margin:12px;padding:14px;border:1px solid rgba(248,113,113,0.45);border-radius:10px;background:rgba(239,68,68,0.10);color:#fecaca;font-size:12px;line-height:1.5;} ' +
