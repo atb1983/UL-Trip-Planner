@@ -9312,7 +9312,7 @@ function _gpRunPackAll(names, opts) {
       // be a dialog, which the shell could neither trap focus in nor dismiss.
       '.gp-wx-dialog-lead { display:flex; align-items:center; gap:6px; margin:0 0 4px; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-dialog-lead b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
-      '.gp-fc-strip--mini { margin:0; flex-wrap:wrap; padding-top:0; } ' +
+      '.gp-fc-strip--mini { flex-wrap:wrap; } ' +
       '.gp-fc-strip--mini .gp-fc-pill { flex:0 0 auto; padding:3px 8px; } ' +
       '.gp-fc-strip--mini .gp-fc-l { font-size:8px; } ' +
       '.gp-fc-strip--mini .gp-fc-v { font-size:9.5px; } ' +
@@ -9453,7 +9453,13 @@ function _gpRunPackAll(names, opts) {
       // Small top padding lifts the pill row off the banner head / advisory
       // text above it (user request).
       '.gp-fc-strip { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding-top:6px; } ' +
-      '.gp-fc-strip--mini { padding-top:0; } ' +
+      // The mini strip lives INSIDE the pack-context row, where the base rule's
+      // bottom margin sat inside the centred box and pushed the pills ~4px above
+      // the chip they sit beside (measured 32.5 vs 36.5 centre). This rule is the
+      // one that wins — same specificity, declared after the base — so the margin
+      // is zeroed HERE rather than in the pack-context block above, where the base
+      // rule would silently override it.
+      '.gp-fc-strip--mini { padding-top:0; margin:0; } ' +
       '.gp-fc-pill { flex:0 1 auto; display:flex; flex-direction:row; justify-content:center; align-items:center; gap:5px; padding:4px 8px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.07); border-radius:8px; transition:all 0.2s ease; } ' +
       '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.35); background:rgba(6,182,212,0.06); transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,0.3); } ' +
       '.gp-fc-ico { font-size:13px; line-height:1; } ' +
