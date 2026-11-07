@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-11-05T10:35:28.126Z",
+  "updated": "2026-11-07T11:51:57.588Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -2089,6 +2089,9 @@
       "mountCelestialWidget",
       "unmountCelestialWidget"
     ],
+    "src/views/widgets/DeadWeightAudit.mjs": [
+      "DeadWeightAudit"
+    ],
     "src/views/widgets/DebriefFullWidget.mjs": [
       "DebriefFullTemplate",
       "mountDebriefFull",
@@ -2103,9 +2106,6 @@
     ],
     "src/views/widgets/DebriefWidget.tests.js": [
       "appDataStore"
-    ],
-    "src/views/widgets/DeadWeightAudit.mjs": [
-      "DeadWeightAudit"
     ],
     "src/views/widgets/DiscoveryFullWidget.mjs": [
       "DiscoveryFullTemplate",
@@ -2142,6 +2142,7 @@
     ],
     "src/views/widgets/ForecastWidget.tests.js": [
       "NotificationCenter",
+      "WeatherHazards",
       "atActiveTripOverdue",
       "cachedRpc",
       "globalExecuteCalendarAdd"
@@ -2246,6 +2247,7 @@
       "globalShowConfirmDialog",
       "globalShowConfirmDialogV2",
       "globalShowEditGearModal",
+      "globalShowSharedModal",
       "globalShowToast",
       "globalT",
       "globalUpdateTripUI",
@@ -2601,7 +2603,8 @@
       "unmountTripDialerFull"
     ],
     "src/views/widgets/TripDialerFullWidget.tests.js": [
-      "buildTripDialerDashboardSuggestions"
+      "buildTripDialerDashboardSuggestions",
+      "isMissionLocked"
     ],
     "src/views/widgets/TripDialerWidget.mjs": [
       "buildTripDialerDashboardSuggestions",
@@ -2624,11 +2627,13 @@
       "atTripScoreVerdict",
       "atTripWindowEndInfo",
       "atWeatherStepSatisfied",
+      "gearPackChecklistProgress",
       "globalDeployActiveTrip",
       "globalOpenPreferencesModal",
       "globalOpenWidgetFullPanel",
       "globalRightInspector",
       "globalScrollToInsights",
+      "globalShowPanel",
       "isMissionCompleted",
       "isMissionLocked",
       "showToast",
