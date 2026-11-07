@@ -1670,13 +1670,20 @@ function renderGearPackEditFooter(footEl, context) {
       : t('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
     var doneLbl = t('widget.gearpack.modal.done', 'Done');
     var doneTitle = t('widget.gearpack.modal.doneTitle', 'Back to the checklist');
+    // ONE resolved label, escaped once, in a variable. The value was already
+    // escaped inline (`esc(doneLbl + ' — ' + doneTitle)`), but that shape gives a
+    // reviewer and the `audit:attr-escaping` gate nothing to check: the escape
+    // closes around an expression, so the boundary between the two strings is
+    // invisible. Resolving it first keeps the same bytes with an escape that can
+    // be verified.
+    var doneAria = doneLbl + ' \u2014 ' + doneTitle;
     footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--review">' +
       '<div class="gw-pp-col">' +
         '<div class="gw-pp-top"><span class="gw-pp-status"><span class="gp-em-foot-status-ico" aria-hidden="true">' + ICO_STATUS + '</span>' + esc(reviewStatus) + '</span></div>' +
         '<div class="gw-pp-track"><div class="gw-pp-fill' + (reviewPacked === 0 ? ' warn' : '') + '" style="width:' + reviewPct + '%;"></div></div>' +
       '</div>' +
       '<div class="gw-confirm-wrap">' +
-        '<button type="button" class="gw-confirm-btn dialed" data-gp-em-done aria-label="' + esc(doneLbl + ' \u2014 ' + doneTitle) + '" title="' + esc(doneTitle) + '">' +
+        '<button type="button" class="gw-confirm-btn dialed" data-gp-em-done aria-label="' + esc(doneAria) + '" title="' + esc(doneTitle) + '">' +
           '<span class="gw-confirm-ico">' + footIco(ICO_OK) + '</span>' +
           '<span class="gw-confirm-lbl">' + esc(doneLbl) + '</span>' +
         '</button>' +
