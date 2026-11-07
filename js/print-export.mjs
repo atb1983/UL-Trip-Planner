@@ -1837,6 +1837,61 @@
     }
   }
 
+  // Standalone TRIP SUMMARY (user request 2026-11): the Summary stage of the
+  // gear checklist reports the pack, so its export is that report — not the
+  // Pack Load Map the How to Pack stage prints. The payload is assembled from
+  // the SAME `_packSummaryModel` the stage renders, and `_gearPageBody` owns the
+  // grouped list, so the printed rows and the screen rows cannot disagree.
+  function buildTripSummaryPageHtml(payload) {
+    var p = payload && typeof payload === 'object' ? payload : {};
+    var rows = Array.isArray(p.rows) ? p.rows : [];
+    var title = String(p.tripName || '').trim() || _gt('print.tripSummary.title', 'Trip Summary');
+    var prog = p.progress || {};
+    var packed = Number(prog.packed) || 0;
+    var total = Number(prog.total) || rows.length;
+    var pct = total > 0 ? Math.round((packed / total) * 100) : 0;
+    var progressText = total > 0
+      ? _gt('print.tripSummary.progress', '{packed} of {total} Packed ({pct}%)')
+        .replace('{packed}', String(packed))
+        .replace('{total}', String(total))
+        .replace('{pct}', String(pct))
+      : _gt('print.tripSummary.empty', 'No packed gear to summarize.');
+    var deadNames = Array.isArray(p.deadNames) ? p.deadNames : [];
+    var body = rows.length ? _gearPageBody(rows, { deadWeight: { names: deadNames } }) : '';
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>' + _esc(title) + '</title>',
+      '<style>' + _buildStyles() + '</style>',
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">🗂️ This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="hero-activity">🗂️ ' + _esc(_gt('print.tripSummary.title', 'Trip Summary')) + '</div>' +
+        '<div class="meta">' + _esc(progressText) + '</div><h1>' + _esc(title) + '</h1></div>',
+      body || '<p>' + _esc(_gt('print.tripSummary.empty', 'No packed gear to summarize.')) + '</p>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • ' + _esc(_gt('print.tripSummary.title', 'Trip Summary')) + '</div>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  function openTripSummaryPdf(payload) {
+    var rows = payload && Array.isArray(payload.rows) ? payload.rows : [];
+    if (!rows.length) return false;
+    try {
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var html = buildTripSummaryPageHtml(payload);
+      var w = null;
+      try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
+      if (w) {
+        _writeAndPrint(w, html);
+        return true;
+      }
+      return _printInHiddenIframe(html);
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openTripSummaryPdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
   // Standalone pitch-guide PDF (user request 2026-09): the pitch widget's
   // own export, built by the SAME _pitchPageBody renderer the trip pack uses.
   function buildPitchPageHtml(pitch) {
@@ -2048,6 +2103,8 @@
     openGearPdf: openGearPdf,
     buildDeadWeightPageHtml: buildDeadWeightPageHtml,
     openDeadWeightPdf: openDeadWeightPdf,
+    buildTripSummaryPageHtml: buildTripSummaryPageHtml,
+    openTripSummaryPdf: openTripSummaryPdf,
     buildLoadMapPageHtml: buildLoadMapPageHtml,
     openLoadMapPdf: openLoadMapPdf,
     buildPitchPageHtml: buildPitchPageHtml,
