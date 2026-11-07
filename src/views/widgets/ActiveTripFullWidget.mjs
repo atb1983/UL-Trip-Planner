@@ -4580,9 +4580,9 @@ function mountActiveTripFull(slotEl, props) {
                   '</div>' +
                 '</div>' +
                 '<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px;">' +
-                  (_nwpDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> to go</div>' : '') +
-                  (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> elev</div>' : '') +
-                  (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtElev(_nwp.elev) + '</span> elev</div>' : '') +
+                  (_nwpDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) + '</div>' : '') +
+                  (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
+                  (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtElev(_nwp.elev) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
                 '</div>' +
                 '<button type="button" id="atf-route-checkin" data-atf-wp-idx="' + _currentWpIdx + '" ' +
                   'style="width:100%; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
