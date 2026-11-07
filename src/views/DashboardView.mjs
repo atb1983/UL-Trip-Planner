@@ -552,7 +552,7 @@ var WIDGET_GRID_TEMPLATE = `
   <!-- 🎯 Focus section -->
   <div class="dw-section" id="dw-focus-wrap" aria-expanded="true">
     <div class="dw-section-head" id="dw-focus-head">
-      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>
+      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> <span data-i18n="dashboard.section.focus">Focus</span></span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-focus-count">--</span>
       <span class="dw-sec-tools">
@@ -639,7 +639,7 @@ var WIDGET_GRID_TEMPLATE = `
        the empty-state message below replaces the old whole-section hide. -->
   <div class="dw-section" id="dw-secondary-wrap" aria-expanded="true">
     <div class="dw-section-head" id="dw-secondary-head">
-      <span class="lbl"><span class="ic" aria-hidden="true">📂</span> Everything else</span>
+      <span class="lbl"><span class="ic" aria-hidden="true">📂</span> <span data-i18n="dashboard.section.everythingElse">Everything else</span></span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-secondary-count">0</span>
       <span class="dw-sec-tools">

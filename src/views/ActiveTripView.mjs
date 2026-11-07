@@ -1945,7 +1945,7 @@ var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-p
 var AT_FOCUS_GRID_TEMPLATE = `
   <div class="ov-section" id="ov-focus-section">
     <div class="ov-section-head" id="ov-focus-head" role="button" tabindex="0" aria-controls="ov-focus-section" aria-expanded="true">
-      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>
+      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> <span data-i18n="dashboard.section.focus">Focus</span></span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">0</span>
       <span class="dw-sec-tools">

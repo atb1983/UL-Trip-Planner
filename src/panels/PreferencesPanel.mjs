@@ -70,22 +70,31 @@ function _preferencesPanelBuildBodyHtml(props) {
     }
   }
 
+  function _pt(key, fallback) {
+    try { if (typeof window !== 'undefined' && window.globalT) { var v = window.globalT(key); if (v && v !== key) return v; } } catch (_) {}
+    return fallback;
+  }
   if (!markup) {
     // A.4 — fallback when getMarkup() is unavailable.
+    var _prefTitle = _pt('panel.preferences.title', 'Preferences');
+    var _prefHub = _pt('panel.preferences.settingsHub', 'Settings hub');
+    var _prefFull = _pt('panel.preferences.fullSettings', 'Full settings — expanded mode');
+    var _prefUn = _pt('panel.preferences.markupUnavailable', 'Preferences markup unavailable. Requires full application bundle load.');
+    var _prefRetry = _pt('panel.preferences.markupRetry', 'Preferences markup unavailable.<br>Reload the page to retry.');
     return '<div class="sheet-condensed">'
       + '<div style="padding:16px 20px 8px">'
       + '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('preferences', '⚙️') : '⚙️') + '</div>'
-      + '<div class="panel-condensed-title">Preferences</div>'
-      + '<div class="panel-condensed-sub">Settings hub</div></div>'
+      + '<div class="panel-condensed-title">' + _prefTitle + '</div>'
+      + '<div class="panel-condensed-sub">' + _prefHub + '</div></div>'
       + '<div style="padding:32px 20px;text-align:center;color:var(--text-secondary, #94a3b8);font-size:12px">'
-      + 'Preferences markup unavailable.<br>Reload the page to retry.</div>'
+      + _prefRetry + '</div>'
       + '</div>'
       + '<div class="sheet-full-only">'
       + '<div style="padding:24px 20px 8px"><div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('preferences', '⚙️') : '⚙️') + '</div>'
-      + '<div class="panel-condensed-title">Preferences</div>'
-      + '<div class="panel-condensed-sub">Full settings — expanded mode</div></div>'
+      + '<div class="panel-condensed-title">' + _prefTitle + '</div>'
+      + '<div class="panel-condensed-sub">' + _prefFull + '</div></div>'
       + '<div style="padding:12px 20px;color:var(--text-secondary, #94a3b8);font-size:12px;line-height:1.6">'
-      + '<p>Preferences markup currently unavailable. The settings panel requires the application bundle to fully load.</p>'
+      + '<p>' + _prefUn + '</p>'
       + '</div></div>';
   }
 

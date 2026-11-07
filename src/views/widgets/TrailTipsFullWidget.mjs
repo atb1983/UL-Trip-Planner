@@ -5,6 +5,15 @@
 
   'use strict';
 
+  function _tt(key, fallback) {
+    try { if (typeof window !== 'undefined' && window.globalT) { var v = window.globalT(key); if (v && v !== key) return v; } } catch (_) {}
+    return fallback;
+  }
+
+  function _esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   // Audit D14 (PR-SEP-10): this panel mounts only when the user opens Trail
   // Tips, so the mount IS the engagement — unlike the dashboard widgets, which
   // render on their own. The rows carry no id, so the (unique) title is the
@@ -19,13 +28,15 @@
     var ctx = resolveTripContext();
     var tips = shuffle(relevantTips(ctx));
 
+    var title = _tt('shell.sheet.title.TrailTipsFull', _tt('dashboard.widget.missionTips.title', 'Trail Tips'));
+    var countLabel = _tt('widget.trailTips.essentialCount', '{count} essential tips').replace('{count}', String(tips.length));
     var html =
       '<div style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:20px;">💡</span>' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-family:\'Sora\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Trail Tips</div>' +
-            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + tips.length + ' essential tips</div>' +
+            '<div style="font-family:\'Sora\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">' + _esc(title) + '</div>' +
+            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + _esc(countLabel) + '</div>' +
           '</div>' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;gap:6px;">';

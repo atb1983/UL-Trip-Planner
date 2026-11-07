@@ -1004,11 +1004,19 @@ function globalMountRail(container) {
     const railSubtextForTab = (tab) => escapeRailText(
       _railSubtext(tab && tab.id, (tab && tab.subtext) || railSubtextByTab.get(tab && tab.id) || '')
     );
+    const railSubtextI18nKey = (tab) => {
+      if (!tab || !tab.id) return '';
+      if (_RAIL_SUBTEXT_ONBOARDING_KEY[tab.id]) return _RAIL_SUBTEXT_ONBOARDING_KEY[tab.id];
+      if (tab.id === 'widgets') return 'sidebar.tab.widgets.sub';
+      if (tab.id === 'hydration-and-nutrition') return 'sidebar.tab.hydration-and-nutrition.sub';
+      return '';
+    };
     const railTabCopyHtml = (tab) => {
       const labelHtml = escapeRailText(_railTabLabel(tab));
       const subtextHtml = railSubtextForTab(tab);
+      const subKey = railSubtextI18nKey(tab);
       return '<span class="rail-tab-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.' + escapeRailText(tab.id) + '">' + labelHtml + '</span>'
-        + (subtextHtml ? '<span class="rail-tab-subtext">' + subtextHtml + '</span>' : '')
+        + (subtextHtml ? '<span class="rail-tab-subtext"' + (subKey ? ' data-i18n="' + escapeRailText(subKey) + '"' : '') + '>' + subtextHtml + '</span>' : '')
         + '</span>';
     };
     // The same copy WITHOUT the subtext, for the pinned footer (its items are a
@@ -1104,7 +1112,7 @@ function globalMountRail(container) {
         ${tab.id === 'overview'
           ? '<span class="rail-home-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.overview">' + labelHtml + '</span><span class="rail-home-meta" data-i18n="sidebar.overview.meta">' + _railT('sidebar.overview.meta', 'Your expedition overview') + '</span></span><span class="rail-home-chevron" aria-hidden="true">›</span>'
           : '<span class="rail-tab-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.' + escapeRailText(tab.id) + '">' + labelHtml + '</span>'
-            + (subtextHtml ? '<span class="rail-tab-subtext">' + subtextHtml + '</span>' : '')
+            + (subtextHtml ? '<span class="rail-tab-subtext"' + (railSubtextI18nKey(tab) ? ' data-i18n="' + escapeRailText(railSubtextI18nKey(tab)) + '"' : '') + '>' + subtextHtml + '</span>' : '')
             + '</span>'}
       </button>
     </li>
