@@ -187,7 +187,7 @@ export const REQUIRED_DOCS = [
   'AGENTS.md',
   'docs/00-index/AUDIT.md',
   'docs/00-index/ROADMAP_STATUS.json5',
-  'docs/archive/README.md',
+  'docs/runbooks/incident-response.md',
   'docs/runbooks/local-development.md',
   'docs/runbooks/production-deploy.md',
 ];
