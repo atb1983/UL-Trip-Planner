@@ -1575,10 +1575,10 @@ function _jfBuildRouteTab(trip, mp) {
   // The distance chain reads the archive's OWN field too: the entry flattens
   // `distance` (not `distanceKm`) out of the plan, so the tab used to print the
   // map without the one number beside it.
-  var km = (typeof mp.distanceKm === 'number') ? mp.distanceKm
-    : ((trip && typeof trip.distanceKm === 'number') ? trip.distanceKm
-      : ((trip && typeof trip.distance === 'number') ? trip.distance
-        : ((mp && typeof mp.distance === 'number') ? mp.distance : null)));
+  // Through the ONE alias resolver (js/trip-distance.mjs), never a private
+  // chain: the chain read three aliases in one statement and disagreed with
+  // every other surface about precedence.
+  var km = _jfwTripKm(trip, _jfwTripKm(mp, null));
   var head = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🗺️ Route</span>'
     + (r.wpList.length ? '<span class="jfd-chip">' + r.wpList.length + ' points</span>' : '')
     + '</div>';
