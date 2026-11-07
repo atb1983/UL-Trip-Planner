@@ -309,7 +309,13 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // and the gear surfaces can compare planned vs actual (schema is
           // looseObj — additive keys are safe).
           distance: state.distance || 0,
+          // 0 is the deployed DEFAULT (downstream arithmetic reads a number,
+          // never undefined), and `ascentSet` records whether that number is an
+          // ANSWER. Without the flag a restore could not tell a fabricated 0
+          // from a user-confirmed flat trip (user report 2026-11: the ⛰️ pill
+          // showed "0 m" on a trip that had no elevation data).
           ascent: (typeof state.ascent === 'number') ? state.ascent : 0,
+          ascentSet: (typeof state.ascent === 'number' && isFinite(state.ascent)),
           startElev: (typeof state.startElev === 'number') ? state.startElev : null,
           endElev: (typeof state.endElev === 'number') ? state.endElev : null,
           // Trip weather envelope (docs/weather-providers.md): the overall

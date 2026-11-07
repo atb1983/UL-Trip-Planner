@@ -43,12 +43,20 @@ function bodyOf(src, marker) {
   throw new Error('unbalanced: ' + marker);
 }
 
+const FACTS = fs.readFileSync(path.join(ROOT, 'src/views/widgets/trip-dialer-facts.mjs'), 'utf8');
+
 const readCount = bodyOf(WIDGET, 'function readGearItemCount()');
 const fullCount = bodyOf(FULL, 'function _readGearClosetCount()');
+// The chain now has ONE home (`trip-dialer-facts.mjs`), and the full dialer
+// delegates to it — a second inlined copy is exactly the disagreement this
+// suite exists to prevent, so the chain is asserted on its owner.
+const sharedCount = bodyOf(FACTS, 'export function readRadarGearCount()');
 
 test('both dialers resolve through the SAME ordered chain', () => {
   // The defect was never that one was wrong — it was that they disagreed.
-  for (const [name, body] of [['readGearItemCount', readCount], ['_readGearClosetCount', fullCount]]) {
+  assert.match(fullCount, /return readRadarGearCount\(\)/,
+    '_readGearClosetCount delegates to the shared reader instead of inlining a second chain');
+  for (const [name, body] of [['readGearItemCount', readCount], ['readRadarGearCount', sharedCount]]) {
     const a = body.indexOf('appDataStore.getGearCount');
     const b = body.indexOf('gearClosetStore.count');
     const c = body.indexOf("getItem('td_gear_closet')");
@@ -63,7 +71,7 @@ test('the two dead keys are gone from the count', () => {
   // They are the whole reason the longer chain could differ: a fossil read
   // would return a count no live writer ever produced.
   for (const k of DEAD_KEYS) {
-    assert.doesNotMatch(fullCount, new RegExp(k),
+    assert.doesNotMatch(sharedCount, new RegExp(k),
       k + ' is written by nothing — a fallback to it can only return stale data');
   }
 });
@@ -91,7 +99,7 @@ test('the closet store actually offers count()', () => {
 test('both still answer a number, never a fabricated one', () => {
   // The dialers must stay silent rather than invent a measurement when nothing
   // is available — that was the reason site 1 was written defensively.
-  for (const [name, body] of [['readGearItemCount', readCount], ['_readGearClosetCount', fullCount]]) {
+  for (const [name, body] of [['readGearItemCount', readCount], ['readRadarGearCount', sharedCount]]) {
     assert.match(body, /return 0;\s*$/, name + ' must still answer a neutral 0');
     assert.match(body, /typeof \w+ === 'number'/, name + ' must type-check what it reads');
   }

@@ -28,7 +28,7 @@ const DICT = path.join(ROOT, 'js', 'i18n-dict.mjs');
 
 function read(file) { return fs.readFileSync(file, 'utf8'); }
 
-/** The `_stratWeightTxt` body — the one place the phrase is emitted. */
+/** The `_stratWeightHtml` body — the one place the phrase is emitted. */
 function weightTxtBody() {
   const src = read(WIDGET);
   // The manual pack is resolved ABOVE the per-mode formatter (`var packG = 0`
@@ -40,7 +40,7 @@ function weightTxtBody() {
   const end = src.indexOf('var stratRadio = function', start);
   assert.ok(end > start, 'the read is not followed by stratRadio — the slice would be empty');
   const body = src.slice(start, end);
-  assert.ok(body.includes('_stratWeightTxt'), 'the slice covers the read AND the formatter');
+  assert.ok(body.includes('_stratWeightHtml'), 'the slice covers the read AND the formatter');
   return body;
 }
 
@@ -56,35 +56,37 @@ test('the manual pack comes from the published seam, not a private storage read'
 
 test('the delta is your pack vs the mode, and a zero delta says nothing', () => {
   const body = weightTxtBody();
-  assert.match(body, /var vsPackG = Math\.round\(w\.carryG - packG\)/,
-    'the delta is (that mode\'s carried weight − your pack), in grams');
+  assert.match(body, /if \(packG > 0 && packGaps === 0 && isFinite\(w\.carryG\)\) vsPackG = Math\.round\(w\.carryG - packG\)/,
+    'the delta is (that mode\'s carried weight − your pack), in grams, and only when the pack covers the trip');
   assert.match(body, /if \(vsPackG !== 0\) \{/,
     'a zero delta emits no line — "±0 g" reads as a broken control');
 });
 
 test('lighter and heavier are chosen by the SIGN, not by two near-identical strings', () => {
   const body = weightTxtBody();
-  const pick = body.slice(body.indexOf('_tGpFormat(vsPackG < 0'), body.indexOf('return txt;'));
+  const pick = body.slice(body.indexOf('_tGpFormat(vsPackG < 0'), body.indexOf('var stratRadio = function'));
   assert.ok(pick.length > 0, 'the sign is what selects the phrase');
-  assert.match(pick, /widget\.gearpack\.strategy\.vsPackLighter/, 'negative delta → lighter');
-  assert.match(pick, /widget\.gearpack\.strategy\.vsPackHeavier/, 'positive delta → heavier');
+  assert.match(pick, /widget\.gearpack\.strategy\.netLighter/, 'negative delta → lighter');
+  assert.match(pick, /widget\.gearpack\.strategy\.netHeavier/, 'positive delta → heavier');
   assert.match(pick, /Math\.abs\(vsPackG\)/, 'the magnitude is absolute — the sign is already carried by the words');
 });
 
 test('both locales carry the phrase (EN + ES)', () => {
   const dict = read(DICT);
-  for (const key of ['widget.gearpack.strategy.vsPackLighter', 'widget.gearpack.strategy.vsPackHeavier']) {
+  for (const key of ['widget.gearpack.strategy.netLighter', 'widget.gearpack.strategy.netHeavier']) {
     assert.ok(dict.includes("'" + key + "'"), key + ' is missing from the dictionary');
   }
   // The DELTA placeholder is what both sentences interpolate; a translation
   // that drops it renders a comparison with no number in it.
-  const lines = dict.split('\n').filter((l) => l.includes('widget.gearpack.strategy.vsPack'));
+  // Only the two DELTA sentences: netCarried states a weight with no comparison
+  // in it, so it interpolates {wt}, not {delta}.
+  const lines = dict.split('\n').filter((l) => /widget\.gearpack\.strategy\.net(Lighter|Heavier)/.test(l));
   assert.ok(lines.length >= 4, 'expected EN + ES entries for both keys (got ' + lines.length + ')');
   for (const line of lines) {
     assert.ok(line.includes('{delta}'), 'every locale keeps the {delta} placeholder: ' + line.trim().slice(0, 80));
   }
   // An untranslated tail (identical EN and ES) is not a translation.
-  const lighter = dict.match(/'widget\.gearpack\.strategy\.vsPackLighter':[^\n]*/g) || [];
+  const lighter = dict.match(/'widget\.gearpack\.strategy\.netLighter':[^\n]*/g) || [];
   assert.equal(lighter.length, 2, 'the key has exactly one EN and one ES home');
   assert.notEqual(lighter[0], lighter[1], 'the ES sentence is not a copy of the EN one');
 });

@@ -77,6 +77,8 @@ const FIXTURE_DICT = {
     'widget.gearPack.advice.deltaSavesHere': 'Ultralight saves {wt} on this pack',
     'widget.gearPack.advice.deltaAdds': 'Switching to Ultralight would add {wt}',
     'widget.gearPack.advice.deltaAddsHere': 'Ultralight adds {wt} to this pack',
+    'widget.gearPack.advice.deltaPlanLighter': 'Ultralight is {wt} lighter than Recommendations',
+    'widget.gearPack.advice.deltaPlanLighterHere': 'Ultralight\u2019s plan is {wt} lighter than Recommendations',
     'widget.gearPack.advice.ulSwitch': 'Switch to Ultralight',
     'widget.gearPack.advice.ulSwitchHint': 'Re-lists this pack one lightest pick per layer.',
     'widget.gearPack.advice.changeChip': 'Ultralight is set with the chip above the checklist.',
@@ -95,6 +97,8 @@ const FIXTURE_DICT = {
     'widget.gearPack.advice.deltaSavesHere': 'Ultraligero ahorra {wt} en esta mochila',
     'widget.gearPack.advice.deltaAdds': 'Cambiar a Ultraligero añadiría {wt}',
     'widget.gearPack.advice.deltaAddsHere': 'Ultraligero añade {wt} a esta mochila',
+    'widget.gearPack.advice.deltaPlanLighter': 'Ultraligero es {wt} más ligero que Recomendaciones',
+    'widget.gearPack.advice.deltaPlanLighterHere': 'El plan de Ultraligero es {wt} más ligero que Recomendaciones',
     'widget.gearPack.advice.ulSwitch': 'Cambiar a ultraligero',
     'widget.gearPack.advice.ulSwitchHint': 'Vuelve a listar esta mochila con la opción más ligera por capa.',
     'widget.gearPack.advice.changeChip': 'Ultraligero se define con el chip de Estrategia.',
@@ -222,6 +226,23 @@ const FIXTURE_MODE_WORDED = Object.assign({}, MODE_WORDED, {
     reach: 'grid-cannot-reach',
     reason_unreachable: 'the fixture surface renders only the Saves pair',
     reason: 'the adding resident twin',
+  },
+  // The Plan pair states the trip's net comparison ("lighter than
+  // Recommendations") — a branch this small synthetic card does not render, so
+  // it carries the same recorded exemption as the Adds pair. The keys still
+  // belong in FIXTURE_DICT above: the registry requires a value in BOTH
+  // locales, and a missing pair is a dictionary finding, not a grid one.
+  'widget.gearPack.advice.deltaPlanLighter': {
+    kind: 'transition', target: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the fixture surface renders only the Saves pair',
+    reason: 'the lighter-plan transition',
+  },
+  'widget.gearPack.advice.deltaPlanLighterHere': {
+    kind: 'resident', mode: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the fixture surface renders only the Saves pair',
+    reason: 'the lighter-plan resident twin',
   },
 });
 

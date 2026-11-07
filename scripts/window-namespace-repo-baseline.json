@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-11-07T11:51:57.588Z",
+  "updated": "2026-11-07T13:16:57.608Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -2195,6 +2195,7 @@
       "cachedGearItems"
     ],
     "src/views/widgets/GearPackCore.tests.js": [
+      "API",
       "__tdLastWeatherData",
       "__tdTripEnvelope",
       "__tdWeatherService",
