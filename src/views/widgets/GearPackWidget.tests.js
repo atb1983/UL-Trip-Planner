@@ -1539,6 +1539,11 @@ async function runTests() {
       'the condensed mini row keeps its fixed content-sized pills');
     t.assert(/\.gp-fc-strip--mini \{[^}]*padding-top:0/.test(mjsSrc),
       'the mini strip resets the padding (its .gp-pc-pills host already pads)');
+    // And the MARGIN is reset in the rule that actually wins (declared after the
+    // base .gp-fc-strip): left in the earlier block the base bottom margin won,
+    // sitting inside the centred box and lifting the pills off the chip's centre.
+    t.assert(/\.gp-fc-strip--mini \{ padding-top:0; margin:0; \}/.test(mjsSrc),
+      'and cancels the base bottom margin, so the pills centre on the strategy chip');
   });
 
   await tester.group('forecast strip states the trip activity (GearKit actMeta)', (t) => {
