@@ -10274,7 +10274,12 @@ function _gpRunPackAll(names, opts) {
       // this is the second half of the same decision — an empty footer with stale
       // writers would still be focusable).
       var foot = element.querySelector ? element.querySelector('.gp-em-foot') : null;
-      if (foot && !_gpEditModalSummary()) {
+      /* SUMMARY INCLUDED (user request: the summary tab's footer should carry
+         the Load Map export too). The guard existed because the footer WAS the
+         checklist's write surface; the review branch this tab renders writes
+         nothing (progress, Done, export), so a read-only summary can carry it.
+         The checklist branch still never runs under a closed pack. */
+      if (foot && (!_gpEditModalSummary() || String(tabMode) === 'summary')) {
         // EVERY tab gets a footer, and each tab's footer is its own (user
         // request): Edit Pack the checklist's writes, Dead Weight its review
         // controls, and How to Pack / Summary a progress line plus the one

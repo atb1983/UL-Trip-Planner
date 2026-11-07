@@ -132,8 +132,13 @@ assert(context.injectGearPackEditModalStyles(styleDoc) === true
    opens read-only: the write footer is not rendered and the tab is the summary
    one. The header's two REPORT buttons are dropped by the caller's own builder,
    which reads the same session flag this asserts. */
-assert(styleNode.textContent.indexOf('.gp-em--summary .gp-em-foot{display:none;}') !== -1,
-  'the stylesheet hides the write footer in summary mode');
+/* SUMMARY'S FOOTER IS VISIBLE (user request: it should offer the Load Map
+   export too). It is the REVIEW footer — progress, Done, export — so the
+   write-surface reason the old rule hid it no longer applies; only a footer
+   the host never painted (`:empty`) stays hidden. */
+assert(styleNode.textContent.indexOf('.gp-em--summary .gp-em-foot{display:none;}') === -1
+  && styleNode.textContent.indexOf('.gp-em--summary .gp-em-foot:empty{display:none;}') !== -1,
+  'the stylesheet shows the review footer in summary mode, and hides only an empty one');
 assert(styleNode.textContent.indexOf('.gp-em[data-gp-em-mode="packmap"] .gp-em-side{display:none;}') !== -1,
   'the stylesheet drops the side column in How to Pack');
 // Summary is a report too, and it already states the pack's weights: the
@@ -665,6 +670,12 @@ for (const mode of ['packmap', 'summary']) {
     && reviewFooter.innerHTML.indexOf('data-gw-unpack-all') === -1
     && reviewFooter.innerHTML.indexOf('data-gw-confirm') === -1,
     mode + ': and it ships none of the checklist writes');
+  /* BOTH review steps carry the Load Map export (user request: the same control
+     in How to Pack and in Summary), so neither review is a dead end for the
+     one document it can produce. */
+  assert(reviewFooter.innerHTML.indexOf('data-glm-export-pdf') !== -1
+    && reviewFooter.innerHTML.indexOf('Export PDF') !== -1,
+    mode + ': and it offers the Load Map export');
   const doneBtn = reviewFooter.controls['[data-gp-em-done]'];
   assert(doneBtn && typeof doneBtn.fn === 'function', mode + ': the Done button is wired');
   if (doneBtn) doneBtn.fn({ stopPropagation() {} });

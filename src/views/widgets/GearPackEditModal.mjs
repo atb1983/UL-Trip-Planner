@@ -127,7 +127,14 @@ function injectGearPackEditModalStyles(doc) {
        dialog has no way to keep. The header's two REPORT buttons are dropped by
        the caller's own builder (`_gpEditHeadActionsHtml`), which is where the
        note explaining them lives. */
-    '.gp-em--summary .gp-em-foot{display:none;} ' +
+    /* SUMMARY KEEPS ITS FOOTER (user request: "in summary tab … the footer
+       should have the export pdf option too"). The rule here used to hide it
+       outright, from when the footer was only the checklist's write surface;
+       the REVIEW footer this tab renders writes nothing — a progress line, Done
+       and the Load Map export — so the read-only guard no longer applies. The
+       `:empty` case stays hidden: a dialog whose host paints no review footer
+       must not show an empty bar. */
+    '.gp-em--summary .gp-em-foot:empty{display:none;} ' +
     '.gp-em-head-btn{display:inline-flex;align-items:center;gap:5px;margin:0;min-height:44px;padding:0 10px;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);border-radius:9px;background:rgba(255,255,255,0.05);color:var(--text-secondary,#cbd5e1);font-family:inherit;font-size:11.5px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;} ' +
     '.gp-em-head-btn:hover{background:rgba(255,255,255,0.11);border-color:rgba(255,255,255,0.28);color:var(--text-primary,#f8fafc);} .gp-em-head-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} .gp-em-head-btn:disabled,.gp-em-head-btn[aria-disabled="true"]{opacity:0.45;cursor:not-allowed;} ' +
     '.gp-em-head-ico{font-size:12.5px;line-height:1;flex:0 0 auto;} .gp-em-head-sep{width:1px;align-self:center;min-height:20px;background:rgba(255,255,255,0.18);} ' +
@@ -1699,12 +1706,12 @@ function renderGearPackEditFooter(footEl, context) {
     // be verified.
     var doneAria = doneLbl + ' \u2014 ' + doneTitle;
     /* The map's export lives HERE, not in the map's facts strip (user request).
-       Only on How to Pack: the summary prints through its own control, and an
-       export beside a report the reader is not looking at is a control for
-       another screen. Disabled on an empty checklist for the reason the map's
-       own control is: a map of nothing is not an export. */
+       BOTH review steps get it — How to Pack draws the map, Summary reports the
+       same pack, and either can sensibly print it. Disabled on an empty
+       checklist for the reason the map's own control is: a map of nothing is
+       not an export. */
     var exportHtml = '';
-    if (reviewMode === 'packmap') {
+    if (reviewMode === 'packmap' || reviewMode === 'summary') {
       var exportAria = t('widget.gearPack.loadmap.exportPdfAria', 'Export the pack load map as a PDF');
       exportHtml = '<div class="gp-em-foot-export"><button type="button" class="glm-export" data-glm-export-pdf="1"' +
         (reviewTotal > 0 ? '' : ' disabled aria-disabled="true"') +
