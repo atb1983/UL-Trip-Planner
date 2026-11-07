@@ -496,8 +496,8 @@ export class InspectorSlot {
               <button class="rail-sheet-back" data-sheet-back="true" aria-label="${_sheetT('shell.sheet.back', 'Back')}" hidden>←</button>
               <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="${_sheetT('shell.sheet.fullscreen', 'Toggle full screen')}">
                 <span class="fs-ico">⛶</span>
-                <span class="fs-enter-label">${_sheetT('shell.sheet.fullEnter', 'Full screen')}</span>
-                <span class="fs-exit-label">${_sheetT('shell.sheet.fullExit', 'Exit')}</span>
+                <span class="fs-enter-label" data-i18n="shell.sheet.fullEnter">${_sheetT('shell.sheet.fullEnter', 'Full screen')}</span>
+                <span class="fs-exit-label" data-i18n="shell.sheet.fullExit">${_sheetT('shell.sheet.fullExit', 'Exit')}</span>
               </button>
               <button class="rail-sheet-close" data-sheet-close="true" aria-label="${_sheetT('shell.sheet.close', 'Close')}">✕</button>
             </div>

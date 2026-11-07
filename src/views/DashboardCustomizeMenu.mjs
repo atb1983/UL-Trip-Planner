@@ -393,7 +393,7 @@
     var footer = document.createElement('button');
     footer.type = 'button';
     footer.className = 'rail-ctx-item dwc-footer';
-    footer.textContent = '⚙️ ' + _t('dashboard.customize.manage', 'Open full Widgets gallery');
+    footer.textContent = '⚙️ ' + _t('dashboard.widgets.openGallery', 'Open full widgets gallery');
     footer.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       // Dismiss the popover BEFORE opening the panel so it doesn't leak
@@ -415,7 +415,7 @@
     var prefFooter = document.createElement('button');
     prefFooter.type = 'button';
     prefFooter.className = 'rail-ctx-item dwc-footer';
-    prefFooter.textContent = '🎨 ' + _t('dashboard.customize.preferences', 'Open Preferences');
+    prefFooter.textContent = '🎨 ' + _t('dashboard.widgets.openPreferences', 'Open preferences');
     prefFooter.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       menu._dismiss();
@@ -489,13 +489,13 @@
     // menu-level dragover preview read/write the same { id } object.
     var dragState = { id: null };
     var focusCount = _appendSection(
-      menu, _t('dashboard.customize.focus', '🎯 Focus'), grids.focus, vis, true, pluginMap, 'focus', dragState
+      menu, _t('dashboard.widgets.focus', '🎯 Focus'), grids.focus, vis, true, pluginMap, 'focus', dragState
     );
     // My Notes (slot-briefing-notes-at) is a regular secondary-grid slot
     // now — it flows through _appendSection with the other Everything else
     // cards, so no separate briefing-grid merge is needed.
     var secCount = _appendSection(
-      menu, _t('dashboard.customize.everything', '📂 Everything else'), grids.sec, vis, false, pluginMap, 'secondary', dragState
+      menu, _t('dashboard.widgets.everythingElse', '📂 Everything else'), grids.sec, vis, false, pluginMap, 'secondary', dragState
     );
     if (!focusCount && !secCount) {
       var empty = document.createElement('div');

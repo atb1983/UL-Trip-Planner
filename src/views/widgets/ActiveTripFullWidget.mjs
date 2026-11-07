@@ -1334,9 +1334,9 @@ function _injectActiveTripStyles() {
 // atHazardsNeedAcknowledgement when the AT canvas owns this mount).
 
 function _atfStateBadge(state) {
-  if (state === 'active') return { label: 'Active Trail', cls: '' };
+  if (state === 'active') return { label: _t('widget.activeTrip.status.activeTrail', 'Active Trail'), cls: '' };
   if (state === 'complete') return { label: _t('widget.activeTrip.status.tripComplete', 'Trip Complete'), cls: 'atf-badge--complete' };
-  return { label: 'Step 2c Depart', cls: '' };
+  return { label: _t('widget.activeTrip.status.depart', 'Step 2c Depart'), cls: '' };
 }
 
 // Planned return + window progress for the Trip Status card (user request:
