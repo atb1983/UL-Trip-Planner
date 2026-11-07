@@ -4980,6 +4980,13 @@ async function runTests() {
     t.assert(mainEl.innerHTML.indexOf('Nothing packed yet') === -1
       && mainEl.innerHTML.indexOf('Tent') === -1,
       'the audit shows only packed canonical rows, not an empty or whole-closet list');
+    // Notes on an unused item (user request): the door is drawn from the
+    // renderer but FED here — `rowNote` answers with the closet item's note, so
+    // a missing context seam would silently remove the control. Asserted on the
+    // painted markup, which is where the seam's absence would show.
+    t.assert(mainEl.innerHTML.indexOf('data-gp-dw-note="Puffy Jacket 🧥"') !== -1
+      && mainEl.innerHTML.indexOf('data-gp-dw-note-panel="Puffy Jacket 🧥"') !== -1,
+      'the unused row offers the note editor, fed by the closet-backed seam');
   });
 
   await tester.group('pressing the footer Confirm CLOSES the modal (it used to only persist)', (t) => {

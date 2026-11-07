@@ -695,6 +695,135 @@ context.renderGearPackDeadWeight(deadweightMain, {
 if (typeof deadweightButton._fn === 'function') deadweightButton._fn({ stopPropagation() {} });
 assert(deadweightMain.innerHTML.indexOf('Puffy &lt;Jacket&gt;') !== -1,
   'renders the Dead Weight rows escaped in the modal module');
+
+// ── Notes on an unused item (user request: "adding notes to a non used
+// element (it should update the item's note)") ───────────────────────────
+// The editor is only OFFERED where a save can land: an unused, editable row
+// with a closet record behind it. It is prefilled with the item's own note
+// (saving replaces it), and a refused save keeps the editor open so the user's
+// words are never thrown away by a failure they cannot see.
+let noteSaved = null;
+let noteRerenders = 0;
+const noteInput = {
+  value: 'Strap frayed, needs a repair', defaultValue: 'Bought 2024',
+  focus() { this._focused = true; }, setSelectionRange() {},
+  addEventListener(type, fn) { this._type = type; this._fn = fn; },
+};
+const notePanel = {
+  id: 'gp-em-dw-note-1', hidden: true, _aria: '',
+  setAttribute(name, value) { if (name === 'aria-hidden') this._aria = String(value); },
+  querySelector(sel) {
+    if (sel === '[data-gp-dw-note-input]') return noteInput;
+    if (sel === '[data-gp-dw-note-cancel]') return noteCancelBtn;
+    return null;
+  },
+};
+const noteOpenBtn = {
+  attrs: { 'data-gp-dw-note': 'Puffy Jacket', 'aria-controls': 'gp-em-dw-note-1', 'aria-expanded': 'false' },
+  getAttribute(name) { return this.attrs[name] || null; },
+  setAttribute(name, value) { this.attrs[name] = String(value); },
+  addEventListener(type, fn) { this._type = type; this._fn = fn; },
+  focus() { this._focused = true; },
+};
+const noteSaveBtn = {
+  attrs: { 'data-gp-dw-note-save': 'Puffy Jacket' },
+  getAttribute(name) { return this.attrs[name] || null; },
+  closest() { return notePanel; },
+  addEventListener(type, fn) { this._type = type; this._fn = fn; },
+};
+const noteCancelBtn = {
+  closest() { return notePanel; },
+  addEventListener(type, fn) { this._type = type; this._fn = fn; },
+  click() { if (typeof this._fn === 'function') this._fn({ stopPropagation() {} }); },
+};
+const noteMain = {
+  innerHTML: '',
+  querySelectorAll(sel) {
+    if (sel === '[data-gp-dw-note]') return [noteOpenBtn];
+    if (sel === '[data-gp-dw-note-panel]') return [notePanel];
+    if (sel === '[data-gp-dw-note-save]') return [noteSaveBtn];
+    if (sel === '[data-gp-dw-note-cancel]') return [noteCancelBtn];
+    if (sel === '[data-gp-dw-note-input]') return [noteInput];
+    return [];
+  },
+  querySelector(sel) { return sel === '#gp-em-dw-note-1' ? notePanel : null; },
+};
+function noteCtx(overrides) {
+  return Object.assign({
+    viewModel() {
+      return {
+        items: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+        packedKeys: { 'puffy jacket': true },
+        usedKeys: { 'puffy jacket': false },
+        live: true,
+      };
+    },
+    esc(v) { return String(v); }, fmtWt(v) { return v + ' g'; },
+    catIcon() { return 'C'; }, catOfItem(i) { return i.category; },
+    norm(v) { return String(v).toLowerCase(); },
+    packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+    icon() { return ''; },
+    rowNote() { return 'Bought 2024'; },
+    onSaveNote(name, note) { noteSaved = { name, note }; return true; },
+    onRerender() { noteRerenders += 1; },
+    t(key, fallback) { return fallback; },
+    tFormat(key, fallback, vars) {
+      let value = fallback;
+      Object.keys(vars || {}).forEach((n) => { value = value.split('{' + n + '}').join(String(vars[n])); });
+      return value;
+    },
+  }, overrides || {});
+}
+context.renderGearPackDeadWeight(noteMain, noteCtx());
+assert(noteMain.innerHTML.indexOf('data-gp-dw-note="Puffy Jacket"') !== -1
+  && noteMain.innerHTML.indexOf('data-gp-dw-note-input="1"') !== -1,
+  'an unused row offers the note door and its editor');
+assert(noteMain.innerHTML.indexOf('Bought 2024</textarea>') !== -1,
+  'and the editor is prefilled with the item\u2019s own note, because saving replaces it');
+assert(noteMain.innerHTML.indexOf('data-gp-dw-note-panel') !== -1
+  && /data-gp-dw-note-panel="Puffy Jacket"[^>]*hidden/.test(noteMain.innerHTML),
+  'the editor ships closed, as a sibling of the row rather than inside its button');
+// The door opens its panel and moves focus into the field.
+noteOpenBtn._fn({ stopPropagation() {} });
+assert(notePanel.hidden === false && noteOpenBtn.attrs['aria-expanded'] === 'true'
+  && notePanel._aria === 'false' && noteInput._focused === true,
+  'pressing Note reveals the editor, announces it and focuses the field');
+// Saving hands the text to the HOST, which owns the closet write.
+noteSaveBtn._fn({ stopPropagation() {} });
+assert(noteSaved && noteSaved.name === 'Puffy Jacket' && noteSaved.note === 'Strap frayed, needs a repair',
+  'Save passes the name and the text to the host seam');
+assert(noteRerenders === 1,
+  'and repaints through the host, so the row and the closet agree');
+// A refusal leaves the editor open with the user's words in it.
+const refusedMain = { innerHTML: '', querySelectorAll: noteMain.querySelectorAll, querySelector: noteMain.querySelector };
+noteRerenders = 0;
+noteSaved = null;
+notePanel.hidden = false;
+context.renderGearPackDeadWeight(refusedMain, noteCtx({ onSaveNote() { return false; } }));
+noteSaveBtn._fn({ stopPropagation() {} });
+assert(noteSaved === null && noteRerenders === 0 && notePanel.hidden === false,
+  'a refused save keeps the editor open instead of discarding the text');
+// A USED row has no note door: the note explains a verdict, it is not a second
+// way to edit the bag.
+const usedMain = { innerHTML: '', querySelectorAll() { return []; } };
+context.renderGearPackDeadWeight(usedMain, noteCtx({
+  viewModel() {
+    return {
+      items: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      packedKeys: { 'puffy jacket': true },
+      usedKeys: { 'puffy jacket': true },
+      live: true,
+    };
+  },
+}));
+assert(usedMain.innerHTML.indexOf('data-gp-dw-note') === -1,
+  'a used row offers no note door');
+// …and neither has a row with NO closet record (rowNote → null): saving would
+// have nowhere to land.
+const orphanMain = { innerHTML: '', querySelectorAll() { return []; } };
+context.renderGearPackDeadWeight(orphanMain, noteCtx({ rowNote() { return null; } }));
+assert(orphanMain.innerHTML.indexOf('data-gp-dw-note') === -1,
+  'a row with no closet item behind it offers no note door');
 // The totals are the CARD's now (one statement of the figures, not three), so
 // the list asserts their ABSENCE — and the card asserts them.
 assert(deadweightMain.innerHTML.indexOf('gp-em-dw-sum') === -1

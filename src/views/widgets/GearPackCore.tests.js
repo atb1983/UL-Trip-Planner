@@ -145,6 +145,53 @@ function buildCore(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
+  // ── The item's NOTE, written from the Dead Weight audit ──────────────────
+  // User request: "adding notes to a non used element (it should update the
+  // item's note)". One reader and one writer, both on the closet's own store:
+  // the note lives on the ITEM, so it greets the user again in the closet detail
+  // sheet instead of dying with the trip.
+  await tester.group('an item note is read from, and written to, the closet item', (t) => {
+    const STORAGE = {
+      'td_gear_closet': JSON.stringify([
+        { name: 'Puffy Jacket 🧥', category: 'Clothing', weight: 450, notes: 'Bought 2024' },
+        { name: 'Tent', category: 'Shelter', weight: 900 },
+      ]),
+    };
+    const built = buildCore({ storage: STORAGE });
+    const api = built.api;
+    t.assert(api.gearItemNote('puffy jacket') === 'Bought 2024',
+      'the reader finds the note through the normalised name (emoji suffix included)');
+    t.assert(api.gearItemNote('Tent') === '',
+      'an item with no note reads as empty, not as a miss');
+    t.assert(api.gearItemNote('Ghost Item') === null,
+      'and a name the closet does not hold answers null — the row then offers no editor');
+    // No store, no write: the closet keys have ONE owner.
+    const noStore = api.gearSetItemNote('Tent', 'Leaked once');
+    t.assert(noStore.ok === false && noStore.reason === 'no-store',
+      'without the closet store the write is refused, not faked');
+    const written = [];
+    api.window.gearClosetStore = {
+      write(items) {
+        written.push(JSON.parse(JSON.stringify(items)));
+        STORAGE['td_gear_closet'] = JSON.stringify(items);
+      },
+    };
+    const res = api.gearSetItemNote('Puffy Jacket', '  Too warm on the ridge  ');
+    t.assert(res.ok === true && res.note === 'Too warm on the ridge',
+      'the save replaces the note (trimmed)');
+    t.assert(written.length === 1
+      && written[0].find((i) => i.name === 'Tent').notes === undefined
+      && written[0].find((i) => i.name.indexOf('Puffy Jacket') === 0).notes === 'Too warm on the ridge',
+      'through ONE write, touching only the item that was edited');
+    t.assert(api.gearItemNote('Puffy Jacket') === 'Too warm on the ridge',
+      'and the closet now answers with the saved text, so the detail sheet shows it');
+    const emptied = api.gearSetItemNote('Puffy Jacket', '');
+    t.assert(emptied.ok === true && api.gearItemNote('Puffy Jacket') === '',
+      'an empty value clears the note rather than skipping the save');
+    t.assert(api.gearSetItemNote('Ghost Item', 'x').reason === 'not-in-closet',
+      'a row with no closet record reports why it could not be saved');
+  });
+
   await tester.group('static contract: real ESM module with named exports, one documented window seam', (t) => {
     // ONE seam, not zero. The module publishes `window.__tdTripShapeFacts` for
     // the import-free surfaces (TripDialerWidget and its companion card, which
