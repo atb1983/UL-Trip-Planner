@@ -4796,6 +4796,54 @@ async function runTests() {
       'while the same write on the trip still does');
   });
 
+  // ── A closet RE-READ is not a pack change ────────────────────────────────
+  // User report: "I already confirmed but I restart the app or go to the
+  // dashboard and then back to the active trip it is showing again that I need
+  // to confirm the pack". Every closet mirror announces
+  // td:gear-closet-changed, and the READS announce too: the closet panel's
+  // getGearLibraryFull (and appDataStore's cache heal) land through
+  // gearClosetStore.write(), which announces whether or not a byte moved. The
+  // confirmation is about the CHECKLIST, so the announcement must ask whether
+  // that changed before it clears anything.
+  await tester.group('a closet re-read does not un-confirm the pack — only a changed checklist does', (t) => {
+    const confirmed = JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
+    const checklist = JSON.stringify({ 'Puffy Jacket': true, Quilt: true });
+    const sb = buildCore({
+      storage: {
+        td_gear_checklist: checklist,
+        td_active_trip_confirm_state: confirmed,
+      },
+    });
+
+    // 1. The boot re-read hands the SAME closet back: nothing to clear.
+    t.assert(sb.api.gearPackChecklistChangedSinceConfirm() === false,
+      'an announcement over an unchanged checklist is not a pack change');
+    t.assert(JSON.parse(sb.storage.td_active_trip_confirm_state).packedComplete === true,
+      '…and the confirmation it announced over is left alone');
+
+    // 2. The documented import-free exception (TripDialer's Pack All) writes the
+    //    checklist itself and then announces: that IS a change.
+    sb.storage.td_gear_checklist = JSON.stringify({ 'Puffy Jacket': true, Quilt: true, Tent: true });
+    t.assert(sb.api.gearPackChecklistChangedSinceConfirm() === true,
+      'a checklist that actually differs is a change');
+    t.assert(sb.api.gearPackChecklistChangedSinceConfirm() === false,
+      '…reported once, not on every announcement that follows it');
+
+    // 3. A write through the seam is a change by construction: it invalidates
+    //    directly AND leaves the baseline on the list it just wrote, so its own
+    //    announcement is not counted a second time.
+    sb.api._writeChecklist({ 'Puffy Jacket': true });
+    t.assert(JSON.parse(sb.storage.td_active_trip_confirm_state).packedComplete === false,
+      'a real checklist write still re-opens the confirmation');
+    t.assert(sb.api.gearPackChecklistChangedSinceConfirm() === false,
+      'and the seam\u2019s own write is already reconciled');
+
+    // 4. The listener is what consults the guard — a bare announcement does not
+    //    clear the flag.
+    t.assert(/window\.addEventListener\('td:gear-closet-changed', function \(\) \{[\s\S]*?gearPackChecklistChangedSinceConfirm\(\)[\s\S]*?_invalidateGearConfirmation\(\)/.test(coreSrc),
+      'the announcement asks whether the checklist changed before it invalidates');
+  });
+
   await tester.group('_strategyModeWeights — carry + consumables per mode, for the strategy menu', (t) => {
     // User request: the strategy menu must show what each list WEIGHS (carry +
     // consumables) so the two engine modes can be compared before switching.

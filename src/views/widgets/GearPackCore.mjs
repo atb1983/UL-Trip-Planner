@@ -1343,6 +1343,10 @@ function _ghostRow(name, entry) {
   // AT gear-step CTA / stepper badge. Accepts an object or a raw JSON string.
   function _writeChecklist(state, surface) {
     _gearSet('td_gear_checklist', typeof state === 'string' ? state : JSON.stringify(state), surface);
+    // The list the confirmation is measured against is now this one: a write IS
+    // a change (invalidated below), so its own `td:gear-closet-changed`
+    // announcement must not read as a second one (see the baseline below).
+    _gearMarkChecklistReconciled();
     _invalidateGearConfirmation();
     // User request: the Active Trip footer gear-confirm CTA (X/N) must track
     // the live checklist even BEFORE the gear step is confirmed. The
@@ -1375,6 +1379,50 @@ function _ghostRow(name, entry) {
     // The list itself is now different — announce it on the pack's own channel
     // (see `_emitPackListChanged`), so every surface captioning it can re-read.
     _emitPackListChanged('write');
+  }
+
+  // ── The confirmation is about the CHECKLIST, not about the closet ────────
+  //
+  // Every surface that mirrors the closet announces `td:gear-closet-changed`
+  // — and so do the READS. A boot re-read (GearClosetPanel's
+  // `getGearLibraryFull`, appDataStore's cache heal) lands through
+  // `gearClosetStore.write()`, which announces whether or not a byte moved.
+  // Binding the invalidation to the announcement ALONE therefore answered "was
+  // the closet re-read?" as if it were "did the pack change?": a user who
+  // confirmed the pack and then restarted the app (or went Dashboard → Active
+  // Trip, which re-mounts the closet panel) came back to "Confirm gear packed
+  // (19/19)" over the very list they had confirmed (user report 2026-11).
+  //
+  // So an announcement is a PROMPT TO LOOK, not a verdict. The trip's checklist
+  // that the confirmation was last reconciled with is remembered, and only a
+  // checklist that actually differs re-opens the confirmation. `_writeChecklist`
+  // keeps its DIRECT invalidation (a write is a change by construction) and
+  // re-baselines, so its own announcement is not counted twice.
+  //
+  // Scoped to the TRIP on purpose: `td_active_trip_confirm_state` is the Active
+  // Trip's deploy state, so the baseline is the canonical checklist whatever
+  // surface (the dashboard's simulator included) happens to be mounted.
+  var _gearConfirmedChecklist = null;
+  function _gearTripChecklistSignature() {
+    try { return _gearGet('td_gear_checklist', 'trip') || ''; } catch (_) { return ''; }
+  }
+  function _gearMarkChecklistReconciled() {
+    _gearConfirmedChecklist = _gearTripChecklistSignature();
+  }
+  // Seeded at load: the checklist already on the device is the one any
+  // confirmation in it was given for, so the boot re-read has nothing to clear.
+  _gearMarkChecklistReconciled();
+
+  /**
+   * Has the TRIP's checklist changed since the confirmation was last reconciled
+   * with it? Records the answer as it returns, so one change is reported once
+   * however many surfaces announce it.
+   */
+  function gearPackChecklistChangedSinceConfirm() {
+    var now = _gearTripChecklistSignature();
+    if (_gearConfirmedChecklist === now) return false;
+    _gearConfirmedChecklist = now;
+    return true;
   }
 
   function _invalidateGearConfirmation() {
@@ -8475,7 +8523,12 @@ try {
   if (!_gearInvalidationBound && typeof window !== 'undefined' &&
       typeof window.addEventListener === 'function' && typeof window.dispatchEvent === 'function') {
     window.addEventListener('td:gear-closet-changed', function () {
-      try { _invalidateGearConfirmation(); } catch (_) {}
+      try {
+        // A closet re-read announces too — ask the CHECKLIST before clearing
+        // anything (see `gearPackChecklistChangedSinceConfirm`).
+        if (!gearPackChecklistChangedSinceConfirm()) return;
+        _invalidateGearConfirmation();
+      } catch (_) {}
     });
     _gearInvalidationBound = true;
   }
