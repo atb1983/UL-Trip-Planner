@@ -6339,6 +6339,14 @@ async function runTests() {
       'detail renders the best-for-activity badge');
     t.assert(html.indexOf('sp-detail-badge--temp') !== -1 && html.indexOf('sp-detail-badge--act') !== -1,
       'temp/activity badges use the dedicated chip variants');
+    // A dozen fit chips used to wrap into a top-right absolute block that
+    // covered the no-photo hero's icon/name (user report). The badge row must
+    // stay in flow, and the panel must be free to grow past 200px for it.
+    const detailCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(/\.sp-detail-hero-visual\s*\{[^}]*min-height:\s*200px/.test(detailCss)
+      && /\.sp-detail-hero-visual \.sp-detail-badges\s*\{[^}]*position:\s*relative/.test(detailCss)
+      && !/\.sp-detail-media-overlay \.sp-detail-badges,\s*\.sp-detail-hero-visual \.sp-detail-badges/.test(detailCss),
+      'no-photo hero keeps badges in flow so they cannot cover the item visual');
     t.assert(html.indexOf('sp-detail-tag') !== -1 && html.indexOf('ultralight') !== -1,
       'detail renders tag chips');
     t.assert(html.indexOf('Notes &amp; Specs') !== -1 && html.indexOf('includes pump sack') !== -1,
