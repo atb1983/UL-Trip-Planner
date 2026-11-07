@@ -7394,6 +7394,13 @@ async function runTests() {
     const fullStart = html.indexOf('class="sheet-full-only');
     const condHtml = html.slice(condStart, fullStart);
 
+    // The donut ring uses the same per-category palette as the bars, so its
+    // arcs answer "where is the closet's weight?" at a glance.
+    const ringBg = (condHtml.match(/gc-donut-ring" style="background:([^"]+)"/) || [])[1] || '';
+    t.assert(ringBg.indexOf('conic-gradient') !== -1 && ringBg.indexOf('#38bdf8') !== -1
+      && ringBg.indexOf('#a78bfa') !== -1 && ringBg.indexOf('#60a5fa') !== -1,
+      'donut ring segments use each category’s color');
+
     const barColors = (condHtml.match(/gc-bars-fill" style="--bar-c:([^;]+);/g) || [])
       .map((m) => m.replace(/gc-bars-fill" style="--bar-c:/, '').replace(/;/, ''));
     t.assert(barColors.length >= 3, 'each condensed weight bar ships its own --bar-c (got ' + barColors.length + ')');
@@ -7409,13 +7416,11 @@ async function runTests() {
       'full-view analytics bars also carry distinct per-category colors');
   });
 
-  // ─── GearClosetPanel backpack-aware donut verdict (2026-08) ────────
-  // When the closet owns a backpack with a comfort load, the donut badge
-  // classifies the base weight relative to THAT pack (UL = half comfort,
-  // fits ≤ comfort; docs/backpack-gear-feature.md §5) instead of the
-  // generic 4.5/9.0 kg thresholds. Above comfort there is NO pack-specific
-  // "Over" badge — the generic threshold answers. No pack → generic fallback preserved.
-  await tester.group('GearClosetPanel: donut verdict is relative to the closet backpack', (t) => {
+  // ─── GearClosetPanel analytics describe the library, not a trip pack ──
+  // A closet can hold many items while a trip carries only a subset, so a
+  // whole-library base weight / UL verdict was misleading. The donut is now
+  // a category-weight composition with the inventory total in the center.
+  await tester.group('GearClosetPanel: analytics describe the library, not a trip pack', (t) => {
     const mountWith = (items) => {
       const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: items });
       const slotEl = gcWin.document.createElement('div');
@@ -7426,71 +7431,31 @@ async function runTests() {
       const fullStart = html.indexOf('class="sheet-full-only');
       return { condHtml: html.slice(condStart, fullStart), fullHtml: html.slice(fullStart) };
     };
-    // 13.3 kg base vs a 12 kg comfort pack → above comfort → no pack-specific
-    // "Over" badge; the generic Traditional threshold answers instead.
-    const over = mountWith([
+    const shelf = mountWith([
       { id: '1', name: 'Osprey Atmos 65', category: 'Backpack 🎒', weight: 1800, isBackpack: true, capacityL: 65, comfortWeightG: 12000, markedAsWeightType: 0 },
       { id: '2', name: 'Tent', category: 'Shelter', weight: 11500, markedAsWeightType: 0 },
     ]);
-    t.assert(over.condHtml.indexOf('⚠️ Over Osprey Atmos 65') === -1
-      && over.fullHtml.indexOf('⚠️ Over Osprey Atmos 65') === -1,
-      'condensed + full analytics: no pack-specific Over badge');
-    t.assert(over.condHtml.indexOf('Traditional (&gt;9.0kg)') !== -1
-      && over.fullHtml.indexOf('Traditional (&gt;9.0kg)') !== -1,
-      'above comfort falls through to the generic Traditional threshold');
-    // The full hero no longer repeats the analytics base/worn split — it
-    // shows the SHARED findings pills row + the Recommendations shortcut
-    // (user request). Load grade lives in the analytics verdict badge + donut
-    // tint (asserted below). No Clothing items here → no findings pills.
-    t.assert(over.fullHtml.indexOf('gcr-findings') === -1
-      && over.fullHtml.indexOf('gc-hero-reco-btn') !== -1
-      && over.fullHtml.indexOf('gc-hero-stat--over') === -1,
-      'full hero shows Recommendations shortcut, no findings row without Clothing, no base-grade span');
-    // Donut card border + divider are verdict-tinted (user request: "add
-    // some border and dividers depending on the category").
-    t.assert(over.condHtml.indexOf('gc-donut-card gc-donut--over') !== -1,
-      'condensed donut card carries the OVER verdict modifier');
-    t.assert(over.fullHtml.indexOf('gc-analytics-donut-card gc-donut--over') !== -1,
-      'full analytics donut card carries the OVER verdict modifier');
-    const donutCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
-    t.assert(donutCss.indexOf('.gc-donut-card.gc-donut--over') !== -1
-      && donutCss.indexOf('.gc-donut-body') !== -1 && donutCss.indexOf('--gc-donut-tint') !== -1,
-      'donut CSS tints the card border + ring|body divider via --gc-donut-tint');
-    // 5 kg base vs 15 kg comfort → under half → UL for the pack.
-    const ul = mountWith([
-      { id: '1', name: 'Zpacks Arc Haul', category: 'Backpack 🎒', weight: 800, isBackpack: true, comfortWeightG: 15000, markedAsWeightType: 0 },
-      { id: '2', name: 'Quilt', category: 'Sleep', weight: 4200, markedAsWeightType: 0 },
-    ]);
-    t.assert(ul.condHtml.indexOf('⚡ UL for Zpacks Arc Haul (&lt;7.5kg)') !== -1,
-      'condensed verdict: UL for the pack (half comfort)');
-    t.assert(ul.fullHtml.indexOf('gcr-findings') === -1
-      && ul.fullHtml.indexOf('gc-hero-reco-btn') !== -1 && ul.fullHtml.indexOf('gc-hero-stat--ul') === -1,
-      'full hero keeps the Recommendations shortcut (no findings row without Clothing, no base-grade span)');
-    t.assert(ul.condHtml.indexOf('gc-donut-card gc-donut--ul') !== -1,
-      'condensed donut card carries the UL verdict modifier');
-    // 11 kg base vs 15 kg comfort → fits.
-    const fit = mountWith([
-      { id: '1', name: 'Zpacks Arc Haul', category: 'Backpack 🎒', weight: 800, isBackpack: true, comfortWeightG: 15000, markedAsWeightType: 0 },
-      { id: '2', name: 'Tent', category: 'Shelter', weight: 10200, markedAsWeightType: 0 },
-    ]);
-    t.assert(fit.condHtml.indexOf('✅ Fits Zpacks Arc Haul (≤15.0kg)') !== -1,
-      'condensed verdict: fits the pack comfort');
-    // 11 kg / 15 kg comfort = 73% → the amber "near the limit" modifier
-    // (the same 80%-threshold band as the hero grade), driven by the badge.
-    t.assert(fit.condHtml.indexOf('gc-donut-card gc-donut--near') !== -1,
-      'condensed donut card carries the near-the-limit modifier for a fitting-but-heavy base');
-    t.assert(fit.fullHtml.indexOf('gc-hero-reco-btn') !== -1 && fit.fullHtml.indexOf('gc-hero-stat--fit') === -1,
-      'full hero keeps the Recommendations shortcut (no base-grade span)');
-    // No backpack → generic fallback preserved.
-    const generic = mountWith([
-      { id: '1', name: 'Tent', category: 'Shelter', weight: 10000, markedAsWeightType: 0 },
-    ]);
-    t.assert(generic.condHtml.indexOf('Traditional (&gt;9.0kg)') !== -1,
-      'no pack → generic Traditional threshold');
-    t.assert(generic.fullHtml.indexOf('gcr-findings') === -1
-      && generic.fullHtml.indexOf('gc-hero-reco-btn') !== -1
-      && generic.fullHtml.indexOf('gc-hero-stat--over') === -1,
-      'no pack → full hero keeps the Recommendations shortcut, no findings row without Clothing');
+    const condDonut = shelf.condHtml.slice(shelf.condHtml.indexOf('gc-donut-card'), shelf.condHtml.indexOf('gc-bars-sect'));
+    const fullDonut = shelf.fullHtml.slice(shelf.fullHtml.indexOf('gc-analytics-donut-card'), shelf.fullHtml.indexOf('gc-analytics-card'));
+
+    t.assert(condDonut.indexOf('Traditional') === -1 && fullDonut.indexOf('Traditional') === -1
+      && condDonut.indexOf('UL for') === -1 && fullDonut.indexOf('UL for') === -1
+      && condDonut.indexOf('Fits ') === -1 && fullDonut.indexOf('Fits ') === -1,
+      'no whole-closet UL / fits / Traditional verdict in either analytics card');
+    t.assert(condDonut.indexOf('Carry') === -1 && fullDonut.indexOf('Carry') === -1
+      && condDonut.indexOf('Worn') === -1 && fullDonut.indexOf('Worn') === -1,
+      'no carry / worn pack split in either analytics card');
+    t.assert(condDonut.indexOf('kg base') === -1 && fullDonut.indexOf('kg base') === -1
+      && condDonut.indexOf('gc-donut--') === -1 && fullDonut.indexOf('gc-donut--') === -1,
+      'old base label and verdict tint modifiers are gone');
+    t.assert(condDonut.indexOf('13.30') !== -1 && condDonut.indexOf('kg library') !== -1
+      && fullDonut.indexOf('13.30') !== -1 && fullDonut.indexOf('kg library') !== -1,
+      'both cards state the total library weight');
+    t.assert(condDonut.indexOf('2 categories') !== -1 && fullDonut.indexOf('2 categories') !== -1
+      && condDonut.indexOf('6.7kg avg item') !== -1 && fullDonut.indexOf('6.7kg avg item') !== -1,
+      'both cards state the category count and average item weight');
+    t.assert(shelf.fullHtml.indexOf('gc-hero-reco-btn') !== -1,
+      'full hero keeps the Recommendations shortcut');
   });
 
   // ─── GearClosetPanel full-hero gear insights + Recommendations shortcut ─
