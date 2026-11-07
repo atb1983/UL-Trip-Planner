@@ -1885,10 +1885,12 @@ function createGearPackEditModalController(adapter) {
         // shows the state.
         // `settled` is the host's "this stage is finished even while it is the
         // one on screen" flag — a CONFIRMED pack's Edit stage (see the host's
-        // `_gpEditSegState`). Everything else keeps the rule that a stage is
-        // ticked only once it is behind the user.
+        // `_gpEditSegState`); `touched` is the same allowance earned by a TAP
+        // (user request: "if tap here we mark it as done"). Everything else
+        // keeps the rule that a stage is ticked once it is behind the user.
         var tabDone = !!(state && state.done && state.done[tabMode] === true)
-          && (tabMode !== mode || !!(state.settled && state.settled[tabMode] === true));
+          && (tabMode !== mode || !!(state.settled && state.settled[tabMode] === true)
+            || !!(state.touched && state.touched[tabMode] === true));
         tab.setAttribute('data-gp-em-done', tabDone ? '1' : 'false');
         var tabItem = tab.parentNode;
         if (tabItem && tabItem.setAttribute) tabItem.setAttribute('data-gp-em-done', tabDone ? '1' : 'false');
@@ -1955,7 +1957,7 @@ function createGearPackEditModalController(adapter) {
     }
   }
 
-  function setMode(requested) {
+  function setMode(requested, opts) {
     if (!session || !host) return false;
     var current = mode;
     var next = call('normalizeMode', [requested, current], requested || current);
@@ -1965,11 +1967,13 @@ function createGearPackEditModalController(adapter) {
     }
     if (!state || state[next] !== true) return false;
     mode = next;
-    // THE STAGE BEING LEFT IS THE EVIDENCE ITS JOB IS DONE, and this is the one
-    // moment that knows both sides of the switch. The hook runs BEFORE the strip
-    // is repainted, so a tick earned by the departure is on screen in the same
-    // frame; the state is re-read afterwards for exactly that reason. Optional:
-    // a host without visit semantics ignores it.
+    // BEFORE ANY REPAINT, both halves of "done" are recorded: the stage the user
+    // TAPPED (`activate` — the tap itself is the declaration, so the tick can
+    // land on the stage on screen), and the stage being left (a visit is still
+    // evidence for stages the flow carried the user through). The hooks run
+    // before the state is re-read below, so an earned tick paints in the same
+    // frame. Both are optional: a host without them is untouched.
+    if (opts && opts.activate === true) call('stageEnter', [session, mode], null);
     if (current !== mode) call('stageLeave', [session, current, mode], null);
     state = call('modeState', [], null) || state;
     // The stage is on the root element so mode-dependent CHROME can be a style
@@ -1994,7 +1998,8 @@ function createGearPackEditModalController(adapter) {
     }
     if (seg) {
       if (e.stopPropagation) e.stopPropagation();
-      setMode(seg.getAttribute('data-gp-em-mode') || 'edit');
+      // A tap on a stage is an explicit "this stage is done" (user request).
+      setMode(seg.getAttribute('data-gp-em-mode') || 'edit', { activate: true });
       return;
     }
     if (e.target.closest && e.target.closest('[data-gp-em-close]')) {
@@ -2034,7 +2039,8 @@ function createGearPackEditModalController(adapter) {
     if (nextTab.focus) { try { nextTab.focus(); } catch (_) {} }
     // Activation only onto an available segment.
     if (nextTab.getAttribute && nextTab.getAttribute('aria-disabled') === 'true') return;
-    setMode(nextTab.getAttribute('data-gp-em-mode'));
+    // Keyboard activation is the same declaration as a tap.
+    setMode(nextTab.getAttribute('data-gp-em-mode'), { activate: true });
   }
 
   function mount(current) {

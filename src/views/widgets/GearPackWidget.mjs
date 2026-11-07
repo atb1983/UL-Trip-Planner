@@ -2592,9 +2592,35 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // In-memory only: a done tick describes this visit, not saved history, so it
   // needs no storage key or migration.
   var _gpJourneySeen = Object.create(null);
+  // Stages the user TAPPED. A tap is a declaration — "I am done with this
+  // stage" — so it needs no evidence beyond itself, and it is the only way a
+  // stage can be ticked while it is still the one on screen (user request: "if
+  // tap here we mark it as done"). Leaving a stage still records a visit too,
+  // which is what covers walking the strip with the keyboard.
+  var _gpJourneyTouched = Object.create(null);
   // The dialog session these ticks belong to: `open()` creates a new session
   // object, so a trip the user just created inherits nothing from the last one.
   var _gpJourneySession = null;
+
+  /** Start (or continue) the tick ledger for a dialog session. Resetting on a
+   *  different `session` object is what keeps a fresh trip free of ticks. */
+  function _gpJourneySync(session) {
+    if (session === _gpJourneySession) return;
+    _gpJourneySession = session;
+    _gpJourneySeen = Object.create(null);
+    _gpJourneyTouched = Object.create(null);
+  }
+
+  /** Record a TAP on a stage: that stage is done, on the spot.
+   *
+   *  Unlike a visit this needs no departure — the click IS the evidence, which
+   *  is why the tick may land on the stage in front of the user. Painting still
+   *  records nothing: the dialog's mount calls `setMode` without activation. */
+  function _gpJourneyEnter(session, stage) {
+    if (!stage) return;
+    _gpJourneySync(session);
+    _gpJourneyTouched[stage] = true;
+  }
 
   /** Record a visit — by LEAVING a stage, never by painting it.
    *
@@ -2606,10 +2632,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    *  user moved on from it. The first paint of a session records nothing, and a
    *  different `session` object means a different visit. */
   function _gpJourneyTrack(session, from, to) {
-    if (session !== _gpJourneySession) {
-      _gpJourneySession = session;
-      _gpJourneySeen = Object.create(null);
-    }
+    _gpJourneySync(session);
     if (from && from !== to) _gpJourneySeen[from] = true;
   }
 
@@ -2649,19 +2672,23 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // confirmed. Before confirmation the strip stays open and Dead Weight cannot
     // even be entered, so an unconfirmed trip never shows a review as done.
     var reviewDone = !!packConfirmed;
+    var tapped = _gpJourneyTouched;
+    // A STAGE THE USER TAPPED IS DONE. The click is the declaration, so it does
+    // not wait for the pack to be confirmed or for the stage to be left behind;
+    // the evidence rules below still govern stages reached by the flow itself.
     var done = {
-      edit: packConfirmed || (totalN > 0 && packedN >= totalN),
-      packmap: reviewDone && !!_gpJourneySeen.packmap,
-      summary: reviewDone && !!_gpJourneySeen.summary,
-      deadweight: reviewDone && !!_gpJourneySeen.deadweight
+      edit: packConfirmed || (totalN > 0 && packedN >= totalN) || tapped.edit === true,
+      packmap: tapped.packmap === true || (reviewDone && _gpJourneySeen.packmap === true),
+      summary: tapped.summary === true || (reviewDone && _gpJourneySeen.summary === true),
+      deadweight: tapped.deadweight === true || (reviewDone && _gpJourneySeen.deadweight === true)
     };
     // The ONE stage whose tick survives being the stage ON SCREEN: a confirmed
     // pack is finished even while its own list is in front of the user. The
     // "never tick the stage you are working in" rule is about a REVIEW stage
     // that has not been read yet, not about an act the user already performed.
     var settled = { edit: packConfirmed };
-    if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, def: 'deadweight', done: done, settled: settled };
-    if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, def: 'deadweight', done: done, settled: settled };
+    if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, def: 'deadweight', done: done, settled: settled, touched: tapped };
+    if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, def: 'deadweight', done: done, settled: settled, touched: tapped };
     // PRE-DEPLOY: the audit unlocks when the pack is CONFIRMED, not when the
     // trip starts (user request: "this is available when the user confirms the
     // pack, otherwise remains locked"). Confirming is the act that says "this is
@@ -2669,7 +2696,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // about; before it the list is still being drafted. The ACTIVE phase keeps
     // its own unlock, so a user who never confirms still reaches the audit by
     // starting the trip.
-    return { edit: true, packmap: hasRows, deadweight: packConfirmed, summary: hasRows, def: 'edit', done: done, settled: settled };
+    return { edit: true, packmap: hasRows, deadweight: packConfirmed, summary: hasRows, def: 'edit', done: done, settled: settled, touched: tapped };
   }
 
   // Segment labels: the DICT VALUE carries the icon, so a label is resolved
@@ -2767,10 +2794,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       seq += 1;
       var available = st[m] === true;
       var current = available && m === st.def;
-      // A visited stage is done only once it is BEHIND the user: the stage on
-      // screen is never ticked while it is the one being worked in.
+      // A stage the user TAPPED is done even while it is the stage on screen:
+      // the tap is the evidence (user request: "if tap here we mark it as
+      // done"). A stage the flow merely carried the user to still has to be
+      // left behind before it is ticked.
       var done = !!(st.done && st.done[m] === true)
-        && (m !== st.def || !!(st.settled && st.settled[m] === true));
+        && (m !== st.def || !!(st.settled && st.settled[m] === true)
+          || !!(st.touched && st.touched[m] === true));
       var lockedCopy = available ? '' : _gpEditSegLockedCopy(m);
       // `data-gp-em-done` is the single carrier of the done state: the strip is
       // painted once and `updateTabs` can only flip attributes on the controls
@@ -10046,6 +10076,9 @@ function _gpRunPackAll(names, opts) {
     // because a fresh dialog is a fresh `session`, a trip the user just created
     // starts with no ticks at all.
     stageLeave: function (session, from, to) { _gpJourneyTrack(session, from, to); },
+    // A TAP IS THE DONE DECLARATION (user request): the controller calls this
+    // only for a user activation, never for the mount's own `setMode`.
+    stageEnter: function (session, stage) { _gpJourneyEnter(session, stage); },
     lockedTitle: _gpEditSegLockedCopy,
     renderMode: function (session, nextMode, mainEl, view) {
       // Nothing is recorded here on purpose: this runs for every mode the
