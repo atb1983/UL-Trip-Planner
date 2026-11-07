@@ -6227,10 +6227,10 @@ function atGearPackCautionText() {
     // English count plus a translated suffix — that composition rendered
     // "No gear packed yet — opcional" for a Spanish reader.
     var text = packed === 0
-      ? _atT('at.gearCaution.none', 'No gear packed yet')
+      ? _atT('at.footer.gearPackEmptyOptional', 'No gear packed yet — optional')
       : (packed < total
-        ? _atT('at.gearCaution.partial', '{p} of {t} packed', { p: packed, t: total })
-        : _atT('at.gearCaution.all', 'All {t} packed', { t: total }));
+        ? _atT('at.gearCaution.partial', '{p} of {t} packed', { p: packed, t: total }) + _atT('at.gearCaution.optionalSuffix', ' — optional')
+        : _atT('at.gearCaution.all', 'All {t} packed', { t: total }) + _atT('at.gearCaution.optionalSuffix', ' — optional'));
     return {
       text: text,
       packed: packed,
@@ -6242,7 +6242,7 @@ function atGearPackCautionText() {
       // "Review N Warnings (optional)". So the pill now says what the code
       // does. `text` is unchanged, so the start-dialog's "Gear pack not
       // confirmed" row keeps its count wording.
-      detail: text + _atT('at.gearCaution.optionalSuffix', ' — optional'),
+      detail: text,
     };
   } catch (_) { return null; }
 }
