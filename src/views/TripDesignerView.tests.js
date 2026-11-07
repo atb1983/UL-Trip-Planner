@@ -5406,15 +5406,15 @@ async function runTests() {
     st.forecastSource = 'live';
     await new Promise(function (r) { setTimeout(r, 10); });
     const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
-    // TAPPABLE, not disabled. A past start is a value that needs attention, not
-    // a missing field: disabling the CTA made the click SILENT, so the handler's
-    // own explanatory toast was unreachable for the exact case it was written for
-    // (user report: "we press the button and nothing happens"). The completion
-    // counter and the sticky bar still read "not launchable" — only the hard
-    // disable is gone. The SAFETY property is unchanged and asserted below: a
-    // click still cannot persist the stale draft or flip to deployed.
-    t.assert(c && c.getAttribute('aria-disabled') !== 'true' && c.disabled === false,
-      'past-start guard: CREATE TRIP stays TAPPABLE while the start is in the past');
+    // DISABLED, with the reason on screen. A past start is a mandatory field in
+    // an invalid state, so the CTA must not look tappable (user report: "the CTA
+    // should be disabled, currently it is green so it looks tappable"). The
+    // hint names "start date" as a jump chip and `aria-describedby` points at
+    // it, so the lock explains itself instead of swallowing a press. The SAFETY
+    // property is unchanged and asserted below: even a programmatic click
+    // cannot persist the stale draft or flip to deployed.
+    t.assert(c && c.getAttribute('aria-disabled') === 'true' && c.disabled === true,
+      'past-start guard: CREATE TRIP is DISABLED while the start is in the past');
     const whenSec = sb.canvas.querySelector('#td-sec-when');
     t.assert(whenSec && whenSec.classList && whenSec.classList.contains && whenSec.classList.contains('td-sec-past-start'),
       'past-start guard: the whole When section is flagged red (td-sec-past-start)');
@@ -5429,14 +5429,13 @@ async function runTests() {
     t.assert(modeCalls.indexOf('deployed') === -1,
       'past-start guard: no flip to deployed mode');
     // This sandbox does not wire the sticky button's click listener, so the toast
-    // cannot be observed HERE — the behavioural half of the fix (the CTA is
-    // tappable) is asserted above, and the other half (the press explains itself)
-    // is pinned on the handler's source, because the guard that produces the
-    // message is what the enable exists to reach.
+    // cannot be observed HERE — the lock itself is asserted above, and the
+    // handler's own refusal is pinned on its source, because that guard is what
+    // keeps a programmatic press from slipping past a disabled control.
     const wiringSrc2 = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
     const handlerSrc = (wiringSrc2.match(/var createHandler = function \(\) \{[\s\S]*?\n  \};/) || [''])[0];
     t.assert(/startMs < Date\.now\(\)/.test(handlerSrc) && /designer\.when\.pastStart/.test(handlerSrc),
-      'past-start guard: createHandler still refuses a past start AND says why (the message the enabled button now reaches)');
+      'past-start guard: createHandler still refuses a past start AND says why (the message a programmatic click still reaches)');
     // A future start re-enables the CTA and clears the red flag; the
     // completion refresh must run explicitly (__tripDesignerState is the
     // raw object in the sandbox — mutations don't auto-refresh).
@@ -5474,8 +5473,8 @@ async function runTests() {
     const uBtn = sb2.canvas.querySelector('#td-btn-deploy-sticky');
     t.assert(uBtn && uBtn.textContent.indexOf('UPDATE AND CONTINUE TRIP') !== -1,
       'past-start guard: edit CTA reads UPDATE AND CONTINUE TRIP');
-    t.assert(uBtn.getAttribute('aria-disabled') !== 'true' && uBtn.disabled === false,
-      'past-start guard: UPDATE stays TAPPABLE while the stale start is in the past');
+    t.assert(uBtn.getAttribute('aria-disabled') === 'true' && uBtn.disabled === true,
+      'past-start guard: UPDATE is DISABLED while the stale start is in the past');
     const whenSec2 = sb2.canvas.querySelector('#td-sec-when');
     t.assert(whenSec2 && whenSec2.classList && whenSec2.classList.contains && whenSec2.classList.contains('td-sec-past-start'),
       'past-start guard: edit mount flags the When section red too');

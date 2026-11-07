@@ -339,14 +339,15 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
     } else if (!all) {
       state._wasCompleteToastShown = false;
     }
-    // A past start is the ONE outstanding item that must NOT disable the CTA.
-    // `all` stays false for it (the counter and the sticky bar keep saying the
-    // trip is not launchable — that is honest), but a disabled button is silent:
-    // the handler never runs, so its explanatory toast was unreachable for
-    // exactly the case it was written for (user report: "we press the button
-    // and nothing happens"). So the button stays tappable when a past start is
-    // the only thing left, and pressing it says why.
-    var tappable = all || (typeof tdOnlyPastStartOutstanding === 'function' && tdOnlyPastStartOutstanding(state));
+    // EVERY OUTSTANDING REQUIRED FIELD DISABLES THE CTA — a past start is no
+    // exception (user report: the bar said "3 of 4 required fields to go —
+    // missing: start date" while the green CTA still looked tappable). The old
+    // exception kept the button enabled so its explanatory toast could run, but
+    // a disabled control is only silent when nothing describes it: the hint
+    // below NAMES each missing field as a jump chip and this button points at
+    // it with `aria-describedby` while the trip is incomplete, so locking the
+    // CTA now explains itself instead of swallowing the press.
+    var tappable = all;
     if (createBtn) {
       if (tappable) { createBtn.removeAttribute('aria-disabled'); createBtn.disabled = false; }
       else { createBtn.setAttribute('aria-disabled', 'true'); createBtn.disabled = true; }

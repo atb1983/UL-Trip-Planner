@@ -160,32 +160,3 @@ globalThis.tdRequiredComplete = function tdRequiredComplete(state) {
 globalThis.tdAllRequiredComplete = function tdAllRequiredComplete(state) {
   return tdRequiredComplete(state) === tdGetActiveRequiredFields().length;
 };
-
-/**
- * Is a PAST START DATE the ONLY thing standing between this trip and complete?
- *
- * `tdFieldFilled` answers false for a past startDate on purpose — a trip cannot
- * start in the past, so it must not count toward "ready". But that made the
- * CREATE TRIP button `disabled`, and a disabled button is SILENT: the click
- * handler never runs, so the explanatory toast in `createHandler` — which says
- * exactly the right thing — was unreachable for the one case it was written for.
- * That is the reported dead end: "we press the button and nothing happens".
- *
- * So the two questions are separated. The COUNTER stays honest (a past start is
- * not a complete field, and the sticky bar must keep saying so), while the CTA
- * stays TAPPABLE whenever a past start is the only thing outstanding — so
- * pressing it explains the problem instead of swallowing the click.
- */
-globalThis.tdOnlyPastStartOutstanding = function tdOnlyPastStartOutstanding(state) {
-  if (!state || !tdWhenStartIsPast(state)) return false;
-  if (!state.startDate) return false;
-  // Every OTHER required field must be filled, or this is a genuinely
-  // incomplete trip and the disabled state is correct.
-  const fields = tdGetActiveRequiredFields();
-  for (let i = 0; i < fields.length; i++) {
-    const f = fields[i];
-    if (f === 'startDate') continue;
-    if (!tdFieldFilled(state, f)) return false;
-  }
-  return true;
-};
