@@ -1040,18 +1040,46 @@
   function _itemCategory(it) {
     return _catLabel((it && (it.category || 'Other')) ? String(it.category).trim() : 'Other');
   }
-  // Same-role temp/activity overlap tests. 'any' on either side matches.
-  function _sharedTempKey(a, b, GK) {
-    var ta = _itemTempTokens(a, GK), tb = _itemTempTokens(b, GK);
-    for (var x = 0; x < ta.length; x++) if (ta[x] === 'any' || tb.indexOf(ta[x]) !== -1) return true;
-    for (var y = 0; y < tb.length; y++) if (tb[y] === 'any') return true;
-    return false;
+  // A recommendation must reason about the WHOLE coverage, not just one
+  // shared token. Two shells that both cover 8–12°C are not interchangeable
+  // when one also covers <0°C or adds an activity: the heavier one earns its
+  // place. 'any' is the full axis, so it covers every explicit value; an
+  // explicit set is stored sorted so equality does not depend on click order.
+  function _recoAxisCov(tokens) {
+    if (!tokens || tokens.indexOf('any') !== -1) return { all: true, keys: [] };
+    var seen = {}, keys = [];
+    for (var i = 0; i < tokens.length; i++) {
+      var k = String(tokens[i]);
+      if (!k || seen[k]) continue;
+      seen[k] = true;
+      keys.push(k);
+    }
+    keys.sort();
+    return { all: false, keys: keys };
   }
-  function _sharedActKey(a, b, GK) {
-    var aa = _itemActTokens(a, GK), ab = _itemActTokens(b, GK);
-    for (var x = 0; x < aa.length; x++) if (aa[x] === 'any' || ab.indexOf(aa[x]) !== -1) return true;
-    for (var y = 0; y < ab.length; y++) if (ab[y] === 'any') return true;
-    return false;
+  function _recoItemCoverage(item, GK) {
+    return {
+      temp: _recoAxisCov(_itemTempTokens(item, GK)),
+      act: _recoAxisCov(_itemActTokens(item, GK))
+    };
+  }
+  function _recoAxisCovers(a, b) {
+    if (a.all) return true;
+    if (b.all) return false;
+    for (var i = 0; i < b.keys.length; i++) if (a.keys.indexOf(b.keys[i]) === -1) return false;
+    return true;
+  }
+  function _recoAxisEqual(a, b) {
+    if (a.all || b.all) return a.all === b.all;
+    if (a.keys.length !== b.keys.length) return false;
+    for (var i = 0; i < a.keys.length; i++) if (a.keys[i] !== b.keys[i]) return false;
+    return true;
+  }
+  function _recoCoverageCovers(a, b) {
+    return _recoAxisCovers(a.temp, b.temp) && _recoAxisCovers(a.act, b.act);
+  }
+  function _recoCoverageEqual(a, b) {
+    return _recoAxisEqual(a.temp, b.temp) && _recoAxisEqual(a.act, b.act);
   }
 
   // Layer a closet item occupies for its category — reuses GearKit.layerFor
@@ -1100,8 +1128,21 @@
     var n = String(item.name || item.item || '').toLowerCase();
     var k = [];
     if (/\b(jacket|shell|hoody|hoodie|top|shirt|pullover|parka|coat|puffy|windbreaker|windshirt|poncho|vest|jersey|baselayer|base\s*layer|midlayer|mid\s*layer)\b/.test(n)) k.push('top');
-    if (/\b(pants|trousers|tights|bottoms|shorts)\b/.test(n)) k.push('bottom');
-    if (/\b(rain|hardshell|hard\s?shell|waterproof)\b/.test(n)) k.push('rain');
+    if (/\b(pants|trousers|tights|leggings|bottoms|shorts|skirt|skort)\b/.test(n)) k.push('bottom');
+    // Garment KIND, so "Bottoms" does not make running shorts, tights and
+    // storm pants one interchangeable role. This is the failure the grouping
+    // audit surfaced: every one of them was 'bottom', so the lightest shorts
+    // became the keeper for a pile of genuinely different trousers.
+    if (/\bshorts?\b/.test(n)) k.push('shorts');
+    if (/\btights?\b|\bleggings?\b/.test(n)) k.push('tights');
+    if (/\bpants?\b|\btrousers?\b/.test(n)) k.push('pants');
+    if (/\b(skirt|skort)\b/.test(n)) k.push('skirt');
+    // Footwear is its own kind: boots and running shoes are not stand-ins for
+    // one another even when their temperature bands match (user example).
+    if (/\b(boots?|shoes?|sneakers?|trainers?|runners?|sandals?)\b/.test(n)) k.push('footwear');
+    if (/\bboots?\b/.test(n)) k.push('boot');
+    else if (/\b(shoes?|sneakers?|trainers?|runners?|sandals?)\b/.test(n)) k.push('shoe');
+    if (/\b(rain|hardshell|hard\s?shell|waterproof|storm)\b/.test(n)) k.push('rain');
     if (/\bsoftshell\b|\bsoft\s?shell\b|\bsoft\b/.test(n)) k.push('soft');
     if (/\bwind\w*\b/.test(n)) k.push('wind');
     if (/\b(down|puffy|insulated|parka)\b/.test(n)) k.push('insulated');
@@ -1280,34 +1321,120 @@
     return out;
   }
 
-  // Build one duplicate group from an index set: keep the lightest, sell the
-  // rest, sum the dropped weight.
-  function _recoGroupFromIdxs(items, idxList, GK, reason) {
-    var ranked = idxList.map(function (i) {
-      return { idx: i, w: _itemWeightG(items[i]) };
-    }).sort(function (x, y) { return x.w - y.w; });
-    var keep = ranked[0];
-    var sell = ranked.slice(1).map(function (s) {
-      return { idx: s.idx, name: String(items[s.idx].name || items[s.idx].item || 'Item'), weight: s.w };
-    });
+  // Build one duplicate group from an index set. `keepIdx` is the coverage
+  // winner chosen by _recoCoverageGroups; it is never heavier than a sell
+  // item. `kind` lets the findings row split exact repeats from same-role
+  // groups without depending on the localized reason text.
+  function _recoGroupFromIdxs(items, idxList, GK, reason, keepIdx, kind) {
+    var keep = (keepIdx != null && idxList.indexOf(keepIdx) !== -1) ? keepIdx : idxList[0];
+    var sell = [];
+    for (var i = 0; i < idxList.length; i++) {
+      var ix = idxList[i];
+      if (ix === keep) continue;
+      sell.push({ idx: ix, name: String(items[ix].name || items[ix].item || 'Item'), weight: _itemWeightG(items[ix]) });
+    }
+    sell.sort(function (x, y) { return x.weight - y.weight; });
     var drop = 0;
-    for (var i = 0; i < sell.length; i++) drop += sell[i].weight;
+    for (var s = 0; s < sell.length; s++) drop += sell[s].weight;
     return {
-      keepIdx: keep.idx,
-      keepName: String(items[keep.idx].name || items[keep.idx].item || 'Item'),
-      keepWeight: keep.w,
+      kind: kind || 'redundant',
+      keepIdx: keep,
+      keepName: String(items[keep].name || items[keep].item || 'Item'),
+      keepWeight: _itemWeightG(items[keep]),
       sell: sell, drop: drop, reason: reason
     };
   }
 
-  // Union-find over item indices to cluster redundant pairs into components.
+  // A candidate may stand in for another only when it covers every temperature
+  // band AND every activity the other covers, and is no heavier. Ties prefer
+  // the broader item, then the earlier index (stable and acyclic).
+  function _recoKeeperBetter(items, a, b, covs) {
+    var wa = _itemWeightG(items[a]), wb = _itemWeightG(items[b]);
+    if (wa !== wb) return wa < wb;
+    var aCoversB = _recoCoverageCovers(covs[a], covs[b]);
+    var bCoversA = _recoCoverageCovers(covs[b], covs[a]);
+    if (aCoversB !== bCoversA) return aCoversB;
+    return a < b;
+  }
+
+  // Cluster a candidate set by coverage-safe replacement. Each item points at
+  // the best (lightest, then broadest) item that fully covers it and is no
+  // heavier; the root of each keeper chain is the one to keep. Components are
+  // only formed through those safe edges, so an extra band or activity always
+  // stops a heavier item from being sold — the "UL Softshell vs Softshell"
+  // case where the heavier shell earns its place by covering more weather.
+  function _recoCoverageGroups(items, idxList, GK, kind) {
+    if (idxList.length < 2) return [];
+    var covs = {};
+    for (var c = 0; c < idxList.length; c++) covs[idxList[c]] = _recoItemCoverage(items[idxList[c]], GK);
+
+    var keeper = {};
+    for (var p = 0; p < idxList.length; p++) {
+      var cand = idxList[p];
+      var best = null;
+      for (var q = 0; q < idxList.length; q++) {
+        var other = idxList[q];
+        if (other === cand) continue;
+        if (!_recoCoverageCovers(covs[other], covs[cand])) continue;
+        if (_itemWeightG(items[other]) > _itemWeightG(items[cand])) continue;
+        // Strictly better only: equal coverage + equal weight resolves by
+        // index, so two items cannot point at each other and cycle.
+        if (!_recoKeeperBetter(items, other, cand, covs)) continue;
+        if (best == null || _recoKeeperBetter(items, other, best, covs)) best = other;
+      }
+      if (best != null) keeper[cand] = best;
+    }
+
+    function root(idx) {
+      var seen = {};
+      while (keeper[idx] != null && !seen[idx]) {
+        seen[idx] = true;
+        idx = keeper[idx];
+      }
+      return idx;
+    }
+
+    var buckets = {};
+    for (var b = 0; b < idxList.length; b++) {
+      var ix = idxList[b];
+      if (keeper[ix] == null) continue;
+      var r = root(ix);
+      (buckets[r] = buckets[r] || []).push(ix);
+    }
+
+    var out = [];
+    var roots = Object.keys(buckets);
+    for (var g = 0; g < roots.length; g++) {
+      var keep = Number(roots[g]);
+      var members = [keep].concat(buckets[roots[g]]);
+      var sameCoverage = true;
+      for (var m = 0; m < members.length; m++) {
+        if (!_recoCoverageEqual(covs[members[m]], covs[keep])) { sameCoverage = false; break; }
+      }
+      var reason = kind === 'exact'
+        ? _t('panel.gearCloset.recoWhyExact', 'Exact duplicate')
+        : (sameCoverage
+          ? _t('panel.gearCloset.recoWhySameCoverage', 'Same role — covers the same temperature range & activity')
+          : _t('panel.gearCloset.recoWhyLighter', 'Lighter option covers at least the same temperature range & activity'));
+      out.push(_recoGroupFromIdxs(items, members, GK, reason, keep, kind));
+    }
+    return out;
+  }
+
   function _recoDuplicates(items, GK) {
     var kit = GK || _recoGk();
     var n = items.length;
     var groups = [];
     var consumed = {};
 
-    // 1) Exact normalized-name duplicates (same name + category).
+    function consume(group) {
+      consumed[group.keepIdx] = true;
+      for (var s = 0; s < group.sell.length; s++) consumed[group.sell[s].idx] = true;
+    }
+
+    // 1) Exact normalized-name duplicates (same name + category). The name is
+    // strong evidence, but the sell advice still respects full coverage: a
+    // same-name entry with extra bands/activities is never the one to sell.
     var byNorm = {};
     for (var i = 0; i < n; i++) {
       var nm = _normItemName(items[i].name || items[i].item || '');
@@ -1318,65 +1445,36 @@
     var nk = Object.keys(byNorm);
     for (var x = 0; x < nk.length; x++) {
       var bucket = byNorm[nk[x]];
-      if (bucket.length >= 2) {
-        for (var z = 0; z < bucket.length; z++) consumed[bucket[z]] = true;
-        groups.push(_recoGroupFromIdxs(items, bucket, kit, 'Exact duplicate'));
+      if (bucket.length < 2) continue;
+      var exactGroups = _recoCoverageGroups(items, bucket, kit, 'exact');
+      for (var eg = 0; eg < exactGroups.length; eg++) {
+        groups.push(exactGroups[eg]);
+        consume(exactGroups[eg]);
       }
     }
 
-    // 2) Same-role redundant: same category + same recognizable subcategory +
-    //    same detectable TYPE + overlapping best-for temp AND activity →
-    //    heavier/duplicate alternatives (user rule: different subcategories or
-    //    different types — Softshell vs Rain Shell — are different items).
-    var parent = {};
-    function find(idx) {
-      if (parent[idx] == null) return idx;
-      parent[idx] = find(parent[idx]);
-      return parent[idx];
+    // 2) Same-role redundant: same category + recognizable subcategory +
+    //    same detectable TYPE. Coverage is the WHOLE temperature/activity set,
+    //    and only a no-heavier item that covers at least as much can replace
+    //    another. Different garment kinds (shorts vs pants, boots vs shoes)
+    //    and different activity sets stay separate.
+    var byRole = {};
+    for (var r = 0; r < n; r++) {
+      if (consumed[r]) continue;
+      var sub = _recoSubKey(items[r]);
+      var sig = _recoTypeSig(items[r]);
+      if (!sub || !sig) continue;
+      var role = _itemCategory(items[r]) + '|' + sub + '|' + sig;
+      (byRole[role] = byRole[role] || []).push(r);
     }
-    function union(a, b) {
-      var ra = find(a), rb = find(b);
-      if (ra !== rb) parent[rb] = ra;
-    }
-    var redundantPairs = [];
-    for (var p = 0; p < n; p++) {
-      if (consumed[p]) continue;
-      for (var q = p + 1; q < n; q++) {
-        if (consumed[q]) continue;
-        if (_itemCategory(items[p]) !== _itemCategory(items[q])) continue;
-        // Same role = same category + same recognizable subcategory AND the
-        // same detectable TYPE (user rule: to sell means 2 of the SAME type —
-        // e.g. two rain shells — covering the same temps/activities; a
-        // Softshell vs Rain Shell are different types despite sharing 'Shells').
-        // Items we can't recognize (no subcategory / no type word in the name)
-        // are never same-role grouped — a miss beats a false "sell this".
-        var subA = _recoSubKey(items[p]), subB = _recoSubKey(items[q]);
-        if (!subA || subA !== subB) continue;
-        var sigA = _recoTypeSig(items[p]), sigB = _recoTypeSig(items[q]);
-        if (!sigA || sigA !== sigB) continue;
-        if (!_sharedTempKey(items[p], items[q], kit)) continue;
-        if (!_sharedActKey(items[p], items[q], kit)) continue;
-        union(p, q);
-        redundantPairs.push({ a: p, b: q });
-      }
-    }
-    if (redundantPairs.length) {
-      var compRoot = {};
-      for (var c = 0; c < n; c++) {
-        if (consumed[c]) continue;
-        var root = find(c);
-        (compRoot[root] = compRoot[root] || []).push(c);
-      }
-      var cr = Object.keys(compRoot);
-      for (var g = 0; g < cr.length; g++) {
-        var comp = compRoot[cr[g]];
-        if (comp.length < 2) continue;
-        var pair = redundantPairs.filter(function (pp) { return comp.indexOf(pp.a) !== -1 && comp.indexOf(pp.b) !== -1; })[0];
-        var reason = (pair && _sharedTempKey(items[pair.a], items[pair.b], kit))
-          ? (pair && _sharedActKey(items[pair.a], items[pair.b], kit) ? 'Same role — covers the same temperature range & activity' : 'Covers the same temperature range')
-          : 'Heavier alternative for the same role';
-        for (var cc = 0; cc < comp.length; cc++) consumed[comp[cc]] = true;
-        groups.push(_recoGroupFromIdxs(items, comp, kit, reason));
+    var rk = Object.keys(byRole);
+    for (var y = 0; y < rk.length; y++) {
+      var roleBucket = byRole[rk[y]];
+      if (roleBucket.length < 2) continue;
+      var roleGroups = _recoCoverageGroups(items, roleBucket, kit, 'redundant');
+      for (var rg = 0; rg < roleGroups.length; rg++) {
+        groups.push(roleGroups[rg]);
+        consume(roleGroups[rg]);
       }
     }
 
@@ -1438,10 +1536,11 @@
     // duplicate groups into literal repeats (exact) vs same-role redundants so
     // the row can tell "2 rain shells you own" apart from "4 dog items that
     // are actually different" (user rule: to sell = the SAME type covering
-    // the same temps/activities).
+    // the same temps/activities). `kind` is language-independent; the visible
+    // reason is localized, so it must not decide this split.
     var dupExact = 0, dupRedundant = 0;
     for (var gi = 0; gi < dupes.groups.length; gi++) {
-      if (dupes.groups[gi].reason.indexOf('Exact') === 0) dupExact++;
+      if (dupes.groups[gi].kind === 'exact') dupExact++;
       else dupRedundant++;
     }
     return {
