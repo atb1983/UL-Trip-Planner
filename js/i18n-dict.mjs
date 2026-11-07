@@ -3859,7 +3859,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.gear.unpackedHint': 'It is out of the bag, and off this trip\u2019s weight.',
     'widget.activeTrip.gear.tileDead': 'Dead Wt',
     'widget.activeTrip.gear.openPack': 'Open Gear Pack',
-    'widget.activeTrip.tab.packReport': '🎒 Pack Report',
+    'widget.activeTrip.tab.status': '📊 Status',
+    'widget.activeTrip.tab.summary': '📊 Summary',
+    'widget.activeTrip.tab.briefing': '📋 Briefing',
+    'widget.activeTrip.tab.deadWeight': '⚖️ Dead Weight',
+    'widget.activeTrip.tab.gearPack': '🎒 Gear Pack',
+
     'widget.gearWeightFull.totalPacked': 'Total packed',
     'widget.gearWeightFull.overTarget': 'Over UL target',
     'widget.gearWeightFull.underTarget': 'Under UL target',
