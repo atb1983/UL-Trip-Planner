@@ -207,7 +207,7 @@ globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, stat
   var whereParts = [];
   if (routeLabel) {
     var rStops = Math.max(0, (state.destinations ? state.destinations.length : 0));
-    whereParts.push('🗺️ ' + routeLabel + (rStops > 0 ? ' · ' + rStops + ' stops' : ''));
+    whereParts.push('🗺️ ' + routeLabel + (rStops > 0 ? ' · ' + rStops + ' ' + (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.route.stopsPeek', 'stops') : 'stops') : ''));
   } else {
     if (state.origin) whereParts.push(tdFormatLocation(state.originName || state.origin));
     if (state.destination) whereParts.push('➔ ' + tdFormatLocation(state.destination));
@@ -309,7 +309,7 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   if (distPill) {
     var label = (typeof tdTripDistanceLabel === 'function')
       ? tdTripDistanceLabel(state) : '';
-    distPill.textContent = label || _tdT('designer.details.noDistance', 'No distance set');
+    distPill.textContent = label || (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.details.noDistance', 'No distance set') : 'No distance set');
   }
   // The ⛰️ elevation pill is refreshed by the SAME pass, through the same
   // canvas-resolving rule — it used to be gated behind `if (!distPill) return`,
@@ -318,7 +318,7 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   if (elevPill) {
     var elevLabel = (typeof tdTripAscentLabel === 'function')
       ? tdTripAscentLabel(state) : '';
-    elevPill.textContent = elevLabel || _tdT('designer.details.noElevation', 'No elevation set');
+    elevPill.textContent = elevLabel || (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.details.noElevation', 'No elevation set') : 'No elevation set');
   }
   // 📝 Notes character counter: the field's OWN maxlength is the limit and its
   // value is the count, so the reading is derived here rather than stored
