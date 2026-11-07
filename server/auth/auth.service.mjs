@@ -7,6 +7,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
+import { emailMatch, normalizeEmail, normalizeUsername } from './identity.mjs';
 
 export function createAuthService({ emailService, getBaseUrl, deleteUserData, verifyUserDataDeleted, externalFetch, toPublicUser, db, apiKeyCrypto, apiKeyEncryptionKey }) {
   const User = mongoose.model('User');
@@ -82,7 +83,14 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     const captchaCheck = await verifyTurnstileToken(req);
     if (!captchaCheck.ok) throw Object.assign(new Error(captchaCheck.error), { status: 400 });
 
-    const { username, email, password } = req.body;
+    const { password } = req.body;
+    // ONE spelling per identity. Emails are matched (and stored) lowercased, and
+    // names without surrounding whitespace, so a second attempt cannot slip past
+    // the uniqueness check because the user typed `Sam@…` after `sam@…` (the
+    // unique index then rejected the save with a raw 11000, which the route
+    // reported as "Registration failed").
+    const email = normalizeEmail(req.body.email);
+    const username = normalizeUsername(req.body.username);
     if (!username || !email || !password) {
       throw Object.assign(new Error('Username, email, and password are required'), { status: 400 });
     }
@@ -90,11 +98,26 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
       throw Object.assign(new Error('Password must be at least 6 characters'), { status: 400 });
     }
 
-    const existingUser = await User.findOne({ $or: [{ email }, { username }] });
-    if (existingUser) {
+    // The two collisions are DIFFERENT problems with different fixes, and the
+    // old answer — "Unable to create an account with those details. Please
+    // try again." — named neither. A user whose email already exists was told
+    // to retry a registration that could never succeed, with no sign-in or
+    // reset route named (user report from production: that exact message,
+    // repeatedly). Registration already reveals that ONE of the two is taken;
+    // saying WHICH one does not widen that, and it is the only answer the user
+    // can act on.
+    const existingEmail = await User.findOne(emailMatch(email));
+    if (existingEmail) {
       throw Object.assign(
-        new Error('Unable to create an account with those details. Please try again.'),
-        { status: 400 }
+        new Error('An account with this email already exists. Sign in, or use Forgot password to reset it.'),
+        { status: 409, code: 'EMAIL_TAKEN' }
+      );
+    }
+    const existingName = await User.findOne({ username });
+    if (existingName) {
+      throw Object.assign(
+        new Error('That name is already in use. Please pick another.'),
+        { status: 400, code: 'USERNAME_TAKEN' }
       );
     }
 
@@ -114,7 +137,23 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
       text: 'Welcome to Trip Dialed! Verify your email by opening this link (valid for 24 hours): ' + verifyUrl
     });
 
-    await newUser.save();
+    // The pre-checks above can still race a second submit (or another tab):
+    // the unique index is the real gate, so its 11000 gets the same actionable
+    // answer instead of a generic 500. `keyPattern` says which field won.
+    try {
+      await newUser.save();
+    } catch (err) {
+      if (err && err.code === 11000) {
+        const emailClash = !!(err.keyPattern && err.keyPattern.email);
+        throw Object.assign(
+          new Error(emailClash
+            ? 'An account with this email already exists. Sign in, or use Forgot password to reset it.'
+            : 'That name is already in use. Please pick another.'),
+          { status: emailClash ? 409 : 400 }
+        );
+      }
+      throw err;
+    }
     return { user: newUser };
   }
 
@@ -139,8 +178,8 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
 
   /** Send a password reset email. Always responds success to prevent enumeration. */
   async function forgotPassword(req) {
-    const { email } = req.body;
-    const user = await User.findOne({ email, authType: 'local' });
+    const email = normalizeEmail(req.body.email);
+    const user = await User.findOne({ ...emailMatch(email), authType: 'local' });
 
     if (user) {
       const resetToken = crypto.randomBytes(32).toString('hex');
@@ -262,7 +301,13 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     if (req.isAuthenticated && req.isAuthenticated() && req.user) {
       user = await User.findById(req.user.id);
     } else if (req.body && req.body.email) {
-      user = await User.findOne({ email: req.body.email, authType: 'local' });
+      // Same identity spelling as registration and login: the stored email is
+      // trimmed and lowercased, so a mixed-case resend would otherwise find no
+      // account and silently answer success without sending anything.
+      user = await User.findOne({
+        ...emailMatch(req.body.email),
+        authType: 'local'
+      });
     }
 
     if (!user || user.isEmailVerified) {

@@ -152,9 +152,51 @@ async function main() {
     await expectThrows(h.service.register(req({ body: { username: 'a', email: 'b@c.d', password: 'short' } })),
       'register: short password rejected', 400);
 
+    // A taken EMAIL and a taken NAME are different answers: the first one has
+    // an account to sign in to, the second one only needs a new name. The old
+    // generic message sent both users back to a form that could never succeed.
     const dup = makeHarness({ findOne: async () => userDoc({ email: 'b@c.d' }) });
-    await expectThrows(dup.service.register(req({ body: { username: 'a', email: 'b@c.d', password: 'secret123' } })),
-      'register: duplicate user rejected with generic error', 400);
+    try {
+      await dup.service.register(req({ body: { username: 'a', email: 'b@c.d', password: 'secret123' } }));
+      ok(false, 'register: duplicate email rejected (expected a throw, got success)');
+    } catch (err) {
+      ok(err && err.status === 409, 'register: duplicate email rejected with 409');
+      ok(/already exists/i.test(err.message) && /sign in|forgot password/i.test(err.message),
+        'register: duplicate email names sign-in / password reset');
+    }
+
+    let nameCalls = 0;
+    const nameDup = makeHarness({
+      findOne: async () => (++nameCalls === 1 ? null : userDoc({ username: 'a' })),
+    });
+    try {
+      await nameDup.service.register(req({ body: { username: 'a', email: 'new@example.com', password: 'secret123' } }));
+      ok(false, 'register: duplicate name rejected (expected a throw, got success)');
+    } catch (err) {
+      ok(err && err.status === 400, 'register: duplicate name rejected with 400');
+      ok(/name is already in use/i.test(err.message) && /pick another/i.test(err.message),
+        'register: duplicate name asks for another name');
+    }
+
+    // ONE spelling per identity: whitespace is trimmed and the email is
+    // lowercased before the uniqueness lookup AND before storage. Without this,
+    // ` Sam@… ` misses the lowercase pre-check and the unique index turns the
+    // save into a raw 11000 → "Registration failed".
+    const lookups = [];
+    const norm = makeHarness({
+      findOne: async (q) => { lookups.push(q); return null; },
+    });
+    await norm.service.register(req({
+      body: { username: '  Alex  ', email: '  Alex@Example.COM ', password: 'secret123' },
+    }));
+    ok(lookups[0] && lookups[0].email
+      && lookups[0].email.$options === 'i'
+      && lookups[0].email.$regex === '^alex@example\\.com$',
+      'register: email lookup is the escaped, case-insensitive trimmed spelling');
+    ok(lookups[1] && lookups[1].username === 'Alex',
+      'register: name lookup uses the trimmed spelling');
+    ok(norm.savedDocs[0].email === 'alex@example.com' && norm.savedDocs[0].username === 'Alex',
+      'register: stored identity uses the same spelling that was checked');
 
     const okH = makeHarness();
     const out = await okH.service.register(req({ body: { username: 'alex', email: 'alex@example.com', password: 'secret123' } }));

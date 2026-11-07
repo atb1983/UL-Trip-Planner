@@ -228,7 +228,11 @@ function buildCspDirectives(production) {
     // The strictest framing answer available, and it outranks the
     // `X-Frame-Options: SAMEORIGIN` header set below.
     "frame-ancestors 'none'",
-    'block-all-mixed-content',
+    // `block-all-mixed-content` is deliberately absent: browsers now report it
+    // as obsolete (mixed content display upgrading replaced it), and shipping a
+    // directive the browser reads and warns about on every page is noise. The
+    // directive below is the modern half and does the upgrading.
+    //
     // Production is served over HTTPS; this is what upgrades any http:// asset
     // a stale cached document still references. It is absent in development
     // because upgrading localhost to https breaks the dev server.
