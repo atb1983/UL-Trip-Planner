@@ -2852,12 +2852,19 @@ async function runTests() {
       && /call\('stageLeave'/.test(editModalSrc),
       'painting a stage records nothing; only leaving one counts as a visit');
     t.assert(/var reviewDone = !!packConfirmed;/.test(mjsSrc)
-      && /packmap: reviewDone && !!_gpJourneySeen\.packmap/.test(mjsSrc)
-      && /deadweight: reviewDone && !!_gpJourneySeen\.deadweight/.test(mjsSrc),
-      'and the review stages stay open until the pack is confirmed');
+      && /packmap: tapped\.packmap === true \|\| \(reviewDone && _gpJourneySeen\.packmap === true\)/.test(mjsSrc)
+      && /deadweight: tapped\.deadweight === true \|\| \(reviewDone && _gpJourneySeen\.deadweight === true\)/.test(mjsSrc),
+      'a review stage ticked by the flow still needs the pack confirmed; a TAPPED one does not');
     t.assert(/if \(from && from !== to\) _gpJourneySeen\[from\] = true/.test(mjsSrc)
-      && /session !== _gpJourneySession/.test(mjsSrc),
-      'only the stage being left is recorded, and a new dialog session starts clean');
+      && /function _gpJourneySync\(session\)/.test(mjsSrc)
+      && /_gpJourneyTouched = Object\.create\(null\)/.test(mjsSrc)
+      && /stageEnter: function \(session, stage\)/.test(mjsSrc),
+      'leaving records a visit, tapping records a done declaration, and a new dialog session starts clean');
+    // The dialog asks for that declaration ONLY on a user activation: the mount's
+    // own `setMode` must not tick the stage it opens on.
+    t.assert(/if \(opts && opts\.activate === true\) call\('stageEnter'/.test(editModalSrc)
+      && /setMode\(seg\.getAttribute\('data-gp-em-mode'\) \|\| 'edit', \{ activate: true \}\)/.test(editModalSrc),
+      'a tap (or keyboard activation) declares its stage done; painting it does not');
     t.assert(/mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(mjsSrc)
       && /closeGearPackEditModal/.test(mjsSrc),
       'and keeps the panel handoff as the fallback when that dialog has nothing to show');
@@ -4241,6 +4248,13 @@ async function runTests() {
       'created: the Summary stage is painted — the flow is readable before it unlocks');
     t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('title="Dead weight unlocks once you confirm the pack"') !== -1,
       'created: the locked Dead Weight segment states its reason');
+    // A TAP IS THE DONE DECLARATION, draft pack included (user request: "if tap
+    // here we mark it as done"): the click is evidence the click happened, so it
+    // is not gated on the confirmation the audit itself waits for.
+    pre.clickSeg(1);
+    t.assert(pre.segBtns[1].getAttribute('data-gp-em-done') === '1',
+      'tapping How to Pack ticks it — even while the pack is still unconfirmed');
+    pre.clickSeg(0);
     pre.clickSeg(3);
     t.assert(pre.segBtns[0].getAttribute('aria-current') === 'step'
       && pre.segBtns[3].getAttribute('aria-current') !== 'step'
@@ -4256,27 +4270,26 @@ async function runTests() {
     // stage as done while the dialog stays open.
     const donePass = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
     // A CONFIRMED pack is a finished checklist (user request: "this is confirmed
-    // (confirm pack action) mark it as done as well"): Edit is the ONE stage
-    // ticked while it is still on screen, because the user already performed the
-    // act the stage is about. The rule "never tick the stage you are working in"
-    // still holds for the REVIEW stages nobody has opened yet.
+    // (confirm pack action) mark it as done as well"): Edit is ticked while it is
+    // still on screen, because the user already performed the act the stage is
+    // about. A stage nobody has TAPPED or walked through is not ticked.
     t.assert(donePass.segBtns[0].getAttribute('data-gp-em-done') === '1'
       && donePass.segBtns[1].getAttribute('data-gp-em-done') === 'false'
       && donePass.segBtns[2].getAttribute('data-gp-em-done') === 'false',
-      'a confirmed pack ticks Edit Pack; a review stage not yet read is not marked done');
-    donePass.clickSeg(2); // Summary — now the stage on screen
-    // A VISIT IS RECORDED WHEN THE STAGE IS LEFT (never when it is painted,
-    // which is the bug that ticked every review on an untouched trip). A started
-    // trip opens on Dead Weight, so switching to Summary finishes Dead Weight and
-    // Summary itself — now on screen — stays open.
-    t.assert(donePass.segBtns[3].getAttribute('data-gp-em-done') === '1'
-      && donePass.segBtns[2].getAttribute('data-gp-em-done') === 'false'
+      'a confirmed pack ticks Edit Pack; a stage not yet tapped is not marked done');
+    donePass.clickSeg(2); // Summary — the tap is the done declaration
+    // A TAP MARKS THE STAGE IT LANDS ON (user request: "if tap here we mark it
+    // as done"), so Summary is ticked even though it is the stage on screen. A
+    // started trip opens on Dead Weight, so the same tap also finishes Dead
+    // Weight by leaving it; painting alone still records nothing.
+    t.assert(donePass.segBtns[2].getAttribute('data-gp-em-done') === '1'
+      && donePass.segBtns[3].getAttribute('data-gp-em-done') === '1'
       && donePass.segBtns[0].getAttribute('data-gp-em-done') === '1',
-      'the stage left behind is done, the stage on screen is not, and the confirmed checklist stays done');
+      'the tapped stage is done on the spot, the stage left behind is done, and the confirmed checklist stays done');
     donePass.clickSeg(0); // back to the checklist
     t.assert(donePass.segBtns[2].getAttribute('data-gp-em-done') === '1'
       && donePass.segBtns[0].getAttribute('data-gp-em-done') === '1',
-      'the summary is marked done once it is behind the user, and the confirmed checklist stays done');
+      'the summary stays done, and the confirmed checklist stays done');
 
     // How to Pack is the map alone — no weight/advisory column beside it
     // (user request). The stage is published on the root so the stylesheet can
