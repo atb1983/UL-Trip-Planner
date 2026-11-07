@@ -1230,7 +1230,11 @@
   letter-spacing: 0.2px;
   padding: 6px 6px 3px 24px;
   text-transform: none;
-  background: none;
+  /* A quieter step of the parent's tinted band: the subcategory still reads as
+     its own block without competing with the category header above it. */
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 7%, transparent),
+    transparent 55%);
 }
 .gc-group-hdr[data-gc-depth="3"]::before {
   content: '▸';
@@ -1306,7 +1310,10 @@
 .gc-group-hdr-cell[data-gc-depth="2"] { font-size: 9.5px; padding: 6px 10px 6px 18px !important; }
 .gc-group-hdr-cell[data-gc-depth="3"] {
   font-size: 9px; padding: 5px 10px 5px 30px !important;
-  text-transform: none; background: none !important;
+  text-transform: none;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 7%, transparent),
+    transparent 55%) !important;
 }
 /* The depth-3 marker lives INSIDE the centred row (it is a flex item with the
    rest), not on the td — a ::before on the cell would sit on the text baseline
