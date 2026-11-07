@@ -1169,6 +1169,36 @@ function run() {
     'a token-only forecast (no UV reading anywhere) offers no sunglasses row');
   assert.equal(sunRows('range5_8', { condition: 'clear', rainPercent: 0, windKmh: 0, uvi: UV - 1 }).length, 0,
     'a sub-threshold UV index offers no sunglasses row');
+  // ONE sunglasses row in the whole catalog. The retired Essentials role used
+  // to ship a second `Sunglasses (Eye Protection)` row, so a high-UV trip drew
+  // the same physical item twice in adjacent columns (user report: "this is a
+  // duplicate, we have already this"). The item is Clothing > Accessories and
+  // it is offered once; no row may claim the retired `eyewear` role either.
+  const allSunglassRows = [];
+  const eyewearRows = [];
+  for (const cat of Object.keys(ENGINE_FIXTURE.coverageModel)) {
+    for (const row of fx.suggestFor(cat, 'range5_8', 'hiking', 'recommended', 'day', uvForecast)) {
+      if (/sunglass/i.test(row.name)) allSunglassRows.push(cat + ': ' + row.name);
+      if (row.layer === 'eyewear') eyewearRows.push(cat + ': ' + row.name);
+    }
+  }
+  assert.equal(allSunglassRows.length, 1,
+    `exactly one sunglasses row in the catalog (got ${allSunglassRows.join(', ') || 'none'})`);
+  assert.equal(eyewearRows.length, 0,
+    `no catalog row claims the retired eyewear role (got ${eyewearRows.join(', ') || 'none'})`);
+  // ONE sunglasses row in the WHOLE catalog, not one per category. The engine
+  // used to publish a second one (`Sunglasses (Eye Protection)`, Essentials)
+  // beside the Clothing accessory, and the optimizer drew both as two chips
+  // for one physical item (user report: "this is a duplicate"). The row is
+  // retired with the eyewear role; this pins the catalog so it cannot come back
+  // in any bucket, not just the one that held it.
+  const allSunRows = Object.keys(ENGINE_FIXTURE.coverageModel).reduce((acc, cat) =>
+    acc.concat(fx.suggestFor(cat, 'range5_8', 'hiking', 'recommended', 'day', uvForecast)
+      .filter((s) => /sunglass/i.test(String(s.name || '')))), []);
+  assert.equal(allSunRows.length, 1,
+    `the catalog carries exactly ONE sunglasses row, got ${allSunRows.map((s) => s.name).join(', ') || 'none'}`);
+  assert.equal(allSunRows[0].layer, 'acc',
+    'and it is the Clothing accessory row — no second eye-protection role');
   // Sunscreen stays what it was: unconditional. Sunglasses and eye protection
   // are the ACCESSORY role, so neither can stand in for the sunscreen one.
   assert.ok(k.requiredLayersForBand('Essentials', 'range5_8', 'clear').req.indexOf('sun') !== -1,
