@@ -384,6 +384,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // identical to its English counterpart string-wise — different
     // translation would confuse users who relocale mid-session).
     'common.close': 'Close',
+    'common.loading': 'Loading…',
     // Phase 54: locale.* keys for the floating language badge in the
     // .floating-support-cluster. Mirror the canonical strings in
     // src/auth/Login.html's locale dict (same keys, same en/es flip
@@ -6908,6 +6909,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'cta.desc': 'Start building your optimal gear list today. Access all tools completely free on the web or on your mobile device.',
     'cta.title': 'Ready to Trip Dialed?',
     'currentLocation.empty.sub': 'Type a city, drop a pin, or use GPS →',
+    'dashboard.canvas.filter.label': 'Filters',
     'dashboard.canvas.customize': '⚙ Customize',
     'dashboard.canvas.customizeSubtle': '(...)',
     'dashboard.canvas.filter.all': 'All',
@@ -9552,6 +9554,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // the "?" button title and aria-label share an identical Spanish
     // string by design (see en comment).
     'common.close': 'Cerrar',
+    'common.loading': 'Cargando…',
     'common.minShort': 'min',
     'common.dayLower': 'día',
     'common.daysLower': 'días',
@@ -15465,6 +15468,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'cta.desc': 'Empieza a construir tu lista de equipo óptima hoy. Accede a todas las herramientas gratis en la web o en tu dispositivo móvil.',
     'cta.title': '¿Listo para Trip Dialed?',
     'currentLocation.empty.sub': 'Escribe una ciudad, suelta un marcador o usa el GPS →',
+    'dashboard.canvas.filter.label': 'Filtros',
     'dashboard.canvas.customize': '⚙ Personalizar',
     'dashboard.canvas.customizeSubtle': '(...)',
     'dashboard.canvas.filter.all': 'Todos',
