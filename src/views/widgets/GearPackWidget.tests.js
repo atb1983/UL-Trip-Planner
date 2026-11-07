@@ -1857,7 +1857,7 @@ async function runTests() {
     };
     const wxScope = { querySelector(sel) { return sel === '[data-gp-wx-template]' ? wxTpl : null; } };
     const wxOpen = {
-      getAttribute(name) { return name === 'aria-label' ? 'Weather rules' : null; },
+      getAttribute(name) { return name === 'aria-label' ? 'Trip rules' : null; },
       closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : sel === '.gp-pack-context' ? wxScope : null; },
       // A real button: the Enter path forwards to `.click()`, which dispatches a
       // click that bubbles to the card's delegated handler.
@@ -1873,8 +1873,13 @@ async function runTests() {
       target: { closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : null; } },
     });
     t.assert(shown.length === 1, 'the `?` opens a dialog');
-    t.assert(shown[0].id === 'gp-wx-rules' && shown[0].title === 'Weather rules',
+    t.assert(shown[0].id === 'gp-wx-rules' && shown[0].title === 'Trip rules',
       'it is the shell modal, titled by the `?` it was opened from');
+    // The dialog is not weather-only any more (user request): it states the trip
+    // rules and the closet gap, with the optimizer's own readiness ring.
+    t.assert(coreSrc.indexOf('gp-wx-hud') !== -1 && coreSrc.indexOf('_tripRulesSection') !== -1
+      && coreSrc.indexOf('_gapListHtml') !== -1,
+      'the rules dialog carries the readiness gauge, the trip rules and the gap list');
     t.assert(shown[0].bodyHtml.indexOf('wx-rule-chip') !== -1
       && shown[0].bodyHtml.indexOf('gp-wx-ctx') !== -1
       && shown[0].bodyHtml.indexOf('gp-wx-dialog-lead') !== -1,

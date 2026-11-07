@@ -7044,6 +7044,132 @@ function _scanTripTemps(dayArr, draft) {
   // SHAPE — an overnight trip is built from the low, a day trip from the day's
   // band. It used to be guessed from a single reading, which is how an
   // 11 °C / 27 °C one-nighter was described as a heat trip (see below).
+  // ── TRIP RULES + READINESS ─────────────────────────────────────────────
+  //
+  // This dialog explained the WEATHER only. It is a dialog now, so it carries
+  // the other half of "why this list": the trip facts that shaped the pack —
+  // shape, companion, activity, length, coverage target — and the gap between
+  // what the plan recommends and what the closet actually holds (user request:
+  // "here we should show the trip rules. not just the weather rules… we also
+  // need to make clear why we are showing the items… does it make sense?").
+  //
+  // Every value reads the same owner the checklist reads — the trip draft, the
+  // recommendation rows' `_closetMatch`, and GearKit's activity vocabulary — so
+  // the explanation cannot describe a pack the rows do not show.
+  function _tripRuleChip(icon, label, value, why) {
+    return '<div class="wx-rule-chip">'
+      + '<div class="wx-rule-top"><span>' + icon + ' ' + _esc(label) + '</span>'
+      + (value ? '<span class="gp-wx-rule-val">' + _esc(value) + '</span>' : '') + '</div>'
+      + (why ? '<div class="wx-rule-action"><span>' + _esc(why) + '</span></div>' : '')
+      + '</div>';
+  }
+
+  function _tripRulesSection(draft, target) {
+    var chips = '';
+    var overnight = _isOvernightTrip(draft);
+    var nights = _nightsTxt(draft);
+    chips += _tripRuleChip('🌙', _t('widget.gearpack.rules.shape', 'Shape'),
+      overnight ? _t('widget.gearpack.rules.overnight', 'Overnight') : _t('widget.gearpack.rules.dayTrip', 'Day trip'),
+      overnight
+        ? _tWith('widget.gearpack.rules.overnightWhy', 'Sleep system and shelter added for {nights}.', { nights: nights })
+        : _t('widget.gearpack.rules.dayTripWhy', 'No sleep or shelter gear.'));
+    // A companion is stated only when one is actually coming — "no dog" is the
+    // absence the strip already stopped announcing (user request), so the rules
+    // list does not reintroduce it.
+    var pets = [];
+    try { pets = _tripPartyPets(draft); } catch (_) { pets = []; }
+    if (pets.length) {
+      var names = [];
+      for (var pi = 0; pi < pets.length && names.length < 3; pi++) {
+        if (pets[pi] && pets[pi].name) names.push(String(pets[pi].name));
+      }
+      var petNames = names.join(' · ') || _t('widget.gearpack.rules.companionPets', 'Your pet');
+      chips += _tripRuleChip('🐾', _t('widget.gearpack.rules.companion', 'Companion'), petNames,
+        _tWith('widget.gearpack.rules.companionWhy', '{names} coming — dog gear added.', { names: petNames }));
+    }
+    var actKey = draft && draft.activity ? String(draft.activity) : '';
+    if (actKey && actKey !== 'any') {
+      var gk = _gk();
+      var actMeta = (gk && typeof gk.actMeta === 'function') ? gk.actMeta(actKey) : null;
+      var actLabel = (actKey === 'custom' && draft.customActivityName)
+        ? String(draft.customActivityName)
+        : ((actMeta && actMeta.label) || actKey);
+      chips += _tripRuleChip((actMeta && actMeta.icon) || '🥾',
+        _t('widget.gearpack.rules.activity', 'Activity'), actLabel,
+        _tWith('widget.gearpack.rules.activityWhy', '{activity} picks from the catalog.', { activity: actLabel }));
+    }
+    if (_isQuickTrip(draft)) {
+      chips += _tripRuleChip('⚡', _t('widget.gearpack.rules.quickTrip', 'Quick trip'), '',
+        _t('widget.gearpack.rules.quickTripWhy', 'Under 6 h — no overnight gear.'));
+    }
+    if (target) {
+      chips += _tripRuleChip('🎯', _t('widget.gearpack.rules.target', 'Coverage target'), '', _esc(target));
+    }
+    return '<section class="gp-wx-section"><h4>'
+      + _t('widget.gearpack.rules.title', 'Trip rules') + '</h4>'
+      + '<div class="gp-wx-manual-triggers gp-wx-trip-triggers">' + chips + '</div></section>';
+  }
+
+  // The gap is the honest bridge between "we recommend 14 items" and "your
+  // readiness is 8%": the same rows the checklist adds, grouped by category, so
+  // the score has a visible cause instead of being a number with no evidence.
+  function _gapListHtml(missingItems) {
+    var byCat = {}, order = [];
+    for (var gi = 0; gi < (missingItems || []).length; gi++) {
+      var mi = missingItems[gi];
+      if (!mi || mi._closetMatch) continue;
+      var cat = String(mi.category || 'Other');
+      if (!byCat[cat]) { byCat[cat] = []; order.push(cat); }
+      byCat[cat].push(String(mi.name || mi._name || 'Item'));
+    }
+    var rows = '';
+    for (var oi = 0; oi < order.length; oi++) {
+      var catName = order[oi];
+      var items = byCat[catName];
+      var shown = items.slice(0, 6).join(', ');
+      if (items.length > 6) shown += ' +' + (items.length - 6);
+      rows += '<div class="gp-wx-gap-row"><span class="gp-wx-gap-cat">' + _esc(catName)
+        + ' · ' + items.length + '</span><span class="gp-wx-gap-items">' + _esc(shown) + '</span></div>';
+    }
+    if (!rows) rows = '<p class="gp-wx-gap-none">'
+      + _t('widget.gearpack.rules.noGaps', 'Every recommended item is already in your closet.') + '</p>';
+    return '<section class="gp-wx-section"><h4>'
+      + _t('widget.gearpack.rules.gapsTitle', 'Missing from your Gear Closet') + '</h4>' + rows + '</section>';
+  }
+
+  // The readiness HUD mirrors the Gear Optimizer's score button — same ring, same
+  // verdict words — so the two surfaces state one verdict about one trip.
+  function _readinessHudHtml(total, inCloset, missing) {
+    var pct = total > 0 ? Math.round((inCloset / total) * 100) : 100;
+    var verdict = pct >= 90 ? _t('panel.gearOptimizer.scoreDialed', 'Dialed')
+      : pct >= 75 ? _t('panel.gearOptimizer.scoreGood', 'Good')
+      : pct >= 50 ? _t('panel.gearOptimizer.scorePartial', 'Partial')
+      : _t('panel.gearOptimizer.scoreGaps', 'Gaps');
+    var color = pct >= 90 ? '#34d399' : pct >= 75 ? '#38bdf8' : pct >= 50 ? '#fbbf24' : '#f87171';
+    // 2πr with r = 15 → 94.25, the same ring the optimizer draws.
+    var offset = (94.25 - (94.25 * pct) / 100).toFixed(1);
+    var headline = total > 0
+      ? (missing > 0
+        ? _tWith('widget.gearpack.rules.hudGaps', '{missing} of {total} recommended items are not in your closet.', { missing: missing, total: total })
+        : _tWith('widget.gearpack.rules.hudCovered', 'All {total} recommended items are in your closet.', { total: total }))
+      : _t('widget.gearpack.rules.hudEmpty', 'No gear recommended for this trip yet.');
+    var counts = _tWith('widget.gearpack.rules.hudCounts', '{inCloset} in closet · {missing} missing', { inCloset: inCloset, missing: missing });
+    return '<div class="gp-wx-hud">'
+      + '<span class="gp-wx-hud-gauge">'
+        + '<svg viewBox="0 0 36 36" aria-hidden="true">'
+          + '<circle class="gp-wx-hud-bg" cx="18" cy="18" r="15"></circle>'
+          + '<circle class="gp-wx-hud-val" cx="18" cy="18" r="15" style="stroke:' + color + ';stroke-dashoffset:' + offset + ';"></circle>'
+        + '</svg>'
+        + '<span class="gp-wx-hud-pct" style="color:' + color + ';">' + pct + '%</span>'
+      + '</span>'
+      + '<div class="gp-wx-hud-txt">'
+        + '<strong style="color:' + color + ';">' + _esc(verdict) + '</strong>'
+        + '<span>' + _esc(headline) + '</span>'
+        + '<span class="gp-wx-hud-counts">' + _esc(counts) + '</span>'
+      + '</div>'
+    + '</div>';
+  }
+
   function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather, isManual, isPluginDisabled, isApiKeyMissing, draft) {
     if (!ctx) return '';
     // When no live or draft weather is available / plugin disabled / key missing:
@@ -7217,8 +7343,10 @@ function _scanTripTemps(dayArr, draft) {
         '<div class="gp-wx-txt"><strong>Packing Advisory</strong> &middot; Trail weather triggers' +
           ' <span class="gp-txt-missing">Mode switches live in Strategy above.</span>' +
         '</div>' +
-        _ruleChips +
-      '</div>';
+        '</div>' +
+        _tripRulesSection(draft, primary) +
+        '<section class="gp-wx-section"><h4>'
+          + _t('widget.gearpack.rules.weatherTitle', 'Weather rules') + '</h4>' + _ruleChips + '</section>';
     }
 
     var notOwned = 0, inCloset = 0;
@@ -7251,10 +7379,15 @@ function _scanTripTemps(dayArr, draft) {
     // not a child: that box is the icon-and-sentence row, so nesting a grid in
     // it would lay the chips out beside the text. One dialect for every mode
     // (see `_ruleChips` above).
-    return '<div class="gp-wx-ctx">' +
+    return _readinessHudHtml(recCount, inCloset, notOwned) +
+      '<div class="gp-wx-ctx">' +
       '<span class="gp-wx-ico">' + wxIcon + '</span>' +
       '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + primary + ': ' + summaryTxt + extraTxt + '</div>' +
-      '</div>' + _ruleChips;
+      '</div>' +
+      _tripRulesSection(draft, primary) +
+      '<section class="gp-wx-section"><h4>'
+        + _t('widget.gearpack.rules.weatherTitle', 'Weather rules') + '</h4>' + _ruleChips + '</section>' +
+      _gapListHtml(missingItems);
   }
 
   // Quick packed-items summary (user request): a card-scoped modal listing
