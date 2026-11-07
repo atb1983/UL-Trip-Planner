@@ -4062,8 +4062,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         + '<span class="gp-em-head-ico" aria-hidden="true">' + ico + '</span>'
         + '<span class="gp-em-head-lbl">' + _esc(label) + '</span></button>';
     };
-    var closetLbl = _tGp('widget.gearpack.v2.scCloset', 'Gear Closet');
-    var optLbl = _tGp('widget.gearpack.v2.scOptimizer', 'Gear Optimizer');
+    // The destinations are named for WHERE they go, in the dialog's own
+    // vocabulary: this header already sits on the Gear Pack, so repeating
+    // "Gear" on both buttons was noise (user request: "rename to Closet … and
+    // this one … rename it to Optimizer"). The panels themselves keep their
+    // full names.
+    var closetLbl = _tGp('widget.gearpack.v2.scCloset', 'Closet');
+    var optLbl = _tGp('widget.gearpack.v2.scOptimizer', 'Optimizer');
     var destButtons = btn('closet', '\uD83D\uDCE6', closetLbl, closetLbl, '')
       + btn('optimizer', '\u2699\uFE0F', optLbl, optLbl, '');
     // THE TWO REPORTS ARE STAGES NOW (How to Pack, Summary), so the header keeps
