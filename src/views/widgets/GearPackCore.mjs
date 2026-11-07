@@ -7080,7 +7080,7 @@ function _scanTripTemps(dayArr, draft) {
       + '</div>';
   }
 
-  function _tripRulesSection(draft, target) {
+  function _tripRulesSection(draft) {
     var chips = '';
     var overnight = _isOvernightTrip(draft);
     var nights = _nightsTxt(draft);
@@ -7118,9 +7118,10 @@ function _scanTripTemps(dayArr, draft) {
       chips += _tripRuleChip('⚡', _t('widget.gearpack.rules.quickTrip', 'Quick trip'), '',
         _t('widget.gearpack.rules.quickTripWhy', 'Under 6 h — no overnight gear.'));
     }
-    if (target) {
-      chips += _tripRuleChip('🎯', _t('widget.gearpack.rules.target', 'Coverage target'), '', _esc(target));
-    }
+    // NO COVERAGE-TARGET CHIP. The advisory sentence directly above already
+    // states what the pack is covering ("covering the day band (12°C–20°C)"),
+    // and this chip repeated that sentence word for word — the same fact twice
+    // in one dialog (user report: "remove duplicated data").
     return '<section class="gp-wx-section"><h4>'
       + _t('widget.gearpack.rules.title', 'Trip rules') + '</h4>'
       + '<div class="gp-wx-manual-triggers gp-wx-trip-triggers">' + chips + '</div></section>';
@@ -7371,7 +7372,7 @@ function _scanTripTemps(dayArr, draft) {
           ' <span class="gp-txt-missing">Mode switches live in Strategy above.</span>' +
         '</div>' +
         '</div>' +
-        _tripRulesSection(draft, primary) +
+        _tripRulesSection(draft) +
         '<section class="gp-wx-section"><h4>'
           + _t('widget.gearpack.rules.weatherTitle', 'Weather rules') + '</h4>' + _ruleChips + '</section>';
     }
@@ -7395,11 +7396,17 @@ function _scanTripTemps(dayArr, draft) {
     // the total number of tiered rows is unchanged — only the split between
     // them is gone.
     var recCount = (mustCount || 0) + (autoCount || 0);
-    if (notOwned > 0) parts.push('<span class="gp-txt-missing">' + notOwned + ' recommended ' + (notOwned === 1 ? 'item' : 'items') + ' not in closet</span>');
+    // The MISSING count is stated by the readiness HUD directly above
+    // ("{missing} of {total} … not in your closet"). Repeating it in this
+    // sentence printed the same number twice in one dialog (user report:
+    // "remove duplicated data"), so only the facts the HUD does NOT carry stay
+    // here: what is already owned, and the plan's total.
     if (inCloset > 0) parts.push('<span class="gp-txt-incloset">' + inCloset + ' in closet — pack</span>');
     if (recCount > 0) parts.push('<span class="gp-txt-auto">' + recCount + ' recommended</span>');
 
-    var summaryTxt = parts.join(' · ') || 'all gear ready';
+    // No "all gear ready" fallback: an empty summary is the absence of FACTS,
+    // and the HUD above is the surface that states whether the pack is covered.
+    var summaryTxt = parts.join(' · ');
     // The counts are stated for the trip, NEVER attributed to a single rule —
     // and each extra trigger then adds its own clause, so a windbreaker or a
     // rain shell the plan genuinely added is named instead of being swallowed
@@ -7417,9 +7424,10 @@ function _scanTripTemps(dayArr, draft) {
     return (checked > 0 ? _readinessHudHtml(checked, inCloset, notOwned) : '') +
       '<div class="gp-wx-ctx">' +
       '<span class="gp-wx-ico">' + wxIcon + '</span>' +
-      '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + primary + ': ' + summaryTxt + extraTxt + '</div>' +
+      '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + primary
+        + (summaryTxt ? ': ' + summaryTxt : '') + extraTxt + '</div>' +
       '</div>' +
-      _tripRulesSection(draft, primary) +
+      _tripRulesSection(draft) +
       '<section class="gp-wx-section"><h4>'
         + _t('widget.gearpack.rules.weatherTitle', 'Weather rules') + '</h4>' + _ruleChips + '</section>' +
       _gapListHtml(missingItems);

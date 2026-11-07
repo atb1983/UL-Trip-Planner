@@ -6079,6 +6079,22 @@ async function runTests() {
       && hot.indexOf('heat 27°C → sun cover & extra water') !== -1,
       'the sun trigger the old chain picked is still named — as an ADDITION, with what it adds');
 
+    // ONE FACT, ONE HOME (user report: "remove duplicated data"). The dialog
+    // used to state the coverage band twice (advisory sentence + a "Coverage
+    // target" chip) and the missing count three times (HUD headline, HUD
+    // counts, advisory). The band now belongs to the advisory, the counts to
+    // the HUD.
+    const dayTrip = mount({ origin: 'Sierra', activity: 'running', tempLow: 12, tempHigh: 20, precipChance: 0, windMax: 7 });
+    t.assert((dayTrip.match(/covering the day band \(/g) || []).length === 1,
+      'the coverage band is stated once in the dialog (got '
+        + (dayTrip.match(/covering the day band \(/g) || []).length + ')');
+    t.assert(dayTrip.indexOf('Coverage target') === -1,
+      'and no Trip rules chip repeats it');
+    t.assert(dayTrip.indexOf('recommended items not in closet') === -1,
+      'the advisory does not restate the gap count the readiness HUD already states');
+    t.assert(/\d+ of \d+ recommended items are not in your closet/.test(dayTrip),
+      'the HUD remains the one place that states the gap count');
+
     // Every firing trigger gets its own clause, each with its reading. The
     // strip and the advisory both read `gearTriggerBadges`, so a trigger
     // cannot be claimed here and absent there.
