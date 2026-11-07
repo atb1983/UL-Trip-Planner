@@ -6698,8 +6698,15 @@ function _gpRunPackAll(names, opts) {
     // that a re-mount could disagree with.
     if (pcCanExpand) {
       body += '<template data-gp-wx-template="1">'
-        + '<p class="gp-wx-dialog-lead"><span class="gp-pc-status-ic" aria-hidden="true">' + pcIcon + '</span>'
-        +   (pcStatusTxt ? '<span>' + pcStatusTxt + '</span>' : '') + '</p>'
+        // THE LEAD IS A SENTENCE, not an icon holder. It rendered with only the
+        // decorative glyph whenever the recommended list had no status text, so
+        // a lone ⚡ floated above the advisory (user report: "⚡ is shows
+        // isolated"). No sentence, no line — the readiness HUD below already
+        // states the verdict in words.
+        + (pcStatusTxt
+          ? '<p class="gp-wx-dialog-lead"><span class="gp-pc-status-ic" aria-hidden="true">' + pcIcon + '</span>'
+            + '<span>' + pcStatusTxt + '</span></p>'
+          : '')
         + _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing, draft)
         + '</template>';
     }
@@ -9407,7 +9414,12 @@ function _gpRunPackAll(names, opts) {
       '.gp-fc-strip--mini .gp-fc-l { font-size:8px; } ' +
       '.gp-fc-strip--mini .gp-fc-v { font-size:9.5px; } ' +
       // Inside the pack-context detail the advisory is a plain text row.
-      '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; } ' +
+      // The advisory row is an icon beside a sentence, and the sentence is what
+      // the eye follows — so the glyph centres on it instead of topping a tall
+      // line (user report: "the components of this row should be vertically
+      // centered"). The bottom margin is the gap that separates the advisory
+      // from the Trip rules card under it.
+      '.gp-wx-ctx { display:flex; gap:12px; align-items:center; margin:0 0 10px; } ' +
       // Strategy label inside row 1 — same visual weight as the old bar label.
       '.gp-pc-row1 .strategy-segment { margin:0; } ' +
       // Manual advisory's four trail-weather triggers. The wrapper's grid used

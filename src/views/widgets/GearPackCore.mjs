@@ -7114,10 +7114,14 @@ function _scanTripTemps(dayArr, draft) {
   // readiness is 8%": the same rows the checklist adds, grouped by category, so
   // the score has a visible cause instead of being a number with no evidence.
   function _gapListHtml(missingItems) {
-    var byCat = {}, order = [];
+    var byCat = {}, order = [], seen = 0;
     for (var gi = 0; gi < (missingItems || []).length; gi++) {
       var mi = missingItems[gi];
-      if (!mi || mi._closetMatch) continue;
+      if (!mi) continue;
+      // `seen` counts EVERY candidate, owned or not: an empty gap list has two
+      // very different causes and only one of them is good news (below).
+      seen += 1;
+      if (mi._closetMatch) continue;
       var cat = String(mi.category || 'Other');
       if (!byCat[cat]) { byCat[cat] = []; order.push(cat); }
       byCat[cat].push(String(mi.name || mi._name || 'Item'));
@@ -7131,6 +7135,13 @@ function _scanTripTemps(dayArr, draft) {
       rows += '<div class="gp-wx-gap-row"><span class="gp-wx-gap-cat">' + _esc(catName)
         + ' · ' + items.length + '</span><span class="gp-wx-gap-items">' + _esc(shown) + '</span></div>';
     }
+    // NOTHING CHECKED IS NOT NOTHING MISSING. When the scan produced no
+    // candidates at all the closet was never compared, and this section answered
+    // that state with "Every recommended item is already in your closet" — a
+    // coverage claim with no coverage behind it (user report: "is not true").
+    // Omit the section instead; the empty list is only good news when it is a
+    // list of rows that were actually checked.
+    if (!seen) return '';
     if (!rows) rows = '<p class="gp-wx-gap-none">'
       + _t('widget.gearpack.rules.noGaps', 'Every recommended item is already in your closet.') + '</p>';
     return '<section class="gp-wx-section"><h4>'
@@ -7355,6 +7366,12 @@ function _scanTripTemps(dayArr, draft) {
       else notOwned++;
     }
     var missingCount = notOwned + inCloset;
+    // The rows that were actually compared against the closet. Zero is NOT
+    // "nothing missing" — it is "nothing checked", and the HUD used `recCount`
+    // as its denominator regardless, so an unchecked dialog printed a red 0%
+    // ring and "All 1 recommended items are in your closet" beside "0 in
+    // closet · 0 missing" (user report: "is not true").
+    var checked = missingCount;
     var parts = [];
     // ONE tier in the summary too (user request): the row said "N items flagged
     // required" next to "M recommended", which is the distinction the whole
@@ -7379,7 +7396,9 @@ function _scanTripTemps(dayArr, draft) {
     // not a child: that box is the icon-and-sentence row, so nesting a grid in
     // it would lay the chips out beside the text. One dialect for every mode
     // (see `_ruleChips` above).
-    return _readinessHudHtml(recCount, inCloset, notOwned) +
+    // NO ROWS, NO VERDICT: the ring scores what was compared, not what was
+    // recommended, so it is drawn only when there was something to compare.
+    return (checked > 0 ? _readinessHudHtml(checked, inCloset, notOwned) : '') +
       '<div class="gp-wx-ctx">' +
       '<span class="gp-wx-ico">' + wxIcon + '</span>' +
       '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + primary + ': ' + summaryTxt + extraTxt + '</div>' +

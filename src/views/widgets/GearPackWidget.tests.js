@@ -1828,6 +1828,10 @@ async function runTests() {
       'a vertical rule separates the strategy chip from the readings beside it');
     t.assert(/\.gp-pc-right \{[^}]*margin-left:auto/.test(mjsSrc),
       'shortcuts stay pinned to the RIGHT of row 1 (margin-left:auto)');
+    // The advisory row is icon + sentence (user report: "the components of this
+    // row should be vertically centered", plus a bottom gap before Trip rules).
+    t.assert(/\.gp-wx-ctx \{ display:flex; gap:12px; align-items:center; margin:0 0 10px; \}/.test(mjsSrc),
+      'the advisory row centres its icon on the sentence and leaves a gap before Trip rules');
 
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -1901,10 +1905,24 @@ async function runTests() {
     t.assert(coreSrc.indexOf('gp-wx-hud') !== -1 && coreSrc.indexOf('_tripRulesSection') !== -1
       && coreSrc.indexOf('_gapListHtml') !== -1,
       'the rules dialog carries the readiness gauge, the trip rules and the gap list');
+    /* A CLAIM NEEDS DATA. An empty gap scan used to print "Every recommended item
+       is already in your closet" beside a red 0% ring and "0 in closet · 0
+       missing" (user report: "is not true"). The denominator is now the rows
+       actually compared, and no rows produces neither the section nor the ring. */
+    t.assert(/var checked = missingCount/.test(coreSrc)
+      && /checked > 0 \? _readinessHudHtml\(checked/.test(coreSrc),
+      'the readiness HUD scores only rows that were compared against the closet');
+    t.assert(/if \(!seen\) return '';/.test(coreSrc),
+      'and an empty gap scan omits the section instead of claiming every recommendation is owned');
     t.assert(shown[0].bodyHtml.indexOf('wx-rule-chip') !== -1
-      && shown[0].bodyHtml.indexOf('gp-wx-ctx') !== -1
-      && shown[0].bodyHtml.indexOf('gp-wx-dialog-lead') !== -1,
-      'and its body is the card\'s own rules markup: status lead, advisory, rule chips');
+      && shown[0].bodyHtml.indexOf('gp-wx-ctx') !== -1,
+      'and its body is the card\'s own rules markup: advisory and rule chips');
+    /* THE LEAD IS A SENTENCE, not an icon holder (user report: "⚡ is shows
+       isolated"). Asserted on the RENDERED body so it holds in every state:
+       either there is no lead line, or the line carries words. */
+    const leadM = /class="gp-wx-dialog-lead">([\s\S]*?)<\/p>/.exec(shown[0].bodyHtml);
+    t.assert(!leadM || leadM[1].replace(/<[^>]*>/g, '').trim().length > 0,
+      'the lead line is never rendered as an icon alone');
     t.assert(sb.storage['td_gear_wx_banner_fold'] === undefined,
       'the card persists no open state (the dialog is the shell\'s to open and close)');
 
