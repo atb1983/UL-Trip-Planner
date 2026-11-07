@@ -6164,10 +6164,11 @@ function _scanTripTemps(dayArr, draft) {
   // Min → Activity → Max → triggers; when the Hot trigger fires it ALREADY
   // states the day's high, so Max Temp is dropped (same number twice —
   // user: "do not show HOT and MAX at the same time"). The mini
-  // (collapsed) row keeps only Min + Activity + the first triggers (no
-  // Max — CSS hides it while the full body is open so the two surfaces
-  // never show the same pill twice). Empty when the draft has no temps and
-  // no trip structure.
+  // (collapsed) row states Min, Activity, Companion, Max, then Windy/Rainy
+  // when they fire — a six-pill reading budget, not a single clipped line,
+  // because the host row wraps (user request: "show the max temp too. if
+  // rain probability is high or wind we need to show those pills too").
+  // Empty when the draft has no temps and no trip structure.
   // ═══ Trigger badges ═════════════════════════════════════════════════
   // The ONE owner is `GearKit.triggerBadges` / `triggerBadgesHtml` (window
   // bridge — the sanctioned gear-vocabulary seam). The Gear Pack's forecast
@@ -6238,22 +6239,35 @@ function _scanTripTemps(dayArr, draft) {
       if (badges[bi].key === 'gear.trigger.minTemp' && companionPill) { lead.push(companionPill); leadKeys.push('gp.companion'); }
     }
     if (mini) {
-      // Collapsed-row mini strip: Min Temp leads (checklist driver), then
-      // activity, then the first condition triggers — cap 3. Max Temp is
-      // omitted here on purpose: the expanded full strip states the range,
-      // and while that body is open CSS hides this mini row so the two
-      // surfaces never duplicate a pill.
+      // MINI ROW PRIORITY (user request: "show the max temp too. if rain
+      // probability is high or wind we need to show those pills too"): the
+      // collapsed row states the two temperatures, the trip's activity and
+      // companion, then the two weather readings that change what goes in the
+      // pack. It used to stop at three pills in badge order, so a windy rainy
+      // 12–15 °C walk showed Min / Activity / Companion and never said Windy or
+      // Rainy — the readings that decide the shell and the stakes.
       //
-      // The NEGATIVE shape is omitted for the same reason, and this one is
-      // load-bearing rather than cosmetic: a calm dry day trip's badges are
-      // Min → Max → Not overnight → Conditions Nominal, so a 3-slot mini that
-      // kept the shape would push "Conditions Nominal" out of the row. The
-      // shape is a property of the trip rather than a weather trigger, so it
-      // is the right thing to drop, and the expanded strip always states it.
-      // The POSITIVE `overnight` badge is left in place: it is a condition
-      // (it suppresses Nominal by design), so it never competes for a slot.
+      // The cap is a READING BUDGET, not a geometry limit: the host rows wrap
+      // (`.gp-fc-strip--mini` and `.gp-pc-pills`), so extra pills take a second
+      // line instead of clipping. Anything outside the priority list (Very
+      // Cold, Cold, UV, Quick Trip, Nominal) fills the budget left in badge
+      // order. The NEGATIVE shape never does: it is a property of the trip
+      // rather than a weather condition, and the expanded strip always states
+      // it. The POSITIVE `overnight` badge is a condition (it suppresses
+      // Nominal by design), so it is left in place.
+      var MINI_CAP = 6;
+      var miniPriority = ['gear.trigger.minTemp', 'gp.activity', 'gp.companion',
+        'gear.trigger.maxTemp', 'gear.trigger.hot', 'gear.trigger.windy', 'gear.trigger.rainy'];
       var miniPills = [];
-      for (var mp = 0; mp < lead.length && miniPills.length < 3; mp++) {
+      var miniTaken = [];
+      for (var pk = 0; pk < miniPriority.length && miniPills.length < MINI_CAP; pk++) {
+        var pit = leadKeys.indexOf(miniPriority[pk]);
+        if (pit === -1) continue;
+        miniPills.push(lead[pit]);
+        miniTaken.push(pit);
+      }
+      for (var mp = 0; mp < lead.length && miniPills.length < MINI_CAP; mp++) {
+        if (miniTaken.indexOf(mp) !== -1) continue;
         if (leadKeys[mp] === 'gear.trigger.notOvernight') continue;
         miniPills.push(lead[mp]);
       }
