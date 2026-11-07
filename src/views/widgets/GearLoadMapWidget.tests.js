@@ -2978,6 +2978,18 @@ const run = async () => {
     ok(/--glm-rgap:6px;--glm-fgap:6px;/.test(SRC),
       'the shared chip-count scale (6px leader gap, 6px chip gap) is untouched — the figure and its chips still pack the same way');
 
+    /* THE TOP HUD ROW. The angle segment's OUTER height is its 34px button plus
+       2px padding and 1px border per side (border-box), i.e. 40px; the toggles
+       beside it were 34px, and the row was tops-aligned — so the two controls
+       were 6px apart and their centres did not line up (user report: "similar
+       height, and make sure the elements are vertically centered correctly"). */
+    ok(/\.glmpack-heat\{[^}]*min-height:40px/.test(SRC),
+      'the heat and zone-label toggles share the 40px outer height of the view-angle segment');
+    ok(/\.glmpack-hud-top\{[^}]*align-items:stretch/.test(SRC),
+      'and the top row stretches its controls, so they stay equal on a touch pointer where the segment grows to 44px buttons');
+    ok(/\.glmpack-heat\{[^}]*white-space:nowrap/.test(SRC) && /\.glmpack-heat\{[^}]*line-height:1/.test(SRC),
+      'the toggles cannot grow past the segment from a wrapped label or an emoji line box');
+
     const esAt = DICT_TEXT.indexOf("'widget.gearPack.loadmap.title': 'Mapa de carga'");
     const esBlock = esAt === -1 ? '' : DICT_TEXT.slice(esAt);
     const keys = ['viewTabs', 'viewPack', 'viewPackAria', 'viewLayering', 'viewWornAria',
