@@ -12678,8 +12678,10 @@ async function runTests() {
       return slot;
     };
 
-    // 1. Primary mode switching: Manual → Recommended (suggestions appear) →
-    //    Ultralight (feather + no any-temp group + mode note) → Manual.
+    // 1. Primary mode switching: Your Pack → Recommended (suggestions appear) →
+    //    Ultralight (feather + no any-temp group + mode note) → Your Pack.
+    //    The closet-only mode is named for what it shows (the user's own pack),
+    //    not for the algorithm word it used to carry (user request).
     //    Mode is a visible three-button control; ⋯ only owns secondary tools.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls() }));
@@ -12695,8 +12697,8 @@ async function runTests() {
       t.assert(slot.querySelector('#gop-mode-now') !== null
         && slot.querySelector('#gop-mode-now').tagName === 'BUTTON'
         && slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'manual'
-        && badgeTxt().indexOf('Manual') !== -1,
-        'the mode note banner names the default Manual mode (the mode STATE stays visible even though its switch moved into the options popover)');
+        && badgeTxt().indexOf('Your Pack') !== -1,
+        'the mode switch names the default closet-only mode "Your Pack" (the mode STATE stays visible even though its switch moved into the options popover)');
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'initial mode is manual (no suggestion chips)');
       t.assert(modeSwitch !== null
@@ -12727,14 +12729,14 @@ async function runTests() {
         'Ultralight shows the mode-note banner');
       slot.querySelector('[data-mode="manual"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="manual"]') }));
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
-        'back to Manual removes suggestion chips');
+        'back to Your Pack removes suggestion chips');
       t.assert(slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'manual'
-        && badgeTxt().indexOf('Manual') !== -1,
-        'primary mode control follows the switch back to Manual (got "' + badgeTxt() + '")');
+        && badgeTxt().indexOf('Your Pack') !== -1,
+        'primary mode control follows the switch back to Your Pack (got "' + badgeTxt() + '")');
       const collectTxt = (el) => { let s = el.textContent || ''; (el.children || []).forEach((c) => { s += ' ' + collectTxt(c); }); return s; };
       const manualNote = slot.querySelector('#gop-mode-note');
-      t.assert(manualNote !== null && !manualNote.hasAttribute('hidden') && collectTxt(manualNote).indexOf('Manual') !== -1,
-        'Manual shows its own mode-note banner');
+      t.assert(manualNote !== null && !manualNote.hasAttribute('hidden') && collectTxt(manualNote).indexOf('Your Pack') !== -1,
+        'Your Pack shows its own mode-note banner');
     }
 
     // 2. Search filters the matrix and the clear button restores it.
@@ -17248,8 +17250,8 @@ async function runTests() {
       const slot = mount(win);
       // Manual mode-note banner shows by default (before any mode switch).
       const gNote = slot.querySelector('#gop-mode-note');
-      t.assert(gNote !== null && !gNote.hasAttribute('hidden') && /Manual/.test(allText(gNote)),
-        'manual mode shows the manual mode-note banner');
+      t.assert(gNote !== null && !gNote.hasAttribute('hidden') && /Your Pack/.test(allText(gNote)),
+        'Your Pack (the closet-only mode) shows its mode-note banner');
       setMode(slot, 'recommended');
       t.assert(/Recommended/.test(allText(slot.querySelector('#gop-mode-note'))),
         'recommended mode switches the mode-note text');
@@ -18193,8 +18195,8 @@ async function runTests() {
       };
       const s7 = mk7(null);
       const note7 = s7.querySelector('#gop-mode-note');
-      t.assert(note7 !== null && !note7.hasAttribute('hidden') && /Manual/.test(allText(note7)),
-        'manual mode shows its own mode-note banner');
+      t.assert(note7 !== null && !note7.hasAttribute('hidden') && /Your Pack/.test(allText(note7)),
+        'Your Pack shows its own mode-note banner');
       s7.querySelector('#gop-note-dismiss').dispatchEvent(evt('click', { target: s7.querySelector('#gop-note-dismiss') }));
       t.assert(s7.querySelector('#gop-mode-note') === null || s7.querySelector('#gop-mode-note').hasAttribute('hidden'),
         '✕ dismisses the mode note');

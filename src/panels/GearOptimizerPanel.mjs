@@ -6217,7 +6217,10 @@
     // (user request: merge them). _softRefreshAll rebuilds it after a pick.
     var modeButtonsHtml = '';
     var modeOptions = [
-      { key: 'manual', icon: '🖐️', label: _t('panel.gearOptimizer.modeManual', 'Manual') },
+      // Named for what the mode SHOWS — the user's own pack — not for the
+      // algorithm word it used to carry (user request: "rename this to 'Your
+      // Pack'"). The internal mode key stays 'manual': it is persisted state.
+      { key: 'manual', icon: '🖐️', label: _t('panel.gearOptimizer.modeManual', 'Your Pack') },
       { key: 'recommended', icon: '✨', label: _t('panel.gearOptimizer.modeRecommended', 'Recommended') },
       { key: 'ultralight', icon: '🪶', label: _t('panel.gearOptimizer.modeUltralight', 'Ultralight') },
     ];
@@ -6388,7 +6391,7 @@
         ? '✨ <strong>' + _t('panel.gearOptimizer.modeRecommended', 'Recommended') + '</strong> ' + _t('panel.gearOptimizer.noteRecommended', '— auto-fills temperature gaps with comfortable, condition-appropriate suggestions; reuse is reserved for Ultralight.')
         : _mode === 'ultralight'
           ? '🪶 <strong>' + _t('panel.gearOptimizer.modeUltralight', 'Ultralight') + '</strong> ' + _t('panel.gearOptimizer.noteUltralight', '— one lightest pick per layer; any-temp items appear in every row, so the “Any temperature” group is hidden.')
-          : '🖐️ <strong>' + _t('panel.gearOptimizer.modeManual', 'Manual') + '</strong> ' + _t('panel.gearOptimizer.noteManual', '— your closet only. No suggestions or reuse; every cell shows exactly what you own.');
+          : '🖐️ <strong>' + _t('panel.gearOptimizer.modeManual', 'Your Pack') + '</strong> ' + _t('panel.gearOptimizer.noteManual', '— your closet only. No suggestions or reuse; every cell shows exactly what you own.');
       modeNoteHtml = '<div class="gop-mode-note" id="gop-mode-note">' + noteTxt +
         '<button type="button" class="gop-note-dismiss" id="gop-note-dismiss" title="' + _t('panel.gearOptimizer.noModeTips', 'Don’t show mode tips again') + '" aria-label="' + _t('panel.gearOptimizer.dismissModeTips', 'Dismiss mode tips') + '">✕</button></div>';
     }
