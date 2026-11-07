@@ -223,6 +223,11 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em[data-gp-em-mode="packmap"] .gp-em-body{grid-template-columns:minmax(0,1fr);} ' +
     '.gp-em[data-gp-em-mode="summary"] .gp-em-body{grid-template-columns:minmax(0,1fr);} ' +
     '.gp-em-foot{display:flex;align-items:stretch;justify-content:stretch;gap:14px;padding:12px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
+    /* THE LOAD MAP'S EXPORT, in the pack's one action row (user request: move the
+       export PDF to `.gp-em-foot`). The pill itself is the map's own
+       `.glm-export` — that sheet is mounted with the map — so only the footer's
+       touch floor and alignment are stated here. */
+    '.gp-em-foot .gp-em-foot-export{flex:0 0 auto;align-self:center;display:flex;} .gp-em-foot .gp-em-foot-export .glm-export{min-height:44px;margin-left:0;align-self:center;} ' +
     '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;flex-direction:row;align-items:center;gap:16px;padding:10px 14px;} ' +
     '.gp-em-foot .gw-pp-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:200px;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:nowrap;padding:11px 18px;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
     /* THE ACTIONS ROW IS ONE ROW, and always was meant to be: `.gw-pp-actions` had
@@ -1693,11 +1698,25 @@ function renderGearPackEditFooter(footEl, context) {
     // invisible. Resolving it first keeps the same bytes with an escape that can
     // be verified.
     var doneAria = doneLbl + ' \u2014 ' + doneTitle;
+    /* The map's export lives HERE, not in the map's facts strip (user request).
+       Only on How to Pack: the summary prints through its own control, and an
+       export beside a report the reader is not looking at is a control for
+       another screen. Disabled on an empty checklist for the reason the map's
+       own control is: a map of nothing is not an export. */
+    var exportHtml = '';
+    if (reviewMode === 'packmap') {
+      var exportAria = t('widget.gearPack.loadmap.exportPdfAria', 'Export the pack load map as a PDF');
+      exportHtml = '<div class="gp-em-foot-export"><button type="button" class="glm-export" data-glm-export-pdf="1"' +
+        (reviewTotal > 0 ? '' : ' disabled aria-disabled="true"') +
+        ' aria-label="' + esc(exportAria) + '" title="' + esc(exportAria) + '">' +
+        esc(t('widget.gearPack.loadmap.exportPdf', 'Export PDF')) + '</button></div>';
+    }
     footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--review">' +
       '<div class="gw-pp-col">' +
         '<div class="gw-pp-top"><span class="gw-pp-status"><span class="gp-em-foot-status-ico" aria-hidden="true">' + ICO_STATUS + '</span>' + esc(reviewStatus) + '</span></div>' +
         '<div class="gw-pp-track"><div class="gw-pp-fill' + (reviewPacked === 0 ? ' warn' : '') + '" style="width:' + reviewPct + '%;"></div></div>' +
       '</div>' +
+      exportHtml +
       '<div class="gw-confirm-wrap">' +
         '<button type="button" class="gw-confirm-btn dialed" data-gp-em-done aria-label="' + esc(doneAria) + '" title="' + esc(doneTitle) + '">' +
           '<span class="gw-confirm-ico">' + footIco(ICO_OK) + '</span>' +
@@ -1708,6 +1727,18 @@ function renderGearPackEditFooter(footEl, context) {
     if (!footEl.querySelector) return true;
     bind('[data-gp-em-done]', function () {
       if (typeof context.onDone === 'function') context.onDone();
+    });
+    /* The export calls the map's own print path through its bridge: this module
+       owns no document assembly, and the bridge is how every other inlined
+       surface reaches the same payload. A missing bridge is a no-op, never a
+       thrown handler. */
+    bind('[data-glm-export-pdf]', function () {
+      var btn = footEl.querySelector('[data-glm-export-pdf]');
+      if (btn && btn.disabled) return;
+      try {
+        if (typeof window !== 'undefined' && window.GearLoadMap
+          && typeof window.GearLoadMap.exportPdf === 'function') window.GearLoadMap.exportPdf();
+      } catch (_) { /* no print host — stay put */ }
     });
     return true;
   }
