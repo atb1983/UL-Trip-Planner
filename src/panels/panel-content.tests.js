@@ -5154,8 +5154,24 @@ async function runTests() {
       { id: '3', name: 'Sleeping Bag', weight: 800, category: 'Sleep', subcategory: ['Sleep 🛌>Sleeping Bag'], bestForActivity: 'hiking' },
       { id: '4', name: 'Stove', weight: 200, category: 'Cook & Hydration', subcategory: ['Cook & Hydration 🍳>Stove'], bestForActivity: 'walk' },
     ];
+    // The real shell injects GearTaxonomy before the panel renders; this
+    // sandbox needs the same bridge or the panel must fall back to raw labels
+    // and count order (the no-bridge degradation). Keep the ORDER + subs here
+    // canonical so the test measures the shipped ordering contract.
+    const TAX = {
+      ORDER: ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
+      label: (c) => String(c).replace(/\s*\p{Extended_Pictographic}.*$/u, '').trim(),
+      color: () => '#38bdf8',
+      normalizeSubcategory: (s) => String(s),
+      subs: (c) => ({
+        Sleep: ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories'],
+        Shelter: ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes'],
+        'Cook & Hydration': ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Hydration', 'Food'],
+      }[String(c)] || []),
+    };
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       localStorage: lsSpy,
+      GearTaxonomy: TAX,
       cachedGearItems: ITEMS,
     });
     const gcObj = gcWin.GearClosetPanel;
@@ -5165,14 +5181,14 @@ async function runTests() {
 
     // 1. The grouping seam resolves the whole tree without a render.
     const tree = gcObj._computeGroups(ITEMS, 'activity');
-    t.assert(tree.map(g => g.key).sort().join(',') === 'hiking,walk',
+    t.assert(tree.map(g => g.key).join(',') === 'hiking,walk',
       'level 1 is the ACTIVITY (got ' + tree.map(g => g.key).join(',') + ')');
     const hiking = tree.find(g => g.key === 'hiking');
-    t.assert(hiking.subgroups.map(g => g.key).sort().join(',') === 'Shelter,Sleep',
-      'level 2 is the CATEGORY (got ' + hiking.subgroups.map(g => g.key).join(',') + ')');
+    t.assert(hiking.subgroups.map(g => g.key).join(',') === 'Sleep,Shelter',
+      'level 2 is the CATEGORY in canonical order (got ' + hiking.subgroups.map(g => g.key).join(',') + ')');
     const shelter = hiking.subgroups.find(g => g.key === 'Shelter');
-    t.assert(shelter.subgroups.map(g => g.key).sort().join(',') === 'Shelter ⛺>Tarp,Shelter ⛺>Tent',
-      'level 3 is the SUBCATEGORY token (got ' + shelter.subgroups.map(g => g.key).join(',') + ')');
+    t.assert(shelter.subgroups.map(g => g.key).join(',') === 'Shelter ⛺>Tent,Shelter ⛺>Tarp',
+      'level 3 is the SUBCATEGORY token in canonical order (got ' + shelter.subgroups.map(g => g.key).join(',') + ')');
     t.assert(shelter.items.length === 2 && shelter.subgroups[0].items.length === 1,
       'every level keeps its own item list for the header count');
     t.assert(shelter.subgroups[0].label === 'Tent' && shelter.subgroups[0].sub === 'Tent'
@@ -5185,11 +5201,13 @@ async function runTests() {
     // 2. The two flat modes are still offered — and stay FLAT (no subgroups).
     const flatSub = gcObj._computeGroups(ITEMS, 'subcategory');
     t.assert(flatSub.length === 4 && !flatSub[0].subgroups
-      && flatSub[0].key === 'Shelter ⛺>Tent' && flatSub[0].label === 'Shelter ⛺>Tent',
-      'subcategory mode is still one flat level of full tokens');
+      && flatSub.map(g => g.key).join(',') === 'Sleep 🛌>Sleeping Bag,Shelter ⛺>Tent,Shelter ⛺>Tarp,Cook & Hydration 🍳>Stove'
+      && flatSub[1].key === 'Shelter ⛺>Tent',
+      'subcategory mode is still one flat level, ordered by parent category then canonical sub');
     const flatCat = gcObj._computeGroups(ITEMS, 'category');
-    t.assert(flatCat.length === 3 && !flatCat[0].subgroups,
-      'category mode is still one flat level of categories (got ' + flatCat.length + ')');
+    t.assert(flatCat.length === 3 && !flatCat[0].subgroups
+      && flatCat.map(g => g.key).join(',') === 'Sleep,Shelter,Cook & Hydration',
+      'category mode is canonical, not count-desc (got ' + flatCat.map(g => g.key).join(',') + ')');
 
     // 3. The rendered grid/table/card walk the same tree, and the depth is on
     //    the markup (data-gc-depth) so the CSS steps each level in.
@@ -5216,6 +5234,16 @@ async function runTests() {
     t.assert(atDepth(gridHtml, 1) === 2, 'grid renders one depth-1 header per activity (got ' + atDepth(gridHtml, 1) + ')');
     t.assert(atDepth(gridHtml, 2) === 3, 'grid nests one depth-2 header per category (got ' + atDepth(gridHtml, 2) + ')');
     t.assert(atDepth(gridHtml, 3) === 4, 'grid nests one depth-3 header per subcategory (got ' + atDepth(gridHtml, 3) + ')');
+    // The rendered #gc-view-grid must walk that tree in canonical order:
+    // Sleep before Shelter (ORDER), Tent before Tarp (Shelter.subs).
+    const seqOf = (h) => (h.match(/data-group="([^"]*)" data-gc-depth="(\d+)"/g) || [])
+      .map((s) => {
+        const m = /data-group="([^"]*)" data-gc-depth="(\d+)"/.exec(s);
+        return m[2] + ':' + m[1]
+          .replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&#39;/g, "'");
+      });
+    t.assert(seqOf(gridHtml).join(' | ') === '1:hiking | 2:Sleep | 3:Sleep 🛌>Sleeping Bag | 2:Shelter | 3:Shelter ⛺>Tent | 3:Shelter ⛺>Tarp | 1:walk | 2:Cook & Hydration | 3:Cook & Hydration 🍳>Stove',
+      'grid headers follow canonical category + subcategory order (got ' + seqOf(gridHtml).join(' | ') + ')');
     t.assert(atDepth(cardHtml, 1) === 2 && atDepth(cardHtml, 3) === 4,
       'the card view scan grid walks the same nested tree');
     t.assert(count(html, /class="gc-group-row"/g) === 9,
@@ -5604,11 +5632,16 @@ async function runTests() {
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
     const rows = () => slotEl.querySelectorAll('.gc-table-row');
+    // Canonical grouping puts Backpack before Shelter, so do not assume the
+    // Tent is the first row. Target it by its stable data-name.
+    const tentItem = () => gcWin.cachedGearItems.find((i) => i.id === '1');
+    const tentRow = () => Array.prototype.slice.call(rows())
+      .find((r) => (r.getAttribute('data-name') || '').indexOf('Tent') === 0);
 
     // Pencils exist for every editable quick field (the Type column itself
     // was removed from the table — user request).
     t.assert(rows().length === 2, 'two table rows render');
-    const pencil = (k) => slotEl.querySelector('.gc-td-inline-edit[data-gc-inline="' + k + '"]');
+    const pencil = (k) => tentRow().querySelector('.gc-td-inline-edit[data-gc-inline="' + k + '"]');
     t.assert(!!pencil('name'), 'name cell has an inline pencil');
     t.assert(!!pencil('brand'), 'brand cell has an inline pencil');
     t.assert(!!pencil('weight'), 'weight cell has an inline pencil');
@@ -5626,7 +5659,7 @@ async function runTests() {
     click(okBtn);
 
     // The edit persisted + re-rendered (row re-keyed by the new name).
-    t.assert(gcWin.cachedGearItems[0].name === 'Tent v2', 'name patched into the cache');
+    t.assert(tentItem().name === 'Tent v2', 'name patched into the cache');
     t.assert(!!slotEl.querySelector('.gc-table-row[data-name="Tent v2"]'),
       'table re-renders with the new name');
 
@@ -5638,7 +5671,7 @@ async function runTests() {
     brandInput.value = 'Big Agnes';
     click(Array.prototype.slice.call(brandCell.querySelectorAll('button'))
       .find(b => (b._textContent || '').indexOf('✓') !== -1));
-    t.assert(gcWin.cachedGearItems[0].brand === 'Big Agnes', 'brand patched into the cache');
+    t.assert(tentItem().brand === 'Big Agnes', 'brand patched into the cache');
 
     // ── Inline weight ────────────────────────────────────────────
     const wtPencil = pencil('weight');
@@ -5648,7 +5681,7 @@ async function runTests() {
     wtInput.value = '1500';
     click(Array.prototype.slice.call(wtCell.querySelectorAll('button'))
       .find(b => (b._textContent || '').indexOf('✓') !== -1));
-    t.assert(gcWin.cachedGearItems[0].weight === 1500, 'weight patched into the cache (grams)');
+    t.assert(tentItem().weight === 1500, 'weight patched into the cache (grams)');
     t.assert(!!slotEl.querySelector('.gc-table-row[data-weight="1500"]'),
       'table re-renders with the new weight');
 
@@ -5660,7 +5693,7 @@ async function runTests() {
     cancelInput.value = 'Should Not Stick';
     click(Array.prototype.slice.call(cancelCell.querySelectorAll('button'))
       .find(b => (b._textContent || '').indexOf('✕') !== -1));
-    t.assert(gcWin.cachedGearItems[0].name === 'Tent v2',
+    t.assert(tentItem().name === 'Tent v2',
       'cancelling an inline edit leaves the cache untouched');
 
     // Regression (user report): the ✓/✕ buttons live INSIDE the row, so
@@ -6861,7 +6894,7 @@ async function runTests() {
     // match on the button's own data-add-sub instead of the '>' in data-group.)
     const hdr = headers(3).find(h => {
       const p = h.querySelector('.gc-add-in-group');
-      return p && p.getAttribute('data-add-sub');
+      return p && p.getAttribute('data-add-sub') === 'Quilts';
     });
     t.assert(!!hdr, 'a depth-3 (subcategory) header renders');
     const plus = hdr.querySelector('.gc-add-in-group');

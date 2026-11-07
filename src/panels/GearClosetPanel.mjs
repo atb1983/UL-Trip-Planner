@@ -434,6 +434,59 @@
     return stops.length ? 'conic-gradient(from -90deg, ' + stops.join(', ') + ')' : 'rgba(148, 163, 184, 0.18)';
   }
 
+  // Canonical order for grouped headers. Category and subcategory sections
+  // follow GearTaxonomy.ORDER / CATEGORIES[cat].subs, never item count: the
+  // taxonomy is the catalog's reading order (Clothing before Sleep before
+  // Shelter, Tent before Tarp), and count-sorting made the grid jump around as
+  // the library changed. Unknown groups sink below the canonical set.
+  function _txOrder() {
+    var tx = _tax();
+    return (tx && Array.isArray(tx.ORDER)) ? tx.ORDER : null;
+  }
+  function _catRank(cat) {
+    var order = _txOrder();
+    if (!order) return 0;
+    var i = order.indexOf(_catLabel(cat));
+    return i === -1 ? order.length : i;
+  }
+  function _canonSubName(token) {
+    var raw = String(token || '');
+    var tx = _tax();
+    if (tx && typeof tx.normalizeSubcategory === 'function') {
+      try { raw = tx.normalizeSubcategory(raw) || raw; } catch (_) { /* keep raw */ }
+    }
+    var sep = raw.lastIndexOf('>');
+    return (sep === -1 ? raw : raw.slice(sep + 1)).trim();
+  }
+  function _subRank(catKey, token) {
+    var tx = _tax();
+    if (!tx || typeof tx.subs !== 'function') return 0;
+    var list = [];
+    try { list = tx.subs(_catLabel(catKey || '')) || []; } catch (_) { list = []; }
+    if (!list.length) return 0;
+    var i = list.indexOf(_canonSubName(token));
+    return i === -1 ? list.length : i;
+  }
+  function _subParentCat(token) {
+    var raw = String(token || '');
+    var sep = raw.lastIndexOf('>');
+    return sep === -1 ? '' : _catLabel(raw.slice(0, sep).trim());
+  }
+  function _flatSubRank(group) {
+    var cat = _subParentCat(group.key);
+    if (!cat) return Number.MAX_SAFE_INTEGER;
+    return _catRank(cat) * 1000 + _subRank(cat, group.key);
+  }
+  function _cmpCanonicalGroups(a, b, rankFn) {
+    var au = a.key === 'Uncategorized' || a.key === 'any';
+    var bu = b.key === 'Uncategorized' || b.key === 'any';
+    if (au || bu) return au === bu ? 0 : (au ? 1 : -1);
+    var ra = rankFn(a), rb = rankFn(b);
+    if (ra !== rb) return ra - rb;
+    if (a.items.length !== b.items.length) return b.items.length - a.items.length;
+    return String(a.label || a.key).localeCompare(String(b.label || b.key));
+  }
+
   /** Normalize an item's tags to a clean array (for the search haystack).
    *  Tags are stored as an array, or as a ';'/','-separated string (CSV
    *  export). Falsy entries are filtered in BOTH shapes, so a stray ''
@@ -1633,13 +1686,22 @@
       var tint = (groupBy === 'activity') ? '' : _catColor(key);
       groups.push({ key: key, label: label, iconHtml: iconHtml, tint: tint, items: map[key] });
     }
-    // Stable, count-desc order (matches the legacy category ordering and
-    // keeps the largest groups on top). 'Uncategorized'/'any' sink to the end.
-    groups.sort(function (a, b) {
-      if (a.key === 'Uncategorized' || a.key === 'any') return 1;
-      if (b.key === 'Uncategorized' || b.key === 'any') return -1;
-      return b.items.length - a.items.length;
-    });
+    // Category and subcategory sections follow the taxonomy's reading order.
+    // Activity groups stay count-desc (activities have no canonical sequence),
+    // with 'any' last. 'Uncategorized' sinks to the end in every mode.
+    if (groupBy === 'subcategory') {
+      groups.sort(function (a, b) { return _cmpCanonicalGroups(a, b, _flatSubRank); });
+    } else if (groupBy === 'activity') {
+      groups.sort(function (a, b) {
+        if (a.key === 'any') return 1;
+        if (b.key === 'any') return -1;
+        return b.items.length - a.items.length;
+      });
+    } else {
+      groups.sort(function (a, b) {
+        return _cmpCanonicalGroups(a, b, function (g) { return _catRank(g.key); });
+      });
+    }
     // ACTIVITY is NESTED (user request: "group by activity, then by category,
     // then by subcategory") — the top level is the activity and each level
     // below carries the same { key, label, iconHtml, tint, items } shape, so
@@ -1653,8 +1715,8 @@
   }
 
   // Level 2 of the nested activity grouping: the items of one activity, split
-  // by canonical category (count-desc, canonical tint). Each category carries
-  // its own subcategory level.
+  // by canonical category (taxonomy order, canonical tint). Each category
+  // carries its own subcategory level.
   function _nestByCategory(items) {
     var byCat = {};
     var order = [];
@@ -1678,7 +1740,9 @@
         subgroups: _nestBySubcategory(byCat[key], key)
       });
     }
-    out.sort(function (a, b) { return b.items.length - a.items.length; });
+    out.sort(function (a, b) {
+      return _cmpCanonicalGroups(a, b, function (g) { return _catRank(g.key); });
+    });
     return out;
   }
 
@@ -1717,9 +1781,7 @@
       });
     }
     out.sort(function (a, b) {
-      if (a.key === 'Uncategorized') return 1;
-      if (b.key === 'Uncategorized') return -1;
-      return b.items.length - a.items.length;
+      return _cmpCanonicalGroups(a, b, function (g) { return _subRank(catKey, g.key); });
     });
     return out;
   }
@@ -1930,8 +1992,7 @@
     // comes before the canonical categories), then the canonical set;
     // custom/unknown categories sink after, still sorted by count so the
     // most-used custom group leads.
-    var txOrder = null;
-    try { txOrder = (typeof window !== 'undefined' && window.GearTaxonomy && window.GearTaxonomy.ORDER) ? window.GearTaxonomy.ORDER : null; } catch (_) { txOrder = null; }
+    var txOrder = _txOrder();
     var catList = Object.keys(categories).sort(function (a, b) {
       // Backpack categories LEAD the chip row (user request: the backpack
       // filter comes before all canonical categories — a pack is the
