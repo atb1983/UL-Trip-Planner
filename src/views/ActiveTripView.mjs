@@ -11900,7 +11900,8 @@ function atHydrateHeroTimer(canvas) {
         // #at-ov-hero-deprecated carries the Update Trip CTA).
         if (diff < 0) {
           timerText = '00:00:00';
-          subText = 'Start time passed';
+          subText = _atT('at.hero.timer.startPassed', 'Start time passed');
+          var _atStartPassed = true;
         } else {
           // COUNTDOWN, not the departure clock (user request 2026-11: "this
           // should be a countdown"). The cell read 08:00 under a "Starts in"
@@ -11910,7 +11911,7 @@ function atHydrateHeroTimer(canvas) {
           // the value counts down every second (the hero interval re-hydrates
           // this function) and a wait past 24h reads as days instead of 104:58:15.
           timerText = atFormatHeroTimer(diff);
-          subText = 'Starts in';
+          subText = _atT('at.hero.timer.startsIn', 'Starts in');
         }
       }
     } catch (_) {}
@@ -11921,7 +11922,7 @@ function atHydrateHeroTimer(canvas) {
   // running and nothing is blocked or auto-completed.
   var overdue = atDeriveTripOverdue();
   if (overdue && state === 'active') {
-    subText = 'Past planned end \u00B7 ' + overdue.label;
+    subText = _atT('at.hero.timer.pastEnd', 'Past planned end · {label}', { label: overdue.label });
   }
   // Break awareness (user request: "the trip status and the trip timer are aware
   // of it... the active trip's hero banner too"). A break the user LOGGED is a
@@ -11955,7 +11956,7 @@ function atHydrateHeroTimer(canvas) {
     else timerStack.classList.remove('live');
     // Stale pre-deploy warning (user request): orange tint + warning icon
     // when the planned start time has passed.
-    if (subText === 'Start time passed' || (overdue && state === 'active')) timerStack.classList.add('warn');
+    if (_atStartPassed || (overdue && state === 'active')) timerStack.classList.add('warn');
     else timerStack.classList.remove('warn');
   }
 }
