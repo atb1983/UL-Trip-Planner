@@ -36,6 +36,7 @@ const expectedCollections = [
   'trip_drafts',
   'trip_logs',
   'trips',
+  'users',
 ].sort();
 assert.deepEqual(
   declaredCollections,
@@ -47,6 +48,10 @@ assert.deepEqual(
 const uniqueByCollection = new Map(
   INDEX_DEFINITIONS.filter((d) => d.options && d.options.unique).map((d) => [d.collection, d.spec])
 );
+const userEmailIndex = INDEX_DEFINITIONS.find((d) => d.collection === 'users' && d.spec.email === 1);
+assert.ok(userEmailIndex && userEmailIndex.options && userEmailIndex.options.unique,
+  'users email is UNIQUE — the registration preflight is racy without it');
+assert.equal(userEmailIndex.options.sparse, true, 'legacy documents without an email do not collide');
 assert.ok(uniqueByCollection.has('gear_items'), 'gear_items unique (userId, name)');
 assert.deepEqual(uniqueByCollection.get('gear_items'), { userId: 1, name: 1 });
 assert.ok(uniqueByCollection.has('gear_logic_rules'), 'gear_logic_rules unique (userId, section, key) — addLogicRule relies on 11000');

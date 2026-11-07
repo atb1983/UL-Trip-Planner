@@ -22,6 +22,22 @@
  * real constraint.
  */
 const INDEX_DEFINITIONS = [
+  // Identity must be unique at the DATABASE level: register's pre-check is
+  // racy, and two concurrent signups would otherwise both create an account
+  // for the same address. `sparse` keeps legacy documents that predate email
+  // from all colliding on a single missing value.
+  {
+    collection: 'users',
+    spec: { email: 1 },
+    options: { unique: true, sparse: true },
+    purpose: 'one account per email (registration pre-check backstop)',
+  },
+  {
+    collection: 'users',
+    spec: { username: 1 },
+    options: { unique: true, sparse: true },
+    purpose: 'unique account name',
+  },
   {
     collection: 'gear_items',
     spec: { userId: 1, name: 1 },
