@@ -31,7 +31,7 @@
  *     watched by twenty read-only suites while it does, and `node --test` has no
  *     per-file serialization of its own. Discovery is unchanged — `--list`
  *     still prints every file, because audits diff that list against the tree.
- *   - TD_TEST_HEAP_MB=<n> (default 6144) raises the V8 old-space ceiling for
+ *   - TD_TEST_HEAP_MB=<n> (default 8192) raises the V8 old-space ceiling for
  *     the runner AND every test process it spawns, via NODE_OPTIONS. A file's
  *     heap need is its own harness's, not a leak signal: the big view suites
  *     build a fresh mock canvas + vm sandbox per group and accumulate past
@@ -135,7 +135,12 @@ if (Number.isInteger(concurrency) && concurrency >= 1) {
 // NODE_OPTIONS, so a file that legitimately needs more than the default can
 // still report its own assertions.
 const heapMb = Number.parseInt(process.env.TD_TEST_HEAP_MB ?? '', 10);
-const heapFlag = `--max-old-space-size=${Number.isInteger(heapMb) && heapMb > 0 ? heapMb : 6144}`;
+// Measured, not guessed: TripDesignerView.tests.js (3359 assertions, a fresh
+// mock canvas + vm sandbox per group) aborts with "Ineffective mark-compacts"
+// at 6144 and completes at 8192, so the documented default is the ceiling the
+// suite actually needs — a default that cannot run a suite it schedules reads
+// as an OOM bug in whatever file happened to be running.
+const heapFlag = `--max-old-space-size=${Number.isInteger(heapMb) && heapMb > 0 ? heapMb : 8192}`;
 const env = Object.assign({}, process.env, {
   NODE_OPTIONS: [process.env.NODE_OPTIONS, heapFlag].filter(Boolean).join(' '),
 });

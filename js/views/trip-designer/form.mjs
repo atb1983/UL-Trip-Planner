@@ -177,10 +177,15 @@ globalThis.tdTripDistanceLabel = function tdTripDistanceLabel(state) {
 globalThis.tdTripAscentLabel = function tdTripAscentLabel(state) {
   if (!state) return '';
   var m = state.ascent;
-  // 0 is "not set", not "flat": a trip with no elevation profile was showing
-  // "0 m" on the ⛰️ pill (user report 2026-11). The pill's empty state is the
-  // honest one (`No elevation set`), so zero falls through with the empties.
-  if (typeof m !== 'number' || !isFinite(m) || !(m > 0)) return '';
+  // Zero is an ANSWER here, not an empty field. The spurious "0 m" a user saw
+  // on a trip with no elevation profile (report 2026-11) was never produced by
+  // this label: the DEPLOYED draft defaults `ascent` to 0 for a field nobody
+  // answered, and the restore used to read that fabricated zero back into
+  // state. `draft.mjs` now restores a bare 0 only when the draft marks it as
+  // the user's answer (`ascentSet`), so a 0 in STATE always means "flat" and
+  // belongs on the pill. A negative or unreadable value is the only thing that
+  // falls through to the empty state.
+  if (typeof m !== 'number' || !isFinite(m) || m < 0) return '';
   var fmt = (typeof window !== 'undefined' && typeof window._tripElevationFormat === 'function')
     ? window._tripElevationFormat
     : function (v) { return Math.round(v) + ' m'; };

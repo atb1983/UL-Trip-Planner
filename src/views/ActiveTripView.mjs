@@ -16823,6 +16823,13 @@ function atComposeArchiveEntry(draftOrEntry, result) {
     // exports — capture the derived advisories + score deductions here so
     // they survive teardown (Trip Details + the composed PDF render them).
     try {
+      // Both snapshots are ARRAYS on every entry, even when nothing was
+      // derived. Readers branch on `Array.isArray(...)` to tell "recorded and
+      // empty" from "an entry that predates the snapshot" (SummaryFullWidget's
+      // score breakdown, the composed PDF), so leaving the key absent made a
+      // calm trip look like a legacy record with unknown evidence.
+      if (!Array.isArray(logEntry.advisories)) logEntry.advisories = [];
+      if (!Array.isArray(logEntry.deductions)) logEntry.deductions = [];
       if (!Array.isArray(logEntry.advisories) || !logEntry.advisories.length) {
         var _advDraft = draft || (logEntry.missionParams && typeof logEntry.missionParams === 'object' ? logEntry.missionParams : logEntry);
         var _adv = atDeriveAdvisories(_advDraft);

@@ -1128,6 +1128,10 @@ globalThis.tdMountInlineElevationPicker = function tdMountInlineElevationPicker(
         // treated as "unset" — that is what keeps a deliberate flat trip from
         // reading as blank next time.
         s2.ascent = (typeof m === 'number' && isFinite(m)) ? m : 0;
+        // Provenance for the deployed draft: `wiring.mjs` defaults `ascent` to
+        // 0 for a field nobody answered, so the restore only re-reads a 0 that
+        // carries this mark — the one the user confirmed here.
+        s2.ascentSet = true;
         tdCloseElevationPopover(canvasEl);
         tdRefreshDetailPillLabels(canvasEl);
         tdScheduleInspectorRefresh(canvasEl);

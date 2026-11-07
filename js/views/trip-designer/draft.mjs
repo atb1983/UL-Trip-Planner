@@ -696,8 +696,13 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   // Elevation gain (user request): restored from the SAME `ascent` key a
   // routed trip fills, so an edited trip keeps one climb rather than a typed
   // copy sitting beside the routed one. `>= 0` rather than `> 0` because 0 m is
-  // a real answer for a flat walk.
-  if (typeof draft.ascent === 'number' && isFinite(draft.ascent) && draft.ascent >= 0) {
+  // a real answer for a flat walk — but a bare 0 is only an answer when
+  // `ascentSet` says so: the deployed draft defaults `ascent` to 0 for a field
+  // nobody answered, so restoring that 0 re-answered a question the user never
+  // answered (user report 2026-11: the ⛰️ pill read "0 m" on a trip with no
+  // elevation data). Drafts written before the flag keep that honest skip.
+  if (typeof draft.ascent === 'number' && isFinite(draft.ascent) && draft.ascent >= 0
+      && (draft.ascent > 0 || draft.ascentSet === true)) {
     st.ascent = draft.ascent;
     if (typeof tdSetAscentValue === 'function') tdSetAscentValue(canvasEl, draft.ascent);
   }

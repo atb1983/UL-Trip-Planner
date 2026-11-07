@@ -1423,11 +1423,15 @@ async function runTests() {
       'GPX export validates the stored waypoint array');
     t.assert(/buildGpx\(\{ name: route\.name, waypoints: waypoints, track: track \}\)/.test(routeActionsSrc),
       'GPX export passes the validated waypoints + the routed track to the shared builder');
-    // User request: a designer-calculated route carries its literal GPX — the
-    // export must use it verbatim so a manual trip round-trips like an
-    // imported one, instead of re-serializing the sparse chain.
-    t.assert(/var gpxText = \(typeof route\.gpx === 'string' && route\.gpx\)/.test(routeActionsSrc),
-      'a literal calculated GPX is exported verbatim (manual === imported)');
+    // A designer-calculated route carries its literal GPX, but that literal is
+    // the FALLBACK, not the source: `_exportGpx` re-serializes through the
+    // shared builder first, because the builder now writes the <wpt> stops
+    // beside the <trk> geometry and a GPX cached before that carries no stops
+    // at all (exporting it verbatim handed the user a file whose stops were
+    // silently gone). A manual trip still round-trips whenever the builder
+    // produces nothing.
+    t.assert(/var gpxText = window\.mapLeaflet\.buildGpx\([\s\S]{0,140}?\|\| \(\(typeof route\.gpx === 'string' && route\.gpx\) \? route\.gpx : null\)/.test(routeActionsSrc),
+      'the cached literal GPX is exported when the builder yields nothing (manual === imported)');
     t.assert(/var coords = \(route\.routeFeature && route\.routeFeature\.geometry/.test(routeActionsSrc),
       'a route with geometry exports its full track, not just the chain points');
   });

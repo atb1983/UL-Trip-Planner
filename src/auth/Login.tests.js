@@ -158,7 +158,29 @@ const mockElements = {};
 
 const mockDocument = {
   getElementById(id) { return mockElements[id] || null; },
+  // The login page asks for `meta[name="turnstile-required"]` at load (the
+  // turnstile-required branch). Without this stub the whole script threw in
+  // the vm and the suite reported a FATAL instead of testing anything.
+  querySelector() { return null; },
   querySelectorAll() { return []; },
+  // The page also builds ONE element (document.createElement) and appends it
+  // under document.head at load. Both are inert here: the suite asserts on
+  // auth state and rendered copy, never on the injected node itself.
+  createElement() {
+    return {
+      style: {}, dataset: {},
+      classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+      setAttribute() {}, removeAttribute() {}, getAttribute() { return null; },
+      appendChild() {}, removeChild() {}, addEventListener() {}, removeEventListener() {},
+      querySelector() { return null; }, querySelectorAll() { return []; },
+      textContent: '', innerHTML: '',
+    };
+  },
+  head: {
+    style: {},
+    appendChild() {}, removeChild() {},
+    querySelector() { return null; }, querySelectorAll() { return []; },
+  },
   documentElement: { setAttribute(k, v) { this[k] = v; } },
   addEventListener(type, handler) {
     if (type === 'DOMContentLoaded') {
@@ -232,6 +254,12 @@ const sandbox = {
   URLSearchParams,
   DOMException,
   location: mockWindow.location,
+  // The page schedules a post-render tick with setTimeout. Run it
+  // synchronously, like the DOMContentLoaded handler below, so the suite sees
+  // the state the browser reaches after that tick instead of the vm throwing
+  // "setTimeout is not defined" and killing the run.
+  setTimeout(fn) { try { if (typeof fn === 'function') fn(); } catch (_) { /* test-env */ } return 0; },
+  clearTimeout() {},
 };
 sandbox.window.document = mockDocument;
 sandbox.window.localStorage = mockLocalStorage;
