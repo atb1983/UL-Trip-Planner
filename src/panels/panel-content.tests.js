@@ -14930,6 +14930,53 @@ async function runTests() {
       + bandCount(simOff) + ' bands)');
   });
 
+  await tester.group('GearOptimizerPanel: the simulator scenario controls are INERT while it is OFF', async (t) => {
+    // User report: "if active live simulator is off we need to disable the
+    // filters associated with the active live simulator". The cockpit rendered
+    // its temperature/weather/sun/style/activity pickers as live filters
+    // whether or not the scenario was applied, so an OFF drawer still offered
+    // controls that repainted a label and filtered nothing. The rule is now
+    // native `disabled` on every scenario control, driven by the SAME
+    // `_simEnabled` value the filtering reads, plus one sentence saying why.
+    const render = (simEnabled) => {
+      const map = {
+        td_gop_view: 'table', td_gop_cat: 'Clothing', td_gop_mode: 'recommended',
+        td_gop_sim: simEnabled ? '1' : '0', td_gop_temp: '18',
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} },
+        cachedGearItems: [],
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      return win.GearOptimizerPanel.getContent({});
+    };
+    const tagOf = (html, id) => {
+      const m = html.match(new RegExp('<button[^>]*id="' + id + '"[^>]*>'));
+      return m ? m[0] : '';
+    };
+    const PILLS = ['pill-temp', 'pill-weather', 'pill-uv', 'pill-style', 'pill-act'];
+    const off = render(false);
+    const on = render(true);
+    PILLS.forEach((id) => {
+      const offTag = tagOf(off, id);
+      const onTag = tagOf(on, id);
+      t.assert(offTag !== '' && /\sdisabled/.test(offTag),
+        id + ' is disabled while the simulator is OFF (got ' + JSON.stringify(offTag) + ')');
+      t.assert(onTag !== '' && !/\sdisabled/.test(onTag),
+        id + ' is operable again the moment the simulator is ON (got ' + JSON.stringify(onTag) + ')');
+    });
+    t.assert((off.match(/class="sim-param-pill"/g) || []).length === 5,
+      'every scenario pill is covered by the disabled state, not just the temperature one (got '
+      + (off.match(/class="sim-param-pill"/g) || []).length + ')');
+    t.assert(/<input type="range" class="sim-slider" id="sim-temp-slider"[^>]*\sdisabled/.test(off),
+      'the temperature slider is inert too — the drawer cannot change the scenario while off');
+    t.assert(/<button[^>]*class="sim-opt-card[^"]*"[^>]*\sdisabled/.test(off),
+      'the picker rows follow their pill instead of staying clickable behind a disabled one');
+    t.assert(off.indexOf('sim-off-note') !== -1 && on.indexOf('sim-off-note') === -1,
+      'the drawer says WHY the controls are inert, and only while the simulator is off');
+  });
+
   await tester.group('GearOptimizerPanel: a RISKY reuse badge is amber in EVERY view that draws one', async (t) => {
     // User report: on an Ultralight reuse chip the "reuse" badge stayed GREEN
     // while the cell warned — "reuse if yellow instead of green". The amber
@@ -19469,7 +19516,9 @@ async function runTests() {
     t.assert(stylePos('day') !== -1 && stylePos('day') < stylePos('overnight')
       && stylePos('overnight') < stylePos('multi'),
       'the trip-style picker runs day → overnight → multi-day (time on trail)');
-    t.assert(/id="pill-temp">[\s\S]{0,220}Coldest:/.test(optHtml),
+    // `[^>]*` and not a bare `>`: the pill now carries `disabled` while the
+    // simulator is off, and the label question is about the button's TEXT.
+    t.assert(/id="pill-temp"[^>]*>[\s\S]{0,220}Coldest:/.test(optHtml),
       'the simulator temperature pill reads Coldest:, not a bare Temp:');
     t.assert(optHtml.indexOf('Set the coldest forecast temperature') !== -1,
       'the temperature picker says it is the coldest forecast temperature');
