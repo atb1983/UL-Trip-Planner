@@ -989,6 +989,23 @@ function crownPeekHtml(m) {
   return peek.join('');
 }
 
+/* ZONE LABELS — a PERSISTED view preference, not a render decision.
+ *
+ * Default is ON: the captions are how the model names its own compartments, so a
+ * reader who never touches the toggle still learns what Lid / Crown / Core /
+ * Base / Side / Belt mean. The key is a LITERAL (the same rule the card keys
+ * follow): the namespace audit and any grep read the source, and a string-built
+ * key is invisible to both.
+ */
+var ZONE_LABELS_KEY = 'td_glm_zone_labels';
+function zoneLabelsOn() {
+  try {
+    var v = (typeof globalThis !== 'undefined' && globalThis.localStorage)
+      ? globalThis.localStorage.getItem(ZONE_LABELS_KEY) : null;
+    return v !== '0';
+  } catch (_) { return true; }
+}
+
 function packSceneHtml(m, state) {
   /* ONE source for the box: the JS constants are pushed into the CSS custom
      properties, so the layout maths and the CSS geometry cannot describe
@@ -1005,7 +1022,16 @@ function packSceneHtml(m, state) {
   var bodyH = Math.max(bands.reduce(function (a, b) { return a + b.h; }, 0), 120);
   BODY_H = bodyH;
 
-  var out = '<div class="glmpack" data-mode="' + state.mode + '">';
+  var out = '<div class="glmpack" data-mode="' + state.mode + '" data-zone-labels="' +
+    (zoneLabelsOn() ? '1' : '0') + '">';
+  /* THE HUD IS OUTSIDE THE SCROLLER (user request: "when zooming in or out, the
+     huds should remain in place"). The stage IS the scroll container — a zoom
+     grows its scrollable area — and an absolutely positioned child of a scroll
+     container scrolls with the content. This wrapper is not a scroller, so the
+     hint and both HUD rows stay pinned to its edges while the bag moves under
+     them. The stage keeps its own height/overflow/container-type, so the print
+     sheet's bag-plus-attachments arithmetic is untouched. */
+  out += '<div class="glmpack-viewport">';
   out += '<div class="glmpack-stage" tabindex="0" role="application" aria-label="' +
     _esc(_t('widget.gearPack.loadmap.orbitLabel', 'Pack view. Arrow keys rotate, plus and minus zoom, 0 resets.')) +
     '" style="--glm-bh:' + bodyH + 'px;--glm-bw:' + BODY_W +
@@ -1374,6 +1400,9 @@ function packSceneHtml(m, state) {
 
   out += guides + bandsOut;
   out += '</div>';
+  /* the RIG ends above; the STAGE ends here, BEFORE the hint and the HUD rows,
+     which are the viewport's children (see the wrapper above) */
+  out += '</div>';
 
   /* The HUD lives in SCREEN space, so it never rotates with the pack. The pack
      occupies the middle of the stage, so the controls live at its EDGES \u2014 and
@@ -1397,6 +1426,17 @@ function packSceneHtml(m, state) {
     '<button type="button" class="glmpack-heat" data-heat-toggle aria-pressed="false" title="' +
       _esc(_t('widget.gearPack.loadmap.heatmapTitle', 'Colour the boxes by weight — heaviest is hottest')) + '">' +
       '<span aria-hidden="true">\uD83D\uDD25</span> ' + _esc(_t('widget.gearPack.loadmap.heatmap', 'Weight heat')) +
+    '</button>' +
+    /* ZONE LABELS (user request): the captions the model already draws for its
+       compartments, behind their own toggle and PERSISTED ("persist it too").
+       Same shape as the heat toggle — one attribute on the scene, no rebuild —
+       so it cannot re-order the pack or reset the orbit. */
+    '<button type="button" class="glmpack-heat" data-zone-labels-toggle aria-pressed="' +
+      (zoneLabelsOn() ? 'true' : 'false') + '" title="' +
+      _esc(_t('widget.gearPack.loadmap.zoneLabelsTitle',
+        'Show the Lid, Crown, Core, Base, Side and Belt captions on the model')) + '">' +
+      '<span aria-hidden="true">\uD83C\uDFF7\uFE0F</span> ' +
+      _esc(_t('widget.gearPack.loadmap.zoneLabels', 'Zone labels')) +
     '</button></div>';
   out += '<div class="glmpack-hud glmpack-hud-bottom">';
   out += '<div class="glmpack-readout" role="status" aria-live="polite" data-readout>' +
@@ -2517,7 +2557,14 @@ function loadMapStylesCss() {
     /* ── THE ONE VIEW. CSS 3D, scoped to .glmpack* — no bare element selector,
        because every partial lands in one global cascade (AGENTS.md §5.1). The
        stage carries the perspective; the rig is the transformed child. */
-    '.glmpack{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;} ' +      /* ONE owner for the strip the HUD reserves at the top and the bottom of
+    '.glmpack{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;} ' +
+    /* THE HUD'S CONTAINING BLOCK, and deliberately NOT the scroller: a zoom
+       grows the stage's scrollable area, and anything absolutely positioned
+       inside a scroll container scrolls with it (user report: the HUDs moved
+       when zooming). The stage stays inside at its own height; the hint and the
+       two HUD rows are this element's children, so they never scroll. */
+    '.glmpack-viewport{--glm-hudband:116px;position:relative;flex:1 1 340px;min-width:0;display:flex;flex-direction:column;} ' +
+    /* ONE owner for the strip the HUD reserves at the top and the bottom of
        the stage. */
     '.glmpack-stage{--glm-hudband:116px;position:relative;flex:1 1 340px;min-width:0;' +
       /* The scene is capped, not clipped: a full pack scrolls inside it rather
@@ -2802,6 +2849,8 @@ function loadMapStylesCss() {
       'color:var(--glm-dim,#cbd5e1);font:inherit;font-size:11px;font-weight:600;cursor:pointer;} ' +
     '.glmpack-heat[aria-pressed="true"]{background:rgba(251,191,36,0.20);border-color:rgba(251,191,36,0.55);color:#fde68a;} ' +
     '.glmpack-heat:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    /* ZONE LABELS OFF: the captions disappear, the bands and every item stay. */
+    '.glmpack[data-zone-labels="0"] .glmpack-band-h{display:none;} ' +
     '.glmpack-item .g{overflow-wrap:anywhere;} ' +
     '.glmpack-item .gw{display:block;font-size:.82em;opacity:.72;font-variant-numeric:tabular-nums;} ' +
     /* THE ITEM'S OWN DEPTH. A box with no side face is a CARD: it carries a z
@@ -3354,6 +3403,9 @@ var LOAD_MAP_PRINT_CSS =
      gone on paper. */
   '.glm-print .glmpack-stage{max-height:none;overflow:visible;' +
     'height:calc(var(--glm-bh,300px) + 190px);} ' +
+  /* On paper the captions are CONTENT, not a view preference: a printed map the
+     reader cannot toggle has no reason to honour the live toggle. */
+  '.glm-print .glmpack[data-zone-labels="0"] .glmpack-band-h{display:inline;} ' +
   /* The plate: the app's palette, stated here so no host document can re-tint it. */
   '.glm-plate{--glm-fg:#f8fafc;--glm-dim:#cbd5e1;--glm-mute:#94a3b8;--glm-line:rgba(255,255,255,0.10);' +
     '--accent:#38bdf8;--warning:#fbbf24;' +
@@ -4003,6 +4055,20 @@ function _wire(hostRoot) {
       var on = packEl.getAttribute('data-heat') === '1';
       packEl.setAttribute('data-heat', on ? '0' : '1');
       heatBtn.setAttribute('aria-pressed', String(!on));
+    });
+    /* ZONE LABELS: the same view flip, plus the PERSISTENCE the user asked for
+       ("persist it too"). One key, written on the click that changes it — the
+       render reads it back through `zoneLabelsOn()`. A storage failure (private
+       mode, quota) leaves the toggle working for this session rather than
+       throwing inside a click handler. */
+    var labelsBtn = root.querySelector('[data-zone-labels-toggle]');
+    if (labelsBtn) labelsBtn.addEventListener('click', function () {
+      var packEl = root.querySelector('.glmpack');
+      if (!packEl) return;
+      var on = packEl.getAttribute('data-zone-labels') !== '0';
+      packEl.setAttribute('data-zone-labels', on ? '0' : '1');
+      labelsBtn.setAttribute('aria-pressed', String(!on));
+      try { globalThis.localStorage.setItem(ZONE_LABELS_KEY, on ? '0' : '1'); } catch (_) { /* no storage */ }
     });
   }
   function applyMode() {

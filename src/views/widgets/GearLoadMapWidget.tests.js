@@ -3329,6 +3329,31 @@ const run = async () => {
     ok(/heatBtn\.addEventListener\('click'/.test(SRC),
       'and the toggle is wired as a view flip, not a re-render');
 
+    // 3. ZONE LABELS (user request): the Lid / Crown / Core / Base / Side / Belt
+    //    captions behind their own toggle, PERSISTED so the model opens the way
+    //    the reader left it.
+    ok(html.indexOf('data-zone-labels-toggle') !== -1
+      && /data-zone-labels-toggle aria-pressed="true"/.test(html)
+      && /data-zone-labels="1"/.test(html),
+      'the HUD offers a Zone labels toggle, and the captions are on by default');
+    ok(/\.glmpack\[data-zone-labels="0"\] \.glmpack-band-h\{display:none;\}/.test(SRC),
+      'turning the labels off hides the band captions without a rebuild');
+    ok(/labelsBtn\.addEventListener\('click'/.test(SRC)
+      && SRC.indexOf("td_glm_zone_labels") !== -1
+      && /localStorage\.setItem\(ZONE_LABELS_KEY/.test(SRC),
+      'the toggle writes its choice to the one persisted key');
+
+    // 4. THE HUD IS OUTSIDE THE SCROLLER (user request: "when zooming in or
+    //    out, the huds should remain in place"). A zoom grows the stage's
+    //    scrollable area, and an absolutely positioned child of a scroll
+    //    container scrolls with it — so the HUD rows and the hint are the
+    //    VIEWPORT's children, and the stage closes before them.
+    ok(/\.glmpack-viewport\{[^}]*position:relative/.test(SRC),
+      'the HUD sits in a positioned wrapper that is not a scroll container');
+    ok(html.indexOf('<div class="glmpack-viewport">') !== -1
+      && /<\/div><\/div><p class="glmpack-hint">/.test(html),
+      'the stage closes before the hint and the HUD rows, so zooming cannot scroll them');
+
     // 3. A BAND THAT OUTGREW ITS SHARE says so.
     ok(html.indexOf('glmpack-band-more') !== -1 || /b\.overflow/.test(SRC),
       'a band that needed more than its share carries its own mark');
