@@ -252,10 +252,32 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
           if (existingUser) {
             return done(null, existingUser);
           }
+          // The email unique index means an existing LOCAL account for this
+          // address must be LINKED, not duplicated. Google has already verified
+          // the address, so attaching googleId here is the same trust decision
+          // the old code made implicitly by creating a second account — minus
+          // the duplicate. A different googleId on that email is a genuine
+          // conflict and must not be overwritten.
+          const email = normalizeEmail(profile.emails && profile.emails[0] && profile.emails[0].value);
+          const existingEmailUser = email ? await User.findOne(emailMatch(email)) : null;
+          if (existingEmailUser) {
+            if (existingEmailUser.googleId && existingEmailUser.googleId !== profile.id) {
+              return done(null, false, { message: 'This email is already linked to another account.' });
+            }
+            if (!existingEmailUser.googleId) {
+              existingEmailUser.googleId = profile.id;
+              existingEmailUser.isEmailVerified = true;
+              if (!existingEmailUser.photo && profile.photos && profile.photos[0]) {
+                existingEmailUser.photo = profile.photos[0].value;
+              }
+              await existingEmailUser.save();
+            }
+            return done(null, existingEmailUser);
+          }
           const newUser = await new User({
             googleId: profile.id,
             displayName: profile.displayName,
-            email: normalizeEmail(profile.emails[0].value),
+            email,
             photo: profile.photos[0].value,
             isEmailVerified: true, // Google-authenticated emails are already verified
             apiKeys: defaultApiKeys,

@@ -24,7 +24,9 @@ const apiKeysSchema = new mongoose.Schema({
 const userSchema = new mongoose.Schema({
   googleId: String,
   displayName: String,
-  email: String,
+  // ONE account per email (see server/auth/identity.mjs for the write spelling
+  // and server/mongo-indexes.js for the boot-time index declaration).
+  email: { type: String, trim: true, lowercase: true, unique: true, sparse: true },
   photo: String,
   username: { type: String, unique: true, sparse: true },
   password: { type: String, select: false },

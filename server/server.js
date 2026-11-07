@@ -443,7 +443,10 @@ const apiKeysSchema = new mongoose.Schema({
 const userSchema = new mongoose.Schema({
   googleId: String,
   displayName: String,
-  email: String,
+  // ONE account per email. The registration pre-check is racy; the unique
+  // index is the constraint that actually holds under concurrent signups.
+  // Trimmed + lowercased on write, matching server/auth/identity.mjs.
+  email: { type: String, trim: true, lowercase: true, unique: true, sparse: true },
   photo: String,
   username: { type: String, unique: true, sparse: true },
   password: { type: String, select: false },
