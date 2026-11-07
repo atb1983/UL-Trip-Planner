@@ -106,6 +106,31 @@ test('the hero coverage strip counts OWNED gear, not catalog suggestions', () =>
     'a band with required layers and no gear is a gap');
 });
 
+// CLICK THE HERO BAR (user request: "if I click here … we need to show
+// something similar to" the score dialog). The strip states one verdict per
+// band in a 38px chip; the dialog is where "why is this band partial" belongs.
+// This pins the TRIGGER and the evidence: a real dialog button, an overlay that
+// ships with the panel, and per-band rows that name the layers still needed —
+// from the same owned-gear reader the strip uses, so an empty closet can never
+// be described as complete.
+test('the hero coverage bar opens a per-band coverage dialog', () => {
+  const html = loadPanel([]).GearOptimizerPanel.getContent({});
+  assert.ok(/id="btn-coverage-details"[^>]*aria-haspopup="dialog"/.test(html),
+    'the hero coverage bar is a dialog trigger');
+  assert.ok(/id="btn-coverage-details"[^>]*aria-controls="gop-coverage-details-modal"/.test(html),
+    'and it names the overlay it opens');
+  const at = html.indexOf('id="gop-coverage-details-modal"');
+  assert.ok(at !== -1, 'the coverage dialog ships with the panel');
+  const modal = html.slice(at, at + 12000);
+  assert.ok(modal.indexOf('gop-score-stat') !== -1, 'it states the band counts');
+  assert.ok(modal.indexOf('data-state="gap"') !== -1, 'and a gap row per band that has one');
+  assert.ok(modal.indexOf('gop-score-need-chip') !== -1,
+    'each row names the layers still needed, not a bare number');
+  assert.ok(!/Kit complete|nothing to add/.test(modal),
+    'an empty closet is never described as complete');
+  assert.ok(modal.indexOf('btn-done-coverage-details') !== -1, 'and it has its own Done');
+});
+
 // The day's dark window (user request: "if detecting starting the trip or
 // finishing when it is dark, we need to recommend a headlamp"). The scenario
 // cannot see the trip's clock, so the clock is read from the ONE rule in
