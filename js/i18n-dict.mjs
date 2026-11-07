@@ -6433,6 +6433,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.section.everythingElse': 'Todo lo demás',
     'dashboard.section.focus': 'Focus',
     'dashboard.section.everythingElse': 'Everything else',
+    'dashboard.widgets.expandAll': 'Expand all widgets',
+    'dashboard.widgets.collapseAll': 'Collapse all widgets',
+
     'dashboard.hero.greeting.morning': 'GOOD MORNING, SCOUT',
     'dashboard.inspector.achievements.counter': 'badges',
     'dashboard.inspector.achievements.title': 'Achievements',

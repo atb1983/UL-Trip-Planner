@@ -1949,8 +1949,8 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">0</span>
       <span class="dw-sec-tools">
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand all widgets" title="Expand all">⊞</button>
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">⊞</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
       </span>
       <span class="ov-chevron" aria-hidden="true">▾</span>
     </div>
@@ -2010,8 +2010,8 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">0</span>
       <span class="dw-sec-tools">
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand all widgets" title="Expand all">⊞</button>
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">⊞</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
       </span>
       <span class="ov-chevron" aria-hidden="true">▾</span>
     </div>
