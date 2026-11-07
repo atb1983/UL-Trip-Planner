@@ -4435,9 +4435,15 @@ function _gpRunPackAll(names, opts) {
     } catch (_) { strategy = 'manual'; }
     var html = '';
     try {
+      // `embedded: true` drops the summary dialog's own header (title, strategy
+      // badge, ✕): this dialog already says "Gear Checklist · Summary" and owns
+      // the close control, so the band was a second heading over the same view
+      // (user request: "hide this if we are showing it in the gear checklist
+      // full panel"). The metrics, sections and distribution still render.
       html = _buildPackSummaryModalHtml(rows, packed, {
         title: _tGp('widget.gearpack.summary.title', 'Packed Items Summary'),
-        strategyLabel: _gpSummaryStrategyLabel(strategy)
+        strategyLabel: _gpSummaryStrategyLabel(strategy),
+        embedded: true
       });
     } catch (_) { html = ''; }
     if (!html) {
@@ -4446,9 +4452,8 @@ function _gpRunPackAll(names, opts) {
         + '</div>';
       return;
     }
-    html = html
-      .replace(' role="dialog" aria-modal="true"', '')
-      .replace(/<div class="summary-modal-footer">[\s\S]*$/, '</div>');
+    // The builder already rendered INLINE (no dialog role, no header, no
+    // footer); the old string surgery is gone with those chrome pieces.
     mainEl.innerHTML = html;
   }
 

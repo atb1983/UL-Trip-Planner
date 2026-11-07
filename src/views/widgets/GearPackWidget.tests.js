@@ -4380,6 +4380,16 @@ async function runTests() {
       && live.mainEl._innerHTML.indexOf('gp-summary-card') === -1,
       'started: Summary is a VIEW of this dialog and paints the pack summary itself (got '
         + live.segBtns[2].getAttribute('aria-current') + ')');
+    // …and the embedded view carries NO header band (user request: "hide this if
+    // we are showing it in the gear checklist full panel"). The dialog's own head
+    // already names the stage, shows the strategy and owns the close control, so
+    // the summary's title/badge/✕ were a second heading over the same view. The
+    // metrics ribbon and the sections still render.
+    t.assert(live.mainEl._innerHTML.indexOf('summary-modal-header') === -1
+      && live.mainEl._innerHTML.indexOf('summary-strategy-badge') === -1
+      && live.mainEl._innerHTML.indexOf('summary-metrics-ribbon') !== -1
+      && live.mainEl._innerHTML.indexOf('summary-cat-section') !== -1,
+      'the embedded summary drops its own header but keeps the metrics and sections');
 
     // ── finished: the summary leads and the checklist is closed ─────────
     // A finished trip still opens on the read-only summary (that is the mode the

@@ -850,6 +850,17 @@ function _tierWord(which) {
       '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ Total</span><span class="sum-metric-val" style="color:var(--accent,#22d3ee);">' + _esc(_fmtWt(totalWt)) + '</span></div>' +
       '</div>';
     var body = model.count ? _packSummarySectionsHtml(model) : '<div class="summary-empty">Nothing packed yet — mark items above, then open the summary.</div>';
+    // `embedded` = the summary is PAINTED INSIDE another surface (the gear
+    // checklist's Summary stage). That surface already owns the title, the
+    // strategy and the close control, so this header band would be a second
+    // heading over the same view (user request: "hide this if we are showing it
+    // in the gear checklist full panel"). The root also drops its dialog role:
+    // nesting an `aria-modal` inside the checklist's own dialog would announce
+    // two modals for one screen. Metrics, sections and distribution are intact.
+    if (opts.embedded === true) {
+      return '<div class="pack-summary-modal">' + metrics +
+        '<div class="summary-modal-body">' + body + '</div></div>';
+    }
     // The distribution is the LAST section of the body (see
     // `_packSummaryDistributionHtml`), so there is no dock here any more: it used
     // to be a sibling of the scroll body, a separately-mounted widget in its own
