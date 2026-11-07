@@ -875,6 +875,7 @@
   font-size: 13px; cursor: pointer; opacity: 0.7; transition: all 0.15s;
   background: none; border: none; padding: 3px; border-radius: 4px;
   display: flex; align-items: center; justify-content: center;
+  position: relative;
   /* Neutralize the legacy unscoped `button { width:100%; margin-top:10px;
       padding:20px }` rule so the edit icon never stretches or gets pushed
       down off the card-footer's flex center line (AGENTS.md §5.2). */
@@ -883,9 +884,20 @@
   flex: 0 0 auto;
   /* 40×40 hit area — documented exception to the 44px baseline: the edit
      icon sits in dense card/table rows where 44px would inflate every row
-     height. The whole card is also clickable (opens details). */
+     height. The whole card is also clickable (opens details). The visible
+     box is 24px tall so the footer does not float above the card's bottom
+     padding; the ::before restores the full 40px vertical hit area. */
   min-width: 40px;
-  min-height: 40px;
+  height: 24px;
+  min-height: 24px;
+}
+.gc-card-edit::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: 0;
+  bottom: -8px;
+  left: 0;
 }
 .gc-card-edit:hover { opacity: 1; background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent); }
 
