@@ -1523,21 +1523,22 @@ function renderGearPackEditFooter(footEl, context) {
       try { handler(); } catch (_) {}
     });
   }
-  // ── THE LOAD MAP EXPORT, in the footer of EVERY step ─────────────────────
-  // ONE builder and ONE binding for all three tab footers (user requests: the
-  // export belongs in `.gp-em-foot`, and How to Pack, Summary and Dead Weight
-  // all carry it). The pill is the map's own `.glm-export`; the print path is
-  // the `window.GearLoadMap` bridge, because this module owns no document
-  // assembly. Disabled when there is nothing to map, exactly as the map's own
-  // control was.
+  // ── ONE EXPORT PILL, THREE SUBJECTS ──────────────────────────────────────
+  // How to Pack prints the Load Map, Summary prints the trip summary, and Dead
+  // Weight prints its unused list. The attribute on the pill is the action, so a
+  // later footer repaint cannot swap the subject. The document assembly belongs
+  // to the host (`PrintExport`/`GearLoadMap`); this module only names the action.
   var exportControlHtml = function (disabled, opts) {
     opts = opts || {};
     var deadWeight = opts.deadWeight === true;
-    var aria = deadWeight
-      ? t('widget.gearpack.modal.deadweight.exportPdfAria', 'Export the dead weight list as a PDF')
-      : t('widget.gearPack.loadmap.exportPdfAria', 'Export the pack load map as a PDF');
+    var tripSummary = opts.tripSummary === true;
+    var aria = tripSummary
+      ? t('widget.gearpack.modal.summary.exportPdfAria', 'Export the trip summary as a PDF')
+      : (deadWeight
+        ? t('widget.gearpack.modal.deadweight.exportPdfAria', 'Export the dead weight list as a PDF')
+        : t('widget.gearPack.loadmap.exportPdfAria', 'Export the pack load map as a PDF'));
     return '<div class="gp-em-foot-export"><button type="button" class="glm-export" data-glm-export-pdf="1"' +
-      (deadWeight ? ' data-gp-dw-export="1"' : '') +
+      (deadWeight ? ' data-gp-dw-export="1"' : (tripSummary ? ' data-gp-summary-export="1"' : '')) +
       (disabled ? ' disabled aria-disabled="true"' : '') +
       ' aria-label="' + esc(aria) + '" title="' + esc(aria) + '">' +
       esc(t('widget.gearPack.loadmap.exportPdf', 'Export PDF')) + '</button></div>';
@@ -1546,9 +1547,11 @@ function renderGearPackEditFooter(footEl, context) {
     bind('[data-glm-export-pdf]', function () {
       var btn = footEl.querySelector('[data-glm-export-pdf]');
       if (btn && btn.disabled) return;
-      // The Dead Weight tab exports ITS list; every other tab keeps the Load Map.
-      // The attribute is the action, so the two documents cannot be swapped by a
-      // later footer repaint that reuses the same control.
+      if (btn && typeof btn.getAttribute === 'function'
+          && btn.getAttribute('data-gp-summary-export') === '1') {
+        if (typeof context.onExportTripSummary === 'function') context.onExportTripSummary();
+        return;
+      }
       if (btn && typeof btn.getAttribute === 'function'
           && btn.getAttribute('data-gp-dw-export') === '1') {
         if (typeof context.onExportDeadWeight === 'function') context.onExportDeadWeight();
@@ -1760,14 +1763,17 @@ function renderGearPackEditFooter(footEl, context) {
     // invisible. Resolving it first keeps the same bytes with an escape that can
     // be verified.
     var doneAria = doneLbl + ' \u2014 ' + doneTitle;
-    /* The map's export lives HERE, not in the map's facts strip (user request).
-       BOTH review steps get it — How to Pack draws the map, Summary reports the
-       same pack, and either can sensibly print it. Disabled on an empty
-       checklist for the reason the map's own control is: a map of nothing is
-       not an export. */
-    var exportHtml = (reviewMode === 'packmap' || reviewMode === 'summary')
-      ? exportControlHtml(reviewTotal <= 0)
-      : '';
+    /* Each review step exports its OWN subject (user request): How to Pack
+       draws the map, Summary reports the pack, and Dead Weight lists what was
+       never used. Disabled on an empty checklist for the reason the map's own
+       control is: a document of nothing is not an export. */
+    var reviewHasRows = reviewPacked > 0;
+    if (reviewMode === 'summary' && typeof context.hasTripSummary === 'function') {
+      try { reviewHasRows = context.hasTripSummary() === true; } catch (_) { reviewHasRows = false; }
+    }
+    var exportHtml = reviewMode === 'summary'
+      ? exportControlHtml(!reviewHasRows, { tripSummary: true })
+      : exportControlHtml(reviewTotal <= 0);
     footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--review">' +
       '<div class="gw-pp-col">' +
         '<div class="gw-pp-top"><span class="gw-pp-status"><span class="gp-em-foot-status-ico" aria-hidden="true">' + ICO_STATUS + '</span>' + esc(reviewStatus) + '</span></div>' +

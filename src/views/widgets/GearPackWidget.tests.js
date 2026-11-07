@@ -18581,6 +18581,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const gwSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
     t.assert(/_wirePackSummaryActions\(ov, \{ title: _tGw\('widget\.gearpack\.summary\.title', 'Packed Items Summary'\), gear: stamped \}\)/.test(gwSrc),
       'the gear-weight summary binds the same shared actions with its own rows');
+    t.assert(/hasTripSummary: function/.test(mjsSrc) && /openTripSummaryPdf\(payload\)/.test(mjsSrc),
+      'the Gear Checklist Summary footer has its own trip-summary document seam');
   });
 
   await tester.group('every summary row names its item through the shared class vocabulary', (t) => {

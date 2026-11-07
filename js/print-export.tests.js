@@ -420,6 +420,36 @@ group('buildDeadWeightPageHtml: the Dead Weight tab exports its own list', (t) =
     'an empty list is not an export (the footer disables the control instead)');
 });
 
+group('buildTripSummaryPageHtml: the Summary tab exports its own report', (t) => {
+  const rows = [
+    { name: 'Down Parka', category: 'Clothing', weight: 450, isWorn: false },
+    { name: 'Quilt', category: 'Sleep', weight: 540, isWorn: false },
+    { name: 'Trail Shoes', category: 'Footwear', weight: 600, isWorn: true },
+  ];
+  const html = PE.buildTripSummaryPageHtml({
+    tripName: 'Sierra <Loop>',
+    rows,
+    deadNames: ['Quilt'],
+    progress: { packed: 19, total: 19, pct: 100 },
+  });
+  assert(t, html.indexOf('Sierra &lt;Loop&gt;') > -1 && html.indexOf('Sierra <Loop>') === -1,
+    'escapes the trip name');
+  assert(t, html.indexOf('19 of 19 Packed (100%)') > -1, 'states the same progress as the footer');
+  assert(t, /<span class="gear-tag worn">worn<\/span>/.test(html), 'keeps the worn tag');
+  assert(t, /<span class="gear-tag dead">[^<]*not used<\/span>/.test(html), 'keeps the dead-weight verdict');
+  assert(t, html.indexOf('glm-plate') === -1 && html.indexOf('Pack Load Map') === -1,
+    'the Summary export is not the Pack Load Map');
+
+  let written = '';
+  const { open, fakeWin } = makeOpenStub();
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  assert(t, PEW.openTripSummaryPdf({ rows }) === true, 'opens a print window for a non-empty summary');
+  assert(t, written.indexOf('Trip Summary') > -1, 'the opened document is the trip summary');
+  assert(t, PEW.openTripSummaryPdf({ rows: [] }) === false,
+    'an empty summary is not an export (the footer disables the control instead)');
+});
+
 group('buildPitchPageHtml: standalone pitch-guide page', (t) => {
   const pitch = { score: 88, depart: '2026-08-10T17:30', camp: '2026-08-11T06:00', wind: 6, rain: 10, temp: 25 };
   const html = PE.buildPitchPageHtml(pitch);
@@ -800,6 +830,8 @@ group('print-export: per-plugin PDF API exported (journal/gear/pitch/pack)', (t)
     'gear-pack report API exported');
   assert(t, typeof PE.openDeadWeightPdf === 'function' && typeof PE.buildDeadWeightPageHtml === 'function',
     'dead-weight report API exported');
+  assert(t, typeof PE.openTripSummaryPdf === 'function' && typeof PE.buildTripSummaryPageHtml === 'function',
+    'trip-summary report API exported');
   assert(t, typeof PE.openPitchPdf === 'function' && typeof PE.buildPitchPageHtml === 'function',
     'pitch-guide report API exported');
   assert(t, typeof PE.openTripPackPdf === 'function', 'composed trip-pack export exported');

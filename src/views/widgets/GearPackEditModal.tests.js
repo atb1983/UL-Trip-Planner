@@ -260,7 +260,7 @@ assert(/\.gp-em-dwc-title\{[^}]*gap:6px;/.test(stylesheetText),
 // `{ name, missing: true }` (a "not in closet" recommendation row, which
 // carries `data-gp-missing` instead). Both are list rows and both are packable
 // by clicking their checkbox, so the footer must caption both.
-function makeFooterNode(rowNames) {
+function makeFooterNode(rowNames, exportKind) {
   const controls = {
     '[data-gw-summary]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gw-pack-all]': { addEventListener(type, fn) { this.fn = fn; } },
@@ -270,7 +270,11 @@ function makeFooterNode(rowNames) {
     '[data-gp-dw-filter]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gp-dw-mark-all]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-glm-export-pdf]': {
-      getAttribute(attr) { return attr === 'data-gp-dw-export' ? '1' : null; },
+      getAttribute(attr) {
+        if (exportKind === 'summary' && attr === 'data-gp-summary-export') return '1';
+        if (exportKind === 'deadweight' && attr === 'data-gp-dw-export') return '1';
+        return null;
+      },
       addEventListener(type, fn) { this.fn = fn; },
     },
     '[data-gp-em-done]': { addEventListener(type, fn) { this.fn = fn; } },
@@ -728,7 +732,7 @@ for (const mode of ['packmap', 'summary']) {
 // its PDF is that list, not the Pack Load Map the other tabs print.
 {
   let dwExports = 0;
-  const dwExportFooter = makeFooterNode(['Tent']);
+  const dwExportFooter = makeFooterNode(['Tent'], 'deadweight');
   context.renderGearPackEditFooter(dwExportFooter, {
     mode: 'deadweight',
     progress() { return { packed: 1, total: 2, pct: 50 }; },
@@ -753,7 +757,7 @@ for (const mode of ['packmap', 'summary']) {
   assert(dwExports === 1,
     'dead weight: the export is wired to its own list, not to the Load Map');
 
-  const dwExportNone = makeFooterNode(['Tent']);
+  const dwExportNone = makeFooterNode(['Tent'], 'deadweight');
   context.renderGearPackEditFooter(dwExportNone, {
     mode: 'deadweight',
     progress() { return { packed: 1, total: 2, pct: 50 }; },
@@ -766,6 +770,41 @@ for (const mode of ['packmap', 'summary']) {
   });
   assert(/data-glm-export-pdf="1"[^>]*disabled/.test(dwExportNone.innerHTML),
     'dead weight: the export is disabled when no packed row is marked unused');
+}
+
+// The SUMMARY step exports the trip summary it reports — not the Load Map the
+// How to Pack step prints.
+{
+  let summaryExports = 0;
+  const sumFooter = makeFooterNode(['Tent'], 'summary');
+  context.renderGearPackEditFooter(sumFooter, {
+    mode: 'summary',
+    progress() { return { packed: 19, total: 19, pct: 100 }; },
+    confirmState() { return {}; },
+    hasTripSummary() { return true; },
+    onExportTripSummary() { summaryExports++; },
+    onDone() {},
+  });
+  assert(sumFooter.innerHTML.indexOf('data-glm-export-pdf') !== -1
+    && sumFooter.innerHTML.indexOf('data-gp-summary-export="1"') !== -1
+    && sumFooter.innerHTML.indexOf('Export PDF') !== -1,
+    'summary: the footer offers its own trip-summary export');
+  assert(/aria-label="Export the trip summary as a PDF"/.test(sumFooter.innerHTML),
+    'summary: and names the document it exports');
+  sumFooter.controls['[data-glm-export-pdf]'].fn({ stopPropagation() {} });
+  assert(summaryExports === 1,
+    'summary: the export is wired to the trip summary, not to the Load Map');
+
+  const sumNone = makeFooterNode(['Tent'], 'summary');
+  context.renderGearPackEditFooter(sumNone, {
+    mode: 'summary',
+    progress() { return { packed: 19, total: 19, pct: 100 }; },
+    confirmState() { return {}; },
+    hasTripSummary() { return false; },
+    onDone() {},
+  });
+  assert(/data-glm-export-pdf="1"[^>]*disabled/.test(sumNone.innerHTML),
+    'summary: the export is disabled when the summary has no packed rows');
 }
 
 

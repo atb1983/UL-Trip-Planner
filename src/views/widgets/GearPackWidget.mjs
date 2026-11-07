@@ -99,7 +99,7 @@ function _tierWord(which) {
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
 import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
-import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
+import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
 import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
@@ -3668,6 +3668,60 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return total;
   }
 
+  /* The Summary stage's printable subject. It is built from the SAME
+   * `_packSummaryModel` that stage paints, so the PDF's rows, roles and dead
+   * weight are the ones on screen. The default title is the trip's own name when
+   * the draft has one; the document's badge still says Trip Summary. */
+  function _editModalTripSummaryPayload() {
+    var rows = [];
+    var deadNames = [];
+    var model = {};
+    try { model = _packSummaryModel(_gpPackRows() || [], _getPackedState() || {}) || {}; } catch (_) { model = {}; }
+    var byCat = model.byCat || {};
+    var cats = [];
+    for (var ck in byCat) {
+      if (Object.prototype.hasOwnProperty.call(byCat, ck)) cats.push(ck);
+    }
+    var order = {};
+    try { order = _catOrder() || {}; } catch (_) { order = {}; }
+    cats.sort(function (a, b) {
+      return (order[a] != null ? order[a] : 99) - (order[b] != null ? order[b] : 99);
+    });
+    for (var c = 0; c < cats.length; c++) {
+      var list = byCat[cats[c]] || [];
+      for (var r = 0; r < list.length; r++) {
+        var row = list[r] || {};
+        if (!row.name) continue;
+        rows.push({
+          name: row.name,
+          category: row.cat || cats[c],
+          weight: Number(row.wt) || 0,
+          isWorn: row.role === 'worn',
+          isConsumable: row.role === 'consumable',
+          isPacked: true
+        });
+        if (row.unused) deadNames.push(row.name);
+      }
+    }
+    var progress = {};
+    try { progress = gearPackChecklistProgress() || {}; } catch (_) { progress = {}; }
+    var tripName = '';
+    try {
+      var draft = _readDraft() || {};
+      tripName = String(draft.tripName || draft.title || draft.name || '').trim();
+    } catch (_) { tripName = ''; }
+    return {
+      rows: rows,
+      deadNames: deadNames,
+      tripName: tripName,
+      progress: {
+        packed: Number(progress.packed) || rows.length,
+        total: Number(progress.total) || rows.length,
+        pct: Number(progress.pct) || (progress.total > 0 ? Math.round((Number(progress.packed) || 0) / Number(progress.total) * 100) : 0)
+      }
+    };
+  }
+
   /* The Dead Weight tab's printable subject. It is built from the SAME summary
    * the list and the companion card read, so the document cannot list a row the
    * tab does not mark unused. The note travels with the row: the tab has an
@@ -4284,6 +4338,23 @@ function _gpRunPackAll(names, opts) {
       // Pack All target name the same things the user would pack by clicking.
       resolvePackName: function (rawName) { return _resolvePackNameForRow(missingList, rawName); },
       confirmState: _readConfirmState,
+      // The Summary stage's own document, built from the same model the stage
+      // paints; this module only decides whether to open it.
+      hasTripSummary: function () {
+        try { return _editModalTripSummaryPayload().rows.length > 0; } catch (_) { return false; }
+      },
+      onExportTripSummary: function () {
+        var payload = null;
+        try { payload = _editModalTripSummaryPayload(); } catch (_) { payload = null; }
+        if (!payload || !payload.rows.length) return false;
+        try {
+          if (typeof window !== 'undefined' && window.PrintExport
+            && typeof window.PrintExport.openTripSummaryPdf === 'function') {
+            return window.PrintExport.openTripSummaryPdf(payload) === true;
+          }
+        } catch (_) { /* no print host — stay put */ }
+        return false;
+      },
       // The Dead Weight tab's own document. The payload is assembled from the
       // tab's canonical summary; this module only decides whether to open it.
       hasDeadWeight: function () {
