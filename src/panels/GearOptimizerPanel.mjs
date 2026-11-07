@@ -276,9 +276,11 @@
       var sa = ls.getItem(STORAGE_PREFIX + 'sortact');
       if (sa === 'order' || sa === 'asc' || sa === 'desc') _sortActDir = sa;
     } catch (_) { }
-    // Manual mode is the unfiltered closet view. Do not inherit activity,
-    // simulator-temperature, quick-filter, or search narrowing from a prior
-    // Recommended/Ultralight session.
+    // Manual mode is the closet as-is. Do not inherit activity, quick-filter or
+    // search narrowing from a prior Recommended/Ultralight session. The
+    // forecast BAND is deliberately not cleared: it is the temperature pill's
+    // value, and Manual narrows the table to it like every other mode
+    // (`_visibleTempKeys`).
     if (_mode === 'manual') _clearManualViewFilters();
   }
 
@@ -2233,16 +2235,19 @@
     return false;
   }
 
-  // The temperature bands the matrix ACTUALLY renders. The Active Trip
-  // Simulator narrows the table to the one band its forecast names (Manual is
-  // the unfiltered closet view and is never narrowed) — the same rule the
-  // column badges count over, and the rule the category rail now projects so
-  // its item count and weight describe the rows on screen instead of a union
-  // of all eight bands (user: "we are filtering and showing 1 row, why are we
-  // counting the weight of all the temperatures? … we are counting more than we
-  // should"). One owner: the matrix, the column badges and the rail read this.
+  // The temperature bands the matrix ACTUALLY renders. With the Active Trip
+  // Simulator ON, the table narrows to the one band its forecast names — in
+  // EVERY mode, Manual included (user: "Active Trip Simulator in manual mode is
+  // not filtering the elements of the table … we filter by pill-temp but the
+  // table still shows all the temperatures"). The band is the FORECAST, not a
+  // planning rule: Manual's exemptions (`_simShapeFilters`, the cleared view
+  // filters) are about the trip's shape and the user's search, never about
+  // which forecast the table is showing. One owner: the matrix, the column
+  // badges and the rail read this, so their counts and weight describe the rows
+  // on screen instead of a union of all eight bands (user: "we are filtering
+  // and showing 1 row, why are we counting the weight of all the temperatures?").
   function _visibleTempKeys() {
-    if (_simEnabled && _mode !== 'manual') {
+    if (_simEnabled) {
       var simBandKey = _bandForTemp(_simTemp);
       return TEMPS.filter(function (t) { return t.key === simBandKey; }).map(function (t) { return t.key; });
     }
@@ -2755,9 +2760,10 @@
   // and Ultralight are planning surfaces and keep the shape: a day fastpack
   // there genuinely carries no sleep or shelter.
   //
-  // The BAND is a different question and stays the simulator's in every mode:
-  // it is the forecast the user picked and only narrows WHICH band the table
-  // shows. `_visibleTempKeys` already exempts Manual from that narrowing.
+  // The BAND is a different question and is the simulator's in every mode: it
+  // is the forecast the user picked and only narrows WHICH band the table
+  // shows. Manual is exempt from the SHAPE, never from the band —
+  // `_visibleTempKeys()` narrows the table for every mode.
   function _simShapeFilters() { return _simEnabled && _mode !== 'manual'; }
 
   function _catInShape(catKey, forPack) {
@@ -2935,8 +2941,10 @@
     // the full _ACTS axis (it is order-independent).
     var temps = TEMPS.slice();
     // The Active Trip Simulator narrows the matrix to the one band its forecast
-    // names. Manual mode is the unfiltered closet view and is never narrowed.
-    var isSimFiltered = _simEnabled && _mode !== 'manual';
+    // names — in every mode, so Manual's temperature pill filters the same rows
+    // the other modes do. Manual's exemption is the trip SHAPE
+    // (`_simShapeFilters`), never the forecast.
+    var isSimFiltered = _simEnabled;
     if (isSimFiltered) {
       var curSimBandKey = _bandForTemp(_simTemp);
       temps = temps.filter(function (t) { return t.key === curSimBandKey; });
@@ -6547,7 +6555,7 @@
     var matrixOnScreen = !kit && _viewMode === 'table';
     var searchModeTxt = _t('panel.gearOptimizer.searchMode', '🔍 Search mode — showing matching items only; coverage summary hidden.');
     var simNoticeHtml = '';
-    if (_simEnabled && _mode !== 'manual') {
+    if (_simEnabled) {
       var searchSeg = (_searchQ && matrixOnScreen) ? searchModeTxt + ' · ' : '';
       // This banner is INFORMATION ONLY — no CTA, and no second state. It
       // used to carry a "Show all bands" / "Filter to 17°C" button, but the
