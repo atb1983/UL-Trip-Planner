@@ -3788,6 +3788,20 @@ async function runTests() {
       'the deployed Meals tab paints the hydration SVG');
     t.assert(mealsBtn.indexOf('\u{1F37D}') === -1,
       '...and no longer falls back to the plate emoji');
+    // The SHEET HEAD is the same surface as the tab that opens it. InspectorSlot
+    // resolves a panel's brand SVG through `__PANEL_ICON_SVG` (keyed by PANEL id,
+    // not widget id) and otherwise falls back to its own emoji map — so the
+    // panel ids have to be in the catalogue, or the head wears the plate while
+    // the rail tab above it wears the hydration mark (user report: "the icon
+    // here is wrong too").
+    const catalogueSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'widgets', 'widget-catalogue.mjs'), 'utf8');
+    const panelIconBlock = (catalogueSrc.match(/var PANEL_ICON_SVG = \{[\s\S]*?\n    \};/) || [''])[0];
+    t.assert(/['"]hydration-and-nutrition['"]\s*:\s*'assets\/svg\/plugins\/hidratation\.svg'/.test(panelIconBlock)
+      && /['"]hydration-and-nutrition-card['"]\s*:\s*'assets\/svg\/plugins\/hidratation\.svg'/.test(panelIconBlock),
+      'the H&N panel ids resolve to the hydration SVG in the sheet-head icon map');
+    t.assert(inspectorSrc.indexOf('window.__PANEL_ICON_SVG') !== -1
+      && inspectorSrc.indexOf('_pMap[panelId]') !== -1,
+      'and InspectorSlot reads that map before it falls back to an emoji');
     t.assert(journalBtn.indexOf('\u{1F4D3}') === -1,
       '...and no longer falls back to the \u{1F4D3} emoji beside it');
     // Travel Helper is PAINTED in the pinned footer block, directly above the

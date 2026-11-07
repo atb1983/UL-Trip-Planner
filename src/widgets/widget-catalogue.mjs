@@ -373,6 +373,14 @@
       'briefing': 'assets/svg/plugins/briefing.svg',
       'trip-designer': 'assets/svg/plugins/globe.svg',
       'trips': 'assets/svg/plugins/trips.svg',
+      // Hydration & Nutrition — the panel id the rail sheet mounts under (the
+      // widget / full-widget ids above are WIDGET ids, not panel ids). Without
+      // these entries InspectorSlot found no brand SVG for the panel and fell
+      // back to its emoji (🍽️), so the sheet head wore a plate while the rail
+      // tab, the panel hero and the full widget all drew the hydration SVG
+      // (user report: "the icon here is wrong too"). One surface, one mark.
+      'hydration-and-nutrition': 'assets/svg/plugins/hidratation.svg',
+      'hydration-and-nutrition-card': 'assets/svg/plugins/hidratation.svg',
       // The calendar panel's own icon (sheet title + condensed header): the
       // brand SVG the rail tab, the gallery and both widget surfaces draw.
       'calendar': 'assets/svg/plugins/calendar.svg',
