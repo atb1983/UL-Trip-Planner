@@ -3193,6 +3193,12 @@ const run = async () => {
     const emptyBody = emptyW.bodyHtml(emptyW.buildModel(), emptyW.pageState());
     ok(/data-glm-export-pdf="1" disabled/.test(emptyBody),
       'the dialog’s export control is disabled on an empty pack');
+    /* EMBEDDED IN THE PACK DIALOG the strip draws NO export control: the pack's
+       `.gp-em-foot` owns it there (user request: move the export PDF to the
+       footer), and two controls for one action is the bug being avoided. */
+    const embState = Object.assign({}, emptyW.pageState(), { embedded: true });
+    ok(emptyW.bodyHtml(emptyW.buildModel(), embState).indexOf('data-glm-export-pdf') === -1,
+      'embedded in the pack dialog the facts strip draws no export control — the footer owns it');
     ok(/data-glm-export-pdf="1" aria-label="[^"]+"/.test(payload.html)
       && !/data-glm-export-pdf="1" disabled/.test(payload.html),
       'and enabled, with an accessible name, as soon as there is something to map');

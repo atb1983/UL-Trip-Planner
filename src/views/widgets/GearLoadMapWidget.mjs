@@ -1699,13 +1699,21 @@ function subHtml(m, state) {
      export, and a control that appears only sometimes is one a reader has to
      hunt for. `data-glm-export-pdf` is the wiring hook (`_wire` delegates it on
      the dialog root, so it survives every re-render of this strip). */
-  var exportable = (m.count > 0 || m.wornCount > 0);
-  out += '<button type="button" class="glm-export" data-glm-export-pdf="1"' +
-    (exportable ? '' : ' disabled') +
-    ' aria-label="' + _esc(_t('widget.gearPack.loadmap.exportPdfAria',
-      'Export the pack load map as a PDF')) + '" title="' + _esc(_t('widget.gearPack.loadmap.exportPdfAria',
-      'Export the pack load map as a PDF')) + '">' +
-    _esc(_t('widget.gearPack.loadmap.exportPdf', 'Export PDF')) + '</button>';
+  /* THE PDF CONTROL MOVES TO THE HOST'S FOOTER when the map is embedded in the
+     pack dialog (`state.embedded`, set by `mountGearLoadMapView`): `.gp-em-foot`
+     is that dialog's ONE action row, and the user asked for the export to live
+     there rather than in this facts strip (user request: "move the export pdf
+     to the gp-em-foot"). The STANDALONE dialog has no footer of ours to borrow,
+     so it keeps the control here. One control per surface, never two. */
+  if (!(state && state.embedded)) {
+    var exportable = (m.count > 0 || m.wornCount > 0);
+    out += '<button type="button" class="glm-export" data-glm-export-pdf="1"' +
+      (exportable ? '' : ' disabled') +
+      ' aria-label="' + _esc(_t('widget.gearPack.loadmap.exportPdfAria',
+        'Export the pack load map as a PDF')) + '" title="' + _esc(_t('widget.gearPack.loadmap.exportPdfAria',
+        'Export the pack load map as a PDF')) + '">' +
+      _esc(_t('widget.gearPack.loadmap.exportPdf', 'Export PDF')) + '</button>';
+  }
   return out + '</div>';
 }
 
@@ -3630,7 +3638,12 @@ export function mountGearLoadMapView(hostEl, over) {
     _activeOverride = (over && Array.isArray(over.rows)) ? over : null;
     _openTab = (over && over.tab === 'layering') ? 'layering' : 'pack';
     var m = buildModel(_activeOverride);
-    hostEl.innerHTML = bodyHtml(m, pageState(_openTab));
+    /* `embedded` tells the renderer whose footer owns the export control — see
+       `subHtml`. Set on the state object, not on module state: a render is a
+       pure function of what the caller hands it. */
+    var viewState = pageState(_openTab);
+    viewState.embedded = true;
+    hostEl.innerHTML = bodyHtml(m, viewState);
     _wire(hostEl);
     return true;
   } catch (_) { _activeOverride = null; return false; }
