@@ -2302,7 +2302,7 @@ async function runTests() {
     const dwcEl = ov.querySelector('[data-gp-em-dwc]');
     const toMode = (m) => ({
       target: {
-        closest: (sel) => (sel === '[data-gp-em-mode]' ? { getAttribute: () => m, disabled: false } : null),
+        closest: (sel) => ((sel === '[data-gp-em-mode]' || sel === '.gp-em-jstep-btn[data-gp-em-mode]') ? { getAttribute: () => m, disabled: false } : null),
         stopPropagation() {},
       },
     });
@@ -2466,7 +2466,7 @@ async function runTests() {
     }
     const segClick = (m) => ({
       target: {
-        closest: (sel) => (sel === '[data-gp-em-mode]' ? { getAttribute: () => m, disabled: false } : null),
+        closest: (sel) => ((sel === '[data-gp-em-mode]' || sel === '.gp-em-jstep-btn[data-gp-em-mode]') ? { getAttribute: () => m, disabled: false } : null),
         stopPropagation() {},
       },
     });
@@ -2865,6 +2865,11 @@ async function runTests() {
     t.assert(/if \(opts && opts\.activate === true\) call\('stageEnter'/.test(editModalSrc)
       && /setMode\(seg\.getAttribute\('data-gp-em-mode'\) \|\| 'edit', \{ activate: true \}\)/.test(editModalSrc),
       'a tap (or keyboard activation) declares its stage done; painting it does not');
+    // …and the tap target is the STRIP BUTTON: the dialog root also carries
+    // `data-gp-em-mode`, so a broad closest() would tick the current stage on any
+    // click anywhere in the dialog.
+    t.assert(/closest\('\.gp-em-jstep-btn\[data-gp-em-mode\]'\)/.test(editModalSrc),
+      'only a click on the stage button counts as a tap, not one on the dialog');
     t.assert(/mountPanel\('gear-optimizer', \{ openCompare: true \}, \{ fullscreen: true \}\)/.test(mjsSrc)
       && /closeGearPackEditModal/.test(mjsSrc),
       'and keeps the panel handoff as the fallback when that dialog has nothing to show');
@@ -4204,7 +4209,7 @@ async function runTests() {
         },
         clickSeg: function (i) {
           ov.fire('click', {
-            target: { closest: (sel) => (sel === '[data-gp-em-mode]' ? segBtns[i] : null) },
+            target: { closest: (sel) => ((sel === '[data-gp-em-mode]' || sel === '.gp-em-jstep-btn[data-gp-em-mode]') ? segBtns[i] : null) },
             stopPropagation: function () {},
           });
         },
@@ -4212,7 +4217,7 @@ async function runTests() {
           let prevented = false;
           ov.fire('keydown', {
             key: key,
-            target: { closest: (sel) => (sel === '[data-gp-em-mode]' ? segBtns[i] : null) },
+            target: { closest: (sel) => ((sel === '[data-gp-em-mode]' || sel === '.gp-em-jstep-btn[data-gp-em-mode]') ? segBtns[i] : null) },
             preventDefault: function () { prevented = true; },
             stopPropagation: function () {},
           });
@@ -4254,6 +4259,9 @@ async function runTests() {
     pre.clickSeg(1);
     t.assert(pre.segBtns[1].getAttribute('data-gp-em-done') === '1',
       'tapping How to Pack ticks it — even while the pack is still unconfirmed');
+    pre.clickSeg(2);
+    t.assert(pre.segBtns[2].getAttribute('data-gp-em-done') === '1',
+      'and Summary goes through the same tap path: every stage marks itself done');
     pre.clickSeg(0);
     pre.clickSeg(3);
     t.assert(pre.segBtns[0].getAttribute('aria-current') === 'step'

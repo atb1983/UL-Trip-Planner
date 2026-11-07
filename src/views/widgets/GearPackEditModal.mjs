@@ -1988,7 +1988,11 @@ function createGearPackEditModalController(adapter) {
 
   function onHostClick(e) {
     if (!e || !e.target) return;
-    var seg = e.target.closest ? e.target.closest('[data-gp-em-mode]') : null;
+    // THE STRIP BUTTON, not any `[data-gp-em-mode]`. The dialog ROOT carries that
+    // attribute too (mode-dependent chrome keys off it), so the broad selector
+    // made every click on the dialog background count as a tap on the current
+    // stage — which now means something: it declares that stage done.
+    var seg = e.target.closest ? e.target.closest('.gp-em-jstep-btn[data-gp-em-mode]') : null;
     // Refuses a LOCKED segment without treating the click as a backdrop close:
     // the segment is focusable now (so its reason can be announced), so this
     // path is live where native `disabled` used to make it inert.
