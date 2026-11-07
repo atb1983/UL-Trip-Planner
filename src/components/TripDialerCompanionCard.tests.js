@@ -55,6 +55,31 @@ test('TripDialerCompanionCard: collect gathers the canonical inputs for every su
   assert.match(html, /Trip Dialer/);
 });
 
+test('TripDialerCompanionCard: gear counts the pack, not the stored checklist', () => {
+  // User report: the card read "0 of 2 packed" beside a Trip Dialer showing
+  // "0/15 pkd" for the same trip. `td_gear_checklist` holds only rows with an
+  // entry, while the pack's universe (plan rows included) is what every other
+  // gear surface counts. One seam, one answer.
+  const store = { td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }) };
+  const params = withWindow({
+    localStorage: mkLocalStorage(store),
+    gearPackChecklistProgress: () => ({ packed: 0, total: 15, pct: 0 }),
+  }, () => collectCompanionParams(
+    { origin: 'Sierra', startDate: '2099-04-10T06:00' },
+    { isPluginEnabled: () => true }
+  ));
+  assert.deepEqual(params.gear, { packed: 0, total: 15 },
+    'the pack universe is the denominator, not the 2 stored keys');
+  assert.match(renderCompanionCardHtml(params), /0\/15 pkd/,
+    'and the card prints the same fraction the Trip Dialer shows');
+
+  // A document with no pack bridge keeps its stored-checklist fallback.
+  const noSeam = withWindow({ localStorage: mkLocalStorage(store) }, () => collectCompanionParams(
+    { origin: 'Sierra' }, { isPluginEnabled: () => true }
+  ));
+  assert.deepEqual(noSeam.gear, { packed: 1, total: 2 }, 'no bridge ⇒ the stored checklist answers');
+});
+
 test('TripDialerCompanionCard: collect honours plugin gates, state + overrides', () => {
   const store = {};
   // adventureTeam off → crew cell never inflates from the stored roster.
