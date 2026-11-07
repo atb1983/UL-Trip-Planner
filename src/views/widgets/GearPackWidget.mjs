@@ -6453,7 +6453,10 @@ function _gpRunPackAll(names, opts) {
       : (currentStrategy === 'manual'
         ? 'Your list \u00b7 weather is <b>advisory</b> only'
         : '');
-    var pcDiscloseLbl = currentStrategy === 'manual' ? 'Advisory' : 'Weather rules';
+    // ONE name for one dialog: it explains the trip's rules — shape, companion,
+    // activity, the forecast and the closet gap — not the weather alone (user
+    // request). The manual mode reads the same door.
+    var pcDiscloseLbl = 'Trip rules';
     // The `?` is ALWAYS offered: the dialog is the one home for the rules and
     // for why there are none ("Weather off", "No weather key"). A static card
     // needs that explanation just as much as a live one — it used to have it
@@ -9342,6 +9345,28 @@ function _gpRunPackAll(names, opts) {
       // with. The `.gp-wx-dialog*` box this replaced was the card pretending to
       // be a dialog, which the shell could neither trap focus in nor dismiss.
       '.gp-wx-dialog-lead { display:flex; align-items:center; gap:6px; margin:0 0 4px; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
+      // READINESS HUD (user request: the optimizer has a score button; this dialog
+      // needs the same quick verdict). Same ring geometry as `.sim-hud-score`.
+      '.gp-wx-hud { display:flex; align-items:center; gap:12px; padding:10px 12px; margin:0 0 8px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); } ' +
+      '.gp-wx-hud-gauge { position:relative; width:54px; height:54px; flex:0 0 auto; } ' +
+      '.gp-wx-hud-gauge svg { width:54px; height:54px; transform:rotate(-90deg); } ' +
+      '.gp-wx-hud-bg { fill:none; stroke:rgba(255,255,255,0.12); stroke-width:3; } ' +
+      '.gp-wx-hud-val { fill:none; stroke-width:3; stroke-linecap:round; stroke-dasharray:94.25; } ' +
+      '.gp-wx-hud-pct { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:800 13px/1 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
+      '.gp-wx-hud-txt { display:flex; flex-direction:column; gap:2px; min-width:0; font-size:10.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-wx-hud-txt strong { font-size:12px; font-weight:850; } ' +
+      '.gp-wx-hud-counts { font-variant-numeric:tabular-nums; } ' +
+      '@media (prefers-reduced-motion: reduce) { .gp-wx-hud-val { transition:none; } } ' +
+      // SECTIONS: one heading per claim (trip / weather / gap), so the dialog
+      // reads as three answers instead of one wall of chips.
+      '.gp-wx-section { display:flex; flex-direction:column; gap:6px; margin:0 0 10px; } ' +
+      '.gp-wx-section > h4 { margin:0; font-size:9.5px; font-weight:850; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-wx-trip-triggers { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); } ' +
+      '.gp-wx-rule-val { flex:0 0 auto; font-size:10px; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
+      '.gp-wx-gap-row { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:6px 9px; border-radius:8px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.07); font-size:10px; line-height:1.4; } ' +
+      '.gp-wx-gap-cat { flex:0 0 auto; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
+      '.gp-wx-gap-items { min-width:0; text-align:right; color:var(--text-secondary,#94a3b8); overflow-wrap:anywhere; } ' +
+      '.gp-wx-gap-none { margin:0; font-size:10.5px; color:var(--success,#10b981); } ' +
       '.gp-wx-dialog-lead b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
       '.gp-fc-strip--mini { flex-wrap:wrap; } ' +
       '.gp-fc-strip--mini .gp-fc-pill { flex:0 0 auto; padding:3px 8px; } ' +
