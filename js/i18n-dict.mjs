@@ -6767,6 +6767,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecastFull.nowLabel': 'Now',
     'widget.forecastFull.tripLegend': 'Green = Trip Days',
     'widget.forecastFull.daysTitle': '5-Day Window',
+    'widget.forecastFull.hourlyTelemetry': 'HOURLY TELEMETRY',
     'widget.forecastFull.telemetryTitle': 'Day Telemetry',
     'widget.forecastFull.hourlyTitle': 'Hourly Telemetry',
     'widget.forecastFull.hourlyEmpty': 'No hourly forecast is available for this day.',
