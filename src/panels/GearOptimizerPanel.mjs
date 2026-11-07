@@ -1082,7 +1082,8 @@
   // and the drawer only opens while the simulator is on — so a stored scenario
   // could only ever reappear as a surprise on the next open (reopen the
   // optimizer tomorrow and it was still raining, still high-UV, still on a
-  // trip style nobody re-chose). Closing ends that scenario, so those four    // inputs return to the panel's own defaults; the temperature is NOT reset,
+  // trip style nobody re-chose). Closing ends that scenario, so those four
+  // inputs return to the panel's own defaults; the temperature is NOT reset,
   // because it is the band the closed table still projects. Callers must
   // `_saveState()` after this so the reset survives a reload.
   function _resetSimScenario() {
