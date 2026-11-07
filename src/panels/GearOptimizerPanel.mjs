@@ -1967,6 +1967,36 @@
     return sawPartial ? 'partial' : 'gap';
   }
 
+  // ── OWNERSHIP VIEW OF THE STRIP ────────────────────────────────────────
+  //
+  // `_coverageState` answers "does the engine answer every layer this trip asks
+  // for" — a catalog suggestion the user does not own still counts, which is
+  // what the row badges want. The hero heatstrip and its 💡 line are claims
+  // about the user's KIT, so they must not read it (user report: the strip
+  // painted every band covered and the line said "nothing to add" over a 0%
+  // readiness dial, because 14 recommended-not-in-closet items were answering
+  // for the closet). They read `_coverageFraction`, whose ghost exclusion the
+  // digest and the score model already use, so all three surfaces agree.
+  function _ownedCoverageState(catKey, tempKey, actKey) {
+    var spec = _requiredLayers(catKey, tempKey);
+    if (spec.req.length + spec.anyOf.length === 0) return 'any';
+    var fr = _coverageFraction(catKey, tempKey, actKey);
+    if (fr.satisfied === fr.total) return 'covered';
+    if (fr.satisfied > 0) return 'partial';
+    return 'gap';
+  }
+
+  function _ownedStripState(catKey, tempKey) {
+    if (_activeAct !== 'all') return _ownedCoverageState(catKey, tempKey, _activeAct);
+    var sawPartial = false;
+    for (var a = 0; a < _ACTS.length; a++) {
+      var s = _ownedCoverageState(catKey, tempKey, _ACTS[a].key);
+      if (s === 'covered') return 'covered';
+      if (s === 'partial') sawPartial = true;
+    }
+    return sawPartial ? 'partial' : 'gap';
+  }
+
   function _layerLabel(catKey, key) {
     var cat = CATS[catKey];
     for (var c = 0; c < cat.cols.length; c++) if (cat.cols[c].key === key) return cat.cols[c].label;
@@ -2095,9 +2125,15 @@
     } else {
       acts = _ACTS;
     }
-    function has(l, tk, ak) { return _layerHasItem(catKey, l, tk, ak); }
+    // OWNED, not "the catalog can answer it": a suggested-but-unowned layer is
+    // exactly the gap this line exists to name (the hero said "nothing to add"
+    // over a 0% dial before this read ownership).
+    function has(l, tk, ak) {
+      var cov = _layerCoverage(catKey, l, tk, ak);
+      return cov.ok && !cov.ghost;
+    }
     for (var t = 0; t < TEMPS.length; t++) {
-      if (_stripState(catKey, TEMPS[t].key) === 'covered') continue;
+      if (_ownedStripState(catKey, TEMPS[t].key) === 'covered') continue;
       var spec = _requiredLayers(catKey, TEMPS[t].key);
       var missing = [];
       for (var i = 0; i < spec.req.length; i++) {
@@ -3548,7 +3584,7 @@
         hint = _noRequirementNote(catKey);
       } else if (filtered) {
         var fr = _coverageFraction(catKey, tr.key, _activeAct);
-        st = _coverageState(catKey, tr.key, _activeAct);
+        st = _ownedCoverageState(catKey, tr.key, _activeAct);
         mark = STATE_MARK[st];
         hint = _t('panel.gearOptimizer.layersPresent', '{n} of {total} layers present').replace('{n}', fr.satisfied).replace('{total}', fr.total);
       } else {
@@ -3556,7 +3592,7 @@
         // "covered" when EVERY activity has a full set; the mark shows the
         // n/4 count so hikers don't read cycling kit as winter-ready.
         var        covCount = 0;
-        for (var a = 0; a < _ACTS.length; a++) if (_coverageState(catKey, tr.key, _ACTS[a].key) === 'covered') covCount++;
+        for (var a = 0; a < _ACTS.length; a++) if (_ownedCoverageState(catKey, tr.key, _ACTS[a].key) === 'covered') covCount++;
         st = covCount === _ACTS.length ? 'covered' : covCount > 0 ? 'partial' : 'gap';
         mark = covCount + '/' + _ACTS.length;
         hint = _t('panel.gearOptimizer.activitiesDialed', '{n} of {total} activities dialed').replace('{n}', covCount).replace('{total}', _ACTS.length);
