@@ -1688,6 +1688,42 @@ async function runTests() {
       'clear day: hero renders without the hazard badge');
   });
 
+  await tester.group('full widget Now row states the real temperature AND the feels-like reading', (t) => {
+    // User report: "here shows the real temp and the feel like temp" — the hero
+    // showed only the real one. The providers state `feel` as a STRING with its
+    // unit ("8°C") while `temp` is a number, and the Now row's number-only guard
+    // dropped the felt reading on every real payload.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const render = (current) => {
+      const ctx = buildSandbox({ keyAvailable: true });
+      vm.runInContext(stripEsm(source), ctx.sandbox);
+      vm.runInContext(stripEsm(fullSrc), ctx.sandbox);
+      const slot = buildMockSlot();
+      ctx.sandbox.window.mountForecastFull(slot, {
+        weather: {
+          current: current,
+          days: [{ actualHigh: 13, actualLow: 4, weekday: 'Sat', start: { condition: 'Clear' }, hourly: [] }],
+        },
+        homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+      });
+      return slot._innerHTML || slot.innerHTML || '';
+    };
+
+    // 1. The real payload shape: temp is a number, feel is a unit string.
+    const real = render({ temp: 11, feel: '8°C', condition: 'Clear', rain: 0, wind: 3, humidity: 69 });
+    t.assert(real.indexOf('fcf-hero-now-temp') !== -1, 'the Now row renders (precondition)');
+    t.assert(real.indexOf('>11°<') !== -1, 'the Now row states the real temperature (11°)');
+    t.assert(real.indexOf('fcf-hero-now-feel') !== -1 && real.indexOf('Feels 8°') !== -1,
+      'and the feels-like reading from the unit string ("Feels 8°")');
+
+    // 2. A numeric feel (offline/demo payloads) and the `feelsLike` alias are
+    //    the same reading under their own spellings — neither may go silent.
+    const numeric = render({ temp: 20, feel: 17, condition: 'Clear' });
+    t.assert(numeric.indexOf('Feels 17°') !== -1, 'a numeric feel renders too');
+    const alias = render({ temp: 20, feelsLike: '14°C', condition: 'Clear' });
+    t.assert(alias.indexOf('Feels 14°') !== -1, 'and the `feelsLike` spelling is accepted');
+  });
+
   await tester.group('full widget: states the forecast\'s own time and drops today hours/hazards already past (user report)', (t) => {
     // User report: the header read "Updated 22:15" while Hourly Telemetry led
     // with 17:00 and the hazard card warned about 17:00. Both came from ONE

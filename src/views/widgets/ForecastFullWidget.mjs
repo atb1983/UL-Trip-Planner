@@ -721,14 +721,31 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     '</section>';
   }
 
+  // ONE numeric reading from a provider slot. Providers state `temp` as a
+  // NUMBER but `feel` as a STRING with its unit ("12°C"), which is why the
+  // number-only guard in the Now row silently dropped the felt temperature on
+  // every real payload: the hero showed the real temp and no "Feels" reading
+  // (user report: "here shows the real temp and the feel like temp"). Accept
+  // both spellings, and `feelsLike` as the alias other sources use.
+  function _slotNum(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (typeof v === 'string' && v !== '') {
+      var n = parseFloat(v);
+      return isFinite(n) ? n : null;
+    }
+    return null;
+  }
+
   // NOW row inside TODAY's hero card. Values come from wx.current with the
   // same fallback to the day's peak stats the retired ambient strip used,
   // so live data (temp/feel/condition on current) wins over the day model.
   function _buildHeroNow(wx, day, isToday) {
     if (!isToday || !wx || !wx.current) return '';
     var cur = wx.current;
-    var temp = typeof cur.temp === 'number' ? cur.temp : null;
-    var feel = typeof cur.feel === 'number' ? cur.feel : null;
+    var temp = _slotNum(cur.temp);
+    // `feel` is the documented slot field; `feelsLike` is the same reading
+    // under the spelling some payloads carry, so neither spelling goes silent.
+    var feel = _slotNum(cur.feel != null ? cur.feel : cur.feelsLike);
     var cond = typeof cur.condition === 'string' && cur.condition ? cur.condition : _dayCondition(day);
     if (temp == null && feel == null && !cond) return '';
     var stats = _dayMaxStats(day);
