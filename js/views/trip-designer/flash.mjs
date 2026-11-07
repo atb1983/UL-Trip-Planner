@@ -73,10 +73,11 @@ globalThis.tdRefreshRequiredAttention = function tdRefreshRequiredAttention(canv
  * report). Reading the readiness means the band flips in the same pass that
  * flips the button, so they cannot disagree.
  *
- * A past-start date is the one blocked case whose CTA stays TAPPABLE (so a
- * press can explain itself); the band does not follow that exception — it reads
- * the same "all required complete" the counter and the disabled state read, so
- * a trip that cannot launch does not claim its planning step is done.
+ * A past-start date is a blocked case like any other incomplete required field:
+ * the CTA is disabled there too, and the deploy hint names the field that has
+ * to change. The band reads the same "all required complete" the counter and
+ * the disabled state read, so a trip that cannot launch does not claim its
+ * planning step is done.
  *
  * Re-rendered through the component's html() rather than patched class by
  * class, so the classes a step ships can never drift from the stage it states

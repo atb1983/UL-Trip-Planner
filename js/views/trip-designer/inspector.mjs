@@ -356,14 +356,13 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       if (tappable) { stickyBtn.removeAttribute('aria-disabled'); stickyBtn.disabled = false; }
       else { stickyBtn.setAttribute('aria-disabled', 'true'); stickyBtn.disabled = true; }
       // The hint below IS this CTA's explanation, so the button names it
-      // (TD-M1) — while the trip is still incomplete. That deliberately
-      // includes the one TAPPABLE blocked case (only a past start
-      // outstanding), where pressing the button raises the past-start toast:
-      // the hint still says a required field is missing, and that is exactly
-      // the sentence a screen-reader user needs before pressing. Once every
-      // required field is set the hint flips to the ready line, which
-      // DESCRIBES the button instead of explaining it, so the reference is
-      // dropped rather than left pointing at a celebratory string.
+      // (TD-M1) — while the trip is still incomplete, INCLUDING the past-start
+      // case: the button is disabled there (a past start is a required field in
+      // an invalid state), so the hint's named missing-field chip is the only
+      // thing that explains the lock. Once every required field is set the hint
+      // flips to the ready line, which DESCRIBES the button instead of
+      // explaining it, so the reference is dropped rather than left pointing at
+      // a celebratory string.
       //
       // Scope note: the strip's own #td-btn-create is NOT pointed at this
       // live region. It sits beside the progress label that already states
