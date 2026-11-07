@@ -3926,7 +3926,9 @@
   // unstyled). extraAttrs carries the data-weather-opt / data-style-opt /
   // data-act-opt wiring attributes.
   function _simOptHtml(extraAttrs, ico, title, desc, active) {
-    return '<button type="button" class="sim-opt-card' + (active ? ' active' : '') + '" ' + extraAttrs + '>' +
+    // The option rows follow their pill: with the simulator off the picker can
+    // never open, and if one is on screen it must not be operable either.
+    return '<button type="button" class="sim-opt-card' + (active ? ' active' : '') + '"' + (_simEnabled ? '' : ' disabled') + ' ' + extraAttrs + '>' +
       '<span class="sim-opt-ico" aria-hidden="true">' + ico + '</span>' +
       '<span class="sim-opt-body"><strong class="sim-opt-title">' + _esc(title) + '</strong><span class="sim-opt-desc">' + _esc(desc) + '</span></span>' +
     '</button>';
@@ -4767,6 +4769,15 @@
     // names without deleting a category from the user's own pack.
     var simOn = _simEnabled;
     var simCollapsed = _simCollapsed === true;
+    // With the simulator OFF its scenario controls are INERT. They used to
+    // render enabled regardless, so a drawer that was on screen with the
+    // simulator off still offered a temperature/weather/sun/style/activity
+    // picker that filtered nothing (user: "if active live simulator is off we
+    // need to disable the filters associated with the active live simulator").
+    // Native `disabled` is the whole contract: out of the tab order, no click
+    // target, and it cannot disagree with `_simEnabled` because both are read
+    // from the same value in this one render.
+    var simDisabled = _simEnabled ? '' : ' disabled';
 
     // The entry fade fires ONLY on a hidden -> shown transition, never on a
     // plain rebuild. `_softRefreshAll()` replaces the whole panel with
@@ -4805,16 +4816,17 @@
         '</div>' +
       '</div>' +
       '<div class="gop-sim-body" id="gop-sim-body"' + (simCollapsed ? ' hidden' : '') + '>' +
+      (simOn ? '' : '<div class="sim-off-note" role="status">' + _t('panel.gearOptimizer.simOffNotice', 'The Active Trip Simulator is off — these filters only apply while it is on.') + '</div>') +
       '<div class="sim-pills-row">' +
         '<div class="sim-pill-wrap">' +
           // The slider is the COLD bound the whole simulation is graded
           // against, so the pill says so (user request: "we should say what
           // the min temperature (coldest)"). `panel.gearOptimizer.temp` stays
           // in the dictionary for the compact summary's own use.
-          '<button type="button" class="sim-param-pill" id="pill-temp"><span class="pill-ico">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.coldest', 'Coldest:') + '</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-temp"' + simDisabled + '><span class="pill-ico">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.coldest', 'Coldest:') + '</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-temp">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setForecastTemp', 'Set the coldest forecast temperature') + '</span><span class="sim-temp-display" id="picker-temp-display">' + _simTemp + '°C (' + tempDesc + ')</span></div>' +
-            '<div class="sim-slider-wrap"><input type="range" class="sim-slider" id="sim-temp-slider" min="-10" max="30" value="' + _simTemp + '" step="1"/></div>' +
+            '<div class="sim-slider-wrap"><input type="range" class="sim-slider" id="sim-temp-slider" min="-10" max="30" value="' + _simTemp + '" step="1"' + simDisabled + '/></div>' +
             '<div class="pop-quick-presets">' +
               (function () {
                 var tw = _getTripWeather();
@@ -4830,7 +4842,7 @@
           '</div>' +
         '</div>' +
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-weather"><span class="pill-ico" id="pill-weather-ico">' + (weatherIcons[_simWeather] || '☀️') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.weather', 'Weather:') + '</span><span class="pill-val" id="pill-weather-val">' + (weatherLabels[_simWeather] || 'Clear') + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-weather"' + simDisabled + '><span class="pill-ico" id="pill-weather-ico">' + (weatherIcons[_simWeather] || '☀️') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.weather', 'Weather:') + '</span><span class="pill-val" id="pill-weather-val">' + (weatherLabels[_simWeather] || 'Clear') + '</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-weather">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.forecastWeather', 'Forecast Weather') + '</span></div>' +
             '<div class="sim-picker-options">' +
@@ -4855,7 +4867,7 @@
         // threshold (`_simUviHigh`), so the copy names no number that could
         // go stale.
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-uv"><span class="pill-ico" id="pill-uv-ico">' + (_simUvi == null ? '&#127787;&#65039;' : '&#128374;&#65039;') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.uv', 'Sun:') + '</span><span class="pill-val" id="pill-uv-val">' + _esc(_simUvi == null ? _t('panel.gearOptimizer.uvNone', 'No UV reading') : _t('panel.gearOptimizer.uvHigh', 'High UV')) + '</span><span class="pill-caret">&#9660;</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-uv"' + simDisabled + '><span class="pill-ico" id="pill-uv-ico">' + (_simUvi == null ? '&#127787;&#65039;' : '&#128374;&#65039;') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.uv', 'Sun:') + '</span><span class="pill-val" id="pill-uv-val">' + _esc(_simUvi == null ? _t('panel.gearOptimizer.uvNone', 'No UV reading') : _t('panel.gearOptimizer.uvHigh', 'High UV')) + '</span><span class="pill-caret">&#9660;</span></button>' +
           '<div class="sim-popover-picker" id="picker-uv">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setUv', 'Sun exposure') + '</span></div>' +
             '<div class="sim-picker-options">' +
@@ -4865,7 +4877,7 @@
           '</div>' +
         '</div>' +
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-style"><span class="pill-ico" id="pill-style-ico">' + pillStyleIco + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.tripStyle', 'Trip Style:') + '</span><span class="pill-val" id="pill-style-val">' + _esc(pillStyleVal) + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-style"' + simDisabled + '><span class="pill-ico" id="pill-style-ico">' + pillStyleIco + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.tripStyle', 'Trip Style:') + '</span><span class="pill-val" id="pill-style-val">' + _esc(pillStyleVal) + '</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-style">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectTripStyle', 'Select Trip Style') + '</span></div>' +
             '<div class="sim-picker-options">' +
@@ -4887,7 +4899,7 @@
           '</div>' +
         '</div>' +
         '<div class="sim-pill-wrap"' + (_activitiesPluginEnabled() ? '' : ' hidden') + '>' +
-          '<button type="button" class="sim-param-pill" id="pill-act"><span class="pill-ico" id="pill-act-ico">' + actIcon + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.activity', 'Activity:') + '</span><span class="pill-val" id="pill-act-val">' + _esc(actLabel) + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-act"' + simDisabled + '><span class="pill-ico" id="pill-act-ico">' + actIcon + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.activity', 'Activity:') + '</span><span class="pill-val" id="pill-act-val">' + _esc(actLabel) + '</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-act">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectActivity', 'Select Activity') + '</span></div>' +
             '<div class="sim-picker-options">' +

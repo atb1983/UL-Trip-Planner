@@ -1513,6 +1513,20 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sim-param-pill .pill-lbl { font-size: 10px; text-transform: uppercase; color: var(--text-secondary, #94a3b8); font-weight: 800; }
 .sim-param-pill .pill-val { font-weight: 800; color: #fff; }
 .sim-param-pill .pill-caret { font-size: 9px; color: var(--text-secondary, #94a3b8); margin-left: 2px; }
+/* Simulator OFF: its scenario controls are inert, and they LOOK it. A pill that
+   still reads as a live filter while it filters nothing is the defect this
+   states (user: disable the filters while the simulator is off). */
+.sim-param-pill[disabled], .sim-opt-card[disabled], .sim-slider[disabled] { opacity: 0.45; cursor: not-allowed; }
+.sim-param-pill[disabled]:hover {
+  border-color: var(--gop-border-strong, rgba(255,255,255,0.22));
+  color: var(--text-secondary, #94a3b8);
+  background: var(--gop-bg-surface, #141b26);
+}
+.sim-off-note {
+  margin: 0 0 10px; padding: 7px 12px; border-radius: 8px;
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  font-size: 11px; color: var(--text-secondary, #94a3b8);
+}
 
 /* Selected-backpack chip — retired. The backpack is chosen in the Trip Style
    popover itself (its row reads active and re-click clears), so the chip was a

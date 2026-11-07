@@ -4676,6 +4676,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // The simulator's trigger strip states what the scenario INPUTS actually
     // fire, using the SAME shared badges the Gear Pack forecast strip renders.
     'panel.gearOptimizer.activeTripSim': 'Active Trip Simulator',
+    'panel.gearOptimizer.simOffNotice': 'The Active Trip Simulator is off \u2014 these filters only apply while it is on.',
     'panel.gearOptimizer.on': 'ON',
     'panel.gearOptimizer.off': 'OFF',
     'panel.gearOptimizer.matrixGuides': 'Matrix Guides',
@@ -13330,6 +13331,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.viewCompact': 'Alcances compactos',
     'panel.gearOptimizer.tripSim': 'Simulación de viaje activa',
     'panel.gearOptimizer.activeTripSim': 'Simulador de viaje activo',
+    'panel.gearOptimizer.simOffNotice': 'El simulador de viaje activo est\u00e1 apagado: estos filtros solo se aplican mientras est\u00e9 encendido.',
     'panel.gearOptimizer.on': 'ON',
     'panel.gearOptimizer.off': 'OFF',
     'panel.gearOptimizer.matrixGuides': 'Guías de matriz',
