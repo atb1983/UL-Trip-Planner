@@ -6373,11 +6373,10 @@ function _gpRunPackAll(names, opts) {
     // shortcuts stay on the RIGHT of row 1 in every state, including the
     // no-forecast / weather-off variant.)
     var pcNoWx = !hasWeather || !weatherPluginEnabled || isApiKeyMissing;
-    // ALWAYS CLOSED ON MOUNT. It is a dialog, not a body that remembers being
-    // expanded: honouring the old inline preference opened a panel over the
-    // card on load (and, while that panel was visible, the shell treated the
-    // card as modal and the search input could not be typed into).
-    var pcCollapsed = true;
+    // Open/closed state is NOT the card's to keep: the rules live in the shell's
+    // shared modal, so there is nothing here that could reopen over the card on
+    // load (and, while an in-card dialog was visible, the shell treated the card
+    // as modal and the search input could not be typed into).
     // The chip states the MODE, and now it is the ONLY place it is stated
     // (PR-GP-1): row 1 carries it beside the `⋯` that opens the mode choices,
     // and row 2's duplicate chip is gone. The mode changes the LIST'S UNIVERSE
@@ -6616,28 +6615,27 @@ function _gpRunPackAll(names, opts) {
         _getGearShortcutsHtml() +
         (pcCanExpand
           ? '<button type="button" class="gp-pc-help" data-gp-wx-open="1"'
-            + ' aria-expanded="false" aria-controls="gp-wx-body"'
+            + ' aria-haspopup="dialog"'
             + ' aria-label="' + _esc(pcDiscloseLbl) + '" title="' + _esc(pcDiscloseLbl) + '">?</button>'
           : '') +
       '</div>' +
     '</div>';
-    // THE EXPANDED VERSION IS A DIALOG (user request), not a third row that
-    // pushes the checklist down: the `?` opens it, its ✕ and Escape close it,
-    // and focus returns to the `?`. Nothing it said is lost — the advisory, the
-    // context band and every rule chip have their one home here, and the chips
-    // are still the only rendering of the rules (no second pill strip inside).
+    // THE RULES ARE A REAL DIALOG (user request: "show this in a dialog"), and
+    // the SHELL owns it: `globalShowSharedModal` brings the backdrop, the ✕,
+    // Escape, the focus trap and the restoration to this `?`. The card therefore
+    // paints no dialog of its own — a visible dialog-role node inside a card is
+    // what the shell treats as a modal, which is how this panel once made the
+    // search field untypeable.
+    //
+    // The content is built ONCE, here, into a <template>: the opener copies its
+    // markup, so the rules have one renderer and the card carries no open state
+    // that a re-mount could disagree with.
     if (pcCanExpand) {
-      body += '<div class="gp-wx-dialog gp-wx-body" id="gp-wx-body" role="group"'
-        + ' aria-label="' + _esc(pcDiscloseLbl) + '"' + (pcCollapsed ? ' hidden' : '') + '>'
-        + '<div class="gp-wx-dialog-head">'
-        +   '<h2 class="gp-wx-dialog-h">' + _esc(pcDiscloseLbl) + '</h2>'
-        +   '<button type="button" class="gp-wx-dialog-x" data-gp-wx-close="1"'
-        +     ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.closeDetail', 'Close weather rules')) + '">\u2715</button>'
-        + '</div>'
+      body += '<template data-gp-wx-template="1">'
         + '<p class="gp-wx-dialog-lead"><span class="gp-pc-status-ic" aria-hidden="true">' + pcIcon + '</span>'
         +   (pcStatusTxt ? '<span>' + pcStatusTxt + '</span>' : '') + '</p>'
         + _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing, draft)
-        + '</div>';
+        + '</template>';
     }
     body += '</div>';
 
@@ -7168,30 +7166,27 @@ function _gpRunPackAll(names, opts) {
         return;
       }
 
-      // THE WEATHER DETAIL IS A DIALOG (user request: one row + a `?`). The `?`
-      // opens it, its ✕ closes it, `aria-expanded` is true only while it is open,
-      // and nothing is remembered: it is a dialog, so it reopens closed on the
-      // next mount instead of opening itself over the card.
-      var wxCloseBtn = e.target.closest ? e.target.closest('[data-gp-wx-close]') : null;
-      var wxOpenBtn = wxCloseBtn ? null : (e.target.closest ? e.target.closest('[data-gp-wx-open]') : null);
-      if (wxOpenBtn || wxCloseBtn) {
-        var wxPanel = (wxOpenBtn || wxCloseBtn).closest('.gp-pack-context');
-        var wxDlg = wxPanel && wxPanel.querySelector ? wxPanel.querySelector('#gp-wx-body') : null;
-        if (wxDlg) {
-          var wxNext = wxOpenBtn ? wxDlg.hidden === true : false;
-          wxDlg.hidden = !wxNext;
-          var wxTriggers = wxPanel.querySelectorAll ? wxPanel.querySelectorAll('[data-gp-wx-open]') : [];
-          for (var wxi = 0; wxi < wxTriggers.length; wxi++) {
-            if (wxTriggers[wxi].setAttribute) wxTriggers[wxi].setAttribute('aria-expanded', wxNext ? 'true' : 'false');
-          }
-          // No persistence: the dialog closes when the card is re-mounted, and
-          // that is the honest default for a panel the user opened to read.
-          // Focus follows the dialog: into it when it opens, back to the `?`
-          // when it closes, so the keyboard never lands nowhere.
-          var wxFocus = wxNext
-            ? (wxDlg.querySelector ? wxDlg.querySelector('[data-gp-wx-close]') : null)
-            : (wxPanel.querySelector ? wxPanel.querySelector('[data-gp-wx-open]') : null);
-          if (wxFocus && wxFocus.focus) { try { wxFocus.focus(); } catch (_) {} }
+      // THE RULES OPEN THE SHELL'S DIALOG (user request: "show this in a
+      // dialog"). The card hands the shared modal the markup it built into its
+      // <template> and keeps no open state: `globalShowSharedModal` owns the
+      // backdrop, the ✕, Escape, the focus trap and the return to this `?`, so
+      // the rules get the app's real dialog semantics instead of a floating div.
+      var wxOpenBtn = e.target.closest ? e.target.closest('[data-gp-wx-open]') : null;
+      if (wxOpenBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        var wxScope = wxOpenBtn.closest ? wxOpenBtn.closest('.gp-pack-context') : null;
+        var wxTpl = (wxScope && wxScope.querySelector) ? wxScope.querySelector('[data-gp-wx-template]') : null;
+        var wxBodyHtml = wxTpl ? wxTpl.innerHTML : '';
+        var wxTitle = wxOpenBtn.getAttribute ? (wxOpenBtn.getAttribute('aria-label') || '') : '';
+        if (wxBodyHtml && typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+          try {
+            window.globalShowSharedModal({
+              id: 'gp-wx-rules',
+              title: wxTitle,
+              localMount: true,
+              bodyHtml: wxBodyHtml
+            });
+          } catch (_) { /* the modal helper is the shell's; a failure must not eat the click */ }
         }
         return;
       }
@@ -8564,15 +8559,6 @@ function _gpRunPackAll(names, opts) {
     card.addEventListener('keydown', function (e) {
       // A11y: Esc closes the swap drawer and restores focus to the trigger.
       if (e.key === 'Escape') {
-        // The weather dialog is a dialog: Escape closes it and hands focus back
-        // to the `?` that opened it.
-        var wxOpenDlg = e.target.closest ? e.target.closest('.gp-wx-dialog') : null;
-        if (wxOpenDlg && !wxOpenDlg.hidden) {
-          var wxX = wxOpenDlg.querySelector ? wxOpenDlg.querySelector('[data-gp-wx-close]') : null;
-          if (wxX && wxX.click) { wxX.click(); return; }
-          wxOpenDlg.hidden = true;
-          return;
-        }
         var ovK = _findSwapOverlay(slotEl);
         if (ovK && !ovK.hidden) { _closeSwapDrawer(slotEl); return; }
       }
@@ -9312,16 +9298,11 @@ function _gpRunPackAll(names, opts) {
       '.gp-pc-chip--warn { background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); color:#fbbf24; } ' +
       '.gp-pc-pills { display:flex; flex-wrap:wrap; gap:5px; min-width:0; flex:1 1 auto; align-items:center; } ' +
       '.gp-pc-pills:empty { display:none; } ' +
-      // THE EXPANDED RULES, AS A DIALOG: a floating card under the one row, not a
-      // third row in the panel's flow. `hidden` is the only open/closed owner.
-      '.gp-wx-dialog { margin:0 12px 12px; padding:12px; border-radius:12px; border:1px solid rgba(6,182,212,0.28); background:rgba(2,6,23,0.97); box-shadow:0 18px 40px rgba(0,0,0,0.45); display:flex; flex-direction:column; gap:10px; } ' +
-      '.gp-wx-dialog[hidden] { display:none; } ' +
-      '.gp-wx-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
-      '.gp-wx-dialog-h { margin:0; font:850 11px/1.2 Sora,Inter,sans-serif; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
-      '.gp-wx-dialog-x { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; margin:0; border:1px solid rgba(255,255,255,0.14); border-radius:8px; background:rgba(255,255,255,0.05); color:var(--text-primary,#f8fafc); font:inherit; cursor:pointer; } ' +
-      '.gp-wx-dialog-x:hover { border-color:rgba(6,182,212,0.45); } ' +
-      '.gp-wx-dialog-x:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
-      '.gp-wx-dialog-lead { display:flex; align-items:center; gap:6px; margin:0; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
+      // THE DIALOG'S CHROME LIVES IN THE SHELL now (globalShowSharedModal), so
+      // only the CONTENT is styled here — the lead line the modal body starts
+      // with. The `.gp-wx-dialog*` box this replaced was the card pretending to
+      // be a dialog, which the shell could neither trap focus in nor dismiss.
+      '.gp-wx-dialog-lead { display:flex; align-items:center; gap:6px; margin:0 0 4px; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-dialog-lead b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
       '.gp-fc-strip--mini { margin:0; flex-wrap:wrap; padding-top:0; } ' +
       '.gp-fc-strip--mini .gp-fc-pill { flex:0 0 auto; padding:3px 8px; } ' +
