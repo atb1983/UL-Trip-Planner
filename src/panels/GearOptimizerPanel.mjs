@@ -157,6 +157,9 @@
   }
   var _simTripStyle = 'overnight'; // 'overnight' | 'day' | 'multi'
   var _modeNoteDismissed = false;   // ✕ on the mode note — dismissed forever
+  // The cockpit body is parked, not the simulator: `_simEnabled` stays true so
+  // the drawer (and its scenario) survives a collapse/expand round trip.
+  var _simCollapsed = false;
   // ONE Matrix Guides toggle (user: "remove required slot badges option, show
   // the gaps and the required-slot badges all in 1"): Show Gaps controls the
   // gold required-cell wash, the coverage badges, the compact missing labels
@@ -4749,9 +4752,13 @@
     var basePct = Math.max(12, Math.min(88, Math.round((simPackedWt / (simTotalTripWt || 1)) * 100)));
     var wornPct = Math.max(8, 100 - basePct);
 
-    // The drawer is a Recommended/Ultralight surface — in Manual mode it is
-    // hidden even if _simEnabled persisted true.
-    var simOn = _simEnabled && _mode !== 'manual';
+    // The drawer is available in EVERY mode (user request: "make it available
+    // for manual mode too" — the ⋯ control used to be a 🔒 locked badge there).
+    // Manual is still the closet as-is for the SHAPE (`_simShapeFilters`), so a
+    // scenario set there drives the band requirements and the weather/style it
+    // names without deleting a category from the user's own pack.
+    var simOn = _simEnabled;
+    var simCollapsed = _simCollapsed === true;
 
     // The entry fade fires ONLY on a hidden -> shown transition, never on a
     // plain rebuild. `_softRefreshAll()` replaces the whole panel with
@@ -4771,7 +4778,7 @@
     // Gear Pack's forecast strip is their only consumer now, and it is a
     // forecast, not a token.
 
-    return '<div class="gop-sim-drawer gop-sim-v2' + (simEnter ? ' gop-sim-drawer--enter' : '') + '" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
+    return '<div class="gop-sim-drawer gop-sim-v2' + (simEnter ? ' gop-sim-drawer--enter' : '') + (simCollapsed ? ' gop-sim-drawer--collapsed' : '') + '" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
       '<div class="sim-cockpit-top">' +
         '<div class="sim-cockpit-title-wrap">' +
           '<span class="sim-pulse-dot" aria-hidden="true"></span>' +
@@ -4779,8 +4786,17 @@
           // used to sit here rendered "🎯 🎯 Live Trip Simulator" (user report).
           '<span class="sim-cockpit-title">' + _t('panel.gearOptimizer.activeTripSimTitle', 'Active Trip Simulator') + '</span>' +
         '</div>' +
-        '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _t('panel.gearOptimizer.closeSim', 'Close Simulator') + '" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
+        '<div class="sim-cockpit-top-actions">' +
+          // Collapse/expand (user request). The drawer states a whole scenario;
+          // a reader who has set it should be able to park the body without
+          // CLOSING the simulator and losing its ON state. A real button with
+          // `aria-expanded` + `aria-controls`, and a decorative caret — the
+          // button's own name says what it does.
+          '<button type="button" class="gop-mcp-close gop-sim-collapse" id="btn-collapse-sim-drawer" aria-expanded="' + (simCollapsed ? 'false' : 'true') + '" aria-controls="gop-sim-body" title="' + (simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '" aria-label="' + (simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '"><span aria-hidden="true">' + (simCollapsed ? '▸' : '▾') + '</span></button>' +
+          '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _t('panel.gearOptimizer.closeSim', 'Close Simulator') + '" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
+        '</div>' +
       '</div>' +
+      '<div class="gop-sim-body" id="gop-sim-body"' + (simCollapsed ? ' hidden' : '') + '>' +
       '<div class="sim-pills-row">' +
         '<div class="sim-pill-wrap">' +
           // The slider is the COLD bound the whole simulation is graded
@@ -4988,6 +5004,7 @@
             '</button>' +
           '</div>' +
         '</div>' +
+      '</div>' +
       '</div>' +
     '</div>' + _scoreDetailsModalHtml(scoreModel, scoreText, scoreColor, {
       darkLine: darkLine,
@@ -6403,12 +6420,15 @@
     // toggle, the locked badge and the locked tooltip all read the same name,
     // so no surface states "Live Simulator" while another states "Active Trip
     // Simulator". The dictionary owns every one of them, EN and ES.
-    var simControlHtml = (_mode === 'manual'
-        ? '<span class="gop-sim-primary gop-sim-primary--locked" title="' + _t('panel.gearOptimizer.simLocked', 'Active Trip Simulation needs ✨ Recommended or 🪶 Ultralight mode — switch modes to enable it.') + '">🔒 ' + _t('panel.gearOptimizer.activeTripSim', 'Active Trip Simulator') + '</span>'
-        : '<button type="button" class="gop-sim-primary' + (_simEnabled ? ' active' : '') + '" id="gop-sim-toggle">' +
-          '<span>🎯 ' + _t('panel.gearOptimizer.activeTripSim', 'Active Trip Simulator') + '</span>' +
-        '<span class="gop-control-state">' + (_simEnabled ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + '</span>' +
-      '</button>');
+    // ONE control in EVERY mode (user request: "make it available for manual
+    // mode too"): Manual used to render a 🔒 badge here. What makes it safe to
+    // offer there is the shape exemption in `_simShapeFilters` — the scenario
+    // can set the band, the weather and the trip style, but it cannot delete a
+    // category or role from the user's own pack.
+    var simControlHtml = '<button type="button" class="gop-sim-primary' + (_simEnabled ? ' active' : '') + '" id="gop-sim-toggle">' +
+      '<span>🎯 ' + _t('panel.gearOptimizer.activeTripSim', 'Active Trip Simulator') + '</span>' +
+      '<span class="gop-control-state">' + (_simEnabled ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + '</span>' +
+    '</button>';
 
     // View layout and the simulator live INSIDE the "View options" popover,
     // not in a visible toolbar (user request: the panel states a lot and the
@@ -7907,10 +7927,8 @@
       var simToggleBtn = container.querySelector('#gop-sim-toggle');
       if (simToggleBtn) {
         simToggleBtn.addEventListener('click', function () {
-          // Defense in depth: the toggle is never rendered in Manual mode
-          // (replaced by the 🔒 locked row), but a stale handler must not
-          // enable the sim either.
-          if (_mode === 'manual') return;
+          // Manual mode is a supported surface for the simulator now (see
+          // `simControlHtml`), so there is no mode guard here any more.
           _simEnabled = !_simEnabled;
           _saveState();
           ovPop.setAttribute('hidden', '');
@@ -7966,6 +7984,16 @@
       closeSimBtn.addEventListener('click', function () {
         _simEnabled = false;
         _saveState();
+        _softRefreshAll();
+      });
+    }
+
+    // Collapse parks the cockpit BODY only: the drawer stays rendered and
+    // `_simEnabled` is untouched, so expanding restores the same scenario.
+    var simCollapseBtn = container.querySelector('#btn-collapse-sim-drawer');
+    if (simCollapseBtn) {
+      simCollapseBtn.addEventListener('click', function () {
+        _simCollapsed = !_simCollapsed;
         _softRefreshAll();
       });
     }
