@@ -241,7 +241,7 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
   if (detailsBadge) {
     const hasDetails = !!(state.tripName || state.notes
       || (state.distance != null && String(state.distance).length > 0));
-    detailsBadge.textContent = hasDetails ? '✓ Set' : '';
+    detailsBadge.textContent = hasDetails ? tdResolveBadgeText('designer.badge.set', '✓ Set') : '';
     detailsBadge.style.display = hasDetails ? '' : 'none';
     detailsBadge.classList.toggle('complete', hasDetails);
   }
