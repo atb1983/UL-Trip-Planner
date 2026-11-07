@@ -18465,8 +18465,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const items = [
       { _name: 'Down Parka', name: 'Down Parka', category: 'Clothing', weight: 450, weightType: 'carry', _ghost: true, _must: true },
       { _name: 'Puffy Jacket', name: 'Puffy Jacket', category: 'Clothing', weight: 310, weightType: 'carry' },
+      // A ghost rebuilt from STORAGE carries the tier but not `_pick` (see
+      // `_mergeGhostRows`), which is the shape that lost the ✨ in the summary
+      // while the checklist's live row still wore it.
+      { _name: 'Sun Hoody', name: 'Sun Hoody', category: 'Clothing', weight: 180, weightType: 'worn', _ghost: true, _badge: 'optional' },
     ];
-    const packed = { 'Down Parka': true, 'Puffy Jacket': true };
+    const packed = { 'Down Parka': true, 'Puffy Jacket': true, 'Sun Hoody': true };
     const html = sb.sandbox._buildPackSummaryModalHtml(items, packed, { title: 'Packed Items Summary' });
 
     t.assert(/<span class="summary-item-name">Down Parka<\/span>/.test(html)
@@ -18487,6 +18491,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       .find((c) => c.indexOf('>Down Parka<') !== -1) || '';
     t.assert(/summary-item-name">Down Parka</.test(ghostRow) && /gp-badge-missing/.test(ghostRow),
       'a ghost row states its name AND carries its NOT-IN-CLOSET marker');
+    // The SAME ✨ the checklist row wears (user request): a rebuilt OPTIONAL
+    // ghost has a tier but no `_pick`, and the summary used to drop the mark for
+    // exactly that shape.
+    const hoodyRow = html.split('summary-item-row').slice(1)
+      .find((c) => c.indexOf('>Sun Hoody<') !== -1) || '';
+    t.assert(/gp-badge-rec gp-badge-ico/.test(hoodyRow) && /gp-badge-missing/.test(hoodyRow),
+      'a tiered ghost keeps its ✨ beside NOT IN CLOSET, exactly as the checklist row does');
 
     // One vocabulary, not two copies: the app stylesheet owns these classes, so
     // the shared rows and the optimizer's rows cannot drift apart in print.
