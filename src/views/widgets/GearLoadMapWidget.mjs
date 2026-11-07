@@ -2890,9 +2890,19 @@ function loadMapStylesCss() {
        faint \u2192 hot and solid), so two warm boxes still tell two weights apart. */
     '.glmpack[data-heat="1"] .glmpack-plate{background:linear-gradient(180deg, rgba(56,189,248,.85), rgba(251,191,36,.9) 55%, rgba(239,68,68,.95)) !important;opacity:calc(.25 + .75 * var(--glm-heat,0));} ' +
     '.glmpack[data-heat="1"] .glmpack-item{border-color:rgba(248,250,252,.55);} ' +
-    '.glmpack-heat{display:inline-flex;align-items:center;gap:5px;margin:0;min-height:34px;padding:0 10px;' +
+    /* 40px, not 34: a `.glmpack-heat` button sits on the same row as a
+       `.glmpack-seg`, whose OUTER height is its 34px button plus the segment's
+       2px padding and 1px border on each side. Border-box sizing (`* {
+       box-sizing: border-box }` in the preamble) keeps that arithmetic honest, so
+       40 is the number the two controls actually share; the top row also stretches
+       its items, which keeps them equal on a coarse pointer where the segment's
+       buttons grow to the 44px touch floor. `line-height:1` and `nowrap` stop the
+       emoji and the label from making the button taller than the figure it sits
+       beside. */
+    '.glmpack-heat{display:inline-flex;align-items:center;gap:5px;margin:0;min-height:40px;padding:0 11px;' +
       'border:1px solid var(--glm-line,rgba(255,255,255,.12));border-radius:8px;background:rgba(10,14,24,0.72);' +
-      'color:var(--glm-dim,#cbd5e1);font:inherit;font-size:11px;font-weight:600;cursor:pointer;} ' +
+      'color:var(--glm-dim,#cbd5e1);font:inherit;font-size:11px;font-weight:600;line-height:1;' +
+      'white-space:nowrap;cursor:pointer;} ' +
     '.glmpack-heat[aria-pressed="true"]{background:rgba(251,191,36,0.20);border-color:rgba(251,191,36,0.55);color:#fde68a;} ' +
     '.glmpack-heat:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
     /* ZONE LABELS OFF: the captions disappear, the bands and every item stay. */
@@ -2963,7 +2973,12 @@ function loadMapStylesCss() {
     '.glmpack-hud{position:absolute;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;' +
       'padding:8px;pointer-events:none;} ' +
     '.glmpack-hud>*{pointer-events:auto;} ' +
-    '.glmpack-hud-top{top:0;justify-content:flex-end;} ' +
+    /* STRETCH, not flex-start: the angle segment and the two toggles are one row
+       of controls, so they take the row's tallest height and their labels share a
+       centre line. Tops-aligned, a 40px segment beside a 34px toggle read as a
+       mistake (user report: "similar height, and make sure the elements are
+       vertically centered correctly"). */
+    '.glmpack-hud-top{top:0;justify-content:flex-end;align-items:stretch;} ' +
     '.glmpack-hud-bottom{bottom:0;align-items:flex-end;} ' +
     '.glmpack-seg{display:flex;align-items:center;gap:2px;flex:none;background:rgba(10,14,24,0.72);' +
       'border:1px solid var(--glm-line);border-radius:8px;padding:2px;} ' +
