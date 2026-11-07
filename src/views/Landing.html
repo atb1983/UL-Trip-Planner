@@ -11,17 +11,26 @@
   <meta property="og:title" content="Trip Dialed - Plan Trips, Dial In Your Pack">
   <meta property="og:description" content="Free forever · weather windows · gear optimizer · celestial + lunar forecasts · crew logistics · mission control.">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Trip Dialed">
   <meta property="og:url" content="https://tripdialed.com/landing.html">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://tripdialed.com/landing.html">
   <!-- hreflang: this page switches locale client-side via `localStorage.td_locale` (no URL differentiation). Per the hreflang spec, alternates MUST point at DIFFERENT variant URLs — same-URL pointings get treated as duplicate content by Google. We therefore ship only canonical + x-default. Real multilingual SEO support requires URL-level locale differentiation (`?lang=es`, `/es/landing.html`, or a dedicated /es/ route) — see ARCHITECTURE.md §7.11 for the deferred work item. -->
   <link rel="alternate" hreflang="x-default" href="https://tripdialed.com/landing.html">
-  <!-- TODO PR-NEXT: generate /og-image.png (1200x630) from the hero mockup, served at https://tripdialed.com/og-image.png. Absolute URL required by FB/Twitter/LinkedIn scrapers — relative paths fail silently. -->
-  <meta property="og:image" content="https://tripdialed.com/og-image.png">
+  <!-- The social card ships at public/assets/og-image.png (generated 1200x630
+       by scripts/generate-brand-assets.py). It used to be advertised at the
+       repo root, where nothing is written — so every scraper fetched a 404 and
+       the preview fell back to plain text. Absolute URL required by FB/Twitter/
+       LinkedIn scrapers; relative paths fail silently. -->
+  <meta property="og:image" content="https://tripdialed.com/assets/og-image.png">
   <meta property="og:image:alt" content="Trip Dialed — Ultralight trip planner with gear optimizer, weather + lunar forecasts, crew coordination.">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Trip Dialed - Plan Trips, Dial In Your Pack">
   <meta name="twitter:description" content="Free forever · weather windows · gear optimizer · celestial + lunar forecasts · crew logistics · mission control.">
+  <meta name="twitter:image" content="https://tripdialed.com/assets/og-image.png">
+  <meta name="twitter:image:alt" content="Trip Dialed — Ultralight trip planner with gear optimizer, weather + lunar forecasts, crew coordination.">
   <!-- PR-N14g: preload Inter + Sora variable fonts (AGENTS.md §3.3 / §5.4 — matches Dialog.html PR-N46 9.3.D pattern, prevents FOIT on first paint) -->
   <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <link rel="preload" href="/assets/fonts/Sora-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
@@ -49,6 +58,7 @@
     }
   </style>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <style>
     :root {
       color-scheme: dark;
@@ -1479,6 +1489,12 @@
       padding: 2px 6px;
       border-radius: 3px;
       align-self: center;
+      /* The tier sits in a shared `auto` grid track, so by default EVERY
+         badge stretches to the column width (PRO inherits BASIC's width).
+         Size each pill to its own label instead. */
+      justify-self: start;
+      width: fit-content;
+      white-space: nowrap;
     }
     .plugin-line-tier.basic { background: rgba(46, 204, 113, 0.15); color: #2ecc71; }
     .plugin-line-tier.pro { background: rgba(241, 196, 15, 0.15); color: #f1c40f; }
@@ -2388,38 +2404,38 @@
            tile can no longer quietly describe something that is not there. -->
       <div class="screenshot-grid">
         <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.dashboard" aria-label="Trip Dashboard — departure countdown, an active trip summary with distance and duration, resume and plan actions, and the widget grid">
-          <img class="screenshot-tile-img" src="assets/landing/dashboard.webp" alt="" loading="lazy" decoding="async">
+          <img class="screenshot-tile-img" src="assets/landing/dashboard.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.dashboard">Trip Dashboard</span>
           </figcaption>
         </figure>
         <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.gearOpt" aria-label="Gear Optimizer — a temperature-by-activity coverage matrix derived from your gear closet, showing overall coverage and the gaps it found">
-          <img class="screenshot-tile-img" src="assets/landing/gear-optimizer.webp" alt="" loading="lazy" decoding="async">
+          <img class="screenshot-tile-img" src="assets/landing/gear-optimizer.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.gearOpt">Gear Optimizer</span>
           </figcaption>
         </figure>
         <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.weather" aria-label="Weather Forecast — a five-day window, the current temperature with its conditions, day telemetry, an hourly readout and a temperature trend curve">
-          <img class="screenshot-tile-img" src="assets/landing/forecast.webp" alt="" loading="lazy" decoding="async">
+          <img class="screenshot-tile-img" src="assets/landing/forecast.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
 
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.weather">Weather Window</span>
           </figcaption>
         </figure>
         <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.sky" aria-label="Skyline &amp; Sun Curve — daylight length, sunrise and sunset times, solar noon, and the current moon phase with moonrise and moonset">
-          <img class="screenshot-tile-img" src="assets/landing/skyline.webp" alt="" loading="lazy" decoding="async">
+          <img class="screenshot-tile-img" src="assets/landing/skyline.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.sky">Skyline &amp; Sun Curve</span>
           </figcaption>
         </figure>
         <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.crew" aria-label="Crew Coordination — crew member cards with role and active state, explorers and pets, and the total weight of the group">
-          <img class="screenshot-tile-img" src="assets/landing/crew.webp" alt="" loading="lazy" decoding="async">
+          <img class="screenshot-tile-img" src="assets/landing/crew.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.crew">Crew Coordination</span>
           </figcaption>
         </figure>
         <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.journal" aria-label="Trip Journal — a ten-section day log with a readiness score, and a synthesis of the rating, mood, distance, gear delta, hydration and nutrition of the day">
-          <img class="screenshot-tile-img" src="assets/landing/journal.webp" alt="" loading="lazy" decoding="async">
+          <img class="screenshot-tile-img" src="assets/landing/journal.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.journal">Trip Journal</span>
           </figcaption>
@@ -2556,7 +2572,7 @@
     <div class="container footer-container">
       <a href="#" class="footer-logo">Trip Dialed</a>
       <ul class="footer-links">
-        <li><a href="/terms.html" target="_blank" data-i18n="brand.terms">Terms</a></li>
+        <li><a href="/terms.html" target="_blank" rel="noopener noreferrer" data-i18n="brand.terms">Terms</a></li>
         <!-- Phase 110 PR-N: mailto text "Contact Support" / "Soporte" kept as-is on purpose. It is a customer-service channel (mailto:support@...), not a BMC/Sponsor/donation ask. Stripe compliance renamed BMC pills + aria in BOTH locales; the mailto wording stays unchanged. -->
         <li><a href="mailto:support@tripdialed.com" data-i18n="footer.support">Contact Support</a></li>
         <li><a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" aria-label="Support the project — Buy Me a Coffee (opens in new tab)">☕
