@@ -436,10 +436,14 @@ const run = async () => {
     const w = makeWorld({ items: [], packed: {} });
     const m = w.buildModel();
     const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
-    ['pack', 'dist', 'rules', 'list'].forEach(k => {
+    ['pack', 'rules', 'list'].forEach(k => {
       ok(html.indexOf('td_glm_' + k + '_expanded') !== -1,
         k + ' has its OWN td_*_expanded key — one collapsed card must not move another');
     });
+    /* AUDIT: the distribution card is merged into "Inside the bag", so its key is
+       gone rather than orphaned in storage with no card to read it. */
+    ok(html.indexOf('td_glm_dist_expanded') === -1,
+      'the merged distribution/list card owns ONE key, not two');
     console.assert(/data-mode="outside"[\s\S]*data-mode="both"[\s\S]*data-mode="inside"/.test(html), 'the Outside/Both/Inside switch is offered');
     ok(!/data-view-btn|glm3d|glm-view\b/.test(html), 'and there is NO 2D/3D switch — one view, and it orbits');
     console.log('  ✓ four independently-collapsible cards, and the show-what switch');
@@ -2634,12 +2638,39 @@ const run = async () => {
   //    above the groups, because no single group reaches 44vh on its own and four
   //    uncapped groups simply summed.
   ok(/out \+= '<div class="glm-list">';/.test(SRC),
-    'the item list opens ONE capped scroll region around every zone group');
+    'the item list is ONE region around every zone group');
   ok(/return '<button type="button" class="glm-row'/.test(SRC)
     && !/<div class="glm-rows"><button type="button" class="glm-row/.test(SRC),
-    'a row no longer wraps itself in a .glm-rows, which is what made the cap unreachable');
-  ok(/\.glm-list\{max-height:44vh;overflow-y:auto;overscroll-behavior:contain;/.test(SRC),
-    'the cap belongs to the list, and it does not chain-scroll the dialog behind it');
+    'a row still carries no wrapper of its own');
+  /* AUDIT: the cap is GONE, not moved — the list was the second nested scroller
+     inside a dialog that already scrolls, exactly what the guidance list gave up
+     (user request: "expand this instead of having a scroll"). */
+  /* The BASE rule only: the print sheet still says `.glm-print .glm-list{max-height:none}`,
+     which is the paper rule that keeps the cap from coming back on a sheet. */
+  ok(!/'\s*\.glm-list\{[^}]*max-height/.test(SRC)
+    && !/'\s*\.glm-list\{[^}]*overflow-y:auto/.test(SRC),
+    'the item list grows with the page instead of scrolling inside the card');
+
+  /* THE HOW-TO-PACK AUDIT, pinned: one card owns the bag's contents, the zone
+     pills carry the weight instead of a separate legend, and the list carries a
+     name filter whose hiding actually works. */
+  ok(SRC.indexOf("card('td_glm_dist_expanded'") === -1
+    && /card\('td_glm_list_expanded'[\s\S]{0,160}distributionHtml\(m, state\) \+ listHtml/.test(SRC),
+    'the zone filter + distribution bar live in the SAME card as the rows they act on');
+  ok(SRC.indexOf('glm-legend') === -1,
+    'no third telling of the zone numbers: the pills ARE the legend');
+  ok(/\+ _esc\(fmtKg\(b\.g\)\) \+ '<\/b><\/button>'/.test(SRC)
+    && /All zones'\)\) \+ ' <b>' \+ _esc\(fmtKg\(m\.totalG\)\)/.test(SRC),
+    'and each pill states its zone\u2019s WEIGHT, so the bar needs no key');
+  ok(/data-glm-search/.test(SRC)
+    && /class="glm-find-status" role="status" aria-live="polite"/.test(SRC),
+    'the list carries a name filter, and the count it shows is announced');
+  ok(/function applyListFilter\(\)/.test(SRC) && /root\.addEventListener\('input'/.test(SRC),
+    'typing filters the rows in place — no re-render under the pointer');
+  ok(/\.glm \[hidden\]\{display:none !important;\}/.test(SRC),
+    'a hidden row is really hidden — .glm-row{display:flex} would beat the attribute alone');
+  ok(!/localStorage[^\n]*_listQuery/.test(SRC),
+    'and the filter is VIEW state, never a persisted key');
   ok(!/\.glm-rows\{[^}]*max-height/.test(SRC),
     'the row group does not carry its own cap - that would scroll inside the scroller');
   // BOTH returns, not one: the zone path used to close the region BEFORE the worn
