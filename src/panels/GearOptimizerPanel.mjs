@@ -2743,9 +2743,23 @@
   function _tierRec() { return (GK && GK.TIER && GK.TIER.RECOMMENDED) || 'recommended'; }
   function _tierOpt() { return (GK && GK.TIER && GK.TIER.OPTIONAL) || 'optional'; }
 
+  // MANUAL IS THE CLOSET AS-IS. The simulator is locked in Manual mode (its
+  // control renders as a `gop-sim-primary--locked` badge), so whatever it was
+  // left set to describes a trip the user is not planning — and it may not
+  // delete a category or a role from their own pack (user request: "if manual
+  // mode (your pack) the live simulator filters shouldn't be applied. i.e.
+  // shelter or sleep should be showing in manual mode, always"). Recommended
+  // and Ultralight are planning surfaces and keep the shape: a day fastpack
+  // there genuinely carries no sleep or shelter.
+  //
+  // The BAND is a different question and stays the simulator's in every mode:
+  // it is the forecast the user picked and only narrows WHICH band the table
+  // shows. `_visibleTempKeys` already exempts Manual from that narrowing.
+  function _simShapeFilters() { return _simEnabled && _mode !== 'manual'; }
+
   function _catInShape(catKey, forPack) {
     if (!GK || typeof GK.categoryInShape !== 'function') return true;
-    if (!forPack && !_simEnabled) return true;
+    if (!forPack && !_simShapeFilters()) return true;
     var shape = forPack ? _tripStyle() : _simTripStyle;
     try { return !!GK.categoryInShape(catKey, shape); } catch (_) { return true; }
   }
@@ -3187,9 +3201,17 @@
     // planned kit and its header counts a weight, so a role this trip does not
     // carry is not in it — owned or bought. `_railViewItems` reads the same
     // picks, so the rail badge cannot disagree.
-    var shapeTrim = (GK && typeof GK.shapeTrimmedLayers === 'function')
-      ? GK.shapeTrimmedLayers(_simShape(), catKey)
-      : [];
+    // …and the Manual exemption above (`_simShapeFilters`) reaches the ROLE
+    // half too: a tab we just stopped hiding must not open onto a card whose
+    // roles were trimmed for a trip the user is not planning. Only the live
+    // simulator's shape is exempt — with it OFF the panel still plans a day
+    // fastpack everywhere else, so the trim stays (unchanged behavior).
+    var shapeTrim = [];
+    if (!(_simEnabled && _mode === 'manual')) {
+      shapeTrim = (GK && typeof GK.shapeTrimmedLayers === 'function')
+        ? GK.shapeTrimmedLayers(_simShape(), catKey)
+        : [];
+    }
     if (shapeTrim.length) {
       items = items.filter(function (it) { return shapeTrim.indexOf(it.layer) === -1; });
     }

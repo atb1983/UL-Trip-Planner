@@ -10380,9 +10380,13 @@ async function runTests() {
     //      A day fastpack has no Sleep or Shelter tab, so it must not score
     //      their gaps into the headline either — that was the user's "33
     //      gaps" over categories the trip does not plan.
+    //      The shape question only exists on a PLANNING surface, so the mode is
+    //      pinned: with the default (Manual) the same day simulation keeps all
+    //      8, because Manual is the user's own pack and the locked simulator
+    //      may not delete a category from it (see 10f).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
-        localStorage: ls({ 'td_gop_sim': '1', 'td_gop_style': 'day' }),
+        localStorage: ls({ 'td_gop_sim': '1', 'td_gop_style': 'day', 'td_gop_mode': 'recommended' }),
       }));
       const html = win.GearOptimizerPanel.getContent({});
       const barCats = (html.match(/class="gop-cond-bar[^"]*" data-gop-cat="([^"]+)"/g) || [])
@@ -11333,6 +11337,19 @@ async function runTests() {
       const off = railFor({ td_gop_style: 'overnight' });
       t.assert(off.length === 8,
         'with the simulator off there is no trip to project, so the rail keeps all 8 (got: ' + off.join(', ') + ')');
+
+      // MANUAL MODE IS THE CLOSET AS-IS (user request: "if manual mode (your
+      // pack) the live simulator filters shouldn't be applied. i.e. shelter or
+      // sleep should be showing in manual mode, always"). The simulator is
+      // locked in Manual, so a day style left over from a Recommended session
+      // must not delete the tabs the user's own pack fills.
+      const manualDay = railFor({ td_gop_sim: '1', td_gop_temp: '25', td_gop_style: 'day', td_gop_mode: 'manual' });
+      const manualNight = railFor({ td_gop_sim: '1', td_gop_temp: '25', td_gop_style: 'overnight', td_gop_mode: 'manual' });
+      t.assert(manualDay.length === 8 && manualDay.indexOf('Sleep') !== -1 && manualDay.indexOf('Shelter') !== -1,
+        'Manual mode keeps Sleep and Shelter on the rail under a day simulation (got: ' + manualDay.join(', ') + ')');
+      t.assert(manualDay.join('|') === manualNight.join('|'),
+        'in Manual mode the simulated trip style does not change the rail at all (got: '
+          + manualDay.join(', ') + ' vs ' + manualNight.join(', ') + ')');
 
       // A selection the new style cannot show must be REPAIRED, not merely
       // unlinked: the matrix would keep rendering a Sleep column with no tab
