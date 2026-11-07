@@ -2209,7 +2209,7 @@ function createGearPackEditModalController(adapter) {
       '</div>' +
       '<div class="gp-em-body">' +
         '<div class="gp-em-main" data-gp-em-main></div>' +
-        '<aside class="gp-em-side" aria-label="' + (copy.breakdownLabel || 'Pack breakdown') + '">' +
+        '<aside class="gp-em-side" aria-label="' + (copy.breakdownLabel || _t('widget.gearpack.modal.breakdown', 'Pack breakdown')) + '">' +
           '<div data-gp-em-weight></div><div data-gp-em-dwc></div><div data-gp-em-advisory></div><div data-gp-em-advice></div>' +
         '</aside>' +
       '</div>' +
