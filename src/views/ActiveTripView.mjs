@@ -4849,7 +4849,7 @@ function atWireDeprecatedBanner(canvas) {
       if (typeof window.globalFinishMission === 'function') {
         window.globalFinishMission();
       } else if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Finish Trip is not available right now.', 'warning');
+        window.globalShowToast(_atT('at.dialog.finishUnavailable', 'Finish Trip is not available right now.'), 'warning');
       }
     } catch (_) { /* defensive */ }
   }
@@ -4857,10 +4857,10 @@ function atWireDeprecatedBanner(canvas) {
     try {
       if (atActiveTripOverdue()) {
         if (atShowConfirmDialog({
-          title: 'Trip planned end has passed',
-          message: 'Your trip is still active but its planned window has ended. Finish the trip now to archive it and view your summary?',
-          confirmLabel: 'Finish Trip',
-          cancelLabel: 'Continue on Trail',
+          title: _atT('at.dialog.tripEnded.title', 'Trip planned end has passed'),
+          message: _atT('at.dialog.tripEnded.body', 'Your trip is still active but its planned window has ended. Finish the trip now to archive it and view your summary?'),
+          confirmLabel: _atT('at.dialog.tripEnded.confirm', 'Finish Trip'),
+          cancelLabel: _atT('at.dialog.tripEnded.cancel', 'Continue on Trail'),
           variant: 'warning',
           // `atShowConfirmDialog` returns TRUE the moment it SHOWS and the caller
           // returns on that promise — so the dialog has to be handed the action.
@@ -9921,9 +9921,9 @@ function atCompleteTrip(canvas) {
     if (atShowFinishPreview({ onFinish: _completeTrip })) return;
   } catch (_) { /* fall through to the compact confirm below */ }
   if (atShowConfirmDialog({
-    title: 'Complete Trip',
-    message: 'Mark this trip as complete? You can review your trip log afterward.',
-    confirmLabel: 'Complete',
+    title: _atT('at.dialog.completeTrip.title', 'Complete Trip'),
+    message: _atT('at.dialog.completeTrip.body', 'Mark this trip as complete? You can review your trip log afterward.'),
+    confirmLabel: _atT('at.dialog.completeTrip.confirm', 'Complete'),
     type: 'primary',
     onConfirm: function () { _completeTrip(); }
   })) {
