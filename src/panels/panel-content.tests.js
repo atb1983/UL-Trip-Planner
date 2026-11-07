@@ -13922,9 +13922,20 @@ async function runTests() {
       t.assert(padOf('.gop-cell[data-why] > .gop-cell-chips > .gop-chip:first-child') === 16,
         'the FIRST CHIP carries 16px of clearance, so the mark cannot cover its leading badge (got '
         + padOf('.gop-cell[data-why] > .gop-cell-chips > .gop-chip:first-child') + ')');
-      t.assert(padOf('.gop-cell[data-why].gop-cell-empty') === 18,
-        'an EMPTY cell still reserves 18px — it has no chip to overlay, and its "+" is a fixed 32px box (got '
-        + padOf('.gop-cell[data-why].gop-cell-empty') + ')');
+      // The ＋ is the empty cell's ONLY content, so it centres on the whole
+      // cell: an 18px gutter (plus `flex-start`) parked it 9px right of centre
+      // (user: "the + button doesn't show horizontally centered"). The 14px
+      // why-overlay sits in the top-left corner and a centred 32px box clears
+      // it in every matrix column.
+      const gutterRule = ruleBody('.gop-cell.gop-cell-empty:has(> .gop-cell-add)');
+      // `padding-left: 0` is unitless on purpose, so the px() helper above can
+      // not read it — the property and its zero are asserted directly.
+      t.assert(gutterRule !== null && /padding-left\s*:\s*0(?:px)?\s*;/.test(gutterRule),
+        'an EMPTY cell with a ＋ drops the left gutter, so the ＋ centres on the WHOLE cell (got '
+        + String(gutterRule) + ')');
+      const emptyAdd = css.slice(css.indexOf('.gop-cell.gop-cell-empty > .gop-cell-add'));
+      t.assert(/\.gop-cell\.gop-cell-empty > \.gop-cell-add\s*\{[^}]*align-self:\s*center/.test(emptyAdd),
+        '...and the ＋ is centred rather than parked at flex-start');
       t.assert(/\.cell-why-icon\s*\{[^}]*position:\s*absolute[^}]*top:\s*0[^}]*left:\s*0/.test(css),
         'the why-control is absolutely positioned at the cell\'s top-LEFT');
       t.assert(/\.cell-why-icon:focus-visible\s*\{[^}]*outline:/.test(css),
