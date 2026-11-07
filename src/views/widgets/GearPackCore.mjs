@@ -1468,14 +1468,6 @@ function _ghostRow(name, entry) {
     return out;
   }
 
-  function _hasRosterPet() {
-    var partners = _readPartnerRoster();
-    for (var i = 0; i < partners.length; i++) {
-      if (partners[i] && partners[i].isActive !== false) return true;
-    }
-    return false;
-  }
-
   function _hasCompanionPet(draft) {
     try {
       var rawDraft = null;
@@ -6114,47 +6106,34 @@ function _scanTripTemps(dayArr, draft) {
   // the dog on the trip grows a Companion group (bowl, booties), and one
   // without it does not, which used to look arbitrary until this pill said why.
   //
-  // Both states are stated, because both are decisions the user made:
-  //   • pet(s) on the trip → their name(s), Companion-green (#52d399 — the
-  //     canonical category colour, read from GearTaxonomy when the bridge is
-  //     there), one extra name becomes "+N" so a three-dog walk does not push
-  //     the temp pills off the row;
-  //   • a pet on the ROSTER but not on this trip → "Not this trip", neutral
-  //     grey. This is the case that confused the user (a solo hike whose pack
-  //     had grown dog gear), so the strip has to be able to say it out loud.
-  // No pet anywhere → no pill: there is nothing to state.
+  // ONLY the on-trip state is a pill. A pet sitting on the crew ROSTER but not
+  // in this trip's crew used to state "Not this trip" in neutral grey; on a
+  // routine solo hike that read as a warning about gear the pack does not even
+  // contain (user request: "if no companion we don't need to show this badge
+  // here"). Absence needs no explanation — with no companion there is no
+  // Companion group either, and the strip stays weather + activity + shape.
   function _companionPill(draft) {
     var pets = [];
     try { pets = _tripPartyPets(draft); } catch (_) { pets = []; }
-    var hasRosterPet = false;
-    try { hasRosterPet = _hasRosterPet(); } catch (_) { hasRosterPet = false; }
-    if (!pets.length && !hasRosterPet) return '';
+    if (!pets.length) return '';
     var label = _t('widget.gearpack.companionPill', 'Companion');
-    if (pets.length) {
-      var names = pets.slice(0, 2).map(function (p) { return p.name || ''; }).filter(Boolean);
-      var extra = pets.length - names.length;
-      var value = names.join(' · ');
-      if (extra > 0) {
-        value += (value ? ' ' : '') + '+' + extra;
-      }
-      if (!value) value = _t('widget.gearpack.companionComing', 'Coming');
-      var icon = _esc(pets[0].icon || '🐕');
-      var tint = _fcCompanionColor();
-      var tintStyle = tint
-        ? ' style="background:' + _fcHexToRgba(tint, 0.10) + ';border-color:' + _fcHexToRgba(tint, 0.30) + ';"'
-        : '';
-      var vStyle = tint ? ' style="color:' + tint + ';"' : '';
-      return '<div class="gp-fc-pill"' + tintStyle + '>' +
-        '<span class="gp-fc-ico" aria-hidden="true">' + icon + '</span>' +
-        '<span class="gp-fc-l">' + _esc(label) + '</span>' +
-        '<span class="gp-fc-v"' + vStyle + '>' + _esc(value) + '</span>' +
-        '</div>';
+    var names = pets.slice(0, 2).map(function (p) { return p.name || ''; }).filter(Boolean);
+    var extra = pets.length - names.length;
+    var value = names.join(' · ');
+    if (extra > 0) {
+      value += (value ? ' ' : '') + '+' + extra;
     }
-    var absent = _t('widget.gearpack.companionNotOnTrip', 'Not this trip');
-    return '<div class="gp-fc-pill">' +
-      '<span class="gp-fc-ico" aria-hidden="true">🐾</span>' +
+    if (!value) value = _t('widget.gearpack.companionComing', 'Coming');
+    var icon = _esc(pets[0].icon || '🐕');
+    var tint = _fcCompanionColor();
+    var tintStyle = tint
+      ? ' style="background:' + _fcHexToRgba(tint, 0.10) + ';border-color:' + _fcHexToRgba(tint, 0.30) + ';"'
+      : '';
+    var vStyle = tint ? ' style="color:' + tint + ';"' : '';
+    return '<div class="gp-fc-pill"' + tintStyle + '>' +
+      '<span class="gp-fc-ico" aria-hidden="true">' + icon + '</span>' +
       '<span class="gp-fc-l">' + _esc(label) + '</span>' +
-      '<span class="gp-fc-v">' + _esc(absent) + '</span>' +
+      '<span class="gp-fc-v"' + vStyle + '>' + _esc(value) + '</span>' +
       '</div>';
   }
 

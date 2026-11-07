@@ -1592,9 +1592,11 @@ async function runTests() {
     t.assert(html.indexOf('#52d399') !== -1,
       'the companion pill wears the canonical Companion green');
 
-    // 2. The dog is on the ROSTER but not on this trip → the pill says so. This
-    // is the case that read as arbitrary: the block was gone and nothing said
-    // why.
+    // 2. The dog is on the ROSTER but not on this trip → NO pill (user request:
+    // "if no companion we don't need to show this badge here"). The old "Not
+    // this trip" pill turned a routine solo hike into a statement about dog gear
+    // the pack does not contain; with no companion there is no Companion group,
+    // so there is nothing to explain.
     sb = buildSandbox({
       storage: withCrew({
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 25, tempLow: 14, crew: 'exp-1' }),
@@ -1603,13 +1605,13 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    html = slot._innerHTML;
-    t.assert(html.indexOf('>Companion<') !== -1 && html.indexOf('>Not this trip<') !== -1,
-      'a pet left at home states "Not this trip" — the absence is a decision, not a gap');
-    t.assert(html.indexOf('>Rex<') === -1,
-      'and the pill does not name a pet that is not coming');
+    // A separate variable: `html` stays the dog-on-trip render the ordering
+    // pin below reads (step 5).
+    const htmlNoPet = slot._innerHTML;
+    t.assert(htmlNoPet.indexOf('>Companion<') === -1 && htmlNoPet.indexOf('>Rex<') === -1,
+      'a pet left at home draws no companion pill at all');
 
-    // 3. Solo mode → the same statement, from the trip's own mode.
+    // 3. Solo mode → the same silence, from the trip's own mode.
     sb = buildSandbox({
       storage: withCrew({
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 25, tempLow: 14, crew: 'solo' }),
@@ -1618,8 +1620,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    t.assert(slot._innerHTML.indexOf('>Not this trip<') !== -1,
-      'crew="solo" states the same thing');
+    t.assert(slot._innerHTML.indexOf('>Companion<') === -1,
+      'crew="solo" draws no companion pill either');
 
     // 4. No pet anywhere → no pill at all (nothing to state; the strip stays a
     // weather + activity + shape strip).
