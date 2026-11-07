@@ -286,29 +286,17 @@
 .gc-donut-label { font-size: 7.5px; color: var(--text-secondary, #94a3b8); font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; margin-top: 2px; }
 .gc-donut-body {
   flex: 1; min-width: 0;
-  /* Ring | body divider — tinted with the verdict color via --gc-donut-tint
-     (user request: "add some border and dividers depending on the category"). */
-  border-left: 1px solid color-mix(in srgb, var(--gc-donut-tint, rgba(255,255,255,0.12)) 45%, transparent);
+  border-left: 1px solid rgba(255,255,255,0.12);
   padding-left: 16px;
 }
 .gc-donut-sub { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
 .gc-donut-badges { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-
-/* Verdict-tinted donut-card borders (same palette as the load badges):
-   red = overweight, amber = near the limit, green/cyan = fits/ultralight.
-   The tint drives both the card border and the ring|body divider above. */
-.gc-donut-card.gc-donut--over { --gc-donut-tint: #f87171; border-color: color-mix(in srgb, #f87171 45%, transparent); box-shadow: 0 0 24px color-mix(in srgb, #f87171 10%, transparent); }
-.gc-donut-card.gc-donut--near { --gc-donut-tint: var(--text-warning, #fbbf24); border-color: color-mix(in srgb, var(--text-warning, #fbbf24) 45%, transparent); }
-.gc-donut-card.gc-donut--ul    { --gc-donut-tint: var(--text-success, #34d399); border-color: color-mix(in srgb, var(--text-success, #34d399) 40%, transparent); }
-.gc-donut-card.gc-donut--fit   { --gc-donut-tint: var(--text-accent, #22d3ee); border-color: color-mix(in srgb, var(--text-accent, #22d3ee) 35%, transparent); }
 
 /* ── Badge pills ────────────────────────────────────────────────── */
 .gc-badge { font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
 .gc-badge--super { background: color-mix(in srgb, var(--success, #10b981) 18%, transparent); color: var(--text-success, #34d399); border: 1px solid color-mix(in srgb, var(--success, #10b981) 35%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--text-success, #34d399) 30%, transparent); }
 .gc-badge--light { background: color-mix(in srgb, var(--warning, #f59e0b) 16%, transparent); color: var(--text-warning, #fbbf24); border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent); }
 .gc-badge--heavy { background: color-mix(in srgb, var(--critical, #ef4444) 16%, transparent); color: var(--critical, #f87171); border: 1px solid color-mix(in srgb, var(--critical, #ef4444) 35%, transparent); }
-.gc-badge--base { background: color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent); color: var(--text-accent, #22d3ee); border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent); }
-.gc-badge--worn { background: color-mix(in srgb, var(--accent-purple, #a78bfa) 16%, transparent); color: var(--accent-purple, #a78bfa); border: 1px solid color-mix(in srgb, var(--accent-purple, #a78bfa) 35%, transparent); }
 .gc-badge--cat { background: rgba(255,255,255,0.06); color: var(--text-secondary, #e2e8f0); border: 1px solid rgba(255,255,255,0.14); }
 
 /* ── CATEGORY BARS ──────────────────────────────────────────────── */
@@ -718,17 +706,12 @@
 .gc-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 20px 16px; }
 .gc-analytics-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; transition: all 0.2s ease; }
 .gc-analytics-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }.gc-analytics-donut-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 18px; transition: all 0.2s ease; }
-  .gc-analytics-donut-card:hover { border-color: color-mix(in srgb, var(--gc-donut-tint, var(--accent, #06b6d4)) 35%, transparent); }
-  /* Same verdict-tinted border + ring|body divider as the condensed donut. */
-  .gc-analytics-donut-card.gc-donut--over { --gc-donut-tint: #f87171; border-color: color-mix(in srgb, #f87171 45%, transparent); }
-  .gc-analytics-donut-card.gc-donut--near { --gc-donut-tint: var(--text-warning, #fbbf24); border-color: color-mix(in srgb, var(--text-warning, #fbbf24) 45%, transparent); }
-  .gc-analytics-donut-card.gc-donut--ul    { --gc-donut-tint: var(--text-success, #34d399); border-color: color-mix(in srgb, var(--text-success, #34d399) 40%, transparent); }
-  .gc-analytics-donut-card.gc-donut--fit   { --gc-donut-tint: var(--text-accent, #22d3ee); border-color: color-mix(in srgb, var(--text-accent, #22d3ee) 35%, transparent); }
+  .gc-analytics-donut-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent); }
   .gc-analytics-donut-card .gc-analytics-donut-body {
-    border-left: 1px solid color-mix(in srgb, var(--gc-donut-tint, rgba(255,255,255,0.12)) 45%, transparent);
+    border-left: 1px solid rgba(255,255,255,0.12);
     padding-left: 16px;
   }
-.gc-analytics-donut-ring { width: 72px; height: 72px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; position: relative; background: conic-gradient(from -90deg, var(--accent, #06b6d4) 0% 62%, var(--accent-purple, #a78bfa) 62% 84%, var(--warning, #f59e0b) 84% 100%); box-shadow: 0 0 16px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent); border: 1.5px solid color-mix(in srgb, var(--gc-donut-tint, rgba(255,255,255,0.18)) 60%, transparent); }
+.gc-analytics-donut-ring { width: 72px; height: 72px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; position: relative; background: conic-gradient(from -90deg, var(--accent, #06b6d4) 0% 62%, var(--accent-purple, #a78bfa) 62% 84%, var(--warning, #f59e0b) 84% 100%); box-shadow: 0 0 16px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent); border: 1.5px solid rgba(255,255,255,0.18); }
 .gc-analytics-donut-center { width: 50px; height: 50px; border-radius: 50%; background: rgba(15,23,42,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
 .gc-analytics-donut-val { font-family: 'Sora', sans-serif; font-weight: 900; font-size: 14px; line-height: 1; letter-spacing: -0.3px; color: var(--text-primary, #ffffff); }
 .gc-analytics-donut-label { font-size: 7.5px; color: var(--text-secondary, #94a3b8); font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-top: 1px; }

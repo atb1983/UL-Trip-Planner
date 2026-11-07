@@ -415,6 +415,25 @@
     return '#38bdf8';
   }
 
+  // Donut ring = the closet's weight split across its categories. The top four
+  // categories fill the ring; anything left is a neutral remainder arc. This
+  // describes the LIBRARY, not a trip pack (the two are different: a trip
+  // carries a subset of the closet).
+  function _categoryRingBg(catByWeight, categoryWeight, totalWeight) {
+    if (!(totalWeight > 0)) return 'rgba(148, 163, 184, 0.18)';
+    var stops = [];
+    var acc = 0;
+    for (var i = 0; i < catByWeight.length && i < 4; i++) {
+      var cat = catByWeight[i];
+      var pct = (Number(categoryWeight[cat]) / totalWeight) * 100;
+      if (!(pct > 0)) continue;
+      stops.push(_catColor(cat) + ' ' + acc.toFixed(2) + '% ' + (acc + pct).toFixed(2) + '%');
+      acc += pct;
+    }
+    if (acc < 99.99) stops.push('rgba(148, 163, 184, 0.22) ' + acc.toFixed(2) + '% 100%');
+    return stops.length ? 'conic-gradient(from -90deg, ' + stops.join(', ') + ')' : 'rgba(148, 163, 184, 0.18)';
+  }
+
   /** Normalize an item's tags to a clean array (for the search haystack).
    *  Tags are stored as an array, or as a ';'/','-separated string (CSV
    *  export). Falsy entries are filtered in BOTH shapes, so a stray ''
@@ -520,17 +539,7 @@
     return 'ul';
   }
 
-  // Verdict → donut-card modifier: the donut card's border + ring/body
-  // divider are tinted by the load verdict (user request: "add some border
-  // and dividers depending on the category") — same palette as the badge.
-  function _verdictMod(badgeClass) {
-    if (badgeClass.indexOf('gc-badge--heavy') !== -1) return 'gc-donut--over';
-    if (badgeClass.indexOf('gc-badge--light') !== -1) return 'gc-donut--near';
-    if (badgeClass.indexOf('gc-badge--super') !== -1) return 'gc-donut--ul';
-    return 'gc-donut--fit';
-  }
-
-  // Backpack-aware weight classification for the donut badge (user request):
+  // Backpack-aware weight classification for the recommendations snapshot:
   // when the closet owns a backpack with a comfort load, the base-weight
   // verdict is relative to THAT pack (docs/backpack-gear-feature.md §5) —
   // ultralight = at most half the comfort weight — instead of the generic
@@ -1904,23 +1913,8 @@
       else packWeight += w;
     }    var totalWeight = packWeight + wornWeight + consumableWeight;
 
-    // The closet's backpack (explicit flag OR carry name/sub) with a comfort
-    // load — when present, the donut verdict is relative to it rather than
-    // the generic 4.5/9.0 kg thresholds. First match wins (a second pack is
-    // unusual; the flag + comfort data is what matters).
-    var bpItem = null;
-    for (var bp = 0; bp < items.length; bp++) {
-      var bi = items[bp];
-      if ((bi.isBackpack === true || _isCarryName(bi))
-        && bi.comfortWeightG != null && Number(bi.comfortWeightG) > 0) {
-        bpItem = bi;
-        break;
-      }
-    }
-
-    // Gear-insight findings row for the FULL hero (user request: the hero
-    // stats were repeating the analytics donut's base/worn split). Uses the
-    // SAME shared _recoFindingsHtml renderer + _recoCompute engine as the
+    // Gear-insight findings row for the FULL hero. Uses the SAME shared
+    // _recoFindingsHtml renderer + _recoCompute engine as the
     // Trip Dialed Recommendations modal, so the hero pills and the modal
     // always show the exact same numbers. Best-effort — skipped when GearKit
     // isn't loaded yet.
@@ -1928,10 +1922,6 @@
     if (items.length && (typeof window === 'undefined' || window.GearKit)) {
       try { recoData = _recoCompute(items, _recoGk()); } catch (_) { recoData = null; }
     }
-
-    var basePct = totalWeight > 0 ? Math.round((packWeight / totalWeight) * 100) : 0;
-    var wornPct = totalWeight > 0 ? Math.round((wornWeight / totalWeight) * 100) : 0;
-    var baseKg = (packWeight / 1000).toFixed(2);
 
     // Category chips + list follow the CANONICAL taxonomy order (Clothing,
     // Companion, Sleep, Shelter, Cook & Hydration, Essentials, Other — user
@@ -1963,6 +1953,15 @@
     });
     var catByWeight = Object.keys(categoryWeight).sort(function (a, b) { return categoryWeight[b] - categoryWeight[a]; });
 
+    // Library composition, not a pack grade: the closet can hold many items
+    // while a trip carries only a subset, so the analytics ring shows how the
+    // library's weight is distributed across categories and the center states
+    // the inventory total. Carry / worn / UL verdicts would grade a pack the
+    // user has not assembled.
+    var totalKg = (totalWeight / 1000).toFixed(2);
+    var avgItemWeight = totalItems > 0 ? totalWeight / totalItems : 0;
+    var categoryRingBg = _categoryRingBg(catByWeight, categoryWeight, totalWeight);
+
     // The grid + table are grouped per the ⋯ menu's Group by choice
     // (category / subcategory / activity; default subcategory — user
     // request). _computeGroups handles all three modes; multi-value
@@ -1981,8 +1980,8 @@
       + '<div class="gc-hero-body">'
       + '<div class="gc-hero-title-row"><div class="gc-hero-title">' + _t('panel.gearCloset.title', 'Gear Closet') + '</div></div>'
       + '<div class="gc-hero-stats">'
-      // Headline numbers only — the base/worn/consumable split lives in the
-      // donut card below, so nothing is repeated across the digest.
+      // Headline numbers only — the donut below describes the library's
+      // composition, so nothing is repeated across the digest.
       + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
       + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
       + '</div>'
@@ -1990,25 +1989,20 @@
       + '</div>';
 
     if (totalItems > 0) {
-      // Ultralight badge — relative to the closet's backpack comfort load
-      // when one exists (UL = half comfort, fits ≤ comfort); above comfort
-      // falls through to the generic 4.5/9.0 kg thresholds (no "Over" badge).
-      var ulBadge = _packVerdictBadge(packWeight, bpItem)
-        || (packWeight < 4500
-          ? '<span class="gc-badge gc-badge--super">' + _t('panel.gearCloset.badgeUltralight', '🟢 Super Ultralight (&lt;4.5kg)') + '</span>'
-          : (packWeight < 9000
-            ? '<span class="gc-badge gc-badge--light">' + _t('panel.gearCloset.badgeLight', '🟡 Lightweight (&lt;9.0kg)') + '</span>'
-            : '<span class="gc-badge gc-badge--heavy">' + _t('panel.gearCloset.badgeHeavy', '🔴 Traditional (&gt;9.0kg)') + '</span>'));
-
-      // Donut card — border + divider tinted by the load verdict.
-      html += '<div class="gc-donut-card ' + _verdictMod(ulBadge) + '">'
-        + '<div class="gc-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
-        + '<div class="gc-donut-center"><div class="gc-donut-val">' + baseKg + '</div><div class="gc-donut-label">' + _t('panel.gearCloset.kgBase', 'kg base') + '</div></div></div>'
+      // The donut is an inventory composition, NOT a trip-pack grade: the
+      // closet can hold many items while a trip carries only a subset, so a
+      // whole-library base weight / UL verdict would mislead. Ring segments
+      // are category weight shares; the center is the total library weight.
+      html += '<div class="gc-donut-card">'
+        + '<div class="gc-donut-ring" style="background:' + categoryRingBg + ';">'
+        + '<div class="gc-donut-center"><div class="gc-donut-val">' + totalKg + '</div><div class="gc-donut-label">' + _t('panel.gearCloset.kgLibrary', 'kg library') + '</div></div></div>'
         + '<div class="gc-donut-body">'
-        // No title line — the item count already lives in the hero stats.
-        // The sub is the ring legend: Base (center) · Worn · Consumable.
-        + '<div class="gc-donut-sub">' + _t('panel.gearCloset.carry', 'Carry') + ' ' + _fmtWeight(packWeight) + ' · ' + _t('panel.gearCloset.worn', 'Worn') + ' ' + _fmtWeight(wornWeight) + ' · ' + _t('panel.gearCloset.consumed', 'Consumed') + ' ' + _fmtWeight(consumableWeight) + '</div>'
-        + '<div class="gc-donut-badges">' + ulBadge + '<span class="gc-badge gc-badge--cat">' + catList.length + ' ' + _t('panel.gearCloset.categories', 'categories') + '</span></div>'
+        // No title line — item count lives in the hero. This card says how big
+        // the library is and what an average item weighs, not what is carried.
+        + '<div class="gc-donut-badges">'
+        + '<span class="gc-badge gc-badge--cat">📦 ' + catList.length + ' ' + _t('panel.gearCloset.categories', 'categories') + '</span>'
+        + '<span class="gc-badge gc-badge--cat">⚖️ ' + _fmtWeight(avgItemWeight) + ' ' + _t('panel.gearCloset.avgItem', 'avg item') + '</span>'
+        + '</div>'
         + '</div></div>';
 
       // Category bars
@@ -2151,14 +2145,9 @@
         + '</div>';
 
       // Analytics — directly below the hero banner (before search/chips).
-      // Same pack-aware verdict as the condensed digest.
-      var ulBadge2 = _packVerdictBadge(packWeight, bpItem)
-        || (packWeight < 4500
-          ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
-          : (packWeight < 9000
-            ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
-            : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>'));
-
+      // The donut describes the LIBRARY (total weight + category shares),
+      // never a hypothetical trip pack: the closet can hold many items while
+      // a trip carries only a subset.
       // Analytics is a collapsible section (user request): the toggle header
       // sits ABOVE the grid and flips aria-expanded + the collapsed class;
       // state lives in _gcAnalyticsCollapsed so a re-mount keeps the choice.
@@ -2167,17 +2156,16 @@
         + '<span class="gc-analytics-toggle-chev" aria-hidden="true">▾</span>'
         + '</button>'
         + '<div class="gc-analytics' + (_gcAnalyticsCollapsed ? ' gc-analytics--collapsed' : '') + '" id="gc-analytics-body">'
-        + '<div class="gc-analytics-donut-card ' + _verdictMod(ulBadge2) + '">'
-        + '<div class="gc-analytics-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
-        + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + baseKg + '</div><div class="gc-analytics-donut-label">' + _t('panel.gearCloset.kgBase', 'kg base') + '</div></div>'
+        + '<div class="gc-analytics-donut-card">'
+        + '<div class="gc-analytics-donut-ring" style="background:' + categoryRingBg + ';">'
+        + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + totalKg + '</div><div class="gc-analytics-donut-label">' + _t('panel.gearCloset.kgLibrary', 'kg library') + '</div></div>'
         + '</div>'
         + '<div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">' + totalItems + ' ' + _t('panel.gearCloset.itemsInCloset', 'items in closet') + '</div>'
-        // Base/Worn/verdict render as pills (user request: "we need pills")
-        // — same badge pill family as the verdict, tinted accent/purple.
+        // Library facts only — no base/worn split or load verdict, because a
+        // trip carries a subset of this closet rather than the whole library.
         + '<div class="gc-analytics-donut-pills">'
-        + '<span class="gc-badge gc-badge--base">🎒 ' + _t('panel.gearCloset.carry', 'Carry') + ' ' + _fmtWeight(packWeight) + '</span>'
-        + '<span class="gc-badge gc-badge--worn">👕 ' + _t('panel.gearCloset.worn', 'Worn') + ' ' + _fmtWeight(wornWeight) + '</span>'
-        + ulBadge2
+        + '<span class="gc-badge gc-badge--cat">📦 ' + catList.length + ' ' + _t('panel.gearCloset.categories', 'categories') + '</span>'
+        + '<span class="gc-badge gc-badge--cat">⚖️ ' + _fmtWeight(avgItemWeight) + ' ' + _t('panel.gearCloset.avgItem', 'avg item') + '</span>'
         + '</div>'
         + '</div>'
         + '</div>'
