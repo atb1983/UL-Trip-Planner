@@ -9271,6 +9271,14 @@ function _gpRunPackAll(names, opts) {
       '.gp-pc-row1 { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; } ' +
       '.gp-pc-strat { display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; } ' +
       '.gp-pc-strat-lbl { font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8); } ' +
+      // A VERTICAL RULE to the right of the strategy chip: "which list" and
+      // "what weather" are two claims, and the line says they are siblings
+      // rather than one sentence. A pseudo-element keeps it glued to the chip
+      // (and moves with it when the row wraps) without a second node for a
+      // screen reader to meet; it is not painted when there are no readings to
+      // separate it from.
+      '.gp-pc-strat::after { content:""; width:1px; height:18px; flex:0 0 auto; margin-left:2px; background:rgba(255,255,255,0.16); } ' +
+      '.gp-pc-row1:has(> .gp-pc-pills:empty) .gp-pc-strat::after { display:none; } ' +
       // Shortcuts stay pinned to the RIGHT of row 1 in every state (incl. no forecast).
       '.gp-pc-right { display:flex; align-items:center; gap:6px; margin-left:auto; flex-shrink:0; } ' +
       // The `?` that opens the weather dialog: a round icon button, not a wordy

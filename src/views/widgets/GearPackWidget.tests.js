@@ -1796,6 +1796,8 @@ async function runTests() {
       'the rules content is built once, into a <template> the dialog copies');
     t.assert(/\.gp-pc-pills \{[^}]*flex:1 1 auto/.test(mjsSrc),
       'the pills share the one row with the strategy chip');
+    t.assert(/\.gp-pc-strat::after \{[^}]*width:1px/.test(mjsSrc),
+      'a vertical rule separates the strategy chip from the readings beside it');
     t.assert(/\.gp-pc-right \{[^}]*margin-left:auto/.test(mjsSrc),
       'shortcuts stay pinned to the RIGHT of row 1 (margin-left:auto)');
 
