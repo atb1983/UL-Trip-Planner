@@ -11578,10 +11578,13 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'manual' }) }));
       const html = win.GearOptimizerPanel.getContent({});
+      // Manual mode offers the simulator like every other mode (user request:
+      // "make it available for manual mode too") — the 🔒 badge is retired.
       t.assert(html.indexOf('gop-mode-now') !== -1
         && html.indexOf('data-mode="manual"') !== -1
-        && html.indexOf('gop-sim-primary--locked') !== -1,
-        'manual mode shows a visible selected mode control and a contextual locked simulator control');
+        && html.indexOf('id="gop-sim-toggle"') !== -1
+        && html.indexOf('gop-sim-primary--locked') === -1,
+        'manual mode shows a visible selected mode control and the same simulator toggle as every mode');
     }
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'ultralight' }) }));
@@ -14741,16 +14744,20 @@ async function runTests() {
     t.assert(gopSrc.indexOf("gearOptimizer.liveSim'") === -1
       && gopSrc.indexOf('gearOptimizer.liveSimTitle') === -1,
       'no call site still reads the old liveSim / liveSimTitle keys');
-    t.assert((gopSrc.match(/gearOptimizer\.activeTripSim'/g) || []).length === 2,
-      'the short name is read by exactly the two surfaces that render it (got '
+    // ONE renderer now: the 🔒 badge that used to be the second reader is
+    // retired with the lock itself (the simulator is available in every mode).
+    t.assert((gopSrc.match(/gearOptimizer\.activeTripSim'/g) || []).length === 1,
+      'the short name is read by the one control that renders it (got '
       + (gopSrc.match(/gearOptimizer\.activeTripSim'/g) || []).length + ')');
     t.assert((gopSrc.match(/gearOptimizer\.activeTripSimTitle'/g) || []).length === 1,
       'the cockpit title reads the title key once');
     t.assert(gopSrc.indexOf("'panel.gearOptimizer.activeTripSim', 'Active Trip Simulator'") !== -1
       && gopSrc.indexOf("'panel.gearOptimizer.activeTripSimTitle', 'Active Trip Simulator'") !== -1,
       'both inline EN defaults carry the new name, so a dictionary-less boot agrees with the dictionary');
-    t.assert(gopSrc.indexOf("'panel.gearOptimizer.simLocked', 'Active Trip Simulation needs") !== -1,
-      'the locked tooltip names the same feature instead of a second one');
+    // A tooltip that explains a lock nobody can hit is worse than no tooltip:
+    // the panel and the dictionary both drop it with the badge.
+    t.assert(gopSrc.indexOf('simLocked') === -1 && dict.indexOf('simLocked') === -1,
+      'the retired locked-badge tooltip is gone from both the panel and the dictionary');
     // The overflow popover's SECTION LABEL sits directly above the toggle, so
     // leaving it on the old "Trip Simulation" would show the user two names for
     // one control in the same popover — the most visible form of a half-rename.
@@ -14813,11 +14820,12 @@ async function runTests() {
       && html.indexOf('>Trip Simulation<') === -1,
       'nothing rendered anywhere still uses the old name');
 
-    // The locked badge is Manual mode's version of the same control.
+    // Manual mode renders the SAME control (user request: the simulator is
+    // available there too) — no 🔒 badge, no second name.
     const manualHtml = renderAt({ td_gop_mode: 'manual' });
-    t.assert(manualHtml.indexOf('gop-sim-primary--locked') !== -1
-      && manualHtml.indexOf('🔒 Active Trip Simulator') !== -1,
-      'the locked badge in Manual mode carries the same name as the enabled toggle');
+    t.assert(manualHtml.indexOf('gop-sim-primary--locked') === -1
+      && manualHtml.indexOf('🎯 Active Trip Simulator</span>') !== -1,
+      'Manual mode renders the same named toggle, not a locked badge');
   });
 
   await tester.group('GearOptimizerPanel: the Active Trip Simulator filtered by a temperature shows THAT band, never all 8', async (t) => {
@@ -15902,29 +15910,34 @@ async function runTests() {
         'Manual mode clears active quick-filter state');
     }
 
-    // 1. Trip Simulation is a Recommended/Ultralight feature (user request):
-    //    in Manual mode the ⋯ overflow shows a 🔒 locked row (no toggle, with
-    //    a tooltip) and the drawer stays hidden; in Recommended mode the
-    //    toggle reveals the drawer with live metrics (score gauge + pack
-    //    weight) and the close button hides it again. Switching BACK to
-    //    Manual hides the drawer even while the sim is on.
+    // 1. Trip Simulation is available in EVERY mode (user request: "make it
+    //    available for manual mode too"): the ⋯ control is the same toggle in
+    //    Manual, Recommended and Ultralight, and the drawer opens in Manual
+    //    too. The drawer is also collapsible — collapse parks the cockpit BODY
+    //    while the drawer (and the ON state) stays.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', base());
       const slot = mount(win);
       const drawer = slot.querySelector('#trip-simulator-drawer');
       t.assert(drawer !== null && drawer.hasAttribute('hidden'),
         'simulator drawer renders hidden by default');
-      // Manual mode: locked row, no toggle button.
+      // Manual mode: the real toggle, no 🔒 badge.
       slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
-      const locked = slot.querySelector('.gop-sim-primary--locked');
-      t.assert(locked !== null && /🔒/.test(locked.textContent || '')
-        && /Recommended or 🪶 Ultralight/.test(locked.getAttribute('title') || ''),
-        'Manual mode shows the 🔒 locked simulator control with the mode tooltip');
-      t.assert(slot.querySelector('#gop-sim-toggle') === null,
-        'Manual mode hides the simulator toggle entirely');
+      t.assert(slot.querySelector('.gop-sim-primary--locked') === null,
+        'Manual mode renders no locked simulator badge');
+      t.assert(slot.querySelector('#gop-sim-toggle') !== null,
+        'Manual mode offers the simulator toggle like every other mode');
+      slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
+      t.assert(!slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
+        'the toggle opens the simulator drawer in Manual mode');
+      // Back OFF, so the Recommended half below starts from the same state a
+      // fresh session does.
+      slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
+      t.assert(slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
+        'turning the simulator off in Manual mode closes the drawer again');
       setMode(slot, 'recommended');
       t.assert(slot.querySelector('#gop-sim-toggle') !== null && slot.querySelector('.gop-sim-primary--locked') === null,
-        'Recommended mode swaps the locked control for the live simulator toggle');
+        'Recommended mode keeps the same live simulator toggle');
       slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
       t.assert(slot.querySelector('#trip-simulator-drawer') !== null
         && !slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
@@ -15954,6 +15967,23 @@ async function runTests() {
       t.assert(slot.querySelector('#sim-pack-weight') !== null
         && (slot.querySelector('#sim-pack-weight').textContent || '').indexOf('kg') !== -1,
         'drawer renders the active pack weight');
+
+      // Collapse/expand: a real disclosure wired to the cockpit body.
+      const collapseBtn = slot.querySelector('#btn-collapse-sim-drawer');
+      const simBody = slot.querySelector('#gop-sim-body');
+      t.assert(collapseBtn !== null && simBody !== null
+        && collapseBtn.getAttribute('aria-controls') === 'gop-sim-body'
+        && collapseBtn.getAttribute('aria-expanded') === 'true'
+        && !simBody.hasAttribute('hidden'),
+        'the drawer renders a collapse control wired to its cockpit body');
+      collapseBtn.dispatchEvent(evt('click', { target: collapseBtn }));
+      t.assert(slot.querySelector('#gop-sim-body').hasAttribute('hidden')
+        && slot.querySelector('#btn-collapse-sim-drawer').getAttribute('aria-expanded') === 'false'
+        && !slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
+        'collapsing hides the cockpit body but leaves the drawer and its ON state in place');
+      slot.querySelector('#btn-collapse-sim-drawer').dispatchEvent(evt('click', { target: slot.querySelector('#btn-collapse-sim-drawer') }));
+      t.assert(!slot.querySelector('#gop-sim-body').hasAttribute('hidden'),
+        'expanding brings the cockpit body back');
 
       // 1a. The score is an accessible button that opens its own explanation
       //     dialog, rather than presenting an unexplained percentage.
@@ -15989,14 +16019,14 @@ async function runTests() {
         'score dialog explains the result, the scoring method, and the path to 100%');
       slot.querySelector('#btn-done-score-details').dispatchEvent(evt('click', { target: slot.querySelector('#btn-done-score-details') }));
       t.assert(scoreModal.hasAttribute('hidden'), 'Done closes the score details dialog');
-      // Switching to Manual with the sim ON hides the drawer again.
+      // Switching to Manual with the sim ON keeps the drawer open.
       setMode(slot, 'manual');
-      t.assert(slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
-        'Manual mode hides the drawer even while the sim is enabled');
-      // Back to Recommended: the drawer returns (preference preserved).
+      t.assert(!slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
+        'Manual mode keeps the enabled drawer on screen');
+      // Back to Recommended: unchanged.
       setMode(slot, 'recommended');
       t.assert(!slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
-        'returning to Recommended restores the enabled drawer');
+        'returning to Recommended keeps the enabled drawer');
       slot.querySelector('#btn-close-sim-drawer').dispatchEvent(evt('click', { target: slot.querySelector('#btn-close-sim-drawer') }));
       t.assert(slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
         'close button hides the drawer');

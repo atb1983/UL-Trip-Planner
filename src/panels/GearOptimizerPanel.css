@@ -295,10 +295,8 @@
 .gop-sim-primary:hover, .gop-sim-primary.active {
   border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft);
 }
-.gop-sim-primary--locked {
-  cursor: not-allowed; opacity: .62; border-style: dashed;
-}
-.gop-sim-primary--locked:hover { border-color: var(--gop-border-strong); color: var(--text-secondary, #9aa7b8); background: var(--gop-bg-surface); }
+/* No `--locked` shape any more: the control is a real toggle in every mode
+   (Manual used to render the simulator as a disabled badge). */
 .gop-control-state {
   padding: 2px 6px; border-radius: 99px; background: rgba(255,255,255,0.07);
   color: var(--text-tertiary, #64748b); font-size: 9px; font-weight: 850;
@@ -1260,6 +1258,16 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sim-cockpit-top {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
+.sim-cockpit-top-actions {
+  display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+}
+/* The collapse caret reuses `.gop-mcp-close`'s box (same header row, same
+   weight) and only adds the caret colour + the parked drawer's tightening. */
+.gop-sim-collapse { font-size: 12px; line-height: 1; }
+.gop-sim-drawer--collapsed { padding-bottom: 10px; }
+/* The cockpit body is a disclosure panel, not a second drawer: `hidden` is the
+   state the button's `aria-expanded` describes. */
+.gop-sim-body[hidden] { display: none !important; }
 .sim-cockpit-title-wrap {
   display: flex; align-items: center; gap: 8px;
 }
