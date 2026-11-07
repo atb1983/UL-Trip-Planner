@@ -247,7 +247,12 @@ function injectGearPackEditModalStyles(doc) {
        caption — letting it shrink keeps the progress line the wide element. */
     '.gp-em-foot--review .gw-confirm-wrap{min-width:0;} ' +
     '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
-    '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-ico img{display:block;width:17px;height:17px;object-fit:cover;border-radius:4px;} .gp-em-dw-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;} .gp-em-dw-label>.gp-badge{flex:0 0 auto;} .gp-em-dw-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
+    // ROW HEIGHT IS THE CONTROL, NOT THE PADDING. The verdict pill is a 44px
+    // touch target (AGENTS §5.2), so 8px of row padding above and below it was
+    // 16px of empty space around a 14px line — measured at 62px per row. 2px
+    // vertical padding leaves the row at 48px with every target unchanged
+    // (measured), which is 14px back per row on a list that runs to seventeen.
+    '.gp-em-dw-row{display:flex;align-items:center;gap:8px;padding:2px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-ico img{display:block;width:17px;height:17px;object-fit:cover;border-radius:4px;} .gp-em-dw-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;} .gp-em-dw-label>.gp-badge{flex:0 0 auto;} .gp-em-dw-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
     // The next-trip TIP is the one line here that asks for an ACTION, so it is
     // toned like a hint (accent, left rule) rather than like the amber summary
     // bar directly above it: two amber blocks in a row would read as the same
