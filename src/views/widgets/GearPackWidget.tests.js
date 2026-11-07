@@ -1511,11 +1511,11 @@ async function runTests() {
       'no separate toggle header rendered');
     t.assert(slot._innerHTML.indexOf('gp-fc-summary') === -1,
       'no collapsed summary line rendered');
-    const wxBodyAt = slot._innerHTML.indexOf('id="gp-wx-body"');
-    t.assert(wxBodyAt !== -1, 'the collapsible banner body renders');
-    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"', wxBodyAt) === -1,
+    const wxTplAt = slot._innerHTML.indexOf('data-gp-wx-template="1"');
+    t.assert(wxTplAt !== -1, 'the rules template renders (it feeds the shell dialog)');
+    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"', wxTplAt) === -1,
       'and it does NOT repeat the pill row it was opened from');
-    t.assert(slot._innerHTML.indexOf('wx-rule-chip', wxBodyAt) !== -1,
+    t.assert(slot._innerHTML.indexOf('wx-rule-chip', wxTplAt) !== -1,
       'it states the readings as rule chips instead');
     t.assert(slot._innerHTML.indexOf('gp-fc-strip--mini') !== -1,
       'a condensed mini trigger strip keeps pills visible while the banner is collapsed by default');
@@ -1789,8 +1789,11 @@ async function runTests() {
     // is a floating card and `hidden` is its one open/closed owner.
     t.assert(/\.gp-pc-help \{[^}]*cursor:pointer/.test(mjsSrc),
       'the `?` that opens the rules is interactive (cursor:pointer)');
-    t.assert(/\.gp-wx-dialog\[hidden\] \{[^}]*display:none/.test(mjsSrc),
-      'a closed dialog is hidden by its own `hidden` attribute');
+    t.assert(mjsSrc.indexOf('.gp-wx-dialog[hidden]') === -1
+      && mjsSrc.indexOf('.gp-wx-dialog-head') === -1,
+      'the card paints no dialog chrome of its own — the shell owns the dialog');
+    t.assert(/data-gp-wx-template/.test(mjsSrc),
+      'the rules content is built once, into a <template> the dialog copies');
     t.assert(/\.gp-pc-pills \{[^}]*flex:1 1 auto/.test(mjsSrc),
       'the pills share the one row with the strategy chip');
     t.assert(/\.gp-pc-right \{[^}]*margin-left:auto/.test(mjsSrc),
@@ -1806,23 +1809,27 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('gp-strategy-bar') === -1,
       'old separate strategy bar is gone');
     t.assert(slot._innerHTML.indexOf('data-gp-wx-open="1"') !== -1
-      && slot._innerHTML.indexOf('aria-controls="gp-wx-body"') !== -1,
-      'the `?` opens the rules dialog and names the element it controls');
-    // `role="group"`, never `role="dialog"` — the shell treats any visible
-    // dialog-role element as a MODAL and stops handling the card's own controls,
-    // which is what made the search input untouchable while this panel was open.
-    t.assert(/class="gp-wx-dialog[^"]*" id="gp-wx-body"[^>]*role="group"[^>]*hidden/.test(slot._innerHTML)
-      && slot._innerHTML.indexOf('id="gp-wx-body" role="dialog"') === -1
-      && /data-gp-wx-open="1"[^>]*aria-expanded="false"/.test(slot._innerHTML.replace(/<span[^>]*>/g, '')),
-      'the dialog is closed by default (`hidden` + aria-expanded=false)');
+      && /data-gp-wx-open="1"[^>]*aria-haspopup="dialog"/.test(slot._innerHTML),
+      'the `?` announces that it opens a dialog');
+    // NO dialog-role element in the card at all (user request: "show this in a
+    // dialog" — the SHELL's dialog): the shell treats a visible dialog-role node
+    // as a MODAL and stops handling the card's controls, which is what once made
+    // the search input untouchable. The rules ship as a template instead.
+    t.assert(slot._innerHTML.indexOf('id="gp-wx-body"') === -1,
+      'no in-card rules body ships with the card');
+    t.assert(slot._innerHTML.indexOf('gp-wx-dialog-head') === -1
+      && slot._innerHTML.indexOf('gp-wx-dialog-x') === -1,
+      'and no in-card dialog box for the shell to mistake for a modal');
+    t.assert(slot._innerHTML.indexOf('data-gp-wx-template="1"') !== -1,
+      'the rules ship as a template the opener copies');
     t.assert(slot._innerHTML.indexOf('gp-fc-strip--mini') !== -1
       && slot._innerHTML.indexOf('gp-pc-pills') !== -1,
       'the one row ships the mini trigger-pill row');
     t.assert(slot._innerHTML.indexOf('gp-pc-help') !== -1,
       'the `?` is present whenever there are rules to explain');
     t.assert(slot._innerHTML.indexOf('gp-wx-ctx') !== -1
-        && slot._innerHTML.indexOf('gp-wx-ctx') > slot._innerHTML.indexOf('gp-wx-body'),
-      'advisory lives INSIDE the rules dialog');
+        && slot._innerHTML.indexOf('gp-wx-ctx') > slot._innerHTML.indexOf('data-gp-wx-template="1"'),
+      'advisory lives INSIDE the rules template');
     t.assert(slot._innerHTML.indexOf('gp-pc-row2') === -1
       && slot._innerHTML.indexOf('gp-pc-row3') === -1,
       'there is no second or third row: one line, then the dialog');
@@ -1830,34 +1837,41 @@ async function runTests() {
       && slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"') !== -1,
       'shortcuts render inside the pack-context row-1 right cluster');
 
-    // THE `?` OPENS THE RULES DIALOG (user request), its ✕ closes it, and the
-    // dialog's own `hidden` is the single open/closed owner. Nothing is
-    // remembered: the panel is a dialog and always reopens closed (a stored
-    // fold value from the old inline body is ignored, see the mount cases).
-    const wxDlg = { hidden: true, querySelector() { return null; } };
-    const wxTriggers = [{ _expanded: 'false', setAttribute(a, v) { if (a === 'aria-expanded') this._expanded = v; } }];
-    const wxPanel = {
-      querySelector(sel) { return sel === '#gp-wx-body' ? wxDlg : null; },
-      querySelectorAll() { return wxTriggers; },
+    // THE `?` OPENS THE SHELL'S DIALOG (user request: "show this in a dialog").
+    // The card hands `globalShowSharedModal` the markup it built into its
+    // template; the modal owns the backdrop, the ✕, Escape and the focus return,
+    // so the card keeps no open state a re-mount could disagree with.
+    const shown = [];
+    sb.sandbox.window.globalShowSharedModal = function (opts) { shown.push(opts); return null; };
+    const wxTpl = {
+      innerHTML: '<p class="gp-wx-dialog-lead">⚡</p><div class="gp-wx-ctx">Packing Advisory</div><div class="wx-rule-chip">Mild</div>',
     };
+    const wxScope = { querySelector(sel) { return sel === '[data-gp-wx-template]' ? wxTpl : null; } };
     const wxOpen = {
-      closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : sel === '.gp-pack-context' ? wxPanel : null; },
+      getAttribute(name) { return name === 'aria-label' ? 'Weather rules' : null; },
+      closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : sel === '.gp-pack-context' ? wxScope : null; },
+      // A real button: the Enter path forwards to `.click()`, which dispatches a
+      // click that bubbles to the card's delegated handler.
       click() {
-        slot._card.fire('click', { target: { closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : null; } } });
+        slot._card.fire('click', {
+          stopPropagation() {},
+          target: { closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : null; } },
+        });
       },
     };
-    wxOpen.click();
-    t.assert(wxDlg.hidden === false, 'the `?` opens the rules dialog');
-    t.assert(wxTriggers[0]._expanded === 'true', 'aria-expanded flips to true while it is open');
+    slot._card.fire('click', {
+      stopPropagation() {},
+      target: { closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : null; } },
+    });
+    t.assert(shown.length === 1, 'the `?` opens a dialog');
+    t.assert(shown[0].id === 'gp-wx-rules' && shown[0].title === 'Weather rules',
+      'it is the shell modal, titled by the `?` it was opened from');
+    t.assert(shown[0].bodyHtml.indexOf('wx-rule-chip') !== -1
+      && shown[0].bodyHtml.indexOf('gp-wx-ctx') !== -1
+      && shown[0].bodyHtml.indexOf('gp-wx-dialog-lead') !== -1,
+      'and its body is the card\'s own rules markup: status lead, advisory, rule chips');
     t.assert(sb.storage['td_gear_wx_banner_fold'] === undefined,
-      'the dialog does not persist its open state (it is a dialog, not a remembered body)');
-    const wxClose = {
-      closest(sel) { return sel === '[data-gp-wx-close]' ? wxClose : sel === '.gp-pack-context' ? wxPanel : null; },
-    };
-    slot._card.fire('click', { target: { closest(sel) { return sel === '[data-gp-wx-close]' ? wxClose : null; } } });
-    t.assert(wxDlg.hidden === true, 'its ✕ closes the dialog');
-    t.assert(wxTriggers[0]._expanded === 'false', 'aria-expanded returns to false');
-
+      'the card persists no open state (the dialog is the shell\'s to open and close)');
 
     // Keyboard: Enter on the `?` goes through the same delegated click path.
     slot._card.fire('keydown', {
@@ -1865,26 +1879,21 @@ async function runTests() {
       preventDefault() {},
       target: { closest(sel) { return sel === '[data-gp-wx-open]' ? wxOpen : null; } },
     });
-    t.assert(wxDlg.hidden === false, 'Enter on the `?` opens the dialog');
+    t.assert(shown.length === 2, 'Enter on the `?` opens the same dialog');
 
-    // Re-mount: the remembered choice decides whether the dialog starts open.
+    // Re-mount: there is no in-card dialog to reopen. A stale fold preference
+    // from the old inline body is inert, and no dialog-role node ships with the
+    // card at all (the shell must never see a modal inside the checklist).
     const sb2 = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}', 'td_gear_wx_banner_fold': '1' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearPackWidget(slot2);
-    t.assert(/id="gp-wx-body"[^>]*hidden/.test(slot2._innerHTML),
-      'the dialog renders closed on mount');
-    const sb3 = buildSandbox({
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}', 'td_gear_wx_banner_fold': '0' },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
-    const slot3 = buildMockSlot();
-    sb3.sandbox.window.mountGearPackWidget(slot3);
-    t.assert(slot3._innerHTML.indexOf('id="gp-wx-body"') !== -1
-      && /id="gp-wx-body"[^>]*hidden/.test(slot3._innerHTML),
-      'even a stale expanded preference from the old inline body renders it closed');
+    t.assert(slot2._innerHTML.indexOf('id="gp-wx-body"') === -1
+      && slot2._innerHTML.indexOf('gp-wx-dialog-head') === -1
+      && slot2._innerHTML.indexOf('data-gp-wx-template="1"') !== -1,
+      'a stale fold preference opens nothing: the card has no dialog to open');
   });
 
   await tester.group('Rec 4: confirm bar renders in AT context (opt-in prop) when gear not confirmed', (t) => {
@@ -15620,18 +15629,18 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
 
     // Profile chips are GONE (user request): the trail weather triggers use
     // the SINGLE gp-fc-strip only — no separate #profileChipsContainer
-    // chip row, no duplicate strip. The strip lives inside the weather
-    // banner body (#gp-wx-body).
+    // chip row, no duplicate strip. The strip lives inside the pack-context row
+    // as the mini pills; the rules template below it states the readings once.
     t.assert(slot._innerHTML.indexOf('id="profileChipsContainer"') === -1,
       'profile chips container is NOT rendered (gp-fc-strip is the only strip)');
     t.assert(slot._innerHTML.indexOf('chipProfile') === -1 && slot._innerHTML.indexOf('Wind Alert') === -1,
       'no profile-chip elements remain (Wind Alert / Rain Trigger / Overnight Bivouac chips removed)');
-    var wxBodyIdx = slot._innerHTML.indexOf('id="gp-wx-body"');
+    var wxTplIdx = slot._innerHTML.indexOf('data-gp-wx-template="1"');
     var miniStripIdx = slot._innerHTML.indexOf('gp-fc-strip--mini');
-    t.assert(wxBodyIdx !== -1 && miniStripIdx > -1 && miniStripIdx < wxBodyIdx,
-      'the mini trigger strip renders BEFORE the body — pills while condensed');
-    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"', wxBodyIdx) === -1,
-      'and #gp-wx-body carries NO second full strip (the rule chips state the readings once expanded)');
+    t.assert(wxTplIdx !== -1 && miniStripIdx > -1 && miniStripIdx < wxTplIdx,
+      'the mini trigger strip renders BEFORE the rules template — pills while condensed');
+    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"', wxTplIdx) === -1,
+      'and the template carries NO second full strip (the rule chips state the readings once)');
 
     // Filter tabs assertions
     t.assert(slot._innerHTML.indexOf('class="gp-filter-bar"') !== -1,
