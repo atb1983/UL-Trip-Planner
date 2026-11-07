@@ -31,6 +31,12 @@ globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
     var dt = new Date(state.startDate);
     if (!isNaN(dt.getTime())) {
       var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      try {
+        var loc = (typeof globalThis !== 'undefined' && globalThis.tdI18nLocale) ? globalThis.tdI18nLocale() : (navigator && navigator.language ? navigator.language.slice(0,2) : 'en');
+        var raw = (typeof tdI18nText === 'function') ? tdI18nText('designer.when.weekdaysShort', '') : '';
+        if (raw && raw !== 'designer.when.weekdaysShort') days = String(raw).split(',');
+        else if (loc === 'es') days = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+      } catch (_) {}
       var dayStr = days[dt.getDay()] + ' ' + (dt.getMonth() + 1) + '/' + dt.getDate();
       var hh = String(dt.getHours()).padStart(2, '0');
       var mm = String(dt.getMinutes()).padStart(2, '0');
@@ -60,7 +66,11 @@ globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
         var startRow = (typeof inspStart.closest === 'function') ? inspStart.closest('.td-insp-summary-row') : null;
         if (isPast) {
           if (startRow) startRow.classList.add('past-start');
-          inspStart.innerHTML = '⏰ In the past <button type="button" class="td-when-fix-btn" id="td-when-fix-past" title="Set start to now">Fix</button>';
+          var pastTxt = (typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText('designer.badge.pastStart', '⏰ In the past') : '⏰ In the past';
+          var fixTxt = (typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText('designer.insp.pastFixBtn', 'Fix') : 'Fix';
+          var fixTitle = (typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText('designer.insp.pastFixTitle', 'Set start to now') : 'Set start to now';
+          inspStart.innerHTML = tdEscapeHtml ? tdEscapeHtml(pastTxt) : pastTxt;
+          inspStart.innerHTML += ' <button type="button" class="td-when-fix-btn" id="td-when-fix-past" title="' + (tdEscapeHtml ? tdEscapeHtml(fixTitle) : fixTitle) + '">' + (tdEscapeHtml ? tdEscapeHtml(fixTxt) : fixTxt) + '</button>';
           var whenFix = inspStart.querySelector('#td-when-fix-past');
           if (whenFix) {
             whenFix.addEventListener('click', function (e) {
@@ -180,7 +190,7 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
     // already passed — instead of only discovering it at Create/Update time
     // (the ⏰ warning toast). The red chip + invalid pill styling surface
     // the problem on the When section itself so it can be fixed earlier.
-    + (startMs < Date.now() ? '<span class="td-rng-chip td-rng-past">\u23F0 in the past</span>' : '');
+    + (startMs < Date.now() ? '<span class="td-rng-chip td-rng-past">\u23F0 ' + tdEscapeHtml((typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText('designer.when.pastChip', 'in the past') : 'in the past') + '</span>' : '');
   // Mirror the invalid state on the pill button itself (red ring + aria
   // so screen readers announce the invalid start too).
   if (pill && pill.classList && typeof pill.classList.toggle === 'function') {
