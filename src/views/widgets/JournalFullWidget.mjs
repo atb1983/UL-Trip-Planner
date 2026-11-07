@@ -1290,7 +1290,7 @@ function _jfBuildCareTab(trip, mp) {
 
 function _jfTabBarHtml(activeTab, includeJournal, includeGear, includeHnp, includeCare) {
   var tabs = [
-    { id: 'briefing', icon: '📋', label: 'Briefing' }
+    { id: 'briefing', icon: '📋', label: _jfT('widget.journal.tab.briefing', 'Briefing') }
   ];
   tabs.push({ id: 'route', icon: '🗺️', label: _jfT('widget.journal.route.title', 'Route') });
   // Hydration & Nutrition sits IMMEDIATELY after Briefing (user report: "its
@@ -1309,12 +1309,12 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear, includeHnp, inclu
   // tab is omitted from Trip Details entirely (same rule as the Journal
   // tab below).
   if (includeGear !== false) {
-    tabs.push({ id: 'gear', icon: '🎒', label: 'Gear Packed' });
+    tabs.push({ id: 'gear', icon: '🎒', label: _jfT('widget.journal.tab.gearPacked', 'Gear Packed') });
   }
   // User request: with the Journal plugin disabled the Journal tab is
   // omitted from Trip Details entirely.
   if (includeJournal !== false) {
-    tabs.push({ id: 'journal', icon: '📓', label: 'Journal' });
+    tabs.push({ id: 'journal', icon: '📓', label: _jfT('widget.journal.tab.journal', 'Journal') });
   }
   // GEAR CARE last: it is what happens after the trip, so it reads after the
   // record. The rules are js/gear-care.mjs's — the same module the wrap hub's
@@ -1325,7 +1325,7 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear, includeHnp, inclu
   if (includeCare !== false) {
     tabs.push({ id: 'care', icon: '🧼', label: _jfT('widget.journal.care.title', 'Gear care') });
   }
-  var html = '<div class="jfd-tabs" role="tablist" aria-label="Trip details">';
+  var html = '<div class="jfd-tabs" role="tablist" aria-label="' + _esc(_jfT('widget.journal.tabs.aria', 'Trip details')) + '">';
   for (var i = 0; i < tabs.length; i++) {
     var tb = tabs[i];
     var active = tb.id === activeTab;
@@ -1756,11 +1756,11 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   // the summary data — the hero already carries route/distance/days/score
   // as at-a-glance pills, so this card keeps only the facts the hero does
   // not show: activity, region, crew, elevation, lunar.
-  html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎯 Trip Facts</span></div>'
-    + '<div class="jfd-row"><span class="jfd-lbl">🏷️ Activity</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
-    + (region ? '<div class="jfd-row"><span class="jfd-lbl">🗺️ Region</span><span class="jfd-val">' + _esc(region) + '</span></div>' : '')
-    + (crewInfo.count > 0 ? '<div class="jfd-row jfd-row-crew"><span class="jfd-lbl">👥 Crew</span><span class="jfd-val">' + (crewInfo.chips || _esc(crew)) + '</span></div>' : (crew ? '<div class="jfd-row"><span class="jfd-lbl">👥 Crew</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : ''))
-    + '<div class="jfd-row"><span class="jfd-lbl">⛰️ Elevation Gain</span><span class="jfd-val">' + (elev != null ? '+' + elev + ' m' : '—') + '</span></div>'
+  html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">' + _esc(_jfT('widget.journal.tripFacts.title', '🎯 Trip Facts')) + '</span></div>'
+    + '<div class="jfd-row"><span class="jfd-lbl">🏷️ ' + _esc(_jfT('widget.journal.tripFacts.activity', 'Activity')) + '</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
+    + (region ? '<div class="jfd-row"><span class="jfd-lbl">🗺️ ' + _esc(_jfT('widget.journal.tripFacts.region', 'Region')) + '</span><span class="jfd-val">' + _esc(region) + '</span></div>' : '')
+    + (crewInfo.count > 0 ? '<div class="jfd-row jfd-row-crew"><span class="jfd-lbl">👥 ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + (crewInfo.chips || _esc(crew)) + '</span></div>' : (crew ? '<div class="jfd-row"><span class="jfd-lbl">👥 ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : ''))
+    + '<div class="jfd-row"><span class="jfd-lbl">⛰️ ' + _esc(_jfT('widget.journal.tripFacts.elevationGain', 'Elevation Gain')) + '</span><span class="jfd-val">' + (elev != null ? '+' + elev + ' m' : '—') + '</span></div>'
     + lunarRow
     + '</div>';
 
@@ -2145,7 +2145,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
         // can equally be a condition with no numbers.
         var _hasRangeF = (_loF != null && _loF !== '') || (_hiF != null && _hiF !== '');
         _fcBody += '<div class="jfc-day-row">'
-          + '<span class="jfc-day-lbl">Day 1</span>'
+          + '<span class="jfc-day-lbl">' + _esc(_jfT('common.day', 'Day') + ' 1') + '</span>'
           + '<span class="jfc-day-cond">' + _cMetaF.ico + (_condF ? ' <span>' + _esc(_condF) + '</span>' : '') + '</span>'
           + (_hasRangeF
             ? '<span class="jfc-day-range">'
@@ -2157,7 +2157,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
           + '</div>';
       }
     }
-    html += _collapsibleCard('forecast', '🌤️ Forecast by Day', _fcCount ? (_fcCount + (_fcCount === 1 ? ' day' : ' days')) : 'Forecast', _fcBody);
+    html += _collapsibleCard('forecast', _jfT('widget.journal.forecastByDay.title', '🌤️ Forecast by Day'), _fcCount ? (_fcCount + ' ' + (_fcCount === 1 ? _jfT('common.dayLower', 'day') : _jfT('common.daysLower', 'days'))) : _jfT('common.forecast', 'Forecast'), _fcBody);
   }
 
   // Pitch Guide (pitch plugin): prefers the archived pitch snapshot
