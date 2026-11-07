@@ -8935,7 +8935,7 @@ function _gpRunPackAll(names, opts) {
       '.gpa-row--swap .gpa-save { justify-self:end; align-self:center; white-space:nowrap; } ' +
       // Icon-only, still a 44px target: the two lines above already name what is
       // swapped, so the press states it to assistive tech and shows the glyph.
-      '.gpa-row--swap .gpa-swap-ico { justify-self:end; align-self:center; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; font-size:16px; line-height:1; } ' +
+      '.gpa-row--swap .gpa-swap-ico { font-family:inherit; justify-self:end; align-self:center; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; font-size:16px; line-height:1; } ' +
       // The MODE-TRADE swap row keeps its Swap tag, so the tag takes the first
       // column and the two lines share the rest. Without this the tag landed in
       // the lines' column (the base rule is 1fr|auto|auto) and the names were
@@ -8947,7 +8947,7 @@ function _gpRunPackAll(names, opts) {
       '.gpa-to--arrow::before { content:"\u2192"; margin-right:6px; color:var(--text-muted,#64748b); font-weight:400; } ' +
       '.gpa-wt--before { opacity:0.55; text-decoration:line-through; font-variant-numeric:tabular-nums; } ' +
       '.gpa-save { color:var(--success,#34d399); font-variant-numeric:tabular-nums; font-weight:750; white-space:nowrap; } ' +
-      '.gpa-btn--mini { min-height:44px; min-width:44px; padding:6px 12px; font-size:11px; } ' +
+      '.gpa-btn--mini { font-family:inherit; min-height:44px; min-width:44px; padding:6px 12px; font-size:11px; } ' +
       '.gpa-head { display:flex; align-items:center; gap:8px; } ' +
       '.gpa-title { font-weight:800; font-size:12.5px; color:var(--text-primary,#f8fafc); } ' +
       '.gpa-mode { margin-left:auto; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +
@@ -8966,7 +8966,7 @@ function _gpRunPackAll(names, opts) {
       // The per-row ADD press, for a trade the block will not write as a list.
       // Same icon-only 44px target as the swap press, and the weight keeps its
       // own `margin-left:auto` edge to its left.
-      '.gpa-row .gpa-add-ico { flex:none; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; font-size:16px; line-height:1; } ' +
+      '.gpa-row .gpa-add-ico { font-family:inherit; flex:none; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; font-size:16px; line-height:1; } ' +
       '.gpa-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-primary,#f8fafc); } ' +
       // The pick that takes a dropped row's place, behind a CSS arrow. It
       // shrinks like the name does rather than pushing the weight off the row.

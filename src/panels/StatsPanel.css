@@ -461,6 +461,7 @@
    and hidden (by the attribute the panel toggles) until there is a query. */
 .stats-search-wrap { position: relative; }
 .stats-search-clear {
+  font-family: inherit;
   position: absolute;
   right: 6px;
   top: 50%;
@@ -1464,6 +1465,7 @@ tr.stats-trip--hl td{ background: rgba(6,182,212,0.08); }
   justify-content: center;
 }
 .td-ach-btn-primary {
+  font-family: inherit;
   flex: 1;
   height: 38px;
   border-radius: 8px;
@@ -1488,6 +1490,7 @@ tr.stats-trip--hl td{ background: rgba(6,182,212,0.08); }
   box-shadow: 0 6px 18px rgba(6, 182, 212, 0.45);
 }
 .td-ach-btn-ghost {
+  font-family: inherit;
   height: 38px;
   padding: 0 16px;
   border-radius: 8px;
