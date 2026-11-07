@@ -3597,6 +3597,21 @@
     return html;
   }
 
+  // TRUE when this category asks for the SAME roles at every band, and asks for
+  // at least one. The empty case is deliberately excluded: a category that
+  // requires nothing keeps its strip, because that strip's `any` state is the
+  // surfaced answer to "why is nothing required?" (Backpack contract).
+  function _coverageBandInvariant(catKey) {
+    function rolesAt(bandKey) {
+      var spec = _requiredLayers(catKey, bandKey) || { req: [], anyOf: [] };
+      return spec.req.join('|') + '::' + (spec.anyOf || []).map(function (g) { return g.join('/'); }).join('|');
+    }
+    var first = rolesAt(TEMPS[0].key);
+    if (first === '::') return false;
+    for (var t = 1; t < TEMPS.length; t++) if (rolesAt(TEMPS[t].key) !== first) return false;
+    return true;
+  }
+
   function _coverageParts() {
     var catKey = _activeCat;
     var filtered = _activeAct !== 'all';
@@ -3608,6 +3623,23 @@
       var missing = _kitMissing(catKey);
       out.next = missing.length
         ? '⚡ <strong>' + _esc(catKey) + '</strong> ' + _t('panel.gearOptimizer.addMissingKit', '— add missing kit:') + ' <strong class="gop-next-missing">' + _esc(missing.join(' · ')) + '</strong>'
+        : '✓ <strong>' + _esc(catKey) + '</strong> ' + _t('panel.gearOptimizer.kitComplete', 'kit complete — nothing to add.');
+      return out;
+    }
+
+    // A CATEGORY WHOSE ROLES NEVER CHANGE BY BAND NEEDS NO BAND STRIP. The strip
+    // exists to show how coverage moves with temperature; when the required layer
+    // set is identical at all eight bands (Companion: `dog` + `dog-sleep`, no
+    // tiers) it can only paint the same fact eight times, and its denominator —
+    // "n of 4 activities dialed" — counts the CATALOG's activity pins, not
+    // anything the trip asks for (user report: a dog harness was read as "0 of 4
+    // activities dialed" on every band while the 💡 line beside it named the same
+    // two roles). Such a category gets the KIT sentence instead: it is a
+    // checklist of roles, not a thermometer.
+    if (_coverageBandInvariant(catKey)) {
+      var invMissing = _kitMissing(catKey);
+      out.next = invMissing.length
+        ? '⚡ <strong>' + _esc(catKey) + '</strong> ' + _t('panel.gearOptimizer.addMissingKit', '— add missing kit:') + ' <strong class="gop-next-missing">' + _esc(invMissing.join(' · ')) + '</strong>'
         : '✓ <strong>' + _esc(catKey) + '</strong> ' + _t('panel.gearOptimizer.kitComplete', 'kit complete — nothing to add.');
       return out;
     }
@@ -3625,9 +3657,17 @@
         st = 'any';
         mark = STATE_MARK.any;
         hint = _noRequirementNote(catKey);
-      } else if (filtered) {
-        var fr = _coverageFraction(catKey, tr.key, _activeAct);
-        st = _ownedCoverageState(catKey, tr.key, _activeAct);
+      } else if (filtered || !_catHasActivityAxis(catKey)) {
+        // ONE activity, ONE band, a FRACTION: a category with no activity axis
+        // has nothing for "n of 4 activities dialed" to count — the n/N line
+        // belongs to categories the catalog pins per activity. `_ACTS` is the
+        // collapsed axis for such a category (`[{ key: 'any' }]`), so its own
+        // single key is the activity to ask about. Sleep keeps its strip here,
+        // because a bag and a pad ARE rated by temperature; it just stops
+        // claiming four activities it never had.
+        var actForBand = filtered ? _activeAct : _ACTS[0].key;
+        var fr = _coverageFraction(catKey, tr.key, actForBand);
+        st = _ownedCoverageState(catKey, tr.key, actForBand);
         mark = STATE_MARK[st];
         hint = _t('panel.gearOptimizer.layersPresent', '{n} of {total} layers present').replace('{n}', fr.satisfied).replace('{total}', fr.total);
       } else {
@@ -3902,7 +3942,7 @@
     if (_showGaps) {
       covBlock = '<div class="gop-cond-cov">' +
         '<div class="gop-cond-insight">💡 <span id="gop-cond-next">' + cov.next + '</span></div>' +
-        '<div class="gop-cond-heatstrip"' + (_isKit(_activeCat) ? ' hidden' : '') + '>' + cov.strip + '</div>' +
+        '<div class="gop-cond-heatstrip"' + (!cov.strip ? ' hidden' : '') + '>' + cov.strip + '</div>' +
       '</div>';
     }
     return '<div class="gop-condensed">' +
@@ -6526,7 +6566,7 @@
             '<span class="gop-cov-bulb" aria-hidden="true">💡</span>' +
             '<span class="gop-cov-insight" id="gop-hero-next">' + cov.next + '</span>' +
           '</span>' +
-          '<span class="gop-cov-heatstrip" id="gop-cov-heatstrip"' + (kit ? ' hidden' : '') + '>' + cov.strip + '</span>' +
+          '<span class="gop-cov-heatstrip" id="gop-cov-heatstrip"' + (!cov.strip ? ' hidden' : '') + '>' + cov.strip + '</span>' +
           '</button>' +
         '</div>' +
       '</div>' +
