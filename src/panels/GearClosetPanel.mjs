@@ -2988,18 +2988,19 @@
     for (var ea = 0; ea < emptyAddBtns.length; ea++) {
       emptyAddBtns[ea].addEventListener('click', _triggerAddItem);
     }
-    // Empty-state "Load defaults": seeds the canonical starter closet (one item
-    // per GearKit catalog row) through the SAME importer the Import dialog and
-    // the welcome flow use, so there is no second generator and no CSV fetch.
-    // `clearFirst: false` is the merge path: an empty closet has nothing to
-    // wipe, and a double press appends rather than replacing.
+    // Empty-state "Load defaults": the starter closet is already GENERATED, so
+    // open the shared import dialog in defaults mode — no file picker — and let
+    // its preview / progress / results path do the sync. The rows come from the
+    // same globalGenerateSampleGearRows source the welcome flow and the importer
+    // use, so there is no second catalog.
     var emptyDefaultsBtn = slotEl.querySelector('.gc-empty-defaults');
     if (emptyDefaultsBtn) {
       emptyDefaultsBtn.addEventListener('click', function () {
         if (emptyDefaultsBtn.disabled) return;
-        var runImport = (typeof window !== 'undefined' && typeof window.globalImportDefaultGear === 'function')
-          ? window.globalImportDefaultGear : null;
-        if (!runImport) {
+        var openImport = (typeof window !== 'undefined'
+          && typeof window.globalOpenOnboardingImportDialog === 'function')
+          ? window.globalOpenOnboardingImportDialog : null;
+        if (!openImport) {
           // A control that does nothing is worse than none: say why.
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast(_t('panel.gearCloset.loadDefaultsUnavailable',
@@ -3007,61 +3008,30 @@
           }
           return;
         }
-        emptyDefaultsBtn.disabled = true;
-        var pending;
-        try { pending = runImport({ clearFirst: false }); }
-        catch (_) { emptyDefaultsBtn.disabled = false; return; }
-        Promise.resolve(pending).then(function (count) {
-          var n = Number(count) || 0;
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast(_t('panel.gearCloset.loadDefaultsDone', '✅ {n} default items loaded')
-              .replace('{n}', String(n)), 'success');
+        openImport({
+          expectedType: 'gear',
+          defaults: true,
+          onComplete: function () {
+            // Drop the cached gear payload BEFORE repainting: the import is the
+            // cache-policy owner for getGearLibraryFull (3600s TTL), and without
+            // this the re-read resolves from the pre-import empty copy. Then
+            // remount the panel so the empty state is replaced by the rows that
+            // were just written, without a page reload.
+            try {
+              if (typeof window.AppCache === 'object' && window.AppCache && typeof window.AppCache.clear === 'function') {
+                window.AppCache.clear('getGearLibraryFull');
+              }
+              if (window.parent && window.parent !== window && window.parent.AppCache
+                && typeof window.parent.AppCache.clear === 'function') {
+                window.parent.AppCache.clear('getGearLibraryFull');
+              }
+            } catch (_) { /* cache seam is best-effort */ }
+            try {
+              var closetStore = window.gearClosetStore;
+              if (closetStore && typeof closetStore.refresh === 'function') closetStore.refresh();
+            } catch (_) { /* store seam is best-effort */ }
+            _refreshAfterAdd();
           }
-          // ── Drop the CACHED gear payload BEFORE repainting ─────────────
-          // (user report: "after I click on load defaults, no errors, but I
-          // don't see the gear closet items until I refresh the app").
-          // `getGearLibraryFull` is a cached read with a 3600s TTL
-          // (js/rpc-cache-policy.mjs, invalidation: 'gear-import'), and its
-          // policy owner is the IMPORT — which is exactly what just ran. The
-          // repaint below re-issues that read, so without this line it resolved
-          // from the pre-import copy (an empty closet), the panel painted the
-          // empty state again, and only a full reload — which resets AppCache —
-          // surfaced the rows the import had already written to the server and
-          // to local storage. The import itself was never failing: only the
-          // read that followed it was stale. Same seam the add/edit/delete paths
-          // use (see the AppCache.clear calls further down this file), plus the
-          // closet store's own refresh so a second reader cannot keep serving
-          // the pre-import list.
-          try {
-            if (typeof window.AppCache === 'object' && window.AppCache && typeof window.AppCache.clear === 'function') {
-              window.AppCache.clear('getGearLibraryFull');
-            }
-            if (window.parent && window.parent !== window && window.parent.AppCache
-              && typeof window.parent.AppCache.clear === 'function') {
-              window.parent.AppCache.clear('getGearLibraryFull');
-            }
-          } catch (_) { /* cache seam is best-effort */ }
-          try {
-            var closetStore = window.gearClosetStore;
-            if (closetStore && typeof closetStore.refresh === 'function') closetStore.refresh();
-          } catch (_) { /* store seam is best-effort */ }
-          // ONE repaint, through the panel's own seams in order of preference:
-          // its refresh (the same one a props change calls), then the inspector
-          // remount, then the legacy soft refresh. The list must show the rows it
-          // was just handed; leaving the empty state up would read as a failure.
-          try {
-            if (typeof refresh === 'function') { refresh(slotEl, {}); return; }
-          } catch (_) { /* fall through to the remount */ }
-          var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
-          if (insp && typeof insp.mountPanel === 'function') {
-            try { insp.mountPanel('gear-closet', {}, { fullscreen: true }); return; } catch (_) {}
-          }
-          if (typeof window.globalSoftRefreshAllGearManager === 'function') {
-            try { window.globalSoftRefreshAllGearManager(); } catch (_) {}
-          }
-        }).catch(function () {
-          // The importer owns its own failure toast; only the control resets.
-          emptyDefaultsBtn.disabled = false;
         });
       });
     }

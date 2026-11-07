@@ -7658,9 +7658,11 @@ async function runTests() {
     // optimizer (user request: "here instead of Optimizer we could show the load
     // default recommended data"). An optimizer over zero items has nothing to
     // weigh, while the starter catalog is exactly what an empty closet lacks.
+    const defaultsDialogs = [];
     const emptyWin = loadPanel('GearClosetPanel.mjs', {
       cachedGearItems: [],
       globalRightInspector: { mountPanel: function () {} },
+      globalOpenOnboardingImportDialog: function (opts) { defaultsDialogs.push(opts); },
     });
     const emptySlot = emptyWin.document.createElement('div');
     emptyWin.document.body.appendChild(emptySlot);
@@ -7671,6 +7673,13 @@ async function runTests() {
       'empty state does NOT offer the optimizer switch (got ' + (eFull.match(/gc-open-optimizer/g) || []).length + ')');
     t.assert((eFull.match(/gc-empty-defaults/g) || []).length === 1,
       'empty state offers "Load defaults" instead (got ' + (eFull.match(/gc-empty-defaults/g) || []).length + ')');
+    const defaultsBtn = emptySlot.querySelector('.gc-empty-defaults');
+    if (defaultsBtn) defaultsBtn.dispatchEvent({ type: 'click' });
+    t.assert(defaultsDialogs.length === 1
+      && defaultsDialogs[0].defaults === true
+      && defaultsDialogs[0].expectedType === 'gear'
+      && typeof defaultsDialogs[0].onComplete === 'function',
+      'Load defaults opens the shared import dialog in defaults mode (no file picker, success callback wired)');
   });
 
   // ─── GearOptimizerPanel switch to Gear Closet (user request) ──────
