@@ -104,7 +104,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTimerFull(slot);
-    t.assert(slot._innerHTML.indexOf('Trip Timer') !== -1, 'renders title');
+    t.assert(/Trip Timer|widget\.timer\.title/.test(slot._innerHTML), 'renders title');
     t.assert(slot._innerHTML.indexOf('at-insp-timer-clock') !== -1, 'renders clock');
   });
 

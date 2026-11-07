@@ -10,28 +10,39 @@
  */
 
   'use strict';
-  var TEMPLATE =
-    '<div class="at-insp-panel" data-panel-name="timer" id="at-insp-timer" role="region" aria-labelledby="at-insp-timer-title">' +
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+    } catch (_) {}
+    return fallback || key;
+  }
+  function _tpl() {
+    return '<div class="at-insp-panel" data-panel-name="timer" id="at-insp-timer" role="region" aria-labelledby="at-insp-timer-title">' +
       '<div class="at-insp-panel-head">' +
         '<span class="at-insp-panel-icon" aria-hidden="true">\u23F1\uFE0F</span>' +
-        '<span class="at-insp-panel-title" id="at-insp-timer-title">Trip Timer</span>' +
+        '<span class="at-insp-panel-title" id="at-insp-timer-title">' + _t('widget.timer.title', 'Trip Timer') + '</span>' +
         '<span class="at-insp-panel-badge" data-bind="at-insp-timer-badge">--</span>' +
       '</div>' +
       '<div class="at-insp-timer-clock" id="at-insp-timer-clock" data-bind="at-insp-timer-clock">--:--:--</div>' +
-      '<div class="at-insp-timer-sub" id="at-insp-timer-sub" data-bind="at-insp-timer-sub">Loading timer\u2026</div>' +
+      '<div class="at-insp-timer-sub" id="at-insp-timer-sub" data-bind="at-insp-timer-sub">' + _t('widget.timer.loadingTimer', 'Loading timer…') + '</div>' +
       '<div class="at-insp-timer-stats">' +
         '<div class="at-insp-timer-stat" id="at-insp-stat-pace" style="display:none;">' +
           '<span class="ats-ico" aria-hidden="true">\u23F1\uFE0F</span>' +
-          '<span class="ats-k">Pace</span>' +
+          '<span class="ats-k">' + _t('widget.timer.pace', 'Pace') + '</span>' +
           '<span class="ats-v" data-bind="at-insp-timer-pace">--</span>' +
         '</div>' +
         '<div class="at-insp-timer-stat" id="at-insp-stat-daylight" style="display:none;">' +
           '<span class="ats-ico" aria-hidden="true">\uD83C\uDF07</span>' +
-          '<span class="ats-k">Daylight left</span>' +
+          '<span class="ats-k">' + _t('widget.timer.daylightLeft', 'Daylight left') + '</span>' +
           '<span class="ats-v" data-bind="at-insp-timer-daylight">--</span>' +
         '</div>' +
       '</div>' +
     '</div>';
+  }
+  var TEMPLATE = _tpl();
 
   function setBind(slotEl, key, value) {
     if (!slotEl || !key || value == null) return;
@@ -88,13 +99,13 @@
   function formatDaylight(msLeft) {
     if (msLeft > 0) {
       var mins = Math.floor(msLeft / 60000);
-      return Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm left';
+      return Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm ' + _t('widget.timer.left', 'left');
     }
     var sr = sunriseMs();
-    if (sr == null) return 'Sunset passed';
+    if (sr == null) return _t('widget.timer.sunsetPassed', 'Sunset passed');
     var mins2 = Math.floor((sr - Date.now()) / 60000);
-    if (mins2 <= 0) return 'Sunrise passed';
-    return 'Sunrise in ' + Math.floor(mins2 / 60) + 'h ' + (mins2 % 60) + 'm';
+    if (mins2 <= 0) return _t('widget.timer.sunrisePassed', 'Sunrise passed');
+    return _t('widget.timer.sunriseIn', 'Sunrise in') + ' ' + Math.floor(mins2 / 60) + 'h ' + (mins2 % 60) + 'm';
   }
 
   // SUGGESTED pace (user report: elapsed-seconds derived an absurd
@@ -160,7 +171,7 @@
   function mountTimerFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
-    slotEl.innerHTML = TEMPLATE;
+    slotEl.innerHTML = _tpl();
     var draft = props.draft;
     if (!draft && typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
@@ -175,7 +186,7 @@
     var now = new Date();
     var clockVal = '--:--:--';
     var subVal = '';
-    var badgeVal = 'Pending';
+    var badgeVal = _t('widget.timer.state.pending', 'Pending');
 
     if (state === 'pre-deploy' && draft.startDate) {
       var start = new Date(draft.startDate);
@@ -186,11 +197,11 @@
         var m = Math.floor((diff % 3600000) / 60000);
         var s = Math.floor((diff % 60000) / 1000);
         clockVal = (d > 0 ? d + 'd ' : '') + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-        subVal = 'Starts in ' + (d > 0 ? d + 'd ' : '') + (h < 10 ? '0' : '') + h + 'h ' + (m < 10 ? '0' : '') + m + 'm ' + (s < 10 ? '0' : '') + s + 's';
-        badgeVal = 'Countdown';
+        subVal = _t('widget.timer.startsIn', 'Starts in') + ' ' + (d > 0 ? d + 'd ' : '') + (h < 10 ? '0' : '') + h + 'h ' + (m < 10 ? '0' : '') + m + 'm ' + (s < 10 ? '0' : '') + s + 's';
+        badgeVal = _t('widget.timer.state.countdown', 'Countdown');
       } else {
         clockVal = '00:00:00';
-        subVal = 'Ready to start — press Start Trip.';
+        subVal = _t('widget.timer.readyToStart', 'Ready to start — press Start Trip.');
       }
     } else if (state === 'active') {
       var deployedAt = null;
@@ -210,17 +221,17 @@
           var eM = Math.floor((eDiff % 3600000) / 60000);
           var eS = Math.floor((eDiff % 60000) / 1000);
           clockVal = (eD > 0 ? eD + 'd ' : '') + (eH < 10 ? '0' : '') + eH + ':' + (eM < 10 ? '0' : '') + eM + ':' + (eS < 10 ? '0' : '') + eS;
-          subVal = 'Elapsed on trail';
-          badgeVal = 'Live';
+          subVal = _t('widget.timer.elapsedOnTrail', 'Elapsed on trail');
+          badgeVal = _t('widget.timer.state.live', 'Live');
         } else {
           clockVal = '00:00:00';
-          subVal = 'Mission in progress.';
-          badgeVal = 'Live';
+          subVal = _t('widget.timer.missionInProgress', 'Mission in progress.');
+          badgeVal = _t('widget.timer.state.live', 'Live');
         }
       } else {
         clockVal = '00:00:00';
-        subVal = 'Mission in progress.';
-        badgeVal = 'Live';
+        subVal = _t('widget.timer.missionInProgress', 'Mission in progress.');
+        badgeVal = _t('widget.timer.state.live', 'Live');
       }
     } else if (state === 'complete') {
       var completedAt = null;
@@ -242,21 +253,21 @@
           var cM = Math.floor((cDiff % 3600000) / 60000);
           var cS = Math.floor((cDiff % 60000) / 1000);
           clockVal = (cD > 0 ? cD + 'd ' : '') + (cH < 10 ? '0' : '') + cH + ':' + (cM < 10 ? '0' : '') + cM + ':' + (cS < 10 ? '0' : '') + cS;
-          subVal = 'Trip complete — total duration ' + (cD > 0 ? cD + 'd ' : '') + (cH < 10 ? '0' : '') + cH + 'h ' + (cM < 10 ? '0' : '') + cM + 'm';
-          badgeVal = 'Done';
+          subVal = _t('widget.timer.tripCompleteTotal', 'Trip complete — total duration') + ' ' + (cD > 0 ? cD + 'd ' : '') + (cH < 10 ? '0' : '') + cH + 'h ' + (cM < 10 ? '0' : '') + cM + 'm';
+          badgeVal = _t('widget.timer.state.done', 'Done');
         } else {
           clockVal = '00:00:00';
-          subVal = 'Trip complete.';
-          badgeVal = 'Done';
+          subVal = _t('widget.timer.tripComplete', 'Trip complete.');
+          badgeVal = _t('widget.timer.state.done', 'Done');
         }
       } else {
         clockVal = '00:00:00';
-        subVal = 'Trip complete.';
-        badgeVal = 'Done';
+        subVal = _t('widget.timer.tripComplete', 'Trip complete.');
+        badgeVal = _t('widget.timer.state.done', 'Done');
       }
     } else {
       clockVal = '--:--:--';
-      subVal = 'Unknown trip state.';
+      subVal = _t('widget.timer.unknownState', 'Unknown trip state.');
     }
 
     setBind(slotEl, 'at-insp-timer-clock', clockVal);
