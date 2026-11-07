@@ -1927,16 +1927,18 @@ async function runTests() {
     t.assert(!/\b(Where|What|Who|When)\b/.test(hint.textContent),
       'the list names fields, not the Where/What/Who/When sections (got: ' + hint.textContent + ')');
 
-    // (f) A start date in the PAST is not an answer either — and that one case
-    //     keeps the CTA TAPPABLE (pressing it explains why), so this is the
-    //     state where the description matters most.
+    // (f) A start date in the PAST is not an answer either — and the CTA is
+    //     DISABLED for it while still pointing at the hint, so the lock names
+    //     the field the user has to fix (user report: the green CTA looked
+    //     tappable over "missing: start date").
     st.startDate = new Date(Date.now() - 86400000).toISOString();
     st.durationDays = 4;
     refresh();
     t.assert(names().join(',') === 'start date' && hint.textContent === expectedHint(),
       'a past start date is named (got: ' + hint.textContent + ')');
-    t.assert(cta.disabled === false && cta.getAttribute('aria-describedby') === 'td-sticky-hint',
-      'the tappable-but-blocked CTA still points at the hint');
+    t.assert(cta.disabled === true && cta.getAttribute('aria-disabled') === 'true'
+      && cta.getAttribute('aria-describedby') === 'td-sticky-hint',
+      'the disabled past-start CTA still points at the hint');
     t.assert(sb.canvas.querySelector('#td-sticky-hint') !== null,
       'the element the CTA names is the hint on the same canvas');
 
