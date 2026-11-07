@@ -519,44 +519,20 @@
   };
 
   // ═══ Role columns the taxonomy has no SUB for ═══════════════════════════
-  // The matrix draws one column per taxonomy sub, but the ENGINE's requirement
-  // ladder has roles the FILING vocabulary has no sub for. Eye protection is
-  // the live case: `GK.layerFor` tags an owned pair of goggles / glacier
-  // glasses `eyewear` and the ladder asks for that role the moment the stated
-  // UV reading crosses the engine's sun threshold, while the closet files the
-  // item under `Sun Protection`. Without a column with that key there is no
-  // cell for it to render in, so the requirement the reading adds is invisible
-  // in the matrix, the kit card, the compact rows and the pack summary even
-  // though every one of them counts it — one trip, two answers: the ladder says
-  // "required" and the table draws nothing.
-  //
-  // Sunglasses are NOT this role. They file under `Clothing > Accessories`
-  // (layer `acc`) and the UV catalog suggestion rides that Accessories column
-  // (GearKit's `sunOnly` row); the reading is what brings them back.
+  // The matrix draws one column per taxonomy sub; the engine's ladder has no
+  // role without a sub today. It used to: `eyewear` was an Essentials role
+  // added by a stated UV index, and this map carried a column for it. The role
+  // is RETIRED — sunglasses, goggles and eye protection are Clothing >
+  // Accessories (`acc`), the column they belong to, and the high-UV answer is
+  // the sun-gated `Sunglasses` catalog row on that same column. The empty seam
+  // stays so a future role has ONE declared home instead of a second map.
   //
   // Kept OUT of LAYER_COLS on purpose. That map is the taxonomy's reverse index
   // (`_taxonomySubFor` resolves a column back to the sub a NEW item is created
   // with), so a sub name no taxonomy lists would let the create dialog prefill
   // a subcategory no surface can render. A role column carries no filing
-  // target: `_taxonomySubFor` returns null for it and the dialog opens with the
-  // category + rated conditions only.
-  var ROLE_COLS = {
-    // `after` is the column key it belongs beside: the two sun-protection
-    // roles read as a pair, sunscreen then eyes.
-    //
-    // RESTORED after an incomplete retirement. The role cannot be deleted from
-    // this map alone: `requiredLayersForBand` pushes `eyewear` the moment the
-    // trip STATES a UV index, and the catalog still carries the sun-gated
-    // `Sunglasses (Eye Protection)` row for it — so dropping only the column
-    // left a required layer with no cell (the ladder said "required" and the
-    // table drew nothing) and the catalog suggestion had nowhere to land.
-    // Sunglasses bought/filed under `Clothing > Accessories` are a DIFFERENT
-    // thing and already ride that column; this role is the owned
-    // goggles / glacier-glasses classification. The role, the ladder feed, the
-    // catalog row and their fixtures have to retire in ONE change — see the
-    // TODO entry — so this column stays until that lands.
-    Essentials: [{ key: 'eyewear', ico: '🕶️', label: 'Eyewear', after: 'sun' }]
-  };
+  // target: `_taxonomySubFor` returns null for it.
+  var ROLE_COLS = {};
   
 
   // Category configs from the taxonomy. `Other` has no subs → a single
@@ -1150,16 +1126,15 @@
       // answering for a night out. A checklist that lists a kitchen the
       // weight rollup has not packed is the two answers, not one.
       var act = _activeAct === 'all' ? 'hiking' : _activeAct;
-      // The SUN reading travels as its own argument (the engine's 7th), exactly
-      // as the Gear Pack hands it over. Without it the ladder could never add
-      // the `eyewear` role: `sunProtectionFires` fires on a STATED index only.
       // The STRUCTURED forecast, not the token: `requiredLayersForBand` reads
       // the magnitude for the severity-gated roles (the pack liner at critical
       // precipitation), and a bare 'rain' carries none. The SAME input the
       // catalog is handed below, so the requirement and the advice cannot
-      // disagree about how bad the weather is.
+      // disagree about how bad the weather is. The UV reading is its own axis
+      // and travels to the CATALOG (the sun-gated sunglasses row) — it adds no
+      // required layer, because eyewear is Clothing > Accessories.
       return GK.requiredLayersForMode(catKey, tempKey, _simWeatherInput(), _mode,
-        _simShape(), act, _simUvi);
+        _simShape(), act);
     }
     if (GK && typeof GK.requiredLayersForBand === 'function') {
       return GK.requiredLayersForBand(catKey, tempKey, _simWeatherInput(), _simUvi);
@@ -1261,6 +1236,50 @@
           if (!Object.prototype.hasOwnProperty.call(reasons, lk)) continue;
           if (reasons[lk] !== buckets[b].reason) continue;
           buckets[b].layers.push({ layer: lk, cat: catKey, label: _extraLayerLabel(lk, catKey) });
+        }
+      }
+    }
+    // A trip style also decides WHICH CATEGORIES the trip has at all, and the
+    // per-layer reasons above can only speak for roles a category's ladder
+    // states. A Day Fastpack has no Sleep and no Shelter, so neither their base
+    // roles (pad, bag, stakes) nor the tent/tarp/bivy choice carries a reason —
+    // and the note answered "Overnight" with a groundsheet and no tent (user
+    // report: "if overnight . where is the tent ?"). Any category the DAY shape
+    // excludes and this shape keeps belongs to the shape bucket with everything
+    // its ladder asks for at this band.
+    var shapeBucket = buckets[1];
+    if (shapeBucket.meta) {
+      var seen = {};
+      for (var s = 0; s < shapeBucket.layers.length; s++) {
+        seen[shapeBucket.layers[s].cat + '|' + shapeBucket.layers[s].layer] = true;
+      }
+      for (var sc = 0; sc < order.length; sc++) {
+        var scat = order[sc];
+        var kept = GK && typeof GK.categoryInShape === 'function'
+          ? !!GK.categoryInShape(scat, _simShape()) : true;
+        var inDay = GK && typeof GK.categoryInShape === 'function'
+          ? !!GK.categoryInShape(scat, 'day') : true;
+        if (!kept || inDay) continue;
+        var spec = _requiredLayers(scat, tempKey);
+        var reqs = (spec && spec.req) || [];
+        for (var rq = 0; rq < reqs.length; rq++) {
+          if (seen[scat + '|' + reqs[rq]]) continue;
+          seen[scat + '|' + reqs[rq]] = true;
+          shapeBucket.layers.push({ layer: reqs[rq], cat: scat, label: _extraLayerLabel(reqs[rq], scat) });
+        }
+        // An alternative group is ONE answer (tent / tarp / bivy), so it is
+        // listed as one choice rather than as three layers the trip needs.
+        var groups = (spec && spec.anyOf) || [];
+        for (var g = 0; g < groups.length; g++) {
+          var grp = groups[g];
+          if (!grp || !grp.length) continue;
+          var gkey = scat + '|' + grp.join('+');
+          if (seen[gkey]) continue;
+          seen[gkey] = true;
+          shapeBucket.layers.push({
+            layer: grp[0], anyOf: grp.slice(), cat: scat,
+            label: grp.map(function (ly) { return _extraLayerLabel(ly, scat); }).join(' / ')
+          });
         }
       }
     }
@@ -2038,8 +2057,8 @@
     var cat = CATS[catKey];
     for (var c = 0; c < cat.cols.length; c++) if (cat.cols[c].key === key) return cat.cols[c].label;
     // A role with NO column of its own still needs a name: `liner` is required
-    // by Essentials under critical precipitation and `eyewear` only became a
-    // column recently, so falling through to the token printed the engine's own
+    // by Essentials under critical precipitation and it has no sub of its own, so
+    // falling through to the token printed the engine's own
     // spelling ("add missing kit: liner") in user copy and in both locales.
     // The engine's label table is the same one the matrix and the pack read.
     if (GK && typeof GK.layerLabel === 'function') {
@@ -4967,8 +4986,8 @@
           '<div class="sim-popover-picker" id="picker-uv">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setUv', 'Sun exposure') + '</span></div>' +
             '<div class="sim-picker-options">' +
-              _simOptHtml('data-uv-opt="none" data-uv-ico="&#127787;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvNone', 'No UV reading')) + '"', '&#127787;&#65039;', _t('panel.gearOptimizer.uvNone', 'No UV reading'), _t('panel.gearOptimizer.uvNoneDesc', 'No UV stated — no eye-protection requirement'), _simUvi == null) +
-              _simOptHtml('data-uv-opt="high" data-uv-ico="&#128374;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvHigh', 'High UV')) + '"', '&#128374;&#65039;', _t('panel.gearOptimizer.uvHigh', 'High UV'), _t('panel.gearOptimizer.uvHighDesc', 'Requires eye protection and offers sunglasses'), _simUvi != null) +
+              _simOptHtml('data-uv-opt="none" data-uv-ico="&#127787;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvNone', 'No UV reading')) + '"', '&#127787;&#65039;', _t('panel.gearOptimizer.uvNone', 'No UV reading'), _t('panel.gearOptimizer.uvNoneDesc', 'No UV stated — no extra layer'), _simUvi == null) +
+              _simOptHtml('data-uv-opt="high" data-uv-ico="&#128374;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvHigh', 'High UV')) + '"', '&#128374;&#65039;', _t('panel.gearOptimizer.uvHigh', 'High UV'), _t('panel.gearOptimizer.uvHighDesc', 'Offers sunglasses on high-UV trips'), _simUvi != null) +
             '</div>' +
           '</div>' +
         '</div>' +

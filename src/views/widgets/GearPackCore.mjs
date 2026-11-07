@@ -3529,11 +3529,11 @@ function _scanTripTemps(dayArr, draft) {
     var precipMm = (wxCtx && wxCtx.precipMm != null) ? wxCtx.precipMm : null;
     var snowMm = (wxCtx && wxCtx.snowMm != null) ? wxCtx.snowMm : null;
     // The trip's WORST UV index, from the same weather context the pack's UV
-    // badge is drawn from. The engine asks for it (the `eyewear` role and the
-    // sun-gated catalog row both read a stated UV index), so it is handed
-    // through here rather than re-derived there — one reading, one strip, one
-    // gear answer. `null` when the forecast states no UV index: no reading,
-    // no eyewear role, rather than a guess from the temperature.
+    // badge is drawn from. The engine asks for it (the sun-gated `Sunglasses`
+    // catalog row reads a stated UV index), so it is handed through here rather
+    // than re-derived there — one reading, one strip, one gear answer. `null`
+    // when the forecast states no UV index: no reading, no sunglasses row,
+    // rather than a guess from the temperature.
     var uvi = (wxCtx && wxCtx.uvi != null) ? wxCtx.uvi : null;
     // Unspecified trip activity ('any') defaults the SUGGEST lookup to the
     // foot family (hiking) — the catalog cannot mix cycling + trail picks on
@@ -4693,7 +4693,8 @@ function _scanTripTemps(dayArr, draft) {
     light:        { cls: 'light',       label: 'Essentials · Headlamp',           color: '#f59e0b' },
     repair:       { cls: 'repair',      label: 'Essentials · Repair',             color: '#f59e0b' },
     sun:          { cls: 'sun',         label: 'Essentials · Sun protection',     color: '#f59e0b' },
-    eyewear:      { cls: 'eyewear',     label: 'Essentials · Eyewear',            color: '#fcd34d' },
+    // Eyewear has no role of its own: sunglasses and goggles are Clothing
+    // accessories and answer that requirement's row.
     // Its own Essentials role (the ladder requires it under heavy precipitation
     // — see GearKit.requiredLayersForBand): a liner row that fell to the generic
     // `accessory` fallback was captionless beside the shell it exists to back up.
@@ -4733,15 +4734,15 @@ function _scanTripTemps(dayArr, draft) {
     if (rawName.indexOf('phone') >= 0 || rawName.indexOf('smartphone') >= 0 ||
         rawName.indexOf('cellphone') >= 0 || rawName.indexOf('iphone') >= 0 ||
         rawName.indexOf('mobile') >= 0) return LAYERS.phone;
-    // EYE protection is its OWN role (`GearKit.LAYER_CLASSIFIER.Essentials.eyewear`)
-    // and is NAME-first for the same reason the phone rule is: the taxonomy files
-    // a `Clothing 🧥 > Sun Protection` row under Essentials, so a pair of
-    // sunglasses saved that way would otherwise be answered by the `sun` sub rule
-    // below and read as the SUNSCREEN role — the pack would stop asking for
-    // sunscreen the moment the user owned sunglasses (user request: recommend
-    // sunglasses as sun protection).
-    if (rawName.indexOf('eye protection') >= 0 || rawName.indexOf('goggles') >= 0) return LAYERS.eyewear;
-    if (rawName.indexOf('sunglass') >= 0) return LAYERS.accessory;
+    // Eyewear has no role of its own: sunglasses, goggles and "eye protection"
+    // are CLOTHING accessories, so they answer the Accessories requirement. The
+    // rule still runs NAME-first (like the phone) because the taxonomy files a
+    // `Clothing 🧥 > Sun Protection` row under Essentials, and the `sun` sub rule
+    // below would otherwise read sunglasses as the SUNSCREEN role — the pack
+    // would stop asking for sunscreen the moment the user owned a pair
+    // (user request: recommend sunglasses as sun protection).
+    if (rawName.indexOf('sunglass') >= 0 || rawName.indexOf('eye protection') >= 0 ||
+        rawName.indexOf('goggles') >= 0) return LAYERS.accessory;
     // The pack liner, name-first (the engine's own Essentials role): it backs up
     // the shell under heavy rain, and without this it classified as a generic
     // Accessory and lost the caption the shell row wears.
@@ -4856,7 +4857,7 @@ function _scanTripTemps(dayArr, draft) {
     if (sub.indexOf('lighting') >= 0 || sub.indexOf('light') >= 0 || sub.indexOf('headlamp') >= 0 || sub.indexOf('torch') >= 0) return LAYERS.light;
     if (sub.indexOf('repair') >= 0 || sub.indexOf('tool') >= 0 || sub.indexOf('knife') >= 0) return LAYERS.repair;
     if (sub.indexOf('sunglass') >= 0) return LAYERS.accessory;
-    if (sub.indexOf('eyewear') >= 0) return LAYERS.eyewear;
+    if (sub.indexOf('eyewear') >= 0) return LAYERS.accessory;
     if (sub.indexOf('sun') >= 0) return LAYERS.sun;
     if (sub.indexOf('dog') >= 0 || sub.indexOf('pet') >= 0 || sub.indexOf('companion') >= 0) return LAYERS.dog;
     if (sub.indexOf('carry') >= 0 || sub.indexOf('pack') >= 0 || sub.indexOf('backpack') >= 0) return LAYERS.carry;
@@ -5073,9 +5074,6 @@ function _scanTripTemps(dayArr, draft) {
     if (cls === 'light') return lyr.cls === 'light' || nm.indexOf('headlamp') >= 0 || nm.indexOf('flashlight') >= 0 || nm.indexOf('lamp') >= 0;
     if (cls === 'repair') return lyr.cls === 'repair' || nm.indexOf('repair') >= 0 || nm.indexOf('tape') >= 0 || nm.indexOf('patch') >= 0 || nm.indexOf('tweezer') >= 0;
     if (cls === 'sun') return lyr.cls === 'sun' || nm.indexOf('sunscreen') >= 0 || nm.indexOf('sun screen') >= 0;
-    // Sunscreen and eyewear are separate roles, so the coverage scan must not
-    // let either answer for the other — the same separation `_layer` applies.
-    if (cls === 'eyewear') return lyr.cls === 'eyewear' || nm.indexOf('sunglass') >= 0 || nm.indexOf('eye protection') >= 0 || nm.indexOf('goggles') >= 0;
     if (cls === 'dog') return lyr.cls === 'dog' || nm.indexOf('dog') >= 0;
     if (cls === 'dog-sleep') return lyr.cls === 'dog-sleep' || (nm.indexOf('dog') >= 0 && (nm.indexOf('sleep') >= 0 || nm.indexOf('bed') >= 0 || nm.indexOf('blanket') >= 0 || nm.indexOf('pad') >= 0));
     // The PHONE had NO case here, so every owned phone fell through to the
@@ -5267,13 +5265,8 @@ function _scanTripTemps(dayArr, draft) {
     ground: 'Groundsheet', stakes: 'Stakes',
     stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
     nav: 'Navigation', phone: 'Mobile', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
-    // Eyewear is a role, not a new taxonomy section: both it and the sunscreen
-    // are sun protection, and the Essentials taxonomy's own subs are frozen
-    // (GearTaxonomy) — so the sunglasses row buckets into the existing
-    // 'Sun Protection' section beside the sunscreen instead of inventing a
-    // fifteenth sub.
-    eyewear: 'Sun Protection',
-    // The pack liner is the same shape of role as `eyewear`: a real Essentials
+
+    // The pack liner is a role with no taxonomy sub of its own: a real Essentials
     // requirement with no subcategory of its own (the Essentials taxonomy subs
     // are fixed — Navigation / Mobile / First Aid / Headlamp / Repair / Sun
     // Protection), so it buckets into the section that keeps gear serviceable
@@ -6304,7 +6297,7 @@ function _scanTripTemps(dayArr, draft) {
     stove: LAYERS.stove, 'winter-fuel': LAYERS['winter-fuel'], cookware: LAYERS.cookware, filter: LAYERS.filter,
     bottle: LAYERS.bottle, food: LAYERS.food,
     nav: LAYERS.nav, phone: LAYERS.phone, first: LAYERS.first, light: LAYERS.light,
-    repair: LAYERS.repair, sun: LAYERS.sun, eyewear: LAYERS.eyewear,
+    repair: LAYERS.repair, sun: LAYERS.sun,
     // The pack liner's own Essentials role (heavy-rain requirement) — without
     // this entry the catalog row fell to the `acc` fallback and wore the
     // generic Accessory caption beside the shell it backs up.

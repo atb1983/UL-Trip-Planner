@@ -9747,6 +9747,12 @@ async function runTests() {
           'and it reaches BEYOND clothing — a night out also adds sleep gear and a groundsheet (got '
           + (body.match(/Sleep|Shelter/g) || []).length + ' sleep/shelter mentions)');
         t.assert(/Groundsheet/.test(body), 'including the groundsheet');
+        // A day fastpack carries no shelter at all, so the style's own answer
+        // to "what does overnight add" has to name the tent — the base roles of
+        // a category the DAY shape excludes carry no per-layer reason, and
+        // listing only the tier-added groundsheet answered "where is the tent?"
+        // with silence (user report).
+        t.assert(/Tent/.test(body), 'and the tent (an alternative group is one choice, not three layers)');
 
         const both = mounted(Object.assign({}, SCEN, { td_gop_weather: 'rain', td_gop_style: 'overnight' }));
         const bothHtml = overlayHtml(both.slot);
@@ -20330,8 +20336,8 @@ async function runTests() {
     // the activity axis, so a generic trip mixed cycling + trail picks while
     // the pack planned hiking (GearPackCore's documented default). The default
     // is asserted literally, because that is the fact that drifted.
-    t.assert(/var act = _activeAct === 'all' \? 'hiking' : _activeAct;[\s\S]{0,900}GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherInput\(\), _mode,\s*_simShape\(\), act, _simUvi\);/.test(src),
-      'the panel delegates the whole spec to GK.requiredLayersForMode, on the STRUCTURED forecast (so the engine\'s severity-gated roles can fire), with the trip\'s shape, the hiking default for a generic trip, and the SUN reading (the reading is what lets the `eyewear` role fire at all)');
+    t.assert(/var act = _activeAct === 'all' \? 'hiking' : _activeAct;[\s\S]{0,900}GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherInput\(\), _mode,\s*_simShape\(\), act\);/.test(src),
+      'the panel delegates the whole spec to GK.requiredLayersForMode, on the STRUCTURED forecast (so the engine\'s severity-gated roles can fire), with the trip\'s shape and the hiking default for a generic trip — no UV argument, because the reading adds no required layer');
     t.assert(!/_activeAct === 'all' \? 'any'/.test(src),
       'no surface in the panel answers \'any\' for a generic trip — the ladder, the kit cards and the labels share the hiking default');
     t.assert(!/_simEnabled \? _simShape\(\) : null/.test(src),
@@ -20479,20 +20485,17 @@ async function runTests() {
     t.assert(!/eyewear/i.test(layerColsBlock),
       'eyewear is NOT a LAYER_COLS sub — that map is the taxonomy reverse index, so an entry there would let the create dialog prefill a subcategory no surface renders');
     const roleBlock = gopSrc.slice(gopSrc.indexOf('var ROLE_COLS = {'), gopSrc.indexOf('var CATS = {}'));
-    t.assert(/ROLE_COLS = \{[\s\S]*?Essentials: \[\{ key: 'eyewear'/.test(roleBlock),
-      'ROLE_COLS carries the eye-protection ROLE column: the ladder requires `eyewear` while the reading states sun and the catalog row that answers it has layer `eyewear`, so without a column with that key the requirement AND the row had no cell between them');
-    t.assert(/after: 'sun'/.test(roleBlock),
-      'and it lands beside the Sun Protection sub it extends — the two sun-protection roles read as a pair, sunscreen then eyes');
-    t.assert(!/'acc'/.test(roleBlock) && !/key: 'sun'/.test(roleBlock),
-      'it is the EYE role and nothing else: sunglasses file under Clothing > Accessories (layer acc) and ride that column, and sunscreen already renders in the Sun Protection sub column (layer sun)');
+    t.assert(/var ROLE_COLS = \{\}/.test(roleBlock) && !/eyewear/i.test(roleBlock),
+      'ROLE_COLS carries NO eye-protection column — the role is retired, not renamed, because sunglasses and goggles are Clothing > Accessories (the column that already exists)');
 
     // 2. The reading is its OWN argument to BOTH engine calls (the ladder and
     //    the catalog), and the catalog half rides the structured forecast —
     //    GearKit's `sunOnly` gate reads `weather.uvi`, so a bare token states
     //    no reading at all and the sunglasses row was filtered out
-    //    unconditionally.
-    t.assert(/GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherInput\(\), _mode,\s*\n\s*_simShape\(\), act, _simUvi\)/.test(gopSrc),
-      'the UV index travels as the engine\'s 7th argument to requiredLayersForMode');
+    //    unconditionally. The ladder itself takes NO UV argument: the reading
+    //    adds no required layer.
+    t.assert(/GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherInput\(\), _mode,\s*\n\s*_simShape\(\), act\)/.test(gopSrc),
+      'the ladder is called WITHOUT a UV argument — the reading only feeds the catalog');
     t.assert(gopSrc.indexOf("GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())") !== -1
       && gopSrc.indexOf('_simWeatherCatalogInput(), _catalogOpts())') !== -1,
       'the catalog lookup receives the structured forecast carrying the UV index');
@@ -20543,81 +20546,25 @@ async function runTests() {
     };
 
     const noUvi = render(undefined, KIT);
-    t.assert(eyewearCard(noUvi) === '',
-      'no stated UV index: no eye-protection card at all (fail-closed — heat alone must not add the role)');
-    t.assert(noUvi.indexOf('Sunglasses') === -1,
-      'no stated UV index: the catalog offers no sunglasses anywhere in the panel');
+    t.assert(noUvi.indexOf('Eyewear') === -1,
+      'no stated UV index: no Eyewear row (eyewear is a Clothing accessory, not an Essentials role)');
     t.assert(noUvi.indexOf('data-uv-opt="none"') !== -1 && noUvi.indexOf('data-uv-opt="high"') !== -1,
       'the simulator offers the sun reading as its own two-option control');
 
     const high = render('6', KIT);
-    const card = eyewearCard(high);
-    t.assert(card !== '', 'a stated UV index adds the Eyewear card (the role the ladder now carries)');
-    t.assert(card.indexOf('data-chip-layer="eyewear"') !== -1,
-      'the card renders a real eyewear cell, not an empty column');
-    t.assert(card.indexOf('Sunglasses') !== -1 && card.indexOf('gop-chip-sug') !== -1,
-      'and the catalog answers it with the Sunglasses suggestion (NOT IN CLOSET) — the visible half the user reported missing');
-    t.assert(/data-heat="1"/.test(card) || card.indexOf('High UV') === -1,
-      'the card is drawn, not a closed placeholder');
-
-    // The pill states the reading, and the reward is the ENGINE's, not a
-    // restated number in the panel's own copy.
+    t.assert(high.indexOf('Eyewear') === -1 && high.indexOf('data-chip-layer="eyewear"') === -1,
+      'a stated UV index still draws no Eyewear row or cell — the reading offers the Clothing sunglasses row, it adds no Essentials layer');
     t.assert(high.indexOf('data-uv-opt="high"') !== -1 && high.indexOf('High UV') !== -1,
       'the sun pill states the High UV reading when the stored index is set');
 
-    // The two sun-protection roles stay SEPARATE, in both directions: an owned
-    // sunscreen must not answer the eyewear role (that is the bug the engine's
-    // own classifier order fixed), and an owned pair of sunglasses does.
-    const sunscreenOnly = render('6', KIT.concat([]));
-    t.assert(eyewearCard(sunscreenOnly).indexOf('Sunglasses') !== -1
-      && eyewearCard(sunscreenOnly).indexOf('gop-chip-sug') !== -1,
-      'an owned sunscreen does NOT cover the eyewear role — the Sunglasses suggestion is still offered');
-    const sunCardOf = (html) => {
-      const i = html.indexOf('Sun</div>');
-      return i === -1 ? '' : html.slice(html.lastIndexOf('<div class="gop-role-row', i), html.indexOf('<div class="gop-role-row', i));
-    };
-    t.assert(sunCardOf(sunscreenOnly).indexOf('Sunscreen') !== -1,
-      'and the owned sunscreen is still the Sun Protection card (the roles do not swap)');
-
-    // The role's OWNED half is a real EYE-protection item — GearKit classifies
-    // by name (`eye protection` / `goggles`), and a pair of SUNGLASSES is an
-    // accessory (`acc`) that answers the Accessories column, so it is never
-    // painted here (one item, one cell — the pack and the ladder read the same
-    // classification).
-    const GOGGLES = { id: 'e8', name: 'Goggles', category: 'Essentials', subcategory: 'Essentials>Sun Protection', bestForTemp: 'any', bestForActivity: 'hiking', weight: 35 };
-    const ownGoggles = render('6', KIT.concat([GOGGLES]));
-    const goggleCard = eyewearCard(ownGoggles);
-    t.assert(goggleCard.indexOf('Goggles') !== -1 && goggleCard.indexOf('data-chip-layer="eyewear"') !== -1,
-      'an owned eye-protection item answers the eyewear role in its own cell');
-    t.assert(goggleCard.indexOf('gop-chip-sug') === -1,
-      'and the catalog stops offering what the closet already holds (no NOT-IN-CLOSET chip beside an owned item)');
-
-    // The inventory rule is untouched — an eye-protection item is closet
-    // inventory whether or not a reading makes the ladder REQUIRE it. Goggles
-    // are not sun-only, so the row is drawn from the closet either way; the
-    // reading is what adds the requirement claim, not the chip.
-    const gogglesNoUvi = render(undefined, KIT.concat([GOGGLES]));
-    t.assert(eyewearCard(gogglesNoUvi).indexOf('Goggles') !== -1,
-      'with no UV stated an owned eye-protection item is still closet inventory');
-
-    // …while the SUNGLASSES pair is a different role in a different column: it
-    // is not painted in the Essentials view at all, and it makes no
-    // eye-protection claim in any state — the gate is the reading, not the item
-    // (its own column's gate is asserted in the group below).
-    const shadesHigh = render('6', KIT.concat([SHADES]));
-    const shadesNoUvi = render(undefined, KIT.concat([SHADES]));
-    t.assert(eyewearCard(shadesHigh).indexOf('gop-chip-sug') !== -1,
-      'a stated reading offers the catalog\'s eye-protection row while the closet holds none');
-    t.assert(shadesNoUvi.indexOf('Sunglasses') === -1,
-      'with no UV stated the owned pair is not painted as gear for a clear trip');
-
-    // 4. A stored value that is not a reading is dropped, not coerced. '0' is
-    //    a real index (a stated absence of sun), '' and 'null' are not.
+    // A stored value that is not a reading is dropped, not coerced. The visible
+    // consequence is the absence of any sun-gated row, which is the same
+    // fail-closed direction the catalog takes.
     const garbage = render('null', KIT);
-    t.assert(eyewearCard(garbage) === '' && garbage.indexOf('Sunglasses') === -1,
+    t.assert(garbage.indexOf('Eyewear') === -1 && garbage.indexOf('Sunglasses') === -1,
       'a non-numeric stored index is ignored — the reading stays ABSENT rather than becoming a measurement');
     const cleared = render('', KIT);
-    t.assert(eyewearCard(cleared) === '',
+    t.assert(cleared.indexOf('Eyewear') === -1,
       'the cleared state the picker writes (\'\') restores as "no reading"');
   });
 

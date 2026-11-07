@@ -1132,71 +1132,53 @@ function run() {
   assert.ok(hotCatalog.indexOf('Sun Hoody') !== -1 && hotCatalog.indexOf('Sun Hat / Cap') !== -1,
     'the >18 °C catalog already answers heat with a sun hoody and a sun hat');
 
-  // ── The EYE-protection role: the UV threshold, wired ─────────────────────
-  // `uv.sunscreenMinUvi` was declared advisory-only on the grounds that "the
-  // sunscreen ROLE is unconditional (Essentials base), so a UV trigger cannot
-  // change coverage". True of sunscreen, and false of what a UVI-8 day actually
-  // asks you to carry: the engine had no gear answer for EYE protection at all,
-  // while the app's own UV advice already told the user to wear some ("Sunscreen
-  // and eye protection recommended"). So the threshold feeds the ladder with an
-  // `eyewear` role, and the catalog with a row that is gated on the same reading.
-  assert.equal(DISPOSITIONS['uv.sunscreenMinUvi'].feeds, 'ladder',
-    'uv.sunscreenMinUvi is declared as a ladder feed');
+  // ── The UV threshold: the sun-gated CATALOG half ────────────────────────
+  // The engine used to turn a stated UV index into an `eyewear` REQUIREMENT.
+  // Eyewear is not an Essentials role — sunglasses, goggles and eye protection
+  // are Clothing > Accessories, where the user files them, and that accessory
+  // is required on every trip anyway — so the role is retired. The reading now
+  // feeds the catalog only: a UVI-6+ trip is offered the sun-gated `Sunglasses`
+  // row on the Accessories column and no requirement set moves.
+  assert.equal(DISPOSITIONS['uv.sunscreenMinUvi'].feeds, 'catalog',
+    'uv.sunscreenMinUvi is declared as a catalog feed');
   const UV = THRESHOLDS.uv.sunscreenMinUvi;
   const reqOf = (cat, band, forecast) => fx.requiredLayersForBand(cat, band, forecast).req;
-  const eyewearAt = (band, uvi) => reqOf('Essentials', band, { condition: 'clear', rainPercent: 0, windKmh: 0, uvi: uvi });
-  // At the threshold, at EVERY band: a UVI-8 morning on a 5 °C ridge is still
-  // an eye-protection day, which is the whole reason this is not a heat rule.
-  for (const band of k.TEMPS.map((b) => b.key)) {
-    assert.ok(eyewearAt(band, UV).indexOf('eyewear') !== -1,
-      `Essentials ${band}: a stated UVI ${UV} requires eye protection`);
-  }
-  assert.equal(eyewearAt('range5_8', UV - 1).indexOf('eyewear'), -1,
-    'one point under the UV threshold adds no eye-protection role (the threshold is inclusive at it, exclusive below)');
-  // The role is Essentials' and nothing else's: a UV index is not a reason to
-  // require a shell, a sleep system or a stove.
+  const uvForecast = { condition: 'clear', rainPercent: 0, windKmh: 0, uvi: UV };
+  // No band, in any category, gains a layer from UV — the claim the retirement
+  // makes, checked on the whole ladder rather than on one category.
   for (const cat of Object.keys(ENGINE_FIXTURE.coverageModel)) {
-    if (cat === 'Essentials') continue;
     for (const band of k.TEMPS.map((b) => b.key)) {
       assert.equal(
-        JSON.stringify(reqOf(cat, band, { condition: 'clear', rainPercent: 0, windKmh: 0, uvi: UV })),
+        JSON.stringify(reqOf(cat, band, uvForecast)),
         JSON.stringify(reqOf(cat, band, 'clear')),
-        `${cat} ${band}: a UV index changes nothing outside Essentials`);
+        `${cat} ${band}: a UV index adds no required layer (eyewear is Clothing > Accessories)`);
     }
   }
-  // The role reaches the PLAN, not just the band helper — a surface reads
-  // `strategyPlan`, so a role only the helper knows about is a role nobody
-  // packs. The reading rides the structured forecast AND its own field, which
-  // is how the Gear Pack hands it over.
-  const uvPlan = k.strategyPlan('recommended', { tempLow: 6, tempHigh: 12, activity: 'hiking', uvi: UV });
-  assert.ok(uvPlan.categories.Essentials.required.req.indexOf('eyewear') !== -1,
-    'a UVI-index trip plans the eye-protection role');
-  assert.equal(uvPlan.categories.Essentials.required.reasons.eyewear, 'weather',
-    'the eye-protection role is attributed to the WEATHER trigger, so a surface can say why it is on the list');
-  assert.equal(k.strategyPlan('recommended', { tempLow: 6, tempHigh: 12, activity: 'hiking' })
+  assert.equal(k.strategyPlan('recommended', { tempLow: 6, tempHigh: 12, activity: 'hiking', uvi: UV })
     .categories.Essentials.required.req.indexOf('eyewear'), -1,
-  'a trip whose forecast states no UV index plans no eye-protection role (no reading, no role)');
+  'a UVI-index trip plans no eye-protection role — the reading adds advice, not a layer');
   // The catalog half. The row is band-independent, so without the gate it would
   // be offered on every trip; it must appear exactly when the reading does.
-  // Sunglasses are now filed under Clothing > Accessories (layer 'acc'), so the
+  // Sunglasses are filed under Clothing > Accessories (layer 'acc'), so the
   // catalog check looks at Clothing, not Essentials.
   const sunRows = (band, forecast) => fx.suggestFor('Clothing', band, 'hiking', 'recommended', 'day', forecast)
     .filter((s) => s.layer === 'acc' && s.name.toLowerCase().indexOf('sunglass') !== -1).map((s) => s.name);
-  const uvForecast = { condition: 'clear', rainPercent: 0, windKmh: 0, uvi: UV };
   assert.ok(sunRows('range5_8', uvForecast).length === 1,
     `a UVI ${UV} forecast offers exactly one sunglasses row (got ${sunRows('range5_8', uvForecast).join(', ') || 'none'})`);
   assert.equal(sunRows('range5_8', 'clear').length, 0,
     'a token-only forecast (no UV reading anywhere) offers no sunglasses row');
   assert.equal(sunRows('range5_8', { condition: 'clear', rainPercent: 0, windKmh: 0, uvi: UV - 1 }).length, 0,
     'a sub-threshold UV index offers no sunglasses row');
-  // Sunscreen stays what it was: unconditional, and a separate role from the
-  // eyewear one, so neither item can stand in for the other.
+  // Sunscreen stays what it was: unconditional. Sunglasses and eye protection
+  // are the ACCESSORY role, so neither can stand in for the sunscreen one.
   assert.ok(k.requiredLayersForBand('Essentials', 'range5_8', 'clear').req.indexOf('sun') !== -1,
     'the sunscreen role is still an unconditional Essentials base role');
   assert.equal(k.layerFor({ name: 'Sunscreen', category: 'Essentials' }, 'Essentials'), 'sun',
     'an owned sunscreen classifies as the SUNSCREEN role');
   assert.equal(k.layerFor({ name: 'Sunglasses', category: 'Essentials' }, 'Essentials'), 'acc',
-    'an owned pair of sunglasses classifies as the ACCESSORY role, not eye protection');
+    'an owned pair of sunglasses classifies as the ACCESSORY role');
+  assert.equal(k.layerFor({ name: 'Goggles', category: 'Essentials' }, 'Essentials'), 'acc',
+    'and so does owned eye protection — eyewear is a clothing accessory, not an Essentials role');
 
   // Structural half of the same contract: the source that names a threshold
   // is the threshold that is wired into the engine.
@@ -1539,8 +1521,8 @@ function run() {
   // and the UV entry's own declaration is read where it moved to.
   assert.ok(fixtureSource.includes('Insect advisories do not silently become required layers'),
     'fixture clearly separates the advisory-only insect triggers from required strategy layers');
-  assert.ok(/uv\.sunscreenMinUvi":\s*\{[^}]{0,600}?feeds:\s*"ladder"/.test(fixtureSource),
-    'fixture declares the UV threshold itself as a ladder feed, so the eye-protection role is a stated decision and not an undocumented one');
+  assert.ok(/uv\.sunscreenMinUvi":\s*\{[^}]{0,600}?feeds:\s*"catalog"/.test(fixtureSource),
+    'fixture declares the UV threshold itself as a CATALOG feed — the sunglasses row is a stated decision, and eyewear adds no required layer');
 
   // ── Trigger badges: the ONE owner both gear surfaces read ──────────────
   // The Gear Pack's forecast strip and the Gear Optimizer's Live Simulator
