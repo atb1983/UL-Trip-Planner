@@ -117,9 +117,9 @@
       // ── Stats summary row (3 mini tiles) ──
       var totalWt = fmtWeight(stats.total);
       body += '<div class="gc-stats-row" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;">';
-      body += '<div class="gc-stat-tile"><span class="gc-stat-val">' + count + '</span><span class="gc-stat-lbl">Items</span></div>';
-      body += '<div class="gc-stat-tile"><span class="gc-stat-val gc-accent">' + totalWt + '</span><span class="gc-stat-lbl">Total</span></div>';
-      body += '<div class="gc-stat-tile"><span class="gc-stat-val">' + stats.catCount + '</span><span class="gc-stat-lbl">Categories</span></div>';
+      body += '<div class="gc-stat-tile"><span class="gc-stat-val">' + count + '</span><span class="gc-stat-lbl">' + _t('common.items', 'Items') + '</span></div>';
+      body += '<div class="gc-stat-tile"><span class="gc-stat-val gc-accent">' + totalWt + '</span><span class="gc-stat-lbl">' + _t('common.total', 'Total') + '</span></div>';
+      body += '<div class="gc-stat-tile"><span class="gc-stat-val">' + stats.catCount + '</span><span class="gc-stat-lbl">' + _t('common.categories', 'Categories') + '</span></div>';
       body += '</div>';
 
       // ── Weight distribution mini-bar ──
@@ -129,16 +129,16 @@
       var consPct = Math.round((stats.consWt / maxWt) * 100);
       body += '<div class="gc-weight-bar-wrap" style="margin-bottom:12px;">';
       body += '<div class="gc-weight-bar-labels" style="display:flex;justify-content:space-between;font-size:9px;color:var(--text-tertiary,#64748b);margin-bottom:3px;font-weight:700;">';
-      body += '<span>Weight breakdown</span><span>' + totalWt + '</span></div>';
+      body += '<span>' + _t('dashboard.widget.gearCloset.weightBreakdown', 'Weight breakdown') + '</span><span>' + totalWt + '</span></div>';
       body += '<div class="gc-weight-bar" style="display:flex;height:6px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,0.04);">';
-      if (stats.packWt > 0) body += '<div style="width:' + packPct + '%;background:var(--accent,#06b6d4);transition:width 0.3s;" title="Pack: ' + fmtWeight(stats.packWt) + '"></div>';
-      if (stats.wornWt > 0) body += '<div style="width:' + wornPct + '%;background:var(--accent-purple,#a78bfa);transition:width 0.3s;" title="Worn: ' + fmtWeight(stats.wornWt) + '"></div>';
-      if (stats.consWt > 0) body += '<div style="width:' + consPct + '%;background:var(--warning,#f59e0b);transition:width 0.3s;" title="Consumable: ' + fmtWeight(stats.consWt) + '"></div>';
+      if (stats.packWt > 0) body += '<div style="width:' + packPct + '%;background:var(--accent,#06b6d4);transition:width 0.3s;" title="' + _t('panel.gearCloset.carry', 'Pack') + ': ' + fmtWeight(stats.packWt) + '"></div>';
+      if (stats.wornWt > 0) body += '<div style="width:' + wornPct + '%;background:var(--accent-purple,#a78bfa);transition:width 0.3s;" title="' + _t('panel.gearCloset.worn', 'Worn') + ': ' + fmtWeight(stats.wornWt) + '"></div>';
+      if (stats.consWt > 0) body += '<div style="width:' + consPct + '%;background:var(--warning,#f59e0b);transition:width 0.3s;" title="' + _t('panel.gearCloset.consumed', 'Consumable') + ': ' + fmtWeight(stats.consWt) + '"></div>';
       body += '</div>';
       body += '<div class="gc-weight-legend" style="display:flex;gap:10px;margin-top:4px;font-size:8.5px;color:var(--text-tertiary,#64748b);font-weight:600;">';
-      if (stats.packWt > 0) body += '<span><span style="color:var(--accent,#06b6d4);">●</span> Pack ' + fmtWeight(stats.packWt) + '</span>';
-      if (stats.wornWt > 0) body += '<span><span style="color:var(--accent-purple,#a78bfa);">●</span> Worn ' + fmtWeight(stats.wornWt) + '</span>';
-      if (stats.consWt > 0) body += '<span><span style="color:var(--warning,#f59e0b);">●</span> Consum. ' + fmtWeight(stats.consWt) + '</span>';
+      if (stats.packWt > 0) body += '<span><span style="color:var(--accent,#06b6d4);">●</span> ' + _t('panel.gearCloset.carry', 'Pack') + ' ' + fmtWeight(stats.packWt) + '</span>';
+      if (stats.wornWt > 0) body += '<span><span style="color:var(--accent-purple,#a78bfa);">●</span> ' + _t('panel.gearCloset.worn', 'Worn') + ' ' + fmtWeight(stats.wornWt) + '</span>';
+      if (stats.consWt > 0) body += '<span><span style="color:var(--warning,#f59e0b);">●</span> ' + _t('panel.gearCloset.consumed', 'Consum.') + ' ' + fmtWeight(stats.consWt) + '</span>';
       body += '</div></div>';
 
       // ── Category chips (top 6) ──
@@ -150,7 +150,7 @@
         body += '<span class="gc-chip">' + ico + ' ' + _esc(_catLabel(c)) + ' <span class="gc-chip-count">' + stats.categories[c] + '</span></span>';
       }
       if (stats.catKeys.length > 6) {
-        body += '<span class="gc-chip gc-chip-more">+' + (stats.catKeys.length - 6) + ' more</span>';
+        body += '<span class="gc-chip gc-chip-more">+' + (stats.catKeys.length - 6) + ' ' + _t('common.more', 'more') + '</span>';
       }
       body += '</div>';
 
@@ -158,7 +158,7 @@
       if (stats.heaviest && stats.heaviest.weight > 0) {
         body += '<div class="gc-heaviest" style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:8px;margin-bottom:12px;font-size:10px;">';
         body += '<span style="font-size:12px;">⚖️</span>';
-        body += '<span style="color:var(--text-secondary,#94a3b8);flex:1;min-width:0;">Heaviest: <strong style="color:var(--text-primary,#f8fafc);">' + _esc(stats.heaviest.name) + '</strong></span>';
+        body += '<span style="color:var(--text-secondary,#94a3b8);flex:1;min-width:0;">' + _t('dashboard.widget.gearCloset.heaviest', 'Heaviest') + ': <strong style="color:var(--text-primary,#f8fafc);">' + _esc(stats.heaviest.name) + '</strong></span>';
         body += '<span style="color:var(--warning,#f59e0b);font-weight:800;">' + fmtWeight(stats.heaviest.weight) + '</span>';
         body += '</div>';
       }
