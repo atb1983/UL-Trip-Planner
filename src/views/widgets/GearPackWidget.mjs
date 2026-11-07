@@ -6545,6 +6545,19 @@ function _gpRunPackAll(names, opts) {
       var _pwKg = (typeof _pwSeam === 'function') ? Number(_pwSeam()) : NaN;
       if (isFinite(_pwKg) && _pwKg > 0) packG = Math.round(_pwKg * 1000);
     } catch (_) { packG = 0; }
+    // …and whether that pack COVERS the trip. A pack missing mandatory gear is
+    // lighter because it is incomplete, so quoting the difference would sell
+    // missing kit as a saving: the rows fall back to stating their own carried
+    // weight instead (the same shape they use when there is no pack to compare).
+    // The plan-to-plan line (Ultralight vs Recommendations) is unaffected — it
+    // compares two complete lists.
+    var packGaps = 0;
+    try {
+      var _pgSeam = (typeof window !== 'undefined' && window.gearPackChecklistProgress)
+        ? window.gearPackChecklistProgress.mandatoryGaps : null;
+      var _pgN = (typeof _pgSeam === 'function') ? Number(_pgSeam()) : 1;
+      if (isFinite(_pgN) && _pgN > 0) packGaps = _pgN;
+    } catch (_) { packGaps = 1; }
     var _stratWeightHtml = function (mode) {
       var w = stratWts && stratWts[mode];
       if (!w) return '';
@@ -6555,7 +6568,7 @@ function _gpRunPackAll(names, opts) {
       // stays beneath it, dimmed, because it is context for the badge rather than
       // a second headline (user request: "perhaps highlight the net weight").
       var vsPackG = 0;
-      if (packG > 0 && isFinite(w.carryG)) vsPackG = Math.round(w.carryG - packG);
+      if (packG > 0 && packGaps === 0 && isFinite(w.carryG)) vsPackG = Math.round(w.carryG - packG);
       var net, netCls, rest;
       if (vsPackG !== 0) {
         net = _tGpFormat(vsPackG < 0
@@ -6568,9 +6581,11 @@ function _gpRunPackAll(names, opts) {
           '\u2248 {carry} carried \u00b7 {cons} consumables',
           { carry: carried, cons: cons });
       } else {
-        // No pack to compare against (empty checklist, or the seam is not up
-        // yet): the list's own carried weight IS the net figure. A blank badge
-        // would hide the one number the row exists to state.
+        // No pack to compare against (empty checklist, the seam is not up yet,
+        // or a pack that does not cover the trip): the list's own carried
+        // weight IS the net figure. A blank badge would hide the one number the
+        // row exists to state, and a "saving" against missing gear would state
+        // the wrong one.
         net = _tGpFormat('widget.gearpack.strategy.netCarried',
           '{wt} carried', { wt: carried });
         netCls = '';
@@ -10504,6 +10519,22 @@ function _gpRunPackAll(names, opts) {
         }
         return grams > 0 ? (grams / 1000) : 0;
       } catch (_) { return 0; }
+    };
+    // A LIGHT PACK IS NOT A LIGHTER PACK. The strategy menu compares each
+    // plan's carried grams against the pack on screen; against a pack that does
+    // not COVER the trip, that delta is an artifact of the gear it is missing
+    // (user report: "if My pack won't have items to cover the trip . it makes
+    // no sense to compare the weight . that 710g lighter than your pack is
+    // meaninless"). Published on the existing bridge so the menu reads the
+    // pack's own coverage answer instead of inventing one; a failed scan reports
+    // a gap, because an unknown pack is not a complete one.
+    window.gearPackChecklistProgress.mandatoryGaps = function () {
+      try {
+        var vm = _editModalDeadWeightViewModel() || {};
+        var items = Array.isArray(vm.items) ? vm.items : [];
+        var gaps = _detectMissingMandatory(items, _getWeather() || {}, _readDraft() || {});
+        return Array.isArray(gaps) ? gaps.length : 1;
+      } catch (_) { return 1; }
     };
     // The per-NAME half of the same seam, on the SAME global rather than a
     // second one. `gearPackChecklistProgress` answers "how many of the universe
