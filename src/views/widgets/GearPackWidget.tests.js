@@ -4347,6 +4347,14 @@ async function runTests() {
       'created: confirming the pack unlocks Dead Weight');
     t.assert(segMarkup(confirmedPre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1,
       'created: …while the checklist stays the segment it opens on');
+    // …AND THE AUDIT ITSELF IS EDITABLE THERE (user report: on a confirmed
+    // pre-deploy pack the row CTA did nothing — the rows painted as read-only
+    // `.gp-em-dw-tag` ". Used"). The rows read the same fact the stage does, so a
+    // stage that let the user in can never hand them a dead control.
+    confirmedPre.clickSeg(3);
+    t.assert(confirmedPre.mainEl._innerHTML.indexOf('data-gp-dw-toggle') !== -1
+      && confirmedPre.mainEl._innerHTML.indexOf('gp-em-dw-tag') === -1,
+      'created + confirmed: the dead-weight rows offer the used/unused toggle, not a tag');
 
     // ── started: dead weight leads, the checklist stays available ────────
     const live = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
