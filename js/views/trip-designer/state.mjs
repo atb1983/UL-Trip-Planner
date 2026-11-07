@@ -16,7 +16,7 @@ globalThis.TD_HERO_RING_MARKUP = (typeof window !== 'undefined' && window.HeroRi
         idPrefix: 'td-hero-ring', value: 0, total: 5, label: 'required',
         ariaLabel: 'Completion progress', title: '0 of 5 required fields complete'
       })
-    : '<div class="hr-ring" id="td-hero-ring" role="img" aria-label="Completion progress" title="0 of 5 required fields complete" data-hr-ring="1">' +
+    : '<div class="hr-ring" id="td-hero-ring" role="img" aria-label="Completion progress" title="0 of 5 required fields complete" data-i18n-aria-label="designer.hero.aria" data-i18n-title="designer.hero.progressDefault" data-hr-ring="1">' +
         '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">' +
           '<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />' +
           '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" class="hr-fill" id="td-hero-ring-fill" transform="rotate(-90 50 50)" />' +
@@ -37,7 +37,7 @@ globalThis.HEADER_TEMPLATE = `
         <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
         <span id="td-chips-hint-text">Set location and dates</span>
       </div>
-      <div class="td-hero-chips" id="td-hero-chips" aria-label="Trip summary chips">
+      <div class="td-hero-chips" id="td-hero-chips" aria-label="Trip summary chips" data-i18n-aria-label="designer.hero.tripSummaryChipsAria">
         ${TD_HERO_CHIPS_MARKUP}
       </div>
     </div>
@@ -51,7 +51,7 @@ globalThis.HEADER_TEMPLATE = `
         <span class="td-hero-start-sep" aria-hidden="true">·</span>
         <span class="td-hero-start-time" id="td-hero-start-time">—</span>
         <span class="td-hero-start-count" id="td-hero-start-count" hidden></span>
-        <button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="display:none;" title="Set start to now">Fix</button>
+        <button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="display:none;" title="Set start to now" data-i18n-title="designer.insp.pastFixTitle" data-i18n="designer.insp.pastFixBtn">Fix</button>
       </div>
       <!-- The live now-clock was REMOVED (user request): the current date +
            time belongs to the shared shell footer pill (#footer-datetime),
@@ -124,7 +124,7 @@ globalThis.WHERE_TEMPLATE = `
       <div class="td-route-chain" id="td-route-chain">
 
       <div class="td-route-pills-row">
-        <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location">
+        <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location" data-i18n-aria-label="designer.where.originPillAria">
           <span class="td-pill-ico" aria-hidden="true">📍</span>
           <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set start point</span>
           <!-- Pencil edit affordance (mockup pattern): hidden until the
@@ -132,7 +132,7 @@ globalThis.WHERE_TEMPLATE = `
                hint — aria-hidden + tabindex=-1 so it never appears as a
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
-          <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point">✏️</button>
+          <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point" data-i18n-aria-label="designer.where.editStartAria">✏️</button>
           <!-- Start-point clear affordance (user request): mirrors the end
                point's ✕ — hidden until the pill holds a value, then a
                right-aligned ✕ that REMOVES the start point. Removing it is
@@ -141,10 +141,10 @@ globalThis.WHERE_TEMPLATE = `
                tdRequestClearStartPoint / tdClearStartPoint (location.mjs).
                Same aria-hidden + tabindex=-1 convention as the pencil (the
                pill itself stays the keyboard control). -->
-          <button type="button" class="td-pill-clear" id="td-pill-origin-clear" aria-hidden="true" tabindex="-1" aria-label="Clear start point" title="Clear start point">✕</button>
+          <button type="button" class="td-pill-clear" id="td-pill-origin-clear" aria-hidden="true" tabindex="-1" aria-label="Clear start point" title="Clear start point" data-i18n-aria-label="designer.where.clearStartAria" data-i18n-title="designer.where.clearStartAria">✕</button>
         </div>
         <div class="td-route-arrow" aria-hidden="true">➔</div>
-        <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point">
+        <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point" data-i18n-aria-label="designer.where.destPillAria">
           <span class="td-pill-ico" aria-hidden="true">🏁</span>
           <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add end point</span>
           <!-- Destination pill pencil edit affordance (mirrors the origin
@@ -153,14 +153,14 @@ globalThis.WHERE_TEMPLATE = `
                picker. aria-hidden + tabindex=-1 — mouse/touch-only, no
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
-          <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point">✏️</button>
+          <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point" data-i18n-aria-label="designer.where.editEndAria">✏️</button>
           <!-- Destination clear affordance (user request): lets the user
                remove the end point once set. Mirrors the extra-stop
                .td-pill-remove pattern — hidden until the pill is filled,
                then a right-aligned ✕ that clears the destination. Same
                aria-hidden + tabindex=-1 convention as the pencil (the
                pill itself stays the keyboard control). -->
-          <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point">✕</button>
+          <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point" data-i18n-aria-label="designer.where.clearEndAria" data-i18n-title="designer.where.clearEndAria">✕</button>
         </div>
       </div>
       <!-- Extra stops + the Add stop trigger. The trigger opens the
@@ -317,8 +317,8 @@ globalThis.WHERE_TEMPLATE = `
                    marker the Saved Routes row draws, with the 💾/⚠️ offline
                    badges to its right. Label worded as the tooltip. -->
               <span class="td-route-status-item is-calc" title="Route calculated" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">📋</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Calculated</span></span>
-              <span class="td-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label">Cached</span></span>
-              <span class="td-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label">Partial</span></span>
+              <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
+              <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
             </span>
             <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
             <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
@@ -439,7 +439,7 @@ globalThis.WHEN_TEMPLATE = `
            summary row) already carries. -->
       <button type="button" class="td-when-fix-btn" id="td-when-badge-fix" hidden
         data-i18n="designer.insp.pastFixBtn" data-i18n-title="designer.insp.pastFixTitle"
-        title="Set start to now">Fix</button>
+        title="Set start to now" data-i18n-title="designer.insp.pastFixTitle" data-i18n="designer.insp.pastFixBtn">Fix</button>
       <span class="badge" data-badge="when">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
@@ -501,7 +501,7 @@ globalThis.WHEN_TEMPLATE = `
           <span class="td-when-range-val" id="td-range-val">Start &amp; End</span>
         </button>
       </div>
-      <div class="td-inline-picker" id="td-inline-range-picker" role="dialog" aria-label="Start & End" hidden>
+      <div class="td-inline-picker" id="td-inline-range-picker" role="dialog" aria-label="Start & End" data-i18n-aria-label="designer.when.startEnd" hidden>
         <div id="td-inline-range-host"></div>
       </div>
       <!-- Recommended-start/duration tooltip: explains the safest-departure
@@ -614,7 +614,7 @@ globalThis.MAP_PREVIEW_TEMPLATE = `  <div class="td-insp-card" id="td-insp-map-c
     </div>
     <span class="ic" data-bind="insp-map-pill">📍 Pending</span>
   </div>
-  <div class="td-insp-map" role="img" aria-label="Map preview showing trip origin">
+  <div class="td-insp-map" role="img" aria-label="Map preview showing trip origin" data-i18n-aria-label="designer.map.previewAria">
     <div class="map-pin" data-bind="insp-map-pin" style="display: none;">📍</div>
     <div class="map-overlay">
       <span class="mo-l" data-bind="insp-map-coords">—</span>
@@ -636,32 +636,32 @@ globalThis.SUMMARY_TEMPLATE = `
     </span>
   </div>
   <div class="td-insp-summary" id="td-insp-summary">
-    <div class="td-insp-summary-row incomplete" data-field="origin" tabindex="0" role="button" aria-label="Edit origin">
+    <div class="td-insp-summary-row incomplete" data-field="origin" tabindex="0" role="button" aria-label="Edit origin" data-i18n-aria-label="designer.summary.editOrigin">
       <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Start point</span></span>
       <span class="sr-status" data-bind="insp-sum-origin">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete" data-field="destination" tabindex="0" role="button" aria-label="Edit destination">
+    <div class="td-insp-summary-row incomplete" data-field="destination" tabindex="0" role="button" aria-label="Edit destination" data-i18n-aria-label="designer.summary.editDestination">
       <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">End point</span></span>
       <span class="sr-status" data-bind="insp-sum-destination">Optional</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete" data-field="activity" tabindex="0" role="button" aria-label="Edit activity">
+    <div class="td-insp-summary-row incomplete" data-field="activity" tabindex="0" role="button" aria-label="Edit activity" data-i18n-aria-label="designer.summary.editActivity">
       <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
       <span class="sr-status" data-bind="insp-sum-activity">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete" data-field="crew" tabindex="0" role="button" aria-label="Edit crew">
+    <div class="td-insp-summary-row incomplete" data-field="crew" tabindex="0" role="button" aria-label="Edit crew" data-i18n-aria-label="designer.summary.editCrew">
       <span class="sr-l"><span class="sr-ico">👤</span><span class="sr-name" data-i18n="designer.insp.summary.crew">Crew</span></span>
       <span class="sr-status" data-bind="insp-sum-crew">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete" data-field="start" tabindex="0" role="button" aria-label="Edit start">
+    <div class="td-insp-summary-row incomplete" data-field="start" tabindex="0" role="button" aria-label="Edit start" data-i18n-aria-label="designer.summary.editStart">
       <span class="sr-l"><span class="sr-ico">📅</span><span class="sr-name" data-i18n="designer.insp.summary.start">Start</span></span>
       <span class="sr-status" data-bind="insp-sum-start">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete" data-field="duration" tabindex="0" role="button" aria-label="Edit duration">
+    <div class="td-insp-summary-row incomplete" data-field="duration" tabindex="0" role="button" aria-label="Edit duration" data-i18n-aria-label="designer.summary.editDuration">
       <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
       <span class="sr-status" data-bind="insp-sum-duration">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
@@ -669,7 +669,7 @@ globalThis.SUMMARY_TEMPLATE = `
     <!-- Details (optional) rows come last — the summary reads top-to-
          bottom like the roadmap sections: Where → What → Who → When →
          Details (user request). -->
-    <div class="td-insp-summary-row incomplete" data-field="distance" tabindex="0" role="button" aria-label="Edit distance">
+    <div class="td-insp-summary-row incomplete" data-field="distance" tabindex="0" role="button" aria-label="Edit distance" data-i18n-aria-label="designer.summary.editDistance">
       <span class="sr-l"><span class="sr-ico">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
       <span class="sr-status" data-bind="insp-sum-distance">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
@@ -678,7 +678,7 @@ globalThis.SUMMARY_TEMPLATE = `
          (inspector.mjs re-derives it from field.past on every refresh) and
          elevation has no past. Carried on the template it painted the row
          RED until the first refresh stripped it back off. -->
-    <div class="td-insp-summary-row incomplete" data-field="elevation" tabindex="0" role="button" aria-label="Edit elevation gain">
+    <div class="td-insp-summary-row incomplete" data-field="elevation" tabindex="0" role="button" aria-label="Edit elevation gain" data-i18n-aria-label="designer.summary.editElevation">
       <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.elevation">Elevation gain</span></span>
       <span class="sr-status" data-bind="insp-sum-elevation">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
@@ -827,11 +827,11 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            now. → For collapse/expand the head uses the shared .br-card-toggle
            (user request), wired to the card's single collapse owner
            (tdToggleEnvCard) rather than a second mechanism. -->
-      <button type="button" class="wam-expand td-env-forecast-btn" id="td-env-forecast-btn" data-wam-expand="Forecast" aria-label="Open full view" title="Open full forecast"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
-      <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Show or hide conditions" title="Show or hide conditions">▾</button>
+      <button type="button" class="wam-expand td-env-forecast-btn" id="td-env-forecast-btn" data-wam-expand="Forecast" aria-label="Open full view" title="Open full forecast" data-i18n-aria-label="designer.env.openFullView" data-i18n-title="designer.env.openForecast"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
+      <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Show or hide conditions" title="Show or hide conditions" data-i18n-aria-label="designer.env.toggleConditions" data-i18n-title="designer.env.toggleConditions">▾</button>
     </span>
   </div>
-  <div class="td-env-content" role="region" aria-label="Conditions details" id="td-env-content">
+  <div class="td-env-content" role="region" aria-label="Conditions details" data-i18n-aria-label="designer.env.conditionsDetailsAria" id="td-env-content">
 
     <div class="td-env-band td-env-band--forecast" data-env-band="forecast" data-env-band-needs="td-env-loc-row td-env-day-row">
       <div class="td-env-band-cap">
@@ -905,7 +905,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
              than no button, and the copy beside it states that case instead. -->
         <button type="button" class="td-env-empty-act" id="td-env-empty-refresh"
           data-i18n="designer.env.refresh.act" data-i18n-aria-label="designer.env.refresh.ariaLabel"
-          aria-label="Fetch conditions for this location" hidden>Refresh</button>
+          aria-label="Fetch conditions for this location" data-i18n-aria-label="designer.env.fetchAria" data-i18n="designer.env.refresh" hidden>Refresh</button>
       </div>
     </div>
     <!-- Day selector row (v2, user request): the day-selector chips.
@@ -1019,14 +1019,14 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          sits directly below the pills with minimal gap instead of a separate
          bordered row. -->
     <div class="td-env-actions" id="td-env-actions" hidden>
-      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time" data-i18n-aria-label="designer.env.applyRecStart">
         <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
         <span class="td-env-pill-copy">
           <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
           <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
         </span>
       </button>
-      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time">
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time" data-i18n-aria-label="designer.env.applyRecReturn">
         <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
         <span class="td-env-pill-copy">
           <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended return</span>
@@ -1075,8 +1075,8 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         <span class="td-risk-card-title td-score-card-title"><span class="br-chip" aria-hidden="true">📊</span> <span data-i18n="designer.env.score.title">Trip Score</span></span>
         <div class="td-score-h-right" style="display:flex;align-items:center;gap:6px;">
           <span class="td-score-val-badge" id="td-env-score-badge" data-bind="env-score-badge">—</span>
-          <button type="button" class="wam-expand" data-wam-expand="Score" aria-label="Open full view" title="Open full score"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
-          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Show or hide trip score" title="Show or hide trip score">▾</button>
+          <button type="button" class="wam-expand" data-wam-expand="Score" aria-label="Open full view" title="Open full score" data-i18n-aria-label="designer.env.openFullView" data-i18n-title="designer.score.openFull"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
+          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Show or hide trip score" title="Show or hide trip score" data-i18n-aria-label="designer.score.toggle" data-i18n-title="designer.score.toggle">▾</button>
         </div>
       </div>
       <div class="td-risk-card-body td-score-card-body" id="td-env-score-body">
@@ -1288,7 +1288,7 @@ globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-
 </div>
 `;
 globalThis.LOCATION_PICKER_TEMPLATE = `
-<aside class="td-picker-panel td-location-picker-redesigned" id="td-picker-panel" aria-label="Pick a location" hidden>
+<aside class="td-picker-panel td-location-picker-redesigned" id="td-picker-panel" aria-label="Pick a location" data-i18n-aria-label="designer.location.pickAria" hidden>
   <!-- The canonical SetLocationPicker surface (window.globalGetSetLocationPickerHtml
        / globalInitSetLocationPicker) is rendered here by tdOpenLocationPicker each
        time the drawer opens — it owns the header, smart input + validation, recent &
@@ -1300,7 +1300,7 @@ globalThis.LOCATION_PICKER_TEMPLATE = `
 import { getCustomActivityPickerHtml } from './custom-activity-picker.mjs';
 
 globalThis.CUSTOM_PACK_PANEL_TEMPLATE = `
-<aside id="td-custom-pack-panel" class="td-picker-panel td-custom-pack-panel" aria-label="Custom Activity Pack" hidden>
+<aside id="td-custom-pack-panel" class="td-picker-panel td-custom-pack-panel" aria-label="Custom Activity Pack" data-i18n-aria-label="designer.what.customPackAria" hidden>
   <header class="td-picker-head">
     <div class="td-custom-head-title">
       <span class="emoji">✏️</span>
@@ -1321,7 +1321,7 @@ globalThis.CUSTOM_PACK_PANEL_TEMPLATE = `
 </aside>
 `;
 globalThis.ROUTE_PICKER_CANVAS_TEMPLATE = `
-<aside class="td-picker-panel td-route-picker-panel td-route-picker-card" id="td-route-picker" role="dialog" aria-label="Saved routes" hidden>
+<aside class="td-picker-panel td-route-picker-panel td-route-picker-card" id="td-route-picker" role="dialog" aria-label="Saved routes" data-i18n-aria-label="designer.route.savedRoutesAria" hidden>
   <header class="td-picker-head">
     <span class="td-picker-title"><span aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span> <span data-i18n="designer.routePicker.title">Saved routes</span></span>
     <button type="button" class="td-route-picker-back" id="td-route-picker-back" aria-label="Close saved routes" data-i18n-aria-label="designer.routePicker.backAria">✕</button>
@@ -1331,7 +1331,7 @@ globalThis.ROUTE_PICKER_CANVAS_TEMPLATE = `
       <span class="td-route-search-ico" aria-hidden="true">🔍</span>
       <input type="text" class="td-route-search" id="td-route-search" placeholder="Search routes…" data-i18n-placeholder="designer.routePicker.searchPh" autocomplete="off" />
     </div>
-    <div class="td-route-list" id="td-route-list" role="listbox" aria-label="Saved routes"></div>
+    <div class="td-route-list" id="td-route-list" role="listbox" aria-label="Saved routes" data-i18n-aria-label="designer.route.savedRoutesAria"></div>
     <div class="td-route-picker-empty" id="td-route-picker-empty" hidden>
       <span class="td-route-empty-ico" aria-hidden="true">📭</span>
       <span class="td-route-empty-title" data-i18n="designer.routePicker.emptyTitle">No saved routes yet</span>
@@ -1396,7 +1396,7 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
          same: `id="at-canvas-side"`). A disclosure toggle that names the region
          it owns is what lets a screen reader say WHO collapsed, not just that
          something did. */
-      '<aside class="td-canvas-side" id="td-canvas-side" aria-label="Trip preview side panel">' +
+      '<aside class="td-canvas-side" id="td-canvas-side" aria-label="Trip preview side panel" data-i18n-aria-label="designer.side.previewAria">' +
         /* Collapse control. role/native button + aria-expanded carry the STATE;
            aria-controls names the region. The accessible name + tooltip resolve
            through the dict (designer.side.collapse), not a hard-coded English
