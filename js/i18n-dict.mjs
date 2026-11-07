@@ -7836,6 +7836,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.record.auditFailed': 'This trip’s record was not found — nothing was changed.',
 
     // ── Active Trip CTAs, hints, sidebar, nav ───────────────────────────
+    'at.cta.startTripShort': 'START TRIP',
+    'at.cta.reviewWarningsShort': 'START TRIP',
     'at.cta.startTrip': 'START TRIP (DEPART ON TRAIL)',
     'at.cta.startTripAria': 'Start the trip',
     'at.cta.finishTrip': 'FINISH TRIP & VIEW WRAP',
