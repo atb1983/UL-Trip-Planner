@@ -1567,7 +1567,7 @@
   // Derives the ordered groups for the current _groupBy mode. Each group is
   // { key, label, iconHtml, items }. An item with multiple subcategories or
   // activities appears in each of its groups (multi-membership grouping).
-  function _computeGroups(items, groupBy) {
+  function _computeGroups(items, groupBy, activityFilter) {
     var map = {};
     var order = [];
     function add(key, item) {
@@ -1590,7 +1590,16 @@
         // stated on the row itself (`_actAlsoTokens` → "also Walk"), so the tag
         // is still visible and the filters still find the item.
         var acts = _actTokens(it.bestForActivity);
-        add(acts.length ? acts[0] : 'any', it);
+        // An active activity chip is the lens the user asked for, so a
+        // multi-tagged item belongs under THAT activity — not under its first
+        // tag. Without this, filtering Running still painted a Walk group and
+        // filed every walk/running item there. 'all' keeps first-tag grouping
+        // (one home per item, no duplicate rows).
+        var home = acts.length ? acts[0] : 'any';
+        if (activityFilter && activityFilter !== 'all' && acts.indexOf(activityFilter) !== -1) {
+          home = activityFilter;
+        }
+        add(home, it);
       } else {
         add(_catLabel(it.category || 'Other'), it);
       }
@@ -1847,7 +1856,8 @@
   }
 
   /* ── HTML builder ─────────────────────────────────────────────── */
-  function _buildHtml() {
+  function _buildHtml(activityFilter) {
+    var groupFilter = activityFilter || 'all';
     var items = _readItems();
     var totalItems = items.length;
 
@@ -2288,7 +2298,7 @@
       // Grid cards (hidden by default when Card view is active) — grouped by
       // the active _groupBy mode (category / subcategory / activity).
       html += '<div id="gc-view-grid" class="gc-grid" style="display:none;">';
-      var _gridGroups = _computeGroups(items, _groupBy);
+      var _gridGroups = _computeGroups(items, _groupBy, groupFilter);
       _walkGroups(_gridGroups, 1,
         function (grp, depth) { html += _groupHdrHtml(grp, depth); },
         function (grp, item) { html += _gcCardHtml(item, items.indexOf(item)); });
@@ -2307,7 +2317,7 @@
         + _thCol({ icon: 'svgLink', title: _t('panel.gearCloset.productLink', 'Product link'), key: 'panel.gearCloset.colLink', label: 'Link' })
         + '<th></th>'
         + '</tr></thead><tbody>';
-      var _tableGroups = _computeGroups(items, _groupBy);
+      var _tableGroups = _computeGroups(items, _groupBy, groupFilter);
       _walkGroups(_tableGroups, 1,
         function (grp, depth) {
           // The depth lives on the ROW (the header-sync walks rows) and on the
@@ -2336,7 +2346,7 @@
       html += '<div id="gc-view-visual" class="gc-visual">'
         + '<div id="gc-visual-grid-sect">'
         + '<div class="vis-grid">';
-      var _visGroups = _computeGroups(items, _groupBy);
+      var _visGroups = _computeGroups(items, _groupBy, groupFilter);
       _walkGroups(_visGroups, 1,
         function (grp, depth) { html += _groupHdrHtml(grp, depth); },
         function (grp, item) { html += _visCardHtml(item, items.indexOf(item)); });
@@ -2620,7 +2630,7 @@
     var _fs = _snapshotFilters(slotEl);
     // Store reference for subpanel callbacks (edit button in detail view)
     if (typeof window !== 'undefined' && window.GearClosetPanel) window.GearClosetPanel._slotEl = slotEl;
-    slotEl.innerHTML = _buildHtml();
+    slotEl.innerHTML = _buildHtml(_fs.activity);
     _restoreFilters(slotEl, _fs);
     _recoApplyFindFilter(slotEl);
 
@@ -2644,7 +2654,7 @@
         // Re-capture at resolution time so whatever the user has selected
         // right now (not the pre-mount state) survives the data refresh.
         var fsNow = _snapshotFilters(slotEl);
-        slotEl.innerHTML = _buildHtml();
+        slotEl.innerHTML = _buildHtml(fsNow.activity);
         _restoreFilters(slotEl, fsNow);
         _recoApplyFindFilter(slotEl);
         _bindEvents(slotEl);
@@ -3063,19 +3073,11 @@
       actChips[aci].addEventListener('click', function () {
         for (var x = 0; x < actChips.length; x++) actChips[x].classList.remove('active');
         this.classList.add('active');
-        var selAct = this.getAttribute('data-activity');
-        var acards = slotEl.querySelectorAll('.gc-card');
-        var arows = slotEl.querySelectorAll('.gc-table-row');
-        var avcards = slotEl.querySelectorAll('.vis-card');
-        function _actMatches(el) {
-          if (selAct === 'all') return true;
-          var da = (el.getAttribute && el.getAttribute('data-activity')) || '';
-          return (';' + da + ';').indexOf(';' + selAct + ';') !== -1;
-        }
-        for (var i = 0; i < acards.length; i++) acards[i].style.display = _actMatches(acards[i]) ? '' : 'none';
-        for (var j = 0; j < arows.length; j++) arows[j].style.display = _actMatches(arows[j]) ? '' : 'none';
-        for (var v = 0; v < avcards.length; v++) avcards[v].style.display = _actMatches(avcards[v]) ? '' : 'none';
-        _syncGroupHeaders();
+        // Re-render through mount(): the selected chip becomes the grouping
+        // lens, so cross-tagged items move under Running instead of staying
+        // in the Walk group with their non-running siblings. mount snapshots
+        // the new active chip and restores it after the rebuild.
+        mount(slotEl);
       });
     }
 

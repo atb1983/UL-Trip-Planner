@@ -5371,6 +5371,56 @@ async function runTests() {
     t.assert(visibleCards('.vis-card') === 4, 'category filter still filters (got ' + visibleCards('.vis-card') + ')');
   });
 
+  // ─── GearClosetPanel activity filter regroups cross-tagged items ───────
+  // A multi-tagged item is legitimately matched by the activity filter. But
+  // activity grouping used to file it under its FIRST tag, so choosing Running
+  // still showed a Walk group with the walk/running items inside it. While a
+  // filter is active, the selected activity is the grouping lens for every
+  // matching item (grid and table both walk the same tree).
+  await tester.group('GearClosetPanel: activity filter regroups cross-tagged items under the selected activity', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Rain Shell', weight: 300, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForActivity: 'walk;hiking;running' },
+        { id: '2', name: 'Trail Pants', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForActivity: 'walk;hiking' },
+        { id: '3', name: 'Running Tee', weight: 110, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'running' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    const runningChip = slotEl.querySelector('.gc-chip[data-activity="running"]');
+    t.assert(!!runningChip, 'running chip is rendered');
+    if (runningChip) runningChip.dispatchEvent('click');
+
+    const visible = (el) => !!el && ((el.style && el.style.display) || '') !== 'none';
+    const countOf = (el) => el && el.querySelector('.gc-group-count').textContent;
+
+    // The mock DOM parses divs but not table rows, so read the grid through
+    // its children and the table through the rendered HTML string (the same
+    // split the existing group-counter test uses).
+    const grid = slotEl.querySelector('#gc-view-grid');
+    const gridHdrs = Array.prototype.slice.call(grid.children)
+      .filter((c) => c.classList.contains('gc-group-hdr'));
+    const gridHdr = (key) => gridHdrs.find((h) => h.getAttribute('data-group') === key
+      && h.getAttribute('data-gc-depth') === '1');
+
+    const gridRunning = gridHdr('running');
+    const gridWalk = gridHdr('walk');
+    t.assert(countOf(gridRunning) === '2',
+      'grid Running group owns both running items, including the walk/running Rain Shell (got ' + countOf(gridRunning) + ')');
+    t.assert(visible(gridRunning) && !visible(gridWalk),
+      'grid shows Running and hides the now-empty Walk group');
+
+    const html = slotEl.innerHTML;
+    const tableHtml = html.slice(html.indexOf('id="gc-view-table"'), html.indexOf('</table>'));
+    t.assert(/data-group="running" data-gc-depth="1"[\s\S]{0,400}?gc-group-count">2<\/span>/.test(tableHtml),
+      'table Running group owns both running items');
+    t.assert(/data-group="walk" data-gc-depth="1"[\s\S]{0,400}?gc-group-count">1<\/span>/.test(tableHtml),
+      'table keeps the walk-only item in its old group while the filter hides that group');
+  });
+
   // ─── GearClosetPanel filters survive a re-mount ────────────────────────
   // Editing (and add/delete/refresh) calls mount(slotEl) again, and the
   // closet's filters are DOM-only (chip .active + inline display + the search
