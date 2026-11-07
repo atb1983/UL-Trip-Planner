@@ -4194,6 +4194,21 @@ function _scanTripTemps(dayArr, draft) {
         placed[rowKey] = true;
         continue;
       }
+      // A REPLACEMENT MUST BE LIGHTER THAN THE ROW IT REPLACES. Ultralight's
+      // plan can pick a storm-grade row for a layer the pack ALREADY fills with
+      // something lighter (a 130 g pair of shorts, a 230 g pair of trail
+      // runners): proposing the 150 g storm pants / 300 g storm boots adds
+      // weight to a "lighter" mode and over gear the user already chose (user
+      // report: "why here we are suggesting ul storm pants or ul storm boots?
+      // first, those are heavier than what I have"). A heavier pick is not an
+      // upgrade for THIS pack, so neither half of the pair is written and the
+      // slot stays as the user has it. Equal weight is left to the trade — the
+      // card has a legitimate same-weight swap.
+      if (row && incoming && _parseGrams(incoming.wt) > gearRowWeight(row)) {
+        placed[rowKey] = true;
+        if (incoming.name) placed[_normGearName(incoming.name)] = true;
+        continue;
+      }
       // An ADD-only slot the pack already answers needs nothing: the trade adds
       // a layer Recommended never offered, and the user's own row covers it.
       if (row && outgoing) {
@@ -4233,7 +4248,15 @@ function _scanTripTemps(dayArr, draft) {
       // catalog row dropped onto a role the pack already fills is the false
       // swap this gate exists for.
       var looseCls = clsOf(loose);
-      if (looseCls && !isOwned(loose.name) && occupantOf(looseCls, loose.cat)) {
+      var looseOccupant = looseCls ? occupantOf(looseCls, loose.cat) : null;
+      if (looseCls && !isOwned(loose.name) && looseOccupant) {
+        placed[looseKey] = true;
+        continue;
+      }
+      // The same weight rule for a pick that paired with no slot: a catalog
+      // addition heavier than the row the pack already carries in its layer is
+      // not an improvement, whatever the plan says.
+      if (looseOccupant && _parseGrams(loose.wt) > gearRowWeight(looseOccupant)) {
         placed[looseKey] = true;
         continue;
       }
