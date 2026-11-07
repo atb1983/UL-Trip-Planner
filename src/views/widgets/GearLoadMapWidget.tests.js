@@ -2650,10 +2650,12 @@ const run = async () => {
   ok(!/\+ '<\/div>' \+ wornHtml\(/.test(SRC),
     'no path closes the region before the worn group - it measured 195px outside the cap');
 
-  // 2. The guidance prose was 1376px of static copy and the tallest column in
-  //    the dialog by 575px. Capped to match the item list.
-  ok(/\.glm-rules\{[^}]*max-height:44vh;overflow-y:auto;overscroll-behavior:contain;/.test(SRC),
-    'the nine-item guidance list is capped and scrolls, instead of running to 1376px');
+  // 2. The guidance list is NOT capped (user request: "expand this instead of
+  //    having a scroll"). A capped list put a scrollbar inside a card inside a
+  //    dialog that already scrolls — the card grows and the dialog scrolls.
+  ok(!/\.glm-rules\{[^}]*max-height/.test(SRC)
+    && !/\.glm-rules\{[^}]*overflow-y:auto/.test(SRC),
+    'the nine-item guidance list grows with its content instead of scrolling inside the card');
 
   // 3. The band faces: six `.glmpack-slab` for three zones, byte-identical apart
   //    from `data-face`, which only chose an opacity and a translateZ. The far
