@@ -3668,6 +3668,40 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return total;
   }
 
+  /* The Dead Weight tab's printable subject. It is built from the SAME summary
+   * the list and the companion card read, so the document cannot list a row the
+   * tab does not mark unused. The note travels with the row: the tab has an
+   * editor for exactly that text, and a PDF of the review is where a note about
+   * why something was carried for nothing is useful. */
+  function _editModalDeadWeightPrintPayload() {
+    var vm = _editModalDeadWeightViewModel() || {};
+    var ctx = _editModalDeadWeightCompanionContext(null);
+    var sum = deadWeightSummary(vm, ctx) || {};
+    var unused = Array.isArray(sum.unused) ? sum.unused : [];
+    var rows = [];
+    for (var i = 0; i < unused.length; i++) {
+      var entry = unused[i] || {};
+      var item = entry.item || {};
+      var name = entry.name || item.name || item.item || '';
+      if (!name) continue;
+      var note = '';
+      try { note = gearItemNote(name) || ''; } catch (_) { note = ''; }
+      rows.push({
+        name: name,
+        category: entry.catKey || _catOfItem(item) || '',
+        weight: Number(entry.wt) || 0,
+        note: note
+      });
+    }
+    return {
+      rows: rows,
+      deadG: Number(sum.deadG) || 0,
+      count: Number(sum.unusedCount) || rows.length,
+      packTotalG: Number(sum.packTotalG) || 0,
+      pct: Number(sum.pct) || 0
+    };
+  }
+
   /* The companion card's context. Same seams the list is handed, so the two
      renderings of "how much dead weight, and where" cannot drift — and the
      actions it owns are handed OVER, never re-implemented here:
@@ -4250,6 +4284,23 @@ function _gpRunPackAll(names, opts) {
       // Pack All target name the same things the user would pack by clicking.
       resolvePackName: function (rawName) { return _resolvePackNameForRow(missingList, rawName); },
       confirmState: _readConfirmState,
+      // The Dead Weight tab's own document. The payload is assembled from the
+      // tab's canonical summary; this module only decides whether to open it.
+      hasDeadWeight: function () {
+        try { return _editModalDeadWeightPrintPayload().count > 0; } catch (_) { return false; }
+      },
+      onExportDeadWeight: function () {
+        var payload = null;
+        try { payload = _editModalDeadWeightPrintPayload(); } catch (_) { payload = null; }
+        if (!payload || !payload.rows.length) return false;
+        try {
+          if (typeof window !== 'undefined' && window.PrintExport
+            && typeof window.PrintExport.openDeadWeightPdf === 'function') {
+            return window.PrintExport.openDeadWeightPdf(payload) === true;
+          }
+        } catch (_) { /* no print host — stay put */ }
+        return false;
+      },
       esc: _esc,
       t: _tGp,
       tFormat: _tGpFormat,

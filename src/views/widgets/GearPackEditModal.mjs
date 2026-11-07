@@ -456,7 +456,8 @@ function injectGearPackEditModalStyles(doc) {
  * @returns {{deadG:number, unusedCount:number, closetUnused:number,
  *   placeholderUnused:number, packTotalG:number, pct:number,
  *   groups:Array<{key:string,label:string,icon:string,n:number,unused:number,deadG:number,pct:number}>,
- *   worst:Array<{name:string,wt:number}>}}
+ *   worst:Array<{name:string,wt:number}>,
+ *   unused:Array<{name:string,wt:number,catKey:string,item:Object}>}}
  */
 function deadWeightSummary(vm, context) {
   var ctx = context || {};
@@ -503,6 +504,10 @@ function deadWeightSummary(vm, context) {
   var placeholderUnused = 0;
   var byCat = {};
   var worst = [];
+  // The rows themselves, for callers that need the list (the PDF export) rather
+  // than only its figures. This is the ONE unused-row rule: both the summary and
+  // the export read the same loop, so they cannot disagree about what is dead.
+  var unused = [];
   for (var i = 0; i < items.length; i++) {
     var item = items[i] || {};
     var name = item.name || item.item || item._name || '';
@@ -526,6 +531,7 @@ function deadWeightSummary(vm, context) {
     // Heaviest first: the rows that cost the most are the ones worth deciding
     // about, and the companion's insight line names them.
     worst.push({ name: name, wt: wt, wornable: canWear(item) });
+    unused.push({ name: name, wt: wt, catKey: catKey, item: item });
   }
   var groups = [];
   for (var ck in byCat) {
@@ -587,6 +593,7 @@ function deadWeightSummary(vm, context) {
     totalText: totalText,
     groups: groups,
     worst: worst,
+    unused: unused,
     worstCategory: worstCategory
   };
 }
@@ -1523,9 +1530,14 @@ function renderGearPackEditFooter(footEl, context) {
   // the `window.GearLoadMap` bridge, because this module owns no document
   // assembly. Disabled when there is nothing to map, exactly as the map's own
   // control was.
-  var exportControlHtml = function (disabled) {
-    var aria = t('widget.gearPack.loadmap.exportPdfAria', 'Export the pack load map as a PDF');
+  var exportControlHtml = function (disabled, opts) {
+    opts = opts || {};
+    var deadWeight = opts.deadWeight === true;
+    var aria = deadWeight
+      ? t('widget.gearpack.modal.deadweight.exportPdfAria', 'Export the dead weight list as a PDF')
+      : t('widget.gearPack.loadmap.exportPdfAria', 'Export the pack load map as a PDF');
     return '<div class="gp-em-foot-export"><button type="button" class="glm-export" data-glm-export-pdf="1"' +
+      (deadWeight ? ' data-gp-dw-export="1"' : '') +
       (disabled ? ' disabled aria-disabled="true"' : '') +
       ' aria-label="' + esc(aria) + '" title="' + esc(aria) + '">' +
       esc(t('widget.gearPack.loadmap.exportPdf', 'Export PDF')) + '</button></div>';
@@ -1534,6 +1546,14 @@ function renderGearPackEditFooter(footEl, context) {
     bind('[data-glm-export-pdf]', function () {
       var btn = footEl.querySelector('[data-glm-export-pdf]');
       if (btn && btn.disabled) return;
+      // The Dead Weight tab exports ITS list; every other tab keeps the Load Map.
+      // The attribute is the action, so the two documents cannot be swapped by a
+      // later footer repaint that reuses the same control.
+      if (btn && typeof btn.getAttribute === 'function'
+          && btn.getAttribute('data-gp-dw-export') === '1') {
+        if (typeof context.onExportDeadWeight === 'function') context.onExportDeadWeight();
+        return;
+      }
       try {
         if (typeof window !== 'undefined' && window.GearLoadMap
           && typeof window.GearLoadMap.exportPdf === 'function') window.GearLoadMap.exportPdf();
@@ -1589,6 +1609,13 @@ function renderGearPackEditFooter(footEl, context) {
       ? t('widget.gearpack.modal.deadweight.showAll', 'Show all items')
       : t('widget.gearpack.modal.deadweight.showUnusedOnly', 'Show unused only');
     var dwMarkAllLbl = t('widget.gearpack.modal.deadweight.markAllUsed', 'Mark all as used');
+    // The tab has a document of its own: its unused rows. An export with no
+    // rows is not a report, so the control is disabled unless the host says
+    // there is something to list (older callers fall back to the visible count).
+    var dwHasUnused = shownTotal > 0;
+    if (typeof context.hasDeadWeight === 'function') {
+      try { dwHasUnused = context.hasDeadWeight() === true; } catch (_) { dwHasUnused = false; }
+    }
     footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--ack">' +
       '<div class="gp-em-dw-acts">' +
         '<button type="button" class="gw-pack-btn' + (dwFilterOn ? ' gw-pack-btn--write' : '') + '" data-gp-dw-filter' +
@@ -1598,7 +1625,7 @@ function renderGearPackEditFooter(footEl, context) {
           ' title="' + esc(dwMarkAllLbl) + '">' +
           '<span class="gp-em-foot-ico" aria-hidden="true">✅</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
       '</div>' +
-      exportControlHtml(shownTotal <= 0) +
+      exportControlHtml(!dwHasUnused, { deadWeight: true }) +
       '<div class="gw-confirm-wrap">' +
         '<button type="button" class="gw-confirm-btn dialed" data-gw-confirm>' +
           '<span class="gw-confirm-ico">' + dwIco + '</span>' +

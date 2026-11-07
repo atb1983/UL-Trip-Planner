@@ -389,6 +389,37 @@ group('buildGearPageHtml: standalone gear-pack page', (t) => {
   assert(t, html.indexOf('<img src="javascript:') === -1, 'no unsafe srcs');
 });
 
+group('buildDeadWeightPageHtml: the Dead Weight tab exports its own list', (t) => {
+  const rows = [
+    { name: 'Puffy <Jacket>', category: 'Clothing', weight: 450 },
+    { name: 'Quilt', category: 'Sleep', weight: 540 },
+  ];
+  const html = PE.buildDeadWeightPageHtml({
+    rows,
+    deadG: 990,
+    count: 2,
+    packTotalG: 2000,
+    pct: 50,
+  });
+  assert(t, html.indexOf('Dead Weight List') > -1, 'renders the dead-weight title');
+  assert(t, html.indexOf('Puffy &lt;Jacket&gt;') > -1 && html.indexOf('Puffy <Jacket>') === -1,
+    'escapes user-controlled item names');
+  assert(t, /<span class="gear-tag dead">[^<]*not used<\/span>/.test(html),
+    'every exported row states that it was not used');
+  assert(t, html.indexOf('0.99 kg') > -1, 'renders the dead weight total in kg');
+  assert(t, html.indexOf('glm-plate') === -1 && html.indexOf('Pack Load Map') === -1,
+    'the Dead Weight export is a list, not the Pack Load Map');
+
+  let written = '';
+  const { open, fakeWin } = makeOpenStub();
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  assert(t, PEW.openDeadWeightPdf({ rows }) === true, 'opens a print window for a non-empty list');
+  assert(t, written.indexOf('Dead Weight List') > -1, 'the opened document is the dead-weight list');
+  assert(t, PEW.openDeadWeightPdf({ rows: [] }) === false,
+    'an empty list is not an export (the footer disables the control instead)');
+});
+
 group('buildPitchPageHtml: standalone pitch-guide page', (t) => {
   const pitch = { score: 88, depart: '2026-08-10T17:30', camp: '2026-08-11T06:00', wind: 6, rain: 10, temp: 25 };
   const html = PE.buildPitchPageHtml(pitch);
@@ -767,6 +798,8 @@ group('print-export: per-plugin PDF API exported (journal/gear/pitch/pack)', (t)
     'journal report API exported');
   assert(t, typeof PE.openGearPdf === 'function' && typeof PE.buildGearPageHtml === 'function',
     'gear-pack report API exported');
+  assert(t, typeof PE.openDeadWeightPdf === 'function' && typeof PE.buildDeadWeightPageHtml === 'function',
+    'dead-weight report API exported');
   assert(t, typeof PE.openPitchPdf === 'function' && typeof PE.buildPitchPageHtml === 'function',
     'pitch-guide report API exported');
   assert(t, typeof PE.openTripPackPdf === 'function', 'composed trip-pack export exported');

@@ -1791,6 +1791,52 @@
     }
   }
 
+  // Standalone DEAD WEIGHT list (user request 2026-11): the Edit Pack modal's
+  // Dead Weight footer used to print the Pack Load Map from a tab that lists the
+  // items which earned nothing. The payload is the tab's own unused rows, so the
+  // document is a list of what was carried and never used — not a second pack
+  // list and not a map. `_gearPageBody` already owns the grouped table and its
+  // "not used" tags; this builder only supplies the page around it.
+  function buildDeadWeightPageHtml(payload) {
+    var p = payload && typeof payload === 'object' ? payload : {};
+    var rows = Array.isArray(p.rows) ? p.rows : [];
+    var names = rows.map(function (row) { return String((row && row.name) || ''); });
+    var title = _gt('print.pack.deadWeight', 'Dead Weight List');
+    var body = rows.length ? _gearPageBody(rows, { deadWeight: { names: names } }) : '';
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>' + _esc(title) + '</title>',
+      '<style>' + _buildStyles() + '</style>',
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">⚖️ This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="hero-activity">⚖️ ' + _esc(title) + '</div><div class="meta">' +
+        _esc(_gt('print.pack.deadWeightSub', 'UNUSED GEAR')) + '</div><h1>' + _esc(title) + '</h1></div>',
+      body || '<p>No unused gear to export.</p>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • ' + _esc(title) + '</div>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  function openDeadWeightPdf(payload) {
+    var rows = payload && Array.isArray(payload.rows) ? payload.rows : [];
+    if (!rows.length) return false;
+    try {
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var html = buildDeadWeightPageHtml(payload);
+      var w = null;
+      try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
+      if (w) {
+        _writeAndPrint(w, html);
+        return true;
+      }
+      return _printInHiddenIframe(html);
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openDeadWeightPdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
   // Standalone pitch-guide PDF (user request 2026-09): the pitch widget's
   // own export, built by the SAME _pitchPageBody renderer the trip pack uses.
   function buildPitchPageHtml(pitch) {
@@ -2000,6 +2046,8 @@
     buildJournalHtml: buildJournalHtml,
     buildGearPageHtml: buildGearPageHtml,
     openGearPdf: openGearPdf,
+    buildDeadWeightPageHtml: buildDeadWeightPageHtml,
+    openDeadWeightPdf: openDeadWeightPdf,
     buildLoadMapPageHtml: buildLoadMapPageHtml,
     openLoadMapPdf: openLoadMapPdf,
     buildPitchPageHtml: buildPitchPageHtml,
