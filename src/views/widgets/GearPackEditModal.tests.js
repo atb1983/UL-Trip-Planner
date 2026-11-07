@@ -136,6 +136,13 @@ assert(styleNode.textContent.indexOf('.gp-em--summary .gp-em-foot{display:none;}
   'the stylesheet hides the write footer in summary mode');
 assert(styleNode.textContent.indexOf('.gp-em[data-gp-em-mode="packmap"] .gp-em-side{display:none;}') !== -1,
   'the stylesheet drops the side column in How to Pack');
+// Summary is a report too, and it already states the pack's weights: the
+// weight/advisory column beside it describes a checklist that is not on screen
+// (user request: "summary tab do not show the class=gp-em-side"). The grid
+// collapses with it so the report gets the width the empty track would waste.
+assert(styleNode.textContent.indexOf('.gp-em[data-gp-em-mode="summary"] .gp-em-side{display:none;}') !== -1
+  && styleNode.textContent.indexOf('.gp-em[data-gp-em-mode="summary"] .gp-em-body{grid-template-columns:minmax(0,1fr);}') !== -1,
+  'and in Summary, whose report needs the full width');
 assert(controller.open({ slot: { id: 'summary-card' }, summary: true }) === true
   && controller.session().summary === true,
   'a summary session records the flag the header and the footer both read');
