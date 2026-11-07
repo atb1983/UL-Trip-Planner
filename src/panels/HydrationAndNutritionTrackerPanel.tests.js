@@ -7305,6 +7305,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the coverage block leads the row and takes the free width (got "' + covRule.slice(0, 110) + '")');
     t.assert(/\.hnp-gf-cov>\.hnp-coverage-block[^{]*\{[^}]*margin-top:0/.test(cssSrc),
       'and the bars drop the card\u2019s own spacing so the pair stays compact');
+    // The figures open at their column's left edge (user request: "justify text
+    // left"). Column 3 is shared by both rows, so it is as wide as the longer
+    // meta line; right-aligning in it detached the short water line from its bar.
+    t.assert(/\.hnp-gf-cov>\.hnp-coverage-meta,\.hnp-gf-cov>\.hnp-coverage-water-meta\{[^}]*justify-content:flex-start/
+      .test(cssSrc),
+      'and both meta lines start at the same left edge instead of floating right');
     t.assert(/\.hnp-gf-confirm\{[^}]*margin:0 0 0 auto/.test(cssSrc),
       'the green close-out is pushed to the far end of the action row');
     // On the sheet, where the foot actually renders, the strip is the frame: the
