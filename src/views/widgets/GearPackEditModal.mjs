@@ -261,6 +261,23 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-sort:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '@media (max-width:720px),(pointer:coarse){.gp-em-dw-sort{min-height:44px;padding:6px 12px;}} ' +
     '.gp-em-dw-toggle{margin:0;width:auto;min-height:44px;display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:4px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:all 0.15s ease;} .gp-em-dw-toggle.unused{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;} .gp-em-dw-toggle:hover{filter:brightness(1.15);} .gp-em-dw-tag{flex:0 0 auto;font-size:9px;font-weight:800;padding:3px 8px;border-radius:99px;} .gp-em-dw-tag.used{color:#6ee7b7;background:rgba(16,185,129,0.12);} .gp-em-dw-tag.unused{color:#fca5a5;background:rgba(239,68,68,0.12);} .gp-em-dw-tag{display:inline-flex;align-items:center;gap:4px;} .gp-em-dw-empty{font-size:11px;color:var(--text-tertiary,#94a3b8);padding:16px 12px;text-align:center;} ' +
+    // The note door and its editor. The door keeps the toggle's box (44px) so
+    // the row's two controls share one baseline, and it is QUIETER than the
+    // verdict: marking used/unused is the decision, the note explains it.
+    '.gp-em-dw-note-btn{margin:0;width:auto;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:4px 10px;border-radius:8px;border:1px dashed rgba(148,163,184,0.45);background:transparent;color:var(--text-secondary,#94a3b8);font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:color 0.15s ease,border-color 0.15s ease,background 0.15s ease;} ' +
+    '.gp-em-dw-note-btn:hover{color:#e0f2fe;border-color:rgba(56,189,248,0.55);} ' +
+    '.gp-em-dw-note-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    '.gp-em-dw-note-btn[aria-expanded="true"]{color:#e0f2fe;border-style:solid;border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.10);} ' +
+    '.gp-em-dw-note-panel{display:flex;flex-direction:column;gap:7px;margin:2px 0 9px;padding:9px 11px;border-radius:10px;border:1px solid rgba(56,189,248,0.28);background:rgba(56,189,248,0.06);} ' +
+    '.gp-em-dw-note-panel[hidden]{display:none;} ' +
+    '.gp-em-dw-note-input{width:100%;box-sizing:border-box;resize:vertical;min-height:56px;margin:0;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.25);color:var(--text-primary,#f8fafc);font:inherit;font-size:11.5px;line-height:1.35;} ' +
+    '.gp-em-dw-note-input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;} ' +
+    '.gp-em-dw-note-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;} ' +
+    '.gp-em-dw-note-save,.gp-em-dw-note-cancel{margin:0;width:auto;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font:inherit;font-size:10.5px;font-weight:800;cursor:pointer;} ' +
+    '.gp-em-dw-note-save{border-color:rgba(16,185,129,0.5);background:rgba(16,185,129,0.14);color:#6ee7b7;} ' +
+    '.gp-em-dw-note-save:hover{filter:brightness(1.12);} ' +
+    '.gp-em-dw-note-cancel{color:var(--text-secondary,#94a3b8);} ' +
+    '.gp-em-dw-note-save:focus-visible,.gp-em-dw-note-cancel:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em-dw-group{display:flex;flex-direction:column;gap:6px;} ' +
     '.gp-em-dw-group-hd{display:flex;align-items:center;gap:7px;margin:2px 0 0;padding:0 2px;font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-group-ico{font-size:13px;line-height:1;flex:0 0 auto;} ' +
@@ -801,6 +818,10 @@ function renderGearPackDeadWeight(mainEl, context) {
     : deadWeightFilterActive();
   var sortByWeight = deadWeightSortByWeight === true;
   var rowEntries = [];
+  // Per-paint counter for the note editor's ids. Derived from the render, not
+  // from the item name: two rows can normalize to one name, and an id built
+  // from the name would then point the label at the other row's field.
+  var rowSeq = 0;
   for (var i = 0; i < items.length; i++) {
     var item = items[i] || {};
     var name = item.name || item.item || item._name || '';
@@ -848,6 +869,38 @@ function renderGearPackDeadWeight(mainEl, context) {
       : (live
         ? '<button type="button" class="gp-em-dw-toggle' + (isUnused ? ' unused' : '') + '" data-gp-dw-toggle="1" data-gp-dw-name="' + esc(name) + '" aria-pressed="' + (isUnused ? 'false' : 'true') + '" title="' + esc(title) + '">' + stateIcon + esc(label) + '</button>'
         : '<span class="gp-em-dw-tag ' + (isUnused ? 'unused' : 'used') + '">' + stateIcon + esc(label) + '</span>');
+    // A NOTE FOR WHAT DIDN'T EARN ITS WEIGHT (user request: "adding notes to a
+    // non used element (it should update the item's note)"). Offered only on an
+    // UNUSED row, only while the audit is editable, and only when the row has a
+    // closet record to write to: `rowNote` answers `null` for the placeholders
+    // this tab also lists, so the control never appears where saving would have
+    // nowhere to land.
+    var noteNow = typeof context.rowNote === 'function' ? context.rowNote(item) : null;
+    var noteControl = '';
+    var notePanel = '';
+    if (isUnused && live && noteNow !== null && noteNow !== undefined) {
+      rowSeq += 1;
+      var noteId = 'gp-em-dw-note-' + rowSeq;
+      noteControl = '<button type="button" class="gp-em-dw-note-btn" data-gp-dw-note="' + esc(name) + '"'
+        + ' aria-expanded="false" aria-controls="' + noteId + '"'
+        + ' title="' + esc(tFormat('widget.gearpack.modal.deadweight.noteTitle', 'Add a note for {name}', { name: name })) + '">'
+        + esc(t('widget.gearpack.modal.deadweight.note', 'Note')) + '</button>';
+      // The field is prefilled with the item's OWN note, because saving REPLACES
+      // it: the user edits their words rather than writing into a void and
+      // wondering whether the old text survived.
+      notePanel = '<div class="gp-em-dw-note-panel" id="' + noteId + '" data-gp-dw-note-panel="' + esc(name) + '" hidden>'
+        + '<label class="sr-only" for="' + noteId + '-input">'
+          + esc(tFormat('widget.gearpack.modal.deadweight.noteAria', 'Note for {name}', { name: name })) + '</label>'
+        + '<textarea class="gp-em-dw-note-input" id="' + noteId + '-input" rows="2" data-gp-dw-note-input="1"'
+          + ' placeholder="' + esc(t('widget.gearpack.modal.deadweight.notePlaceholder', 'Why didn\u2019t you use it? This updates the item\u2019s note.')) + '">'
+          + esc(String(noteNow)) + '</textarea>'
+        + '<div class="gp-em-dw-note-acts">'
+          + '<button type="button" class="gp-em-dw-note-save" data-gp-dw-note-save="' + esc(name) + '">'
+            + esc(t('widget.gearpack.modal.deadweight.noteSave', 'Save note')) + '</button>'
+          + '<button type="button" class="gp-em-dw-note-cancel" data-gp-dw-note-cancel="1">'
+            + esc(t('widget.gearpack.modal.deadweight.noteCancel', 'Cancel')) + '</button>'
+        + '</div></div>';
+    }
     // Clicking a row opens the SHARED gear-item detail popover
     // (GearItemDetail, the same dialog the pack rows and the optimizer show),
     // so a dead-weight review can answer "what exactly is this?" without
@@ -882,7 +935,12 @@ function renderGearPackDeadWeight(mainEl, context) {
       // (`0 1 auto` + the ellipsis it already had), and the badge
       // (`flex-shrink:0`) is the last thing standing.
       + '<span class="gp-em-dw-label"><span class="gp-em-dw-name">' + esc(name) + '</span>' + badges + '</span>'
-      + '<span class="gp-em-dw-wt">' + fmtWt(wt) + '</span>' + toggle + '</div>';
+      + '<span class="gp-em-dw-wt">' + fmtWt(wt) + '</span>' + toggle + noteControl + '</div>'
+      // The editor is a SIBLING of the row, never inside it: a row is
+      // `role="button"`, and a text field nested in a control is both invalid
+      // and unreachable — the row's own click would fire on every keystroke's
+      // container.
+      + notePanel;
     var catKey = catOfItem(item) || '';
     var g = groupBy[catKey];
     if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
@@ -1053,7 +1111,7 @@ function renderGearPackDeadWeight(mainEl, context) {
         if (!row || typeof row.addEventListener !== 'function') return;
         var flip = function (event) {
           if (event && event.target && event.target.closest
-            && event.target.closest('[data-gp-dw-toggle]')) return;
+            && (event.target.closest('[data-gp-dw-toggle]') || event.target.closest('[data-gp-dw-note]'))) return;
           if (event && event.stopPropagation) event.stopPropagation();
           // A row's OPEN STATE has ONE owner, and it is not this module.
           // `onRowDetails` is the widget's own row-popover function
@@ -1107,6 +1165,124 @@ function renderGearPackDeadWeight(mainEl, context) {
           context.onToggle(name, mainEl);
         });
       }(buttons[bi]));
+    }
+  }
+  // ── The note editor ──────────────────────────────────────────────────────
+  // One panel open at a time, opened from the row's own Note control. The
+  // control carries `aria-expanded`/`aria-controls`; focus moves INTO the field
+  // on open and back to the control on close, so a keyboard user is never left
+  // at the top of the dialog after dismissing it. Cancel restores the field to
+  // what the item actually holds (`defaultValue` is the parsed initial value),
+  // so an abandoned edit cannot be mistaken for a saved note.
+  if (mainEl.querySelectorAll) {
+    var noteBtns = mainEl.querySelectorAll('[data-gp-dw-note]') || [];
+    var notePanels = mainEl.querySelectorAll('[data-gp-dw-note-panel]') || [];
+    var closeOtherNotes = function (keepPanel) {
+      for (var pi = 0; pi < notePanels.length; pi++) {
+        var panel = notePanels[pi];
+        if (!panel || panel === keepPanel) continue;
+        if (panel.hidden === false) panel.hidden = true;
+        if (panel.setAttribute) panel.setAttribute('aria-hidden', 'true');
+      }
+      for (var qi = 0; qi < noteBtns.length; qi++) {
+        var b = noteBtns[qi];
+        if (!b || !b.getAttribute) continue;
+        if (keepPanel && b.getAttribute('aria-controls') === keepPanel.id) continue;
+        if (b.setAttribute) b.setAttribute('aria-expanded', 'false');
+      }
+    };
+    var panelOf = function (el) {
+      if (!el) return null;
+      if (typeof el.closest === 'function') {
+        var viaClosest = el.closest('[data-gp-dw-note-panel]');
+        if (viaClosest) return viaClosest;
+      }
+      return null;
+    };
+    for (var nbi = 0; nbi < noteBtns.length; nbi++) {
+      (function (btn) {
+        if (!btn || typeof btn.addEventListener !== 'function') return;
+        btn.addEventListener('click', function (event) {
+          if (event && event.stopPropagation) event.stopPropagation();
+          var panelId = btn.getAttribute ? (btn.getAttribute('aria-controls') || '') : '';
+          var panel = panelId && mainEl.querySelector ? mainEl.querySelector('#' + panelId) : null;
+          if (!panel) return;
+          var opening = panel.hidden !== false;
+          closeOtherNotes(opening ? panel : null);
+          panel.hidden = !opening;
+          if (panel.setAttribute) panel.setAttribute('aria-hidden', opening ? 'false' : 'true');
+          if (btn.setAttribute) btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+          var input = panel.querySelector ? panel.querySelector('[data-gp-dw-note-input]') : null;
+          if (!opening) {
+            if (input) input.value = input.defaultValue;
+            return;
+          }
+          if (input && typeof input.focus === 'function') {
+            try { input.focus(); } catch (_) {}
+            try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
+          }
+        });
+      }(noteBtns[nbi]));
+    }
+    var noteSaves = mainEl.querySelectorAll('[data-gp-dw-note-save]') || [];
+    for (var nsi = 0; nsi < noteSaves.length; nsi++) {
+      (function (saveBtn) {
+        if (!saveBtn || typeof saveBtn.addEventListener !== 'function') return;
+        saveBtn.addEventListener('click', function (event) {
+          if (event && event.stopPropagation) event.stopPropagation();
+          var name = saveBtn.getAttribute ? (saveBtn.getAttribute('data-gp-dw-note-save') || '') : '';
+          var panel = panelOf(saveBtn);
+          var input = panel && panel.querySelector ? panel.querySelector('[data-gp-dw-note-input]') : null;
+          var value = input ? String(input.value || '') : '';
+          var ok = false;
+          if (typeof context.onSaveNote === 'function') {
+            try { ok = context.onSaveNote(name, value) === true; } catch (_) { ok = false; }
+          }
+          // A REFUSED SAVE KEEPS THE EDITOR OPEN, with the user's text in it —
+          // the host has already said why (no closet record, no store). Closing
+          // it would throw their words away for a failure they cannot see.
+          if (!ok) return;
+          if (typeof context.onRerender === 'function') {
+            try { context.onRerender(); } catch (_) {}
+          } else {
+            renderGearPackDeadWeight(mainEl, context);
+          }
+        });
+      }(noteSaves[nsi]));
+    }
+    var noteCancels = mainEl.querySelectorAll('[data-gp-dw-note-cancel]') || [];
+    for (var nci = 0; nci < noteCancels.length; nci++) {
+      (function (cancelBtn) {
+        if (!cancelBtn || typeof cancelBtn.addEventListener !== 'function') return;
+        cancelBtn.addEventListener('click', function (event) {
+          if (event && event.stopPropagation) event.stopPropagation();
+          var panel = panelOf(cancelBtn);
+          if (!panel) return;
+          var input = panel.querySelector ? panel.querySelector('[data-gp-dw-note-input]') : null;
+          if (input) input.value = input.defaultValue;
+          panel.hidden = true;
+          if (panel.setAttribute) panel.setAttribute('aria-hidden', 'true');
+          var opener = (panel.id && mainEl.querySelector)
+            ? mainEl.querySelector('[data-gp-dw-note][aria-controls="' + panel.id + '"]') : null;
+          if (opener && opener.setAttribute) {
+            opener.setAttribute('aria-expanded', 'false');
+            try { opener.focus(); } catch (_) {}
+          }
+        });
+      }(noteCancels[nci]));
+    }
+    var noteInputs = mainEl.querySelectorAll('[data-gp-dw-note-input]') || [];
+    for (var nii = 0; nii < noteInputs.length; nii++) {
+      (function (input) {
+        if (!input || typeof input.addEventListener !== 'function') return;
+        input.addEventListener('keydown', function (event) {
+          if (!event || event.key !== 'Escape') return;
+          var panel = panelOf(input);
+          var cancel = panel && panel.querySelector ? panel.querySelector('[data-gp-dw-note-cancel]') : null;
+          if (event.preventDefault) event.preventDefault();
+          if (cancel && typeof cancel.click === 'function') cancel.click();
+        });
+      }(noteInputs[nii]));
     }
   }
 }
