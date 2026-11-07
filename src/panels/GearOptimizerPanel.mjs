@@ -86,9 +86,17 @@
   // number to compare against a threshold. `downpour`/`gale`/`storm` are the
   // SEVERITY picks (user decision: the simulator must be able to say how bad
   // the weather is, not only which kind it is), and they hand the CATALOG the
-  // same structured forecast a real one supplies — 65% rain, 45 km/h wind —
-  // while the requirement LADDER keeps reading a token (`_simWeatherToken`),
-  // so severity changes what is RECOMMENDED, never what is REQUIRED.
+  // same structured forecast a real one supplies — 65% rain, 45 km/h wind.
+  // The KIND of weather is still a token (`_simWeatherToken`) for every label
+  // and bucket, but the MAGNITUDE travels with the requirement too: the engine
+  // gates a few roles on severity (the pack liner under critical
+  // precipitation), and handing the ladder a bare token silently retired them.
+  // That is how a 0 °C storm asked for no rain protection beyond the cold kit:
+  // at freezing bands the temperature ladder ALREADY requires the shell, the
+  // gloves and the headwear, so the rain token added no role and the readiness
+  // review had nothing weather-shaped to name (user report). Severity still
+  // never changes the weather KIND — only the roles the engine marks
+  // severity-gated.
   var _simWeather = 'clear';       // 'clear' | 'rain' | 'downpour' | 'wind' | 'gale' | 'snow' | 'storm'
   var _simWeatherKeys = ['clear', 'rain', 'downpour', 'wind', 'gale', 'snow', 'storm'];
   var _simWeatherSeverity = {
@@ -1129,11 +1137,16 @@
       // The SUN reading travels as its own argument (the engine's 7th), exactly
       // as the Gear Pack hands it over. Without it the ladder could never add
       // the `eyewear` role: `sunProtectionFires` fires on a STATED index only.
-      return GK.requiredLayersForMode(catKey, tempKey, _simWeatherToken(), _mode,
+      // The STRUCTURED forecast, not the token: `requiredLayersForBand` reads
+      // the magnitude for the severity-gated roles (the pack liner at critical
+      // precipitation), and a bare 'rain' carries none. The SAME input the
+      // catalog is handed below, so the requirement and the advice cannot
+      // disagree about how bad the weather is.
+      return GK.requiredLayersForMode(catKey, tempKey, _simWeatherInput(), _mode,
         _simShape(), act, _simUvi);
     }
     if (GK && typeof GK.requiredLayersForBand === 'function') {
-      return GK.requiredLayersForBand(catKey, tempKey, _simWeatherToken(), _simUvi);
+      return GK.requiredLayersForBand(catKey, tempKey, _simWeatherInput(), _simUvi);
     }
     // No engine at all (a broken GearKit module load, not a supported mode):
     // claim NOTHING rather than mirror the fixture's weather + shape tables

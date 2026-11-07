@@ -13786,6 +13786,25 @@ async function runTests() {
         'the cell marks WHICH trigger it is (data-why="weather")');
     }
 
+    // 2b. SEVERITY AT A COLD BAND — the user's own scenario (0 °C, Storm,
+    //     Overnight). At every band at or below 8–12 °C the temperature ladder
+    //     ALREADY requires the shell, the gloves and the headwear, so the rain
+    //     trigger added no new Clothing role and the review went silent about
+    //     the storm: it showed only the trip style, above a matrix reporting 0%
+    //     gaps. The severity-gated half of the answer is the pack liner, and it
+    //     can only fire when the ladder is handed the same structured forecast
+    //     the catalog gets — a bare 'rain' token carries no magnitude.
+    {
+      const storm = renderWhy({ 'td_gop_weather': 'storm', 'td_gop_style': 'overnight', 'td_gop_temp': '0' });
+      t.assert(/Rain/.test(storm.why),
+        '0 °C storm: the line names Rain — cold already asked for the shell, but the storm still adds protection');
+      t.assert(storm.html.indexOf('Pack Liner') !== -1,
+        'and the breakdown names the pack liner the storm required');
+      const token = renderWhy({ 'td_gop_weather': 'rain', 'td_gop_style': 'overnight', 'td_gop_temp': '0' });
+      t.assert(/Rain/.test(token.why) === false,
+        'a bare rain token stays advisory: no stated magnitude, so no severity-gated layer is claimed');
+    }
+
     // 3. WIND and SNOW are their own triggers, not aliases of Rain.
     for (const [wx, label] of [['wind', 'Wind'], ['snow', 'Snow']]) {
       const w = renderWhy({ 'td_gop_weather': wx, 'td_gop_style': 'day' });
@@ -20128,8 +20147,11 @@ async function runTests() {
     // the checklist beside it listed a kitchen. The activity is still passed
     // because `requiredLayersForMode` takes it — the ladder itself is
     // activity-independent, which is the point, so this pins the CALL.
-    // The TOKEN argument is unchanged and is the point of the assertion: a
-    // severity pick changes the answer, never the requirement.
+    // The WEATHER argument is now the STRUCTURED forecast, and that is the
+    // point of the assertion: the KIND is still a token inside the engine, but
+    // the MAGNITUDE has to travel or `requiredLayersForBand`'s severity-gated
+    // roles (the pack liner at critical precipitation) can never fire — which is
+    // how a 0 °C storm reviewed as "nothing extra but the trip style".
     //
     // ANCHORED to the whole call on purpose. The activity expression appears
     // three times in this file (the ladder, the kit cards, the simulator
@@ -20140,8 +20162,8 @@ async function runTests() {
     // the activity axis, so a generic trip mixed cycling + trail picks while
     // the pack planned hiking (GearPackCore's documented default). The default
     // is asserted literally, because that is the fact that drifted.
-    t.assert(/var act = _activeAct === 'all' \? 'hiking' : _activeAct;[\s\S]{0,300}GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherToken\(\), _mode,\s*_simShape\(\), act, _simUvi\);/.test(src),
-      'the panel delegates the whole spec to GK.requiredLayersForMode, on the ladder\'s own TOKEN, with the trip\'s shape, the hiking default for a generic trip, and the SUN reading (a severity pick changes the answer, never the requirement; the reading is what lets the `eyewear` role fire at all)');
+    t.assert(/var act = _activeAct === 'all' \? 'hiking' : _activeAct;[\s\S]{0,900}GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherInput\(\), _mode,\s*_simShape\(\), act, _simUvi\);/.test(src),
+      'the panel delegates the whole spec to GK.requiredLayersForMode, on the STRUCTURED forecast (so the engine\'s severity-gated roles can fire), with the trip\'s shape, the hiking default for a generic trip, and the SUN reading (the reading is what lets the `eyewear` role fire at all)');
     t.assert(!/_activeAct === 'all' \? 'any'/.test(src),
       'no surface in the panel answers \'any\' for a generic trip — the ladder, the kit cards and the labels share the hiking default');
     t.assert(!/_simEnabled \? _simShape\(\) : null/.test(src),
@@ -20173,10 +20195,12 @@ async function runTests() {
   // got the ADVISORY answer the Gear Pack never gives for the same forecast:
   // the pack promotes the shell ANSWER to the Full Technical Shell at
   // ≥40% rain / ≥30 km/h wind, while the simulator had no way to say "65%"
-  // at all. The severity picks hand the CATALOG the same structured forecast
-  // the pack passes, and the LADDER keeps reading the token — severity
-  // changes what is recommended, never what is required.
-  await tester.group('the simulator severity picks promote the shell ANSWER without moving the ladder', (t) => {
+  // at all. The severity picks hand BOTH halves the same structured forecast
+  // the pack passes: the catalog promotes the shell answer, and the ladder adds
+  // only the roles the engine marks severity-gated (the pack liner at critical
+  // precipitation). Clothing requirements stay the token's, which is why the
+  // badge comparison below still holds — a cold band already required the shell.
+  await tester.group('the simulator severity picks promote the shell ANSWER, and move the ladder only where the engine marks a role severity-gated', (t) => {
     const SEVERITY_CLOSET = [
       { id: 'sev1', name: 'Merino Base Layer', category: 'Clothing', subcategory: 'Clothing>Active Layer', bestForTemp: 'range5_8;range8_12', bestForActivity: 'hiking', weight: 180 },
       { id: 'sev2', name: 'Trail Pants / Shorts', category: 'Clothing', subcategory: 'Clothing>Bottoms', bestForTemp: 'range5_8;range8_12', bestForActivity: 'hiking', weight: 220 },
@@ -20231,9 +20255,12 @@ async function runTests() {
     t.assert(shellCell(gale).indexOf('Full Technical Shell') !== -1,
       'a GALE (45 km/h) promotes the wind answer the same way');
 
-    // The LADDER did not move: the requirement scope is the token's, and the
-    // rendered required-layer count is the panel's own statement of it — the
-    // same numbers for the advisory token and its severity sibling.
+    // The CLOTHING ladder did not move: the shell/gloves/headwear roles are the
+    // token's (and at a cold band the temperature already required them), so
+    // the advisory token and its severity sibling render the same row badge.
+    // The half severity DOES move is Essentials' pack liner, pinned at 0 °C in
+    // the readiness-review group above — a role count that ignored it would be
+    // the same silence this scenario started from.
     // The badge is read off the SAME row the shell cell came from: a
     // document-wide scan picks the first band's row, which is a different
     // scenario (measured: a false '7/7 vs 6/6').
@@ -20296,7 +20323,7 @@ async function runTests() {
     //    GearKit's `sunOnly` gate reads `weather.uvi`, so a bare token states
     //    no reading at all and the sunglasses row was filtered out
     //    unconditionally.
-    t.assert(/GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherToken\(\), _mode,\s*\n\s*_simShape\(\), act, _simUvi\)/.test(gopSrc),
+    t.assert(/GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherInput\(\), _mode,\s*\n\s*_simShape\(\), act, _simUvi\)/.test(gopSrc),
       'the UV index travels as the engine\'s 7th argument to requiredLayersForMode');
     t.assert(gopSrc.indexOf("GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())") !== -1
       && gopSrc.indexOf('_simWeatherCatalogInput(), _catalogOpts())') !== -1,
