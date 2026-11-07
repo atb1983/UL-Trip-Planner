@@ -7383,8 +7383,8 @@ async function runTests() {
     // literal that would rot the moment the kit spec changes.
     const heroGaps = gcObj._recoCompute(heroItems, gcWin.GearKit).findings.gaps;
     t.assert(new RegExp('gc-hero-reco-btn[^>]*>📊 <strong>\\d+%<\\/strong> coverage · <strong>'
-      + heroGaps + '<\\/strong> gaps · <strong>1<\\/strong> dup · <strong>1<\\/strong> redundant').test(fullHtml),
-      'the hero renders ONE summary pill with the overall recommendations (coverage · ' + heroGaps + ' gaps · dup · redundant)');
+      + heroGaps + '<\\/strong> gap areas · <strong>1<\\/strong> dup · <strong>1<\\/strong> redundant').test(fullHtml),
+      'the hero renders ONE summary pill with the overall recommendations (coverage · ' + heroGaps + ' gap areas · dup · redundant)');
     t.assert((fullHtml.match(/gc-hero-reco-btn/g) || []).length === 1,
       'exactly one recommendations pill in the hero (no separate shortcut remains)');
     t.assert(fullHtml.indexOf('gc-hero-stat-insight') === -1,
