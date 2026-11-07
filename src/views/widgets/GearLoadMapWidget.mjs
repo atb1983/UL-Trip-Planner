@@ -3043,7 +3043,7 @@ function loadMapStylesCss() {
        `minmax(0,1fr)` rather than `1fr` on both: a grid track defaults to
        min-content, so a long chip name would otherwise widen its column and drag
        the split off 50/50 — which is the bug this rule exists to fix. */
-    '.glm-lay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 18px;align-items:start;} ' +
+    '.glm-lay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 18px;align-items:stretch;} ' +
     /* The person's own width budget, in ONE place: `.glmpack-figure` and its chip
        column read these four, and the figure computes its height into
        `--glm-figh` itself. Supplying them is what lets the SAME figure renderer
@@ -3068,21 +3068,55 @@ function loadMapStylesCss() {
        its HEIGHT (a 56:300 viewBox under `meet`), so widening its box makes a
        bigger empty box, not a bigger person — the names in the chips are what
        the extra width actually buys. */
+    /* THE FIGURE'S COLUMN IS A CARD, not an island (user report: "this is crammed
+       to the left"). The block is ~210px wide by construction (96px silhouette +
+       leader gap + a 116px chip minimum), so in a half-width track it hugged the
+       left edge and left the rest of its own column as empty gutter while the
+       body stayed small. The card now fills the track, centres what it draws, and
+       gives the chips the width the track really has; the silhouette still sets
+       its own scale from its HEIGHT, so the person is not stretched by any of it. */
     '.glm-lay-fig{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:96px;--glm-chipw:116px;' +
-      'display:flex;flex-direction:column;gap:6px;min-width:0;} ' +
-    '.glm-lay-main{display:flex;flex-direction:column;gap:8px;min-width:0;} ' +
+      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-width:0;' +
+      'align-self:stretch;padding:14px 16px;border:1px solid var(--glm-line);border-radius:14px;' +
+      'background:radial-gradient(120% 85% at 50% 0%,rgba(167,139,250,0.14),rgba(255,255,255,0.02) 62%);} ' +
+    '.glm-lay-fig .glmpack-figures{width:100%;align-items:center;} ' +
+    '.glm-lay-fig .glmpack-figure{width:100%;justify-content:center;} ' +
+    /* `justify-content:center` only — the chip column keeps its own scroll, so a
+       stack taller than the figure still scrolls inside the card instead of
+       spilling over its border. */
+    '.glm-lay-fig .glmpack-figchips{justify-content:center;} ' +
+    /* The worn pill is ONE ROW above the body it counts. As a two-line stack it
+       read like a label pinned to the corner of an empty column; on one line it
+       sits under the card's centre line with the figure. */
+    '.glm-lay-fig .glmpack-figpill{flex-direction:row;align-items:baseline;gap:7px;align-self:center;' +
+      'background:rgba(167,139,250,0.16);border-color:rgba(167,139,250,0.5);color:#ede9fe;' +
+      'padding:5px 10px;border-radius:999px;font-size:9.5px;} ' +
+    '.glm-lay-fig .glmpack-figpill-val{font-size:11px;} ' +
+    '.glm-lay-main{display:flex;flex-direction:column;gap:10px;min-width:0;} ' +
     '.glm-lay-note{margin:0;font-size:11.5px;line-height:1.5;color:var(--glm-mute,#94a3b8);} ' +
-    '.glm-lay-steps{display:flex;flex-direction:column;gap:8px;min-width:0;} ' +
-    '.glm-lay-step{display:flex;gap:10px;padding:9px 11px;border:1px solid var(--glm-line);' +
-      'border-radius:11px;background:rgba(255,255,255,0.03);} ' +
-    '.glm-lay-ord{flex:0 0 22px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;' +
-      'font-size:11px;font-weight:800;color:#0b1220;background:#a78bfa;} ' +
-    '.glm-lay-body{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-width:0;} ' +
-    '.glm-lay-title{margin:0;font-size:12px;font-weight:800;color:var(--glm-fg);} ' +
-    '.glm-lay-sub{font-weight:600;color:var(--glm-mute,#94a3b8);} ' +
-    '.glm-lay-grp{display:flex;gap:8px;align-items:flex-start;min-width:0;} ' +
-    '.glm-lay-gl{flex:0 0 52px;padding-top:5px;font-size:9px;font-weight:800;letter-spacing:.07em;' +
-      'text-transform:uppercase;color:var(--glm-dim);} ' +
+    '.glm-lay-steps{display:flex;flex-direction:column;gap:10px;min-width:0;} ' +
+    '.glm-lay-step{display:flex;gap:11px;padding:11px 12px;border:1px solid var(--glm-line);' +
+      'border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.02));} ' +
+    /* A step with nothing in this pack is a DASHED outline rather than a fourth
+       filled card: it still takes its place in the order (that is the point of
+       the numbering) without competing with the steps that hold something. */
+    '.glm-lay-step:has(.glm-lay-none){border-style:dashed;background:transparent;} ' +
+    '.glm-lay-ord{flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;' +
+      'font-size:12px;font-weight:800;color:#0b1220;background:linear-gradient(180deg,#c4b5fd,#a78bfa);' +
+      'box-shadow:0 2px 10px rgba(167,139,250,0.35);} ' +
+    '.glm-lay-body{display:flex;flex-direction:column;gap:7px;flex:1 1 auto;min-width:0;} ' +
+    '.glm-lay-title{margin:0;font-size:12.5px;font-weight:800;line-height:1.35;color:var(--glm-fg);} ' +
+    /* What the layer is FOR goes under its name, on its own line: inline after a
+       12.5px bold title the 11px sentence read as a second title, and in a
+       half-width column it wrapped mid-clause anyway. */
+    '.glm-lay-sub{display:block;margin-top:2px;font-size:11px;font-weight:600;line-height:1.45;' +
+      'color:var(--glm-mute,#94a3b8);} ' +
+    /* The wear/carry label is a CAPTION OVER its chips, not a 52px column beside
+       them: the label column cost a quarter of the track to say one word, and
+       the chips it sat beside had to fit in the rest. */
+    '.glm-lay-grp{display:flex;flex-direction:column;gap:5px;min-width:0;} ' +
+    '.glm-lay-gl{flex:none;padding-top:0;font-size:9.5px;font-weight:800;letter-spacing:.09em;' +
+      'text-transform:uppercase;color:var(--glm-mute,#94a3b8);} ' +
     /* The chips inside a layering step read as a ROW (worn on body, or in the
        bag), not as chips on a figure: no leader line, and the column the map
        rows use rather than the chip column the body reads. A step is one idea
@@ -3108,7 +3142,8 @@ function loadMapStylesCss() {
        9px, which is where it crosses out of "label on a diagram" into "text".
        Two classes, so it outranks `.glmpack-bodychip` wherever either rule sits
        (the same source-order trap the chip override above documents). */
-    '.glm-lay .glmpack-bodychip{font-size:9px;line-height:1.2;} ' +
+    '.glm-lay .glmpack-figchips .glmpack-bodychip{font-size:10.5px;line-height:1.3;' +
+      'border-radius:9px;padding:5px 8px;} ' +
     /* The chip column itself stops at 92px (the chip column); outside it the
        step chips already stack, so only the figure's chips scroll, and only
        when the body is taller than the card. */
@@ -3116,7 +3151,10 @@ function loadMapStylesCss() {
     '.glm-lay-none{margin:0;font-size:11px;color:var(--glm-mute,#94a3b8);} ' +
     /* One column when the two stop fitting side by side, at the same breakpoint
        the dialog body itself uses, so the figure never squeezes the stack. */
-    '@media (max-width:900px){.glm-lay{grid-template-columns:minmax(0,1fr);}.glm-lay-fig{max-width:100%;}} ' +
+    /* One column when the two stop fitting side by side, with the card capped so
+       a phone does not stretch a 250px-tall body across 700px. */
+    '@media (max-width:900px){.glm-lay{grid-template-columns:minmax(0,1fr);}' +
+      '.glm-lay-fig{width:100%;max-width:520px;margin-inline:auto;}} ' +
     '.glm-dot{width:8px;height:8px;border-radius:50%;flex:none;} ' +
     '.glm-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,0.06);} ' +
     '.glm-seg{border:0;padding:0;cursor:pointer;min-width:3px;} ' +

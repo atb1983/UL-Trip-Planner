@@ -1569,6 +1569,20 @@ const run = async () => {
        its column and pull the split off 50/50 again. */
     ok(/\.glm-lay\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/.test(SRC),
       'the Layering tab splits half and half — the figure takes a real share of the width, not its content width');
+    /* CRAMMED LEFT (user report: "this is crammed to the left"). The figure block
+       is ~210px wide by construction (96px silhouette + leader + a 116px chip
+       minimum), so in a half-width track it sat against the left edge and left
+       the rest of its own column empty while the body stayed small. The column
+       is a CARD that fills the track, the figure stretches to it and the worn
+       pill is one centred row — pinned here because "it looks empty on the right"
+       is exactly the kind of regression no other test can see. */
+    ok(/\.glm-lay-fig \.glmpack-figure\{width:100%/.test(SRC)
+      && /\.glm-lay-fig\{--glm-rgap:6px[^}]*align-self:stretch/.test(SRC),
+      'the figure card fills its column instead of hugging its own content width');
+    ok(/\.glm-lay-fig \.glmpack-figpill\{[^}]*flex-direction:row/.test(SRC),
+      'and the worn pill reads as one row above the body, not a two-line stack in a corner');
+    ok(/\.glm-lay-grp\{display:flex;flex-direction:column/.test(SRC),
+      'the worn/in-the-bag label is a caption over its chips, so the chips are not squeezed into what a label column leaves');
     ok(/\.glmpack-figsil\{[^}]*width:var\(--glm-figw,56px\)/.test(SRC)
       && /\.glmpack-figchips\{[^}]*min-width:var\(--glm-chipw,46px\)/.test(SRC),
       'and the parts read it with a fallback, so the two graphisms cannot drift apart');
@@ -2957,7 +2971,7 @@ const run = async () => {
        worn item's name is printed beside the body. 8px is the stage's size for a
        chip on a 240px bag; two classes let this one grow without depending on
        where in the stylesheet either rule lands. */
-    ok(/\.glm-lay \.glmpack-bodychip\{font-size:9px;/.test(SRC),
+    ok(/\.glm-lay \.glmpack-figchips \.glmpack-bodychip\{font-size:10.5px;/.test(SRC),
       'the figure chips are legible at the Layering tab\u2019s width, not at the stage\u2019s 8px');
     ok(/\.glm-lay-fig\{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:96px;--glm-chipw:116px;/.test(SRC),
       'the Layering tab re-draws the same body figure at a larger scale, with its chips stacked as a row');
