@@ -2873,10 +2873,10 @@ async function runTests() {
     t.assert(miniShape.indexOf('>Not overnight<') === -1,
       'the shape never appears in the mini row, so it cannot consume a slot');
 
-    // Mini mode (condensed collapsed row — user request): Min Temp leads
-    // (checklist driver), then activity, then the first condition triggers —
-    // cap 3, no Max (the expanded full strip states the range, and CSS hides
-    // this mini row while that body is open so pills never duplicate).
+    // Mini row (user request): Min Temp leads (checklist driver), then the
+    // trip facts, then Max Temp and the two weather triggers that change the
+    // pack — wind and rain. The host row wraps, so the six-slot cap is a
+    // reading budget rather than a single clipped line.
     const mini1 = a.api._triggerStrip({ tempHigh: 32, tempLow: -12, wind: '38 km/h', rain: 65 }, null, true, true);
     t.assert(mini1.indexOf('gp-fc-strip--mini') !== -1,
       'mini strip carries the gp-fc-strip--mini class');
@@ -2884,11 +2884,18 @@ async function runTests() {
       && mini1.indexOf('>Min Temp<') < mini1.indexOf('>Very Cold<'),
       'mini strip leads with Min Temp (-12°C) before the cold trigger');
     t.assert(mini1.indexOf('>Max Temp<') === -1,
-      'mini strip omits Max Temp (full strip owns the range; no duplicate when expanded)');
+      'no separate Max Temp when Hot already states the same high');
     t.assert(mini1.indexOf('>Very Cold<') !== -1 && mini1.indexOf('>Hot<') !== -1,
-      'mini strip shows the next condition triggers after Min (Very Cold / Hot)');
-    t.assert(mini1.indexOf('>UV<') === -1 && mini1.indexOf('>Windy<') === -1 && mini1.indexOf('>Rainy<') === -1,
-      'mini strip caps at 3 pills total (UV / Windy / Rainy omitted)');
+      'mini strip shows the temperature triggers after Min (Very Cold / Hot)');
+    t.assert(mini1.indexOf('>Windy<') !== -1 && mini1.indexOf('>Rainy<') !== -1,
+      'and states high wind / rain probability in the collapsed row too');
+    // The user's own case: a 12–15 °C walk with wind and a high rain chance.
+    const miniRange = a.api._triggerStrip({ tempHigh: 15, tempLow: 12, wind: '22 km/h', rain: 60 },
+      { origin: 'Sierra', activity: 'walk' }, true, true);
+    t.assert(miniRange.indexOf('>Min Temp<') !== -1 && miniRange.indexOf('>Max Temp<') !== -1,
+      'the collapsed row states the whole range, not the low alone ("show the max temp too")');
+    t.assert(miniRange.indexOf('>Windy<') !== -1 && miniRange.indexOf('>Rainy<') !== -1,
+      '…alongside Windy and Rainy when the engine fires them');
     const mini2 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, null, true, true);
     t.assert(mini2.indexOf('>Conditions Nominal<') !== -1 && mini2.indexOf('gp-fc-strip--mini') !== -1,
       'neutral weather → mini shows the Conditions Nominal pill');
