@@ -72,6 +72,40 @@ test('an EMPTY closet scores zero, not full readiness', () => {
   }
 });
 
+// THE HERO STRIP IS A CLAIM ABOUT THE KIT (user report: the hero read
+// "✓ Clothing — fully covered down to <0°C — nothing to add" and painted all
+// eight heatstrip bands 4/4 while the score dial beside it read 0% · Gaps, and
+// the dialog listed 14 recommended items not in the closet).
+//
+// ROOT CAUSE: `_coverageParts` and `_heroNextLine` read `_coverageState` /
+// `_layerHasItem`, whose `ok` is TRUE for a GHOST — a catalog suggestion the
+// user does not own — because the row badge needs to say "the engine answers
+// this layer". The strip's question is "do I own this", which is what
+// `_coverageFraction` answers for the digest and the score. Two questions, one
+// owner each; the strip had the wrong one.
+//
+// This pins the AGREEMENT, because the two numbers sat two elements apart and
+// contradicted each other: an empty closet may not paint a single covered band,
+// and the 💡 line may not claim there is nothing to add.
+test('the hero coverage strip counts OWNED gear, not catalog suggestions', () => {
+  const html = loadPanel([]).GearOptimizerPanel.getContent({});
+  const lineAt = html.indexOf('id="gop-hero-next"');
+  assert.ok(lineAt !== -1, 'the hero insight line rendered (got none — the surface moved)');
+  const line = html.slice(lineAt, html.indexOf('</span>', lineAt) + 7);
+  const lineText = line.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.ok(line.indexOf('to cover') !== -1,
+    'with an empty closet the line names what to cover (got "' + lineText + '")');
+  assert.ok(line.indexOf('nothing to add') === -1,
+    'and never claims there is nothing to add');
+  const stripAt = html.indexOf('id="gop-cov-heatstrip"');
+  assert.ok(stripAt !== -1, 'the heatstrip rendered');
+  const strip = html.slice(stripAt, html.indexOf('</div></div>', stripAt) + 12);
+  assert.ok(strip.indexOf('gop-heat-seg--covered') === -1,
+    'no band is painted covered when nothing is owned');
+  assert.ok(strip.indexOf('gop-heat-seg--gap') !== -1,
+    'a band with required layers and no gear is a gap');
+});
+
 // The day's dark window (user request: "if detecting starting the trip or
 // finishing when it is dark, we need to recommend a headlamp"). The scenario
 // cannot see the trip's clock, so the clock is read from the ONE rule in
