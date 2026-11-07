@@ -6603,20 +6603,30 @@ function _gpRunPackAll(names, opts) {
     body += '<div class="gp-pc-row1">' +
       '<div class="gp-pc-strat">' +
         '<span class="gp-pc-strat-lbl">Strategy</span>' +
+        // NO `aria-haspopup="dialog"`: this popover is not a dialog (see the
+        // role note below), and the attribute was the only place the card still
+        // advertised one.
         '<button type="button" class="gp-strat-chip" id="gp-strat-trigger" data-gp-strat-menu="1"'
-        + ' aria-haspopup="dialog" aria-expanded="false" aria-controls="gp-strat-pop"'
+        + ' aria-expanded="false" aria-controls="gp-strat-pop"'
         + ' aria-label="' + _esc(_tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl })) + '"'
         + ' title="' + _esc(_tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl })) + '">'
         + pcModeIco
         + '<span class="gp-strat-chip-lbl">' + _esc(pcModeLbl) + '</span>'
         + '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>'
         + '</button>' +
-        // The heading the user SEES labels the group. It is a real heading (a
-        // dialog title, so h2 — the app's `gop-score-modal-title` convention)
-        // and the group points at it, so the visible words are the single
-        // source of the group's name instead of a second copy of the same
-        // string in an `aria-label` that could drift from what is on screen.
-        '<div class="gp-strat-pop" id="gp-strat-pop" role="dialog"' +
+        // The heading the user SEES labels the group. It is a real heading (h2,
+        // the app's `gop-score-modal-title` convention) and the group points at
+        // it, so the visible words are the single source of the group's name
+        // instead of a second copy of the same string in an `aria-label` that
+        // could drift from what is on screen.
+        //
+        // `role="group"`, NEVER `role="dialog"` — the shell treats any VISIBLE
+        // dialog-role element as a modal and stops handling the surface beneath
+        // it. This popover lives inside the card, so while it was open the card
+        // was inert: the strategy chip could not be re-activated and the
+        // quick-add search could not gain focus (the exact failure the inline
+        // weather panel hit before 454b5c1a). A non-modal popover is a group.
+        '<div class="gp-strat-pop" id="gp-strat-pop" role="group"' +
         ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.menu', 'Pack strategy options')) + '" hidden>' +
           '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Which list')) + '</h2>' +
           '<div class="gp-strat-group" role="radiogroup"' +
@@ -9303,7 +9313,12 @@ function _gpRunPackAll(names, opts) {
       // and the panel shortcuts. No bottom rule — there is no second row under
       // it any more, and a divider with nothing beneath it reads as a seam.
       '.gp-pc-row1 { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; } ' +
-      '.gp-pc-strat { display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; } ' +
+      // position:relative is the popover's CONTAINING BLOCK. `.gp-strat-pop`
+      // positions itself with `top:calc(100% + 8px); left:0`, which only means
+      // "below the chip" when it resolves against this row — without it the box
+      // anchored to whatever ancestor happened to be positioned (the card),
+      // which put it over the quick-add bar and the rows below.
+      '.gp-pc-strat { position:relative; display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; } ' +
       '.gp-pc-strat-lbl { font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8); } ' +
       // A VERTICAL RULE to the right of the strategy chip: "which list" and
       // "what weather" are two claims, and the line says they are siblings
