@@ -10785,6 +10785,8 @@ async function runTests() {
     // The pack on screen, so the row has a NET figure to state (the comparison
     // this badge exists for). Overrides the published seam before the mount.
     sbWt.sandbox.window.gearPackChecklistProgress.packWeightKg = function () { return 3.9; };
+    // The pack in this fixture covers the trip, so its weight is comparable.
+    sbWt.sandbox.window.gearPackChecklistProgress.mandatoryGaps = function () { return 0; };
     const slotWt = buildMockSlot();
     sbWt.sandbox.window.mountGearPackWidget(slotWt);
     const wtHtml = slotWt._innerHTML;
@@ -10806,6 +10808,25 @@ async function runTests() {
       'and the heavier list says what the extra weight buys');
     t.assert(/data-gp-strategy="recommended"[^>]*aria-describedby="gp-strat-h-recommended gp-strat-wt-recommended"/.test(wtHtml),
       'the weight is part of the row\'s DESCRIPTION, so it is announced with the hint');
+    // A LIGHT PACK IS NOT A LIGHTER PACK (user report: "if My pack won't have
+    // items to cover the trip … that 710g lighter than your pack is
+    // meaningless"). Against a pack with mandatory gaps, the row states its own
+    // carried weight instead of a saving that is really missing gear — while the
+    // plan-to-plan comparison stays, because both plans are complete lists.
+    const sbGap = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, durationDays: 2, activity: 'Hike' }) } });
+    sbGap.sandbox.window.__tdWeatherService = sbWt.sandbox.window.__tdWeatherService;
+    vm.runInContext(stripEsm(mjsSrc), sbGap.sandbox);
+    sbGap.sandbox.window.gearPackChecklistProgress.packWeightKg = function () { return 3.9; };
+    sbGap.sandbox.window.gearPackChecklistProgress.mandatoryGaps = function () { return 4; };
+    const slotGap = buildMockSlot();
+    sbGap.sandbox.window.mountGearPackWidget(slotGap);
+    const gapHtml = slotGap._innerHTML;
+    t.assert(gapHtml.indexOf('lighter than your pack') === -1
+      && gapHtml.indexOf('heavier than your pack') === -1,
+      'a pack that does not cover the trip is not weighed against the plans (got '
+        + (gapHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
+    t.assert(gapHtml.indexOf('lighter than Recommendations') !== -1,
+      'but the two complete plans are still compared with each other');
     // The visible heading is the group's NAME, and it is a real heading: the
     // words were previously written three times (heading, dialog label, group
     // label) with the on-screen copy invisible to assistive tech.
