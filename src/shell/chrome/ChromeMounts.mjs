@@ -834,9 +834,9 @@ function _renderTopbarWeatherState(container) {
   if (weatherPill.getAttribute('data-w-state') !== 'live') {
     weatherPill.setAttribute('data-w-state', 'live');
     weatherPill.innerHTML = '<span aria-hidden="true" style="margin-right:2px;">' + ((window.UL_ICONS && window.UL_ICONS.sun) || '☀️') + '</span>' +
-      '<span id="tw-sunrise" title="Sunrise"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunrise) || '') + '</span><span class="tw-time">--:--</span></span>' +
+      '<span id="tw-sunrise" title="' + _esc(_topbarT('panel.sky.sunrise', 'Sunrise')) + '"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunrise) || '') + '</span><span class="tw-time">--:--</span></span>' +
       '<span class="tw-sep" aria-hidden="true"></span>' +
-      '<span id="tw-sunset" title="Sunset"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunset) || '🌇') + '</span><span class="tw-time">--:--</span></span>' +
+      '<span id="tw-sunset" title="' + _esc(_topbarT('panel.sky.sunset', 'Sunset')) + '"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunset) || '🌇') + '</span><span class="tw-time">--:--</span></span>' +
       '<span class="tw-sep-dot" aria-hidden="true">·</span>' +
       '<span aria-hidden="true" style="margin-right:1px;">' + ((window.UL_ICONS && window.UL_ICONS.temp) || '🌡️') + '</span>' +
       '<span id="tw-temp">—°</span><span class="tw-sep-dot" aria-hidden="true">·</span>' +
@@ -1704,9 +1704,9 @@ function globalMountTopbar(container) {
       <div class="topbar-right">
          <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" style="display:none">
            <span aria-hidden="true" style="margin-right:2px;">${window.UL_ICONS.sun}</span>
-           <span id="tw-sunrise" title="Sunrise"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunrise}</span><span class="tw-time">--:--</span></span>
+           <span id="tw-sunrise" title="${_topbarT('panel.sky.sunrise', 'Sunrise')}"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunrise}</span><span class="tw-time">--:--</span></span>
            <span class="tw-sep" aria-hidden="true"></span>
-           <span id="tw-sunset" title="Sunset"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunset}</span><span class="tw-time">--:--</span></span>
+           <span id="tw-sunset" title="${_topbarT('panel.sky.sunset', 'Sunset')}"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunset}</span><span class="tw-time">--:--</span></span>
            <span class="tw-sep-dot" aria-hidden="true">·</span>
            <span aria-hidden="true" style="margin-right:1px;">${window.UL_ICONS.temp}</span>
            <span id="tw-temp">—°</span>
