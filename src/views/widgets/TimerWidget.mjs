@@ -20,14 +20,22 @@
 
   'use strict';
 
-  var TEMPLATE =
-    '<div class="ov-card widget span-2" id="ov-timer-card">' +
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+    } catch (_) {}
+    return fallback || key;
+  }
+
+  function _tpl() {
+    return '<div class="ov-card widget span-2" id="ov-timer-card">' +
       '<div class="ov-card-head w-h">' +
-        '<div class="ov-card-title"><span aria-hidden="true">⏱️</span> Trip Timer</div>' +
+        '<div class="ov-card-title"><span aria-hidden="true">⏱️</span> ' + _t('widget.timer.title', 'Trip Timer') + '</div>' +
         '<span class="ov-badge accent" id="ov-state-badge" data-bind="ov-state-badge">--</span>' +
       '</div>' +
-      // Mini version (data-widget-state="mini") — compact stat row shown
-      // when the widget is collapsed via the ⋯ menu. Hidden by default.
       '<div class="widget-mini-preview timer-mini">' +
         '<span class="mp-ico" aria-hidden="true">🕒</span>' +
         '<span class="mp-v mp-timer" data-bind="ov-mp-timer">--:--</span>' +
@@ -41,29 +49,27 @@
           '<div class="ov-timer-sub" id="ov-timer-sub" data-bind="ov-timer-sub">--</div>' +
         '</div>' +
       '</div>' +
-      // Real-data stat rows — hidden until the mount finds live values.
       '<div class="ov-timer-stats" id="ov-timer-stats">' +
         '<div class="ov-timer-stat" id="ov-stat-pace" style="display:none;">' +
           '<span class="ts-ico" aria-hidden="true">⏱️</span>' +
-          '<span class="ts-k">Suggested pace</span>' +
+          '<span class="ts-k">' + _t('widget.timer.suggestedPace', 'Suggested pace') + '</span>' +
           '<span class="ts-v" data-bind="ov-timer-pace">--</span>' +
         '</div>' +
         '<div class="ov-timer-stat" id="ov-stat-daylight" style="display:none;">' +
           '<span class="ts-ico" aria-hidden="true">🌇</span>' +
-          '<span class="ts-k">Daylight left</span>' +
+          '<span class="ts-k">' + _t('widget.timer.daylightLeft', 'Daylight left') + '</span>' +
           '<span class="ts-v" data-bind="ov-timer-daylight">--</span>' +
         '</div>' +
-        // Planned trip window (user request): the card must answer "when do
-        // I get back?", not just "how long have I been out?". Canonical
-        // "start – return" label from the AT seam (sub-day / multi-day
-        // aware), so the card never disagrees with the hero / briefing.
         '<div class="ov-timer-stat" id="ov-stat-range" style="display:none;">' +
           '<span class="ts-ico" aria-hidden="true">🗓️</span>' +
-          '<span class="ts-k">Trip window</span>' +
+          '<span class="ts-k">' + _t('widget.timer.tripWindow', 'Trip window') + '</span>' +
           '<span class="ts-v" data-bind="ov-timer-range">--</span>' +
         '</div>' +
       '</div>' +
     '</div>';
+  }
+
+  var TEMPLATE = _tpl();
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
@@ -178,15 +184,13 @@
       var mins = Math.floor(msLeft / 60000);
       var h = Math.floor(mins / 60);
       var m = mins % 60;
-      return h + 'h ' + m + 'm left';
+      return h + 'h ' + m + 'm ' + _t('widget.timer.left', 'left');
     }
-    // Sunset passed (user report): count down to the NEXT sunrise instead
-    // of dead-ending on "Sunset passed".
     var sr = sunriseMs();
-    if (sr == null) return 'Sunset passed';
+    if (sr == null) return _t('widget.timer.sunsetPassed', 'Sunset passed');
     var mins2 = Math.floor((sr - Date.now()) / 60000);
-    if (mins2 <= 0) return 'Sunrise passed';
-    return 'Sunrise in ' + Math.floor(mins2 / 60) + 'h ' + (mins2 % 60) + 'm';
+    if (mins2 <= 0) return _t('widget.timer.sunrisePassed', 'Sunrise passed');
+    return _t('widget.timer.sunriseIn', 'Sunrise in') + ' ' + Math.floor(mins2 / 60) + 'h ' + (mins2 % 60) + 'm';
   }
 
   // SUGGESTED pace (user report: elapsed-seconds derived an absurd
@@ -332,7 +336,7 @@
     var clock = breakClock(b.startedAt);
     if (!clock) return null;
     var mins = (typeof b.startedAt === 'number') ? Math.max(0, Math.round((Date.now() - b.startedAt) / 60000)) : 0;
-    return '☕ On break since ' + clock + (mins > 0 ? ' · ' + mins + ' min' : '');
+    return '☕ ' + _t('widget.timer.onBreakSince', 'On break since') + ' ' + clock + (mins > 0 ? ' · ' + mins + ' ' + _t('common.minShort', 'min') : '');
   }
 
   var _timerInterval = null;
@@ -380,60 +384,53 @@
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
-    slotEl.innerHTML = TEMPLATE;
+    slotEl.innerHTML = _tpl();
 
     var draft = props.draft || readTripDraft() || {};
 
     var state = deriveTripState();
     var timerText = '--:--:--';
-    var subText = 'Not started yet';
-    var stateBadge = 'Pending';
+    var subText = _t('widget.timer.notStartedYet', 'Not started yet');
+    var stateBadge = _t('widget.timer.state.pending', 'Pending');
     if (state === 'active' && readDeployedMs() != null) {
       try {
         var deployed = readDeployedMs();
         timerText = fmtHms(Math.max(0, Math.floor((Date.now() - deployed) / 1000)));
-        subText = 'Elapsed since deployment';
-        stateBadge = 'Live';
+        subText = _t('widget.timer.elapsedSinceDeployment', 'Elapsed since deployment');
+        stateBadge = _t('widget.timer.state.live', 'Live');
       } catch (_) {}
     } else if (state === 'active') {
-      // Live trip but no deploy timestamp (resumed/legacy trip with confirm
-      // state only) — must NOT read "Not started yet" beside the Live badge.
-      subText = 'Live on Trail';
-      stateBadge = 'Live';
+      subText = _t('widget.timer.liveOnTrail', 'Live on Trail');
+      stateBadge = _t('widget.timer.state.live', 'Live');
     } else if (state === 'complete' && readCompletedMs() != null) {
       try {
         var completed = readCompletedMs();
         var dep = readDeployedMs() || completed;
         var dur = Math.max(0, Math.floor((completed - dep) / 1000));
         timerText = fmtHms(dur);
-        subText = 'Total trip duration';
-        stateBadge = 'Done';
+        subText = _t('widget.timer.totalTripDuration', 'Total trip duration');
+        stateBadge = _t('widget.timer.state.done', 'Done');
       } catch (_) {}
     } else if (state === 'pre-deploy' && draft.startDate) {
       try {
         var startMs = new Date(draft.startDate).getTime();
         if (!isNaN(startMs)) {
           var diff = Math.floor((startMs - Date.now()) / 1000);
-          // User request: a pre-deploy trip whose planned start time has
-          // already passed is stale — show the warning sub instead of a
-          // meaningless clamped countdown.
           if (diff < 0) {
             timerText = '00:00:00';
-            subText = 'Start time passed';
+            subText = _t('widget.timer.startTimePassed', 'Start time passed');
           } else {
             timerText = fmtHms(diff);
-            subText = 'Starts in';
-            stateBadge = 'Countdown';
+            subText = _t('widget.timer.startsIn', 'Starts in');
+            stateBadge = _t('widget.timer.state.countdown', 'Countdown');
           }
         }
       } catch (_) {}
     }
-    // A running break overrides the elapsed copy on a LIVE trip only: a break
-    // logged after the trip was finished is not news the summary needs.
     var breakLabel = (state === 'active') ? breakSubLabel(draft) : null;
     if (breakLabel) {
       subText = breakLabel;
-      stateBadge = 'On break';
+      stateBadge = _t('widget.timer.state.onBreak', 'On break');
     }
 
     setBind(slotEl, 'ov-timer', timerText);
@@ -457,7 +454,7 @@
     setBind(slotEl, 'ov-timer-range', rangeLabel);
 
     setBind(slotEl, 'ov-mp-timer', timerText);
-    setBind(slotEl, 'ov-mp-meta', live.pace || (state === 'active' ? 'Elapsed' : subText));
+    setBind(slotEl, 'ov-mp-meta', live.pace || (state === 'active' ? _t('widget.timer.elapsed', 'Elapsed') : subText));
 
     // Border accent — amber while a break is running, so the card's own edge
     // carries the state too (colour is never the ONLY carrier: the badge and the
@@ -480,11 +477,11 @@
         // otherwise "on break" would outlive the break until the next remount.
         var tickBreak = breakSubLabel(draft);
         setBind(slotEl, 'ov-timer', fmtHms(el));
-        setBind(slotEl, 'ov-timer-sub', tickBreak || 'Elapsed since deployment');
-        setBind(slotEl, 'ov-state-badge', tickBreak ? 'On break' : 'Live');
+        setBind(slotEl, 'ov-timer-sub', tickBreak || _t('widget.timer.elapsedSinceDeployment', 'Elapsed since deployment'));
+        setBind(slotEl, 'ov-state-badge', tickBreak ? _t('widget.timer.state.onBreak', 'On break') : _t('widget.timer.state.live', 'Live'));
         setBind(slotEl, 'ov-mp-timer', fmtHms(el));
         var liveNow = refreshLiveRows(slotEl, draft, 'active', { skipPace: true });
-        setBind(slotEl, 'ov-mp-meta', liveNow.pace || 'Elapsed');
+        setBind(slotEl, 'ov-mp-meta', liveNow.pace || _t('widget.timer.elapsed', 'Elapsed'));
       }, 1000);
     }
    }

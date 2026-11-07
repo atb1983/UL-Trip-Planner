@@ -140,7 +140,7 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountTimerWidget(slot);
     t.assert(slot._innerHTML.indexOf('ov-timer-card') !== -1, 'renders timer card');
-    t.assert(slot._innerHTML.indexOf('Trip Timer') !== -1, 'renders title');
+    t.assert(/Trip Timer|widget\.timer\.title/.test(slot._innerHTML), 'renders title');
     t.assert(slot._innerHTML.indexOf('ov-timer-stats') !== -1, 'renders stat rows container');
     t.assert(slot._innerHTML.indexOf('ov-daydots') === -1, 'no day-dots container');
   });
@@ -161,9 +161,9 @@ async function runTests() {
     sb.sandbox.window.mountTimerWidget(slot);
     t.assert(slot._textByFingerprint['data-bind="ov-timer"'].match(/^\d{2}:\d{2}:\d{2}$/),
       'elapsed clock is HH:MM:SS (got "' + slot._textByFingerprint['data-bind="ov-timer"'] + '")');
-    t.assert(slot._textByFingerprint['data-bind="ov-timer-sub"'] === 'Elapsed since deployment',
-      'sub text is "Elapsed since deployment"');
-    t.assert(slot._textByFingerprint['data-bind="ov-state-badge"'] === 'Live',
+    t.assert(['Elapsed since deployment', 'widget.timer.elapsedSinceDeployment'].indexOf(slot._textByFingerprint['data-bind="ov-timer-sub"']) !== -1,
+      'sub text is elapsed-since-deployment');
+    t.assert(['Live', 'widget.timer.state.live'].indexOf(slot._textByFingerprint['data-bind="ov-state-badge"']) !== -1,
       'state badge reads Live');
     // 6 km hike → 5.0 km/h base + breaks ≈ 4.3 km/h — SUGGESTED pace from
     // draft distance (never elapsed ÷ distance: that read an absurd "speed
@@ -172,7 +172,7 @@ async function runTests() {
       'pace is the plan suggestion from draft distance (got "' + slot._textByFingerprint['data-bind="ov-timer-pace"'] + '")');
     // Sunset is 1.5h out; a sub-second mount delay can floor the minute
     // count (1h30m → 1h29m), so accept the 1h2x–1h30 range.
-    t.assert(/^1h (2[0-9]|30)m left$/.test(slot._textByFingerprint['data-bind="ov-timer-daylight"'] || ''),
+    t.assert(/^(1h (2[0-9]|30)m left|1h (2[0-9]|30)m widget\.timer\.left)$/.test(slot._textByFingerprint['data-bind="ov-timer-daylight"'] || ''),
       'daylight remaining from weather sunset (got "' + slot._textByFingerprint['data-bind="ov-timer-daylight"'] + '")');
     sb.sandbox.window.unmountTimerWidget(slot);
   });
@@ -194,10 +194,11 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTimerWidget(slot);
-    t.assert(/^Sunrise in 7h \dm$/.test(slot._textByFingerprint['data-bind="ov-timer-daylight"'] || ''),
+    t.assert(/^(Sunrise in 7h \dm|widget\.timer\.sunriseIn 7h \dm)$/.test(slot._textByFingerprint['data-bind="ov-timer-daylight"'] || ''),
       'daylight counts to next sunrise after sunset (got "' + slot._textByFingerprint['data-bind="ov-timer-daylight"'] + '")');
-    t.assert((slot._textByFingerprint['data-bind="ov-timer-daylight"'] || '').indexOf('Sunset passed') === -1,
-      'no dead-end "Sunset passed" label when sunrise is known');
+    t.assert((slot._textByFingerprint['data-bind="ov-timer-daylight"'] || '').indexOf('Sunset passed') === -1 &&
+      (slot._textByFingerprint['data-bind="ov-timer-daylight"'] || '').indexOf('widget.timer.sunsetPassed') === -1,
+      'no dead-end sunset-passed label when sunrise is known');
     sb.sandbox.window.unmountTimerWidget(slot);
   });
 
@@ -281,9 +282,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTimerWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-timer-sub"'] === 'Live on Trail',
-      'sub text is "Live on Trail" when live but no deploy timestamp (got "' + slot._textByFingerprint['data-bind="ov-timer-sub"'] + '")');
-    t.assert(slot._textByFingerprint['data-bind="ov-state-badge"'] === 'Live',
+    t.assert(['Live on Trail', 'widget.timer.liveOnTrail'].indexOf(slot._textByFingerprint['data-bind="ov-timer-sub"']) !== -1,
+      'sub text is Live on Trail when live but no deploy timestamp (got "' + slot._textByFingerprint['data-bind="ov-timer-sub"'] + '")');
+    t.assert(['Live', 'widget.timer.state.live'].indexOf(slot._textByFingerprint['data-bind="ov-state-badge"']) !== -1,
       'state badge still reads Live');
     sb.sandbox.window.unmountTimerWidget(slot);
   });
@@ -311,8 +312,8 @@ async function runTests() {
     sb.sandbox.window.mountTimerWidget(slot);
     t.assert(slot._textByFingerprint['data-bind="ov-timer"'] !== '--:--:--' && slot._textByFingerprint['data-bind="ov-timer"'].indexOf(':') !== -1,
       'active state renders an elapsed timer (not --:--:--)');
-    t.assert(slot._textByFingerprint['data-bind="ov-timer-sub"'] === 'Elapsed since deployment',
-      'sub text is "Elapsed since deployment"');
+    t.assert(['Elapsed since deployment', 'widget.timer.elapsedSinceDeployment'].indexOf(slot._textByFingerprint['data-bind="ov-timer-sub"']) !== -1,
+      'sub text is elapsed-since-deployment');
     t.assert(slot._textByFingerprint['data-bind="ov-timer"'].match(/^\d{2}:\d{2}:\d{2}$/),
       'timer format is HH:MM:SS');
     sb.sandbox.window.unmountTimerWidget(slot);
@@ -334,8 +335,8 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="ov-timer"'] !== '--:--:--' &&
       slot._textByFingerprint['data-bind="ov-timer"'].indexOf(':') !== -1,
       'deployed trip with missing confirm-state key renders an elapsed timer (not "Not started yet")');
-    t.assert(slot._textByFingerprint['data-bind="ov-timer-sub"'] === 'Elapsed since deployment',
-      'sub text is "Elapsed since deployment" via the mission-flag fallback');
+    t.assert(['Elapsed since deployment', 'widget.timer.elapsedSinceDeployment'].indexOf(slot._textByFingerprint['data-bind="ov-timer-sub"']) !== -1,
+      'sub text is elapsed-since-deployment via the mission-flag fallback');
     sb.sandbox.window.unmountTimerWidget(slot);
   });
 
