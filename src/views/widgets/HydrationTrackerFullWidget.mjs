@@ -1422,7 +1422,15 @@
       + _esc(_t('widget.hydration.mealPlannerTitle', 'Meal Planner')) + '</div>'
       + '<div class="htfp-subtitle">' + _esc(summary) + '</div></div></div>'
       + '<div class="htfp-dash-stats">'
-      + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u{1F37D}\uFE0F</span><span class="v">' + _esc(String(meals.mine.length)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashMyMeals', 'My meals')) + '</span></div>'
+      // INLINE SVG, NOT THE GLYPH — the same rule the panel's Meals stage
+      // follows. U+1F37D is Emoji_Presentation=No, so a 12px icon slot can get
+      // the text glyph, which no ordinary font carries: the platform answers
+      // with a boxed code and the tile reads as a broken icon (user report,
+      // screenshot: the plate in the "My meals" tile). `svgMeal` is the same
+      // mark the Meals stage wears and strokes with `currentColor`, so it
+      // follows the tile's colour. The emoji stays as the fallback for a
+      // surface that never loaded the UiKit registry.
+      + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS.svgMeal : '') || '\u{1F37D}\uFE0F') + '</span><span class="v">' + _esc(String(meals.mine.length)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashMyMeals', 'My meals')) + '</span></div>'
       + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u2B50</span><span class="v">' + _esc(String(meals.favCount)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashFavourites', 'Favourites')) + '</span></div>'
       + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u{1F6D2}</span><span class="v">' + _esc(String(meals.counts.toBuy)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashToBuy', 'To buy')) + '</span></div>'
       + '</div>'

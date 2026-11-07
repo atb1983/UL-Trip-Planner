@@ -542,6 +542,13 @@ function assert(condition, message) {
     'and the chevron chip that shows the open state');
   assert(planned.html.indexOf('class="htfp-dash-stat"><span class="ico" aria-hidden="true">') !== -1,
     'the stat tiles carry an icon too, so “Favourites” is not a bare number');
+  // The My meals tile is a FIXED icon slot, and U+1F37D is Emoji_Presentation=No:
+  // at 12px the platform can answer with the text glyph or a boxed code (user
+  // report: the plate in that tile). It paints the shared svgMeal drawing, the
+  // same mark the planner's Meals stage wears, with the emoji only as the
+  // fallback for a surface that never loaded the UiKit registry.
+  assert(/htfp-dash-stat[^\n]*UL_ICONS[^\n]*svgMeal/.test(source),
+    'the My meals stat paints the shared meal SVG, not the plate glyph');
   const summaryTags = planned.html.match(/<summary[^>]*>/g) || [];
   assert(/<details class="htfp-dash-sec"/.test(planned.html) && summaryTags.length > 0
     && summaryTags.every((tag) => tag.indexOf('aria-expanded') === -1),
