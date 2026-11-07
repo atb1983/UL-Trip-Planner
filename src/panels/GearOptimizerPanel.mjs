@@ -751,10 +751,13 @@
         color: ACT_BASE_COLORS[nk] || ''
       });
     }
+    // Chip order the user reads left→right: cycling sits before running (user
+    // request). The closet's own activity tokens are appended after these, so
+    // this list is the four built-ins' only ordering source.
     push('hiking', 'Hiking');
     push('walk', 'Walk');
-    push('running', 'Running');
     push('cycling', 'Cycling');
+    push('running', 'Running');
     var custom = _customActivityName();
     if (custom) push(custom);
     var items = _readClosetItems();
