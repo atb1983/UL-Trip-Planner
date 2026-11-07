@@ -1617,8 +1617,12 @@ function subHtml(m, state) {
     out += '<span class="glm-origin">' + _esc(_t('widget.gearPack.loadmap.originSimulator',
       'Projected by the Gear Optimizer \u2014 nothing here is ticked')) + '</span>';
   }
-  out += '<span><b>' + _esc(fmtKg(m.totalG)) + '</b> ' + _esc(_t('widget.gearPack.loadmap.inBag', 'in the bag')) + '</span>';
-  out += '<span><b>' + m.count + '</b> ' + _esc(_t('widget.gearPack.loadmap.itemsPlaced', 'items placed')) + '</span>';
+  /* ONE FACT PER SPAN, not one span per word: the strip is a single row at any
+     width that has the room (`.glm-sub` wraps only when it does not), and two
+     spans for a weight and its count made the row break between them at every
+     intermediate width. */
+  out += '<span><b>' + _esc(fmtKg(m.totalG)) + '</b> ' + _esc(_t('widget.gearPack.loadmap.inBag', 'in the bag')) +
+    ' \u00b7 <b>' + m.count + '</b> ' + _esc(_t('widget.gearPack.loadmap.itemsPlaced', 'items placed')) + '</span>';
   /* What you are WEARING is NOT restated here any more. It is stated twice in
      its own places — the worn-in-body tab's BADGE, which is the count of what
      that view will draw, and the figures' own pill above the person — and a
@@ -1635,18 +1639,22 @@ function subHtml(m, state) {
     out += '<span><b>' + pct + '%</b> ' + _esc(_t('widget.gearPack.loadmap.ofThe', 'of the')) + ' <b>' +
       _esc(fmtKg(m.comfortG)) + '</b> ' + _esc(_t('widget.gearPack.loadmap.comfortLoad', 'comfort load')) + '</span>';
   } else {
-    out += '<span class="glm-unknown">' + _esc(_t('widget.gearPack.loadmap.noComfort', 'Comfort load unknown — no verdict against it')) + '</span>';
-    if (m.packName) {
-      out += ' <span>' + _esc(_t('widget.gearPack.loadmap.setItOn', 'set it on')) +
-        ' <button type="button" class="glm-hint-act">' + _esc(m.packName) + '</button></span>';
-    }
+    /* The fix rides IN the same fact: "unknown" and "here is where to set it"
+       were two spans, which is what pushed the strip onto a second line. */
+    out += '<span><span class="glm-unknown">' +
+      _esc(_t('widget.gearPack.loadmap.noComfort', 'Comfort load unknown')) + '</span>' +
+      (m.packName
+        ? ' \u00b7 ' + _esc(_t('widget.gearPack.loadmap.setItOn', 'set it on')) +
+          ' <button type="button" class="glm-hint-act">' + _esc(m.packName) + '</button>'
+        : '') +
+      '</span>';
   }
   /* The load centre is MEASURED from the items on screen; the band is guidance,
      and the two are printed side by side rather than turned into a pass/fail.
      The app has no torso to judge against, and a verdict would contradict the
      module's own `food -> base` decision (see the checks). */
   if (m.cog != null) {
-    out += '<span><b>' + m.cog + '%</b> ' + _esc(_t('widget.gearPack.loadmap.cogDown', 'down the body is the load centre')) +
+    out += '<span><b>' + m.cog + '%</b> ' + _esc(_t('widget.gearPack.loadmap.cogDown', 'down the body')) +
       ' <span class="glm-aim">(' + _esc(_t('widget.gearPack.loadmap.cogAim', 'aim')) + ' ' +
       COG_AIM.top + '–' + COG_AIM.bottom + '%)</span>';
     /* NAME the zone that sets it. A measurement that sits outside its own band
@@ -1684,7 +1692,7 @@ function subHtml(m, state) {
   if (m.totalG > 0) {
     var reachG = kgOfZone(m, 'crown') + kgOfZone(m, 'lid') + kgOfZone(m, 'belt');
     out += '<span><b>' + _esc(fmtKg(reachG)) + '</b> ' +
-      _esc(_t('widget.gearPack.loadmap.reachable', 'within reach while walking')) + '</span>';
+      _esc(_t('widget.gearPack.loadmap.reachable', 'within reach')) + '</span>';
   }
   /* THE PDF CONTROL, in the same strip as the facts the printed page states, and
      DISABLED on an empty pack rather than hidden: a map of nothing is not an
@@ -2528,7 +2536,10 @@ function loadMapStylesCss() {
        vertically centered"), and it is PRE-EXISTING: the empty-pack row it
        shows up in has no worn pill in it either way. Baseline alignment is
        exact for a row of labels; `center` would leave 0.6px of the same error. */
-    '.glm-sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px;padding:10px 22px;border-bottom:1px solid var(--glm-line);background:rgba(15,23,42,0.6);font-size:12px;color:var(--glm-mute);} ' +
+    /* FIVE FACTS ON ONE LINE, when the width has it: the gaps are tight enough
+       that a desktop row is one line, and `wrap` is what keeps a 320px phone
+       readable — never `nowrap`, which would overflow. */
+    '.glm-sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:9px 22px;border-bottom:1px solid var(--glm-line);background:rgba(15,23,42,0.6);font-size:12px;color:var(--glm-mute);} ' +
     /* The EMPTY state. It sits directly under the header strip, because that is
        where a reader's eye already is after the "0 items placed" row told them
        the bag is empty — the two have to read as one statement. `role=status`
