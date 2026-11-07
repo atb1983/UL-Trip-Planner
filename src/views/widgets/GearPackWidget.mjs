@@ -3624,11 +3624,20 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         category: ghostEntry && ghostEntry.cat
       });
     }
+    // THE AUDIT IS EDITABLE ONCE THE PACK IS CONFIRMED, not only once the trip
+    // starts (user report: the Dead Weight row CTA did nothing — the rows painted
+    // as read-only `.gp-em-dw-tag` — on a pre-deploy pack the user had confirmed).
+    // Confirming says "this is the bag I carry", which is the premise the
+    // used/unused review works on, and it is the same act that unlocks the tab
+    // (`_gpEditSegState`), so the rows must agree with the stage that let the user
+    // in. An UNCONFIRMED draft stays read-only: its list is still being assembled.
+    var packConfirmed = false;
+    try { packConfirmed = (_readConfirmState() || {}).packedComplete === true; } catch (_) { packConfirmed = false; }
     return {
       items: list,
       packedKeys: _packedKeySet(packed),
       usedKeys: usedKeys,
-      live: _gpTripPhase() !== 'pre-deploy'
+      live: _gpTripPhase() !== 'pre-deploy' || packConfirmed
     };
   }
 
