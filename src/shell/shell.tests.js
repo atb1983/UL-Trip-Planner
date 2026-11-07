@@ -3778,6 +3778,16 @@ async function runTests() {
     const journalBtn = tabButton('journal');
     t.assert(journalBtn.indexOf('assets/svg/plugins/journal.svg') !== -1,
       'the deployed Journal tab paints the journal SVG');
+    // The Meals tab had NO entry in `_railIconSvg`, so it was the one tool tab
+    // still falling back to its emoji while every neighbour painted a brand SVG
+    // (user report: "the meal's sidebar icon is wrong"). It now paints the same
+    // hydration mark the H&N panel's own stage uses.
+    const mealsBtn = tabButton('hydration-and-nutrition');
+    t.assert(mealsBtn.indexOf('assets/svg/plugins/hidratation.svg') !== -1
+      && mealsBtn.indexOf('rail-tab-ico-img') !== -1,
+      'the deployed Meals tab paints the hydration SVG');
+    t.assert(mealsBtn.indexOf('\u{1F37D}') === -1,
+      '...and no longer falls back to the plate emoji');
     t.assert(journalBtn.indexOf('\u{1F4D3}') === -1,
       '...and no longer falls back to the \u{1F4D3} emoji beside it');
     // Travel Helper is PAINTED in the pinned footer block, directly above the

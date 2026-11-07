@@ -1032,6 +1032,13 @@ function globalMountRail(container) {
       map: 'assets/svg/plugins/routes.svg',
       gear: 'assets/svg/plugins/gear closet.svg',
       'gear-checklist': 'assets/svg/plugins/gear closet.svg',
+      // The Meals tab is the Hydration & Nutrition surface, and its mark is the
+      // shipped hydration plate — the same drawing the panel's own first stage
+      // wears (UL_ICONS.svgMeal). Without an entry here the rail fell back to the
+      // tab's emoji, so this one plugin was the only tab still painting a glyph
+      // while every neighbour painted its brand SVG (user report: "the meal's
+      // sidebar icon is wrong").
+      'hydration-and-nutrition': 'assets/svg/plugins/hidratation.svg',
       'gear-optimizer': 'assets/svg/plugins/gear optimizer.svg',
       calendar: 'assets/svg/plugins/calendar.svg',
       celestial: 'assets/svg/plugins/celestial outlook.svg',
