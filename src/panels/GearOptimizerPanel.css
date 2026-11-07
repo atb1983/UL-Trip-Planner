@@ -1186,8 +1186,14 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    the chip it stands in for. */
 .gop-cell[data-why] > .gop-cell-chips > .gop-chip:first-child,
 .gop-cell[data-why] > .gop-cell-chips > .gop-cell-more:first-child { padding-left: 16px; }
-.gop-cell[data-why].gop-cell-empty { padding-left: 18px; }
-.gop-cell[data-why].gop-cell-empty > .gop-cell-add { align-self: flex-start; }
+/* An empty cell's ＋ is the cell's ONLY content, so it centres on the WHOLE
+   cell — not on a gutter left for the corner overlay. The why control is a
+   14px overlay at the TOP-left and the ＋ is a 32px box on the chip line, so a
+   centred box (x = (cell − 32) / 2) clears it in any matrix column; the old
+   18px gutter plus `flex-start` parked the ＋ 9px right of centre (user: "the
+   + button doesn't show horizontally centered"). */
+.gop-cell.gop-cell-empty:has(> .gop-cell-add) { padding-left: 0; }
+.gop-cell.gop-cell-empty > .gop-cell-add { align-self: center; }
 
 .cell-req-indicator {
   position: absolute; top: 0; right: 0; z-index: 2;
