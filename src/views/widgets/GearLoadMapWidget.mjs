@@ -1031,7 +1031,11 @@ function packSceneHtml(m, state) {
      hint and both HUD rows stay pinned to its edges while the bag moves under
      them. The stage keeps its own height/overflow/container-type, so the print
      sheet's bag-plus-attachments arithmetic is untouched. */
-  out += '<div class="glmpack-viewport">';
+  /* `position:relative` is INLINE as well as in the sheet: the HUD's pinning
+     depends on this wrapper being the containing block, and a stale cached
+     stylesheet (the sheet is injected once per page) would otherwise let the
+     still-positioned STAGE become the anchor again — which is the exact bug. */
+  out += '<div class="glmpack-viewport" style="position:relative">';
   out += '<div class="glmpack-stage" tabindex="0" role="application" aria-label="' +
     _esc(_t('widget.gearPack.loadmap.orbitLabel', 'Pack view. Arrow keys rotate, plus and minus zoom, 0 resets.')) +
     '" style="--glm-bh:' + bodyH + 'px;--glm-bw:' + BODY_W +
@@ -2563,7 +2567,7 @@ function loadMapStylesCss() {
        inside a scroll container scrolls with it (user report: the HUDs moved
        when zooming). The stage stays inside at its own height; the hint and the
        two HUD rows are this element's children, so they never scroll. */
-    '.glmpack-viewport{--glm-hudband:116px;position:relative;flex:1 1 340px;min-width:0;display:flex;flex-direction:column;} ' +
+    '.glmpack-viewport{--glm-hudband:116px;position:relative;align-self:flex-start;flex:1 1 340px;min-width:0;display:flex;flex-direction:column;} ' +
     /* ONE owner for the strip the HUD reserves at the top and the bottom of
        the stage. */
     '.glmpack-stage{--glm-hudband:116px;position:relative;flex:1 1 340px;min-width:0;' +
@@ -2586,7 +2590,7 @@ function loadMapStylesCss() {
       'height:calc(var(--glm-bh,300px) + 190px);' +
       'max-height:min(70vh,max(620px,calc(var(--glm-bh,300px) + 198px)));' +
       'border:1px solid rgba(255,255,255,0.12);border-radius:12px;' +
-      'overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;' +
+      'overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;' +
       'background:radial-gradient(ellipse 70% 55% at 46% 42%, rgba(6,182,212,.07), transparent 70%),' +
       'linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));' +
       'cursor:grab;touch-action:pan-y;perspective:var(--glm-persp,1000px);perspective-origin:46% 42%;} ' +
