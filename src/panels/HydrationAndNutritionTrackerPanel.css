@@ -854,11 +854,14 @@
 .hnp-pack-open:hover{background:rgba(255,255,255,.08);border-color:rgba(148,163,184,.4);color:var(--text-primary,#f8fafc)}
 .hnp-pack-open:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* The sheet-head door (InspectorSlot's .rail-sheet-head .actions): the head's
-   controls are one compact row, so the button drops its own margins and matches
-   their height instead of pushing the row taller. The label is hidden when the
-   sheet is narrow — the 🎒 and the aria-label still name it. */
+   controls are one row, so the button drops its own margins and takes the SAME
+   box as `.rail-sheet-full` beside it — 44px tall, 12px side padding, 10px/800
+   uppercase type. At 30px it was 14px shorter than the fullscreen control it
+   sits next to (user: "same height as"), which read as a misaligned row, not a
+   deliberate hierarchy. The label is hidden when the sheet is narrow — the 🎒
+   and the aria-label still name it. */
 .rail-sheet-head .actions .hnp-head-door{display:inline-flex;align-items:center;flex:0 0 auto}
-.rail-sheet-head .actions .hnp-pack-open{margin:0;min-height:30px;padding:0 9px;font-size:10.5px}
+.rail-sheet-head .actions .hnp-pack-open{margin:0;min-height:44px;padding:0 12px;gap:6px;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
 @media (max-width:520px){.rail-sheet-head .actions .hnp-pack-open .hnp-pack-open-lbl{display:none}}
 .hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45;border-top:2px solid rgba(148,163,184,.45);margin-top:10px}
 /* The state box inside a card needs a step of its own above it. MEASURED in
