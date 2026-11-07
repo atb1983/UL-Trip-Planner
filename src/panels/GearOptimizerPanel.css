@@ -1282,6 +1282,9 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   font-size: 14px; font-weight: 800; color: #fbbf24; letter-spacing: 0.3px;
 }
 .sim-cockpit-grid {
+  /* A small breath above the cockpit grid: it sat flush against the row above
+     and read as one ragged block. 10px keeps the 12px gap rhythm. */
+  margin-top: 10px;
   display: grid; grid-template-columns: minmax(220px, 0.9fr) minmax(320px, 1.35fr) minmax(220px, 0.9fr); gap: 12px;
 }
 @media (max-width: 900px) {
