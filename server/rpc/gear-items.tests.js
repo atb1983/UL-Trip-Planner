@@ -283,7 +283,7 @@ async function run() {
   );
   // Regression: addGearItemServer accepts the (item, { allowDuplicate }) 2-arg
   // shape the clients send. The schema must not reject a 2-element args array
-  // with "Too big: expected array to have <=1 items".
+  // with "Too big: expected array to have at most 1 item".
   const dupAllowed = await handler.execute('addGearItemServer', [
     { name: 'Regression Dup', brand: 'Acme', weight: 100 },
     { allowDuplicate: true },
