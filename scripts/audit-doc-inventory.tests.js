@@ -73,13 +73,11 @@ function cleanFiles(extra = {}) {
     'docs/00-index/ROADMAP_STATUS.json5': '{ "evidence": ["docs/threat-model.md"] }\n',
     'docs/threat-model.md': '# Threat model\n\nCovers `server/app.js`.\n',
     'server/app.js': '// the app\n',
-    // `REQUIRED_DOCS` carries `docs/archive/README.md` — the archive's own
-    // README, which the gate needs to know it is pointed at something at all.
-    // The fixture still spelled the archive `docs/05-archive/`, so that probe was
-    // MISSING and every "clean corpus" case below failed with `probe-missing`.
-    // The fixture was out of date, not the gate: ARCHIVE_DIR is `docs/archive/`
-    // and the probe name is `ARCHIVE_DIR + 'README.md'` (audit-doc-inventory.mjs).
+    // The archive README is no longer a required probe — it was deleted as an
+    // empty note — but the archive-exemption test below still needs it present.
+    // The live anchor set now uses the incident-response runbook.
     'docs/archive/README.md': '# archive\n\nPolicy; see `docs/00-index/AUDIT.md`.\n',
+    'docs/runbooks/incident-response.md': '# incident response\n\nSee `server/app.js`.\n',
     'docs/runbooks/local-development.md': '# local dev\n\nRun `server/app.js`.\n',
     'docs/runbooks/production-deploy.md': '# deploy\n\nDeploys `server/app.js`.\n',
     ...extra,
@@ -391,8 +389,8 @@ test('the floor and the probes describe a real corpus, not constants', () => {
   assert.ok(REQUIRED_DOCS.includes('AGENTS.md'));
   assert.ok(REQUIRED_DOCS.includes('docs/00-index/ROADMAP_STATUS.json5'),
     'the manifest is the inventory — its absence is what this gate exists to notice');
-  assert.ok(REQUIRED_DOCS.includes('docs/archive/README.md'),
-    'the archive policy is part of the contract this gate enforces');
+  assert.ok(REQUIRED_DOCS.includes('docs/runbooks/incident-response.md'),
+    'the incident runbook is part of the contract this gate enforces');
 });
 
 // ───────────────────────────────────────────────────────────────────────────
