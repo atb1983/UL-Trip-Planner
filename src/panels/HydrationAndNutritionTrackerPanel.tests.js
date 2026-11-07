@@ -4388,14 +4388,20 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const css2 = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
     t.assert(css2.indexOf('hnp-pack-action') === -1,
       'the removed pill keeps no CSS rule behind it');
-    // …and the door's NEW home is the sheet head, immediately after the ⛶ / Exit
+    // …and the door's NEW home is the sheet head, immediately BEFORE the ⛶ / Exit
     // control. The harness has no sheet chrome and no document, so the placement
     // is pinned structurally rather than by mounting.
     const hnpSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
     t.assert(hnpSrc.indexOf("querySelector('.rail-sheet-head')") !== -1
-      && /actions\.insertBefore\(holder, closeBtn\)/.test(hnpSrc)
+      && /actions\.insertBefore\(holder, full\)/.test(hnpSrc)
       && hnpSrc.indexOf("[data-hnp-head-door]") !== -1,
-      'the door mounts into the sheet head, immediately LEFT of the ✕ control');
+      'the door mounts into the sheet head, immediately LEFT of the ⛶ full-screen control');
+    // ⛶ is the anchor and ✕ is only the fallback: the door leads OUT of the
+    // panel, so the reader meets the destination before the chrome that
+    // dismisses the sheet, and the sheet's ⛶ / ✕ pair stays contiguous.
+    t.assert(hnpSrc.indexOf('actions.insertBefore(holder, full)')
+      < hnpSrc.indexOf('actions.insertBefore(holder, closeBtn)'),
+      'the full-screen control is tried before the ✕ fallback, so the door lands on its left');
     t.assert(css2.indexOf('.rail-sheet-head .actions .hnp-pack-open') !== -1,
       'and the head styles it as one of its own compact controls');
     // The head mounts the same ONE builder (`hnpSrc`, read above), so the door
