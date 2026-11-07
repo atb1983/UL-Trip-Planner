@@ -5850,6 +5850,8 @@ async function runTests() {
       'exact-name pair keeps the lightest (260) and flags the heavier 340g as the sell candidate');
     t.assert(dupes.groups[1].reason.indexOf('temperature') !== -1 && dupes.groups[1].sell[0].name === 'Hiking Pants',
       'same-role redundant pair flags the heavier same-temp alternative to sell');
+    t.assert(dupes.groups[0].kind === 'exact' && dupes.groups[1].kind === 'redundant',
+      'duplicate groups carry a language-independent exact/redundant kind');
 
     // Modal markup: sections, escaped names, success CTA.
     const html = gcObj.buildRecommendations(items, GK);
@@ -5992,6 +5994,83 @@ async function runTests() {
       { id: '2', name: 'Item B', weight: 120, category: 'Other' },
     ], GK);
     t.assert(unrec.count === 0, 'unrecognized items without a subcategory are never grouped as same-role');
+  });
+
+  // ─── GearClosetPanel duplicate advice honours full coverage ──────
+  // User report: a heavier softshell was being sold against a lighter UL shell
+  // even though it covered more temperature bands; boots and running shoes are
+  // also not interchangeable just because a temperature band overlaps.
+  await tester.group('GearClosetPanel: duplicate advice requires full temperature and activity coverage', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: [] });
+    const gcObj = gcWin.GearClosetPanel;
+    const GK = gcWin.GearKit;
+    const dupes = (items) => gcObj._recoDuplicates(items, GK);
+    const shell = (over) => Object.assign({
+      category: 'Clothing 🧥',
+      subcategory: 'Clothing 🧥>Shells',
+      bestForActivity: 'hiking;walk'
+    }, over);
+
+    // The heavier shell covers extra bands, so selling it would lose cold
+    // coverage even though the UL shell is lighter.
+    const heavierBroader = dupes([
+      shell({ id: 'ul', name: 'UL Softshell', weight: 320, bestForTemp: 'range5_8;range8_12' }),
+      shell({ id: 'std', name: 'Softshell', weight: 480, bestForTemp: 'range2_5;range5_8;range8_12;range12_15' }),
+    ]);
+    t.assert(heavierBroader.count === 0 && heavierBroader.drop === 0,
+      'a heavier softshell that covers extra temperature bands is kept, not sold');
+
+    // The reverse is a real saving: the lighter shell covers everything the
+    // heavier one does, so only the heavier, narrower one is redundant.
+    const broaderLighter = dupes([
+      shell({ id: 'ul', name: 'UL Softshell', weight: 320, bestForTemp: 'range2_5;range5_8;range8_12;range12_15' }),
+      shell({ id: 'std', name: 'Softshell', weight: 480, bestForTemp: 'range5_8;range8_12' }),
+    ]);
+    t.assert(broaderLighter.count === 1 && broaderLighter.groups[0].keepName === 'UL Softshell'
+      && broaderLighter.groups[0].sell[0].name === 'Softshell',
+      'a lighter shell that covers at least the same bands replaces the heavier narrower one');
+
+    // Activities are coverage too: adding running to an otherwise identical
+    // heavier shell makes it earn its place, exactly like an extra band.
+    const extraActivity = dupes([
+      shell({ id: 'ul', name: 'UL Softshell', weight: 320, bestForTemp: 'range8_12', bestForActivity: 'hiking' }),
+      shell({ id: 'std', name: 'Softshell', weight: 480, bestForTemp: 'range8_12', bestForActivity: 'hiking;running' }),
+    ]);
+    t.assert(extraActivity.count === 0,
+      'a heavier shell that adds an activity is kept, not sold');
+
+    // Same temperature bands, different activity sets: not interchangeable.
+    const differentActivity = dupes([
+      shell({ id: 'h', name: 'Trail Shell', weight: 300, bestForTemp: 'range8_12', bestForActivity: 'hiking' }),
+      shell({ id: 'r', name: 'Trail Shell 2', weight: 340, bestForTemp: 'range8_12', bestForActivity: 'running' }),
+    ]);
+    t.assert(differentActivity.count === 0,
+      'two shells with different activity coverage are not sold against each other');
+
+    // Boots and running shoes are different roles, not one role with two names.
+    const bootsVsRunning = dupes([
+      { id: 'boot', name: 'Hiking Boots', weight: 600, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Footwear', bestForTemp: 'range2_5;range5_8', bestForActivity: 'hiking' },
+      { id: 'run', name: 'Running Shoes', weight: 280, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Footwear', bestForTemp: 'range2_5;range5_8', bestForActivity: 'running' },
+    ]);
+    t.assert(bootsVsRunning.count === 0,
+      'boots and running shoes are never grouped even when their temperature bands overlap');
+
+    // "Bottoms" is not one garment: shorts, tights and storm pants are separate.
+    const shortsVsPants = dupes([
+      { id: 'shorts', name: 'Running Shorts', weight: 130, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15;range15_18', bestForActivity: 'running' },
+      { id: 'pants', name: 'Storm Pants', weight: 380, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15;range15_18', bestForActivity: 'running' },
+    ]);
+    t.assert(shortsVsPants.count === 0,
+      'running shorts and storm pants are different garment types, not duplicates');
+
+    // A literal same-name pair is still duplicate evidence, but the broader
+    // entry is not sold just because the other entry is lighter.
+    const exactNameDifferentCoverage = dupes([
+      shell({ id: 'narrow', name: 'Softshell', weight: 320, bestForTemp: 'range5_8;range8_12' }),
+      shell({ id: 'broad', name: 'Softshell', weight: 480, bestForTemp: 'range2_5;range5_8;range8_12;range12_15' }),
+    ]);
+    t.assert(exactNameDifferentCoverage.count === 0,
+      'an exact-name pair with different coverage is not blindly sold');
   });
 
   // ─── GearClosetPanel group counters track the filtered view ─────
