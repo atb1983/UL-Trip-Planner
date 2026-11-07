@@ -140,7 +140,7 @@ function gearPackMissingMandatory() {
 import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
-import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackConfirm, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames } from '/js/widgets/GearPackEditModal.mjs';
+import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames } from '/js/widgets/GearPackEditModal.mjs';
 // The Load Map is reached from the footer's `onLoadMap` hook, so the widget is
 // an ordinary static dependency here rather than something resolved at call time.
 import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '/js/widgets/GearLoadMapWidget.mjs';
@@ -2575,11 +2575,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // checklist and the dead-weight audit — and a finished trip opens on the
   // audit. `summary` is deliberately absent from this list, not hidden by a
   // condition elsewhere: the segmented control is built from it.
-  // FIVE STAGES, and the fifth is a REAL one: the confirm gate is the act the
-  // other four lead to, so it has a step and a view of its own rather than a
-  // status chip glued to the end of the list (user request: "move the confirm
-  // gate into the pack flow strip as a real fifth step with a view").
-  var GP_EDIT_SEG_MODES = ['edit', 'packmap', 'summary', 'deadweight', 'confirm'];
+  // FOUR STAGES, and no gate: confirming the pack is the footer's green CTA,
+  // which closes the checklist from inside the view the user is already in —
+  // as a fifth stage it announced a step nobody had to take from the strip and
+  // restated that button (user request: "remove this one"). Membership here is
+  // "this mode exists", so `confirm` is no longer a member.
+  var GP_EDIT_SEG_MODES = ['edit', 'packmap', 'summary', 'deadweight'];
 
   // Stages the user has already been THROUGH (user request: "mark as done what
   // the user completes"). Leaving a stage is the evidence that its job is done:
@@ -2658,15 +2659,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // pack is finished even while its own list is in front of the user. The
     // "never tick the stage you are working in" rule is about a REVIEW stage
     // that has not been read yet, not about an act the user already performed.
-    // Two stages finish by PERFORMING their act (Edit's confirmation, and the
-    // gate itself), so their tick survives being on screen; the review stages
-    // keep the "only once behind you" rule.
-    done.confirm = packConfirmed;
-    var settled = { edit: packConfirmed, confirm: packConfirmed };
-    // The gate is available in every phase: it is the step that asks for the
-    // act the others prepare, so nothing may lock it behind itself.
-    if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, confirm: true, def: 'deadweight', done: done, settled: settled };
-    if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, confirm: true, def: 'deadweight', done: done, settled: settled };
+    var settled = { edit: packConfirmed };
+    if (phase === 'complete') return { edit: false, packmap: hasRows, deadweight: true, summary: true, def: 'deadweight', done: done, settled: settled };
+    if (phase === 'active') return { edit: true, packmap: hasRows, deadweight: true, summary: hasRows, def: 'deadweight', done: done, settled: settled };
     // PRE-DEPLOY: the audit unlocks when the pack is CONFIRMED, not when the
     // trip starts (user request: "this is available when the user confirms the
     // pack, otherwise remains locked"). Confirming is the act that says "this is
@@ -2674,7 +2669,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // about; before it the list is still being drafted. The ACTIVE phase keeps
     // its own unlock, so a user who never confirms still reaches the audit by
     // starting the trip.
-    return { edit: true, packmap: hasRows, deadweight: packConfirmed, summary: hasRows, confirm: true, def: 'edit', done: done, settled: settled };
+    return { edit: true, packmap: hasRows, deadweight: packConfirmed, summary: hasRows, def: 'edit', done: done, settled: settled };
   }
 
   // Segment labels: the DICT VALUE carries the icon, so a label is resolved
@@ -2684,8 +2679,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     edit: ['widget.gearpack.seg.edit', 'Edit Pack'],
     packmap: ['widget.gearpack.seg.packmap', 'How to Pack'],
     deadweight: ['widget.gearpack.seg.deadweight', 'Dead Weight'],
-    summary: ['widget.gearpack.seg.summary', 'Summary'],
-    confirm: ['widget.gearpack.seg.confirm', 'Confirm']
+    summary: ['widget.gearpack.seg.summary', 'Summary']
   };
 
   // Why a locked segment is locked — stated on the control itself, so the
@@ -2754,25 +2748,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     try { progress = gearPackChecklistProgress(); } catch (_) { progress = null; }
     var packedN = progress ? (Number(progress.packed) || 0) : 0;
     var totalN = progress ? (Number(progress.total) || 0) : 0;
-    var packConfirmedNow = false;
-    try { packConfirmedNow = (_readConfirmState() || {}).packedComplete === true; } catch (_) { packConfirmedNow = false; }
     var meta = {
       edit: totalN > 0
         ? _tGpFormat('widget.gearpack.journey.packed', '{packed} of {total} packed', { packed: packedN, total: totalN })
         : _tGp('widget.gearpack.journey.empty', 'No gear yet'),
       packmap: _tGp('widget.gearpack.journey.packmap', 'Optional \u00b7 where each item goes'),
       deadweight: _tGp('widget.gearpack.journey.deadweight', 'Mark what you didn\u2019t use'),
-      summary: _tGp('widget.gearpack.journey.summary', 'Weight, gaps, dead weight'),
-      // The gate's meta states the fact the chip used to carry, on the stage
-      // that now owns it.
-      confirm: packConfirmedNow
-        ? _tGp('widget.gearpack.journey.confirmDoneMeta', 'Locked in')
-        : _tGp('widget.gearpack.journey.confirmMeta', 'Lock the checklist in')
+      summary: _tGp('widget.gearpack.journey.summary', 'Weight, gaps, dead weight')
     };
     // Shared registry icons, not glyphs: the strip is chrome, and a text glyph
     // has no font guarantee (AGENTS §5.1 / UiKit). `svgLayers` stands for the
     // load map: the pack's contents stacked by where they go.
-    var icons = { edit: 'svgPencil', packmap: 'svgLayers', deadweight: 'svgScale', summary: 'svgChart', confirm: 'svgCheck' };
+    var icons = { edit: 'svgPencil', packmap: 'svgLayers', deadweight: 'svgScale', summary: 'svgChart' };
     var body = '';
     var seq = 0;
     for (var i = 0; i < GP_EDIT_SEG_MODES.length; i++) {
@@ -2813,16 +2800,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         + '<span class="gp-em-jstep-meta">' + _esc(meta[m] || '') + '</span>'
         + '</span></button></li>';
     }
-    // Files the fifth step like every other one, including its locked-region
-    // target; the confirm stage is never locked (it is the gate itself).
+    // Files every stage, including its locked-region target.
     return '<nav class="gp-em-journey" aria-label="'
       + _esc(_tGp('widget.gearpack.journey.aria', 'Pack flow')) + '">'
       + '<ol class="gp-em-journey-list">' + body + '</ol></nav>'
       + '<span class="sr-only" id="gp-em-locked-edit"></span>'
       + '<span class="sr-only" id="gp-em-locked-packmap"></span>'
       + '<span class="sr-only" id="gp-em-locked-deadweight"></span>'
-      + '<span class="sr-only" id="gp-em-locked-summary"></span>'
-      + '<span class="sr-only" id="gp-em-locked-confirm"></span>';
+      + '<span class="sr-only" id="gp-em-locked-summary"></span>';
   }
 
 
@@ -3864,26 +3849,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * state, read through the same pair the strip reads. The view writes nothing —
    * confirming stays the footer's one control — so there is no seam here that
    * could disagree with it. */
-  function _renderEditModalConfirmForHost(mainEl) {
-    var progress = null;
-    try { progress = gearPackChecklistProgress(); } catch (_) { progress = null; }
-    var confirmed = false;
-    try { confirmed = (_readConfirmState() || {}).packedComplete === true; } catch (_) { confirmed = false; }
-    renderGearPackConfirm(mainEl, {
-      esc: _esc,
-      t: _tGp,
-      tFormat: _tGpFormat,
-      progress: progress || { packed: 0, total: 0 },
-      confirmed: confirmed
-    });
-  }
-
   function _renderEditModalMode(session, nextMode, mainEl, view) {
     if (!session || !mainEl) return;
     var mode = nextMode;
     if (mode === 'packmap') { _renderEditModalPackMap(mainEl); return; }
     if (mode === 'summary') { _renderEditModalSummary(mainEl); return; }
-    if (mode === 'confirm') { _renderEditModalConfirmForHost(mainEl); return; }
     var props = session.props || {};
     var mountCanvas = (typeof window !== 'undefined' &&
       typeof window.mountGearPackWidget === 'function' &&

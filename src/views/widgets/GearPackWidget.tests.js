@@ -352,7 +352,7 @@ function makeFakeEl(tag) {
         // disabled) so its "unlocks once you confirm the pack" reason can be
         // announced — a stub that hard-codes availability would let a regression
         // that re-adds `disabled` pass.
-        this._els['[data-gp-em-mode]'] = ['edit', 'packmap', 'summary', 'deadweight', 'confirm'].map((mode, mi) => {
+        this._els['[data-gp-em-mode]'] = ['edit', 'packmap', 'summary', 'deadweight'].map((mode, mi) => {
           const b = makeFakeEl('button');
           b.setAttribute('data-gp-em-mode', mode);
           b.setAttribute('aria-current', mi === 0 ? 'step' : 'false');
@@ -2812,14 +2812,18 @@ async function runTests() {
     t.assert(/function _gpCompareScenario\(\)[\s\S]{0,800}?tempLow[\s\S]{0,400}?tempHigh[\s\S]{0,600}?simTemp/.test(mjsSrc)
       && /function _gpCompareScenario\(\)[\s\S]{0,1400}?act !== 'any'[\s\S]{0,120}?scenario\.act/.test(mjsSrc),
       'the scenario is the trip\u2019s own temperature and activity');
-    // The confirm gate is a REAL FIFTH STAGE now (user request: "move the
-    // confirm gate into the pack flow strip as a real fifth step with a view"):
-    // it is a navigable step with its own view, never a status chip glued to the
-    // end of the list — the chip that used to sit here is still gone.
-    t.assert(/\['edit', 'packmap', 'summary', 'deadweight', 'confirm'\]/.test(mjsSrc),
-      'the flow strip declares the confirm gate as the fifth stage');
-    t.assert(/mode === 'confirm'/.test(mjsSrc) && /renderGearPackConfirm/.test(mjsSrc),
-      '…and routes it to its own view');
+    // FOUR STAGES AND NO GATE (user request: "remove this one"): confirming is
+    // the footer's green CTA, which closes the checklist from the view the user
+    // is already in — as a fifth stage it announced a step nobody had to take
+    // from the strip, and restated that button. The stage, its view route and
+    // its locked-region target go with it: a mode nothing can enter is a control
+    // with no destination.
+    t.assert(/\['edit', 'packmap', 'summary', 'deadweight'\]/.test(mjsSrc),
+      'the flow strip declares its four stages, ending on Dead Weight');
+    t.assert(/mode === 'confirm'/.test(mjsSrc) === false
+      && /renderGearPackConfirm/.test(mjsSrc) === false
+      && mjsSrc.indexOf('gp-em-locked-confirm') === -1,
+      '…and the confirm stage, its route and its locked target are gone, not hidden');
     t.assert(mjsSrc.indexOf('gp-em-jstep--status') === -1
       && mjsSrc.indexOf('gp-em-jconfirm') === -1,
       'and the removed status chip has not come back');
@@ -4205,9 +4209,13 @@ async function runTests() {
     t.assert(pre.ov._innerHTML.indexOf('data-gp-em-mode="summary"') !== -1
       && pre.ov._innerHTML.indexOf('data-gp-em-mode="edit"') !== -1
       && pre.ov._innerHTML.indexOf('data-gp-em-mode="deadweight"') !== -1
-      && pre.ov._innerHTML.indexOf('data-gp-em-mode="packmap"') !== -1
-      && pre.ov._innerHTML.indexOf('data-gp-em-mode="confirm"') !== -1,
-      'the flow strip renders all five stages, so the order of the pack work is on screen');
+      && pre.ov._innerHTML.indexOf('data-gp-em-mode="packmap"') !== -1,
+      'the flow strip renders its four stages, so the order of the pack work is on screen');
+    // …and Confirm is NOT one of them (user request: "remove this one"): the
+    // gate is the footer CTA, so the strip paints no button for it in any phase.
+    t.assert(pre.ov._innerHTML.indexOf('data-gp-em-mode="confirm"') === -1
+      && pre.ov._innerHTML.indexOf('gp-em-tab-confirm') === -1,
+      'and the Confirm stage is off the strip — the footer CTA is the gate');
     t.assert(segMarkup(pre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1
       && segMarkup(pre.ov._innerHTML, 'edit').indexOf('aria-current="step"') !== -1,
       'created: the checklist segment is active and the modal opens on it');
@@ -17311,11 +17319,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    still holds for every control the user did NOT ask to change, which is
     //    what the three per-segment assertions below check.
     const live = setup();
-    // ONE SVG PER STAGE — five of them now that the confirm gate is a real
-    // stage. The header's remaining actions keep their emoji, so nothing else
-    // contributes a glyph here.
-    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 5,
-      'each of the five flow stages draws a shared .ul-ico-svg (got '
+    // ONE SVG PER STAGE — four of them, now that the confirm gate is the footer
+    // CTA rather than a stage (user request: "remove this one"). The header's
+    // remaining actions keep their emoji, so nothing else contributes a glyph
+    // here, and the count is HARD so a stage added or dropped fails loudly.
+    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 4,
+      'each of the four flow stages draws a shared .ul-ico-svg (got '
         + (live.head.match(/ul-ico-svg/g) || []).length + ')');
     // The title's glyph is the CATALOGUE's pack icon, read from the catalogue
     // rather than hardcoded here — so if the app's gear-pack mark ever changes,
@@ -17653,7 +17662,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     // Switching segments must not swap in an Update Pack button.
     const segBtns = ov.querySelector('[data-gp-em-mode]');
-    t.assert(Array.isArray(segBtns) && segBtns.length === 5, 'the modal exposes its five flow stages (the confirm gate is the fifth)');
+    t.assert(Array.isArray(segBtns) && segBtns.length === 4,
+      'the modal exposes its four flow stages — Confirm is the footer CTA, not a stage');
     const editSeg = segBtns[0];
     editSeg.fire('click', { stopPropagation: function () {} });
     t.assert(foot.innerHTML.indexOf('gw-progress-card') !== -1
