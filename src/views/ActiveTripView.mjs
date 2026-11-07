@@ -1087,7 +1087,7 @@ var AT_OV_SCORE_MARKUP =
         ariaLabel: 'Mission score 0 of 100', title: 'Mission score 0 of 100',
         valueBind: 'at-ov-score-value'
       })
-    : '<div class="hr-ring" id="at-ov-score" role="img" aria-label="Mission score 0 of 100" title="Mission score 0 of 100" data-hr-ring="1">' +
+    : '<div class="hr-ring" id="at-ov-score" role="img" aria-label="' + _atT('at.score.missionAriaFallback','Mission score 0 of 100') + '" title="' + _atT('at.score.missionAriaFallback','Mission score 0 of 100') + '" data-hr-ring="1">' +
         '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">' +
           '<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />' +
           '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" class="hr-fill" id="at-ov-score-fill" transform="rotate(-90 50 50)" />' +
@@ -1539,7 +1539,7 @@ var AT_HERO_TEMPLATE = `
            BEFORE Gear & Audit — water and food are the items a walker runs out
            of first, and the card is the one that says how much of the plan was
            actually consumed). -->
-      <button type="button" class="at-wrap-card status-hnp" id="at-wrap-card-hnp" data-at-wrap-action="hnp" aria-label="Review Hydration and Nutrition">
+      <button type="button" class="at-wrap-card status-hnp" id="at-wrap-card-hnp" data-at-wrap-action="hnp" data-i18n-aria-label="at.wrap.hnp.aria" aria-label="Review Hydration and Nutrition">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">💧</span>
@@ -1561,7 +1561,7 @@ var AT_HERO_TEMPLATE = `
       </button>
 
       <!-- 2. Gear & Dead Weight -->
-      <button type="button" class="at-wrap-card status-attention" id="at-wrap-card-gear" data-at-wrap-action="gear" aria-label="Audit Gear and Dead Weight">
+      <button type="button" class="at-wrap-card status-attention" id="at-wrap-card-gear" data-at-wrap-action="gear" data-i18n-aria-label="at.wrap.gear.aria" aria-label="Audit Gear and Dead Weight">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">🎒</span>
@@ -1583,7 +1583,7 @@ var AT_HERO_TEMPLATE = `
       </button>
 
       <!-- 2. Trail Journal -->
-      <button type="button" class="at-wrap-card status-journal" id="at-wrap-card-journal" data-at-wrap-action="journal" aria-label="Audit Trail Journal">
+      <button type="button" class="at-wrap-card status-journal" id="at-wrap-card-journal" data-at-wrap-action="journal" data-i18n-aria-label="at.wrap.journal.aria" aria-label="Audit Trail Journal">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">📓</span>
@@ -1609,7 +1609,7 @@ var AT_HERO_TEMPLATE = `
            ticks, a bike's drivetrain. Built from THIS trip's own facts
            (js/gear-care.mjs), never from a generic article, and it writes
            nothing: care happens after the record was closed. -->
-      <button type="button" class="at-wrap-card status-care" id="at-wrap-card-care" data-at-wrap-action="care" aria-label="Open the gear care plan">
+      <button type="button" class="at-wrap-card status-care" id="at-wrap-card-care" data-at-wrap-action="care" data-i18n-aria-label="at.wrap.care.aria" aria-label="Open the gear care plan">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">\uD83E\uDDFC</span>
@@ -1631,7 +1631,7 @@ var AT_HERO_TEMPLATE = `
       </button>
 
       <!-- 3. Milestones & Badges -->
-      <button type="button" class="at-wrap-card status-milestones" id="at-wrap-card-badges" data-at-wrap-action="badges" aria-label="View Milestones and Badges">
+      <button type="button" class="at-wrap-card status-milestones" id="at-wrap-card-badges" data-at-wrap-action="badges" data-i18n-aria-label="at.wrap.badges.aria" aria-label="View Milestones and Badges">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">🎖️</span>
@@ -1657,7 +1657,7 @@ var AT_HERO_TEMPLATE = `
            GPX Track (only when the trip has a loaded route) and a shareable
            Social Card image. Previously PDF "didn't work" because the card
            was the only affordance and GPX/Card were listed but never wired. -->
-      <button type="button" class="at-wrap-card status-export" id="at-wrap-card-export" data-at-wrap-action="export" aria-label="Share and Export Trip" aria-haspopup="dialog">
+      <button type="button" class="at-wrap-card status-export" id="at-wrap-card-export" data-at-wrap-action="export" data-i18n-aria-label="at.wrap.export.aria" aria-label="Share and Export Trip" aria-haspopup="dialog">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">📤</span>
@@ -1702,7 +1702,7 @@ var AT_HERO_TEMPLATE = `
         </div>
       </div>
       <div class="at-wrap-footer-actions">
-        <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" aria-label="Return to Dashboard">
+        <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" data-i18n-aria-label="at.wrap.dashboardAria" aria-label="Return to Dashboard">
           <span aria-hidden="true">🏠</span> <span data-i18n="wrapHub.footer.dashboardCta">Return to Dashboard →</span>
         </button>
       </div>
@@ -2246,8 +2246,8 @@ var AT_CANVAS_TEMPLATE =
     // Trip Designer's (user request). The stage a trip is really at is stated
     // below by the roadmap's three phases, which name the same stages from the
     // same owner.
-    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
-    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>' +
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" data-i18n-aria-label="at.nav.backDashboardAria" aria-label="Back to Dashboard" data-i18n="at.nav.backDashboard">← Dashboard</button>' +
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">← Trip Designer</button>' +
     '<div class="at-canvas-title-group">' +
       '<h2 class="at-canvas-title">Current Trip</h2>' +
     '</div>' +
@@ -2265,7 +2265,7 @@ var AT_CANVAS_TEMPLATE =
         AT_SECONDARY_GRID_TEMPLATE +
       '</div>' +
     '</div>' +
-    '<aside class="at-canvas-side" id="at-canvas-side" aria-label="Side panel">' +
+    '<aside class="at-canvas-side" id="at-canvas-side" data-i18n-aria-label="at.side.panelAria" aria-label="Side panel">' +
       '<button type="button" class="at-side-collapse-btn" id="at-side-collapse-btn" aria-label="Collapse sidebar" title="Collapse sidebar" data-i18n-aria-label="at.sidebar.collapse" data-i18n-title="at.sidebar.collapse" aria-expanded="true"><span class="at-side-collapse-arrow" aria-hidden="true">›</span></button>' +
       // Briefing side panel — TODO-item polish: hardcoded hex top border
       // + inline copy styles moved to token classes (.at-side-briefing*).
@@ -2315,7 +2315,7 @@ var AT_CANVAS_TEMPLATE =
         // Weight card is collapsible too (user request, #59) — same chevron
         // pattern as category + hydration; collapsed keeps the .gw-head.
         '<div class="at-side-card at-side-collapsible" id="at-side-gear-weight" style="border-top:3px solid var(--accent,#06b6d4);">' +
-          '<button type="button" class="at-side-collapse-btn" data-at-collapse="weight" aria-expanded="true" aria-controls="at-side-weight-content" aria-label="Collapse Weight Breakdown" title="Collapse">▾</button>' +
+          '<button type="button" class="at-side-collapse-btn" data-at-collapse="weight" aria-expanded="true" aria-controls="at-side-weight-content" data-i18n-aria-label="at.side.collapseWeight" data-i18n-title="common.collapse" aria-label="Collapse Weight Breakdown" title="Collapse">▾</button>' +
           '<div id="at-side-weight-content"></div>' +
         '</div>' +
         // Hydration & Nutrition card (user request): mirrors the planner
@@ -2325,7 +2325,7 @@ var AT_CANVAS_TEMPLATE =
         // Both cards are collapsible (user request) — the chevron toggles
         // .collapsed and the widget head stays as the collapsed header.
         '<div class="at-side-card at-side-collapsible" id="at-side-gear-hydration" style="border-top:3px solid #38bdf8;">' +
-          '<button type="button" class="at-side-collapse-btn" data-at-collapse="hydration" aria-expanded="true" aria-controls="at-side-hydration-content" aria-label="Collapse Hydration &amp; Nutrition Planner" title="Collapse">▾</button>' +
+          '<button type="button" class="at-side-collapse-btn" data-at-collapse="hydration" aria-expanded="true" aria-controls="at-side-hydration-content" data-i18n-aria-label="at.side.collapseHydration" data-i18n-title="common.collapse" aria-label="Collapse Hydration &amp; Nutrition Planner" title="Collapse">▾</button>' +
           '<div id="at-side-hydration-content"></div>' +
         '</div>' +      '</div>' +
     '</aside>' +
