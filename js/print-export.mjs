@@ -1230,7 +1230,7 @@
         }
         out += '<div class="care-item">' +
           '<div class="section-head" style="margin:10px 0 4px;"><h2>' +
-            _esc(String(meal.icon || '\uD83C\uDF7D') + ' ' + String(meal.name || 'Meal')) + '</h2>' +
+            _esc(String(meal.icon || '\uD83C\uDF7D\uFE0F') + ' ' + String(meal.name || 'Meal')) + '</h2>' +
             '<span class="sec-count">' + _esc(String(Number(meal.servings) || 0)) + ' \u00d7</span>' +
             '<span class="sec-count">' + _esc(meal.packed
               ? _gt('panel.hydrationNutrition.printPacked', 'packed')
@@ -1338,8 +1338,8 @@
       '<style>' + _buildStyles() + '</style>',
       '<\/head><body>',
       '<div class="report">',
-      '<div class="notice no-print">\uD83C\uDF7D This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
-      '<div class="hero"><div class="hero-activity">\uD83C\uDF7D Hydration &amp; Nutrition</div>' +
+      '<div class="notice no-print">\uD83C\uDF7D\uFE0F This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="hero-activity">\uD83C\uDF7D\uFE0F Hydration &amp; Nutrition</div>' +
         (meta ? '<div class="meta">' + _esc(meta) + '</div>' : '') +
         '<h1>' + _esc(title) + '</h1></div>',
       body || '<p>No meals picked yet.</p>',
