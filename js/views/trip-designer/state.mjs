@@ -527,7 +527,7 @@ globalThis.DETAILS_TEMPLATE = `
           <label class="td-field-label" for="td-trip-name" data-i18n="designer.details.name">Trip Name</label>
           <div class="td-input-wrap">
             <span class="td-input-icon" aria-hidden="true">📛</span>
-            <input type="text" id="td-trip-name" class="td-form-input" placeholder="e.g. Summer Sierra Trek" autocomplete="off" maxlength="60" />
+            <input type="text" id="td-trip-name" class="td-form-input" placeholder="e.g. Summer Sierra Trek" data-i18n-placeholder="designer.details.tripNamePlaceholder" autocomplete="off" maxlength="60" />
           </div>
         </div>
         <div class="td-details-group">
@@ -537,7 +537,7 @@ globalThis.DETAILS_TEMPLATE = `
           <button type="button" class="td-detail-pill" id="td-distance-pill"
                   aria-haspopup="dialog" aria-expanded="false">
             <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
-            <span class="td-detail-pill-val" id="td-distance-pill-val">No distance set</span>
+            <span class="td-detail-pill-val" id="td-distance-pill-val" data-i18n="designer.details.noDistance">No distance set</span>
           </button>
           <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Estimated distance" data-i18n-aria-label="designer.details.distance" hidden>
             <div id="td-inline-distance-host"></div>
@@ -561,7 +561,7 @@ globalThis.DETAILS_TEMPLATE = `
                  a text-default codepoint falls through the whole font chain and
                  renders as the OS last-resort box. -->
             <span class="td-detail-pill-ico" id="td-elevation-pill-ico" aria-hidden="true"></span>
-            <span class="td-detail-pill-val" id="td-elevation-pill-val">No elevation set</span>
+            <span class="td-detail-pill-val" id="td-elevation-pill-val" data-i18n="designer.details.noElevation">No elevation set</span>
           </button>
           <div class="td-inline-picker" id="td-inline-elevation-picker" role="dialog" aria-label="Elevation gain" data-i18n-aria-label="designer.details.elevation" hidden>
             <div id="td-inline-elevation-host"></div>

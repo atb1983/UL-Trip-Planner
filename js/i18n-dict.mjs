@@ -6883,6 +6883,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // forecast strip also states). It NAMES the band the pills sit in, so the
     // strip reads as a subject rather than as loose chips under the notes.
     'designer.details.conditionsTitle': 'Important info about the trip',
+    'designer.details.noDistance': 'No distance set',
+    'designer.details.noElevation': 'No elevation set',
+    'designer.details.tripNamePlaceholder': 'e.g. Summer Sierra Trek',
     'designer.details.distance': 'Estimated distance',
     'designer.details.elevation': 'Elevation gain',
     'designer.details.name': 'Trip Name',
