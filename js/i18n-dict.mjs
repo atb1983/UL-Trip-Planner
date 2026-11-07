@@ -2322,6 +2322,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.showUnusedOnly': 'Show unused only',
     'widget.gearpack.modal.deadweight.showAll': 'Show all items',
     'widget.gearpack.modal.deadweight.markAllUsed': 'Mark all as used',
+    'widget.gearpack.modal.deadweight.exportPdfAria': 'Export the dead weight list as a PDF',
     'widget.gearpack.modal.deadweight.markedAllUsed': 'All items marked used',
     'widget.gearpack.modal.deadweight.markedAllUsedHint': '{n} unused item(s) cleared.',
     'widget.gearpack.modal.deadweight.sortByWeight': 'Sort by weight',
@@ -6184,6 +6185,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.journal.day': 'Day',
     'print.pack.journal': 'Journal',
     'print.pack.gear': 'Gear Pack',
+    'print.pack.deadWeight': 'Dead Weight List',
+    'print.pack.deadWeightSub': 'UNUSED GEAR',
     // The water, food and meal-plan page the composed pack was missing (user
     // report 2026-10: the Active Trip's Export PDF "does not include the
     // hydration and nutrition").
@@ -11274,6 +11277,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.showUnusedOnly': 'Solo sin usar',
     'widget.gearpack.modal.deadweight.showAll': 'Mostrar todos',
     'widget.gearpack.modal.deadweight.markAllUsed': 'Marcar todo como usado',
+    'widget.gearpack.modal.deadweight.exportPdfAria': 'Exportar la lista de peso muerto como PDF',
     'widget.gearpack.modal.deadweight.markedAllUsed': 'Todo marcado como usado',
     'widget.gearpack.modal.deadweight.markedAllUsedHint': '{n} elemento(s) sin usar limpiados.',
     'widget.gearpack.modal.deadweight.sortByWeight': 'Ordenar por peso',
@@ -14745,6 +14749,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.journal.day': 'Día',
     'print.pack.journal': 'Diario',
     'print.pack.gear': 'Equipamiento',
+    'print.pack.deadWeight': 'Lista de peso muerto',
+    'print.pack.deadWeightSub': 'EQUIPO SIN USAR',
     'print.pack.hydration': 'Hidratación y nutrición',
     'print.pack.pitch': 'Guía de zonas de acampada',
     // Página PDF del mapa de carga (petición del usuario 2026-10).

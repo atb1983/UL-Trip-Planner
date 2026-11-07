@@ -269,6 +269,10 @@ function makeFooterNode(rowNames) {
     '[data-gw-load-map]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gp-dw-filter]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gp-dw-mark-all]': { addEventListener(type, fn) { this.fn = fn; } },
+    '[data-glm-export-pdf]': {
+      getAttribute(attr) { return attr === 'data-gp-dw-export' ? '1' : null; },
+      addEventListener(type, fn) { this.fn = fn; },
+    },
     '[data-gp-em-done]': { addEventListener(type, fn) { this.fn = fn; } },
   };
   const rows = (rowNames || []).map((entry) => {
@@ -720,10 +724,10 @@ for (const mode of ['packmap', 'summary']) {
     mode + ': and it promises a close, not a jump back to the list');
 }
 
-// The DEAD WEIGHT step carries the Load Map export too (same request as the two
-// review steps): every tab's footer states the one document the map can print,
-// and an empty pack still disables it rather than exporting nothing.
+// The DEAD WEIGHT step has its OWN export: the tab lists what earned nothing, so
+// its PDF is that list, not the Pack Load Map the other tabs print.
 {
+  let dwExports = 0;
   const dwExportFooter = makeFooterNode(['Tent']);
   context.renderGearPackEditFooter(dwExportFooter, {
     mode: 'deadweight',
@@ -732,25 +736,38 @@ for (const mode of ['packmap', 'summary']) {
     packedHas(keys, name) { return String(name).toLowerCase() === 'tent'; },
     norm(value) { return String(value).toLowerCase(); },
     confirmState() { return {}; },
+    hasDeadWeight() { return true; },
+    onExportDeadWeight() { dwExports++; },
     onAcknowledge() {},
   });
   assert(dwExportFooter.innerHTML.indexOf('data-glm-export-pdf') !== -1
+    && dwExportFooter.innerHTML.indexOf('data-gp-dw-export="1"') !== -1
     && dwExportFooter.innerHTML.indexOf('Export PDF') !== -1,
-    'dead weight: the footer offers the Load Map export');
+    'dead weight: the footer offers its own Dead Weight export');
+  assert(/aria-label="Export the dead weight list as a PDF"/.test(dwExportFooter.innerHTML),
+    'dead weight: and names the document it exports');
   assert(dwExportFooter.innerHTML.indexOf('data-gp-dw-filter') !== -1
     && dwExportFooter.innerHTML.indexOf('data-gp-dw-mark-all') !== -1,
     'dead weight: and it still ships its own two review controls');
+  dwExportFooter.controls['[data-glm-export-pdf]'].fn({ stopPropagation() {} });
+  assert(dwExports === 1,
+    'dead weight: the export is wired to its own list, not to the Load Map');
 
-  const dwExportEmpty = makeFooterNode([]);
-  context.renderGearPackEditFooter(dwExportEmpty, {
+  const dwExportNone = makeFooterNode(['Tent']);
+  context.renderGearPackEditFooter(dwExportNone, {
     mode: 'deadweight',
-    progress() { return { packed: 0, total: 0, pct: 0 }; },
+    progress() { return { packed: 1, total: 2, pct: 50 }; },
+    packedKeys() { return { tent: true }; },
+    packedHas(keys, name) { return String(name).toLowerCase() === 'tent'; },
+    norm(value) { return String(value).toLowerCase(); },
     confirmState() { return {}; },
+    hasDeadWeight() { return false; },
     onAcknowledge() {},
   });
-  assert(/data-glm-export-pdf="1" disabled/.test(dwExportEmpty.innerHTML),
-    'dead weight: the export is disabled when there is nothing to map');
+  assert(/data-glm-export-pdf="1"[^>]*disabled/.test(dwExportNone.innerHTML),
+    'dead weight: the export is disabled when no packed row is marked unused');
 }
+
 
 let toggled = '';
 const deadweightButton = {
@@ -1116,6 +1133,10 @@ assert(dwSum.deadG === 540 && dwSum.unusedCount === 2 && dwSum.packTotalG === 45
   && dwSum.pct === Math.round((540 / (450 + 320 + 90 + 1800)) * 100),
   'the shared summary is the single source of both figures (deadG=' + dwSum.deadG
   + ', pct=' + dwSum.pct + ')');
+assert(dwSum.unused.length === 2
+  && dwSum.unused.some((row) => row.name === 'Down Parka' && row.catKey === 'Clothing')
+  && dwSum.unused.every((row) => row.item && typeof row.item === 'object'),
+  'the summary exposes the unused rows (name/category/weight) the PDF exports');
 
 // NOT EVERY FLAGGED ROW CAN BE TAGGED (user report: "if something was marked as
 // unused but it is not in our closet we shouldn't show the update gear closet").
