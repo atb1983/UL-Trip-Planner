@@ -1669,7 +1669,7 @@ function renderGearPackEditFooter(footEl, context) {
       ? tFormat('widget.gearpack.modal.progress', '{packed} of {total} Packed ({pct}%)', { packed: reviewPacked, total: reviewTotal, pct: reviewPct })
       : t('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
     var doneLbl = t('widget.gearpack.modal.done', 'Done');
-    var doneTitle = t('widget.gearpack.modal.doneTitle', 'Back to the checklist');
+    var doneTitle = t('widget.gearpack.modal.doneTitle', 'Close the checklist');
     // ONE resolved label, escaped once, in a variable. The value was already
     // escaped inline (`esc(doneLbl + ' — ' + doneTitle)`), but that shape gives a
     // reviewer and the `audit:attr-escaping` gate nothing to check: the escape

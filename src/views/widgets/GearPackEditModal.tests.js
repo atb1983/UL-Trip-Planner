@@ -661,7 +661,11 @@ for (const mode of ['packmap', 'summary']) {
   const doneBtn = reviewFooter.controls['[data-gp-em-done]'];
   assert(doneBtn && typeof doneBtn.fn === 'function', mode + ': the Done button is wired');
   if (doneBtn) doneBtn.fn({ stopPropagation() {} });
-  assert(back === 1, mode + ': Done returns to the pack tab through the host seam');
+  assert(back === 1, mode + ': Done leaves through the host seam (the host closes the dialog)');
+  // The button promises a CLOSE now (user report: "done here should close the
+  // panel"), not a jump back to the list the review already summarises.
+  assert(reviewFooter.innerHTML.indexOf('title="Close the checklist"') !== -1,
+    mode + ': and it promises a close, not a jump back to the list');
 }
 
 let toggled = '';
