@@ -9171,10 +9171,6 @@ function _gpRunPackAll(names, opts) {
       '.gp-wx-enable-btn:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-weight { cursor:pointer; border-bottom:1px dashed rgba(255,255,255,0.15); transition:all 0.15s; padding-bottom:1px; } ' +
       '.gp-weight:hover { border-bottom-color:var(--accent,#06b6d4); color:var(--text-primary,#f8fafc); } ' +
-      // A plan-derived row's amount is the plan's (its name states it), so its
-      // weight cell must not ADVERTISE an editor it no longer opens: no pointer,
-      // no dashed underline, no hover accent.
-      '.gp-weight--plan, .gp-weight--plan:hover { cursor:default; border-bottom-color:transparent; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-item-missing { animation:ghostPulse 2.5s ease-in-out infinite; } ' +
       '@keyframes ghostPulse { 0%, 100% { border-color:rgba(168,85,247,0.35); box-shadow:0 0 8px rgba(168,85,247,0.08); } 50% { border-color:rgba(168,85,247,0.55); box-shadow:0 0 16px rgba(168,85,247,0.2); } } ' +
       // The bar is a flex row: the canonical input grows (flex:1), then the
@@ -9767,6 +9763,16 @@ function _gpRunPackAll(names, opts) {
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
       '.gp-weight { width:48px; font-family:var(--font-display,Sora,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
       '.gp-weight:hover { color:var(--text-primary,#f8fafc); } ' +
+      // A plan-derived row's amount is the plan's (its name states it), so its
+      // weight cell must not ADVERTISE an editor it does not open: no pointer, no
+      // dashed underline, no hover accent.
+      //
+      // IT IS DECLARED HERE, AFTER the base `.gp-weight`/`:hover` rules above, and
+      // that placement is the fix: it used to sit ~600 lines EARLIER, so at equal
+      // specificity the base rule won and every plan row still showed the pointer
+      // cursor and the ordinary weight colour — the exact affordance this rule
+      // exists to remove (found by the stylesheet's cascade audit).
+      '.gp-weight--plan, .gp-weight--plan:hover { cursor:default; border-bottom-color:transparent; color:var(--text-secondary,#94a3b8); } ' +
       '@media (max-width:520px) { .gp-item { gap:6px; padding:7px 8px; } .gp-worn-toggle { min-width:50px; width:auto; } .gp-weight { width:42px; } } ' +
       '.gp-item-rec { background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.3); border-radius:10px; } ' +
       '.gp-item-rec:hover { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.55); } ' +
