@@ -1077,6 +1077,21 @@
     return _simEnabled ? _simTripStyle : 'day';
   }
 
+  // CLOSING THE SIMULATOR LEAVES NO SCENARIO BEHIND (user request). The
+  // weather, sun, trip-style and activity controls all live inside the drawer,
+  // and the drawer only opens while the simulator is on — so a stored scenario
+  // could only ever reappear as a surprise on the next open (reopen the
+  // optimizer tomorrow and it was still raining, still high-UV, still on a
+  // trip style nobody re-chose). Closing ends that scenario, so those four    // inputs return to the panel's own defaults; the temperature is NOT reset,
+  // because it is the band the closed table still projects. Callers must
+  // `_saveState()` after this so the reset survives a reload.
+  function _resetSimScenario() {
+    _simWeather = 'clear';
+    _simUvi = null;
+    _simTripStyle = 'overnight';
+    _activeAct = 'all';
+  }
+
   // Does this catalog entry belong to the simulated trip at all? A `shapes`
   // entry (the static layer a night out carries) is invisible to a day trip.
   // Canonical rule lives in GearKit; mirrored here only for the degraded
@@ -8037,6 +8052,7 @@
           // Manual mode is a supported surface for the simulator now (see
           // `simControlHtml`), so there is no mode guard here any more.
           _simEnabled = !_simEnabled;
+          if (!_simEnabled) _resetSimScenario();
           _saveState();
           ovPop.setAttribute('hidden', '');
           ovBtn.setAttribute('aria-expanded', 'false');
@@ -8090,6 +8106,7 @@
     if (closeSimBtn) {
       closeSimBtn.addEventListener('click', function () {
         _simEnabled = false;
+        _resetSimScenario();
         _saveState();
         _softRefreshAll();
       });

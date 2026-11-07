@@ -14504,8 +14504,59 @@ async function runTests() {
       'an active search reveals the row again — it is the banner that search folds into');
 
     const css = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
-    t.assert(/\.gop-sim-filter-notice\[hidden\]\s*\{[^}]*display:\s*none/.test(css),
+    t.assert(/\.gop-sim-filter-notice\[hidden\]\s*\{[^}]*display: none/.test(css)
+      || /\.gop-sim-filter-notice\[hidden\]\s*\{[^}]*display:\s*none/.test(css),
       'the class sets display:flex, so the hidden attribute needs its own rule to win the cascade');
+  });
+
+  await tester.group('GearOptimizerPanel: closing the simulator leaves no scenario behind', async (t) => {
+    // User request: with the live simulator closed, the weather / sun / trip
+    // style / activity controls go back to their defaults. They all live
+    // inside the drawer, and the drawer only opens while the simulator is on,
+    // so a stored scenario could only reappear as a surprise on the next open.
+    const store = {
+      'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_sim': '1',
+      'td_gop_weather': 'rain', 'td_gop_uvi': '8', 'td_gop_style': 'multi',
+      'td_gop_act': 'hiking', 'td_gop_temp': '5', 'td_gop_mode': 'recommended',
+    };
+    const slot = createMockElement('div');
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; },
+      },
+      cachedGearItems: [{ id: '1', name: 'Puffy Jacket', weight: 300, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'any', bestForActivity: 'any' }],
+      globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    win.GearOptimizerPanel.mount(slot, {});
+    const evt = (type, target) => ({ type, preventDefault() {}, stopPropagation() {}, target });
+    t.assert(slot._innerHTML.indexOf('id="pill-weather-val">Rain') !== -1,
+      'precondition: the open simulator shows the stored rain scenario');
+
+    const closeBtn = slot.querySelector('#btn-close-sim-drawer');
+    t.assert(closeBtn !== null, 'precondition: the drawer has a close control');
+    closeBtn.dispatchEvent(evt('click', closeBtn));
+
+    t.assert(store['td_gop_sim'] === '0', 'closing turns the simulator off');
+    t.assert(store['td_gop_weather'] === 'clear', 'and resets the weather to Clear Sky');
+    t.assert(store['td_gop_uvi'] === '', 'and clears the UV reading (absent, not a zero reading)');
+    t.assert(store['td_gop_style'] === 'overnight', 'and returns the trip style to the panel default');
+    t.assert(store['td_gop_act'] === 'all', 'and widens the activity filter back to All Activities');
+
+    // Reopening proves the reset lives in the STATE, not only in the strings
+    // written to storage: the drawer is rebuilt from it and must read defaults.
+    const openBtn = slot.querySelector('#gop-sim-toggle');
+    t.assert(openBtn !== null, 'precondition: the toolbar still offers the simulator');
+    openBtn.dispatchEvent(evt('click', openBtn));
+    t.assert(slot._innerHTML.indexOf('id="pill-weather-val">Clear Sky') !== -1,
+      'the reopened drawer reads Clear Sky');
+    t.assert(slot._innerHTML.indexOf('id="pill-uv-val">No UV reading') !== -1,
+      'and No UV reading');
+    t.assert(slot._innerHTML.indexOf('id="pill-style-val">Overnight') !== -1,
+      'and the default trip style');
+    t.assert(slot._innerHTML.indexOf('id="pill-act-val">All Activities') !== -1,
+      'and All Activities');
   });
 
   await tester.group('GearOptimizerPanel: the per-chip feather badge is retired, and the copy that explained it', async (t) => {
