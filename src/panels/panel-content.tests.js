@@ -10676,7 +10676,11 @@ async function runTests() {
       // The invariant, stated once and applied to every surface that claims.
       const noSelfContradiction = (row, where) => {
         // "covered" AND naming socks in the covered-layer list…
-        const claimsCovered = /gop-row-state--covered"[^>]*title="[^"]*\bsocks\b/.test(row);
+        // Case-insensitive because the title now lists the COLUMN LABELS
+        // ("Socks", not the engine token `socks`) — the claim being tested is
+        // "this row names socks while a cell says the slot is empty", and the
+        // capitalised label is the same layer.
+        const claimsCovered = /gop-row-state--covered"[^>]*title="[^"]*\bsocks\b/i.test(row);
         // …while some cell in the same row says the required slot is empty.
         const callsItMissing = row.indexOf('cell-req-missing-slot') !== -1
           || row.indexOf('Required layer — no gear assigned') !== -1;
@@ -14389,6 +14393,86 @@ async function runTests() {
       'Sleep keeps all eight bands — a bag and a pad ARE rated by temperature');
     t.assert(sleepSlot._innerHTML.indexOf('activities dialed') === -1,
       'but its marks read as layers present, not as activities it never had');
+  });
+
+  await tester.group('GearOptimizerPanel: the kit verdict follows the trip band, and copy never speaks engine tokens', async (t) => {
+    // TWO DEFECTS, ONE THEME: panel prose is meant to be the user's language
+    // about the trip in front of them.
+    //
+    // 1. `_kitMissing`/`_kitRoleCount` read the ladder at `gt18`
+    //    unconditionally, so a cold trip's kit read complete while the engine
+    //    required a role it had never asked about: Cook's `winter-fuel` is a
+    //    tier at the freezing bands, and nothing else in the trip plan adds it.
+    //    (Shelter's groundsheet is NOT the example — the overnight SHAPE adds
+    //    it at every band, which is exactly how a wrong test premise surfaces.)
+    //    The kit is a checklist, but its membership is still the trip's, not the
+    //    warmest band's — and the readiness dial counts a kit as ONE role, so it
+    //    inherited the same over-claim.
+    // 2. A required role with no column of its own kept its engine token:
+    //    `liner` (Essentials, critical precipitation) reached the user raw, and
+    //    the matrix row tooltip joined raw tokens for every role.
+    const KIT_ITEMS = [
+      { id: 'c1', name: 'Pocket Rocket', weight: 70, category: 'Cook & Hydration 🍳', subcategory: 'Cook & Hydration 🍳>Stove', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: 'c2', name: 'Titanium Pot', weight: 110, category: 'Cook & Hydration 🍳', subcategory: 'Cook & Hydration 🍳>Cookware', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: 'c3', name: 'Sawyer Squeeze', weight: 90, category: 'Cook & Hydration 🍳', subcategory: 'Cook & Hydration 🍳>Filter', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: 'c4', name: 'Smartwater Bottle', weight: 40, category: 'Cook & Hydration 🍳', subcategory: 'Cook & Hydration 🍳>Bottle', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: 'e1', name: 'Map & Compass', weight: 90, category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Navigation', bestForTemp: 'any', bestForActivity: 'any' },
+    ];
+    const mountGop = (cat, temp, wx) => {
+      const slot = createMockElement('div');
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: {
+          getItem: (k) => ({
+            td_gop_view: 'table', td_gop_cat: cat, td_gop_act: 'all', td_gop_gaps: '1',
+            td_gop_sim: '1', td_gop_temp: String(temp), td_gop_weather: wx || 'clear',
+            td_gop_style: 'overnight', td_gop_mode: 'recommended',
+          }[k] || null),
+          setItem() {}, removeItem() {},
+        },
+        cachedGearItems: KIT_ITEMS,
+        globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot;
+    };
+
+    // 1a. A 0 °C kitchen with every base role but NO winter fuel is a gap.
+    const cold = mountGop('Cook & Hydration', 0);
+    t.assert(/add missing kit/.test(cold._innerHTML),
+      'a freezing kitchen kit reports a gap (the engine requires winter fuel below the mild bands)');
+    t.assert(/Winter Fuel/.test(cold._innerHTML),
+      'and names the missing winter-fuel role');
+    // 1b. The same closet at 22 °C is genuinely complete — winter fuel is a
+    //     cold tier, not a base role, so the fix must not demand it in summer.
+    const warm = mountGop('Cook & Hydration', 22);
+    t.assert(/kit complete/.test(warm._innerHTML),
+      'the same kitchen at 22 °C is complete — winter fuel is a cold-band tier, not a base role');
+
+    // 2a. Critical precipitation adds the `liner` role, which has no column:
+    //     the kit line must use the engine's name for it.
+    const storm = mountGop('Essentials', 0, 'storm');
+    // Read the 💡 line itself, not the whole document: layer keys legitimately
+    // appear in data-* attributes (`data-gop-cell="…|liner"`), and the claim
+    // here is about COPY.
+    const stormInsight = storm._innerHTML.slice(storm._innerHTML.indexOf('id="gop-hero-next"'));
+    const stormKitLine = stormInsight.slice(0, stormInsight.indexOf('</span>'));
+    t.assert(stormKitLine.indexOf('Pack Liner') !== -1,
+      'the storm kit line names the Pack Liner role instead of the raw `liner` token');
+    t.assert(!/\bliner\b/.test(stormKitLine.replace(/Pack Liner/g, '')),
+      'and the line never prints the token itself');
+
+    // 2b. The matrix row tooltip lists the trip's roles as LABELS.
+    const cloth = mountGop('Clothing', 7);
+    t.assert(/layers \([^)]*Active, Bottom/.test(cloth._innerHTML),
+      'the row tooltip reads "… layers (Active, Bottom, …)", the same labels the columns use');
+    t.assert(cloth._innerHTML.indexOf('layers (active,') === -1,
+      'and no tooltip joins the engine tokens');
+
+    // 2c. Every string this panel asks for exists in BOTH locales — the probe
+    //     that found `allCategories` missing is the one this pins.
+    const dictSrc = readSrc(path.join(__dirname, '../../js/i18n-dict.mjs'), 'utf8');
+    t.assert((dictSrc.match(/'panel\.gearOptimizer\.allCategories'/g) || []).length === 2,
+      'panel.gearOptimizer.allCategories is declared in the English AND Spanish blocks');
   });
 
   await tester.group('GearOptimizerPanel: the per-chip feather badge is retired, and the copy that explained it', async (t) => {

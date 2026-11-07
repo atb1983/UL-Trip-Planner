@@ -3640,8 +3640,6 @@ var GearKit = {
   layerRankScore: layerRankScore,
   // ONE pick rule for a layer — `selectStrategyItems`, the optimizer's matrix
   // cells and the pack's strategy weights all ask this (see `pickLayerItem`).
-  pickLayerItem: pickLayerItem,
-  layerRankScore: layerRankScore,
   shelterSystemForBand: shelterSystemForBand,
   SUGGEST: SUGGEST
 };

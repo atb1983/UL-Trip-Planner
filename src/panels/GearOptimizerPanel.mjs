@@ -2021,7 +2021,27 @@
   function _layerLabel(catKey, key) {
     var cat = CATS[catKey];
     for (var c = 0; c < cat.cols.length; c++) if (cat.cols[c].key === key) return cat.cols[c].label;
+    // A role with NO column of its own still needs a name: `liner` is required
+    // by Essentials under critical precipitation and `eyewear` only became a
+    // column recently, so falling through to the token printed the engine's own
+    // spelling ("add missing kit: liner") in user copy and in both locales.
+    // The engine's label table is the same one the matrix and the pack read.
+    if (GK && typeof GK.layerLabel === 'function') {
+      var engineLabel = GK.layerLabel(key, catKey);
+      if (engineLabel && engineLabel !== key) return engineLabel;
+    }
     return key;
+  }
+
+  // The required roles as the USER reads them, for tooltips. This used to be
+  // `req.join(', ')` — engine tokens ("active, bottom, shoes, socks, acc") in a
+  // `title`, which is neither a translated word nor the label the column above
+  // it renders. One helper, so the two badges that state the list cannot drift.
+  function _reqLayerLabels(catKey, tempKey) {
+    var req = _requiredLayers(catKey, tempKey).req;
+    var out = [];
+    for (var i = 0; i < req.length; i++) out.push(_layerLabel(catKey, req[i]));
+    return out.join(', ');
   }
 
   // An ALTERNATIVE-GROUP role is not a required layer, but it is still part
@@ -2189,8 +2209,15 @@
   }
 
   // Base kit layers with no item at all.
-  function _kitMissing(catKey) {
-    var spec = _requiredLayers(catKey, 'gt18');
+  function _kitMissing(catKey, bandKey) {
+    // The BAND is the live scenario's, not the warmest one. A kit is still a
+    // checklist, but the engine puts cold roles in it — Cook's winter fuel is a
+    // tier at the freezing bands and nothing else in the plan adds it — so
+    // reading `gt18` unconditionally told a 0 °C kitchen it was complete
+    // without the fuel its stove needs, and the readiness dial (which counts a
+    // kit as one role) inherited the over-claim. `_bandForTemp(_simTemp)` is
+    // the same band the weight rollup and the matrix already project.
+    var spec = _requiredLayers(catKey, bandKey || _bandForTemp(_simTemp));
     var cat = CATS[catKey];
     var missing = [];
     for (var i = 0; i < spec.req.length; i++) {
@@ -2218,8 +2245,8 @@
   // The DENOMINATOR `_kitMissing` is read against. A kit is a checklist, so the
   // digest's one cell per kit category is `owned / required` roles — the same
   // spec the readiness dial scores.
-  function _kitRoleCount(catKey) {
-    var spec = _requiredLayers(catKey, 'gt18');
+  function _kitRoleCount(catKey, bandKey) {
+    var spec = _requiredLayers(catKey, bandKey || _bandForTemp(_simTemp));
     return spec.req.length + spec.anyOf.length;
   }
 
@@ -3144,7 +3171,7 @@
                   + (frac.total
                     ? STATE_LABEL[st] + ' — ' + frac.satisfied + '/' + frac.total + ' layers'
                       + (frac.reuse ? ' (' + _esc(_t('panel.gearOptimizer.reuseByCount', '{n} by reuse').replace('{n}', frac.reuse)) + ')' : '')
-                      + ' (' + _esc(_requiredLayers(_activeCat, tr.key).req.join(', ')) + ')'
+                      + ' (' + _esc(_reqLayerLabels(_activeCat, tr.key)) + ')'
                     : _esc(_noRequirementNote(_activeCat)))
                   + '">' + STATE_MARK[st] + '</span>'
                 : '') +
@@ -3450,7 +3477,7 @@
     var st = _coverageState(catKey, tempKey, actKey);
     return '<span class="gop-row-state gop-row-state--' + st + '" title="' + STATE_LABEL[st] + ' — ' + frac.satisfied + '/' + frac.total + ' layers'
       + (frac.reuse ? ' (' + _esc(_t('panel.gearOptimizer.reuseByCount', '{n} by reuse').replace('{n}', frac.reuse)) + ')' : '')
-      + ' (' + _esc(_requiredLayers(catKey, tempKey).req.join(', ')) + ')">' + STATE_MARK[st] + '</span>';
+      + ' (' + _esc(_reqLayerLabels(catKey, tempKey)) + ')">' + STATE_MARK[st] + '</span>';
   }
 
   // ═══ Compact view ═══════════════════════════════════════════════════════
