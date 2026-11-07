@@ -1718,17 +1718,23 @@ function subHtml(m, state) {
 }
 
 function distributionHtml(m, state) {
+  /* THE PILLS ARE THE LEGEND (audit: the card told the same zone numbers three
+     times — counts in the tabs, shares in the bar, kg + % in a separate legend
+     list). Each pill now carries its zone's WEIGHT, the bar carries the SHARE,
+     and the count lives where it is actionable: the group headers in the list.
+     One control row, one bar, no third telling. */
   var out = '<div class="glm-tabs" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.filterZones', 'Filter by zone')) + '">';
   out += '<button type="button" class="glm-tab' + (state.zone ? '' : ' is-on') + '" data-zone="" aria-pressed="' + (!state.zone) + '">' +
-    _esc(_t('widget.gearPack.loadmap.allZones', 'All zones')) + ' <b>' + m.count + '</b></button>';
+    _esc(_t('widget.gearPack.loadmap.allZones', 'All zones')) + ' <b>' + _esc(fmtKg(m.totalG)) + '</b></button>';
   PACK_ZONES.forEach(function (z) {
     var b = m.byZone[z.id];
     if (!b || !b.n) return;
     out += '<button type="button" class="glm-tab' + (state.zone === z.id ? ' is-on' : '') + '" data-zone="' + z.id + '" aria-pressed="' + (state.zone === z.id) + '">' +
-      '<span class="glm-dot" style="background:' + COLORS[z.id] + '"></span>' + _esc(zoneLabel(z.id)) + ' <b>' + b.n + '</b></button>';
+      '<span class="glm-dot" style="background:' + COLORS[z.id] + '"></span>' + _esc(zoneLabel(z.id)) +
+      ' <b>' + _esc(fmtKg(b.g)) + '</b></button>';
   });
   out += '</div>';
-  var bar = '', leg = '';
+  var bar = '';
   PACK_ZONES.forEach(function (z) {
     var b = m.byZone[z.id];
     if (!b || !b.n) return;
@@ -1736,11 +1742,8 @@ function distributionHtml(m, state) {
     bar += '<button type="button" class="glm-seg" data-zone="' + z.id + '" aria-pressed="' + (state.zone === z.id) + '" ' +
       'style="width:' + pct.toFixed(2) + '%;background:' + COLORS[z.id] + '" ' +
       'title="' + _esc(zoneShareTitle(z.id, b.g)) + '"></button>';
-    leg += '<li data-zoneleg="' + z.id + '"><span class="glm-dot" style="background:' + COLORS[z.id] + '"></span> ' + _esc(zoneLabel(z.id)) +
-      ' <b>' + _esc(fmtKg(b.g)) + ' · ' + pct.toFixed(0) + '%</b></li>';
   });
-  return out + '<div class="glm-bar" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.distributionLabel', 'Load distribution by zone')) + '">' + bar + '</div>' +
-    '<ul class="glm-legend">' + leg + '</ul>';
+  return out + '<div class="glm-bar" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.distributionLabel', 'Load distribution by zone')) + '">' + bar + '</div>';
 }
 
 /* ── THE FIGURES: a BODY beside the pack, carrying what you wear ───────────
@@ -2153,10 +2156,25 @@ function listHtml(m, state) {
   if (!m.rows.length) {
     return out + '<p class="glm-empty">' + _esc(_t('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.')) + '</p>' + wornHtml(m, state);
   }
-   /* ONE capped scroll region around every group: the cap has to live ABOVE the
-      groups, because no single group is tall enough to reach 44vh on its own and
-      four uncapped groups simply summed past the card. */
-   out += '<div class="glm-list">';
+  /* FIND, BY NAME (audit). A pack of 30 rows had one way to narrow it — a zone
+     pill — and no way at all to find a row you already knew the name of. The
+     field is a real `<input type="search">`, its result count is a live region,
+     and the filter runs on the DOM instead of re-rendering the dialog (a
+     keystroke must not rebuild the 3D scene under the pointer). `_listQuery`
+     survives a re-render, so sorting or picking a row does not clear it. */
+  out += '<div class="glm-find">' +
+    '<input type="search" class="glm-find-in" data-glm-search value="' + _esc(_listQuery) + '" ' +
+      'placeholder="' + _esc(_t('widget.gearPack.loadmap.findPlaceholder', 'Find an item')) + '" ' +
+      'aria-label="' + _esc(_t('widget.gearPack.loadmap.findAria', 'Find an item in the bag by name')) + '">' +
+    '<span class="glm-find-status" role="status" aria-live="polite" data-glm-search-status></span>' +
+  '</div>' +
+  '<p class="glm-find-none" data-glm-search-empty hidden>' +
+    _esc(_t('widget.gearPack.loadmap.findNone', 'No item in the bag matches that name.')) + '</p>';
+  /* THE PAGE SCROLLS, NOT THE CARD. The list used to cap itself at 44vh inside a
+     dialog that already scrolls — the same nested-scroller the guidance list
+     gave up (user request: "expand this instead of having a scroll"). With a
+     name filter to narrow it, growing is the better answer. */
+  out += '<div class="glm-list">';
    /* GROUPED BY ZONE, or sorted by weight. The group header carries the zone's own
      kg and share, so the list states the same numbers the figure and the bar do
      \u2014 a flat list made the reader recompute every zone's total by eye. */
@@ -2449,8 +2467,13 @@ function bodyHtml(m, state) {
             : packView)) +
       '</div>' +
       '<div class="glm-col">' +
-        card('td_glm_dist_expanded', _t('widget.gearPack.loadmap.distribution', 'Load distribution'), distributionHtml(m, state)) +
-        card('td_glm_list_expanded', _t('widget.gearPack.loadmap.inside', 'Inside the bag'), listHtml(m, state) + checksHtml(m)) +
+        /* ONE CARD OWNS THE BAG'S CONTENTS (audit). The zone FILTER lived in a
+           "Load distribution" card and the rows it hid lived in "Inside the
+           bag" below — a control separated from its subject, and on a narrow
+           dialog two cards apart. The bar, the filter, the sort, the search and
+           the list are one question, so they are one card. */
+        card('td_glm_list_expanded', _t('widget.gearPack.loadmap.inside', 'Inside the bag'),
+          distributionHtml(m, state) + listHtml(m, state) + checksHtml(m)) +
       '</div>' +
       '<div class="glm-col">' +
         card('td_glm_rules_expanded', _t('widget.gearPack.loadmap.rules', 'How hikers pack it'), guidanceHtml()) +
@@ -3099,14 +3122,29 @@ function loadMapStylesCss() {
     '.glm-seg{border:0;padding:0;cursor:pointer;min-width:3px;} ' +
     '.glm-seg:hover{filter:brightness(1.3);} ' +
     '.glm-seg:focus-visible{outline:2px solid #f8fafc;outline-offset:-2px;} ' +
-    '.glm-legend{list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;padding:0;font-size:11px;color:var(--glm-mute);} ' +
-    '.glm-legend li{display:flex;align-items:center;gap:5px;} ' +
-    '.glm-legend b{color:var(--glm-dim);font-weight:600;} ' +
+    /* The legend is GONE with its markup: the zone pills carry the same numbers
+       (audit: three tellings of one fact). The no-match line styles as the old
+       empty note did, so the card does not grow a fourth look. */
+    '.glm-find-none{margin:0 0 8px;font-size:12px;color:var(--glm-mute);} ' +
     '.glm-sort{display:flex;gap:6px;margin-bottom:8px;} ' +
     /* `.glm-list` owns the height cap (below the sort control), because the cap has
     to sit above the GROUPS: no single group reaches 44vh on its own, so a
     per-group cap never engaged and the groups summed past the card. */
-'.glm-list{max-height:44vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;} ' +
+'.glm-list{padding-right:2px;} ' +
+    /* THE PAGE SCROLLS (audit): the list was the second nested scroller inside a
+       dialog that already scrolls — the guidance list gave its cap up for the same
+       reason, and the name filter is what makes a long list navigable instead. */
+    /* `[hidden]` HAS TO WIN over `.glm-row{display:flex}`: an author display rule
+       beats the UA's `[hidden]` rule, so the zone filter and the name filter would
+       both set an attribute the browser ignores. Scoped to `.glm`. */
+    '.glm [hidden]{display:none !important;} ' +
+    '.glm-find{display:flex;align-items:center;gap:8px;margin:0 0 8px;} ' +
+    '.glm-find-in{flex:1;min-width:0;font:inherit;font-size:12.5px;color:var(--glm-fg,#f8fafc);' +
+      'background:rgba(255,255,255,0.05);border:1px solid var(--glm-line);border-radius:999px;' +
+      'padding:7px 12px;min-height:36px;} ' +
+    '.glm-find-in::placeholder{color:var(--glm-mute);} ' +
+    '.glm-find-in:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glm-find-status{font-size:11px;color:var(--glm-mute);font-variant-numeric:tabular-nums;} ' +
 '.glm-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;} ' +
     
     '.glm-row{display:flex;align-items:center;gap:9px;width:100%;text-align:left;font:inherit;font-size:13px;color:var(--glm-fg);background:rgba(255,255,255,0.03);border:1px solid transparent;border-radius:9px;padding:8px 10px;cursor:pointer;min-height:36px;} ' +
@@ -3141,7 +3179,6 @@ function loadMapStylesCss() {
        figure: a row excluded by the filter is a real removal for a screen
        reader (the group is `hidden`), and the legend/attachment rows are the
        same fact stated again rather than a second filter. */
-    '.glm-legend li{transition:opacity .12s;} ' +
     '.glm-hint-act{font:inherit;font-size:inherit;font-weight:700;color:var(--glm-fg,#f8fafc);' +
       'background:rgba(255,255,255,0.07);border:1px solid var(--glm-line);border-radius:6px;' +
       'min-height:22px;padding:0 6px;cursor:pointer;} ' +
@@ -3351,7 +3388,7 @@ function loadMapStylesCss() {
        drawing stops being the primary control and the 44px list rows are. */
     '@media (max-width:620px){.glm-col.is-full{grid-column:auto;}} ' +
     /* The touch-target floor for every control this card owns. */
-    '@media (max-width:720px),(pointer:coarse){.glm-mode,.glm-tab,.glm-sort button{min-height:44px;padding:8px 14px;}.glm-row,.glm-export{min-height:44px;}} ' +
+    '@media (max-width:720px),(pointer:coarse){.glm-mode,.glm-tab,.glm-sort button{min-height:44px;padding:8px 14px;}.glm-row,.glm-export,.glm-find-in{min-height:44px;}} ' +
     /* Motion is decoration here, so it goes when the reader asks for none. */
     '@media (prefers-reduced-motion:reduce){.glmpack-item{transition:none;}.glmpack-rig{transition:none;}} ' +
     /* The touch floor for every control the orbit view owns. */
@@ -3407,7 +3444,7 @@ function injectGearLoadMapStyles(doc) {
 var LOAD_MAP_PRINT_CSS =
   /* Controls are not content. */
   '.glm-print .glmpack-hud,.glm-print .glmpack-hint,.glm-print .glm-switchrow,' +
-  '.glm-print .glm-export{display:none;} ' +
+  '.glm-print .glm-export,.glm-print .glm-find{display:none;} ' +
   /* ONE column: the dialog's two-column grid is a viewport decision, not a fact
      about the pack. */
   '.glm-print .glm-body{display:block;padding:0;} ' +
@@ -3603,6 +3640,7 @@ export function openGearLoadMap(over) {
   if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
   try {
     _activeOverride = (over && Array.isArray(over.rows)) ? over : null;
+    _listQuery = '';
     _openTab = (over && over.tab === 'layering') ? 'layering' : 'pack';
     var m = buildModel(_activeOverride);
     var state = pageState(_openTab);
@@ -3636,6 +3674,7 @@ export function mountGearLoadMapView(hostEl, over) {
   try {
     injectGearLoadMapStyles();
     _activeOverride = (over && Array.isArray(over.rows)) ? over : null;
+    _listQuery = '';
     _openTab = (over && over.tab === 'layering') ? 'layering' : 'pack';
     var m = buildModel(_activeOverride);
     /* `embedded` tells the renderer whose footer owns the export control — see
@@ -3656,6 +3695,11 @@ export function mountGearLoadMapView(hostEl, over) {
    (and reset to `null` on a failed open), never read from a global a caller can
    leave dirty. */
 var _activeOverride = null;
+/* The list's name filter is VIEW state (not persisted: a filtered list that came
+   back after a reload with nothing saying why is the trap the dead-weight filter
+   already avoids). It lives across renders so sorting or selecting a row does not
+   clear what the reader typed. */
+var _listQuery = '';
 
 function _wire(hostRoot) {
   var root = hostRoot || document.getElementById(MODAL_ID);
@@ -3709,9 +3753,6 @@ function _wire(hostRoot) {
         if (state.zone) n.dataset.sel = state.zone; else delete n.dataset.sel;
       });
     });
-    root.querySelectorAll('[data-zoneleg]').forEach(function (li) {
-      li.style.opacity = (!state.zone || li.dataset.zoneleg === state.zone) ? '1' : '.35';
-    });
     root.querySelectorAll('[data-att]').forEach(function (g) {
       g.style.opacity = (!state.zone || g.dataset.att === state.zone) ? '1' : '.35';
     });
@@ -3742,6 +3783,55 @@ function _wire(hostRoot) {
     root.querySelectorAll('[data-zonegroup]').forEach(function (g) {
       g.hidden = !!state.zone && g.dataset.zonegroup !== state.zone;
     });
+    /* The NAME filter is the other half of "what is shown", so it re-applies
+       wherever the zone filter does — including after a re-render, when the
+       input is a fresh node carrying `_listQuery` back. */
+    applyListFilter();
+  }
+  /** The list's name filter, applied to the DOM: rows hide, empty groups hide, a
+   *  live region states the count, and a line states "no match". It never calls
+   *  `render()` — a keystroke must not rebuild the scene (see `selectRow`).
+   *
+   *  `[hidden]` is not enough on `.glm-row`, which is `display:flex`: an author
+   *  rule beats the UA's `[hidden]` rule, so the stylesheet carries a scoped
+   *  `.glm [hidden]{display:none !important}`. The zone filter relied on the
+   *  attribute already and was one display rule away from silently doing nothing.
+   */
+  function applyListFilter() {
+    var list = root.querySelector('.glm-list');
+    if (!list) return;
+    var input = root.querySelector('[data-glm-search]');
+    var q = String(_listQuery || '').trim().toLowerCase();
+    if (input && input.value !== _listQuery) input.value = _listQuery;
+    var zone = state.zone || '';
+    var rows = list.querySelectorAll('.glm-row[data-row]');
+    var shown = 0, total = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (row.getAttribute('data-zone-row') === 'worn') continue;
+      total++;
+      var hit = (!zone || row.getAttribute('data-zone-row') === zone) &&
+        (!q || String(row.getAttribute('data-row') || '').toLowerCase().indexOf(q) !== -1);
+      if (hit) shown++;
+      row.hidden = !hit;
+    }
+    var groups = list.querySelectorAll('.glm-zonegroup');
+    for (var gi = 0; gi < groups.length; gi++) {
+      var g = groups[gi];
+      if (String(g.className).indexOf('glm-worngroup') !== -1) continue;
+      var inside = g.querySelectorAll('.glm-row[data-row]');
+      var any = false;
+      for (var ri = 0; ri < inside.length; ri++) { if (!inside[ri].hidden) { any = true; break; } }
+      g.hidden = !any;
+    }
+    var status = root.querySelector('[data-glm-search-status]');
+    if (status) {
+      status.textContent = q
+        ? _t('widget.gearPack.loadmap.findCount', '{shown} of {total}', { shown: shown, total: total })
+        : '';
+    }
+    var empty = root.querySelector('[data-glm-search-empty]');
+    if (empty) empty.hidden = !(q && total > 0 && shown === 0);
   }
   /** THE SELECTION, IN PLACE, and this is the whole performance fix.
    *
@@ -4219,6 +4309,25 @@ function _wire(hostRoot) {
     if (view) { state.tab = view.dataset.viewTab; render(); return; }
     var sort = ev.target.closest ? ev.target.closest('[data-sort]') : null;
     if (sort) { state.sort = sort.dataset.sort; render(); return; }
+  });
+  /* THE NAME FILTER's listeners, DELEGATED on the dialog root: the input is a
+     fresh node after every re-render (sort, tab, move), so a per-element
+     listener would die with the first repaint. `input` and `keydown` both bubble. */
+  root.addEventListener('input', function (ev) {
+    var inp = ev.target && ev.target.closest ? ev.target.closest('[data-glm-search]') : null;
+    if (!inp) return;
+    _listQuery = inp.value;
+    applyListFilter();
+  });
+  root.addEventListener('keydown', function (ev) {
+    if (!ev || ev.key !== 'Escape') return;
+    var inp = ev.target && ev.target.closest ? ev.target.closest('[data-glm-search]') : null;
+    if (!inp || !inp.value) return;
+    inp.value = '';
+    _listQuery = '';
+    applyListFilter();
+    /* Esc CLEARS the field instead of closing the dialog the reader is typing in. */
+    if (ev.stopPropagation) ev.stopPropagation();
   });
   /* No keydown shim for the items: a pack item and a chip are real <button>s, so
      the browser already synthesises the click for Enter and Space. */
