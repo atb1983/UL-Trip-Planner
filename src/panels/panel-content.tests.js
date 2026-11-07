@@ -5853,9 +5853,16 @@ async function runTests() {
 
     // Modal markup: sections, escaped names, success CTA.
     const html = gcObj.buildRecommendations(items, GK);
-    t.assert(html.indexOf('gcr-modal') !== -1 && html.indexOf('Trip Dialer Recommendations') !== -1
+    t.assert(html.indexOf('gcr-modal') !== -1 && html.indexOf('Gear Recommendations &amp; Gaps') !== -1
       && html.indexOf('data-gcr-sec="coverage"') !== -1 && html.indexOf('data-gcr-sec="dupes"') !== -1,
-      'buildRecommendations renders the snapshot/coverage/gaps/dupes modal sections');
+      'buildRecommendations renders the snapshot/coverage/gaps/dupes modal sections under the renamed title');
+    // ONE MARK IN THE HEAD (user request: "remove the duplicated icon"): the icon
+    // tile carries the glyph and the title is text only — it used to open with the
+    // same 📊 the tile already showed.
+    const gcrHeadHtml = html.slice(html.indexOf('<div class="gcr-head">'), html.indexOf('<div class="gcr-body">'));
+    t.assert((gcrHeadHtml.match(/📊/g) || []).length === 1
+      && gcrHeadHtml.indexOf('id="gcr-title">📊') === -1,
+      'the dialog head prints the plate glyph once, in the icon tile only');
     t.assert(html.indexOf('data-gcr-select="1"') !== -1 && html.indexOf('data-gcr-select="3"') !== -1,
       'each duplicate group carries a select-in-closet action targeting its sell indices');
     t.assert(html.indexOf('shed ') !== -1 && html.indexOf('gcr-btn--primary') !== -1,
