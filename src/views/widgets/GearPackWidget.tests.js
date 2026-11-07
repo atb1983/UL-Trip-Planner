@@ -8801,6 +8801,15 @@ async function runTests() {
       'and offers no Remove — the planner is the one writer for the row');
     t.assert(on.plan.indexOf('data-gp-wt-name') === -1,
       'its weight is the plan\u2019s amount, so the inline weight picker is not offered either');
+    // The plan override must be declared AFTER the base `.gp-weight` rule: at
+    // equal specificity the later declaration wins, and the earlier copy was
+    // being reset to a pointer cursor + the ordinary colour — advertising an
+    // editor a plan row cannot open (found by the stylesheet's cascade audit).
+    {
+      const cssSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackWidget.mjs'), 'utf8');
+      t.assert(cssSrc.indexOf('.gp-weight--plan') > cssSrc.lastIndexOf('.gp-weight { width:48px'),
+        'the plan-row weight override is declared after the base rule it means to beat');
+    }
     t.assert(/gp-weight gp-weight--plan/.test(on.plan),
       'the cell states that it is read-only instead of advertising an editor');
     t.assert(on.user.indexOf('data-gp-delete') !== -1 && on.user.indexOf('data-gp-wt-name') !== -1,
