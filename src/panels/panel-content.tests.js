@@ -19715,6 +19715,12 @@ async function runTests() {
     const footBlock = gcCss.match(/\.gc-card-footer \{[^}]*\}/);
     t.assert(!!footBlock && /margin-top:\s*2px/.test(footBlock[0]) && /padding-top:\s*1px/.test(footBlock[0]),
       'the card footer is condensed by exactly the reserved second line (card height unchanged)');
+    // Slice the rule rather than regex to its closing brace: the legacy
+    // button-leak comment inside this rule contains a literal `}`.
+    const editBtn = gcCss.slice(gcCss.indexOf('.gc-card-edit {'), gcCss.indexOf('.gc-card-edit::before'));
+    t.assert(editBtn.indexOf('height: 24px') !== -1 && editBtn.indexOf('min-height: 24px') !== -1
+      && /\.gc-card-edit::before \{[^}]*top:\s*-8px[^}]*bottom:\s*-8px/.test(gcCss),
+      'the card edit button is 24px tall with a 40px hit area, so the footer does not leave a bottom gap');
 
     // 2. The table name cell draws no bottom line in any state (user request)
     //    — including the touch fallback that used to re-add a dotted one.
