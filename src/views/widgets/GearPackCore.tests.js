@@ -4299,6 +4299,13 @@ async function runTests() {
     const storage = {
       td_gear_pack_strategy: 'recommended',
       td_gear_checklist: JSON.stringify({ 'Rain Shell': true, 'Puffer Jacket': true }),
+      // A plan row lives only as a placeholder (no closet item), and a
+      // placeholder the user packed beside it is a real ghost.
+      td_gear_plan_rows: JSON.stringify(['noodlesoup']),
+      td_gear_packed_missing: JSON.stringify({
+        'Noodle Soup': { cat: 'Cook & Hydration', wt: 130, src: 'plan', layer: 'food' },
+        'Trail Bar': { cat: 'Cook & Hydration', wt: 50 },
+      }),
       td_gear_closet: JSON.stringify([
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
         { name: 'Puffer Jacket', category: 'Clothing', weight: 450 },
@@ -4311,6 +4318,14 @@ async function runTests() {
     t.assert(api._setGearMode('ultralight') === 'ultralight', 'the mode write lands');
     t.assert(storage.td_gear_checklist === '{}',
       'and the switch unpacked every row (got ' + storage.td_gear_checklist + ')');
+    // …not deleted them. The plan's rows have no closet record, so the ghost map
+    // is their ONLY home: emptying it removed the rows from "From your meal
+    // plan" when the strategy changed.
+    const switchGhosts = api._getGhostPacked();
+    t.assert(!!switchGhosts['Noodle Soup'],
+      'the plan\u2019s own row is still there — the switch clears its tick, not the row');
+    t.assert(!switchGhosts['Trail Bar'],
+      'while a placeholder the user packed is cleared with every other tick');
     // …but re-writing the mode it is ALREADY on is not a switch: a re-render
     // that re-states the current mode must not wipe the user's ticks.
     api.gearPackChecklistMutation('toggle', { name: 'Rain Shell' });
@@ -4325,7 +4340,11 @@ async function runTests() {
     const seed = () => ({
       'htfp_pack_mode': 'AUTO',
       'td_gear_checklist': JSON.stringify({ Tent: true, 'Water Carry 1.0L': true }),
-      'td_gear_plan_rows': JSON.stringify(['water carry 1.0l']),
+      'td_gear_plan_rows': JSON.stringify(['water carry 1.0l', 'noodlesoup']),
+      'td_gear_packed_missing': JSON.stringify({
+        'Noodle Soup': { cat: 'Cook & Hydration', wt: 130, src: 'plan', layer: 'food' },
+        'Trail Bar': { cat: 'Cook & Hydration', wt: 50 },
+      }),
     });
 
     const auto = buildCore({ storage: seed() });
@@ -4335,6 +4354,11 @@ async function runTests() {
       'AUTO empties the plan row with the rest (got ' + JSON.stringify(after) + ')');
     t.assert(res.changed === true,
       'and the press reports the change it made');
+    const autoGhosts = auto.api._getGhostPacked();
+    t.assert(!!autoGhosts['Noodle Soup'],
+      'AUTO keeps the plan row\u2019s placeholder — the row is the plan\u2019s, not a packed claim');
+    t.assert(!autoGhosts['Trail Bar'],
+      'and clears a placeholder the user packed, like every other tick');
 
     const manual = buildCore({ storage: Object.assign(seed(), { 'htfp_pack_mode': 'MANUAL' }) });
     manual.api.gearPackChecklistMutation('unpackAll');
@@ -4345,6 +4369,8 @@ async function runTests() {
     cleared.api.gearPackChecklistMutation('clear');
     t.assert(Object.keys(cleared.api._getPackedState()).length === 0,
       'and `clear` (a fresh trip / reset) still empties everything');
+    t.assert(Object.keys(cleared.api._getGhostPacked()).length === 0,
+      '…including its ghost map — `clear` stays nuclear');
   });
 
   // An unpack that empties the CHECKLIST but leaves the ghost map behind left
