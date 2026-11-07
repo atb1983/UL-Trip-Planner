@@ -3056,11 +3056,12 @@ function loadMapStylesCss() {
     '.glm-checks .is-ok .glm-ck{background:rgba(52,211,153,0.2);color:#34d399;} ' +
     '.glm-checks .is-warn .glm-ck{background:rgba(251,191,36,0.2);color:#fbbf24;} ' +
     '.glm-checks .is-bad .glm-ck{background:rgba(248,113,113,0.2);color:#f87171;} ' +
-    /* CAPPED, like the item list. This is 9 items of reference prose (measured
-   1376px) and it was the tallest column in the dialog by 575px - taller than
-   the pack scene and the whole item list together. Nothing below it depends on
-   the copy being on screen, and the card is one click from collapsed anyway. */
-'.glm-rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:12.5px;line-height:1.5;color:var(--glm-dim);max-height:44vh;overflow-y:auto;overscroll-behavior:contain;} ' +
+    /* NOT CAPPED (user request: "expand this instead of having a scroll"). This
+   list is reference prose and was once capped to 44vh, which put a scrollbar
+   inside a card inside a dialog that already scrolls — two scroll regions for
+   one read. The card grows with its content now, and the header's collapse
+   toggle is still one click away for anyone who wants it parked. */
+'.glm-rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:12.5px;line-height:1.5;color:var(--glm-dim);} ' +
     '.glm-rules b{color:var(--glm-fg);} ' +
     '.glm-empty{margin:10px 0 0;font-size:12.5px;color:var(--glm-mute);line-height:1.5;} ' +
     '.glm-cap{text-align:center;font-size:11px;color:var(--glm-mute);margin:6px 0 0;} ' +
