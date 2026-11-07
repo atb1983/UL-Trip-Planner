@@ -14541,9 +14541,13 @@ function atHydrateHeroSos(canvas) {
 // i18n (same established in-shell pattern as ActiveTripFullWidget —
 // window._sharedPanel.t wraps window.globalT against the bridge dict;
 // falls back to the English fallback string when not wired).
-var _atSosPanel = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+// Resolved at CALL time, never captured while this include evaluates: the
+// capture was an execution-time include-order dependency on _shared-panel.mjs
+// (audit-include-order's one new coupling) that made moving this file fail as
+// a silently untranslated SOS flow.
 function _atSosT(key, fallback) {
-  if (typeof _atSosPanel.t === 'function') return _atSosPanel.t(key, fallback || key);
+  var S = (typeof window !== 'undefined' && window._sharedPanel) || null;
+  if (S && typeof S.t === 'function') return S.t(key, fallback || key);
   return fallback || key;
 }
 
