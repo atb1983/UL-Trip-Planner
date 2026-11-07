@@ -7998,6 +7998,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hero.overview': 'Trip overview',
     'at.hero.more.label': 'Trip options',
     'at.hero.wx.aria': 'Open weather briefing',
+    'at.hero.startIn': 'Starts in',
+    'at.hero.elapsed': 'Elapsed',
+    'at.hero.live': 'LIVE',
     'at.hero.wx.now': 'Now',
     // Hi/lo fragments for the weather capsule's accessible name: the
     // capsule's detail line is hover-revealed (compact by default), so the
