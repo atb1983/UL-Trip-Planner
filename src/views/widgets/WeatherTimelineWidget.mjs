@@ -1773,13 +1773,13 @@ function _renderHeader(isDemo, hazInfo) {
       } else if (hazInfo && hazInfo.count > 0) {
         metaHtml = '<span class="wt-haz-chip show ' + hazInfo.severity + '" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected" role="img" aria-label="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected">⚠️ ' + hazInfo.count + '</span>';
       } else {
-        metaHtml = '<span class="w-meta accent">HOURLY TELEMETRY</span>';
+        metaHtml = '<span class="w-meta accent">' + _t('widget.forecastFull.hourlyTelemetry', 'HOURLY TELEMETRY') + '</span>';
       }
     } catch (_) {
       if (hazInfo && hazInfo.count > 0) {
         metaHtml = '<span class="wt-haz-chip show ' + hazInfo.severity + '" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected" role="img" aria-label="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected">⚠️ ' + hazInfo.count + '</span>';
       } else {
-        metaHtml = '<span class="w-meta accent">HOURLY TELEMETRY</span>';
+        metaHtml = '<span class="w-meta accent">' + _t('widget.forecastFull.hourlyTelemetry', 'HOURLY TELEMETRY') + '</span>';
       }
     }
   }

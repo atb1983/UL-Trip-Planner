@@ -846,7 +846,7 @@
       tabs += '<button type="button" class="wf-day-tab' + (i === 0 ? ' active' : '') + '" data-wf-day="' + i + '" aria-pressed="' + (i === 0) + '">📅 Day ' + (i + 1) + ' · ' + _esc(days[i].label) + (days[i].dateLabel ? ' ' + _esc(days[i].dateLabel) : '') + '</button>';
     }
     return '<div class="wf-tl">' +
-      '<div class="wf-card-head"><span class="wf-card-title">📊 24h Visual Weather &amp; Trekking Timeline</span><span class="wf-card-badge amber">HOURLY TELEMETRY</span></div>' +
+      '<div class="wf-card-head"><span class="wf-card-title">' + _t('widget.weatherFull.timelineTitle', '📊 24h Visual Weather &amp; Trekking Timeline') + '</span><span class="wf-card-badge amber">' + _t('widget.forecastFull.hourlyTelemetry', 'HOURLY TELEMETRY') + '</span></div>' +
       '<div class="wf-day-selector" role="tablist" aria-label="Select day">' + tabs + '</div>' +
       '<div class="wf-tl-body" id="wf-tl-body">' + _wfTimelineBodyHtml(days[0]) + '</div>' +
     '</div>';
