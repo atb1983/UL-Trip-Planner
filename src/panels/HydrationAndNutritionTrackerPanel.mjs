@@ -3674,7 +3674,7 @@
       }
       meals.push({
         name: _mealDisplayName(meal),
-        icon: meal.icon || '\uD83C\uDF7D',
+        icon: meal.icon || '\uD83C\uDF7D\uFE0F',
         servings: Number(chosen[picks[i]]) || 0,
         packed: packedOf(_mealName(meal)),
         ingredients: ingredients,
