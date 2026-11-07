@@ -301,8 +301,8 @@ function _apTripKm(rec, fallback) {
     }
     // No fabricated catalogue size: an empty repository reads as zero badges.
     // (`badges.length || 12` claimed twelve badges the app never defined and
-    // made the empty state below unreachable — `totalCount <= 0` was never
-    // true.)
+    // made the empty state below unreachable — `totalCount` was never zero
+    // or less.)
     var totalCount = badges.length;
     var percent = totalCount > 0 ? Math.round((earnedCount / totalCount) * 100) : 0;
     // The level pill is the user's real ladder rung; when the stats repository
