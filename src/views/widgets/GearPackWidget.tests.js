@@ -4314,6 +4314,11 @@ async function runTests() {
       && pre.segBtns[3].getAttribute('aria-current') !== 'step'
       && pre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
       'created: clicking a locked segment never selects it (the checklist stays)');
+    // CONFIRMING IS THE ONLY WAY EDIT PACK EARNS ITS TICK (user report: the
+    // stage carried a ✓ over "0 of 18 packed"). Opening or tapping the stage is
+    // not the act of declaring the bag complete.
+    t.assert(pre.segBtns[0].getAttribute('data-gp-em-done') === 'false',
+      'an unconfirmed pack never ticks Edit Pack, not even when its stage is tapped');
 
     // ── done: a stage the user completes is marked done ─────────────────
     // User request: "mark as done what the user completes". Leaving a review

@@ -2651,19 +2651,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       hasRows = !!(p && Number(p.total) > 0);
     } catch (_) { hasRows = false; }
     // DONE is a separate axis from AVAILABLE: a stage can be offered and not yet
-    // finished. Edit Pack finishes when every row is packed (and there are
-    // rows); the review stages finish when they have been looked at and left.
-    var packedN = 0;
-    var totalN = 0;
-    try {
-      var doneProgress = gearPackChecklistProgress();
-      packedN = doneProgress ? (Number(doneProgress.packed) || 0) : 0;
-      totalN = doneProgress ? (Number(doneProgress.total) || 0) : 0;
-    } catch (_) { packedN = 0; totalN = 0; }
-    // CONFIRMING THE PACK FINISHES THE EDIT STAGE (user request: "this is
-    // confirmed (confirm pack action) mark it as done as well"). Confirming is
-    // the pack's last act, so it is objective evidence of completion the same
-    // way "every row packed" is — it is not a stage the user has merely opened.
+    // finished. The review stages finish when they have been looked at and left.
+    // CONFIRMING THE PACK IS THE ONLY THING THAT FINISHES THE EDIT STAGE (user
+    // request: "this only can be marked as done if the user confirms gear
+    // packed"). A tick is the user saying "this is the bag I am carrying", and
+    // the footer's confirm is that act — a tap on the stage only says the stage
+    // was opened, and a fully ticked list is still a draft until it is confirmed
+    // (user report: a tick over a caption reading "0 of 18 packed").
     var packConfirmed = false;
     try { packConfirmed = (_readConfirmState() || {}).packedComplete === true; } catch (_) { packConfirmed = false; }
     // A REVIEW STAGE IS NOT FINISHED BY BEING READ ON A DRAFT. The three reviews
@@ -2676,8 +2670,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // A STAGE THE USER TAPPED IS DONE. The click is the declaration, so it does
     // not wait for the pack to be confirmed or for the stage to be left behind;
     // the evidence rules below still govern stages reached by the flow itself.
+    // EDIT PACK IS THE EXCEPTION: it is an ACT (confirm), not a view, so no tap
+    // and no packed count ticks it — `packConfirmed` alone does.
     var done = {
-      edit: packConfirmed || (totalN > 0 && packedN >= totalN) || tapped.edit === true,
+      edit: packConfirmed,
       packmap: tapped.packmap === true || (reviewDone && _gpJourneySeen.packmap === true),
       summary: tapped.summary === true || (reviewDone && _gpJourneySeen.summary === true),
       deadweight: tapped.deadweight === true || (reviewDone && _gpJourneySeen.deadweight === true)
