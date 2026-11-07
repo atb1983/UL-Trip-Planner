@@ -5875,6 +5875,46 @@ async function runTests() {
       && html.indexOf('</strong> redundant') !== -1,
       'Closet at a glance carries a findings pills row (coverage / gaps / duplicates / redundant)');
 
+    // ── SIMPLIFICATION: one number, one telling ───────────────────────────
+    // carry + worn + consumable ARE the total, so they are ONE chip; the
+    // matrix's ✓/◐/✗ marks are their own legend, so the coloured dots are gone;
+    // and the pack line joins the verdict badge that already names the pack.
+    const snapHtml = html.slice(html.indexOf('class="gcr-snap"'), html.indexOf('gcr-findings'));
+    t.assert((snapHtml.match(/<span>/g) || []).length === 3,
+      'the snapshot is three chips (items · total · carry/worn/consumable breakdown), not five (got '
+      + (snapHtml.match(/<span>/g) || []).length + ')');
+    t.assert(html.indexOf('gcr-dot') === -1 && html.indexOf('gcr-legend-marks') !== -1,
+      'the legend is the matrix glyphs themselves — the dot row is gone');
+    t.assert(/<div class="gcr-verdict">[\s\S]*?gcr-bp[\s\S]*?<\/div>/.test(html),
+      'the backpack line lives in the verdict row (the badge already names the pack)');
+
+    // ── KIT COVERAGE: Shelter, Sleep and Companion are NOT Clothing ────────
+    // User question: does the dialog account for shelter, dog companion or
+    // sleep gaps? It did not — coverage scored Clothing only, so a closet with
+    // no sleeping bag and no shelter still read "every layer is covered".
+    const kitModel = compute.kitCoverage || [];
+    const sleepKit = kitModel.find((c) => c.key === 'Sleep');
+    const shelterKit = kitModel.find((c) => c.key === 'Shelter');
+    t.assert(!!sleepKit && !!shelterKit && sleepKit.missing.indexOf('Sleeping bag') !== -1,
+      'kit coverage scores Shelter and Sleep roles and names the missing sleeping bag');
+    t.assert(kitModel.every((c) => c.key !== 'Companion'),
+      'no dog in the closet is not a gap — Companion is skipped unless dog gear exists');
+    const kitWithDog = gcObj._recoKitCoverage(items.concat([
+      { id: '9', name: 'Dog Harness', weight: 300, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Gear' },
+      { id: '10', name: 'Dog Sleeping Bag', weight: 500, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Sleep' },
+    ]), GK);
+    const dogKit = kitWithDog.find((c) => c.key === 'Companion');
+    t.assert(!!dogKit && dogKit.total === 2 && dogKit.missing.length === 0,
+      'a dog kit that HAS gear and sleep scores covered');
+    const kitGap = compute.gaps.find((g) => g.kind === 'kit');
+    t.assert(!!kitGap && !!kitGap.missing.length && kitGap.actTxt === '',
+      'kit gaps join 🩹 Top gaps as their own rows (a category, no activity column)');
+    t.assert(compute.findings.gaps === compute.gaps.length,
+      'the gaps pill counts the kit gaps the list now shows');
+    t.assert(html.indexOf('gcr-kit') !== -1 && html.indexOf('gcr-gap--kit') !== -1
+      && html.indexOf('⛺') !== -1,
+      'the dialog renders the kit row and the kit gap line');
+
     // ⋯ overflow menu exposes the action that opens it.
     const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(/gc-ov-reco/.test(src) && /_openRecommendations\(slotEl, updateCount\)/.test(src),
@@ -7316,13 +7356,14 @@ async function runTests() {
   // count + shed weight) and a 📊 Recommendations shortcut that opens the SAME
   // Trip Dialer Recommendations modal as the ⋯ menu action (user request).
   await tester.group('GearClosetPanel: full hero shows gear insights + a Recommendations shortcut that opens the modal', (t) => {
+    const heroItems = [
+      { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+      { id: '2', name: 'Rain Shell', weight: 340, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' }, // exact dup → sell
+      { id: '3', name: 'Trail Pants', weight: 220, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+      { id: '4', name: 'Hiking Pants', weight: 280, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' }, // redundant same role
+    ];
     const gcWin = loadPanel('GearClosetPanel.mjs', {
-      cachedGearItems: [
-        { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
-        { id: '2', name: 'Rain Shell', weight: 340, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' }, // exact dup → sell
-        { id: '3', name: 'Trail Pants', weight: 220, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
-        { id: '4', name: 'Hiking Pants', weight: 280, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15', bestForActivity: 'hiking' }, // redundant same role
-      ],
+      cachedGearItems: heroItems,
     });
     const gcObj = gcWin.GearClosetPanel;
     const slotEl = gcWin.document.createElement('div');
@@ -7337,8 +7378,13 @@ async function runTests() {
     // which opens the full recommendations modal on click.
     t.assert(fullHtml.indexOf('gcr-findings') === -1 && fullHtml.indexOf('data-gcr-find') === -1,
       'the full hero no longer renders the shared findings pills row');
-    t.assert(/gc-hero-reco-btn[^>]*>📊 <strong>\d+%<\/strong> coverage · <strong>8<\/strong> gaps · <strong>1<\/strong> dup · <strong>1<\/strong> redundant/.test(fullHtml),
-      'the hero renders ONE summary pill with the overall recommendations (coverage · gaps · dup · redundant)');
+    // The gap count now includes the kit gaps (Shelter/Sleep roles this closet
+    // has none of), so the expected number comes from the model instead of a
+    // literal that would rot the moment the kit spec changes.
+    const heroGaps = gcObj._recoCompute(heroItems, gcWin.GearKit).findings.gaps;
+    t.assert(new RegExp('gc-hero-reco-btn[^>]*>📊 <strong>\\d+%<\\/strong> coverage · <strong>'
+      + heroGaps + '<\\/strong> gaps · <strong>1<\\/strong> dup · <strong>1<\\/strong> redundant').test(fullHtml),
+      'the hero renders ONE summary pill with the overall recommendations (coverage · ' + heroGaps + ' gaps · dup · redundant)');
     t.assert((fullHtml.match(/gc-hero-reco-btn/g) || []).length === 1,
       'exactly one recommendations pill in the hero (no separate shortcut remains)');
     t.assert(fullHtml.indexOf('gc-hero-stat-insight') === -1,
