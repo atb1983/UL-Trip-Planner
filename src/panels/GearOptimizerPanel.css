@@ -1580,6 +1580,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   font-size: 11px; color: var(--text-secondary, #94a3b8);
 }
 .gop-sim-filter-notice strong { color: #fbbf24; }
+/* The band sentence is PARKED until it earns its row back (user: "hide this,
+   it is not useful for now"). The element stays in the DOM because an active
+   search folds its sentence INTO it — one banner instead of two — and the rule
+   is needed because the `display: flex` above beats the bare `hidden`
+   attribute, which no author stylesheet loses to. */
+.gop-sim-filter-notice[hidden] { display: none; }
 /* The savings banner is a BUTTON (it opens the strategy comparison), so it
    needs the control resets the global preamble does not give a bare
    <button>: full width, left-aligned text, inherited font, and its own
