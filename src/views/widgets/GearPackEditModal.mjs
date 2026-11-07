@@ -2011,9 +2011,32 @@ function createGearPackEditModalController(adapter) {
     }
   }
 
+  // THE STAGE CAPTIONS ARE LIVE EVEN THOUGH THE STRIP IS NOT. The strip is
+  // painted once and `updateTabs` can only flip attributes on the controls it
+  // already holds, so a stage caption froze at open: the Edit Pack stage went on
+  // reading "0 of 18 packed" while the user filled the checklist beside it
+  // (user report: "I packed everything but here it shows a stale data"). The
+  // HOST owns the copy; this writes only the TEXT of the spans it rendered, so
+  // focus, the tick state and the rest of the strip survive a refresh.
+  function updateStepMeta() {
+    if (!host || !host.querySelectorAll) return;
+    var meta = call('journeyMeta', [session], null);
+    if (!meta || typeof meta !== 'object') return;
+    var spans = host.querySelectorAll('[data-gp-em-meta]') || [];
+    for (var i = 0; i < spans.length; i++) {
+      var span = spans[i];
+      var key = span && span.getAttribute ? span.getAttribute('data-gp-em-meta') : '';
+      if (!key || meta[key] == null) continue;
+      if ('textContent' in span) span.textContent = String(meta[key]);
+    }
+  }
+
   function refresh() {
     if (!session || !host) return;
     renderHeadActions();
+    // A checklist toggle reaches here through the host's list-change channel,
+    // which is why the caption follows the pack without repainting the strip.
+    updateStepMeta();
     call('onContentChange', [session, view()], null);
   }
 

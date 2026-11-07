@@ -2770,12 +2770,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // explain what would unlock it, and it is the pattern this control already
   // used. Navigation semantics are a `<nav>` + list, not a tablist: the strip
   // holds stages, and a tablist would have to call every one of them a tab.
-  function _gpEditJourneyHtml(st) {
+  // The stage captions, re-read whenever the pack's list changes: the strip is
+  // painted once, so the caption is the ONE part of a step that has to be live
+  // (`updateStepMeta` in the modal controller writes these into the spans).
+  function _gpJourneyMeta() {
     var progress = null;
     try { progress = gearPackChecklistProgress(); } catch (_) { progress = null; }
     var packedN = progress ? (Number(progress.packed) || 0) : 0;
     var totalN = progress ? (Number(progress.total) || 0) : 0;
-    var meta = {
+    return {
       edit: totalN > 0
         ? _tGpFormat('widget.gearpack.journey.packed', '{packed} of {total} packed', { packed: packedN, total: totalN })
         : _tGp('widget.gearpack.journey.empty', 'No gear yet'),
@@ -2783,6 +2786,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       deadweight: _tGp('widget.gearpack.journey.deadweight', 'Mark what you didn\u2019t use'),
       summary: _tGp('widget.gearpack.journey.summary', 'Weight, gaps, dead weight')
     };
+  }
+
+  function _gpEditJourneyHtml(st) {
+    var meta = _gpJourneyMeta();
     // Shared registry icons, not glyphs: the strip is chrome, and a text glyph
     // has no font guarantee (AGENTS §5.1 / UiKit). `svgLayers` stands for the
     // load map: the pack's contents stacked by where they go.
@@ -2827,7 +2834,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         + '<span class="gp-em-jstep-mark" aria-hidden="true">\u2713</span>'
         + (done ? '<span class="sr-only">' + _esc(_tGp('widget.gearpack.modal.done', 'Done')) + '</span>' : '')
         + '</span>'
-        + '<span class="gp-em-jstep-meta">' + _esc(meta[m] || '') + '</span>'
+        // `data-gp-em-meta` is the seam the modal controller rewrites on every
+        // refresh — the pack's own count must not freeze at open.
+        + '<span class="gp-em-jstep-meta" data-gp-em-meta="' + m + '">' + _esc(meta[m] || '') + '</span>'
         + '</span></button></li>';
     }
     // Files every stage, including its locked-region target.
@@ -10148,6 +10157,9 @@ function _gpRunPackAll(names, opts) {
       };
     },
     modeState: function () { return _gpEditSegState(_gpTripPhase()); },
+    // The strip's captions, read fresh on each refresh (the list-change channel
+    // is what keeps "{packed} of {total} packed" honest while the pack is filled).
+    journeyMeta: function () { return _gpJourneyMeta(); },
     normalizeMode: function (requested, current) {
       var state = _gpEditSegState(_gpTripPhase());
       if (state[requested] === true) return requested;
