@@ -1131,6 +1131,17 @@ async function runTests() {
     t.assert(/_gearPackEditModalController\.close\(\{ reason: 'reviewDone' \}\)/.test(doneBody)
       && doneBody.indexOf("setMode('edit')") === -1,
       'review Done closes the checklist instead of switching back to the edit tab');
+    // THE SELECTED STAGE IS LIT (user report: "if a tab is selected (active) we
+    // need to highlight it"). The highlight is keyed on `.gp-em-jstep.is-current`
+    // – the <li> – which the first paint writes once; every later switch runs in
+    // updateTabs, and it used to mark only the BUTTON, so the lit border stayed
+    // on the stage the dialog opened on. It now mirrors the class onto the step.
+    t.assert(/var stepItem = tab\.parentNode;/.test(modalSrc)
+      && /stepItem\.classList\.add\('is-current'\)/.test(modalSrc)
+      && /stepItem\.classList\.remove\('is-current'\)/.test(modalSrc),
+      'updateTabs moves the current-stage class onto the step, not just the button');
+    t.assert(/\.gp-em-jstep\.is-current \.gp-em-jstep-btn\{[^}]*box-shadow/.test(modalSrc),
+      'the current stage wears a visible highlight (accent inset + lift)');
   });
 
   await tester.group('ULTRALIGHT: the advisory states what the mode actually changed', (t) => {

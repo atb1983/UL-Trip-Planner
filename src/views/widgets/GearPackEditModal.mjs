@@ -143,7 +143,12 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-jstep-btn{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:44px;margin:0;padding:6px 9px;border:1px solid rgba(255,255,255,0.10);border-radius:11px;background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font:inherit;text-align:left;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;} ' +
     'button.gp-em-jstep-btn:hover{background:rgba(56,189,248,0.10);border-color:rgba(56,189,248,0.34);color:#e0f2fe;} ' +
     '.gp-em-jstep-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-    '.gp-em-jstep.is-current .gp-em-jstep-btn{border-color:rgba(56,189,248,0.42);background:linear-gradient(135deg,rgba(56,189,248,0.16),rgba(167,139,250,0.10));color:#e0f2fe;} ' +
+    // THE SELECTED STAGE IS LIT (user request: "if a tab is selected (active) we
+    // need to highlight it"). The border alone was a 0.42-alpha hairline on a
+    // dark head, indistinguishable from a hover; the accent inset bar plus the
+    // lift make the current step readable at a glance without touching the
+    // strip's layout.
+    '.gp-em-jstep.is-current .gp-em-jstep-btn{border-color:rgba(56,189,248,0.75);background:linear-gradient(135deg,rgba(56,189,248,0.26),rgba(167,139,250,0.16));color:#f0f9ff;box-shadow:inset 3px 0 0 var(--accent,#38bdf8),0 4px 14px rgba(56,189,248,0.18);} ' +
     '.gp-em-jstep-btn[aria-disabled="true"]{opacity:0.5;cursor:not-allowed;} ' +
     '.gp-em-jstep-btn[aria-disabled="true"]:hover{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-jstep-no{flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font:850 10px/1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums;} ' +
@@ -162,6 +167,12 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-jstep-ico{font-size:11px;line-height:1;} ' +
     '.gp-em-jstep-meta{font:700 9.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} ' +
     '.gp-em-jstep.is-current .gp-em-jstep-meta{color:#bae6fd;} ' +
+    // …AND IT STAYS LIT WHILE DONE. The done rules above paint the number green
+    // and the label mint, so a stage that is both CURRENT and DONE read as
+    // "finished, not selected" — the highlight was there, the selection was not.
+    // Equal specificity, declared later, so the current stage wins.
+    '.gp-em-jstep.is-current .gp-em-jstep-lbl{color:#f0f9ff;} ' +
+    '.gp-em-jstep.is-current .gp-em-jstep-no{border-color:rgba(56,189,248,0.9);background:rgba(56,189,248,0.9);color:#04202b;} ' +
     '@media (prefers-reduced-motion:reduce){.gp-em-jstep-btn{transition:none;}} ' +
     '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
     '.gp-em-seg-btn{margin:0;width:auto;min-height:44px;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
@@ -1875,6 +1886,16 @@ function createGearPackEditModalController(adapter) {
       if (tab.classList) {
         if (selected) tab.classList.add('active');
         else tab.classList.remove('active');
+        // THE STEP, NOT JUST THE BUTTON. The strip's highlight CSS is keyed on
+        // `.gp-em-jstep.is-current` (the list item), which the first paint writes
+        // once; every later switch happens HERE. Marking only the button left the
+        // lit border on whatever stage the dialog opened on (user report: "if a
+        // tab is selected (active) we need to highlight it").
+        var stepItem = tab.parentNode;
+        if (stepItem && stepItem.classList) {
+          if (selected) stepItem.classList.add('is-current');
+          else stepItem.classList.remove('is-current');
+        }
       }
       if (tab.setAttribute) {
         // A FLOW STAGE, not a tab: the current stage is `aria-current="step"`,
