@@ -13,7 +13,7 @@
 {
   _meta: {
     name: "Gear Optimizer Recommendation Engine & Weather Triggers Specification",
-    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, mode-specific category policy, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems. coverageModel + layerClassifier + strategyCategoryPolicy + strategyShapePolicy are the strategy contract mirrored by GearKit and guarded by drift tests; weatherTriggers is the advisory forecast contract consumed by WeatherProcessingService/MissionPlanner, with its rain/wind thresholds also feeding GearKit weather normalization and its UV threshold feeding the Essentials eye-protection role (`eyewear`, declared as a ladder feed below). Insect advisories do not silently become required layers. weatherTriggers.triggerDispositions declares, per threshold, whether it feeds the required-layer ladder, the suggestion catalog, or the advisory surface alone; GearKit.tests.js enforces that every threshold and every recommendation trigger is declared, and behaviour-verifies the declared effect.",
+    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, mode-specific category policy, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems. coverageModel + layerClassifier + strategyCategoryPolicy + strategyShapePolicy are the strategy contract mirrored by GearKit and guarded by drift tests; weatherTriggers is the advisory forecast contract consumed by WeatherProcessingService/MissionPlanner, with its rain/wind thresholds also feeding GearKit weather normalization and its UV threshold feeding the sun-gated sunglasses catalog row (declared as a catalog feed below). Insect advisories do not silently become required layers. weatherTriggers.triggerDispositions declares, per threshold, whether it feeds the required-layer ladder, the suggestion catalog, or the advisory surface alone; GearKit.tests.js enforces that every threshold and every recommendation trigger is declared, and behaviour-verifies the declared effect.",
     schemaVersion: "2.3.0",
     consumedBy: [
       "src/services/GearKit.mjs",
@@ -305,16 +305,12 @@
       first: ["first aid", "fak", "medical", "bandages", "blister", "tweezers", "meds", "antiseptic"],
       light: ["headlamp", "lamp", "light", "torch", "lantern", "batteries"],
       repair: ["repair", "tape", "patch", "sewing", "cord", "tenacious tape", "duct tape"],
-      // Sunscreen and EYE protection are separate roles in both consumers
-    // (GearKit.LAYER_LABELS.eyewear + GearPackCore's own LAYERS map), so
-    // 'sunglasses' belongs to `acc` (Clothing Accessories), not to `eyewear` or
-    // `sun` — it used to sit in `eyewear`, which meant an owned pair of sunglasses
-    // satisfied the SUNSCREEN requirement and the pack stopped asking for sunscreen.
+      // Eyewear has no role of its own: sunglasses, goggles and "eye protection"
+    // are CLOTHING accessories (`acc`), so that is the list they answer. The
+    // name rule in both consumers still runs before `sun`, because the `sun`
+    // list opens with the bare token 'sun' and 'sunglasses'.indexOf('sun') is 0
+    // — an owned pair must not satisfy the SUNSCREEN requirement.
     //
-    // `eyewear` comes BEFORE `sun` on purpose: the classifier walks these keys in
-    // insertion order, the `sun` list opens with the bare token 'sun', and
-    // 'sunglasses'.indexOf('sun') is 0 — so the order IS the precedence.
-    eyewear: ["eye protection", "glacier glasses", "goggles"],
     // The heavy-precipitation role. NOT the bare token 'liner': the classifier
     // matches by substring, so 'liner socks' would be claimed by it.
     liner: ["pack liner", "liner bag", "pack cover"],
@@ -645,8 +641,8 @@
         why: "Heat needs no extra gear, and 30C is already covered: Sun Protection is an unconditional Essentials base role at EVERY band, the Sun Hoody is the gt18-range12_15 catalog pick for the active layer, and the headwear role already resolves to a sun hat. A heat 'requirement' could only ever be a second copy of what the band already asks for.",
       },
       "uv.sunscreenMinUvi": {
-        feeds: "ladder",
-        why: "UVI 6+ adds the Essentials EYE-protection role (`eyewear`) through GearKit.requiredLayersForBand/requiredLayersForMode, and offers the sun-gated `suggest-sunglasses` catalog row through GearKit.suggestFor. The sunscreen ROLE stays unconditional (Essentials base) — a UV trigger adds a role, it never removes or moves one, and it fires only on a STATED UV index: heat alone adds no layer, which is what keeps thermal.hotTempC advisory.",
+        feeds: "catalog",
+        why: "UVI 6+ offers the sun-gated `Sunglasses` catalog row (Clothing > Accessories, layer `acc`) through GearKit.suggestFor. It adds NO required layer: eyewear is a clothing accessory, not an Essentials role, and the accessory requirement is unconditional at every band. It fires only on a STATED UV index — heat alone adds nothing, which is what keeps thermal.hotTempC advisory.",
       },
       "insects.bugs.tempMinC": {
         feeds: "advisory",
