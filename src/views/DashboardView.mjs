@@ -522,11 +522,13 @@ var HERO_TEMPLATE = `
            view). -->
       <div class="dashboard-hero-actions">
         <button type="button" class="ul-cta ul-cta--primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
+                data-i18n-aria-label="dashboard.hero.action.resumeAria"
                 aria-label="Resume your active trip">
           <span aria-hidden="true">🔁</span>
-          <span data-i18n="dashboard.hero.action.resume"></span>
+          <span data-i18n="dashboard.hero.action.resume">Resume Trip</span>
         </button>
         <button type="button" class="ul-cta ul-cta--primary dashboard-plan-cta" id="dashboard-btn-plan-new"
+                data-i18n-aria-label="dashboard.hero.action.planAria"
                 aria-label="Plan new trip — opens Trip Designer">
           <span class="dashboard-cta-hint" id="dashboard-cta-hint" aria-hidden="true">👇 <span data-i18n="dashboard.hero.ctaHint.startHere">Start here</span></span>
           <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
