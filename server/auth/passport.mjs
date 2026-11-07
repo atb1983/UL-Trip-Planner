@@ -4,9 +4,53 @@ import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 
-export function getGoogleCallbackUrl({ port = 3000, appBaseUrl = '' } = {}) {
-  const origin = String(appBaseUrl || `http://127.0.0.1:${port}`).replace(/\/+$/, '');
-  return `${origin}/api/auth/google/callback`;
+const GOOGLE_CALLBACK_PATH = '/api/auth/google/callback';
+
+/**
+ * Normalize a configured public origin: absolute http(s) only, no trailing
+ * slash, no double slash when the callback path is appended.
+ */
+function normalizeOAuthBase(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return '';
+  let url;
+  try {
+    url = new URL(raw);
+  } catch (_) {
+    throw new Error('Google OAuth base URL must be a valid absolute URL.');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('Google OAuth base URL must use http or https.');
+  }
+  return (url.origin + url.pathname.replace(/\/+$/, '')).replace(/\/+$/, '') || url.origin;
+}
+
+/**
+ * The ONE Google callback URL, resolved from the same origin on both legs.
+ *
+ * Google compares the `redirect_uri` byte-for-byte with the registration in
+ * Cloud Console, so three things have to be true: the scheme is https in
+ * production, there is no trailing slash, and the authorize request and the
+ * token exchange send the SAME value. A configured APP_BASE_URL wins. With no
+ * configured base (local development, or a deployment that forgot it) the
+ * origin is derived from the request, using Express's proxy-aware
+ * `req.protocol` so Render's TLS-terminating load balancer yields https rather
+ * than http.
+ *
+ * Production without https fails loudly here instead of sending Google an
+ * `http://…` redirect_uri and returning `redirect_uri_mismatch` to the user.
+ */
+export function getGoogleCallbackUrl({ port = 3000, appBaseUrl = '', req = null, production = false } = {}) {
+  let base = normalizeOAuthBase(appBaseUrl);
+  if (!base && req) {
+    const host = typeof req.get === 'function' ? req.get('host') : '';
+    if (host) base = `${req.protocol || 'http'}://${host}`.replace(/\/+$/, '');
+  }
+  if (!base) base = `http://127.0.0.1:${port}`;
+  if (production && !/^https:\/\//i.test(base)) {
+    throw new Error('Google OAuth callback must use https in production. Set APP_BASE_URL to the public https origin.');
+  }
+  return base + GOOGLE_CALLBACK_PATH;
 }
 
 /**
@@ -106,7 +150,11 @@ export function registerSessionSerialization(passport) {
 }
 
 export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCrypto, apiKeyEncryptionKey } = {}) {
-  const callbackURL = getGoogleCallbackUrl({ port, appBaseUrl });
+  const callbackURL = getGoogleCallbackUrl({
+    port,
+    appBaseUrl,
+    production: String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production',
+  });
 
   // Session (de)serialization first: it is the part of auth setup the request
   // path needs the earliest, and registering it before the strategies means a
