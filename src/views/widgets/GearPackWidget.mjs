@@ -4271,11 +4271,15 @@ function _gpRunPackAll(names, opts) {
       onLoadMap: function () {
         try { injectGearLoadMapStyles(); openGearLoadMap(); } catch (_) {}
       },
-      // The review footer's ONE action: back to the writer's tab. It asks the
-      // controller (not the header or the body directly) so the stage, the
-      // canvas and this footer move together through the one mode writer.
+      // The review footer's ONE action: leave. How to Pack and Summary are the
+      // END of the flow — the user has read the map or the verdict and there is
+      // nothing left to write — so "Done" dismisses the dialog instead of
+      // sending them back to the checklist to hunt for a close button (user
+      // report: "done here should close the panel"). It goes through the
+      // controller's close path, which restores focus to the opener; switching
+      // modes would have kept the dialog on screen and only moved the canvas.
       onDone: function () {
-        try { _gearPackEditModalController.setMode('edit'); } catch (_) {}
+        try { _gearPackEditModalController.close({ reason: 'reviewDone' }); } catch (_) {}
       },
       // ── The dead-weight tab's footer ──────────────────────────────────────
       // Three controls, all writes this card does NOT perform itself: the

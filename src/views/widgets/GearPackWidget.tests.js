@@ -1121,6 +1121,16 @@ async function runTests() {
     const modalSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackEditModal.mjs'), 'utf8');
     t.assert(/if \(typeof context\.onAcknowledge === 'function'\) context\.onAcknowledge\(\);\s*\n\s*else if \(typeof context\.onConfirm === 'function'\) context\.onConfirm\(\);/.test(modalSrc),
       'the deadweight OK prefers onAcknowledge and falls back to onConfirm');
+    // THE REVIEW FOOTER'S ONLY ACTION LEAVES (user report: "done here should
+    // close the panel"). It used to call setMode('edit'), which kept the dialog
+    // on screen and only moved the canvas — so a user who had read the map or
+    // the summary still had to find the close control. It now closes through
+    // the controller, which also restores focus to the opener.
+    const doneBody = (mjsSrc.match(/onDone: function \(\) \{[\s\S]{0,500}?\n      \},/) || [''])[0];
+    t.assert(doneBody.length > 0, 'the footer context offers an onDone seam');
+    t.assert(/_gearPackEditModalController\.close\(\{ reason: 'reviewDone' \}\)/.test(doneBody)
+      && doneBody.indexOf("setMode('edit')") === -1,
+      'review Done closes the checklist instead of switching back to the edit tab');
   });
 
   await tester.group('ULTRALIGHT: the advisory states what the mode actually changed', (t) => {
