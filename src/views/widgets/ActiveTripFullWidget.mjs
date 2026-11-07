@@ -4082,8 +4082,8 @@ function mountActiveTripFull(slotEl, props) {
   // user's request — "Open Gear Pack" is the action row's only control now.)
   var packComplete = gear.total > 0 && packedPct >= 100;
   var dwHeadline = activeDeadG > 0
-    ? _fmtWt(activeDeadG) + ' (' + activeDeadCount + ' unused)'
-    : '0 g · No dead weight';
+    ? _fmtWt(activeDeadG) + ' (' + activeDeadCount + ' ' + _t('widget.gearpack.dw.unused', 'unused') + ')'
+    : '0 g · ' + _t('widget.gearpack.dw.none', 'No dead weight');
   // Tone is carried by the class (`.has-dead`), not by an inline background —
   // an inline `background` shorthand would override the gradient and there is
   // no second statement of this fact allowed (the same rule the pack count
@@ -4103,15 +4103,15 @@ function mountActiveTripFull(slotEl, props) {
   var dwBlock =
       '<div class="gp2-dw' + (activeDeadG > 0 ? ' has-dead' : '') + '" style="border-color:' + dwBorder + ';">' +
         '<div class="gp2-dw-head">' +
-          '<span class="gp2-dw-title">⚖️ Dead Weight Audit</span>' +
+          '<span class="gp2-dw-title">⚖️ ' + _esc(_t('widget.gearpack.dw.title', 'Dead Weight Audit')) + '</span>' +
           '<span class="gp2-dw-val" id="atf-dw-status">' + dwHeadline + '</span>' +
         '</div>' +
         '<div class="gp2-dw-sub">' +
           (activeDeadG > 0
-            ? 'Mark anything you carried but did not need — it comes off next trip\u2019s list.'
+            ? _esc(_t('widget.gearpack.dw.hintUsed', 'Mark anything you carried but did not need — it comes off next trip’s list.'))
             : (packComplete
-                ? 'Nothing marked unused yet. Mark anything you carried but did not need and it comes off next trip\u2019s list.'
-                : 'Mark items you carried but did not need or use on trail to optimize your pack for next time.')) +
+                ? _esc(_t('widget.gearpack.dw.hintEmpty', 'Nothing marked unused yet. Mark anything you carried but did not need and it comes off next trip’s list.'))
+                : _esc(_t('widget.gearpack.dw.hintNoItems', 'Mark items you carried but did not need or use on trail to optimize your pack for next time.')))) +
         '</div>' +
       '</div>';
 
@@ -4314,9 +4314,9 @@ function mountActiveTripFull(slotEl, props) {
   // tabs survive the plugin gates — the panes and their ids are untouched, so a
   // surface that still activates one of them by name keeps working.
   var tabsBarHtml = '';
-  var tabButtonsHtml = '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + (state === 'active' ? '📊 Status' : (state === 'complete' ? '📊 Summary' : '📋 Briefing')) + '</button>';
+  var tabButtonsHtml = '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + _esc(state === 'active' ? _t('widget.activeTrip.tab.status', '📊 Status') : (state === 'complete' ? _t('widget.activeTrip.tab.summary', '📊 Summary') : _t('widget.activeTrip.tab.briefing', '📋 Briefing'))) + '</button>';
   if (tabGearOn) {
-    tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : '🎒 Gear Pack')) + '</button>';
+    tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="gear">' + _esc(state === 'active' ? _t('widget.activeTrip.tab.deadWeight', '⚖️ Dead Weight') : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : _t('widget.activeTrip.tab.gearPack', '🎒 Gear Pack'))) + '</button>';
   }
   if (tabRouteOn) {
     tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="route">🌍 ' + _esc(_t('widget.activeTrip.tab.route', 'Route & Stops')) + '</button>';
@@ -5348,7 +5348,7 @@ function mountActiveTripFull(slotEl, props) {
         }
         var dwStatusEl = slotEl.querySelector('#atf-dw-status');
         if (dwStatusEl) {
-          dwStatusEl.textContent = dG > 0 ? (_fmtWt(dG) + ' (' + dCount + ' unused)') : '0 g · No dead weight';
+          dwStatusEl.textContent = dG > 0 ? (_fmtWt(dG) + ' (' + dCount + ' ' + _t('widget.gearpack.dw.unused', 'unused') + ')') : ('0 g · ' + _t('widget.gearpack.dw.none', 'No dead weight'));
           // TONE IS THE CLASS'S, never an inline colour: the audit block was
           // re-tinted from JS while its background was set from a template
           // string, so the number and the panel could disagree. One owner —
