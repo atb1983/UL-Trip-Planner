@@ -8223,9 +8223,25 @@ function _scanTripTemps(dayArr, draft) {
       // reset drops it (`_resetTripPack`): "used on this trip" is a claim about
       // gear that was in the bag, so an empty bag has no used rows. Left, they
       // make the dead-weight card report items the user no longer carries.
-      // Ghost entries go with it, plan-authored ones included: a ghost means
-      // "packed and not in your closet", and an unpacked pack has neither.
-      ghosts = {};
+      // Ghost entries go with it — EXCEPT the plan's own. A ghost normally
+      // means "packed and not in your closet", so an unpacked pack has none.
+      // A PLAN row is the exception: the planner writes no closet item, so its
+      // ghost is the row's only record, and clearing it deleted the ROW rather
+      // than its tick. Measured on the reported pack: choosing Ultralight
+      // emptied "From your meal plan" (the meals vanished with the ghost map)
+      // while the plan still listed them. Keep those placeholders and drop only
+      // their claim to be packed — which the emptied checklist already states.
+      // `clear` stays the nuclear path and still empties everything.
+      var _keptGhosts = {};
+      if (action === 'unpackAll') {
+        for (var pgk in ghosts) {
+          if (!Object.prototype.hasOwnProperty.call(ghosts, pgk)) continue;
+          var pEnt = ghosts[pgk];
+          if (!pEnt) continue;
+          if (pEnt.src === 'plan' || gearPackIsPlanRow(pgk)) _keptGhosts[pgk] = pEnt;
+        }
+      }
+      ghosts = _keptGhosts;
       result.ghosts = ghosts;
       used = {};
       for (var ui = 0; ui < plan.length; ui++) if (plan[ui]) plan[ui].packed = false;
