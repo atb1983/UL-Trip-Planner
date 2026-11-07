@@ -1,4 +1,5 @@
 import { Strategy as LocalStrategy } from 'passport-local';
+import { emailMatch, normalizeEmail } from './identity.mjs';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
@@ -151,7 +152,13 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
     async (email, password, done) => {
       try {
         const User = userModel();
-        const user = await User.findOne({ email, authType: 'local' }).select('+password');
+        // Registration stores ONE spelling (trimmed, lowercased — see
+        // auth.service.mjs), so the login read must ask with that same
+        // spelling. Without it, an account created as `Sam@Example.com` could
+        // never sign in as `Sam@Example.com` after the service normalized the
+        // stored value, and the failure looked like a wrong password.
+        const lookupEmail = normalizeEmail(email);
+        const user = await User.findOne({ ...emailMatch(lookupEmail), authType: 'local' }).select('+password');
         if (!user) {
           // EQUALISE THE COST before returning. A generic error message is
           // only half of not-enumerating: when the "no such account" path
@@ -200,7 +207,7 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
           const newUser = await new User({
             googleId: profile.id,
             displayName: profile.displayName,
-            email: profile.emails[0].value,
+            email: normalizeEmail(profile.emails[0].value),
             photo: profile.photos[0].value,
             isEmailVerified: true, // Google-authenticated emails are already verified
             apiKeys: defaultApiKeys,

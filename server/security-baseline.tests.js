@@ -197,9 +197,16 @@ assert.equal(directive(prod, 'connect-src').includes('localhost'), false,
 assert.equal(directive(prod, 'connect-src').includes('ws://'), false,
   'production carries no ws:// origin, and no loopback one either');
 
-assert.match(prod, /block-all-mixed-content/, 'production blocks mixed content');
+// The obsolete directive is GONE, not merely unreferenced: browsers log
+// "Ignoring block-all-mixed-content because mixed content display upgrading
+// makes it obsolete" on every page when it is present, and
+// `upgrade-insecure-requests` is the modern replacement.
+assert.equal(prod.includes('block-all-mixed-content'), false,
+  'production does not ship the obsolete block-all-mixed-content directive');
+assert.match(prod, /upgrade-insecure-requests/,
+  'production still upgrades insecure subresources to https');
 assert.equal(dev.includes('block-all-mixed-content'), false,
-  'development does not (it is served over http)');
+  'development does not ship it either');
 
 // Every host appears exactly once per directive. The list this replaced carried
 // api.mapbox.com three times and two whole font-src lines, which is how an edit
