@@ -15944,9 +15944,13 @@ async function runTests() {
         (el.children || []).forEach((child) => { text += collectScoreText(child); });
         return text;
       })(scoreModal);
+      // The two essay sections became two one-line notes (user request:
+      // "simplify this, it is a bit verbose and dull"), so the pin names the
+      // LEADS rather than the old section titles — same three facts (result,
+      // method, path to 100%), a quarter of the words.
       t.assert(scoreText.indexOf('Why ') !== -1
-        && scoreText.indexOf('How this score works') !== -1
-        && scoreText.indexOf('How to score 100%') !== -1
+        && scoreText.indexOf('How it counts') !== -1
+        && scoreText.indexOf('Reaching 100') !== -1
         && (scoreText.indexOf('Needs') !== -1
           || scoreText.indexOf('Current simulator condition is covered') !== -1),
         'score dialog explains the result, the scoring method, and the path to 100%');

@@ -86,9 +86,11 @@ test('the readiness summary states the trip\u2019s dark window through GearKit',
     'and the panel never parses a sunrise itself');
   assert.ok(/darkWindow\.startsDark/.test(src) && /darkWindow\.endsDark/.test(src),
     'it distinguishes a dark departure from a dark finish (they recommend differently)');
-  const line = /darkLine \? '<span class="sim-readiness-summary-hint">'/.exec(src);
+  // The note lives in the score dialog's visible note line — the verdict area's
+  // detail — NOT inside the hidden "left out" block below it.
+  const line = /gop-score-note[\s\S]{0,220}darkLine \? _esc\(darkLine\)/.exec(src);
   assert.ok(line,
-    'the note renders in the readiness summary — the panel\u2019s verdict area — not in a hidden block');
+    'the note renders in the readiness verdict dialog as visible text, not in a hidden block');
   assert.ok(/panel\.gearOptimizer\.darkWindowNote/.test(src),
     'and its copy is a dictionary key, so both locales state it');
 });

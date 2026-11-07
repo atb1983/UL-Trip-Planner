@@ -1353,7 +1353,6 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* The readiness dialog's context block: the trip's dark window and the dial's
    scope, moved off the HUD card so the card states only the verdict. */
 .gop-score-readiness-context { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
-.gop-score-explain--hidden .sim-readiness-hide { margin: 6px 0 8px; }
 /* The digest's denominator, stated beside its number (the simulator's dial is a
    different scope: one band, one activity). */
 .gop-cond-scope { font-style: normal; font-weight: 600; font-size: 9.5px; color: var(--text-tertiary, #64748b); }
@@ -1794,7 +1793,8 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 
 .gop-score-modal-header {
-  padding: 16px 20px; background: #182338; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(135deg, #1a2740 0%, #131d2f 100%);
   display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px;
 }
 .gop-score-modal-eyebrow {
@@ -1813,20 +1813,72 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   padding: 18px 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0;
   display: flex; flex-direction: column; gap: 14px;
 }
+/* Still used by the scenario-extra and weight-comparison dialogs, which share
+   this modal's visual system; the score dialog itself now uses the stat row
+   below instead of one sentence of counts. */
 .gop-score-summary {
   padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.25);
   background: rgba(56, 189, 248, 0.08); color: #bae6fd; font-size: 12px; font-weight: 800;
 }
+/* THE THREE COUNTS as one stat row (user request: "simplify this, it is a bit
+   verbose and dull"). Each number owns its colour, so the gap count reads before
+   the words. This replaces the "0 fully covered · 0 partial · 4 with no
+   coverage" sentence — the same three facts in the least scannable shape. */
+.gop-score-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.gop-score-stat {
+  display: inline-flex; align-items: baseline; gap: 5px; padding: 6px 10px;
+  border-radius: 9px; font-size: 10px; font-weight: 800; letter-spacing: 0.2px;
+  color: #cbd5e1; background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.gop-score-stat b {
+  font-family: var(--font-display, 'Sora', sans-serif); font-size: 15px; line-height: 1;
+  font-variant-numeric: tabular-nums; color: #e2e8f0;
+}
+.gop-score-stat[data-state="covered"] b { color: #6ee7b7; }
+.gop-score-stat[data-state="partial"] b { color: #fbbf24; }
+.gop-score-stat[data-state="gap"] b { color: #fca5a5; }
+.gop-score-note { margin: 0; font-size: 10.5px; line-height: 1.5; color: var(--text-tertiary, #64748b); }
+/* What the trip style leaves out: one quiet strip, not a card inside a card.
+   Scoped through the dialog body so the shared `sim-readiness-hide` class (the
+   hook other surfaces and the pins read) keeps its own base styling. */
+.gop-score-modal-body > .sim-readiness-hide {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 8px 10px;
+  border-radius: 9px; border: 1px dashed rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.05);
+}
+.gop-score-modal-body > .sim-readiness-hide .sim-hide-pill { flex: 0 0 auto; }
 .gop-score-explain, .gop-score-detail-list {
   padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.025);
 }
-.gop-score-explain--goal { border-color: rgba(52, 211, 153, 0.24); background: rgba(52, 211, 153, 0.05); }
 .gop-score-modal h3 {
   margin: 0 0 5px; font-size: 11px; font-weight: 800; color: #fff;
 }
 .gop-score-modal p { margin: 0; color: var(--text-secondary, #94a3b8); font-size: 11px; line-height: 1.55; }
 .gop-score-detail-list { display: flex; flex-direction: column; gap: 8px; }
+.gop-score-list-head { display: flex; align-items: center; gap: 8px; }
+.gop-score-list-head h3 { margin: 0; }
+.gop-score-list-meta {
+  margin-left: auto; padding: 1px 7px; border-radius: 999px; font-size: 9px;
+  font-weight: 850; color: #94a3b8; background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.22); font-variant-numeric: tabular-nums;
+}
+/* ONE CARD PER DISTINCT NEEDS LIST, with the conditions that share it as lines
+   inside. Four temperature × activity rows demanded the same fourteen layers, so
+   the dialog printed 56 chips for a single finding. */
+.gop-score-gap {
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
+  border-radius: 9px; background: rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.gop-score-needs-lead {
+  font-size: 9px; font-weight: 850; letter-spacing: 0.4px; text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+}
+.gop-score-notes { display: flex; flex-direction: column; gap: 4px; padding: 0 2px; }
+.gop-score-notes p { margin: 0; font-size: 10.5px; line-height: 1.5; color: var(--text-secondary, #94a3b8); }
+.gop-score-notes b { color: #e2e8f0; font-weight: 800; }
 
 /* "What this scenario adds" — grouped by TRIGGER, because the question the
    overlay answers is "which part of my plan came from the rain / the trip
@@ -1846,11 +1898,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .gop-extra-layer-name { font-size: 12px; font-weight: 700; color: #e2e8f0; }
 .gop-extra-layer-cat { font-size: 10px; color: var(--text-secondary, #94a3b8); flex: 0 0 auto; }
-.gop-score-detail-row {
-  padding: 9px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(0, 0, 0, 0.14);
+/* A condition is a LINE inside its group card, not a card of its own: the group
+   owns the frame, the state is carried by the pill. */
+.gop-score-detail-row { padding: 2px 0; }
+.gop-score-detail-row + .gop-score-detail-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.05); padding-top: 4px;
 }
-.gop-score-detail-row[data-state="gap"] { border-color: rgba(248, 113, 113, 0.24); }
 .gop-score-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .gop-score-detail-condition { color: #fff; font-size: 11px; font-weight: 800; }
 .gop-score-detail-state {
@@ -1862,7 +1915,8 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   color: #fca5a5; background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.28);
 }
 .gop-score-detail-needs {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+  margin-top: 2px; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.05);
   color: var(--text-tertiary, #64748b); font-size: 9px; font-weight: 700;
 }
 .gop-score-need-chip {
