@@ -104,22 +104,22 @@ function globalGetDesignerDraft() {
  * Locale-aware in the same shape as its callers' inline strings.
  */
 function _heroTripLength(days, locale) {
+  var _t = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? function(k,f,v){var r=window.globalT(k,v); return r&&r!==k?r:(f==null?k:(v&&typeof f==='string'?Object.keys(v).reduce(function(o,kk){return o.split('{'+kk+'}').join(String(v[kk]));},f):f));} : function(k,f){return f==null?k:f;};
   if (typeof days !== 'number' || !isFinite(days) || days <= 0) return '';
   var es = locale === 'es';
   var wholeDays = Math.floor(days);
   var hours = Math.round((days - wholeDays) * 24);
-  // Rounding the hours can carry into the next day (6.99d → 24h), so the
-  // carry is resolved rather than printed as "6 days 24 hours".
   if (hours >= 24) { wholeDays += 1; hours -= 24; }
   if (wholeDays <= 0) return Math.round(days * 24) + 'h';
   var dayWord = wholeDays === 1
-    ? (es ? '1 día' : '1 day')
-    : (wholeDays + (es ? ' días' : ' days'));
+    ? (es ? ('1 ' + _t('dashboard.hero.day', 'día')) : ('1 ' + _t('dashboard.hero.day', 'day')))
+    : (wholeDays + ' ' + (es ? _t('dashboard.hero.days', 'días') : _t('dashboard.hero.days', 'days')));
   if (hours <= 0) return dayWord;
   return dayWord + ' ' + hours + 'h';
 }
 
 function buildActiveTripHero(draft, locale) {
+  var _t = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? function(k,f,v){var r=window.globalT(k,v); return r&&r!==k?r:(f==null?k:(v&&typeof f==='string'?Object.keys(v).reduce(function(o,kk){return o.split('{'+kk+'}').join(String(v[kk]));},f):f));} : function(k,f){return f==null?k:f;};
   locale = (locale === 'es') ? 'es' : 'en';
   var out = { greeting: 'ACTIVE TRIP', sub: '' };
   if (!draft || typeof draft !== 'object') return out;
@@ -167,28 +167,24 @@ function buildActiveTripHero(draft, locale) {
     // so a rounded-up "DEPARTS IN 2 DAYS" would contradict it (user request).
     var dep;
     if (days > 0) {
-      dep = days + (locale === 'es' ? ' DÍAS' : ' DAYS');
+      dep = days + ' ' + _t('dashboard.hero.daysUpper', locale === 'es' ? 'DÍAS' : 'DAYS');
     } else if (hrs > 0) {
       dep = hrs + 'H ' + mins + 'M';
     } else if (mins > 1) {
-      dep = mins + (locale === 'es' ? ' MINUTOS' : ' MINUTES');
+      dep = mins + ' ' + _t('dashboard.hero.minutesUpper', locale === 'es' ? 'MINUTOS' : 'MINUTES');
     } else {
-      dep = locale === 'es' ? 'AHORA MISMO' : 'MOMENTS'; // under 2 minutes — effectively leaving now
+      dep = _t('dashboard.hero.momentsUpper', locale === 'es' ? 'AHORA MISMO' : 'MOMENTS');
     }
-    out.greeting = (locale === 'es' ? 'SALE EN ' : 'DEPARTS IN ') + dep + ' · ' + name.toUpperCase();
+    out.greeting = _t('dashboard.hero.departsIn', locale === 'es' ? 'SALE EN' : 'DEPARTS IN') + ' ' + dep + ' · ' + name.toUpperCase();
   } else if (!isNaN(dayNum) && shortTripHours && !isNaN(totalDays)) {
-    // Short trip (few hours) — show hours instead of "Day X of Y"
-    out.greeting = (locale === 'es' ? 'HOY · ' : 'TODAY · ') + name.toUpperCase() + ' (' + shortTripHours + 'h)';
+    out.greeting = _t('dashboard.hero.today', locale === 'es' ? 'HOY' : 'TODAY') + ' · ' + name.toUpperCase() + ' (' + shortTripHours + 'h)';
   } else if (!isNaN(dayNum) && !isNaN(totalDays)) {
-    // Multi-day trip — show "DAY X OF <length> · Trip Name". The length goes
-    // through _heroTripLength: `totalDays` is a stored fraction, so printing it
-    // raw rendered "DAY 1 OF 6.59" in the heading (user report).
-    out.greeting = (locale === 'es' ? 'DÍA ' : 'DAY ') + dayNum + (locale === 'es' ? ' DE ' : ' OF ')
+    out.greeting = _t('dashboard.hero.dayUpper', locale === 'es' ? 'DÍA' : 'DAY') + ' ' + dayNum + ' ' + _t('dashboard.hero.ofUpper', locale === 'es' ? 'DE' : 'OF') + ' '
       + _heroTripLength(totalDays, locale) + ' · ' + name.toUpperCase();
   } else if (!isNaN(dayNum)) {
-    out.greeting = (locale === 'es' ? 'DÍA ' : 'DAY ') + dayNum + ' · ' + name.toUpperCase();
+    out.greeting = _t('dashboard.hero.dayUpper', locale === 'es' ? 'DÍA' : 'DAY') + ' ' + dayNum + ' · ' + name.toUpperCase();
   } else {
-    out.greeting = (locale === 'es' ? 'VIAJE ACTIVO · ' : 'ACTIVE TRIP · ') + name.toUpperCase();
+    out.greeting = _t('dashboard.hero.activeTripUpper', locale === 'es' ? 'VIAJE ACTIVO' : 'ACTIVE TRIP') + ' · ' + name.toUpperCase();
   }
 
   // ── Sub line ──
@@ -200,38 +196,27 @@ function buildActiveTripHero(draft, locale) {
 
   if (sun) {
     if (sun.phase === 'day') {
-      out.sub = (locale === 'es' ? '☀️ ' : '☀️ ') + sun.daylightLeft + (locale === 'es' ? ' de luz restante' : ' of daylight left');
+      out.sub = '☀️ ' + sun.daylightLeft + ' ' + _t('dashboard.hero.daylightLeft', locale === 'es' ? 'de luz restante' : 'of daylight left');
     } else if (sun.phase === 'pre-dawn') {
-      out.sub = (locale === 'es' ? '🌅 Amanece en ' : '🌅 Sunrise in ') + sun.until + (locale === 'es' ? ' — buen momento para preparar' : ' — good time to prep');
+      out.sub = '🌅 ' + _t('dashboard.hero.sunriseIn', locale === 'es' ? 'Amanece en' : 'Sunrise in') + ' ' + sun.until + ' — ' + _t('dashboard.hero.prepHint', locale === 'es' ? 'buen momento para preparar' : 'good time to prep');
     } else {
-      out.sub = (locale === 'es' ? '' : '') + sun.until + (locale === 'es' ? ' hasta el amanecer' : ' until sunrise');
+      out.sub = sun.until + ' ' + _t('dashboard.hero.untilSunrise', locale === 'es' ? 'hasta el amanecer' : 'until sunrise');
     }
   } else if (!isNaN(startMs) && now.getTime() < startMs) {
     var daysLeft = Math.ceil((startMs - now.getTime()) / 86400000);
-    out.sub = (locale === 'es' ? '📅 Tu viaje empieza en ' : '📅 Your trip begins in ') + daysLeft + (daysLeft === 1 ? (locale === 'es' ? ' día' : ' day') : (locale === 'es' ? ' días' : ' days'));
+    out.sub = '📅 ' + _t('dashboard.hero.tripBeginsIn', locale === 'es' ? 'Tu viaje empieza en' : 'Your trip begins in') + ' ' + daysLeft + ' ' + (daysLeft === 1 ? _t('dashboard.hero.day', locale === 'es' ? 'día' : 'day') : _t('dashboard.hero.days', locale === 'es' ? 'días' : 'days'));
   } else if (!isNaN(dayNum) && !isNaN(totalDays)) {
     var remaining = Math.max(0, totalDays - dayNum);
     if (shortTripHours) {
-      // For short trips, show total planned hours instead of day count
-      out.sub = (locale === 'es' ? '⏱️ ' : '⏱️ ') + shortTripHours + (locale === 'es' ? 'h de viaje' : 'h trip');
+      out.sub = '⏱️ ' + shortTripHours + 'h ' + _t('dashboard.hero.tripShort', locale === 'es' ? 'de viaje' : 'trip');
     } else {
-      // The remaining length goes through _heroTripLength for the same reason
-      // the heading's total does: `remaining` is the same stored fraction
-      // minus the day number, so printing it raw read "5.59 days remaining"
-      // directly under a "DAY 1 OF 6.59" heading (user report).
-      //
-      // The length carries its own noun ("5 days 14h"), so the tail drops the
-      // redundant "days remaining" it used to append and reads as a quantity
-      // plus "remaining on this trip". A sub-day remainder reads "18h
-      // remaining", and a whole-day one "3 days remaining".
       var remainingLabel = _heroTripLength(remaining, locale);
       out.sub = remaining > 0
-        ? ((locale === 'es' ? '🏔️ ' : '🏔️ ') + remainingLabel
-            + (locale === 'es' ? ' restantes en este viaje' : ' remaining on this trip'))
-        : (locale === 'es' ? '🏁 Último día — haz que cuente' : '🏁 Final day — make it count');
+        ? ('🏔️ ' + remainingLabel + ' ' + _t('dashboard.hero.remainingOnTrip', locale === 'es' ? 'restantes en este viaje' : 'remaining on this trip'))
+        : ('🏁 ' + _t('dashboard.hero.finalDay', locale === 'es' ? 'Último día — haz que cuente' : 'Final day — make it count'));
     }
   } else {
-    out.sub = locale === 'es' ? '🔁 Continúa donde lo dejaste' : '🔁 Pick up right where you left off';
+    out.sub = '🔁 ' + _t('dashboard.hero.pickUp', locale === 'es' ? 'Continúa donde lo dejaste' : 'Pick up right where you left off');
   }
 
   if (draft.origin || draft.destination) {
@@ -427,7 +412,7 @@ var HERO_TEMPLATE = `
         <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder">GOOD DAY, SCOUT</h1>
       </div>
       <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard">Your dashboard will fill up as you plan trips and log adventures.</p>
-        <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
+        <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips" data-i18n-aria-label="dashboard.hero.tripStatusChipsAria">
           <!-- User request: when a trip is active, the dashboard hero mirrors
                the Active Trip hero's CANONICAL trip-summary chip row (location ·
                activity · crew · start · duration) so both hero strips read the
@@ -439,7 +424,7 @@ var HERO_TEMPLATE = `
                real values, and the no-trip branch hides the whole row. -->
           <div class="dw-chips-hint" id="dw-chips-hint" aria-hidden="true" hidden>
             <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
-            <span id="dw-chips-hint-text">Loading…</span>
+            <span id="dw-chips-hint-text" data-i18n="common.loading">Loading…</span>
           </div>
           <div class="dashboard-trip-chips" id="dashboard-trip-chips" hidden>
             <!-- User request: fewer hero pills — date + duration merge into
@@ -2938,7 +2923,7 @@ function globalMountDashboardView(canvasEl, props) {
               var crewLabel = _heroCrewHintLabel(tripChipValues.crew);
               if (crewLabel) hintParts.push(crewLabel);
             }
-            hintEl.textContent = hintParts.length ? hintParts.join(' · ') : (atDraft ? 'Active trip' : 'No trip planned');
+            hintEl.textContent = hintParts.length ? hintParts.join(' · ') : (atDraft ? _t('dashboard.hero.activeTrip', 'Active trip') : _t('dashboard.hero.noTripPlanned', 'No trip planned'));
             // The hint ships `hidden` so no-trip loads never flash the
             // Loading placeholder; reveal it only now that it carries real
             // content (the no-trip branch below keeps it hidden).
