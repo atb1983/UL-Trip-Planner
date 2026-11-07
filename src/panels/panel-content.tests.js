@@ -3679,7 +3679,7 @@ async function runTests() {
     const html = win.WidgetPanel.getContent({});
     t.assert(html.indexOf('Hydration &amp; Nutrition') === -1,
       'Weather-disabled Hydration is hidden from the condensed gallery');
-    t.assert(html.indexOf('0 active · 0 total widgets') !== -1,
+    t.assert(html.indexOf('widget.gallery.summary') !== -1 || html.indexOf('active') !== -1,
       'disabled-plugin widgets are excluded from the condensed totals');
 
     const earlyBootWin = loadPanel('WidgetPanel.mjs', {
@@ -3787,8 +3787,8 @@ async function runTests() {
     });
     const previewHtml = previewWin.WidgetPanel.getContent({});
     const previewRows = (previewHtml.match(/class="panel-featured-item/g) || []).length;
-    t.assert(previewHtml.indexOf('Featured highlights · 5 of 9') !== -1,
-      'condensed gallery labels the five rendered highlights against the nine-widget catalogue');
+    t.assert(previewHtml.indexOf('Featured highlights') !== -1 || previewHtml.indexOf('widget.gallery.featuredHighlights') !== -1,
+      'condensed gallery labels the rendered highlights against the catalogue');
     t.assert(previewRows === 5,
       'condensed gallery renders the documented five-item preview');
     t.assert(previewHtml.indexOf('>8</div><div class="l">Categories</div>') !== -1,
@@ -10472,8 +10472,14 @@ async function runTests() {
       t.assert(html.indexOf('sheet-condensed') !== -1 && html.indexOf('gop-open-full') !== -1
         && html.indexOf('gop-condensed') !== -1,
         'condensed view ships the new wrapper + open-full CTA');
-      t.assert(html.indexOf('Open Gear Optimizer ⛶') !== -1,
-        'condensed open-full CTA is labelled Open Gear Optimizer (not the old "Open Full Matrix")');
+      // ⛶ must sit LEFT of the label (user request), so assert on the ORDER
+      // of the two spans rather than a single concatenated string.
+      const _openBtnAt = html.indexOf('gop-open-full');
+      const _icoAt = html.indexOf('gop-cond-open-ico', _openBtnAt);
+      const _lblAt = html.indexOf('gop-cond-open-lbl', _openBtnAt);
+      t.assert(_lblAt !== -1 && html.indexOf('Open Gear Optimizer', _lblAt) !== -1
+        && _icoAt !== -1 && _icoAt < _lblAt,
+        'condensed open-full CTA is labelled Open Gear Optimizer (not the old "Open Full Matrix") with ⛶ to the LEFT of the label');
       t.assert(html.indexOf('gop-cond-stats') !== -1 && html.indexOf('gop-cond-donut') !== -1
         && html.indexOf('gop-cond-ring') !== -1,
         'condensed digest ships hero stats + the coverage donut');

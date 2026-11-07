@@ -335,6 +335,11 @@
   // dict and falls back to the catalogue string. Used by the tile, table,
   // and detail sub-panel so extension descriptions read in the selected
   // language (user request: Preferences → extensions not translated).
+  function _pluginName(p) {
+    if (!p) return '';
+    var _td = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+    return _td('preferences.plugins.name.' + (p.id || ''), p.label || p.id || '');
+  }
   function _pluginDesc(p) {
     var _td = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
     return _td('preferences.plugins.desc.' + (p && p.id), (p && p.desc) || '');
@@ -833,7 +838,7 @@
           <div class="pref-tile-icon">${icon}</div>
           <div class="pref-tile-body">
             <div class="pref-tile-title">
-              <span class="pref-tile-name">${title}</span>
+              <span class="pref-tile-name">${_esc(_pluginName(p) || p.label || '')}</span>
               ${badgeHtml || ''}
             </div>
             <div class="pref-tile-desc">${desc}</div>
@@ -1426,9 +1431,9 @@
       }
     }
 
-    const badgeText = tier === 'pro' ? 'PRO' : 'BASIC';
+    const badgeText = tier === 'pro' ? _t('preferences.plugins.tier.pro', 'PRO') : _t('preferences.plugins.tier.basic', 'BASIC');
     const badgeTone = tier === 'pro' ? 'pro' : 'basic';
-    const badgeHtml = `<span class="pref-tile-badge pref-tile-badge--${badgeTone}">${badgeText}</span>`;
+    const badgeHtml = `<span class="pref-tile-badge pref-tile-badge--${badgeTone}">${_esc(badgeText)}</span>`;
     const switchLocked = isProLocked || isDependencyBlocked; // key-missing remains demo-capable
     // --- Plugin dependency chips ---
     // Visual overview of what surfaces this plugin contributes to:
@@ -1511,7 +1516,7 @@
       icon: resolvePrefPluginIcon(p),
       // Dev-only extensions (Scenario Mocking) show the purple DEV badge
       // next to their name — only developers ever see them in the list.
-      title: p.label + (p.isDeveloper ? ' <span class="pref-plugin-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span>' : ''),
+      title: (_pluginName(p) || p.label || '') + (p.isDeveloper ? ' <span class="pref-plugin-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span>' : ''),
       badgeHtml: badgeHtml,
       desc: _pluginDesc(p),
       control: controlHtml,
@@ -1553,7 +1558,7 @@
         .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
         .replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
-    var safeName = _esc(p.label || p.id || 'Extension');
+    var safeName = _esc(_pluginName(p) || p.id || 'Extension');
     var safeDesc = _esc(_pluginDesc(p));
     var safeCat = _esc(p.category || 'Other');
     var lockTitle = st.isProLocked ? _t('preferences.plugins.proOnlyLock', 'Pro only — upgrade to enable')
@@ -2870,7 +2875,7 @@
    *  active-trip panels, and trip designer slots — all with icons and counts. */
   function _openPluginDetailSubpanel(p) {
     if (!p) return;
-    var title = p.label || p.id;
+    var title = _pluginName(p) || p.id || '';
     var ico = p.icon || '🧩';
     var s = p.surfaces || {};
     var tier = p.tier || 'basic';

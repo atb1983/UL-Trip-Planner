@@ -266,22 +266,29 @@ var WIDGET_PANEL_ID = 'widgets';
     // ── Canonical condensed view — matches panel-condensed-* pattern ──
     // The compact list is a preview, not the full catalogue. Say so
     // explicitly instead of making the top-level totals look like row count.
+    var activeLabel = _t('widget.gallery.active', 'Active');
+    var catalogueLabel = _t('widget.gallery.catalogue', 'Catalogue');
+    var categoriesLabel = _t('widget.gallery.categoriesLabel', 'Categories');
+    var featuredTitle = _t('widget.gallery.featuredHighlights', 'Featured highlights · {shown} of {total}')
+      .replace('{shown}', String(featured.length)).replace('{total}', String(totalCount));
+    var summary = _t('widget.gallery.summary', '🟢 {active} active · {total} total widgets')
+      .replace('{active}', String(activeCount)).replace('{total}', String(totalCount));
     var html = '<div class="sheet-condensed">' +
       '<div class="panel-condensed panel-hero-tint--slate">' +
         '<div class="panel-condensed-header">' +
           '<div class="panel-condensed-emoji wp-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('widgets', '🧩') : '🧩') + '</div>' +
           '<div class="panel-condensed-header-body">' +
-            '<div class="panel-condensed-title">Widget Gallery</div>' +
-            '<div class="panel-condensed-sub">🟢 ' + activeCount + ' active · ' + totalCount + ' total widgets</div>' +
+            '<div class="panel-condensed-title">' + _esc(_t('shell.sheet.title.widgets', 'Widget Gallery')) + '</div>' +
+            '<div class="panel-condensed-sub">' + _esc(summary) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="panel-mini-stats">' +
-          '<div class="panel-mini-stat"><div class="v v--accent">' + activeCount + '</div><div class="l">Active</div></div>' +
-          '<div class="panel-mini-stat"><div class="v">' + totalCount + '</div><div class="l">Catalogue</div></div>' +
-          '<div class="panel-mini-stat"><div class="v v--warning">' + catCount + '</div><div class="l">Categories</div></div>' +
+          '<div class="panel-mini-stat"><div class="v v--accent">' + activeCount + '</div><div class="l">' + _esc(activeLabel) + '</div></div>' +
+          '<div class="panel-mini-stat"><div class="v">' + totalCount + '</div><div class="l">' + _esc(catalogueLabel) + '</div></div>' +
+          '<div class="panel-mini-stat"><div class="v v--warning">' + catCount + '</div><div class="l">' + _esc(categoriesLabel) + '</div></div>' +
         '</div>' +
         '<div class="panel-featured">' +
-          '<div class="panel-featured-title">Featured highlights · ' + featured.length + ' of ' + totalCount + '</div>';
+          '<div class="panel-featured-title">' + _esc(featuredTitle) + '</div>';
     for (var i = 0; i < featured.length; i++) {
       var w = featured[i];
       var realIdx = catalogue.findIndex(function(item){ return item.id === w.id; });
@@ -302,8 +309,9 @@ var WIDGET_PANEL_ID = 'widgets';
         '<span class="panel-featured-dist">' + (w.active ? '🟢' : (wLocked ? '🔒' : '⚪')) + '</span>' +
       '</div>';
     }
+    var openFull = _t('widget.gallery.openFull', 'Open Full Widget Gallery ({count})').replace('{count}', String(totalCount));
     html += '</div>' +
-      '<button type="button" class="panel-open-full-btn" id="widget-panel-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⛶</span> Open Full Widget Gallery (' + totalCount + ')</button>' +
+      '<button type="button" class="panel-open-full-btn" id="widget-panel-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⛶</span> ' + _esc(openFull) + '</button>' +
     '</div>' +
     '</div>';
 

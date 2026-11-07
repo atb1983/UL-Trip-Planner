@@ -707,6 +707,10 @@ export class InspectorSlot {
       // WidgetRegistry name. Falls back to the prettified panelId.
       const TITLES = {
         'TipsFull': "Today's Tips",
+        'TrailTipsFull': 'Trail Tips',
+        'WidgetsPanel': 'Widget Gallery',
+        'preferences': 'Preferences',
+        'space-invaders': 'Space Invaders',
         // Canonical short name (user request): the rail + panel headers
         // already say "Routes"; the sheet head must match, not echo the
         // legacy "Saved routes" wording.

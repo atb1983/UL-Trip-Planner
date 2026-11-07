@@ -324,12 +324,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   function _shortCondition(cond) {
     if (!cond) return '';
     var c = String(cond).toLowerCase();
-    if (c.indexOf('rain') !== -1 || c.indexOf('drizzle') !== -1 || c.indexOf('shower') !== -1) return 'Rain';
-    if (c.indexOf('snow') !== -1 || c.indexOf('sleet') !== -1) return 'Snow';
-    if (c.indexOf('thunder') !== -1 || c.indexOf('storm') !== -1) return 'Storm';
-    if (c.indexOf('mist') !== -1 || c.indexOf('fog') !== -1 || c.indexOf('haze') !== -1) return 'Fog';
-    if (c.indexOf('cloud') !== -1 || c.indexOf('overcast') !== -1) return 'Cloudy';
-    if (c.indexOf('clear') !== -1) return 'Sunny';
+    var t = _t;
+    if (c.indexOf('rain') !== -1 || c.indexOf('drizzle') !== -1 || c.indexOf('shower') !== -1) return t('widget.forecast.condition.rain', 'Rain');
+    if (c.indexOf('snow') !== -1 || c.indexOf('sleet') !== -1) return t('widget.forecast.condition.snow', 'Snow');
+    if (c.indexOf('thunder') !== -1 || c.indexOf('storm') !== -1) return t('widget.forecast.condition.storm', 'Storm');
+    if (c.indexOf('mist') !== -1 || c.indexOf('fog') !== -1 || c.indexOf('haze') !== -1) return t('widget.forecast.condition.fog', 'Fog');
+    if (c.indexOf('cloud') !== -1 || c.indexOf('overcast') !== -1) return t('widget.forecast.condition.cloudy', 'Cloudy');
+    if (c.indexOf('clear') !== -1) return t('widget.forecast.condition.sunny', 'Sunny');
     return cond.charAt(0).toUpperCase() + cond.slice(1).toLowerCase();
   }
 
@@ -377,7 +378,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     try {
       var diff = Math.max(0, Date.now() - Number(ts || 0));
       var mins = Math.floor(diff / 60000);
-      if (!isFinite(mins) || mins < 1) return 'just now';
+      if (!isFinite(mins) || mins < 1) return _t('widget.forecast.justNow', 'just now');
       if (mins < 60) return mins + 'm ago';
       var hrs = Math.floor(mins / 60);
       if (hrs < 24) return hrs + 'h ago';
@@ -1026,8 +1027,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
       var hMmText = precipMmText(hMm);
       var heroSubParts = [];
-      if (hRain > 0) heroSubParts.push(Math.round(hRain) + '% rain chance');
-      else if (hCond) heroSubParts.push('Mostly ' + _shortCondition(hCond));
+      if (hRain > 0) heroSubParts.push(_t('widget.forecast.rainChanceShort', '{pct}% rain chance').replace('{pct}', String(Math.round(hRain))));
+      else if (hCond) heroSubParts.push(_t('widget.forecast.mostlyCondition', 'Mostly {condition}').replace('{condition}', _shortCondition(hCond)));
       if (hMmText) heroSubParts.push(hMmText);
       setText('fc-hero-sub', heroSubParts.join(' · '));
       setText('fc-hero-temp', temp != null ? Math.round(temp) + '°' : '--');
@@ -1441,7 +1442,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     { high: 22, low: 14, rain: 18, condition: 'Partly cloudy' },
     { high: 24, low: 15, rain: 12, condition: 'Clear' },
     { high: 20, low: 13, rain: 42, condition: 'Light rain' },
-    { high: 19, low: 11, rain: 28, condition: 'Cloudy' },
+    { high: 19, low: 11, rain: 28, condition: _t('widget.forecast.condition.cloudy', 'Cloudy') },
     { high: 23, low: 12, rain: 9, condition: 'Sunny' }
   ];
 
