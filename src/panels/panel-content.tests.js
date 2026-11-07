@@ -14862,15 +14862,18 @@ async function runTests() {
     t.assert(dict.indexOf('gearOptimizer.showingAllBands') === -1,
       'the retired sentence is gone from the i18n dictionary');
 
-    // 3. The narrowing rule itself: sim on + not Manual. Manual is the
-    //    unfiltered closet view and is never narrowed, with or without a
-    //    forecast.
+    // 3. The narrowing rule itself: the simulator ON is the whole condition.
+    //    Manual is the closet as-is for its SHAPE and its cleared view filters,
+    //    but the temperature pill is the forecast the table is filtered to —
+    //    a pill that repaints its own label and leaves every row alone is the
+    //    defect pinned here (user: "Active Trip Simulator in manual mode is not
+    //    filtering the elements of the table").
     // Sliced from the COMMENT-STRIPPED source, so the end marker must be code.
     const matrixFn = gopSrc.slice(gopSrc.indexOf('function _matrixHtml'), gopSrc.indexOf('function _compactHtml'));
     t.assert(matrixFn.length > 1000,
       '_matrixHtml was sliced out of the source (got ' + matrixFn.length + ' chars)');
-    t.assert(/var isSimFiltered = _simEnabled && _mode !== 'manual';/.test(matrixFn),
-      'the matrix narrows to the forecast band whenever the simulator is on outside Manual');
+    t.assert(/var isSimFiltered = _simEnabled;/.test(matrixFn),
+      'the matrix narrows to the forecast band whenever the simulator is on — in every mode');
 
     // 4. RENDERED, across every state that used to disagree. The stored
     //    all-bands value is the regression the user reported, so it is a case
@@ -14913,12 +14916,13 @@ async function runTests() {
         label + ': the banner never claims to show all 8 bands');
     }
 
-    // 5. The two states that legitimately show every band must KEEP doing so
-    //    — retiring the flag must not narrow Manual (the unfiltered closet
-    //    view) or invent a forecast band when the simulator is off.
+    // 5. With no forecast there is nothing to narrow to, so the full table must
+    //    KEEP rendering — retiring the all-bands flag must not invent a band.
+    //    Manual DOES narrow: its exemption is the trip shape, not the forecast
+    //    (user: manual's temp pill left every temperature on screen).
     const manual = render({ td_gop_mode: 'manual', td_gop_sim: '1', td_gop_temp: '18' });
-    t.assert(bandCount(manual) === 8 && noticeText(manual).indexOf('Matrix filtered to') === -1,
-      'Manual mode is still the unfiltered closet view — all 8 bands, no forecast banner (got '
+    t.assert(bandCount(manual) === 1 && noticeText(manual).indexOf('15–18') !== -1,
+      'Manual mode filters the table to the forecast band like every other mode (got '
       + bandCount(manual) + ' bands)');
     const simOff = render({ td_gop_mode: 'recommended', td_gop_sim: '0' });
     t.assert(bandCount(simOff) === 8 && noticeText(simOff) === '',
@@ -15889,8 +15893,11 @@ async function runTests() {
       return text;
     };
 
-    // Manual is the unfiltered closet view: switching into it clears the
-    // live simulator's activity/temperature narrowing and the view filters.
+    // Manual is the closet as-is for its SHAPE and its view filters: switching
+    // into it clears the activity narrowing, the quick filters and the search.
+    // The forecast BAND is NOT cleared — it belongs to the temperature pill, and
+    // Manual now filters the table to it like every other mode (user: "Active
+    // Trip Simulator in manual mode is not filtering the elements of the table").
     {
       const win = loadPanel('GearOptimizerPanel.mjs', base({
         localStorage: ls({
@@ -15903,9 +15910,12 @@ async function runTests() {
       const slot = mount(win);
       setMode(slot, 'manual');
       const manualHtml = slot.innerHTML;
-      t.assert((manualHtml.match(/gop-tg-name/g) || []).length >= 8
-        && manualHtml.indexOf('gop-sim-filter-notice') === -1,
-        'Manual mode clears the live simulator activity and temperature filters');
+      // The Activity column only renders on the full activity axis, so its
+      // presence is the structural proof that the activity narrowing cleared.
+      t.assert(manualHtml.indexOf('data-sort-act') !== -1,
+        'Manual mode clears the live simulator activity narrowing');
+      t.assert(manualHtml.indexOf('gop-sim-filter-notice') !== -1,
+        'Manual mode keeps the forecast band filter — the temp pill still narrows the table');
       t.assert(slot.querySelector('#gop-filter-badge').hasAttribute('hidden'),
         'Manual mode clears active quick-filter state');
     }
