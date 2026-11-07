@@ -12798,7 +12798,7 @@ async function runTests() {
     // 4b. Row Sort lives on the matrix HEADERS (the ⋯ overflow's Row Sort
     //     section is gone): the Temperature header toggles coldest-first ⇄
     //     warmest-first, the Activity header cycles canonical order → A–Z →
-    //     Z–A (canonical default is Hiking → Walk → Running → Cycling).
+    //     Z–A (canonical default is Hiking → Walk → Cycling → Running).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls() }));
       const slot = mount(win);
