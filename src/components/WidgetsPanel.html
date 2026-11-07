@@ -1224,6 +1224,12 @@
   .wg-group-head td {
     padding: 14px 12px 6px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    /* A group head is a SECTION marker, not a data row: tint it from the same
+       `--gs-accent` its chevron and count pill already wear so it reads as one
+       band, with no extra border and no layout shift (the accent bar is an
+       inset shadow, not a border). */
+    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 10%, rgba(255, 255, 255, 0.025));
+    box-shadow: inset 3px 0 0 var(--gs-accent, var(--accent, #06b6d4));
     font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 11px;
