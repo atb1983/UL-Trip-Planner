@@ -197,9 +197,11 @@
   let currentFile = null;
   let currentDbRows = [];
   let chosenImportMode = 'apply'; // 'apply' (merge + skip dups) or 'delete' (replace)
+  let defaultsCompleted = false;
 
   window.globalOpenOnboardingImportDialog = function(options = {}) {
     activeOptions = options;
+    defaultsCompleted = false;
     // A caller that explicitly asks for replace mode (the Gear Closet
     // overflow menu) seeds the ONE choice; the preview step's radios own it
     // from then on.
@@ -272,8 +274,8 @@
                  steps: choose a file, then Import Now. These two radios are
                  the ONE place replace mode is chosen — isClearFirst() and
                  verifyAndRenderPreview() read chosenImportMode. -->
-            <p class="ob-merge-label">How should we combine this with your closet?</p>
-            <div class="ob-confirm-options" role="radiogroup" aria-label="How should we combine this with your closet?">
+            <p class="ob-merge-label" id="onboarding-merge-label">How should we combine this with your closet?</p>
+            <div class="ob-confirm-options" id="onboarding-merge-options" role="radiogroup" aria-label="How should we combine this with your closet?">
               <div class="ob-confirm-opt is-selected" id="ob-opt-apply" role="radio" aria-checked="true" tabindex="0" onclick="window.globalSelectImportMode('apply')">
                 <span class="ob-confirm-radio" aria-hidden="true"></span>
                 <span>
@@ -303,7 +305,7 @@
             </div>
 
             <div style="display:flex; gap:12px;">
-              <button onclick="window.globalBackToUpload()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ccc; padding:12px; border-radius:12px; font-weight:600; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.04)'; this.style.color='#ccc';">
+              <button id="onboarding-preview-back" onclick="window.globalBackToUpload()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ccc; padding:12px; border-radius:12px; font-weight:600; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.04)'; this.style.color='#ccc';">
                 &larr; Back
               </button>
               <button onclick="window.globalStartProcessImport()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:#3498db; border:none; color:#fff; padding:12px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#3498db'; this.style.transform='none';">
@@ -385,6 +387,26 @@
       overlay.tabIndex = -1;
       setTimeout(() => overlay.focus({ preventScroll: true }), 50);
     }
+
+    // Defaults mode: the caller already has the rows (the generated starter
+    // closet), so skip the upload step and land on the verification preview.
+    if (options.defaults) {
+      const defaultsRows = Array.isArray(options.rows)
+        ? options.rows
+        : (typeof window.globalGenerateSampleGearRows === 'function' ? window.globalGenerateSampleGearRows() : null);
+      if (!defaultsRows || defaultsRows.length < 2) {
+        window.globalCloseOnboardingImportDialog();
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_dlgT('panel.gearCloset.loadDefaultsUnavailable',
+            'Default data is unavailable right now. Reload and try again.'), 'warning');
+        }
+        return;
+      }
+      currentParsed2D = defaultsRows;
+      currentCategory = options.category || 'Master Gear';
+      currentFile = null;
+      showPreviewStep(currentCategory);
+    }
   };
 
   window.globalCloseOnboardingImportDialog = function() {
@@ -436,7 +458,21 @@
     return el;
   }
 
+  // Resolve a translated string through the shell's bridge, keeping the
+  // dialog usable when the deferred i18n module has not loaded yet.
+  function _dlgT(key, fallback) {
+    try {
+      if (typeof window.globalT === 'function') {
+        var resolved = window.globalT(key);
+        if (resolved) return resolved;
+      }
+    } catch (_) { /* translation bridge is best-effort */ }
+    return fallback;
+  }
+
   window.globalBackToUpload = function() {
+    // Defaults mode has no upload step to return to; Back closes instead.
+    if (activeOptions.defaults) { window.globalCloseOnboardingImportDialog(); return; }
     // Back returns to the upload zone. It used to target an
     // `onboarding-import-confirm-view` element that never existed, and then a
     // bare `.style` on ids that may be gone or in another document — either
@@ -667,14 +703,21 @@
     window._fileDupCount = fileDupCount;
     window._successCount = uniqueRows.length;
 
+    const totalLabel = activeOptions.defaults
+      ? _dlgT('panel.gearCloset.defaultsTotal', 'Starter gear items:')
+      : 'Total rows in file:';
+    const newLabel = activeOptions.defaults
+      ? _dlgT('panel.gearCloset.defaultsNewItems', 'New items to import:')
+      : 'New rows to import:';
+
     // Render summary
     document.getElementById('onboarding-preview-summary').innerHTML = `
       <div style="display:flex; justify-content:space-between; font-size:12px; color:#eee;">
-        <span>Total rows in file:</span>
+        <span>${totalLabel}</span>
         <span style="font-weight:700;">${rawRows.length}</span>
       </div>
       <div style="display:flex; justify-content:space-between; font-size:12px; color:#2ecc71;">
-        <span>New rows to import:</span>
+        <span>${newLabel}</span>
         <span style="font-weight:700;">${uniqueRows.length}</span>
       </div>
       ${(dbDupCount > 0) ? `
@@ -703,6 +746,16 @@
     if (del) { del.classList.toggle('is-selected', !isApply); del.setAttribute('aria-checked', !isApply ? 'true' : 'false'); }
   }
 
+  function _applyDefaultsChrome() {
+    if (!activeOptions.defaults) return;
+    var back = _dlgEl('onboarding-preview-back');
+    if (back) back.style.display = 'none';
+    var mergeLabel = _dlgEl('onboarding-merge-label');
+    if (mergeLabel) mergeLabel.style.display = 'none';
+    var mergeOpts = _dlgEl('onboarding-merge-options');
+    if (mergeOpts) mergeOpts.style.display = 'none';
+  }
+
   /** Upload → verification preview, in ONE step. Merge-vs-replace belongs on
    *  the screen that shows its consequence — the duplicate counts below — not
    *  on an earlier screen that renders nothing, which is what made picking a
@@ -715,16 +768,28 @@
 
     _dlgShow('onboarding-import-initial-view', 'none');
     _dlgShow('onboarding-import-preview-view', 'block');
+    _applyDefaultsChrome();
     const fileName = currentFile ? currentFile.name : 'file';
     const _descEl = _dlgEl('onboarding-preview-desc');
-    if (_descEl) _descEl.innerText = `Verifying ${fileName} for category "${category || currentCategory}"`;
+    if (_descEl) _descEl.innerText = activeOptions.defaults
+      ? _dlgT('panel.gearCloset.defaultsPreviewDesc', 'Review the built-in starter gear before importing it.')
+      : `Verifying ${fileName} for category "${category || currentCategory}"`;
     const _sumEl = _dlgEl('onboarding-preview-summary');
     if (_sumEl) _sumEl.innerHTML = `<div style="font-size:11px;color:#aaa;text-align:center;">Checking for duplicates on server...</div>`;
     const _listEl = _dlgEl('onboarding-preview-list');
     if (_listEl) _listEl.innerHTML = '';
-    window.API.rpc('getCategoryValuesServer', currentCategory)
-      .then((dbRows) => { currentDbRows = dbRows || []; verifyAndRenderPreview(currentDbRows); })
-      .catch((err) => { console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err); verifyAndRenderPreview([]); });
+    try {
+      if (window.API && typeof window.API.rpc === 'function') {
+        window.API.rpc('getCategoryValuesServer', currentCategory)
+          .then((dbRows) => { currentDbRows = dbRows || []; verifyAndRenderPreview(currentDbRows); })
+          .catch((err) => { console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err); verifyAndRenderPreview([]); });
+      } else {
+        verifyAndRenderPreview([]);
+      }
+    } catch (err) {
+      console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err);
+      verifyAndRenderPreview([]);
+    }
   }
 
   window.globalSelectImportMode = function(mode) {
@@ -794,6 +859,52 @@
       if (progressPercent) progressPercent.innerText = percent + "%";
       if (progressStatus) progressStatus.innerText = status;
     };
+
+    if (activeOptions.defaults) {
+      if (typeof window.globalImportDefaultGear !== 'function') {
+        if (progressContainer) progressContainer.style.display = 'none';
+        _dlgShow('onboarding-import-preview-view', 'block');
+        _applyDefaultsChrome();
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_dlgT('panel.gearCloset.loadDefaultsUnavailable',
+            'Default data is unavailable right now. Reload and try again.'), 'warning');
+        }
+        return;
+      }
+      try {
+        updateProgress(8, _dlgT('panel.gearCloset.defaultsImporting', 'Loading starter gear...'));
+        const count = Number(await window.globalImportDefaultGear({
+          clearFirst: false,
+          onProgress: (percent, message) => updateProgress(percent, message)
+        })) || 0;
+        defaultsCompleted = true;
+        updateProgress(100, _dlgT('panel.gearCloset.defaultsLoaded', 'Starter gear loaded.'));
+        if (progressContainer) progressContainer.style.display = 'none';
+        _dlgShow('onboarding-import-results-view', 'block');
+        const resultsEl = _dlgEl('onboarding-results-text');
+        if (resultsEl) {
+          resultsEl.innerHTML = _dlgT('panel.gearCloset.defaultsResults', 'Loaded {n} starter gear items into your closet.')
+            .replace('{n}', String(count));
+        }
+        // Refresh the closet as soon as the import lands, not only when Done
+        // is pressed: closing the dialog with X must not leave the empty state
+        // up behind a successful import.
+        if (typeof activeOptions.onComplete === 'function') {
+          try { activeOptions.onComplete({ category: currentCategory, count: count }); } catch (_) {}
+        }
+        return;
+      } catch (err) {
+        console.error(err);
+        if (progressContainer) progressContainer.style.display = 'none';
+        _dlgShow('onboarding-import-preview-view', 'block');
+        _applyDefaultsChrome();
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast((err && err.message) || _dlgT('panel.gearCloset.loadDefaultsUnavailable',
+            'Default data is unavailable right now. Reload and try again.'), 'error');
+        }
+        return;
+      }
+    }
 
     updateProgress(30, "Preparing import batch...");
 
@@ -955,10 +1066,16 @@
   };
 
   window.globalFinishImportFlow = function() {
+    const alreadyCompleted = defaultsCompleted;
     window.globalCloseOnboardingImportDialog();
+    if (defaultsCompleted) {
+      // The defaults path already refreshed the host on success; Done only
+      // closes the dialog.
+      return;
+    }
     if (typeof activeOptions.onComplete === 'function') {
       activeOptions.onComplete({ category: currentCategory, count: window._successCount });
-    } else {
+    } else if (!alreadyCompleted) {
       location.reload();
     }
   };
@@ -993,3 +1110,7 @@
 
 })();
 </script>
+
+<!-- freshness probe -->
+
+<!-- freshness probe -->
