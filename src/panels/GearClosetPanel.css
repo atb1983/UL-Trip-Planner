@@ -2604,12 +2604,21 @@
 .gcr-m-gap { color: #f87171; background: rgba(248,113,113,0.12); }
 .gcr-m-none { color: var(--text-tertiary, #64748b); }
 .gcr-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary, #94a3b8); }
-.gcr-legend-item { display: inline-flex; align-items: center; gap: 5px; }
-.gcr-dot { width: 9px; height: 9px; border-radius: 999px; }
-.gcr-dot--covered { background: #34d399; }
-.gcr-dot--partial { background: #f59e0b; }
-.gcr-dot--gap { background: #f87171; }
+.gcr-legend-marks { display: inline-flex; align-items: center; gap: 12px; }
 .gcr-tally { margin-left: auto; font-weight: 600; }
+
+/* Trip kit row — Shelter · Sleep · Companion, the roles the Clothing matrix
+   cannot score. Pill-shape so it reads as the same family as the findings. */
+.gcr-kit { display: flex; flex-wrap: wrap; gap: 8px; }
+.gcr-kit-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--border, rgba(255,255,255,0.09));
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+}
+.gcr-kit-item strong { font-weight: 800; }
+.gcr-kit-ok { color: #34d399; border-color: rgba(52,211,153,0.3); }
+.gcr-kit-warn { color: #fbbf24; border-color: rgba(245,158,11,0.3); }
 
 /* Gaps */
 .gcr-gaps { list-style: none; display: flex; flex-direction: column; gap: 8px; }
@@ -2621,6 +2630,9 @@
 .gcr-gap-band { font-weight: 700; color: var(--text-primary, #f8fafc); white-space: nowrap; }
 .gcr-gap-act { color: var(--text-secondary, #94a3b8); white-space: nowrap; }
 .gcr-gap-missing { color: #fbbf24; }
+/* A kit gap is not a temperature band: it names a category, and there is no
+   activity column to fill. */
+.gcr-gap--kit { background: rgba(245,158,11,0.05); border-color: rgba(245,158,11,0.22); }
 
 /* Duplicates */
 .gcr-dups { display: flex; flex-direction: column; gap: 10px; }

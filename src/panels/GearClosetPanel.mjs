@@ -1200,6 +1200,86 @@
     return out;
   }
 
+  // ═══ Trip kit coverage — the categories the Clothing matrix cannot answer ══
+  // The coverage matrix scores Clothing (8 bands × 4 activities). A closet with
+  // no sleeping bag, no shelter and no dog bed still read "every layer is
+  // covered", because Shelter, Sleep and Companion are not Clothing: their rows
+  // only ever reached the snapshot weight and the duplicate detector. This
+  // scores the OWNED roles those three categories need, trip-independent (a
+  // closet is not a trip, so no temperature tier applies), through the SAME
+  // engine vocabulary the matrix uses (`layerFor`).
+  //
+  // Companion is SKIPPED unless the closet holds any Companion item: "no dog"
+  // is not a gap, and a closet that has never had dog gear must not be nagged
+  // about a dog bed.
+  var RECO_KIT_SPECS = [
+    {
+      key: 'Shelter', icon: '⛺', label: 'Shelter',
+      anyOf: [['tent', 'tarp', 'bivy']], req: ['ground', 'stakes'],
+      roles: { system: 'Shelter (tent/tarp/bivy)', ground: 'Groundsheet', stakes: 'Stakes' }
+    },
+    {
+      key: 'Sleep', icon: '🛌', label: 'Sleep',
+      anyOf: [], req: ['bag', 'pad'],
+      roles: { bag: 'Sleeping bag', pad: 'Sleeping pad' }
+    },
+    {
+      key: 'Companion', icon: '🐕', label: 'Companion',
+      anyOf: [], req: ['dog', 'dog-sleep'], dogOnly: true,
+      roles: { dog: 'Dog gear', 'dog-sleep': 'Dog sleep' }
+    }
+  ];
+
+  // The canonical CATEGORY KEY, not its display label. `_catLabel` answers
+  // 'Shelter ⛺' when the taxonomy bridge is absent (early boot, a vm harness),
+  // and `layerFor` matches exact keys ('Shelter'), so comparing display labels
+  // recognised the category and then resolved none of its roles.
+  function _recoCatKey(it) {
+    return String(_itemCategory(it) || '')
+      .replace(/[^\p{L}& ]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function _recoKitCoverage(items, GK) {
+    var kit = GK || _recoGk();
+    // No engine, no vocabulary: state nothing rather than invent roles.
+    if (!kit || typeof kit.layerFor !== 'function') return [];
+    var list = Array.isArray(items) ? items : [];
+    var out = [];
+    for (var s = 0; s < RECO_KIT_SPECS.length; s++) {
+      var spec = RECO_KIT_SPECS[s];
+      var owned = {};
+      var hasCat = false;
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        var catKey = _recoCatKey(it);
+        if (catKey !== spec.key) continue;
+        hasCat = true;
+        var layer = '';
+        try { layer = kit.layerFor(it, catKey) || ''; } catch (_) { layer = ''; }
+        if (layer) owned[layer] = true;
+      }
+      if (spec.dogOnly && !hasCat) continue;
+      var total = spec.req.length + spec.anyOf.length;
+      var have = 0;
+      var missing = [];
+      for (var a = 0; a < spec.anyOf.length; a++) {
+        var grp = spec.anyOf[a];
+        var ok = false;
+        for (var g = 0; g < grp.length; g++) if (owned[grp[g]]) { ok = true; break; }
+        if (ok) have++;
+        else missing.push(spec.roles.system || grp[0]);
+      }
+      for (var r = 0; r < spec.req.length; r++) {
+        if (owned[spec.req[r]]) have++;
+        else missing.push(spec.roles[spec.req[r]] || spec.req[r]);
+      }
+      out.push({ key: spec.key, icon: spec.icon, label: spec.label, have: have, total: total, missing: missing });
+    }
+    return out;
+  }
+
   // Build one duplicate group from an index set: keep the lightest, sell the
   // rest, sum the dropped weight.
   function _recoGroupFromIdxs(items, idxList, GK, reason) {
@@ -1333,7 +1413,18 @@
           : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
     }
     var coverage = _recoCoverage(list, kit);
+    var kitCoverage = _recoKitCoverage(list, kit);
+    // Clothing gaps (the temperature ladder) first, then the kit roles a closet
+    // simply has not got. ONE list: a gap is a gap, so the 🩹 Top gaps section,
+    // the gaps pill count and the hero summary all read the same array.
     var gaps = _recoGaps(coverage, kit);
+    for (var kg = 0; kg < kitCoverage.length; kg++) {
+      if (!kitCoverage[kg].missing.length) continue;
+      gaps.push({
+        kind: 'kit', bandKey: kitCoverage[kg].key, bandIcon: kitCoverage[kg].icon,
+        bandLabel: kitCoverage[kg].label, missing: kitCoverage[kg].missing, actTxt: ''
+      });
+    }
     var dupes = _recoDuplicates(list, kit);
 
     // Coverage is only scoreable when the closet actually has Clothing — with
@@ -1363,7 +1454,7 @@
       // `items` powers the pill click-to-filter (data.idx matches the rendered
       // cards/rows), so the shared _recoFindIdxSet can map keys to indices.
       items: list,
-      coverage: coverage, gaps: gaps, dupes: dupes,
+      coverage: coverage, kitCoverage: kitCoverage, gaps: gaps, dupes: dupes,
       findings: {
         coveragePct: (hasClothing && coverage.total) ? Math.round(((coverage.covered + coverage.partial * 0.5) / coverage.total) * 100) : null,
         gaps: gaps.length,
@@ -4707,24 +4798,30 @@
   function _recoModalHtml(data, GK) {
     var kit = GK || _recoGk();
     var s = data.snapshot;
+    // THREE chips, not five: carry + worn + consumable ARE the total, so one
+    // breakdown chip says the same thing the three separate chips did without
+    // making the reader add them up (audit: the row restated one number four
+    // times).
     var snap = '<div class="gcr-snap">'
       + '<span>🎒 <strong>' + s.totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
       + '<span>⚖️ <strong>' + _fmtWeight(s.totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
-      + '<span>📦 <strong>' + _fmtWeight(s.baseWeight) + '</strong> ' + _t('panel.gearCloset.carry', 'Carry') + '</span>'
-      + '<span>👕 <strong>' + _fmtWeight(s.wornWeight) + '</strong> ' + _t('panel.gearCloset.worn', 'Worn') + '</span>'
-      + '<span>⚡ <strong>' + _fmtWeight(s.consumableWeight) + '</strong> ' + _t('panel.gearCloset.consumable', 'consumable') + '</span>'
+      + '<span>📦 ' + _fmtWeight(s.baseWeight) + ' ' + _t('panel.gearCloset.carry', 'Carry')
+      + ' · 👕 ' + _fmtWeight(s.wornWeight) + ' ' + _t('panel.gearCloset.worn', 'Worn')
+      + ' · ⚡ ' + _fmtWeight(s.consumableWeight) + ' ' + _t('panel.gearCloset.consumable', 'consumable') + '</span>'
       + '</div>';
     // Findings pills row (user request) — shared renderer, same pills as the
     // full hero. Hidden when the closet has no Clothing items (no coverage
     // model to score). In the modal the pills close it and filter the closet.
     var findHtml = _recoFindingsHtml(data.findings || {});
 
+    // The pack line joins the verdict row: the badge already NAMES the pack, so
+    // a second full-width line for the same pack was one row of restatement.
     var bp = '';
     if (s.bp) {
-      bp = '<div class="gcr-bp">🎒 ' + _t('panel.gearCloset.backpack', 'Backpack:') + ' <strong>' + _esc(s.bp.name) + '</strong>'
+      bp = '<span class="gcr-bp">🎒 <strong>' + _esc(s.bp.name) + '</strong>'
         + (s.bp.capacity != null && s.bp.capacity !== '' ? ' · ' + _esc(String(s.bp.capacity)) + 'L' : '')
         + (s.bp.comfortG != null && Number(s.bp.comfortG) > 0 ? ' · ≤ ' + _fmtWeight(Number(s.bp.comfortG)) + ' ' + _t('panel.gearCloset.comfort', 'comfort') : '')
-        + '</div>';
+        + '</span>';
     }
 
     // Coverage matrix (activity columns × band rows).
@@ -4747,18 +4844,38 @@
     var matrix = cov.total
       ? '<div class="gcr-matrix-wrap"><table class="gcr-matrix"><thead><tr><th class="gcr-band-hd"></th>' + actsHtml + '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
       : '<div class="gcr-empty">' + _t('panel.gearCloset.noItemsYet', 'No closet items yet — add gear to see your coverage.') + '</div>';
+    // The marks ARE the legend: the matrix prints ✓/◐/✗ in every cell, so a
+    // row of coloured dots explaining those same three glyphs was a second
+    // telling with its own three elements.
     var legend = '<div class="gcr-legend">'
-      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--covered"></span> ' + _t('panel.gearCloset.covered', 'covered') + '</span>'
-      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--partial"></span> ' + _t('panel.gearCloset.partial', 'partial') + '</span>'
-      + '<span class="gcr-legend-item"><span class="gcr-dot gcr-dot--gap"></span> ' + _t('panel.gearCloset.gap', 'gap') + '</span>'
-      + '<span class="gcr-tally">✓ ' + cov.covered + ' · ◐ ' + cov.partial + ' · ✗ ' + cov.gap + '</span>' + '</div>';
+      + '<span class="gcr-legend-marks">✓ ' + _t('panel.gearCloset.covered', 'covered')
+      + ' · ◐ ' + _t('panel.gearCloset.partial', 'partial')
+      + ' · ✗ ' + _t('panel.gearCloset.gap', 'gap') + '</span>'
+      + '<span class="gcr-tally">✓ ' + cov.covered + ' · ◐ ' + cov.partial + ' · ✗ ' + cov.gap + '</span></div>';
+
+    // Shelter · Sleep · Companion — the roles the Clothing matrix cannot score.
+    // One pill per category: ✓ when the closet answers every owned role, the
+    // count + the missing roles when it does not. Companion only appears when a
+    // dog kit exists at all (see RECO_KIT_SPECS).
+    var kitRow = '';
+    if (data.kitCoverage && data.kitCoverage.length) {
+      kitRow = '<div class="gcr-kit">' + data.kitCoverage.map(function (c) {
+        var covered = !c.missing.length;
+        return '<span class="gcr-kit-item ' + (covered ? 'gcr-kit-ok' : 'gcr-kit-warn') + '">'
+          + c.icon + ' ' + _esc(c.label) + ' '
+          + (covered
+            ? '✓'
+            : '<strong>' + c.have + '/' + c.total + '</strong> — ' + _t('panel.gearCloset.add', 'add:') + ' ' + c.missing.map(_esc).join(' · '))
+          + '</span>';
+      }).join('') + '</div>';
+    }
 
     // Top gaps.
     var gapsHtml;
     if (data.gaps.length) {
       gapsHtml = '<ul class="gcr-gaps">' + data.gaps.map(function (g) {
-        return '<li class="gcr-gap"><span class="gcr-gap-band">' + _esc(g.bandIcon) + ' ' + _esc(g.bandLabel) + '</span>'
-          + '<span class="gcr-gap-act">' + _esc(g.actTxt) + '</span>'
+        return '<li class="gcr-gap' + (g.kind === 'kit' ? ' gcr-gap--kit' : '') + '"><span class="gcr-gap-band">' + _esc(g.bandIcon) + ' ' + _esc(g.bandLabel) + '</span>'
+          + (g.actTxt ? '<span class="gcr-gap-act">' + _esc(g.actTxt) + '</span>' : '')
           + '<span class="gcr-gap-missing">' + _t('panel.gearCloset.add', 'add:') + ' ' + g.missing.map(_esc).join(' · ') + '</span></li>';
       }).join('') + '</ul>';
     } else {
@@ -4798,9 +4915,9 @@
       + '</div>'
       + '<div class="gcr-body">'
       + '<section class="gcr-sec" data-gcr-sec="snapshot"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoAtAGlance', '🎒 Closet at a glance') + '</div>'
-      + snap + findHtml + bp + '<div class="gcr-verdict">' + data.verdict + '</div></section>'
+      + snap + findHtml + '<div class="gcr-verdict">' + data.verdict + bp + '</div></section>'
       + '<section class="gcr-sec" data-gcr-sec="coverage"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoLayerCoverage', '🧥 Layer coverage') + ' <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoLayerCoverageSub', 'Clothing × temperature × activity') + '</span></div>'
-      + matrix + legend + '</section>'
+      + matrix + legend + kitRow + '</section>'
       + '<section class="gcr-sec" data-gcr-sec="gaps"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoTopGaps', '🩹 Top gaps') + '</div>'
       + gapsHtml + '</section>'
       + '<section class="gcr-sec" data-gcr-sec="dupes"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoDuplicates', '♻️ Duplicates &amp; things to sell')
@@ -4926,6 +5043,7 @@
     openRecommendations: function (slotEl, updater) { _openRecommendations(slotEl, updater); },
     _recoCompute: _recoCompute,
     _recoCoverage: _recoCoverage,
+    _recoKitCoverage: _recoKitCoverage,
     _recoDuplicates: _recoDuplicates,
     _recoFindingsHtml: _recoFindingsHtml,
     _recoSummaryPill: _recoSummaryPill,
