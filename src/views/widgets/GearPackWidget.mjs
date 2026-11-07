@@ -9191,23 +9191,25 @@ function _gpRunPackAll(names, opts) {
       '.gp-weight:hover { border-bottom-color:var(--accent,#06b6d4); color:var(--text-primary,#f8fafc); } ' +
       '.gp-item-missing { animation:ghostPulse 2.5s ease-in-out infinite; } ' +
       '@keyframes ghostPulse { 0%, 100% { border-color:rgba(168,85,247,0.35); box-shadow:0 0 8px rgba(168,85,247,0.08); } 50% { border-color:rgba(168,85,247,0.55); box-shadow:0 0 16px rgba(168,85,247,0.2); } } ' +
-      // The bar is a flex row: the canonical input grows (flex:1), then the
-      // clear pill + the two panel-shortcut icons sit on the right. The
-      // width:100% on the canonical class is neutralized with flex:1/min-width
-      // so the icons never wrap under the input.
-      // NO GAP between the field and its filter: the trip-fit pill is PART of the
-      // search control now (user request: "integrate as pills the for this trip
-      // button … it feels more integrated"), so the two share an edge and one
-      // silhouette. Anything else in the bar spaces itself.
+      // ONE CONTROL GROUP. The field is `.gp-qa-wrap`, not the input: the wrap
+      // owns the border, the surface and the focus ring, so the icon, the
+      // context chip, the text and the clear ✕ all live INSIDE the box. The
+      // trip-fit toggle then continues the field's right edge (no gap, one
+      // silhouette) instead of sitting beside it as a second button.
       '.gp-quick-add-bar { position:relative; margin-bottom:14px; display:flex; align-items:center; gap:0; } ' +
-      '.gp-quick-add-bar .gp-qa-wrap .search-input-canonical { border-top-right-radius:0; border-bottom-right-radius:0; } ' +
-      // The search component wraps icon + input + embedded clear ✕; it is the
-      // flex item (flex:1), so the input fills it and the pill/panel icons
-      // stay right. position:relative anchors the icon + clear to the input.
+      // 44px min-height keeps the field a full touch target; the left 36px
+      // reserves the 🔍 (absolute at left:12px) and the right 40px reserves the
+      // clear ✕ (absolute at right:8px), matching the canonical search field.
+      '.gp-qa-wrap { position:relative; z-index:1; flex:1; min-width:0; display:flex; align-items:center; gap:6px; min-height:46px; box-sizing:border-box; padding:0 40px 0 36px; background:var(--surface,rgba(0,0,0,0.35)); border:1px solid rgba(255,255,255,0.34); border-radius:var(--radius,12px) 0 0 var(--radius,12px); } ' +
+      // The input has no chrome of its own, so the focus ring moves to the wrap
+      // and mirrors .search-input-canonical:focus exactly (same colour, same
+      // 3px halo) — this field focuses like every other canonical search.
+      '.gp-qa-wrap:focus-within { border-color:rgba(6,182,212,0.55); box-shadow:0 0 0 3px rgba(6,182,212,0.15); } ' +
+      // The canonical input contributes typography + placeholder colour only.
       // z-index on the search control: no sibling popover may sit over the field
       // it belongs to — an overlay above it would eat the caret's clicks.
-      '.gp-qa-wrap { position:relative; z-index:1; flex:1; min-width:0; display:flex; align-items:center; } ' +
-      '.gp-qa-wrap .search-input-canonical { margin:0; flex:1; min-width:0; width:100%; } ' +
+      '.gp-qa-wrap .search-input-canonical { margin:0; flex:1; min-width:0; width:100%; height:44px; padding:0; border:0; border-radius:0; background:transparent; } ' +
+      '.gp-qa-wrap .search-input-canonical:focus { border:0; box-shadow:none; } ' +
       '.gp-qa-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:14px; opacity:0.7; flex-shrink:0; color:var(--accent,#06b6d4); line-height:1; pointer-events:none; } ' +
       // The quick-add input IS the canonical search input
       // (.search-input-canonical from _shared-ui.css), so it matches every
@@ -9233,31 +9235,30 @@ function _gpRunPackAll(names, opts) {
       // No display rule here — the hidden attribute keeps working.
       '.gp-qa-clear { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:auto; margin:0; background:rgba(255,255,255,0.06); border:none; color:var(--text-tertiary,#64748b); cursor:pointer; font-size:10px; font-weight:800; padding:4px 6px; border-radius:6px; font-family:inherit; line-height:1; } ' +
       '.gp-qa-clear:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.12); } ' +
-      // Context pill (sub-chip / group ✚): compact filter chip with the
-      // category icon + label (+ sub) and a ✕. Clicking it clears the filter
-      // (data-gp-qa-pill-clear). Same legacy-leak neutralizers as the other
-      // gp buttons (margin:0; width:auto vs the unscoped `button` rules).
-      // The pill is a flex sibling of the canonical input — align-self:stretch
-      // makes it exactly the input's height (the input is the tallest item in
-      // the bar) instead of a hard-coded pixel that drifts with font/padding.
-      // box-sizing:border-box keeps the 1px border inside that height.
-      // Trip-fit toggle — same pill chrome as .gp-qa-pill (permanent, left
-      // of it) but never removable: aria-pressed alone carries the state
-      // (no [hidden] guard — the control is always on screen). ON paints
-      // cyan like the context pill; OFF goes neutral so the active filter
-      // is the one that pops.
-      // The trip-fit pill is the field's OWN trailing pill: square on its left
-      // edge (it continues the input's border), rounded on the right, and pulled
-      // 1px over the input so the two 1px borders read as one seam.
+      // Context chip (sub-chip / group ✚): a compact chip with the category
+      // icon + label (+ sub) and a ✕, INSIDE the search field (user request:
+      // "integrate with the search bar those class=gp-qa-pill"). It is a flex
+      // item of .gp-qa-wrap between the 🔍 and the text, so the filter reads as
+      // part of the query it narrows. Clicking it clears the filter
+      // (data-gp-qa-pill-clear). Same legacy-leak neutralizers as the other gp
+      // buttons (margin:0; width:auto vs the unscoped `button` rules).
+      '.gp-qa-pill { width:auto; margin:0; flex:0 0 auto; align-self:center; box-sizing:border-box; display:inline-flex; align-items:center; gap:4px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.35); padding:3px 8px; border-radius:999px; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
+      '.gp-qa-pill[hidden] { display:none !important; } /* display:inline-flex above would override the hidden attribute */ ' +
+      '.gp-qa-pill:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.6); color:#fff; } ' +
+      '.gp-qa-pill:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
+      '.gp-qa-pill-x { opacity:0.65; font-size:9px; margin-left:2px; } ' +
+      '.gp-qa-pill:hover .gp-qa-pill-x { opacity:1; } ' +
+      // Trip-fit toggle — same pill chrome as .gp-qa-pill (permanent, right of
+      // the field) but never removable: aria-pressed alone carries the state
+      // (no [hidden] guard — the control is always on screen). ON paints cyan
+      // like the context chip; OFF goes neutral so the active filter is the one
+      // that pops. Square on its left edge (it continues the field's border),
+      // rounded on the right, pulled 1px over the wrap so the two 1px borders
+      // read as one seam.
       '.gp-qa-rel { width:auto; margin:0 0 0 -1px; flex:0 0 auto; align-self:stretch; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); border-left:0; padding:4px 10px; border-radius:0 8px 8px 0; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
       '.gp-qa-rel[aria-pressed="false"] { color:var(--text-tertiary,#64748b); background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.14); } ' +
       '.gp-qa-rel:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.6); color:#fff; } ' +
       '.gp-qa-rel[aria-pressed="false"]:hover { background:rgba(255,255,255,0.12); border-color:rgba(255,255,255,0.28); color:var(--text-primary,#f8fafc); } ' +
-      '.gp-qa-pill { width:auto; margin:0 0 0 6px; flex:0 0 auto; align-self:stretch; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); padding:4px 8px; border-radius:6px; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
-      '.gp-qa-pill[hidden] { display:none !important; } /* display:inline-flex above would override the hidden attribute */ ' +
-      '.gp-qa-pill:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.6); color:#fff; } ' +
-      '.gp-qa-pill-x { opacity:0.65; font-size:9px; margin-left:2px; } ' +
-      '.gp-qa-pill:hover .gp-qa-pill-x { opacity:1; } ' +
       // Panel-shortcut icons (🧰 Gear Closet / ⚙️ Gear Optimizer): compact
       // square buttons matching the canonical search-input chrome, with the
       // same legacy-leak neutralizers as the other gp buttons (width:auto +

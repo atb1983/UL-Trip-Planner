@@ -2374,11 +2374,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
   }
 
   function _buildQuickAddBar() {
-    // The search component (.gp-qa-wrap) owns the icon + input + embedded
-    // clear button — one unit, like the canonical search fields. The Gear
+    // The search component (.gp-qa-wrap) IS the field: it owns the border and
+    // background, and everything inside it — icon, context chip, input,
+    // embedded clear — travels together as one control. The context chip is
+    // INSIDE that box (user request: "integrate with the search bar those
+    // class=gp-qa-pill"), so an active category filter reads as part of the
+    // query it narrows instead of a button parked beside the search. The Gear
     // Closet / Gear Optimizer panel shortcuts moved up to the strategy bar
-    // (_getGearShortcutsHtml — user request); the context pill stays as a
-    // bar sibling.
+    // (_getGearShortcutsHtml — user request).
     return '<div class="gp-quick-add-bar">' +
       '<div class="gp-qa-wrap">' +
         // Two paths in one bar (user: "it is a search and you can also add
@@ -2386,6 +2389,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // SEARCH your closet, or type a NEW name to pack it directly as a
         // not-in-closet placeholder — the placeholder says both.
         '<span class="gp-qa-icon" aria-hidden="true">&#128269;</span>' +
+        // Context chip, INSIDE the field: when the search opens from a
+        // sub-chip or a group ✕, a clearable chip shows the destination
+        // category (+ sub) and filters the results to it; clicking it (or its
+        // ✕) clears back to the unfiltered search. Filled by _renderQaPill.
+        '<button type="button" class="gp-qa-pill" data-gp-qa-pill-clear hidden aria-label="Clear category filter"></button>' +
         '<input type="text" class="gp-qa-input search-input-canonical" placeholder="Search gear closet, or type to add new\u2026" autocomplete="off" aria-label="Search gear closet, or type to add a new item to your checklist" />' +
         // Embedded clear ✕: absolutely positioned over the input's reserved
         // right padding (the canonical input reserves 40px), so it travels
@@ -2401,11 +2409,6 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       // the widget (td_gear_qa_relevance); this builder only ships the shell the
       // mount paints.
       '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="For this trip — only gear that fits this trip’s activity and temperature">🎯 For this trip</button>' +
-      // Context pill (user request): when the search opens from a sub-chip or
-      // a group ✕, a clearable pill shows the destination category (+ sub)
-      // and filters the results to that category; clicking it (or its ✕)
-      // clears back to the unfiltered search. Filled by _renderQaPill.
-      '<button type="button" class="gp-qa-pill" data-gp-qa-pill-clear hidden aria-label="Clear category filter"></button>' +
       '<div class="gp-qa-results" hidden>' +
         '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
       '</div>' +
