@@ -1084,7 +1084,7 @@ var AT_OV_SCORE_MARKUP =
         // reads as a clean score (e.g. "83"). No total → html() omits the
         // .hr-total span and sync() keeps the fraction math (num/100).
         idPrefix: 'at-ov-score', value: 0, label: '',
-        ariaLabel: 'Mission score 0 of 100', title: 'Mission score 0 of 100',
+        ariaLabel: _atT('at.score.missionAriaFallback','Mission score 0 of 100'), title: _atT('at.score.missionAriaFallback','Mission score 0 of 100'),
         valueBind: 'at-ov-score-value'
       })
     : '<div class="hr-ring" id="at-ov-score" role="img" aria-label="' + _atT('at.score.missionAriaFallback','Mission score 0 of 100') + '" title="' + _atT('at.score.missionAriaFallback','Mission score 0 of 100') + '" data-hr-ring="1">' +

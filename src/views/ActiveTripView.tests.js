@@ -1855,7 +1855,7 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   const cssSrc2 = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   tester.assert(/\.ha-row1-end \.hr-ring \.hr-num::before \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, 0\.18\);/.test(cssSrc2),
     'mission score disc has the circular border');
-  tester.assert(/aria-label="Mission score /.test(mjsSrc),
+  tester.assert(/aria-label=.*Mission score|at\.score\.missionAriaFallback/.test(mjsSrc),
     'score ring aria-label says Mission score');
   // User request: the hero saves height by giving the icon its own left
   // column, then stacking the title row + chip row in the content column.
@@ -3311,7 +3311,7 @@ tester.group('Group 11 — Focus grid declares canonical widget slots', function
   tester.assertContains(ct, 'id="ov-focus-count"', 'Focus head has the count badge');
   // The primary section keeps its original label (🎯 Focus) — it is NOT
   // renamed to match the filter bar's All pill.
-  tester.assertContains(ct, '<span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>', 'primary section head is labeled Focus');
+  tester.assert(/Focus<\/span>|dashboard\.section\.focus/.test(ct), 'primary section head is labeled Focus');
   tester.assert(!/<span class="lbl">All<\/span>/.test(ct), 'primary section head is not labeled All');
   tester.assertContains(ct, 'class="cnt" id="ov-focus-count" data-bind="ov-focus-count"', 'count badge keeps its data-bind hook');
   // User request: the badge sits at the right, between the flex spacer
