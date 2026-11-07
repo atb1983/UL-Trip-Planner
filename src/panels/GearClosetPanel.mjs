@@ -4785,8 +4785,13 @@
 
     return '<div class="gcr-modal" role="dialog" aria-modal="true" aria-labelledby="gcr-title">'
       + '<div class="gcr-head">'
-      + '<div class="gcr-head-title"><span class="gcr-ico">📊</span><div>'
-      + '<div class="gcr-title" id="gcr-title">' + _t('panel.gearCloset.reco', '📊 Trip Dialer Recommendations') + '</div>'
+      // ONE MARK, NOT TWO. The icon tile carries the plate glyph, so the title
+      // states the name only — it used to open with the same 📊 the tile above
+      // it already showed, and the head read as a doubled icon (user request:
+      // "remove the duplicated icon"). The tile is decorative: the title beside
+      // it is the dialog's accessible name (`aria-labelledby="gcr-title"`).
+      + '<div class="gcr-head-title"><span class="gcr-ico" aria-hidden="true">📊</span><div>'
+      + '<div class="gcr-title" id="gcr-title">' + _t('panel.gearCloset.recoModalTitle', 'Gear Recommendations &amp; Gaps') + '</div>'
       + '<div class="gcr-sub">' + _t('panel.gearCloset.recoSub', 'Read-only summary · duplicate removal is a closet action you confirm') + '</div>'
       + '</div></div>'
       + '<button type="button" class="gcr-close" data-gcr-close aria-label="' + _t('panel.gearCloset.close', 'Close') + '">✕</button>'
