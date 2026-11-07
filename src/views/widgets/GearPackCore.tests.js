@@ -155,6 +155,7 @@ async function runTests() {
       'td_gear_closet': JSON.stringify([
         { name: 'Puffy Jacket 🧥', category: 'Clothing', weight: 450, notes: 'Bought 2024' },
         { name: 'Tent', category: 'Shelter', weight: 900 },
+        { name: 'Quilt', category: 'Sleep', weight: 600, description: 'Down quilt' },
       ]),
     };
     const built = buildCore({ storage: STORAGE });
@@ -163,6 +164,8 @@ async function runTests() {
       'the reader finds the note through the normalised name (emoji suffix included)');
     t.assert(api.gearItemNote('Tent') === '',
       'an item with no note reads as empty, not as a miss');
+    t.assert(api.gearItemNote('Quilt') === 'Down quilt',
+      'a description-only note still reads as the item note');
     t.assert(api.gearItemNote('Ghost Item') === null,
       'and a name the closet does not hold answers null — the row then offers no editor');
     // No store, no write: the closet keys have ONE owner.
@@ -176,13 +179,27 @@ async function runTests() {
         STORAGE['td_gear_closet'] = JSON.stringify(items);
       },
     };
+    const rpcCalls = [];
+    api.window.API = {
+      rpc(method, name, payload) {
+        rpcCalls.push({ method, name, payload });
+        return Promise.resolve({ success: true });
+      },
+    };
     const res = api.gearSetItemNote('Puffy Jacket', '  Too warm on the ridge  ');
     t.assert(res.ok === true && res.note === 'Too warm on the ridge',
       'the save replaces the note (trimmed)');
     t.assert(written.length === 1
       && written[0].find((i) => i.name === 'Tent').notes === undefined
-      && written[0].find((i) => i.name.indexOf('Puffy Jacket') === 0).notes === 'Too warm on the ridge',
-      'through ONE write, touching only the item that was edited');
+      && written[0].find((i) => i.name.indexOf('Puffy Jacket') === 0).notes === 'Too warm on the ridge'
+      && written[0].find((i) => i.name.indexOf('Puffy Jacket') === 0).description === 'Too warm on the ridge',
+      'through ONE write, touching only the item that was edited, with Notes & Specs in step');
+    t.assert(rpcCalls.length === 1 && rpcCalls[0].method === 'editGearItemServer'
+      && rpcCalls[0].name === 'Puffy Jacket 🧥'
+      && rpcCalls[0].payload.description === 'Too warm on the ridge'
+      && rpcCalls[0].payload.desc === 'Too warm on the ridge'
+      && rpcCalls[0].payload.category === 'Clothing',
+      'the note is pushed through editGearItemServer so the next library read cannot erase it');
     t.assert(api.gearItemNote('Puffy Jacket') === 'Too warm on the ridge',
       'and the closet now answers with the saved text, so the detail sheet shows it');
     const emptied = api.gearSetItemNote('Puffy Jacket', '');

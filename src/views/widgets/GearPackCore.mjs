@@ -7601,10 +7601,54 @@ function _scanTripTemps(dayArr, draft) {
       var item = closet[i];
       if (!item) continue;
       if (_normGearName(item.name || item.item) !== key) continue;
-      if (item.notes == null) return '';
-      return typeof item.notes === 'string' ? item.notes : String(item.notes);
+      // Notes & Specs (`description`/`desc`) is the field the server persists.
+      // Reading it here means a note saved on another device — or one whose
+      // local `notes` twin was replaced by a server refresh — still opens in
+      // the editor instead of looking empty.
+      var note = item.notes || item.description || item.desc || '';
+      return typeof note === 'string' ? note : String(note);
     }
     return null;
+  }
+
+  /** Push one item's note into the server's persisted Notes & Specs field.
+   *
+   *  The local write alone is not enough: `getGearLibraryFull` replaces the
+   *  closet from the server, and the server's gear row has no `notes` field —
+   *  `description`/`desc` is its Notes & Specs column. Best-effort by design;
+   *  offline or signed out, the local closet still carries the text. */
+  function _pushGearItemNoteToServer(item, name, note) {
+    var api = null;
+    try { api = (typeof window !== 'undefined' && window.API) ? window.API : null; } catch (_) { api = null; }
+    if (!api || typeof api.rpc !== 'function') return null;
+    var payload = {};
+    try {
+      for (var k in item) {
+        if (Object.prototype.hasOwnProperty.call(item, k)) payload[k] = item[k];
+      }
+    } catch (_) { return null; }
+    payload.name = name;
+    payload.item = name;
+    payload.description = note;
+    payload.desc = note;
+    var p = null;
+    try { p = api.rpc('editGearItemServer', name, payload); } catch (_) { return null; }
+    if (p && typeof p.then === 'function') {
+      p.then(function () {
+        try {
+          if (window.AppCache && typeof window.AppCache.invalidateMethod === 'function') {
+            window.AppCache.invalidateMethod('getGearLibraryFull');
+          }
+        } catch (_) { /* best-effort */ }
+        try {
+          if (window.parent && window.parent !== window && window.parent.AppCache
+              && typeof window.parent.AppCache.invalidateMethod === 'function') {
+            window.parent.AppCache.invalidateMethod('getGearLibraryFull');
+          }
+        } catch (_) { /* best-effort */ }
+      }).catch(function () { /* offline/unauthed: the local note still stands */ });
+    }
+    return p;
   }
 
   /** REPLACE one item's note — the item's whole note, not an appended line.
@@ -7637,10 +7681,17 @@ function _scanTripTemps(dayArr, draft) {
     try { store = window.gearClosetStore || null; } catch (_) { store = null; }
     if (!store || typeof store.write !== 'function') return { ok: false, reason: 'no-store' };
     var next = String(note == null ? '' : note).replace(/\r\n/g, '\n').trim();
+    var itemName = item.name || item.item || name;
+    // Keep the canonical Notes & Specs field in step with the legacy `notes`
+    // twin. The item detail hides `notes` while it equals `description`, so
+    // one save cannot surface as two cards after a re-render.
     item.notes = next;
+    item.description = next;
+    item.desc = next;
     try { store.write(closet); } catch (_) { return { ok: false, reason: 'write-failed' }; }
     try { window.cachedGearItems = closet; } catch (_) {}
-    return { ok: true, name: item.name || item.item || name, note: next };
+    _pushGearItemNoteToServer(item, itemName, next);
+    return { ok: true, name: itemName, note: next };
   }
 
   // ── Canonical checklist mutations ──────────────────────────────────────
