@@ -160,6 +160,40 @@ assert(controller.open({ slot: { id: 'live-card' } }) === true
   'an ordinary open is NOT summary mode — the live checklist keeps its writers and its Edit Pack tab');
 controller.close();
 
+/* ── THE STAGE CAPTION FOLLOWS THE PACK (user report: "I packed everything but
+   here it shows a stale data"). The strip is painted once, and `updateTabs`
+   only flips classes/attributes on the controls it already holds — so the Edit
+   Pack caption said "0 of 18 packed" over a full pack. `refresh()` is the path
+   a checklist toggle already takes through the host's list-change channel; it
+   now re-reads the captions and rewrites the spans' text. */
+let journeyMeta = { edit: '0 of 18 packed' };
+const metaController = context.createGearPackEditModalController({
+  header() { return {}; },
+  modeState() { return { edit: true, deadweight: true, summary: true, def: 'edit' }; },
+  journeyMeta() { return journeyMeta; },
+  renderMode() {},
+  onContentChange() {},
+});
+assert(metaController.open({ slot: { id: 'meta-card' } }) === true,
+  'opens a session whose strip carries captions');
+const metaSpan = makeNode('span', false);
+metaSpan.setAttribute('data-gp-em-meta', 'edit');
+metaSpan.textContent = '0 of 18 packed';
+metaController.element().tabs = [metaSpan];
+journeyMeta = { edit: '18 of 18 packed' };
+metaController.refresh();
+assert(metaSpan.textContent === '18 of 18 packed',
+  'a refresh re-reads the stage caption instead of keeping the value painted at open (got '
+    + metaSpan.textContent + ')');
+metaController.close();
+// The contract is only live if the host supplies it: the strip must carry the
+// `data-gp-em-meta` seam AND the adapter must provide the fresh copy.
+const packWidgetSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+assert(/class="gp-em-jstep-meta" data-gp-em-meta="/.test(packWidgetSrc),
+  'each stage caption carries the data-gp-em-meta key the controller rewrites');
+assert(/journeyMeta: function \(\) \{ return _gpJourneyMeta\(\); \}/.test(packWidgetSrc),
+  'and the Gear Pack host answers the controller with a fresh journeyMeta()');
+
 // Every class this module EMITS must have a RULE in the stylesheet it injects.
 //
 // `.gp-em-dw-tip` shipped for months as a literal `class="gp-em-dw-tip"` with no
