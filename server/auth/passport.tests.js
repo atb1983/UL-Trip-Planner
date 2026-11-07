@@ -49,6 +49,31 @@ function cookieHeader(res) {
     'https://tripdialed.app/api/auth/google/callback',
     'configured OAuth callback uses the normalized deployment origin',
   );
+  assert.equal(
+    getGoogleCallbackUrl({ appBaseUrl: 'https://tripdialed.app///' }),
+    'https://tripdialed.app/api/auth/google/callback',
+    'every trailing slash is stripped before the callback path is appended',
+  );
+  // No APP_BASE_URL configured: the request origin wins. `req.protocol` is
+  // https behind Render's proxy only because `trust proxy` is set; this is
+  // what stops the authorize leg from sending http://….onrender.com.
+  assert.equal(
+    getGoogleCallbackUrl({
+      req: { protocol: 'https', get: (name) => (name === 'host' ? 'trip-dialed-app.onrender.com' : '') },
+    }),
+    'https://trip-dialed-app.onrender.com/api/auth/google/callback',
+    'request-derived callback follows the trusted proxy https origin',
+  );
+  assert.equal(
+    getGoogleCallbackUrl({ appBaseUrl: 'https://tripdialed.app', production: true }),
+    'https://tripdialed.app/api/auth/google/callback',
+    'production accepts an https callback base',
+  );
+  assert.throws(
+    () => getGoogleCallbackUrl({ appBaseUrl: 'http://tripdialed.app', production: true }),
+    /https/,
+    'production refuses an http callback base instead of sending Google a mismatched redirect_uri',
+  );
 
   // ── Stale-session deserialization harness ─────────────────────────
   // A session whose passport.user no longer resolves to a user document

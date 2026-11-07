@@ -8,6 +8,17 @@ import passport from 'passport';
 import { logOperationalEvent } from '../operational-log.js';
 import mongoose from 'mongoose';
 import { createOAuthState, consumeOAuthState } from './oauth-state.mjs';
+import { getGoogleCallbackUrl } from './passport.mjs';
+
+// Express is proxy-aware in production (`trust proxy` = 1), so `req.protocol`
+// is https behind Render's TLS terminator. Resolving the callback per request
+// keeps the authorize leg and the token exchange on one byte-identical URI.
+function oauthCallbackUrl(req) {
+  return getGoogleCallbackUrl({
+    req,
+    production: String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production',
+  });
+}
 import {
   apiKeysSchema,
   changePasswordSchema,
@@ -242,6 +253,7 @@ export function createAuthRouter({
     return passport.authenticate('google', {
       scope: ['profile', 'email'],
       state: createOAuthState(req),
+      callbackURL: oauthCallbackUrl(req),
     })(req, res, next);
   });
 
@@ -252,7 +264,7 @@ export function createAuthRouter({
     if (!process.env.GOOGLE_AUTH_CLIENT_ID || !process.env.GOOGLE_AUTH_CLIENT_SECRET) {
       return res.status(503).json({ error: 'Google sign-in is not configured.' });
     }
-    passport.authenticate('google', (err, user, info) => {
+    passport.authenticate('google', { callbackURL: oauthCallbackUrl(req) }, (err, user, info) => {
       if (err) {
         console.error('[AUTH] Google callback failed:', {
           requestId: req.requestId || null,
