@@ -6649,6 +6649,13 @@
     var simNoticeHtml = '';
     if (_simEnabled) {
       var searchSeg = (_searchQ && matrixOnScreen) ? searchModeTxt + ' · ' : '';
+      // PARKED (user: "hide this, it is not useful for now"). The row is not
+      // rendered away: an active search folds its sentence INTO this element
+      // (one banner instead of two), so with no search it now carries `hidden`
+      // and takes no height, and the search state still finds it. The CSS rule
+      // `.gop-sim-filter-notice[hidden]` exists because this block's own
+      // `display:flex` would otherwise beat the attribute.
+      //
       // This banner is INFORMATION ONLY — no CTA, and no second state. It
       // used to carry a "Show all bands" / "Filter to 17°C" button, but the
       // whole matrix (this banner included) renders inside `.sheet-full-only`,
@@ -6663,7 +6670,7 @@
       // the 8-band view. Do NOT re-add a button here without also moving the
       // matrix out of the full-only pane.
       var simBandObj = _tempByKey(_bandForTemp(_simTemp));
-      simNoticeHtml = '<div class="gop-sim-filter-notice">' +
+      simNoticeHtml = '<div class="gop-sim-filter-notice"' + (searchSeg ? '' : ' hidden') + '>' +
         '<span>' + searchSeg + '🎯 ' + _t('panel.gearOptimizer.matrixFilteredTo', 'Matrix filtered to') + ' <strong>' + _esc((simBandObj && simBandObj.label) || _simTemp + '°C') + '</strong> ' + _t('panel.gearOptimizer.band', 'band') + ' (' + _simTemp + '°C ' + _t('panel.gearOptimizer.forecast', 'Forecast') + ')</span>' +
       '</div>';
     }

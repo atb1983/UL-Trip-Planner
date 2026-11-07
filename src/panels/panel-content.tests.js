@@ -14475,6 +14475,39 @@ async function runTests() {
       'panel.gearOptimizer.allCategories is declared in the English AND Spanish blocks');
   });
 
+  await tester.group('GearOptimizerPanel: the band-filter notice is parked until a search needs it', async (t) => {
+    // User: "hide this, it is not useful for now". Parked, not deleted: an
+    // active search folds its sentence INTO this row (one banner instead of
+    // two), so the element must survive for that state — without a search it
+    // carries `hidden` and takes no height.
+    const items = [{ id: '1', name: 'Puffy Jacket', weight: 300, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'any' }];
+    const slot = createMockElement('div');
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: {
+        getItem: (k) => ({ td_gop_view: 'table', td_gop_cat: 'Clothing', td_gop_sim: '1', td_gop_temp: '0' }[k] || null),
+        setItem() {}, removeItem() {},
+      },
+      cachedGearItems: items,
+      globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    win.GearOptimizerPanel.mount(slot, {});
+
+    const parked = slot.querySelector('.gop-sim-filter-notice');
+    t.assert(parked !== null, 'the notice stays in the DOM (the search sentence folds into it)');
+    t.assert(parked.hasAttribute('hidden'), 'but with no search it is hidden');
+
+    const input = slot.querySelector('#gop-search');
+    input.value = 'puffy';
+    input.dispatchEvent({ type: 'input', preventDefault() {}, stopPropagation() {}, target: input });
+    const revealed = slot.querySelector('.gop-sim-filter-notice');
+    t.assert(revealed && !revealed.hasAttribute('hidden'),
+      'an active search reveals the row again — it is the banner that search folds into');
+
+    const css = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+    t.assert(/\.gop-sim-filter-notice\[hidden\]\s*\{[^}]*display:\s*none/.test(css),
+      'the class sets display:flex, so the hidden attribute needs its own rule to win the cascade');
+  });
+
   await tester.group('GearOptimizerPanel: the per-chip feather badge is retired, and the copy that explained it', async (t) => {
     // User request: "if ultralight mode we don't really need to show
     // `<span class='gop-c-badge gop-b-ico gop-b-feather'>🪶</span>` as
