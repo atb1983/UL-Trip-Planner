@@ -4551,7 +4551,7 @@ function mountActiveTripFull(slotEl, props) {
             // Route progress bar
             '<div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
               '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
-                '<span style="font-size:11px; font-weight:700; color:#fff;">Route Progress</span>' +
+                '<span style="font-size:11px; font-weight:700; color:#fff;">' + _esc(_t('widget.activeTrip.route.progress', 'Route Progress')) + '</span>' +
                 '<span id="atf-route-progress-lbl" style="font-size:10px; font-weight:800; color:' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + ';">' + _esc(_t('widget.activeTrip.route.stopsCount', '{done}/{total} stops').replace('{done}', String(_checkedCount)).replace('{total}', String(_totalWps))) + '</span>' +
               '</div>' +
               '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
@@ -4569,13 +4569,13 @@ function mountActiveTripFull(slotEl, props) {
               var _prevElev = _currentWpIdx > 0 && routeWps[_currentWpIdx - 1] && routeWps[_currentWpIdx - 1].elev != null ? routeWps[_currentWpIdx - 1].elev : null;
               var _nwpElevDiff = (_nwp.elev != null && _prevElev != null) ? Math.round(_nwp.elev - _prevElev) : null;
               var _isLast = _currentWpIdx === _totalWps - 1;
-              var _typeLabel = _currentWpIdx === 0 ? 'Start' : (_isLast ? 'Destination' : 'Stop');
+              var _typeLabel = _currentWpIdx === 0 ? _t('widget.activeTrip.route.start', 'Start') : (_isLast ? _t('widget.activeTrip.route.destination', 'Destination') : _t('widget.activeTrip.route.stop', 'Stop'));
               var _typeIco = _currentWpIdx === 0 ? '🚩' : (_isLast ? '🏁' : '📍');
               return '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
                 '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
                   '<span style="font-size:13px;">' + _typeIco + '</span>' +
                   '<div>' +
-                    '<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#6ee7b7;">Next: ' + _esc(_typeLabel) + '</div>' +
+                    '<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#6ee7b7;">' + _esc(_t('widget.activeTrip.route.next', 'Next')) + ': ' + _esc(_typeLabel) + '</div>' +
                     '<div style="font-size:12px; font-weight:800; color:#fff;">' + _esc(_nwp.name) + '</div>' +
                   '</div>' +
                 '</div>' +
@@ -4586,7 +4586,7 @@ function mountActiveTripFull(slotEl, props) {
                 '</div>' +
                 '<button type="button" id="atf-route-checkin" data-atf-wp-idx="' + _currentWpIdx + '" ' +
                   'style="width:100%; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
-                  '✅ Check In: ' + _esc(routeWps[_currentWpIdx].name) +
+                  '✅ ' + _esc(_t('widget.activeTrip.route.checkIn', 'Check In')) + ': ' + _esc(routeWps[_currentWpIdx].name) +
                 '</button>' +
               '</div>';
             })() : '') +
@@ -4912,7 +4912,7 @@ function mountActiveTripFull(slotEl, props) {
           if (_nextNameEl && routeWps[_nextIdx]) _nextNameEl.textContent = routeWps[_nextIdx].name;
           var _subEl = slotEl.querySelector('#atf-status-sub');
           if (_subEl && _nextIdx >= 0 && routeWps[_nextIdx]) {
-            _subEl.textContent = 'Next: ' + routeWps[_nextIdx].name;
+            _subEl.textContent = _t('widget.activeTrip.route.next', 'Next') + ': ' + routeWps[_nextIdx].name;
           }
           // Check in button: update to next waypoint or hide if all checked
           // The route pane's own counter is the SAME fact as the card's bar
@@ -4928,11 +4928,9 @@ function mountActiveTripFull(slotEl, props) {
           if (_checkinBtn) {
             if (_nextIdx >= 0 && routeWps[_nextIdx]) {
               _checkinBtn.setAttribute('data-atf-wp-idx', _nextIdx);
-              // Same casing the render uses ('Check In:'): the patched label and
-              // the drawn one are the same control stating the same thing.
-              _checkinBtn.textContent = '✅ Check In: ' + routeWps[_nextIdx].name;
+              _checkinBtn.textContent = '✅ ' + _t('widget.activeTrip.route.checkIn', 'Check In') + ': ' + routeWps[_nextIdx].name;
             } else {
-              _checkinBtn.textContent = '✅ Route complete';
+              _checkinBtn.textContent = '✅ ' + _t('widget.activeTrip.route.complete', 'Route complete');
               _checkinBtn.disabled = true;
             }
           }
