@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Sign in to Trip Dialed — your ultralight trip planner. Or create a free account in 30 seconds.">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0f19">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="canonical" href="https://tripdialed.com/login.html">
   <title>Trip Dialed — Sign in</title>
   <!-- PR-N14g: preload Inter + Sora variable fonts (AGENTS.md §3.3 / §5.4 — matches Dialog.html PR-N46 9.3.D pattern) -->
@@ -1175,7 +1178,7 @@
           <div class="input-group">
             <label class="input-label" for="login-email"><span data-i18n="auth.email.label">Email</span></label>
             <div class="input-wrapper">
-              <input type="email" id="login-email" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="email" required>
+              <input type="email" id="login-email" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -1187,7 +1190,7 @@
             <label class="input-label" for="login-password"><span data-i18n="auth.password.label">Password</span></label>
             <div class="input-wrapper password-wrapper">
               <input type="password" id="login-password" placeholder="Your password" data-i18n-placeholder="auth.password.placeholder" autocomplete="current-password"
-                required>
+                autocapitalize="none" spellcheck="false" enterkeyhint="go" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="11" width="18" height="10" rx="2" />
@@ -1219,7 +1222,7 @@
           <div class="input-group">
             <label class="input-label" for="register-username"><span data-i18n="auth.name.label">Name</span></label>
             <div class="input-wrapper">
-              <input type="text" id="register-username" placeholder="Your name" data-i18n-placeholder="auth.name.placeholder" autocomplete="name" required>
+              <input type="text" id="register-username" placeholder="Your name" data-i18n-placeholder="auth.name.placeholder" autocomplete="name" autocapitalize="words" enterkeyhint="next" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -1230,7 +1233,7 @@
           <div class="input-group">
             <label class="input-label" for="register-email"><span data-i18n="auth.email.label">Email</span></label>
             <div class="input-wrapper">
-              <input type="email" id="register-email" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="email" required>
+              <input type="email" id="register-email" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -1242,7 +1245,7 @@
             <label class="input-label" for="register-password"><span data-i18n="auth.password.label">Password</span></label>
             <div class="input-wrapper password-wrapper">
               <input type="password" id="register-password" placeholder="At least 6 characters" data-i18n-placeholder="auth.password.placeholder.short" autocomplete="new-password"
-                minlength="6" required>
+                autocapitalize="none" spellcheck="false" enterkeyhint="done" minlength="6" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="11" width="18" height="10" rx="2" />
@@ -1270,7 +1273,7 @@
           <input type="hidden" id="register-turnstile-token" name="cf-turnstile-response">
           <div class="checkbox-row">
             <input type="checkbox" id="register-terms" required>
-            <label for="register-terms"><span data-i18n="auth.terms.checkbox">I agree to the</span> <a href="/terms.html" target="_blank" class="terms-link"><span data-i18n="auth.terms.link">Terms &amp; Conditions</span></a></label>
+            <label for="register-terms"><span data-i18n="auth.terms.checkbox">I agree to the</span> <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="terms-link"><span data-i18n="auth.terms.link">Terms &amp; Conditions</span></a></label>
           </div>
           <button type="submit" class="auth-btn" data-i18n-loading="auth.signup.loading"><span data-i18n="auth.signup.cta">Create Account</span></button>
         </form>
@@ -1280,7 +1283,7 @@
         <div id="error-message" class="error-message hidden" role="status" aria-live="polite" aria-atomic="true"></div>
         <div class="extra-links">
           <a href="/forgot-password.html"><span data-i18n="auth.forgot.link">Forgot password?</span></a>
-          <a href="/terms.html" target="_blank" class="muted"><span data-i18n="auth.terms.muted">Terms</span></a>
+          <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="muted"><span data-i18n="auth.terms.muted">Terms</span></a>
         </div>
         <div class="divider"><span data-i18n="auth.divider">or</span></div>
         <a href="/api/auth/google" class="google-signin-btn" onclick="handleGoogleSignIn(event)">
@@ -1658,6 +1661,9 @@
       if (loading) {
         if (!btn.dataset.originalText) btn.dataset.originalText = btn.textContent;
         btn.classList.add('loading');
+        // Assistive tech needs the wait state too: the localized label swap
+        // alone is not announced on an inactive control.
+        btn.setAttribute('aria-busy', 'true');
         // Phase 24 PR-N14e: localized loading text via i18n.t() instead of
         // the old data-loading-text attr (now data-i18n-loading on the
         // button). Missing-key guard: skip if t() returns the raw key
@@ -1669,6 +1675,7 @@
         }
       } else {
         btn.classList.remove('loading');
+        btn.setAttribute('aria-busy', 'false');
         if (btn.dataset.originalText) {
           btn.textContent = btn.dataset.originalText;
           delete btn.dataset.originalText;
