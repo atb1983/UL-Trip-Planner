@@ -7131,6 +7131,12 @@ async function runTests() {
     t.assert(cssSrc.indexOf('[data-subpanel="gear-detail"] .sp-detail-more-menu') !== -1
       && cssSrc.indexOf('top: calc(100% + 4px);') !== -1,
       'overflow menu drops below the head, right-aligned under the trigger');
+    // The ⋯ sits immediately left of the shell's 44px ✕ in the head; a 34px
+    // trigger read as a different-sized control. Both boxes are 44px now, and
+    // the glyph span fills its button.
+    t.assert(/\.sp-detail-more \{[^}]*width:\s*44px[^}]*height:\s*44px/.test(cssSrc)
+      && /\.sp-detail-more > span \{[^}]*width:\s*100%[^}]*height:\s*100%/.test(cssSrc),
+      'the ⋯ head trigger matches the 44px ✕ box and its glyph fills it');
     t.assert(cssSrc.indexOf('.sp-detail-header {') === -1,
       'orphaned .sp-detail-header rule removed');
 
