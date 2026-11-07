@@ -1991,7 +1991,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <!-- CORE recap slot: widget name TripSummary (pluginId 'system'), not
            Journal (pluginId 'journal') — the registry must not clear the
            finished trip's card when the journal plugin is switched off. -->
-      <div id="slot-summary-at" data-widget="TripSummary" data-widget-cat="trips" data-widget-tint="brown" class="span-2"></div>
+      <div id="slot-summary-at" data-widget="TripSummary" data-widget-cat="trips" data-widget-tint="slate-dark" class="span-2"></div>
     </div>
     <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">🎯</span>
