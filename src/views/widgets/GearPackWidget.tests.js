@@ -9872,17 +9872,24 @@ async function runTests() {
     // 3. The chip is a real control with a spoken name, not a bare glyph.
     const trig = /<button[^>]*id="gp-strat-trigger"[^>]*>/.exec(html);
     t.assert(!!trig, 'the `⋯` trigger renders');
-    t.assert(!!trig && /aria-haspopup="dialog"/.test(trig[0])
-      && /aria-expanded="false"/.test(trig[0])
-      && /aria-controls="gp-strat-pop"/.test(trig[0]),
-      'the trigger declares the dialog it owns and starts collapsed');
+    t.assert(!!trig && /aria-expanded="false"/.test(trig[0])
+      && /aria-controls="gp-strat-pop"/.test(trig[0])
+      && !/aria-haspopup/.test(trig[0]),
+      'the trigger names the popover it owns and starts collapsed, without claiming a dialog');
     t.assert(!!trig && /aria-label="Pack strategy: Show Recommendations"/.test(trig[0]),
       'and its accessible name carries the mode, not the glyph');
 
-    // 4. The popover is hidden until asked for (the [hidden] contract).
+    // 4. The popover is hidden until asked for (the [hidden] contract), and it
+    //    is a GROUP, not a dialog: the shell treats any VISIBLE dialog-role
+    //    element as a modal and stops handling the surface underneath, so a
+    //    dialog-role popover inside this card made the strategy chip dead and
+    //    the quick-add search untypeable while it was open (the same failure the
+    //    inline weather panel hit before 454b5c1a).
     const pop = /<div[^>]*id="gp-strat-pop"[^>]*>/.exec(html);
-    t.assert(!!pop && /hidden/.test(pop[0]) && /role="dialog"/.test(pop[0]),
-      'the popover ships hidden and is a labelled dialog');
+    t.assert(!!pop && /hidden/.test(pop[0]) && /role="group"/.test(pop[0]),
+      'the popover ships hidden and is a labelled group');
+    t.assert(html.indexOf('id="gp-strat-pop" role="dialog"') === -1,
+      'the strategy popover never claims dialog semantics inside the card');
 
     // 5. The modes are a radiogroup, with one checked radio and roving tabindex.
     t.assert(html.indexOf('role="radiogroup"') !== -1, 'the modes are a radiogroup');
