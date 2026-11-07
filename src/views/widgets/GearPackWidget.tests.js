@@ -9503,16 +9503,18 @@ async function runTests() {
     // 2. Quick add search bar renders
     t.assert(slot._innerHTML.indexOf('gp-quick-add-bar') !== -1, 'renders quick add search bar');
     t.assert(slot._innerHTML.indexOf('gp-qa-input') !== -1, 'renders quick add input field');
-    // Search component (user request): icon + input + embedded clear ✕ live
-    // inside one .gp-qa-wrap — the clear is NOT a bar sibling anymore. The
-    // wrap must open before the pill and the clear sit between the icon and
-    // the input inside the wrap.
+    // Search component: the wrap IS the field, so the icon, the context chip,
+    // the input and the embedded clear ✕ all live inside it — none of them is
+    // a bar sibling. The chip sits between the 🔍 and the input (user request:
+    // "integrate with the search bar those class=gp-qa-pill").
     const qaWrapIdx = slot._innerHTML.indexOf('gp-qa-wrap');
-    const qaClearIdx = slot._innerHTML.indexOf('gp-qa-clear');
-    const qaInputIdx = slot._innerHTML.indexOf('gp-qa-input');
+    const qaIconIdx = slot._innerHTML.indexOf('gp-qa-icon');
     const qaPillIdx = slot._innerHTML.indexOf('gp-qa-pill');
-    t.assert(qaWrapIdx !== -1 && qaWrapIdx < qaInputIdx && qaInputIdx < qaClearIdx && qaClearIdx < qaPillIdx,
-      'clear ✕ embedded inside the search wrap (icon < input < clear < pill)');
+    const qaInputIdx = slot._innerHTML.indexOf('gp-qa-input');
+    const qaClearIdx = slot._innerHTML.indexOf('gp-qa-clear');
+    t.assert(qaWrapIdx !== -1 && qaWrapIdx < qaIconIdx && qaIconIdx < qaPillIdx
+      && qaPillIdx < qaInputIdx && qaInputIdx < qaClearIdx,
+      'the field contains icon < chip < input < clear ✕');
     // Panel shortcut icons live on the RIGHT of pack-context row 1 (not
     // inside the quick-add search bar) and stay right in the no-forecast
     // variant too — same open-gear-* delegation.
@@ -12965,25 +12967,30 @@ async function runTests() {
       'card click path opens details from the item row');
   });
 
-  await tester.group('quick-add: permanent trip-fit toggle left of the pill (activity/temp filter, ON by default)', (t) => {
-    // User request: a toggle button LEFT of .gp-qa-pill — same pill chrome,
+  await tester.group('quick-add: permanent trip-fit toggle continues the field (activity/temp filter, ON by default)', (t) => {
+    // User request: a toggle button beside the search field — same pill chrome,
     // never removable. ON (default) filters results to trip-relevant gear
     // (activity + best-for temp via GearKit.matchForBandActivity); OFF shows
     // the whole closet. Persisted across mounts.
     t.assert(/class="gp-qa-rel"[^>]*data-gp-qa-rel/.test(renderSrc)
       && /data-gp-qa-rel[^>]*aria-pressed="true"/.test(renderSrc),
       'bar ships a permanent data-gp-qa-rel button, default aria-pressed=true');
+    const wrapOpenIdx = renderSrc.indexOf('gp-qa-wrap');
+    const chipIdx = renderSrc.indexOf('gp-qa-pill');
+    const fieldInputIdx = renderSrc.indexOf('gp-qa-input');
     const relIdx = renderSrc.indexOf('gp-qa-rel');
-    const pillIdx = renderSrc.indexOf('gp-qa-pill');
-    t.assert(relIdx !== -1 && pillIdx !== -1 && relIdx < pillIdx,
-      'toggle sits LEFT of the category pill in the bar markup');
+    t.assert(wrapOpenIdx !== -1 && chipIdx !== -1 && fieldInputIdx !== -1 && relIdx !== -1
+      && wrapOpenIdx < chipIdx && chipIdx < fieldInputIdx && fieldInputIdx < relIdx,
+      'category chip lives INSIDE the search wrap; the trip toggle follows the field');
     // INTEGRATED WITH THE FIELD (user request: "integrate as pills the for this
     // trip button … it feels more integrated"): no gap between the search and
     // its filter, the input loses its right radius, and the pill carries it —
     // one control group with one silhouette, not two buttons side by side.
     t.assert(/'\.gp-quick-add-bar \{ position:relative; margin-bottom:14px; display:flex; align-items:center; gap:0; \}/.test(mjsSrc)
-      && /\.gp-quick-add-bar \.gp-qa-wrap \.search-input-canonical \{ border-top-right-radius:0; border-bottom-right-radius:0; \}/.test(mjsSrc),
-      'the field and its trip pill share one edge (no gap, square inner corners)');
+      && /\.gp-qa-wrap \{[^}]*background:var\(--surface/.test(mjsSrc)
+      && /\.gp-qa-wrap \{[^}]*border:1px solid rgba\(255,255,255,0\.34\)/.test(mjsSrc)
+      && /\.gp-qa-wrap:focus-within/.test(mjsSrc),
+      'the wrap is the field box — surface, border and focus ring, with a chrome-less input');
     t.assert(/\.gp-qa-rel \{[^}]*border-left:0/.test(mjsSrc)
       && /\.gp-qa-rel \{[^}]*border-radius:0 8px 8px 0/.test(mjsSrc)
       && /\.gp-qa-rel \{[^}]*margin:0 0 0 -1px/.test(mjsSrc),
@@ -13296,14 +13303,15 @@ async function runTests() {
     // stay so `hidden` actually hides it.
     t.assert(/\.gp-qa-pill\[hidden\]\s*\{[^}]*display:none/.test(mjsSrc),
       'pill CSS hides [hidden] pills (display:inline-flex would override it)');
-    // Height parity (user request): the pill is a flex sibling of the
-    // canonical search input — align-self:stretch makes it exactly the
-    // input's height (the tallest bar item) instead of a hard-coded pixel
-    // that drifts; box-sizing:border-box keeps the 1px border inside it.
-    t.assert(/\.gp-qa-pill\s*\{[^}]*align-self:stretch/.test(mjsSrc),
-      'pill stretches to the canonical input height (no hard-coded height)');
+    // The pill is a flex item INSIDE the field (user request: "integrate with
+    // the search bar those class=gp-qa-pill"): it centres itself on the text
+    // line instead of stretching to the old sibling height, and stays
+    // border-box so its 1px border is part of its own width.
+    t.assert(/\.gp-qa-pill\s*\{[^}]*align-self:center/.test(mjsSrc)
+      && /\.gp-qa-pill\s*\{[^}]*flex:0 0 auto/.test(mjsSrc),
+      'pill sits inside the field as a flex item (centred, never stretched)');
     t.assert(/\.gp-qa-pill\s*\{[^}]*box-sizing:border-box/.test(mjsSrc),
-      'pill border-box keeps the border inside the stretched height');
+      'pill border-box keeps its border inside its width');
 
     const sb = buildSandbox({
       storage: {
