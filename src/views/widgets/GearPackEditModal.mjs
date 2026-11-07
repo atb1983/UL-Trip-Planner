@@ -1516,6 +1516,30 @@ function renderGearPackEditFooter(footEl, context) {
       try { handler(); } catch (_) {}
     });
   }
+  // ── THE LOAD MAP EXPORT, in the footer of EVERY step ─────────────────────
+  // ONE builder and ONE binding for all three tab footers (user requests: the
+  // export belongs in `.gp-em-foot`, and How to Pack, Summary and Dead Weight
+  // all carry it). The pill is the map's own `.glm-export`; the print path is
+  // the `window.GearLoadMap` bridge, because this module owns no document
+  // assembly. Disabled when there is nothing to map, exactly as the map's own
+  // control was.
+  var exportControlHtml = function (disabled) {
+    var aria = t('widget.gearPack.loadmap.exportPdfAria', 'Export the pack load map as a PDF');
+    return '<div class="gp-em-foot-export"><button type="button" class="glm-export" data-glm-export-pdf="1"' +
+      (disabled ? ' disabled aria-disabled="true"' : '') +
+      ' aria-label="' + esc(aria) + '" title="' + esc(aria) + '">' +
+      esc(t('widget.gearPack.loadmap.exportPdf', 'Export PDF')) + '</button></div>';
+  };
+  var wireExportControl = function () {
+    bind('[data-glm-export-pdf]', function () {
+      var btn = footEl.querySelector('[data-glm-export-pdf]');
+      if (btn && btn.disabled) return;
+      try {
+        if (typeof window !== 'undefined' && window.GearLoadMap
+          && typeof window.GearLoadMap.exportPdf === 'function') window.GearLoadMap.exportPdf();
+      } catch (_) { /* no print host — stay put */ }
+    });
+  };
   // ── The DEAD WEIGHT tab is not the checklist, so it does not caption it. ──
   // `progress`, the bar and Pack All / Unpack All / Summary all describe the
   // checklist, and in this tab the list on screen is the deadweight review
@@ -1574,6 +1598,7 @@ function renderGearPackEditFooter(footEl, context) {
           ' title="' + esc(dwMarkAllLbl) + '">' +
           '<span class="gp-em-foot-ico" aria-hidden="true">✅</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
       '</div>' +
+      exportControlHtml(shownTotal <= 0) +
       '<div class="gw-confirm-wrap">' +
         '<button type="button" class="gw-confirm-btn dialed" data-gw-confirm>' +
           '<span class="gw-confirm-ico">' + dwIco + '</span>' +
@@ -1642,7 +1667,10 @@ function renderGearPackEditFooter(footEl, context) {
       });
     }
     // The reports live in the header cluster now; their handlers are the host's
-    // `onAction` contract (GearPackWidget), not a footer bind.
+    // `onAction` contract (GearPackWidget), not a footer bind. The export is the
+    // exception (user request: Dead Weight shows it too): it is a PRINT, not a
+    // report about this tab, so it belongs beside the tab's own controls.
+    wireExportControl();
     return true;
   }
   // The footer's controls speak in EMOJI, not the UL_ICONS stroke set (user
@@ -1710,14 +1738,9 @@ function renderGearPackEditFooter(footEl, context) {
        same pack, and either can sensibly print it. Disabled on an empty
        checklist for the reason the map's own control is: a map of nothing is
        not an export. */
-    var exportHtml = '';
-    if (reviewMode === 'packmap' || reviewMode === 'summary') {
-      var exportAria = t('widget.gearPack.loadmap.exportPdfAria', 'Export the pack load map as a PDF');
-      exportHtml = '<div class="gp-em-foot-export"><button type="button" class="glm-export" data-glm-export-pdf="1"' +
-        (reviewTotal > 0 ? '' : ' disabled aria-disabled="true"') +
-        ' aria-label="' + esc(exportAria) + '" title="' + esc(exportAria) + '">' +
-        esc(t('widget.gearPack.loadmap.exportPdf', 'Export PDF')) + '</button></div>';
-    }
+    var exportHtml = (reviewMode === 'packmap' || reviewMode === 'summary')
+      ? exportControlHtml(reviewTotal <= 0)
+      : '';
     footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--review">' +
       '<div class="gw-pp-col">' +
         '<div class="gw-pp-top"><span class="gw-pp-status"><span class="gp-em-foot-status-ico" aria-hidden="true">' + ICO_STATUS + '</span>' + esc(reviewStatus) + '</span></div>' +
@@ -1735,18 +1758,7 @@ function renderGearPackEditFooter(footEl, context) {
     bind('[data-gp-em-done]', function () {
       if (typeof context.onDone === 'function') context.onDone();
     });
-    /* The export calls the map's own print path through its bridge: this module
-       owns no document assembly, and the bridge is how every other inlined
-       surface reaches the same payload. A missing bridge is a no-op, never a
-       thrown handler. */
-    bind('[data-glm-export-pdf]', function () {
-      var btn = footEl.querySelector('[data-glm-export-pdf]');
-      if (btn && btn.disabled) return;
-      try {
-        if (typeof window !== 'undefined' && window.GearLoadMap
-          && typeof window.GearLoadMap.exportPdf === 'function') window.GearLoadMap.exportPdf();
-      } catch (_) { /* no print host — stay put */ }
-    });
+    wireExportControl();
     return true;
   }
   var confirmState = typeof context.confirmState === 'function'

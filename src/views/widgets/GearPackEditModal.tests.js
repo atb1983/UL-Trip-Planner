@@ -686,6 +686,38 @@ for (const mode of ['packmap', 'summary']) {
     mode + ': and it promises a close, not a jump back to the list');
 }
 
+// The DEAD WEIGHT step carries the Load Map export too (same request as the two
+// review steps): every tab's footer states the one document the map can print,
+// and an empty pack still disables it rather than exporting nothing.
+{
+  const dwExportFooter = makeFooterNode(['Tent']);
+  context.renderGearPackEditFooter(dwExportFooter, {
+    mode: 'deadweight',
+    progress() { return { packed: 1, total: 2, pct: 50 }; },
+    packedKeys() { return { tent: true }; },
+    packedHas(keys, name) { return String(name).toLowerCase() === 'tent'; },
+    norm(value) { return String(value).toLowerCase(); },
+    confirmState() { return {}; },
+    onAcknowledge() {},
+  });
+  assert(dwExportFooter.innerHTML.indexOf('data-glm-export-pdf') !== -1
+    && dwExportFooter.innerHTML.indexOf('Export PDF') !== -1,
+    'dead weight: the footer offers the Load Map export');
+  assert(dwExportFooter.innerHTML.indexOf('data-gp-dw-filter') !== -1
+    && dwExportFooter.innerHTML.indexOf('data-gp-dw-mark-all') !== -1,
+    'dead weight: and it still ships its own two review controls');
+
+  const dwExportEmpty = makeFooterNode([]);
+  context.renderGearPackEditFooter(dwExportEmpty, {
+    mode: 'deadweight',
+    progress() { return { packed: 0, total: 0, pct: 0 }; },
+    confirmState() { return {}; },
+    onAcknowledge() {},
+  });
+  assert(/data-glm-export-pdf="1" disabled/.test(dwExportEmpty.innerHTML),
+    'dead weight: the export is disabled when there is nothing to map');
+}
+
 let toggled = '';
 const deadweightButton = {
   attrs: { 'data-gp-dw-name': 'Puffy <Jacket>' },
