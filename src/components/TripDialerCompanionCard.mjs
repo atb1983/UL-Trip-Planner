@@ -1050,10 +1050,26 @@ function _phaseFromEnvironment() {
   return 'prep';
 }
 
-// Packed / total from the canonical gear checklist key (td_gear_checklist),
-// which the Gear Closet + checklist surfaces write.
+// Packed / total from the PACK's own seam (`gearPackChecklistProgress`), which
+// counts the list the pack DREW — plan rows included — and falls back to the
+// stored checklist key (`td_gear_checklist`) only when that bridge is absent.
+//
+// The stored key is not the pack: it holds only rows with an entry, so this
+// card said "0 of 2 packed" beside a Trip Dialer reading "0/15 pkd" for the
+// same trip (user report: "this is stale again … we do need 1 source of
+// truth"). The footer, the Active Trip and the Gear Pack all count through this
+// seam; the card reads the same one now.
 function _gearFromChecklist() {
   var out = { packed: 0, total: 0 };
+  try {
+    var seam = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (typeof seam === 'function') {
+      var p = seam();
+      if (p && typeof p.total === 'number') {
+        return { packed: Number(p.packed) || 0, total: Number(p.total) || 0 };
+      }
+    }
+  } catch (_) { /* no bridge answer: the stored checklist is the fallback */ }
   try {
     if (typeof window === 'undefined' || !window.localStorage) return out;
     var raw = window.localStorage.getItem('td_gear_checklist');
