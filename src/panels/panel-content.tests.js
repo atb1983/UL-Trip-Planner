@@ -9405,10 +9405,17 @@ async function runTests() {
         && gopCss.indexOf('.gop-overflow-popover[hidden]') !== -1
         && gopCss.indexOf('.gop-filter-menu[hidden]') !== -1,
         'other gop-* overlays keep their own [hidden] rules');
+      // The strip is now the content of ONE dialog trigger (the hero bar), so the
+      // affordance moved up to `.gop-cov-btn`; the segments themselves must stay
+      // non-interactive — no per-segment hover that would promise a per-band
+      // action the UI does not have.
       const heatRule = gopCss.match(/\n\.gop-heat-seg \{[^}]*\}/);
-      t.assert(!!heatRule && /cursor:\s*default/.test(heatRule[0])
-        && !gopCss.includes('.gop-heat-seg:hover'),
-        'the informational heatstrip does not look clickable');
+      const covBtnRule = gopCss.match(/\.gop-cov-btn \{[^}]*\}/);
+      t.assert(!!heatRule && !gopCss.includes('.gop-heat-seg:hover'),
+        'heatstrip segments have no per-segment hover (the bar is the one control)');
+      t.assert(!!covBtnRule && /cursor:\s*pointer/.test(covBtnRule[0])
+        && /width:\s*100%/.test(covBtnRule[0]),
+        'the hero bar itself is the dialog trigger and carries the click affordance');
       const chipRule = gopCss.match(/\n\.gop-chip \{[\s\S]*?\}/);
       const iconRule = gopCss.match(/\.gop-chip \.gop-c-ico \{[\s\S]*?\}/);
       t.assert(!!chipRule && /box-sizing:\s*border-box/.test(chipRule[0])

@@ -2117,45 +2117,52 @@
   // Coldest temp the active category can't fully cover (per selected
   // activity / union under All) with the specific missing layers — drives
   // the hero's "to cover X, add" line.
-  function _heroNextLine(catKey) {
-    var acts;
+  // The activities a hero verdict covers: the selected one, or all four under
+  // "All" (the same set the heatstrip intersects).
+  function _actsForHero() {
     if (_activeAct !== 'all') {
-      acts = [];
-      for (var a = 0; a < _ACTS.length; a++) if (_ACTS[a].key === _activeAct) acts.push(_ACTS[a]);
-    } else {
-      acts = _ACTS;
+      var one = [];
+      for (var a = 0; a < _ACTS.length; a++) if (_ACTS[a].key === _activeAct) one.push(_ACTS[a]);
+      return one;
     }
-    // OWNED, not "the catalog can answer it": a suggested-but-unowned layer is
-    // exactly the gap this line exists to name (the hero said "nothing to add"
-    // over a 0% dial before this read ownership).
-    function has(l, tk, ak) {
-      var cov = _layerCoverage(catKey, l, tk, ak);
-      return cov.ok && !cov.ghost;
+    return _ACTS;
+  }
+
+  // Layers a band still needs from the user's OWN closet. OWNED, not "the
+  // catalog can answer it": a suggested-but-unowned layer is exactly the gap
+  // this names (the hero said "nothing to add" over a 0% dial before this read
+  // ownership). Shared by the 💡 line and the coverage dialog so the two can
+  // never name different gaps for the same band.
+  function _bandOwnedMissing(catKey, tempKey, acts) {
+    var spec = _requiredLayers(catKey, tempKey);
+    var missing = [];
+    function has(l) {
+      for (var a = 0; a < acts.length; a++) {
+        var cov = _layerCoverage(catKey, l, tempKey, acts[a].key);
+        if (cov.ok && !cov.ghost) return true;
+      }
+      return false;
     }
+    for (var i = 0; i < spec.req.length; i++) {
+      if (!has(spec.req[i])) missing.push(_layerLabel(catKey, spec.req[i]));
+    }
+    for (var g = 0; g < spec.anyOf.length; g++) {
+      var grpOk = false;
+      for (var m = 0; m < spec.anyOf[g].length; m++) if (has(spec.anyOf[g][m])) { grpOk = true; break; }
+      if (!grpOk) {
+        var names = [];
+        for (var m2 = 0; m2 < spec.anyOf[g].length; m2++) names.push(_layerLabel(catKey, spec.anyOf[g][m2]));
+        missing.push(names.join('/'));
+      }
+    }
+    return missing;
+  }
+
+  function _heroNextLine(catKey) {
+    var acts = _actsForHero();
     for (var t = 0; t < TEMPS.length; t++) {
       if (_ownedStripState(catKey, TEMPS[t].key) === 'covered') continue;
-      var spec = _requiredLayers(catKey, TEMPS[t].key);
-      var missing = [];
-      for (var i = 0; i < spec.req.length; i++) {
-        var ok = false;
-        for (var a2 = 0; a2 < acts.length; a2++) if (has(spec.req[i], TEMPS[t].key, acts[a2].key)) { ok = true; break; }
-        if (!ok) missing.push(_layerLabel(catKey, spec.req[i]));
-      }
-      for (var g = 0; g < spec.anyOf.length; g++) {
-        var grpOk = false;
-        for (var m = 0; m < spec.anyOf[g].length; m++) {
-          for (var a3 = 0; a3 < acts.length; a3++) {
-            if (has(spec.anyOf[g][m], TEMPS[t].key, acts[a3].key)) { grpOk = true; break; }
-          }
-          if (grpOk) break;
-        }
-        if (!grpOk) {
-          var names = [];
-          for (var m2 = 0; m2 < spec.anyOf[g].length; m2++) names.push(_layerLabel(catKey, spec.anyOf[g][m2]));
-          missing.push(names.join('/'));
-        }
-      }
-      return { temp: TEMPS[t], missing: missing };
+      return { temp: TEMPS[t], missing: _bandOwnedMissing(catKey, TEMPS[t].key, acts) };
     }
     return { temp: TEMPS[0], missing: [] };
   }
@@ -3616,6 +3623,98 @@
     return out;
   }
 
+  // ── COVERAGE DETAILS DIALOG (user request: "if I click here … we need to show
+  // something similar to" the score dialog) ───────────────────────────────
+  // The heatstrip gives each band a 38px verdict; that is the right density for
+  // a strip and the wrong place to answer "why is 12–15 °C partial". The
+  // overlay reuses the score modal's classes deliberately — one dialog visual
+  // system per panel — and lists, per band, the layers the user's OWN closet
+  // still needs (`_bandOwnedMissing`, the same reader the 💡 line uses).
+  function _coverageDetailsModalHtml() {
+    var catKey = _activeCat;
+    var catLabel = (CATS[catKey] && CATS[catKey].label) || catKey;
+    var kit = _isKit(catKey);
+    var covered = 0, partial = 0, gaps = 0, total = 0;
+    var rows = '';
+    var needsLabel = _t('panel.gearOptimizer.scoreNeeds', 'Needs');
+    var coveredWord = _t('panel.gearOptimizer.scoreStatCovered', 'covered');
+    var partialWord = _t('panel.gearOptimizer.scoreStatPartial', 'partial');
+    var gapWord = _t('panel.gearOptimizer.scoreStatGaps', 'no coverage');
+    if (kit) {
+      var kitMissing = _kitMissing(catKey);
+      total = 1;
+      covered = kitMissing.length ? 0 : 1;
+      gaps = kitMissing.length ? 1 : 0;
+      if (kitMissing.length) {
+        var kchips = '';
+        for (var km = 0; km < kitMissing.length; km++) kchips += '<span class="gop-score-need-chip">' + _esc(kitMissing[km]) + '</span>';
+        rows = '<div class="gop-score-gap">'
+          + '<div class="gop-score-detail-row" data-state="gap">'
+            + '<div class="gop-score-detail-head"><span class="gop-score-detail-condition">' + _esc(_t('panel.gearOptimizer.coverageKit', 'Kit checklist')) + '</span>'
+            + '<span class="gop-score-detail-state">' + _esc(gapWord) + '</span></div>'
+          + '</div>'
+          + '<div class="gop-score-detail-needs"><span class="gop-score-needs-lead">' + needsLabel + '</span>' + kchips + '</div>'
+          + '</div>';
+      } else {
+        rows = '<div class="gop-score-complete"><strong>✓ ' + _t('panel.gearOptimizer.coverageKitComplete', 'Kit complete — nothing to add.') + '</strong></div>';
+      }
+    } else {
+      var acts = _actsForHero();
+      for (var t = 0; t < TEMPS.length; t++) {
+        var tr = TEMPS[t];
+        var st = _ownedStripState(catKey, tr.key);
+        total++;
+        if (st === 'covered') covered++;
+        else if (st === 'partial') partial++;
+        else gaps++;
+        var stLabel = st === 'covered' ? coveredWord : (st === 'partial' ? partialWord : gapWord);
+        var miss = _bandOwnedMissing(catKey, tr.key, acts);
+        var chips = '';
+        for (var mi = 0; mi < miss.length; mi++) chips += '<span class="gop-score-need-chip">' + _esc(miss[mi]) + '</span>';
+        rows += '<div class="gop-score-gap">'
+          + '<div class="gop-score-detail-row" data-state="' + _escAttr(st === 'any' ? 'covered' : st) + '">'
+            + '<div class="gop-score-detail-head">'
+              + '<span class="gop-score-detail-condition">' + _esc(tr.label) + '</span>'
+              + '<span class="gop-score-detail-state">' + STATE_MARK[st] + ' ' + _esc(stLabel) + '</span>'
+            + '</div>'
+          + '</div>'
+          + (chips ? '<div class="gop-score-detail-needs"><span class="gop-score-needs-lead">' + needsLabel + '</span>' + chips + '</div>' : '')
+          + '</div>';
+      }
+    }
+    var verdictTxt = kit
+      ? (gaps ? _t('panel.gearOptimizer.scoreGaps', 'Gaps') : _t('panel.gearOptimizer.scoreDialed', 'Dialed'))
+      : _t('panel.gearOptimizer.coverageBands', '{covered} of {total} bands covered')
+          .replace('{covered}', covered).replace('{total}', total);
+    return '<div class="gop-score-modal-overlay" id="gop-coverage-details-modal" hidden>'
+      + '<div class="gop-score-modal" role="dialog" aria-modal="true" aria-labelledby="gop-coverage-details-title">'
+        + '<div class="gop-score-modal-header">'
+          + '<div><span class="gop-score-modal-eyebrow">' + _t('panel.gearOptimizer.coverageEyebrow', 'Coverage') + '</span>'
+            + '<h2 class="gop-score-modal-title" id="gop-coverage-details-title">' + _esc(_t('panel.gearOptimizer.coverageTitle', '{cat} coverage').replace('{cat}', catLabel)) + '</h2></div>'
+          + '<span class="gop-score-modal-verdict">' + _esc(verdictTxt) + '</span>'
+          + '<button type="button" class="gop-mcp-close" id="btn-close-coverage-details" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>'
+        + '</div>'
+        + '<div class="gop-score-modal-body">'
+          + '<div class="gop-score-stats">'
+            + '<span class="gop-score-stat" data-state="covered"><b>' + covered + '</b>' + coveredWord + '</span>'
+            + '<span class="gop-score-stat" data-state="partial"><b>' + partial + '</b>' + partialWord + '</span>'
+            + '<span class="gop-score-stat" data-state="gap"><b>' + gaps + '</b>' + gapWord + '</span>'
+          + '</div>'
+          + '<section class="gop-score-detail-list">'
+            + '<div class="gop-score-list-head"><h3>' + _t('panel.gearOptimizer.coverageGapsTitle', 'What each band still needs') + '</h3></div>'
+            + rows
+          + '</section>'
+          + '<div class="gop-score-notes"><p><b>' + _t('panel.gearOptimizer.scoreHowLead', 'How it counts') + '</b> '
+            + _t('panel.gearOptimizer.coverageFooter', 'Counts gear you own in your closet — a suggested item you do not own is a gap.') + '</p></div>'
+        + '</div>'
+        + '<div class="gop-score-modal-footer">'
+          + '<span>' + _t('panel.gearOptimizer.coverageScope', 'The active category and activity.') + '</span>'
+          + '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-coverage-details">' + _t('panel.gearOptimizer.done', 'Done') + '</button>'
+        + '</div>'
+      + '</div>'
+    + '</div>';
+  }
+
   // ═══ Condensed digest ══════════════════════════════════════════════════
   // Overall coverage model for the condensed view's headline stats. Matrix
   // categories (Clothing, Sleep, Companion, …) count one cell per
@@ -4870,7 +4969,7 @@
       hidden: hideItems,
       styleLabel: hideStyle ? hideStyle.label : '',
       styleDesc: hideStyle ? hideStyle.desc : ''
-    }) + _scenarioExtraModalHtml(extraTriggers);
+    }) + _coverageDetailsModalHtml() + _scenarioExtraModalHtml(extraTriggers);
   }
 
   // Ultralight-only comparison beside the live simulator matrix notice. It
@@ -6353,11 +6452,17 @@
           '</div>' +
         '</div>' +
         '<div class="gop-hero-cov" id="gop-hero-cov"' + ((_searchQ || !_showGaps) ? ' hidden' : '') + '>' +
-          '<div class="gop-cov-left">' +
+          // The WHOLE bar is one dialog trigger (user request: "if I click here …").
+          // A real <button> so Enter/Space and the focus ring are the platform's,
+          // not a keydown twin's; the heatstrip is its content, not a second
+          // control.
+          '<button type="button" class="gop-cov-btn" id="btn-coverage-details" aria-haspopup="dialog" aria-expanded="false" aria-controls="gop-coverage-details-modal" aria-label="' + _escAttr(_t('panel.gearOptimizer.coverageAria', 'View coverage details for {cat}').replace('{cat}', (CATS[_activeCat] && CATS[_activeCat].label) || _activeCat)) + '">' +
+          '<span class="gop-cov-left">' +
             '<span class="gop-cov-bulb" aria-hidden="true">💡</span>' +
             '<span class="gop-cov-insight" id="gop-hero-next">' + cov.next + '</span>' +
-          '</div>' +
-          '<div class="gop-cov-heatstrip" id="gop-cov-heatstrip"' + (kit ? ' hidden' : '') + '>' + cov.strip + '</div>' +
+          '</span>' +
+          '<span class="gop-cov-heatstrip" id="gop-cov-heatstrip"' + (kit ? ' hidden' : '') + '>' + cov.strip + '</span>' +
+          '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -8153,9 +8258,34 @@
         _trapActivate('score', scoreModal.querySelector('.gop-score-modal'));
       });
       if (closeScoreBtn) closeScoreBtn.addEventListener('click', closeScoreDetails);
-      if (doneScoreBtn) doneScoreBtn.addEventListener('click', closeScoreDetails);
-      scoreModal.addEventListener('click', function (e) {
+      if (doneScoreBtn) doneScoreBtn.addEventListener('click', closeScoreDetails);      scoreModal.addEventListener('click', function (e) {
         if (e && e.target === scoreModal) closeScoreDetails();
+      });
+
+    }
+
+    // COVERAGE DETAILS: the hero bar answers "why this band", so it follows the
+    // score modal's contract exactly (hidden overlay, backdrop click, ✕/Done,
+    // focus trap keyed 'coverage').
+    var covBtn = container.querySelector('#btn-coverage-details');
+    var covModal = container.querySelector('#gop-coverage-details-modal');
+    var closeCovBtn = container.querySelector('#btn-close-coverage-details');
+    var doneCovBtn = container.querySelector('#btn-done-coverage-details');
+    function closeCoverageDetails() {
+      if (covModal) covModal.setAttribute('hidden', '');
+      if (covBtn) covBtn.setAttribute('aria-expanded', 'false');
+      _trapDeactivate('coverage');
+    }
+    if (covBtn && covModal) {
+      covBtn.addEventListener('click', function () {
+        covModal.removeAttribute('hidden');
+        covBtn.setAttribute('aria-expanded', 'true');
+        _trapActivate('coverage', covModal.querySelector('.gop-score-modal'));
+      });
+      if (closeCovBtn) closeCovBtn.addEventListener('click', closeCoverageDetails);
+      if (doneCovBtn) doneCovBtn.addEventListener('click', closeCoverageDetails);
+      covModal.addEventListener('click', function (e) {
+        if (e && e.target === covModal) closeCoverageDetails();
       });
     }
 
@@ -8375,6 +8505,7 @@
         _chipPopClose();
         _closeSwapDialog();
         _trapDeactivate('score');
+        _trapDeactivate('coverage');
         _trapDeactivate('scenario');
         _trapDeactivate('anatomy');
         _trapDeactivate('pack');
@@ -8389,6 +8520,10 @@
           if (scoreM) scoreM.setAttribute('hidden', '');
           var scoreTrigger = slot.querySelector('#btn-score-details');
           if (scoreTrigger) scoreTrigger.setAttribute('aria-expanded', 'false');
+          var covM = slot.querySelector('#gop-coverage-details-modal');
+          if (covM) covM.setAttribute('hidden', '');
+          var covTrigger = slot.querySelector('#btn-coverage-details');
+          if (covTrigger) covTrigger.setAttribute('aria-expanded', 'false');
           var extraM = slot.querySelector('#gop-scenario-extra-modal');
           if (extraM) extraM.setAttribute('hidden', '');
           var extraTrigs = slot.querySelectorAll('#btn-readiness-extra, #btn-readiness-extra-why');
