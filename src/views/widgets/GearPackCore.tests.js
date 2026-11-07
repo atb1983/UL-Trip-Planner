@@ -1631,6 +1631,41 @@ async function runTests() {
         + JSON.stringify(second.swap.added.map(function (r) { return r.name; })) + ')');
   });
 
+  await tester.group('the trade never proposes a pick HEAVIER than the pack\'s own row', (t) => {
+    // User report, verbatim: "why here we are suggesting ul storm pants or ul
+    // storm boots? first, those are heavier than what I have". The pack held
+    // 130 g running shorts and 230 g trail runners; Ultralight's storm answer
+    // for those layers is 150 g pants and 300 g boots. Both are OWNED (so the
+    // unowned-replacement guard does not apply), and both are heavier than the
+    // row they would displace — an upgrade the mode cannot claim.
+    const storage = {
+      td_gear_checklist: JSON.stringify({
+        'Running Cap': true, 'Running Tee': true, 'Running Shorts': true,
+        'Running Socks': true, 'UL Trail Runners': true,
+      }),
+      td_gear_closet: JSON.stringify([
+        { name: 'Running Cap', category: 'Clothing', weight: 30 },
+        { name: 'Running Tee', category: 'Clothing', weight: 110 },
+        { name: 'Running Shorts', category: 'Clothing', weight: 130 },
+        { name: 'Running Socks', category: 'Clothing', weight: 45 },
+        { name: 'UL Trail Runners', category: 'Clothing', weight: 230 },
+        { name: 'UL Storm Pants', category: 'Clothing', weight: 150 },
+        { name: 'UL Storm Boots', category: 'Clothing', weight: 300 },
+      ]),
+    };
+    const wxCtx = { tempLow: 10, tempHigh: 16, rain: 90, windKmh: 60, precipMm: 8 };
+    const draft = { activity: 'running', origin: 'Sierra', durationHours: 4 };
+    const delta = buildCore({ storage }).api._strategyModeDelta('ultralight', wxCtx, draft);
+    t.assert(!!delta, 'precondition: the delta is computed');
+    const added = (delta.swap.added || []).map(function (r) { return r.name; });
+    t.assert(added.indexOf('UL Storm Pants') === -1 && added.indexOf('UL Storm Boots') === -1,
+      'a pick heavier than the packed row in its layer is not offered (added: '
+        + JSON.stringify(added) + ')');
+    t.assert(!(delta.swap.dropped || []).some(function (r) {
+      return r.to === 'UL Storm Pants' || r.to === 'UL Storm Boots';
+    }), 'and neither is the row it would displace');
+  });
+
   await tester.group('_satisfiesLayer: owned closet item matches its mandatory layer', (t) => {
     const { api } = buildCore();
     t.assert(api._satisfiesLayer({ name: 'Merino Baselayer', category: 'Clothing' }, 'active'),
