@@ -3350,9 +3350,12 @@ const run = async () => {
     //    VIEWPORT's children, and the stage closes before them.
     ok(/\.glmpack-viewport\{[^}]*position:relative/.test(SRC),
       'the HUD sits in a positioned wrapper that is not a scroll container');
-    ok(html.indexOf('<div class="glmpack-viewport">') !== -1
-      && /<\/div><\/div><p class="glmpack-hint">/.test(html),
-      'the stage closes before the hint and the HUD rows, so zooming cannot scroll them');
+    ok(/<div class="glmpack-viewport" style="position:relative">/.test(html),
+      'and the wrapper carries the positioning INLINE, so a stale cached sheet cannot hand the HUD back to the scroller');
+    ok(/<\/div><\/div><p class="glmpack-hint">/.test(html),
+      'the stage closes before the hint and the HUD rows, so scrolling and zooming cannot drag them');
+    ok(/overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;/.test(SRC),
+      'and scroll anchoring is off, so a zoom cannot re-scroll the scene under the reader');
 
     // 3. A BAND THAT OUTGREW ITS SHARE says so.
     ok(html.indexOf('glmpack-band-more') !== -1 || /b\.overflow/.test(SRC),
