@@ -4161,26 +4161,48 @@
 
   function _scoreDetailsModalHtml(model, scoreText, scoreColor, readiness) {
     var title = _t('panel.gearOptimizer.scoreDetailsTitle', 'Why {score}?').replace('{score}', model.score + '%');
-    var summary = _t('panel.gearOptimizer.scoreSummary', '{covered} fully covered · {partial} partial · {gaps} with no coverage')
-      .replace('{covered}', model.covered)
-      .replace('{partial}', model.partial)
-      .replace('{gaps}', model.gaps);
-    var rows = '';
-    for (var i = 0; i < model.entries.length; i++) {
-      var entry = model.entries[i];
-      var chips = '';
-      for (var m = 0; m < entry.missing.length; m++) {
-        chips += '<span class="gop-score-need-chip">' + _esc(entry.missing[m]) + '</span>';
+    // ONE NEEDS LIST PER DISTINCT SET, NOT ONE PER ROW (user request: "simplify
+    // this, it is a bit verbose"). Every temperature × activity row demanded the
+    // same fourteen layers, so the dialog printed that chip row four times — 56
+    // chips for one finding. Conditions are grouped by their missing-layer
+    // signature: each list is stated once, with the conditions that share it as
+    // compact lines inside the same card.
+    var groupOrder = [];
+    var groupsBySig = {};
+    for (var gi = 0; gi < model.entries.length; gi++) {
+      var gEntry = model.entries[gi];
+      var sig = (gEntry.missing || []).join('\u0000');
+      if (!groupsBySig[sig]) {
+        groupsBySig[sig] = { missing: gEntry.missing || [], conditions: [] };
+        groupOrder.push(sig);
       }
-      var stateLabel = entry.state === 'partial'
-        ? _t('panel.gearOptimizer.partial', 'partial')
-        : _t('panel.gearOptimizer.gap', 'gap');
-      rows += '<div class="gop-score-detail-row" data-state="' + _escAttr(entry.state) + '">' +
-        '<div class="gop-score-detail-head">' +
-          '<span class="gop-score-detail-condition">' + (entry.tempIcon || '') + ' ' + _esc(entry.tempLabel) + ' · ' + _esc(entry.actLabel) + '</span>' +
-          '<span class="gop-score-detail-state">' + _esc(stateLabel) + '</span>' +
-        '</div>' +
-        '<div class="gop-score-detail-needs"><span>' + _t('panel.gearOptimizer.scoreNeeds', 'Needs') + ':</span>' + chips + '</div>' +
+      groupsBySig[sig].conditions.push(gEntry);
+    }
+    var rows = '';
+    for (var g = 0; g < groupOrder.length; g++) {
+      var group = groupsBySig[groupOrder[g]];
+      var conds = '';
+      for (var c = 0; c < group.conditions.length; c++) {
+        var cond = group.conditions[c];
+        var stateLabel = cond.state === 'partial'
+          ? _t('panel.gearOptimizer.partial', 'partial')
+          : _t('panel.gearOptimizer.gap', 'gap');
+        conds += '<div class="gop-score-detail-row" data-state="' + _escAttr(cond.state) + '">' +
+          '<div class="gop-score-detail-head">' +
+            '<span class="gop-score-detail-condition">' + (cond.tempIcon || '') + ' ' + _esc(cond.tempLabel) + ' · ' + _esc(cond.actLabel) + '</span>' +
+            '<span class="gop-score-detail-state">' + _esc(stateLabel) + '</span>' +
+          '</div>' +
+        '</div>';
+      }
+      var chips = '';
+      for (var m = 0; m < group.missing.length; m++) {
+        chips += '<span class="gop-score-need-chip">' + _esc(group.missing[m]) + '</span>';
+      }
+      rows += '<div class="gop-score-gap">' + conds +
+        (chips
+          ? '<div class="gop-score-detail-needs"><span class="gop-score-needs-lead">'
+            + _t('panel.gearOptimizer.scoreNeeds', 'Needs') + '</span>' + chips + '</div>'
+          : '') +
       '</div>';
     }
     // MOST OF THE READINESS CARD'S EXPLANATION LIVES HERE (user request: move
@@ -4201,15 +4223,20 @@
       }
       var hideLead = _t('panel.gearOptimizer.hideLead', 'Not planned for a {style}:')
         .replace('{style}', styleLabel);
-      hiddenHtml = '<section class="gop-score-explain gop-score-explain--hidden">' +
-        '<div class="sim-readiness-hide">' +
-          '<span class="sim-readiness-hide-lead">' + _esc(hideLead) + '</span>' +
-          hidePills +
-          // The WHY is the style picker's own sentence — one descriptor, two
-          // readers, so the dialog cannot explain a style the control does not.
-          (styleDesc ? '<span class="sim-readiness-hide-why">' + _esc(styleDesc) + '</span>' : '') +
-        '</div>' +
-        '</section>';
+      // One quiet strip, not a card inside a card: this is a STATEMENT about the
+      // plan (nothing to open, nothing to dismiss), so it gets the least chrome
+      // in the dialog. The WHY is the style picker's own sentence — one
+      // descriptor, two readers, so this cannot explain a style the control does
+      // not.
+      // The wrapper keeps EXACTLY the shared `sim-readiness-hide` class: it is
+      // the hook the readiness pins read to find the left-out list, and this
+      // dialog is where that list now lives. The dialog's own styling targets it
+      // from `.gop-score-modal-body` rather than adding a second class name.
+      hiddenHtml = '<div class="sim-readiness-hide">' +
+        '<span class="sim-readiness-hide-lead">' + _esc(hideLead) + '</span>' +
+        hidePills +
+        (styleDesc ? '<span class="sim-readiness-hide-why">' + _esc(styleDesc) + '</span>' : '') +
+      '</div>';
     }
     if (!rows) {
       // Every required layer is met, but some are met only by reuse — so the
@@ -4235,29 +4262,44 @@
           '<button type="button" class="gop-mcp-close" id="btn-close-score-details" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
         '</div>' +
         '<div class="gop-score-modal-body">' +
-          '<div class="gop-score-summary">' + _esc(summary) + '</div>' +
-          '<div class="gop-score-readiness-context">' +
-            (darkLine ? '<span class="sim-readiness-summary-hint">' + _esc(darkLine) + '</span>' : '') +
-            '<span class="sim-readiness-summary-hint">' + _t('panel.gearOptimizer.dialScope', 'Counts every category this trip plans.') + '</span>' +
+          // The three counts as a STAT ROW: a sentence of numbers was the dullest
+          // way to state them, and each number now owns its colour so “4 with no
+          // coverage” reads before the words do.
+          '<div class="gop-score-stats">' +
+            '<span class="gop-score-stat" data-state="covered"><b>' + model.covered + '</b>'
+              + _t('panel.gearOptimizer.scoreStatCovered', 'covered') + '</span>' +
+            '<span class="gop-score-stat" data-state="partial"><b>' + model.partial + '</b>'
+              + _t('panel.gearOptimizer.scoreStatPartial', 'partial') + '</span>' +
+            '<span class="gop-score-stat" data-state="gap"><b>' + model.gaps + '</b>'
+              + _t('panel.gearOptimizer.scoreStatGaps', 'no coverage') + '</span>' +
           '</div>' +
+          '<p class="gop-score-note">' +
+            (darkLine ? _esc(darkLine) + ' · ' : '') +
+            _esc(_t('panel.gearOptimizer.dialScope', 'Counts every category this trip plans.')) +
+          '</p>' +
           hiddenHtml +
-          '<section class="gop-score-explain">' +
-            '<h3>' + _t('panel.gearOptimizer.scoreHowTitle', 'How this score works') + '</h3>' +
-            '<p>' + _t('panel.gearOptimizer.scoreHowBody', 'The live simulator checks the selected temperature and activity. Required clothing layers are evaluated against that condition; the score is the fraction of required layers covered.') + '</p>' +
-          '</section>' +
-          '<section class="gop-score-explain gop-score-explain--goal">' +
-            '<h3>' + _t('panel.gearOptimizer.score100Title', 'How to score 100%') + '</h3>' +
-            '<p>' + _t('panel.gearOptimizer.score100Body', 'Fully cover every required layer for the live simulator temperature and activity. In this mode, a compatible closet item, a reusable item, or an expert suggestion all count toward coverage.') + '</p>' +
-          '</section>' +
           '<section class="gop-score-detail-list">' +
-            '<h3>' + (model.entries.length
-              ? _t('panel.gearOptimizer.scoreGapsTitle', 'What is keeping the score below 100%')
-              : _t('panel.gearOptimizer.scoreCompleteTitle', 'Current simulator condition is covered')) + '</h3>' +
+            '<div class="gop-score-list-head">' +
+              '<h3>' + (model.entries.length
+                ? _t('panel.gearOptimizer.scoreGapsShort', 'Where it falls short')
+                : _t('panel.gearOptimizer.scoreCompleteTitle', 'Current simulator condition is covered')) + '</h3>' +
+              (model.entries.length
+                ? '<span class="gop-score-list-meta">' + model.entries.length + '</span>'
+                : '') +
+            '</div>' +
             rows +
           '</section>' +
+          // Two essays became two sentences: the dialog's question is "why this
+          // score", and the mechanism is a clause, not a section.
+          '<div class="gop-score-notes">' +
+            '<p><b>' + _t('panel.gearOptimizer.scoreHowLead', 'How it counts') + '</b> '
+              + _t('panel.gearOptimizer.scoreHowShort', 'Every required layer for the live temperature and activity — the score is the share of them covered.') + '</p>' +
+            '<p><b>' + _t('panel.gearOptimizer.score100Lead', 'Reaching 100%') + '</b> '
+              + _t('panel.gearOptimizer.score100Short', 'Cover every one. Compatible, reusable or suggested gear all count.') + '</p>' +
+          '</div>' +
         '</div>' +
         '<div class="gop-score-modal-footer">' +
-          '<span>' + _t('panel.gearOptimizer.scoreFooter', 'The score updates when temperature, weather, activity, mode, or closet coverage changes.') + '</span>' +
+          '<span>' + _t('panel.gearOptimizer.scoreFooterShort', 'Updates with the live condition and your closet.') + '</span>' +
           '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-score-details">' + _t('panel.gearOptimizer.done', 'Done') + '</button>' +
         '</div>' +
       '</div>' +
