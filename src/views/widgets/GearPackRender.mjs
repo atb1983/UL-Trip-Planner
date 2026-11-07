@@ -189,7 +189,18 @@ function _packedRowBadges(g) {
     // engine had chosen it (user: "✨ still appears on a compatible
     // alternative you added yourself … I added a not fit for this trip item
     // so it shouldn't show that emoji at all").
-    var tiered = row._must === true || _wearsRecMark(row);
+    // A GHOST'S TIER IS THE ENGINE'S BY CONSTRUCTION: a placeholder exists only
+    // because the user packed a recommendation, so whatever `_badge` it carries
+    // is the tier that recommendation had. The rebuilt row cannot carry `_pick`
+    // (that flag lives on the live recommendation row, not in the ghost store),
+    // so gating on `_pick` alone dropped the ✨ from every OPTIONAL ghost that
+    // was rebuilt from storage — the checklist drew it beside the live row while
+    // the summary listed the same item bare (user report: "if it is showing that
+    // badge in the gear checklist we need to show it here too"). Both surfaces
+    // call this one helper, so the rule cannot differ between them again.
+    var tiered = row._must === true
+      || row._badge === _tierWord('OPTIONAL')
+      || _wearsRecMark(row);
     // The plan's own rows name their author (user request: "those elements were
     // added by the hydration and nutrition so it should say so instead of Not
     // in closet"). AUTHORSHIP is asked from the pack's own list, not from the
