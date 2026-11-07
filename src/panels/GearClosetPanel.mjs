@@ -4579,7 +4579,9 @@
   function _recoSummaryPill(f) {
     var parts = [];
     if (f && f.coveragePct != null) parts.push('<strong>' + f.coveragePct + '%</strong> ' + _t('panel.gearCloset.recoCoverage', 'coverage'));
-    if (f && f.gaps) parts.push('<strong>' + f.gaps + '</strong> ' + _t('panel.gearCloset.recoGap', 'gap') + (f.gaps === 1 ? '' : 's'));
+    if (f && f.gaps) parts.push('<strong>' + f.gaps + '</strong> ' + (f.gaps === 1
+      ? _t('panel.gearCloset.recoGap', 'gap area')
+      : _t('panel.gearCloset.recoGaps', 'gap areas')));
     if (f && f.duplicates) parts.push('<strong>' + f.duplicates + '</strong> ' + _t('panel.gearCloset.recoDup', 'dup'));
     if (f && f.redundant) parts.push('<strong>' + f.redundant + '</strong> ' + _t('panel.gearCloset.recoRedundant', 'redundant'));
     return parts.length ? '📊 ' + parts.join(' · ') : '📊 ' + _t('panel.gearCloset.recoRecommendations', 'Recommendations');
@@ -4590,7 +4592,9 @@
     var covCls = f.coveragePct >= 90 ? 'gcr-finding--ok' : (f.coveragePct >= 50 ? 'gcr-finding--mid' : 'gcr-finding--warn');
     return '<div class="gcr-findings">'
       + '<button type="button" class="gcr-finding gcr-find-pill ' + covCls + '" data-gcr-find="coverage" title="Filter the closet to the Clothing items that score this coverage">🧥 <strong>' + f.coveragePct + '%</strong> coverage</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.gaps === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="gaps" title="Filter to Clothing in the bands that still have gaps">🩹 <strong>' + f.gaps + '</strong> gap' + (f.gaps === 1 ? '' : 's') + '</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.gaps === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="gaps" title="Filter to Clothing in the bands that still have gaps">🩹 <strong>' + f.gaps + '</strong> ' + (f.gaps === 1
+        ? _t('panel.gearCloset.recoGap', 'gap area')
+        : _t('panel.gearCloset.recoGaps', 'gap areas')) + '</button>'
       + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.duplicates === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="dup" title="Filter to the duplicate items (same name &amp; category)">♻️ <strong>' + f.duplicates + '</strong> dup' + (f.shed ? ' · shed <strong>' + _fmtWeight(f.shed) + '</strong>' : '') + '</button>'
       + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="redundant" title="Filter to the redundant same-role items">🔁 <strong>' + f.redundant + '</strong> redundant</button>'
       + '</div>';
@@ -4851,7 +4855,8 @@
       + '<span class="gcr-legend-marks">✓ ' + _t('panel.gearCloset.covered', 'covered')
       + ' · ◐ ' + _t('panel.gearCloset.partial', 'partial')
       + ' · ✗ ' + _t('panel.gearCloset.gap', 'gap') + '</span>'
-      + '<span class="gcr-tally">✓ ' + cov.covered + ' · ◐ ' + cov.partial + ' · ✗ ' + cov.gap + '</span></div>';
+      + '<span class="gcr-tally">✓ ' + cov.covered + ' · ◐ ' + cov.partial + ' · ✗ ' + cov.gap
+      + ' ' + _t('panel.gearCloset.gapCells', 'gap cells') + '</span></div>';
 
     // Shelter · Sleep · Companion — the roles the Clothing matrix cannot score.
     // One pill per category: ✓ when the closet answers every owned role, the
