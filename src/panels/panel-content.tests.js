@@ -14317,6 +14317,61 @@ async function runTests() {
     }
   });
 
+  await tester.group('GearOptimizerPanel: a category whose roles never change by band gets no band strip', async (t) => {
+    // User report: on Companion the hero strip painted all eight bands "0/4"
+    // while the 💡 line beside it named Dog Gear · Dog Sleep. Companion asks for
+    // the same two roles at every band — it has no temperature tiers — and the
+    // n/4 denominator counts the CATALOG's activity pins, not anything the trip
+    // requires, so eight segments repeated one fact. Sleep is the contrast: its
+    // bag and pad ARE rated by temperature, so its bands must stay; what it must
+    // not do is count activities a bed does not have.
+    const items = [
+      { id: 'c1', name: 'Dog Harness', weight: 320, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Gear', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: 's1', name: 'Down Sleeping Bag', weight: 1200, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
+      { id: 's2', name: 'Xtherm Pad', weight: 420, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Pad', bestForTemp: 'lt0', bestForActivity: 'any' },
+    ];
+    const mountCat = (cat, list) => {
+      const slot = createMockElement('div');
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: {
+          getItem: (k) => ({ td_gop_view: 'table', td_gop_cat: cat, td_gop_act: 'all', td_gop_gaps: '1' }[k] || null),
+          setItem() {}, removeItem() {},
+        },
+        cachedGearItems: list || items,
+        globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot;
+    };
+
+    const compSlot = mountCat('Companion');
+    const compHero = compSlot.querySelector('#gop-hero-cov');
+    t.assert(compHero !== null, 'the Companion hero still renders its coverage bar');
+    t.assert(compHero.querySelectorAll('.gop-heat-seg').length === 0,
+      'Companion draws no temperature strip — its roles are identical at every band');
+    // Read the rendered text off the SLOT's serialized HTML: a queried child in
+    // this mock has no innerHTML of its own (the hero test aggregates with its
+    // own text walker for the same reason).
+    t.assert(compSlot._innerHTML.indexOf('activities dialed') === -1,
+      'and nothing counts "activities dialed" for dog gear');
+    t.assert(/kit complete — nothing to add\.|add missing kit/.test(compSlot._innerHTML),
+      'the 💡 line uses the kit vocabulary for a category with no band to name');
+    t.assert(compSlot._innerHTML.indexOf('— to cover') === -1,
+      'and it names no temperature band, because no band changes what a dog needs');
+    // The user's own case: NO companion gear. The line must name the roles rather
+    // than pick a band to "cover".
+    const bareComp = mountCat('Companion', []);
+    t.assert(/add missing kit/.test(bareComp._innerHTML) && /Dog Gear/.test(bareComp._innerHTML),
+      'with no companion gear the line names the missing roles');
+
+    const sleepSlot = mountCat('Sleep');
+    const sleepHero = sleepSlot.querySelector('#gop-hero-cov');
+    t.assert(sleepHero.querySelectorAll('.gop-heat-seg').length === 8,
+      'Sleep keeps all eight bands — a bag and a pad ARE rated by temperature');
+    t.assert(sleepSlot._innerHTML.indexOf('activities dialed') === -1,
+      'but its marks read as layers present, not as activities it never had');
+  });
+
   await tester.group('GearOptimizerPanel: the per-chip feather badge is retired, and the copy that explained it', async (t) => {
     // User request: "if ultralight mode we don't really need to show
     // `<span class='gop-c-badge gop-b-ico gop-b-feather'>🪶</span>` as
