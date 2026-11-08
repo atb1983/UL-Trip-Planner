@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
 """Generate all standard-size PNG brand assets from SVG sources.
 
-Auto-bootstraps a project-local `.venv/` with cairosvg on first run so the
-build is self-healing (no manual `pip install` needed, and no dependency
-on `/tmp` which gets cleared on macOS reboot).
+The committed `assets/*.png` files are the build's real input. Rendering them
+from SVG needs `cairosvg`, which needs a working Cairo install — something a
+Node-only CI/host (Render, GitHub Actions, a fresh laptop) may not have. The
+script therefore:
 
-Outputs:
+  1. Provisions a project-local `.venv/` with cairosvg on first run and re-execs
+     into it (self-healing locally).
+  2. If that cannot produce an importable cairosvg, KEEPS the committed PNGs
+     and still writes the favicon data-URI (pure stdlib) so the rest of the
+     build — `update-favicons.py` — has what it needs.
+  3. Only fails when cairosvg is unusable AND the committed PNGs are missing,
+     because then there is genuinely nothing to ship.
+
+Outputs (rendered when possible, otherwise the committed copies are kept):
   assets/favicon-16x16.png            (16x16,   web favicon fallback)
   assets/favicon-32x32.png            (32x32,   web favicon fallback + browser tab)
   assets/apple-touch-icon.png         (180x180, iOS home-screen)
@@ -14,7 +23,7 @@ Outputs:
   assets/og-image.png                 (1200x630, Open Graph social share)
 
 Also writes the data-URI for `assets/favicon.svg` to
-`assets/.favicon-data-uri.txt` for the GAS-included HTML pages.
+`.build-cache/favicon-data-uri.txt` for the GAS-included HTML pages.
 """
 import os, sys, subprocess, urllib.parse, venv
 
@@ -23,38 +32,59 @@ VENV_DIR = os.path.join(ROOT, ".venv")
 VENV_PY = os.path.join(VENV_DIR, "bin", "python3")
 ASSETS = os.path.join(ROOT, "assets")
 
+REQUIRED_PNGS = (
+    "favicon-16x16.png",
+    "favicon-32x32.png",
+    "apple-touch-icon.png",
+    "android-chrome-192x192.png",
+    "android-chrome-512x512.png",
+    "og-image.png",
+)
+
+
+def committed_pngs_present():
+    return all(os.path.isfile(os.path.join(ASSETS, name)) for name in REQUIRED_PNGS)
+
 
 def ensure_venv():
-    """Create the project-local venv + install cairosvg if needed.
+    """Provision/reuse the local venv and re-exec into it when it works.
 
-    Self-heals the /tmp venv issue from the first iteration: the venv now
-    lives in the project tree (gitignored) and is auto-bootstrapped.
+    Returns True only when the CURRENT interpreter can import cairosvg. Every
+    failure is non-fatal: the caller falls back to the committed PNGs.
     """
-    if not os.path.exists(VENV_PY):
-        print(f"== Bootstrapping venv at {VENV_DIR} ==")
-        try:
+    if os.environ.get("TD_SKIP_ASSET_GENERATION") == "1":
+        print("== TD_SKIP_ASSET_GENERATION=1 — using the committed PNG assets ==")
+        return False
+
+    try:
+        if not os.path.exists(VENV_PY):
+            print(f"== Bootstrapping venv at {VENV_DIR} ==")
             venv.EnvBuilder(with_pip=True, upgrade_deps=True).create(VENV_DIR)
-        except Exception as e:
-            sys.exit(
-                f"\n❌ Failed to create venv: {e}\n"
-                f"   On Debian/Ubuntu, install:  sudo apt install python3-venv\n"
-                f"   On macOS with Homebrew:    brew install python\n"
-                f"   On Alpine:                 apk add python3 py3-pip py3-venv\n"
-            )
-        try:
             subprocess.check_call(
                 [VENV_PY, "-m", "pip", "install", "--quiet", "cairosvg"],
                 stdout=subprocess.DEVNULL,
             )
-        except subprocess.CalledProcessError as e:
-            sys.exit(f"\n❌ Failed to install cairosvg: {e}\n")
-        print(f"  ✓ cairosvg installed")
-    # Re-exec into the venv so cairosvg is importable
+            print("  ✓ cairosvg installed")
+    except Exception as e:  # venv/pip unavailable, no network, missing Cairo headers…
+        print(f"⚠️  could not provision cairosvg: {e}")
+        return False
+
+    probe = subprocess.run(
+        [VENV_PY, "-c", "import cairosvg"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if probe.returncode != 0:
+        print("⚠️  cairosvg is installed but cannot be imported (missing Cairo?)")
+        return False
+
+    # Re-exec into the venv so cairosvg is importable for the render below.
     if sys.executable != VENV_PY:
         os.execv(VENV_PY, [VENV_PY] + sys.argv)
+    return True
 
 
-def main():
+def render_pngs():
     import cairosvg  # only available in the venv python
 
     JOBS = [
@@ -78,6 +108,9 @@ def main():
         print(f"  {svg_name:18s} -> {png_name:30s} {os.path.getsize(png_path):>7d} bytes"
               + (f"  ({size}x{size})" if size else "  (native)"))
 
+
+def write_data_uri():
+    """Stdlib-only: the favicon data-URI is needed even when PNGs are committed."""
     print("\n== Data URI for assets/favicon.svg ==")
     with open(os.path.join(ASSETS, "favicon.svg"), "r") as f:
         svg_text = f.read().strip()
@@ -93,6 +126,19 @@ def main():
     print(f"  Saved to {out_path}")
 
 
+def main():
+    if ensure_venv():
+        render_pngs()
+    elif committed_pngs_present():
+        print("== cairosvg unavailable — keeping the committed PNG assets ==")
+    else:
+        sys.exit(
+            "\n❌ cairosvg is unavailable and the committed PNG assets are missing.\n"
+            "   Install it (pip install cairosvg, or make the local .venv work) and re-run.\n"
+            "   A Node-only host never needs this: assets/*.png are committed."
+        )
+    write_data_uri()
+
+
 if __name__ == "__main__":
-    ensure_venv()
     main()
