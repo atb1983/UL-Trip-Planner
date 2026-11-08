@@ -234,7 +234,8 @@
 
   function _buildWeightControl(weightKg) {
     var w = (parseFloat(weightKg) > 0) ? parseFloat(weightKg) : 75;
-    var label = '<label class="cv2-form-label">' + _t('panel.crew.weight', 'Body Weight') + '</label>';
+    // A heading, not a <label> with no `for` — the picker names its own inputs.
+    var label = '<div class="cv2-form-label">' + _t('panel.crew.weight', 'Body Weight') + '</div>';
     var pickerHtml = label;
     if (typeof window !== 'undefined' && typeof window.globalGetTripWeightPickerHtml === 'function') {
       try {
@@ -261,7 +262,7 @@
 
   function _buildWeightControlPet(weightKg) {
     var w = (parseFloat(weightKg) > 0) ? parseFloat(weightKg) : 25;
-    var label = '<label class="cv2-form-label">' + _t('panel.crew.size', 'Size') + '</label>';
+    var label = '<div class="cv2-form-label">' + _t('panel.crew.size', 'Size') + '</div>';
     var pickerHtml = label;
     if (typeof window !== 'undefined' && typeof window.globalGetTripWeightPickerHtml === 'function') {
       try {
@@ -924,49 +925,55 @@
         '<button id="edit-type-partner" data-edit-type="partner" role="radio" aria-checked="' + isPet + '" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--pet-active' : 'cv2-form-type-btn--inactive') + '">🐾 ' + _t('panel.crew.pet', 'Pet') + '</button>' +
       '</div>' +
 
-      // Avatar with pencil overlay → toggles image URL popover
-      '<div class="cv2-avatar-section">' +
+      // Identity: one face, one name. The avatar IS the photo button and the
+      // emoji is a badge on its corner — the same pairing the read-only detail
+      // view shows — instead of two stacked, centred blocks that each carried
+      // a tiny pencil hovering over the thing it edited. Both triggers are
+      // real buttons, so the keyboard reaches them.
+      '<div class="cv2-edit-identity">' +
         '<div class="cv2-avatar-edit-wrap">' +
-          '<div id="edit-avatar-preview" class="cv2-edit-avatar-preview cv2-edit-avatar-preview--' + (isPet ? 'pet' : 'human') + '" style="' + avatarStyle + '">' +
+          '<button type="button" id="edit-avatar-preview" class="cv2-edit-avatar-preview cv2-edit-avatar-preview--' + (isPet ? 'pet' : 'human') + '" aria-label="' + _t('panel.crew.changeImage', 'Change image') + '" aria-haspopup="dialog" aria-expanded="false" style="' + avatarStyle + '">' +
             (avatarUrl ? '' : '<span>' + _esc(initials) + '</span>') +
-          '</div>' +
-          '<button class="cv2-avatar-pencil" id="cv2-avatar-pencil-btn" aria-label="' + _t('panel.crew.changeImage', 'Change image') + '" type="button">✏️</button>' +
-          // Popover for image URL — appears when pencil is clicked
+          '</button>' +
+          '<button type="button" class="cv2-edit-emoji-badge" id="cv2-emoji-pencil-btn" aria-label="' + _t('panel.crew.changeEmoji', 'Change emoji') + '" aria-haspopup="dialog" aria-expanded="false">' +
+            '<span id="edit-emoji-display" class="cv2-emoji-display">' + (m.emoji || '😀') + '</span>' +
+          '</button>' +
+          // Image URL popover, anchored on the avatar it edits.
           '<div class="cv2-avatar-popover" id="cv2-avatar-popover">' +
             '<div class="cv2-popover-arrow"></div>' +
             '<div class="cv2-popover-label">' + _t('panel.crew.imageUrl', 'Image URL') + '</div>' +
             '<div class="cv2-form-input-wrap">' +
-              '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." class="cv2-popover-input" spellcheck="false">' +
+              '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." class="cv2-popover-input" spellcheck="false" autocomplete="off">' +
               '<button id="edit-random-img" class="cv2-popover-rand-btn" type="button" title="' + _t('panel.crew.random', 'Random') + '">🎲</button>' +
             '</div>' +
             '<div class="cv2-popover-hint">' + _t('panel.crew.imageHint', 'Paste an image URL or click 🎲 for a random photo') + '</div>' +
           '</div>' +
         '</div>' +
-      '</div>' +
-
-      // Emoji display with pencil → toggles emoji popover
-      '<div class="cv2-emoji-section">' +
-        '<div class="cv2-emoji-edit-wrap">' +
-          '<span id="edit-emoji-display" class="cv2-emoji-display' + (m.emoji ? ' cv2-emoji-sel-highlight' : '') + '">' + (m.emoji || '😀') + '</span>' +
-          '<button class="cv2-emoji-pencil" id="cv2-emoji-pencil-btn" aria-label="' + _t('panel.crew.changeEmoji', 'Change emoji') + '" type="button">✏️</button>' +
-          // Popover for emoji picker — appears when pencil/emoji is clicked
-          '<div class="cv2-emoji-popover" id="cv2-emoji-popover">' +
-            '<div class="cv2-popover-arrow"></div>' +
-            '<div class="cv2-popover-label">' + _t('panel.crew.changeEmoji', 'Choose Emoji') + '</div>' +
-            '<div class="cv2-emoji-picker" id="edit-emoji-picker">' +
-              EMOJI_OPTIONS.map(function (e) { return '<button class="cv2-emoji-opt' + (m.emoji === e ? ' cv2-emoji-sel' : '') + '" data-emoji="' + e + '" type="button">' + e + '</button>'; }).join('') +
-            '</div>' +
+        '<div class="cv2-form-field cv2-edit-identity-name"><label class="cv2-form-label" for="edit-name">' + _t('panel.crew.name', 'Name') + '</label>' +
+          '<input type="text" id="edit-name" value="' + _escAttr(m.name) + '" placeholder="' + 'e.g., Jordan Smith' + '" class="cv2-form-input" autocomplete="name"></div>' +
+        // The picker hangs off the ROW, not the 44px badge, so its grid can
+        // never be clipped by the panel edge.
+        '<div class="cv2-emoji-popover" id="cv2-emoji-popover">' +
+          '<div class="cv2-popover-arrow"></div>' +
+          '<div class="cv2-popover-label">' + _t('panel.crew.changeEmoji', 'Choose Emoji') + '</div>' +
+          '<div class="cv2-emoji-picker" id="edit-emoji-picker">' +
+            EMOJI_OPTIONS.map(function (e) { return '<button class="cv2-emoji-opt' + (m.emoji === e ? ' cv2-emoji-sel' : '') + '" data-emoji="' + e + '" type="button">' + e + '</button>'; }).join('') +
           '</div>' +
         '</div>' +
       '</div>' +
 
-      // Name (always visible)
-      '<div class="cv2-form-field"><label class="cv2-form-label">' + _t('panel.crew.name', 'Name') + '</label>' +
-        '<input type="text" id="edit-name" value="' + _escAttr(m.name) + '" placeholder="' + 'e.g., Jordan Smith' + '" class="cv2-form-input"></div>' +
+      // Active/Away is a property of the member, not a footnote to the notes,
+      // so it sits with the identity instead of at the very bottom.
+      '<div class="cv2-form-toggle-row">' +
+        '<div class="cv2-form-toggle-label">' + (m.isActive !== false ? '🟢 ' : '⚪ ') + (m.isActive !== false ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away')) + '</div>' +
+        '<button type="button" id="edit-active-toggle" role="switch" aria-checked="' + (m.isActive !== false) + '" class="cv2-form-toggle-btn' + (m.isActive !== false ? ' on' : '') + '" aria-label="' + _t('panel.crew.toggleActive', 'Toggle active status') + '">' +
+          '<span class="cv2-form-toggle-knob"></span>' +
+        '</button>' +
+      '</div>' +
 
       // Role — pill + popover with presets
       '<div class="cv2-form-field">' +
-        '<label class="cv2-form-label">' + _t('panel.crew.role', 'Role') + '</label>' +
+        '<div class="cv2-form-label">' + _t('panel.crew.role', 'Role') + '</div>' +
         '<div class="cv2-role-edit-wrap">' +
           '<button id="cv2-role-pill" class="cv2-role-pill" type="button">' +
             '<span id="edit-role-display">' + (function () {
@@ -1037,25 +1044,16 @@
         '</div>' +
       '</details>' +
 
-      // Notes
-      '<div id="edit-notes-section">' +
-        '<div id="edit-notes-body">' +
-          '<div class="cv2-form-field"><label class="cv2-form-label">' + _t('panel.crew.notes', 'Notes') + '</label>' +
-            '<textarea id="edit-notes" rows="2" placeholder="' + _t('panel.crew.notesPlaceholder', 'Dietary needs, gear sharing, favorites...') + '" class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
-        '</div>' +
-      '</div>' +
-
-      // Active/Away toggle
-      '<div class="cv2-form-toggle-row">' +
-        '<div class="cv2-form-toggle-label">' + (m.isActive !== false ? '🟢 ' : '⚪ ') + (m.isActive !== false ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away')) + '</div>' +
-        '<button type="button" id="edit-active-toggle" role="switch" aria-checked="' + (m.isActive !== false) + '" class="cv2-form-toggle-btn' + (m.isActive !== false ? ' on' : '') + '" aria-label="' + _t('panel.crew.toggleActive', 'Toggle active status') + '">' +
-          '<span class="cv2-form-toggle-knob"></span>' +
-        '</button>' +
-      '</div>' +
+      // Notes — the label belongs to the field; the old
+      // #edit-notes-section/#edit-notes-body wrappers outlived the collapsible
+      // sections they were built for and only added two divs to the DOM.
+      '<div class="cv2-form-field"><label class="cv2-form-label" for="edit-notes">' + _t('panel.crew.notes', 'Notes') + '</label>' +
+        '<textarea id="edit-notes" rows="2" placeholder="' + _t('panel.crew.notesPlaceholder', 'Dietary needs, gear sharing, favorites...') + '" class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
 
       '</div>' +
 
-      // Action buttons — hide delete for the default user ("You")
+      // Actions sit OUTSIDE the scroller as the second child of the flex
+      // column, so they are pinned by the layout itself (no position: sticky).
       '<div class="cv2-form-actions">' +
         '<button id="edit-cancel-btn" class="cv2-form-btn cv2-form-btn--secondary" type="button">' + _t('panel.common.cancel', 'Cancel') + '</button>' +
         '<button id="edit-save-btn" class="cv2-form-btn cv2-form-btn--primary" type="button">' + (isNew ? '＋ ' + _t('panel.crew.add', 'Add') : '✓ ' + _t('panel.common.save', 'Save')) + '</button>' +
@@ -1356,7 +1354,9 @@
       var bg = imgUrl
         ? 'background-image:url(\'' + _assetUrl(imgUrl) + '\');background-size:cover;background-position:center;'
         : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
-      preview.style.cssText = 'width:80px;height:80px;border-radius:50%;margin:0 auto 14px;' + bg + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px';
+      // It is a <button> now, so the inline style also has to zero the UA
+      // padding and keep the pointer affordance the pencil used to carry.
+      preview.style.cssText = 'width:80px;height:80px;padding:0;border-radius:50%;margin:0;cursor:pointer;font-family:inherit;color:inherit;' + bg + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px';
       preview.innerHTML = imgUrl ? '' : '<span>' + _esc(initials) + '</span>';
     }
 
@@ -1431,10 +1431,11 @@
     // ── Avatar popover toggle (guarded: only wire once per form mount) ──
     var popoverRoot = document.querySelector('#cv2-avatar-popover');
     if (popoverRoot && !popoverRoot.dataset.popoverWired) {
-      popoverRoot.dataset.popoverWired = '1';
-      var pencilBtn = document.getElementById('cv2-avatar-pencil-btn');
+      popoverRoot.dataset.popoverWired = '1';        // The avatar preview IS the trigger now (it is a <button>), so there
+      // is no overlapping pencil to keep in sync.
+      var avatarBtn = document.getElementById('edit-avatar-preview');
       var popover = popoverRoot;
-      if (pencilBtn && popover) {
+      if (avatarBtn && popover) {
         function _togglePopover(e) {
           e.stopPropagation();
           var isOpen = popover.classList.contains('open');
@@ -1447,20 +1448,20 @@
               if (input) input.focus();
             }, 100);
           }
+          avatarBtn.setAttribute('aria-expanded', String(!isOpen));
         }
-        pencilBtn.addEventListener('click', _togglePopover);
-        // Also open popover when clicking the avatar preview itself
-        var avatarPreview = document.getElementById('edit-avatar-preview');
-        if (avatarPreview) avatarPreview.addEventListener('click', _togglePopover);
+        avatarBtn.addEventListener('click', _togglePopover);
         // Close popover when clicking outside
         var _closeHandler = function (e) {
           if (!popover.classList.contains('open')) return;
-          if (popover.contains(e.target) || pencilBtn.contains(e.target)) return;
+          if (popover.contains(e.target) || avatarBtn.contains(e.target)) return;
           popover.classList.remove('open');
+          avatarBtn.setAttribute('aria-expanded', 'false');
         };
         var _escHandler = function (e) {
           if (e.key === 'Escape' && popover.classList.contains('open')) {
             popover.classList.remove('open');
+            avatarBtn.setAttribute('aria-expanded', 'false');
           }
         };
         document.addEventListener('click', _closeHandler);
@@ -1493,18 +1494,22 @@
           } else {
             emojiPopover.classList.add('open');
           }
+          emojiPencilBtn.setAttribute('aria-expanded', String(!isOpen));
         }
+        // The badge button contains the display span, so one listener is
+        // enough — a second one on the span would toggle twice per click.
         emojiPencilBtn.addEventListener('click', _toggleEmojiPopover);
-        if (emojiDisplay) emojiDisplay.addEventListener('click', _toggleEmojiPopover);
         // Close popover when clicking outside
         var _emojiCloseHandler = function (e) {
           if (!emojiPopover.classList.contains('open')) return;
           if (emojiPopover.contains(e.target) || emojiPencilBtn.contains(e.target) || (emojiDisplay && emojiDisplay.contains(e.target))) return;
           emojiPopover.classList.remove('open');
+          emojiPencilBtn.setAttribute('aria-expanded', 'false');
         };
         var _emojiEscHandler = function (e) {
           if (e.key === 'Escape' && emojiPopover.classList.contains('open')) {
             emojiPopover.classList.remove('open');
+            emojiPencilBtn.setAttribute('aria-expanded', 'false');
           }
         };
         document.addEventListener('click', _emojiCloseHandler);

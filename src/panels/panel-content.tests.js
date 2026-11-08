@@ -4691,6 +4691,40 @@ async function runTests() {
       'no bare element selectors — one global cascade, class-scoped only');
   });
 
+  // Crew edit form: one identity row instead of two stacked picker blocks.
+  // The avatar and the emoji badge are the triggers themselves (native
+  // buttons, 80px/44px), so there is no pencil glyph hovering over the thing
+  // it edits, and the action bar is pinned by the flex column rather than by
+  // a sticky that the sub-panel's transform would defeat.
+  await tester.group('CrewPanel: the edit form is one identity row with pinned actions', (t) => {
+    const src = readSrc(path.join(__dirname, 'CrewPanel.mjs'), 'utf8');
+    const css = readSrc(path.join(__dirname, 'CrewPanel.css'), 'utf8');
+
+    t.assert(src.indexOf('<div class="cv2-edit-identity">') !== -1,
+      'the face + name live in one identity row');
+    t.assert(src.indexOf('<button type="button" id="edit-avatar-preview"') !== -1,
+      'the avatar itself is the photo button (keyboard reachable)');
+    t.assert(src.indexOf('class="cv2-edit-emoji-badge" id="cv2-emoji-pencil-btn"') !== -1
+      && src.indexOf('<span id="edit-emoji-display"') !== -1,
+      'the emoji badge is the picker trigger and holds the live display');
+    t.assert(!/\sclass="cv2-avatar-pencil"/.test(src) && !/\sclass="cv2-emoji-pencil"/.test(src),
+      'no overlapping pencil buttons remain over the editable surfaces');
+    t.assert(src.indexOf('cv2-edit-identity') < src.indexOf('id="edit-name"'),
+      'the name field sits inside the identity row, not under a centred avatar');
+    t.assert(src.indexOf('cv2-form-toggle-row') < src.indexOf('id="edit-optional-section"'),
+      'Active/Away sits with the identity, not below the notes');
+    t.assert(src.indexOf('id="edit-notes-section"') === -1 && src.indexOf('id="edit-notes-body"') === -1,
+      'the dead notes wrappers are gone');
+    t.assert(!/\.cv2-form-actions\{[^}]*position:sticky/.test(css),
+      'the action bar is pinned by layout, not by a sticky that cannot work');
+    ['.cv2-edit-identity{', '.cv2-edit-emoji-badge{'].forEach((sel) =>
+      t.assert(css.indexOf(sel) !== -1, 'crew form CSS defines ' + sel));
+    t.assert(/\.cv2-edit-emoji-badge\{[^}]*width:44px/.test(css),
+      'the emoji badge is a 44px touch target');
+    t.assert(css.indexOf('.cv2-avatar-pencil') === -1 && css.indexOf('.cv2-emoji-pencil') === -1,
+      'the orphaned pencil styles are removed with the pencils');
+  });
+
   await tester.group('ProfilePanel: weight field uses the canonical weight picker + persists', (t) => {
     const src = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
 
