@@ -21126,6 +21126,17 @@ async function runTests() {
     fire('#cp-open-full');
     t.assert(classes.indexOf('fullscreen') !== -1,
       'the open-full CTA expands the sheet even when the shared wiring is absent');
+    // The dashboard card's "Add Trip" CTA mounts this panel with
+    // { openAdd: true }: the tap happened on the CALENDAR, so it must land on
+    // the calendar's own creation path. It used to call _planTrip(), which
+    // switched the shell to the trip designer — a different surface, so the
+    // CTA looked like it had done nothing (user report 2026-11).
+    t.assert(/props\.openAdd[\s\S]{0,700}_openForm\(slot, ''\)/.test(mjs),
+      'openAdd opens the future-trip form on the panel it was tapped from');
+    // The old branch is gone, not merely shadowed: it passed the selected day
+    // to the designer mount.
+    t.assert(mjs.indexOf('_planTrip(_selDay') === -1,
+      'openAdd no longer diverts to the trip designer');
 
     // ── reaching a distant month: the label's picker, Today ─────────────────
     // The complaint this answers: a month 18 steps away (or any month in

@@ -2413,7 +2413,12 @@
     _syncPlanned();
     _wireOpenFull(slot);
     if (props && props.openAdd) {
-      try { _planTrip(_selDay || ''); } catch (_) { /* the designer reports its own failures */ }
+      // The dashboard CTA says "Add Trip" on the CALENDAR, so it must land on
+      // the calendar's own creation path: open this panel, then the future-trip
+      // form over it. It used to call _planTrip(), which switched the shell to
+      // "designing" and mounted the trip designer — a different surface, so the
+      // tap appeared to ignore the calendar entirely (user report 2026-11).
+      try { _openForm(slot, ''); } catch (_) { /* the form reports its own failures */ }
     }
   }
   /**
