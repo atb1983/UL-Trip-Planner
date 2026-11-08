@@ -2693,20 +2693,6 @@ function _dashCardTitle(locale, rule) {
   }).heading;
 }
 
-// The draft card's food line. Its button is `tp-dash-act-meals`, wired once
-// below with the other dashboard actions: the planner panel owns the picks, so
-// the press is the same `globalShowPanel('hydration-and-nutrition')` the
-// panel's own empty-state button performs.
-function _dashMealGapHtml(locale) {
-  return '<div class="tp-sug-meal-gap">'
-    + '<span aria-hidden="true">\uD83C\uDF71</span> '
-    + _t(locale, 'dashboard.widget.tripDialerDash.noMealsPlanned',
-        'No meals planned for this trip \u2014 pick a few and the planner sizes them to the day.')
-    + ' <button type="button" class="tp-btn-action" id="tp-dash-act-meals">'
-    + _t(locale, 'dashboard.widget.tripDialerDash.actPlanMeals', '\uD83C\uDF71 Plan meals')
-    + '</button>'
-    + '</div>';
-}
 
 function buildDashboardSuggestions(locale, draft, opts) {
   var sugs = [];
@@ -2757,15 +2743,13 @@ function buildDashboardSuggestions(locale, draft, opts) {
     // seam, and turning that into "0% planned" would be a fabricated
     // measurement. A plan WITH picks is `meal_plan_check`'s measurement on the
     // trip feed; this card speaks only for the EMPTY plan.
-    var dashMealsGap = false;
     if (isPluginEnabled('hydrationNutrition')) {
       var dashMeals = null;
       try { dashMeals = mealPlanBrief(draftHere); } catch (_) { dashMeals = null; }
-      dashMealsGap = !!(dashMeals && !dashMeals.hasPicks);
     }
     push({
       cls: '', icon: '🧭', id: 'tp-dash-sug-draft',
-      html: _draftCardHtml(locale, draftHere) + (dashMealsGap ? _dashMealGapHtml(locale) : ''),
+      html: _draftCardHtml(locale, draftHere),
       // The press RESUMES the live trip (deployed), so the label names that
       // route rather than the planning it resumes (user request: "here it should
       // say Resume trip").
@@ -5621,16 +5605,6 @@ function mountTripDialerWidget(slotEl, props) {
     } catch (_) { /* best-effort, like every other card action */ }
   });
 
-  // The DASHBOARD draft card's food line is the same door: the planner panel
-  // owns the picks, the plan and the shopping list, so the card never grows a
-  // picker of its own.
-  wireById('tp-dash-act-meals', function () {
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('hydration-and-nutrition');
-      }
-    } catch (_) { /* best-effort, like every other card action */ }
-  });
 
   // The shopping card's action is the panel that OWNS the list (the same one
   // the meal-plan card opens): the derivation, the aisles and the "I own this"
