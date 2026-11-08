@@ -2730,6 +2730,9 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // BEFORE the draft collapse so a running trip can never be hidden behind a
   // "continue planning" card (audit 2026-09).
   var liveTrip = hasActiveTripInProgress();
+  // A brand-new account: nothing completed, nothing live. The onboarding
+  // fillers read this to outrank the setup-gap cards — see api_key_missing.
+  var isNewUserDash = (readTripCount() === 0 && !liveTrip);
   if (draftHere && !isDashboardSuggestionDismissed('draft_in_progress')) {
     // The food gap rides the draft card ITSELF (user report 2026-11: "Trip
     // dialer I still don't see any suggestions about Meals i.e if the user
@@ -2963,18 +2966,27 @@ function buildDashboardSuggestions(locale, draft, opts) {
   }
 
   // Onboarding fillers (verge-tier, Sparrow: API key + personalization):
-  // these only render when nothing more important claimed the feed — no
-  // data gap, no discovery, no active trip — so a brand-new dashboard never
-  // falls straight through to the passive "All set" hint before the user
-  // has connected a key or made the dashboard their own. Each has its own
+  // these render when nothing more important claimed the feed — no data gap,
+  // no discovery, no active trip — so a brand-new dashboard never falls
+  // straight through to the passive "All set" hint before the user has
+  // connected a key or made the dashboard their own. Each has its own
   // dismissal; both outrank all_set_ready's Plan New Trip card.
+  //
+  // ONE exception, and it is the state the rule was written for: a NEW user.
+  // A fresh account always has setup gaps (no home base, empty gear closet,
+  // no favourites/routes, tips unread), so `blockingGap` is always true there
+  // — the `!blockingGap` gate made the key card unreachable for precisely the
+  // person who had never connected a key, and the dialer opened on "View
+  // Tips" (user request 2026-11: the Connect API Key card must be the first
+  // suggestion a new user sees).
 
   // api_key_missing (fill): a key-requiring plugin is on but its provider
   // key isn't configured, so that surface runs on demo data. Common right
   // after signup — connecting the key flips live data on. Opens the
-  // API-keys section of Preferences. Fires on a configured dashboard
-  // (no blocking gap) alongside the info/all-set cards.
-  if (!blockingGap && !isDashboardSuggestionDismissed('api_key_missing')) {
+  // API-keys section of Preferences. Fires on a configured dashboard (no
+  // blocking gap) alongside the info/all-set cards, and on a NEW user's
+  // dashboard alongside the setup gaps.
+  if ((!blockingGap || isNewUserDash) && !isDashboardSuggestionDismissed('api_key_missing')) {
     var missingKey = readMissingApiKeyPlugin();
     if (missingKey) {
       // Name the ACTUAL missing key (user request: a valid OpenWeather key
@@ -2995,15 +3007,16 @@ function buildDashboardSuggestions(locale, draft, opts) {
         apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingMap';
         apiKeyCopy = 'Connect your OpenRouteService API key to unlock live route data.';
       }
-      var isNewUserDash = (readTripCount() === 0 && !hasActiveTripInProgress());
       push({
         cls: 'tp-tint-sky', icon: '🔑', id: 'tp-dash-sug-apikey',
         html: _t(locale, apiKeyCopyKey, apiKeyCopy),
         actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', '🔑 Connect API Key'), actionId: 'tp-dash-act-apikey',
         dismissId: 'tp-dash-dsm-apikey', rule: 'api_key_missing',
-        // TODO 16: for new users, missing weather/API connection is the most
-        // important first task — show it before other dashboard suggestions.
-        weight: (isNewUserDash && missingKey && missingKey.id === 'weather') ? 1000 : 80,
+        // TODO 16: for new users the missing key is the most important first
+        // task — the card leads the feed above the setup-gap cards (100) and
+        // the carousel opens on it. For an established account it stays a
+        // filler behind everything that has real data behind it.
+        weight: isNewUserDash ? 1000 : 80,
         dashRule: true, pluginId: missingKey.id, action: 'Connect API Key'
       });
     }
