@@ -2310,6 +2310,8 @@ async function runTests() {
     t.assert(/var headerClass = opts\.headerClass \|\| 'sl-header';/.test(pickerSrc)
       && /var footerClass = opts\.footerClass \|\| 'sl-footer';/.test(pickerSrc),
       'default chrome classes stay sl-header / sl-footer (structured path unchanged)');
+    t.assert(/opts\.showCancel !== false/.test(pickerSrc),
+      'an embedded form can omit the footer Cancel (the shell close is the only exit)');
     // Regression: the init function must define footerClass ITSELF — the
     // html builder's var is function-scoped, so globalInitSetLocationPicker
     // referencing it threw ReferenceError on every real init (apply button
