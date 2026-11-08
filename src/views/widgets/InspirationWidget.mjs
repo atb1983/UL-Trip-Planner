@@ -618,7 +618,9 @@
     var hero = slotEl.querySelector('#insp-hero-root');
     if (!hero) return;
 
-    var tag = choice.badge || '✨ Inspiration';
+    // `badge` is the stable English family keyword the category filter matches
+    // on; `badgeLabel` is the display string, which is translated.
+    var tag = choice.badgeLabel || choice.badge || _t('dashboard.widget.inspiration.badge.default', '💡 INSPIRATION');
     var rawText = choice.text || '';
 
     // Hide redundant "FROM X TO X" lines for local trips
@@ -650,7 +652,7 @@
 
     // Night-sky treatment for moon-themed ideas (badge carries MOON): the card
     // gets the deep-indigo scrim + violet tag so it reads as a stargazing moment.
-    var isNight = !!(tag && /MOON/i.test(tag));
+    var isNight = !!(choice.badge && /MOON/i.test(choice.badge));
     // The canonical path renders INTO the .insp-loading shell, so that class must
     // be swapped to .insp-hero for the real scrim/overlay/cover styles to apply
     // (pre-existing quirk: the featured card never got .insp-hero). Surgical swap
@@ -690,7 +692,15 @@
       // Strip leading or trailing emoji (surrogate pairs) but keep text
       var emojiMatch = cleanAct.match(/^([\uD800-\uDBFF][\uDC00-\uDFFF]\s*)?(.+?)(\s*[\uD800-\uDBFF][\uDC00-\uDFFF])?$/);
       if (emojiMatch && emojiMatch[2]) cleanAct = emojiMatch[2].trim();
-      chipsHtml += '<span class="insp-chip">🏃 ' + (cleanAct || 'Activity') + '</span>';
+      // The stripped text is the internal activity key ('Hiking'), not a label.
+      var actNorm = cleanAct.toLowerCase();
+      if (actNorm === 'walk') actNorm = 'walking';
+      var actFallback = { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' }[actNorm];
+      if (actFallback) {
+        cleanAct = _t('dashboard.widget.inspiration.activity.' + actNorm, actFallback);
+      }
+      chipsHtml += '<span class="insp-chip">🏃 ' +
+        (cleanAct || _t('dashboard.widget.inspiration.activity.hiking', 'Hiking')) + '</span>';
     }
     if (choice.time && String(choice.time) !== '0' && String(choice.time) !== '') {
       var t = String(choice.time);

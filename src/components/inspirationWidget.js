@@ -193,6 +193,22 @@
 
   // Canonical category table. Single source of truth for both the picker
   // menu AND the generation filter — edits here rewire both at once.
+  // Activity names are stored as emoji-tagged keys ('Hiking 🏔️') and as short
+  // labels ('Hike'); both are internal identifiers. The visible label goes
+  // through the dictionary so a Spanish user never sees the English stem.
+  function _inspirationActivityName(actType, opts) {
+    const raw = String(actType == null ? '' : actType)
+      .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '')
+      .trim();
+    const norm = raw.toLowerCase();
+    const alias = { hike: 'hiking', cycle: 'cycling', run: 'running', walk: 'walking' };
+    const key = alias[norm] || norm;
+    const fallback = { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' }[key];
+    if (!fallback) return raw;
+    const label = _inspT('dashboard.widget.inspiration.activity.' + key, fallback);
+    return (opts && opts.lower) ? label.toLowerCase() : label;
+  }
+
   const _InspirationCategories = [
     { key: 'celestial', label: 'Celestial Windows', icon: '🌌',
       badges: ['CELESTIAL WINDOW'],
@@ -1000,7 +1016,7 @@
           badge: isMountain ? _inspT('dashboard.widget.inspiration.badge.mountainMission','🏔️ MOUNTAIN MISSION') : _inspT('dashboard.widget.inspiration.badge.localExploration','🌲 LOCAL EXPLORATION'),
           icon: act.icon, time: '2', activity: selectedActivityType,
           img: randPlace.img || FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-          text: _inspT('dashboard.widget.inspiration.text.activityNear','Hey! Do you wanna try to go for a {activity} of <span class="insp-highlight-val">{km}km</span> near <span class="insp-highlight-loc">{place}</span>?',{activity:act.label.toLowerCase(),km:randomDist,place:pLabel}),
+          text: _inspT('dashboard.widget.inspiration.text.activityNear','Hey! Do you wanna try to go for a {activity} of <span class="insp-highlight-val">{km}km</span> near <span class="insp-highlight-loc">{place}</span>?',{activity:_inspirationActivityName(act.label,{lower:true}),km:randomDist,place:pLabel}),
           place: randPlace,
           routeDist: randomDist,
           weight: activityWeight, requiresGeo: true
@@ -1155,7 +1171,7 @@
               { name: startName, lat: hasCoords ? wp0.lat : userLat, lon: hasCoords ? wp0.lon : userLon },
               userLat, userLon) : '';
             const _startSuffix = (startName && startName !== routeName)
-              ? ` — start at <span class="insp-highlight-loc">${_startLbl}</span>`
+              ? _inspT('dashboard.widget.inspiration.startSuffix',' — start at <span class="insp-highlight-loc">{place}</span>',{place:_startLbl})
               : '';
             const target = {
               name: (wp0 && wp0.name) || routeName,
@@ -1163,11 +1179,13 @@
               lon: hasCoords ? wp0.lon : userLon
             };
             selectionPool.push({
-              badge: '🌍 SAVED ROUTE', icon: '🌍',
+              // `badge` is the stable English family keyword the category filter
+              // matches on; `badgeLabel` is what the card shows (translated).
+              badge: '🌍 SAVED ROUTE', badgeLabel: _inspT('dashboard.widget.inspiration.badge.savedRoute','🌍 SAVED ROUTE'), icon: '🌍',
               time: String(srDays),
               activity: actKey,
               img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-              text: _inspT('dashboard.widget.inspiration.text.revisitRoute','Hey! Wanna revisit your <span class="insp-highlight-loc">{route}</span> route{start}? Your saved <span class="insp-highlight-val">{km}km</span> {activity} route is ready to go again.',{route:_routeLbl,start:_startSuffix,km:routeKm,activity:act.label.toLowerCase()}),
+              text: _inspT('dashboard.widget.inspiration.text.revisitRoute','Hey! Wanna revisit your <span class="insp-highlight-loc">{route}</span> route{start}? Your saved <span class="insp-highlight-val">{km}km</span> {activity} route is ready to go again.',{route:_routeLbl,start:_startSuffix,km:routeKm,activity:_inspirationActivityName(actKey,{lower:true})}),
               place: target, weight: savedRouteWeight, requiresGeo: false
             });
           }
