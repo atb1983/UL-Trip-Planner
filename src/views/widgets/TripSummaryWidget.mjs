@@ -371,7 +371,7 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
         '<span class="icon">📓</span>' +
-        '<h3>' + _tswEsc(_tswT('widget.tripSummary.title', 'Trip Summary')) + '</h3>' +
+        '<h3>' + _esc(_jfT('widget.tripSummary.title', 'Trip Summary')) + '</h3>' +
       '</div>' +
       (_onCanvas ? '' : '<div class="drawer-actions">' +
         ((!isHistorical || _archiveEditable) ? '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log">✏️ Edit</button>' : '') +
