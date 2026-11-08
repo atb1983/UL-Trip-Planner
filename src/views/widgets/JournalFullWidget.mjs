@@ -1588,26 +1588,26 @@ function _jfBuildRouteTab(trip, mp) {
   // the three — not that it merely has no waypoints.
   var _routeRows = '';
   if (r.origin) {
-    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">🚩 Start</span><span class="jfd-val">' +
+    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">🚩 ' + _esc(_jfT('widget.journal.route.start', 'Start')) + '</span><span class="jfd-val">' +
       _esc(r.origin) + '</span></div>';
   }
   if (r.dest) {
-    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">🏁 Destination</span><span class="jfd-val">' +
+    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">🏁 ' + _esc(_jfT('widget.journal.route.destination', 'Destination')) + '</span><span class="jfd-val">' +
       _esc(r.dest) + '</span></div>';
   }
   if (!r.wpList.length && !r.mapSvg && !_routeRows) {
-    return head + '<div class="jfd-row"><span class="jfd-lbl">No route recorded</span><span class="jfd-val">—</span></div></div>';
+    return head + '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_jfT('widget.journal.route.noRecorded', 'No route recorded')) + '</span><span class="jfd-val">—</span></div></div>';
   }
   var body = _routeRows + (r.mapSvg || '');
   if (km != null) {
-    body += '<div class="jfd-row"><span class="jfd-lbl">📏 Distance</span><span class="jfd-val">'
+    body += '<div class="jfd-row"><span class="jfd-lbl">📏 ' + _esc(_jfT('widget.journal.route.distance', 'Distance')) + '</span><span class="jfd-val">'
       + _esc(String(Math.round(km * 10) / 10)) + ' km</span></div>';
   }
   if (r.wpList.length) {
     body += '<div class="jfd-wp-list">';
     for (var i = 0; i < r.wpList.length; i++) {
       body += '<div class="jfd-wp"><span class="jfd-wp-dot"></span><span class="jfd-wp-name">'
-        + _esc(r.wpList[i].name || ('Stop ' + (i + 1))) + '</span></div>';
+        + _esc(r.wpList[i].name || _jfT('widget.journal.route.stop', 'Stop {n}').replace('{n}', String(i + 1))) + '</span></div>';
     }
     body += '</div>';
   }
@@ -1812,7 +1812,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       + (mapSvg || '')
       + '<div class="jfd-wp-list">';
     for (var wi = 0; wi < wpList.length; wi++) {
-      html += '<div class="jfd-wp"><span class="jfd-wp-dot"></span><span class="jfd-wp-name">' + _esc(wpList[wi].name || ('Stop ' + (wi + 1))) + '</span></div>';
+      html += '<div class="jfd-wp"><span class="jfd-wp-dot"></span><span class="jfd-wp-name">' + _esc(wpList[wi].name || _jfT('widget.journal.route.stop', 'Stop {n}').replace('{n}', String(wi + 1))) + '</span></div>';
     }
     html += '</div></div>';
   }
