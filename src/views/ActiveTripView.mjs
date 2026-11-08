@@ -671,6 +671,33 @@ function atEnvelopeRouteBand() {
   } catch (_) { return out; }
 }
 
+/**
+ * A weather payload's `current` reading in the shape the score reads, or null
+ * when the payload states no temperature at all.
+ *
+ * Two shapes reach the score: the service's payload (`{ current, days }`) and
+ * the flattened one the designer's demo/preview seam returns (`{ temp, feel,
+ * wind, …, days }`). Normalizing here means a caller can hand over the payload
+ * it is DISPLAYING without reshaping it first.
+ */
+function atWeatherCurrentOf(wData) {
+  if (!wData || typeof wData !== 'object') return null;
+  if (wData.current && typeof wData.current === 'object') return wData.current;
+  if (typeof wData.temp !== 'number') return null;
+  var pick = function (k) { return (typeof wData[k] === 'number') ? wData[k] : undefined; };
+  return {
+    temp: wData.temp,
+    feel: pick('feel'),
+    wind: pick('wind'),
+    gust: pick('gust'),
+    rain: pick('rain'),
+    precipMm: pick('precipMm'),
+    snowMm: pick('snowMm'),
+    uvi: pick('uvi'),
+    visibility: pick('visibility')
+  };
+}
+
 function atAggregateWeather(wData, draft) {
   try {
     if (!wData || !wData.current) return wData;
@@ -3870,7 +3897,14 @@ function atTripScoreVerdict(score) {
     : _atT('at.score.eval.tough', 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.'));
 }
 
-function atComputeTripScore(draft) {
+/**
+ * The canonical trip score.
+ *
+ * @param {Object} draft — the score draft (tdEnvScoreDraft's output).
+ * @param {Object} [wxOverride] — the forecast payload the CALLER is displaying,
+ *   when it has one. Omit it and the scorer fetches its own reading.
+ */
+function atComputeTripScore(draft, wxOverride) {
   if (!draft) draft = {};
   var origin = draft.origin || '';
   // Effort-intensity drives the activity-aware heat/cold ladders (user
@@ -3902,22 +3936,41 @@ function atComputeTripScore(draft) {
       wxByPosition = true;
     }
   } catch (_) { wxByPosition = false; }
+  // THE CALLER'S OWN PAYLOAD WINS (user report: the Conditions card listed a
+  // 37 °C heatwave while the score beside it read 100/100). The scorer fetched
+  // its own reading, and in demo mode that is the DEFAULT 'clear' scenario
+  // while the card renders the scenario the user is previewing — so the number
+  // graded weather nobody was looking at. A surface that already holds the
+  // payload hands it in; every other caller still fetches for itself.
   var wData = null;
+  var wxFromCaller = false;
   try {
-    if (atIsPluginEnabled('weather')) {
-      var ws = atWxService();
-      if (ws && typeof ws.getWeatherData === 'function') {
-        wData = ws.getWeatherData(wxQuery, false, 'live');
-      }
+    var _ovCurrent = atWeatherCurrentOf(wxOverride);
+    if (_ovCurrent && atIsPluginEnabled('weather')) {
+      wData = {
+        current: _ovCurrent,
+        days: (wxOverride && Array.isArray(wxOverride.days)) ? wxOverride.days : []
+      };
+      wxFromCaller = true;
     }
-  } catch (_) {}
+  } catch (_) { wData = null; wxFromCaller = false; }
+  if (!wData) {
+    try {
+      if (atIsPluginEnabled('weather')) {
+        var ws = atWxService();
+        if (ws && typeof ws.getWeatherData === 'function') {
+          wData = ws.getWeatherData(wxQuery, false, 'live');
+        }
+      }
+    } catch (_) {}
+  }
   // Verify the payload is for the trip's origin (the warm service can
   // answer with another place's data from its own cache). A request made BY
   // POSITION needs no such check and cannot pass it: the answer legitimately
   // carries the provider's place name ("Ciudad Real, ES"), which no draft
   // label for a coordinate-placed trip can match — the key IS the place, the
   // same rule `_atPayloadIsForPlace` follows for a coordinate-keyed read.
-  if (wData && !wxByPosition && !_atWeatherCoversOrigin(wData, origin)) wData = null;
+  if (wData && !wxFromCaller && !wxByPosition && !_atWeatherCoversOrigin(wData, origin)) wData = null;
   // The score covers ONLY the trip's own range (user request): days
   // between draft.startDate and startDate + durationDays, collapsed to
   // the worst real day per hazard threshold.
