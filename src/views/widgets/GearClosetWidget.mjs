@@ -50,12 +50,23 @@
     return Math.round(g) + 'g';
   }
 
-  function readItems() {
+  /** The ONE closet owner (src/stores/gearClosetStore.mjs), when it is loaded. */
+  function _closetStore() {
     try {
-      var repo = window.GearRepository;
-      if (repo && typeof repo.getAll === 'function') {
-        var all = repo.getAll();
-        if (Array.isArray(all) && all.length) return all;
+      return (typeof window !== 'undefined' && window.gearClosetStore) ? window.gearClosetStore : null;
+    } catch (_) { return null; }
+  }
+
+  function readItems() {
+    // Read through the store, not a private copy of its rules. It already
+    // resolves in-memory → `td_gear_closet` → the mirror → the legacy key, in
+    // the precedence every other surface uses; a second implementation here is
+    // how this card disagreed with the closet about which list was current.
+    try {
+      var store = _closetStore();
+      if (store && typeof store.read === 'function') {
+        var owned = store.read();
+        if (Array.isArray(owned) && owned.length) return owned;
       }
     } catch (_) {}
     try {
@@ -205,6 +216,26 @@
     return 'en';
   }
 
+  // Localize through the shared globalT seam, else the flat i18nDict (mirrors
+  // every sibling widget). The card used to call `_t(...)` without defining it —
+  // it worked only when some OTHER include happened to leave a global behind,
+  // which is the include-order dependency the house rules forbid, and it is why
+  // this file's own test suite died with `_t is not defined`.
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+      var dict = typeof window !== 'undefined' && window.i18nDict;
+      var entry = dict && dict[key];
+      if (entry && typeof entry === 'object') {
+        return entry[detectLocale()] || entry.en || fallback || key;
+      }
+    } catch (_) { /* pre-boot / tests — keep the fallback */ }
+    return fallback || key;
+  }
+
   /** Phase 3 (reactive badge system): re-sync the visible gear count
    *  from the keyed store notification. Targeted DOM update only — no
    *  re-render — so mini/expanded state and button listeners survive. */
@@ -228,9 +259,24 @@
     if (statVal) statVal.textContent = String(count);
   }
 
+  /** Re-render this slot in place, preserving its mini/expanded state. The
+   *  empty and populated bodies are structurally different, so a data arrival
+   *  crosses a branch boundary a text sync cannot: re-mount is the honest path
+   *  (and the one the store subscription already used). */
+  function _rerender(slotEl) {
+    if (!slotEl || !slotEl._gcMounted) return;
+    var wasMini = slotEl.getAttribute && slotEl.getAttribute('data-widget-state') === 'mini';
+    try { mountGearClosetWidget(slotEl, { locale: detectLocale() }); } catch (_) { /* best-effort */ }
+    if (wasMini && typeof window !== 'undefined' && window.WidgetRegistry &&
+        typeof window.WidgetRegistry.setWidgetState === 'function') {
+      try { window.WidgetRegistry.setWidgetState(slotEl, 'mini'); } catch (_) { /* best-effort */ }
+    }
+  }
+
   function mountGearClosetWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
+    slotEl._gcMounted = true;
     var locale = props.locale || detectLocale();
     var items = props.items || readItems();
     var stats = computeStats(items);
@@ -264,16 +310,31 @@
           } catch (_) {}
           var emptyShown = typeof slotEl.querySelector === 'function' && !!slotEl.querySelector('#gc-open-closet-btn');
           if ((count === 0) !== emptyShown) {
-            var wasMini = slotEl.getAttribute && slotEl.getAttribute('data-widget-state') === 'mini';
-            try { mountGearClosetWidget(slotEl, { locale: detectLocale() }); } catch (_) { /* best-effort */ }
-            if (wasMini && typeof window !== 'undefined' && window.WidgetRegistry &&
-                typeof window.WidgetRegistry.setWidgetState === 'function') {
-              try { window.WidgetRegistry.setWidgetState(slotEl, 'mini'); } catch (_) { /* best-effort */ }
-            }
+            _rerender(slotEl);
             return;
           }
           _syncGearCount(slotEl);
         });
+      } catch (_) { /* best-effort */ }
+    }
+
+    // The SERVER is the authority for the closet; the local pair is only the
+    // device copy, written when some surface asks for it. Every other surface
+    // asks on mount — the gear panel fetches `getGearLibraryFull`, the designer
+    // reconciles — while this card read the copy and stopped there. So the
+    // first thing a signed-in user saw was "Gear closet is empty" beside a
+    // closet that had items, until opening the panel wrote the copy (user
+    // report). Ask through the store owner: it dedupes an in-flight read, drops
+    // tombstoned rows, and writes through the single writer, which announces
+    // the change that repaints this card.
+    if (!(items && items.length)) {
+      try {
+        var store = _closetStore();
+        if (store && typeof store.refresh === 'function') {
+          Promise.resolve(store.refresh()).then(function (ok) {
+            if (ok) _rerender(slotEl);
+          }).catch(function () { /* offline / unauthenticated — keep the empty state */ });
+        }
       } catch (_) { /* best-effort */ }
     }
 
@@ -292,6 +353,7 @@
 
   function unmountGearClosetWidget(slotEl) {
     if (slotEl) {
+      slotEl._gcMounted = false;
       if (slotEl._storeUnsub && typeof slotEl._storeUnsub === 'function') {
         try { slotEl._storeUnsub(); } catch (_) { /* best-effort */ }
         slotEl._storeUnsub = null;

@@ -127,6 +127,8 @@ function buildSandbox(opts) {
     window: win,
     Date: Date,
   };
+  // No `_t` stub on purpose: the widget defines its own translator, so a bare
+  // context is the proof it does not depend on an include-order global.
   vm.createContext(sb);
   return { sandbox: sb };
 }
@@ -299,6 +301,67 @@ async function runTests() {
       'flip re-renders into the populated branch (empty CTA gone)');
     t.assert(slot._innerHTML.includes('3 items'),
       'flip renders the fresh item count');
+  });
+
+  await tester.group('the closet is read through its OWNER, not a private copy', (t) => {
+    const i18n = minimalI18nDict();
+    const owned = [{ name: 'Pack' }, { name: 'Tent' }, { name: 'Stove' }];
+    // Nothing in the localStorage key — the list exists only behind the store.
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.gearClosetStore = { read: () => owned.slice(), refresh: () => Promise.resolve(false) };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearClosetWidget(slot);
+    t.assert(slot._innerHTML.includes('3 items'),
+      'the card counts the store\'s closet even when td_gear_closet is empty');
+    t.assert(slot._innerHTML.indexOf('gc-open-closet-btn') === -1,
+      'and does not paint the empty state over a populated closet');
+  });
+
+  await tester.group('a fresh boot ASKS the server instead of showing an empty closet', async (t) => {
+    const i18n = minimalI18nDict();
+    const storage = {};
+    const items = [{ name: 'Pack', weight: 900 }, { name: 'Tent', weight: 600 }];
+    let refreshes = 0;
+    const sb = buildSandbox({ overrides: { i18nDict: i18n }, storage: storage });
+    sb.sandbox.window.gearClosetStore = {
+      read() {
+        const raw = storage.td_gear_closet;
+        return raw ? JSON.parse(raw) : [];
+      },
+      refresh() {
+        refreshes++;
+        // The store's ONE writer lands the server answer in both places.
+        storage.td_gear_closet = JSON.stringify(items);
+        return Promise.resolve(true);
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearClosetWidget(slot);
+    t.assert(refreshes === 1, 'mount asks the closet owner once when nothing is local');
+    t.assert(slot._innerHTML.includes('Gear closet is empty'), 'precondition: empty state renders first');
+    await new Promise((r) => setImmediate(r));
+    t.assert(slot._innerHTML.includes('2 items'), 'the arrived closet re-renders the card');
+    t.assert(slot._innerHTML.indexOf('gc-open-closet-btn') === -1,
+      'and the empty CTA is gone');
+  });
+
+  await tester.group('a local closet is NOT re-fetched on every mount', (t) => {
+    const i18n = minimalI18nDict();
+    const items = [{ name: 'Pack' }, { name: 'Tent' }];
+    let refreshes = 0;
+    const sb = buildSandbox({
+      overrides: { i18nDict: i18n },
+      storage: { td_gear_closet: JSON.stringify(items) },
+    });
+    sb.sandbox.window.gearClosetStore = {
+      read: () => items.slice(),
+      refresh: () => { refreshes++; return Promise.resolve(true); },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.mountGearClosetWidget(buildMockSlot());
+    t.assert(refreshes === 0, 'a populated closet needs no server round-trip on mount');
   });
 
   await tester.group('unmountGearClosetWidget clears the slot', (t) => {
