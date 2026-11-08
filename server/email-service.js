@@ -204,7 +204,12 @@ function createEmailService(options) {
     }
 
     if (!client || typeof client.emails.send !== 'function') {
-      throw new Error('email-service: no email client available for a real send.');
+      // A typed code so callers can tell "delivery is not configured" (an
+      // operator fix) from "the provider rejected this message" (a retry or a
+      // bad address). Production reported both as a generic 500.
+      const notConfigured = new Error('email-service: no email client available for a real send.');
+      notConfigured.code = 'EMAIL_NOT_CONFIGURED';
+      throw notConfigured;
     }
     const { data, error } = await client.emails.send({
       from,
