@@ -230,6 +230,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-loc-pill{display:inline-flex;align-items:center;gap:4px;padding:3.5px 22px 3.5px 9px;border-radius:999px;background:rgba(6,182,212,0.09);border:1px solid rgba(6,182,212,0.28);color:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;font-weight:800;font-size:9.5px;letter-spacing:0.02em;cursor:pointer;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;transition:all 0.18s ease;width:100%;}'
     + '.fc-loc-pill:hover,.fc-loc-pill:focus-visible{background:rgba(6,182,212,0.16);border-color:var(--accent,#06b6d4);outline:none;box-shadow:0 0 12px rgba(6,182,212,0.28);}'
     + '.fc-loc-select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}'
+    // The one-place pill is not a chooser: this transparent button covers the
+    // pill when the select is hidden, so tapping "📍 London" opens the place
+    // details instead of doing nothing (a disabled form control dispatches no
+    // click at all, so an overlay is the only thing that can take the tap).
+    + '.fc-loc-info{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:999px;}'
+    + '.fc-loc-info[hidden]{display:none;}'
+    + '.fc-loc-info:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     // A one-place control has nothing to open, so it must not offer a pointer
     // (the widget disables it — see the option-count rule in the render pass).
     + '.fc-loc-select[disabled]{cursor:default;}'
@@ -384,6 +391,36 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (hrs < 24) return hrs + 'h ago';
       return Math.floor(hrs / 24) + 'd ago';
     } catch (_) { return ''; }
+  }
+
+  /** Open the read-only place-details sheet for the place this card shows.
+   *  The name comes from the same selection the meta line printed (trip
+   *  selection on a trip surface, else the home base), and the coordinates
+   *  only when they belong to THAT place — the sheet draws a map from them. */
+  function _openPlaceDetails(slotEl) {
+    try {
+      if (typeof window === 'undefined' || typeof window.globalOpenPlaceDetails !== 'function') return;
+      var name = '';
+      var lat = null, lon = null;
+      var tripAware = slotEl ? _resolveTripSurface(slotEl) : false;
+      var sel = tripAware ? _tripForecastLoc() : null;
+      if (sel) {
+        name = sel.label || sel.name || '';
+        if (typeof sel.lat === 'number' && typeof sel.lon === 'number') { lat = sel.lat; lon = sel.lon; }
+      }
+      if (!name) {
+        var home = getHomeLocation();
+        if (home) {
+          name = home.name || '';
+          if (typeof home.lat === 'number' && typeof home.lon === 'number') { lat = home.lat; lon = home.lon; }
+        }
+      }
+      if (!name && slotEl) {
+        var nameEl = slotEl.querySelector('[data-bind="fc-meta-loc"]');
+        name = nameEl ? String(nameEl.textContent || '').trim() : '';
+      }
+      window.globalOpenPlaceDetails({ name: name, lat: lat, lon: lon });
+    } catch (_) { /* best-effort: an inert pill beats a throwing widget */ }
   }
 
   function _tempGradeClass(t) {
@@ -633,6 +670,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           '<option value="base" selected>📍 Base Location</option>' +
         '</select>' +
         '<span class="fc-loc-arrow" aria-hidden="true">▾</span>' +
+        '<button type="button" class="fc-loc-info" id="fc-loc-info" hidden aria-haspopup="dialog" aria-label="' + _esc(_t('shell.sheet.title.place-details', 'Location Details')) + '"></button>' +
       '</div>' +
       '<span class="fc-updated-note">' + _esc(_t('widget.forecast.updated', 'Updated')) + ' <b data-bind="fc-meta-time">--</b></span>' +
       '<span class="fc-stale-note" data-bind="fc-stale-note" hidden>' +
@@ -950,6 +988,16 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         locSelect.setAttribute('aria-label', _t(tripAware ? 'widget.forecast.loc.ariaTrip' : 'widget.forecast.loc.aria',
           tripAware ? 'Select location or waypoint' : 'Forecast location'));
         locSelect.disabled = nothingToChoose;
+        // One place = nothing to choose, so the control is the PLACE, not a
+        // picker: hide the (dead) select and let the overlay button under the
+        // same pill open what we know about it (user request). A trip surface
+        // with several places keeps the select and no button.
+        locSelect.hidden = nothingToChoose;
+        var infoBtn = slotEl.querySelector('.fc-loc-info');
+        if (infoBtn) {
+          infoBtn.hidden = !nothingToChoose;
+          infoBtn.setAttribute('aria-label', _t('shell.sheet.title.place-details', 'Location Details') + ' · ' + locName);
+        }
         var arrowEl = slotEl.querySelector('.fc-loc-arrow');
         if (arrowEl && arrowEl.style) arrowEl.style.visibility = nothingToChoose ? 'hidden' : '';
       }
@@ -1990,6 +2038,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       } catch (_) {}
       setMode(savedMode);
 
+      var locInfoBtn = slotEl.querySelector('#fc-loc-info');
+      if (locInfoBtn) {
+        locInfoBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          _openPlaceDetails(slotEl);
+        });
+      }
       var locSelect = slotEl.querySelector('#fc-loc-select');
       if (locSelect) {
         // Read once per wiring pass: a disabled (single-place) control never

@@ -3144,8 +3144,24 @@ function _wireRadarCellClick(slotEl) {
   slotEl.__tpRadarWired = true;
   var onClick = function (ev) {
     var t = ev && ev.target;
-    var cell = t && t.closest ? t.closest('[data-tp-radar],[data-tp-profile-section]') : null;
+    var cell = t && t.closest ? t.closest('[data-tp-radar],[data-tp-profile-section],[data-tp-loc-info]') : null;
     if (!cell) return;
+    // The Home Base cell shows a PLACE, so it opens the canonical read-only
+    // place-details sheet for that place when anything is set (user request:
+    // tapping the location should say what we know about it). The name is the
+    // value the cell already printed — no second lookup that could disagree
+    // with it — and an unset base stays inert (nothing to describe).
+    if (cell.hasAttribute && cell.hasAttribute('data-tp-loc-info')) {
+      var valEl = cell.querySelector ? cell.querySelector('.tele-cell-val') : null;
+      var placeName = valEl && valEl.textContent ? String(valEl.textContent).trim() : '';
+      try {
+        if (placeName && typeof window !== 'undefined'
+            && typeof window.globalOpenPlaceDetails === 'function') {
+          window.globalOpenPlaceDetails({ name: placeName });
+        }
+      } catch (_) { /* best-effort, like every other cell action */ }
+      return;
+    }
     // A cell that EDITS the fact it shows is a different control from one that
     // opens a widget panel: the emergency contact cell asks the profile for its
     // emergency section, through the one seam that knows where that editor
@@ -3184,9 +3200,9 @@ function _wireRadarCellClick(slotEl) {
 // trackers stay on the Active Trip surface.
 // `target` is the name of the WIDGET whose panel this cell opens, and it is
 // optional on purpose: a cell becomes a real <button> if and only if a panel
-// genuinely exists behind it. Home Base and Crew have no single panel of their
-// own, so they stay inert <div>s rather than shipping a button that opens
-// something unrelated. Emergency Contact is the exception: it has no WIDGET
+// genuinely exists behind it. Home Base has no widget panel of its own, but it
+// is a PLACE, so it opens the read-only place details (user request) instead of
+// staying inert; a fact with neither still renders a plain <div>. Emergency Contact is the exception: it has no WIDGET
 // panel, but it has an editor (the profile's emergency section), so it is a
 // button with a `profileSection` instead of a `target` (user request 2026-11).
 //
@@ -3197,13 +3213,18 @@ function _wireRadarCellClick(slotEl) {
 // emoji already aria-hidden), and _wireCardInspectorClick below already skips
 // clicks landing on a button, so a radar cell can no longer also trigger
 // "open this widget's full panel".
-function _teleCell(icon, title, val, state, target, profileSection) {
+function _teleCell(icon, title, val, state, target, profileSection, locInfo) {
   var inner = '<div class="tele-cell-left"><span class="tele-cell-icon" aria-hidden="true">' + icon + '</span><span class="tele-cell-title">' + _esc(title) + '</span></div><span class="tele-cell-val ' + (state || '') + '">' + _esc(val) + '</span>';
   if (profileSection) {
     return '<button type="button" class="tele-cell tele-cell-btn" data-tp-profile-section="' + _esc(profileSection) + '">' + inner + '</button>';
   }
   if (target) {
     return '<button type="button" class="tele-cell tele-cell-btn" data-tp-radar="' + _esc(target) + '">' + inner + '</button>';
+  }
+  // A PLACE with no widget panel behind it (Home Base): the cell still has
+  // something to open — what we know about that place (user request).
+  if (locInfo) {
+    return '<button type="button" class="tele-cell tele-cell-btn" data-tp-loc-info="" aria-haspopup="dialog">' + inner + '</button>';
   }
   return '<div class="tele-cell">' + inner + '</div>';
 }
@@ -3251,7 +3272,10 @@ function _buildDashboardRadar(locale) {
     // because it is a fact the reader can fix — so it is the one radar cell
     // that edits instead of navigating (user request 2026-11: "allow me to tap
     // and change the emergency SOS").
-    cells += _teleCell(f.icon, f.label, f.value, f.tone, f.target, f.key === 'sos' ? 'emergency' : null);
+    // `f.ok` gates the Home Base control: an UNSET base prints "Not set",
+    // and there is nothing to describe about it — that cell stays inert rather
+    // than opening an empty sheet for the words "Not set".
+    cells += _teleCell(f.icon, f.label, f.value, f.tone, f.target, f.key === 'sos' ? 'emergency' : null, (f.key === 'home' && f.ok) ? true : false);
   }
   return '<div class="tp-tracker-box td-radar-block" id="radar-block">'
     + '<div class="td-telemetry-strip" id="prep-telemetry">' + cells + '</div></div>';

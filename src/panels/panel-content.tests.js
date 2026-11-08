@@ -2906,6 +2906,57 @@ async function runTests() {
       'the coordinate pair renders once');
   });
 
+  // ─── One canonical opener for "what we know about this place" ────────
+  // The Forecast pill and the Trip Dialer's Home Base cell both DISPLAY a
+  // place and now open the same read-only sheet (user request). The opener is
+  // owned here, so those surfaces hand over a name — not a panel id, not a
+  // storage key — and cannot drift into two different "place info" surfaces.
+  await tester.group('globalOpenPlaceDetails opens the read-only sheet for a place', (t) => {
+    const home = { lat: 38.98, lon: -3.93, name: 'Ciudad Real' };
+    const storage = {
+      getItem: (key) => {
+        if (key === 'user_location_coords') return JSON.stringify({ lat: home.lat, lon: home.lon });
+        if (key === 'user_location_name') return home.name;
+        return null;
+      },
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    const win = loadPanel('SetLocationPanel.mjs', { localStorage: storage }, ['../components/SetLocationPicker.mjs']);
+    const w = win.window || win;
+    const calls = [];
+    const insp = {
+      mountPanel: function (id, props, opts) { calls.push({ id: id, props: props, opts: opts }); return true; },
+    };
+    w.globalRightInspector = insp;
+    if (win !== w) win.globalRightInspector = insp;
+
+    t.assert(typeof w.globalOpenPlaceDetails === 'function',
+      'the read-only sheet has ONE opener for every surface that shows a place');
+    t.assert(w.globalOpenPlaceDetails({ name: home.name }) === true,
+      'the opener mounts the sheet and reports success');
+    t.assert(calls.length === 1 && calls[0].id === 'place-details' && calls[0].props.viewOnly === true,
+      'it mounts the READ-ONLY place-details surface (never the home editor)');
+    t.assert(calls[0].props.lat === home.lat && calls[0].props.lon === home.lon,
+      'the home base itself gets the saved coordinates (the sheet draws a map from them)');
+
+    // A trip destination is a DIFFERENT place than the home base: borrowing the
+    // home coordinates there would draw the home pin under another city.
+    calls.length = 0;
+    w.globalOpenPlaceDetails({ name: 'Manchester' });
+    t.assert(calls.length === 1 && calls[0].props.lat === undefined && calls[0].props.lon === undefined,
+      'another place never inherits the home coordinates');
+
+    calls.length = 0;
+    w.globalOpenPlaceDetails({ name: 'Manchester', lat: 53.44, lon: -2.23 });
+    t.assert(calls.length === 1 && calls[0].props.lat === 53.44 && calls[0].props.lon === -2.23,
+      'coordinates the caller already has win over the saved home');
+
+    calls.length = 0;
+    t.assert(w.globalOpenPlaceDetails({}) === false && calls.length === 0,
+      'no name = nothing to describe, so the sheet never opens empty');
+  });
+
   await tester.group('PlaceDetailsPanel omits absent blocks and rejects non-http URLs', (t) => {
     const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
     const win = loadPanel('SetLocationPanel.mjs', { localStorage: storage }, ['../components/SetLocationPicker.mjs']);

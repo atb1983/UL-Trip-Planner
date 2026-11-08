@@ -497,8 +497,42 @@
     if (slotEl) slotEl.innerHTML = '';
   }
 
+  // ── Canonical place-details opener ───────────────────────────────────
+  // A surface that DISPLAYS a resolved place (the Forecast meta pill, the Trip
+  // Dialer's Home Base cell) knows the name but not the detail. This opens the
+  // read-only `place-details` sheet for it — the same panel the Active Trip's
+  // home-base card opens — so tapping a place that was only a label becomes
+  // "what do we know about it": coordinates, map, Wikipedia, saved notes.
+  //
+  // Coordinates are the caller's when it has them; otherwise the saved home's
+  // ONLY when the name really is the home base. Handing the home coordinates
+  // to a trip destination's name would draw the home pin under another city.
+  function globalOpenPlaceDetails(opts) {
+    opts = opts || {};
+    var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+    if (!insp || typeof insp.mountPanel !== 'function') return false;
+    var name = String(opts.name == null ? '' : opts.name).trim();
+    if (!name || name === '--') return false;
+    var props = { viewOnly: true, name: name };
+    var lat = (typeof opts.lat === 'number') ? opts.lat : null;
+    var lon = (typeof opts.lon === 'number') ? opts.lon : null;
+    if (lat === null) {
+      var home = _readHome();
+      if (home.lat !== null && _nameKeyPh(name) === _nameKeyPh(home.name)) {
+        lat = home.lat; lon = home.lon;
+      }
+    }
+    if (typeof lat === 'number' && typeof lon === 'number') { props.lat = lat; props.lon = lon; }
+    if (opts.wiki) props.wiki = opts.wiki;
+    try {
+      insp.mountPanel('place-details', props, { push: true });
+      return true;
+    } catch (_) { return false; }
+  }
+
   if (typeof window !== 'undefined') {
     window.SetLocationPanel = SetLocationPanel;
     window.globalOpenSetLocationSubpanel = globalOpenSetLocationSubpanel;
+    window.globalOpenPlaceDetails = globalOpenPlaceDetails;
   }
 })();
