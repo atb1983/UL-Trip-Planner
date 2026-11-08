@@ -2034,7 +2034,7 @@ var AT_SECONDARY_GRID_TEMPLATE = `
     </div>
     <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">📋</span>
-      <span class="ov-empty-txt">No additional items configured.</span>
+      <span class="ov-empty-txt" data-i18n="at.ov.secondary.empty">No additional items configured.</span>
     </div>
   </div>
 `;
