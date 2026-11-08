@@ -446,6 +446,15 @@ async function runTests() {
       'the CTA is a native button carrying the route hook');
     t.assert(html.indexOf('aria-label="Open the trip route to tag resupply stops"') !== -1,
       'and an accessible name that says where it goes');
+    // Compacted to one line (user request: "this is a widget so it should be
+    // simpler") — the detail still has to be reachable, so it rides the title
+    // and the region's accessible name instead of three lines of copy.
+    t.assert(/class="ht-resupply-warn" role="status" title="[^"]*carry limit 3 L/.test(html),
+      'the shortfall + carry limit ride the advisory tooltip');
+    t.assert(/class="ht-resupply-warn" role="status" title="[^"]*no restock stops tagged yet/.test(html),
+      'and so does the restock state');
+    t.assert(html.indexOf('class="ht-resupply-lead">Resupply needed<') !== -1,
+      'the visible line is the short lead, not the whole paragraph');
     t.assert(html.indexOf('role="status"') !== -1 && html.indexOf('role="alert"') === -1,
       'a standing fact about the plan is role=status, not an alert fired on every repaint');
 
