@@ -4377,14 +4377,14 @@ function mountActiveTripFull(slotEl, props) {
           // Go / No-Go Radar (real values)
           (state !== 'active' ? '<div class="atf-card" style="--atf-acc:#10b981;">' +
             '<div class="atf-card-head">' +
-              '<span class="atf-card-title"><span class="atf-chip">🟢</span> Pre-Trail Go / No-Go</span>' +
+              '<span class="atf-card-title"><span class="atf-chip">🟢</span> <span data-i18n="widget.activeTrip.goNoGo.title">' + _esc(_t('widget.activeTrip.goNoGo.title', 'Pre-Trail Go / No-Go')) + '</span></span>' +
               '<span class="atf-card-action" style="color:#10b981;">' + _esc(goAction) + '</span>' +
             '</div>' +
             '<div class="atf-gonogo-grid">' +
-              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
-              '<div class="atf-pillar" data-pillar="gear"><div class="atf-p-icon">🎒</div><div class="atf-p-title">Gear</div><div class="atf-p-val" id="atf-p-gear-val">' + _esc(gearVal) + '</div></div>' +
-              '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title">Safety</div><div class="atf-p-val">' + _esc(safetyVal) + '</div></div>' +
-              '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</div><div class="atf-p-title" data-i18n="widget.activeTrip.pillar.weather">' + _esc(_t('widget.activeTrip.pillar.weather', 'Weather')) + '</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="gear"><div class="atf-p-icon">🎒</div><div class="atf-p-title" data-i18n="widget.activeTrip.pillar.gear">' + _esc(_t('widget.activeTrip.pillar.gear', 'Gear')) + '</div><div class="atf-p-val" id="atf-p-gear-val">' + _esc(gearVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title" data-i18n="widget.activeTrip.pillar.safety">' + _esc(_t('widget.activeTrip.pillar.safety', 'Safety')) + '</div><div class="atf-p-val">' + _esc(safetyVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title" data-i18n="widget.activeTrip.pillar.prep">' + _esc(_t('widget.activeTrip.pillar.prep', 'Prep')) + '</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
             '</div>' +
             '<div class="atf-info-box" id="atf-pillar-info-box"></div>' +
           '</div>' : '') +
