@@ -15,16 +15,17 @@ function _t(key, fallback) {
 }
 
 var INTENSITY_PRESENTATION = [
-  { value: 'low',     icon: '🐢', label: 'Low' },
-  { value: 'mod',     icon: '🚶', label: 'Moderate' },
-  { value: 'high',    icon: '🏃', label: 'High' },
-  { value: 'veryHigh', icon: '🏃‍➡️', label: 'Very high' }
+  { value: 'low',     icon: '🐢', key: 'designer.what.intensity.low', label: 'Low' },
+  { value: 'mod',     icon: '🚶', key: 'designer.what.intensity.mod', label: 'Moderate' },
+  { value: 'high',    icon: '🏃', key: 'designer.what.intensity.high', label: 'High' },
+  { value: 'veryHigh', icon: '🏃‍➡️', key: 'designer.what.intensity.veryHigh', label: 'Very high' }
 ];
 
 function _intensityOptionsHtml(selected) {
   return INTENSITY_PRESENTATION.map(function (o) {
     var on = o.value === selected;
-    return '<button type="button" class="td-int-opt' + (on ? ' td-active' : '') + '" data-intensity="' + o.value + '" role="radio" aria-checked="' + on + '"><span class="td-int-icon" aria-hidden="true">' + o.icon + '</span><span class="td-int-label">' + o.label + '</span></button>';
+    var lbl = _t(o.key, o.label);
+    return '<button type="button" class="td-int-opt' + (on ? ' td-active' : '') + '" data-intensity="' + o.value + '" role="radio" aria-checked="' + on + '"><span class="td-int-icon" aria-hidden="true">' + o.icon + '</span><span class="td-int-label">' + lbl + '</span></button>';
   }).join('');
 }
 
@@ -42,7 +43,7 @@ export function getCustomActivityPickerHtml(options) {
           '<label class="td-field-label" for="' + nameId + '" data-i18n="designer.what.customName">Activity Name</label>' +
           '<div class="td-custom-input-wrapper">' +
             '<span class="td-custom-input-icon" aria-hidden="true">🎯</span>' +
-            '<input type="search" class="td-form-input td-custom-name-input" id="' + nameId + '" placeholder="e.g. Kayaking, Trail Running, Skiing" autocomplete="off" />' +
+            '<input type="search" class="td-form-input td-custom-name-input" id="' + nameId + '" placeholder="' + _t('designer.what.customNamePh', 'e.g. Kayaking, Trail Running, Skiing') + '" data-i18n-placeholder="designer.what.customNamePh" autocomplete="off" />' +
           '</div>' +
         '</div>' +
         '<div class="td-custom-field-group">' +
@@ -51,7 +52,7 @@ export function getCustomActivityPickerHtml(options) {
             _intensityOptionsHtml(selectedIntensity) +
           '</div>' +
         '</div>' +
-        '<div class="td-custom-hint-box"><span class="hint-ico" aria-hidden="true">💡</span><span>Define your custom activity parameters. This will dynamically recalculate carry weight and briefing telemetry.</span></div>' +
+        '<div class="td-custom-hint-box"><span class="hint-ico" aria-hidden="true">💡</span><span data-i18n="designer.what.customHint">' + _t('designer.what.customHint', 'Define your custom activity parameters. This will dynamically recalculate carry weight and briefing telemetry.') + '</span></div>' +
       '</div>' +
     '</div>';
 }
