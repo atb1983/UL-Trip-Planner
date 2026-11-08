@@ -37,7 +37,6 @@ const clientKey = api.normGearName;
 const serverSrc = fs.readFileSync(SERVER, 'utf8');
 const m = /function normGearKeyForMatch\(n\) \{([\s\S]*?)\n      \}/.exec(serverSrc);
 assert.ok(m, 'normGearKeyForMatch not found in server/rpc/gear-items.js — the guard lost its rule');
-// eslint-disable-next-line no-new-func
 const serverKey = new Function('return (function(n) {' + m[1] + '\n})')();
 
 test('server and browser agree on EVERY name in the corpus', () => {

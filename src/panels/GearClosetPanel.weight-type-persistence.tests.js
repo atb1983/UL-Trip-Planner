@@ -92,7 +92,6 @@ test('ROUND TRIP: what the server stores comes back as the flag the user set', (
   // The server's own vocabulary, exercised through its real parser.
   const m = /function parseSheetWeightType\(value\) \{([\s\S]*?)\n\}/.exec(SERVER);
   assert.ok(m, 'parseSheetWeightType not found');
-  // eslint-disable-next-line no-new-func
   const parse = new Function('return (function(value) {' + m[1] + '\n})')();
 
   // Cycle-type writes `String(nextType || 'g')`; the sheets column is written

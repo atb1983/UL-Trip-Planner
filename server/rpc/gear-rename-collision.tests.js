@@ -32,7 +32,6 @@ const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'panels', 'GearClosetPanel.
 // The server's own key, so "owned" is judged the same way here as in the guard.
 const km = /function normGearKeyForMatch\(n\) \{([\s\S]*?)\n {6}\}/.exec(SERVER);
 assert.ok(km, 'normGearKeyForMatch not found');
-// eslint-disable-next-line no-new-func
 const key = new Function('return (function(n) {' + km[1] + '\n})')();
 
 test('the rename guard refuses BEFORE the sheets mirror is called', () => {
