@@ -257,6 +257,12 @@ const toggleMultipleItemsPacked = z.union([
 // Mission state + user
 const getUserProfileStats = z.tuple([]);
 const getTripLogs = z.tuple([]);
+// The archive entry a finished trip writes. Deliberately loose: the entry is
+// the trip's whole record (missionParams, days, notes, review, advisories) and
+// every new field it gains is a legitimate addition, not a caller to review.
+// The handler is where it is made safe — reserved/operator keys stripped and
+// the serialized document bounded — because that is where it meets the DB.
+const saveTripLog = z.tuple([looseObj]);
 const syncRecentLocations = z.tuple([z.array(z.object({ name: z.string(), lat: z.number().nullable(), lon: z.number().nullable() }).passthrough()).max(20)]);
 const setMissionLockState = z.tuple([z.boolean()]);
 const getLastMissionState = z.tuple([]);
@@ -422,6 +428,7 @@ const rpcSchemas = {
   // ── user ───────────────────────────────────────────────────────────
   getUserProfileStats,
   getTripLogs,
+  saveTripLog,
   syncRecentLocations,
 
   // ── saved locations ────────────────────────────────────────────────

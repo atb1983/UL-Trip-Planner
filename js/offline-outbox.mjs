@@ -62,7 +62,13 @@
     // the RPC args array, unchanged, and `js/planned-trips.mjs` is the single
     // enqueuer — the id in the idempotency key is the record's own id.
     'planned.save': 'savePlannedTrip',
-    'planned.delete': 'deletePlannedTrip'
+    'planned.delete': 'deletePlannedTrip',
+    // v5: the archived trip record. `saveTripLog` upserts on the client's
+    // archiveId, so a replayed archive updates the row the trip already owns
+    // instead of adding a second copy of the trip to the history. Queued when
+    // the finish happens offline — without this the trip would exist only in
+    // the localStorage mirror, which sign-out wipes.
+    'trip.archive': 'saveTripLog'
   };
 
   // ── Storage identifiers ──────────────────────────────────────────────

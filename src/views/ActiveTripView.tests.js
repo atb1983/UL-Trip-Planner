@@ -14687,10 +14687,14 @@ tester.group('Group 36 — globalFinishMission archives to history, marks comple
     setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
     lastApiResult: { origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00' },
     journalRepo: { save: function (entry) { journalLogs.unshift(entry); } },
+    // The account copy of the archive (saveTripLog). Without this the finished
+    // trip lived only in the localStorage mirrors, which sign-out wipes.
+    API: { rpc: function () { apiCalls.push(Array.prototype.slice.call(arguments)); return Promise.resolve({ saved: true }); } },
     globalUpdateTripUI: function () {},
     globalShowPanel: function () {},
     globalShowToast: function () {},
   };
+  var apiCalls = [];
   // Seed an in-flight trip exactly as the shell would.
   ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00', durationDays: 2 }));
   ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
@@ -14717,6 +14721,18 @@ tester.group('Group 36 — globalFinishMission archives to history, marks comple
   var cache = cacheRaw ? JSON.parse(cacheRaw) : [];
   tester.assert(Array.isArray(cache) && cache.length === 1 && cache[0].title === 'Sierra',
     'finish writes the shell history cache (trip_dialed_pastLogs_cache)');
+  // The archive must reach the ACCOUNT too: the local mirrors are wiped at
+  // sign-out and refilled from getTripLogs, so a server-less archive vanished
+  // on the next login (user report).
+  var savedCall = null;
+  for (var _ai = 0; _ai < apiCalls.length; _ai++) {
+    if (apiCalls[_ai][0] === 'saveTripLog') { savedCall = apiCalls[_ai]; break; }
+  }
+  tester.assert(!!savedCall, 'finish persists the archived trip to the account (saveTripLog)');
+  tester.assert(savedCall && savedCall[1] && /^trip-/.test(savedCall[1].archiveId || ''),
+    'the persisted entry carries a stable archiveId (retry/outbox replay upserts)');
+  tester.assert(savedCall && legacyLogs[0] && legacyLogs[0].archiveId === savedCall[1].archiveId,
+    'the local mirror and the server copy share the same archiveId');
   // Marked completed.
   tester.assert(ls.getItem('is_mission_completed') === 'true' && sb.window.isMissionCompleted === true,
     'finish sets is_mission_completed=true in localStorage + window');

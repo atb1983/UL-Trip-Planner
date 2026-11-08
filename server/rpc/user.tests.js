@@ -28,9 +28,10 @@ async function run() {
     getGearRepo: () => gearRepo,
   });
 
-  assert.deepEqual([...USER_METHODS], ['getUserProfileStats', 'getTripLogs', 'syncRecentLocations']);
+  assert.deepEqual([...USER_METHODS], ['getUserProfileStats', 'getTripLogs', 'saveTripLog', 'syncRecentLocations']);
   assert.equal(userHandler.canHandle('getUserProfileStats'), true);
   assert.equal(userHandler.canHandle('getTripLogs'), true);
+  assert.equal(userHandler.canHandle('saveTripLog'), true);
   assert.equal(userHandler.canHandle('syncRecentLocations'), true);
   assert.equal(userHandler.canHandle('nope'), false);
 
@@ -105,6 +106,70 @@ async function run() {
     getGearRepo: () => gearRepo,
   });
   assert.deepEqual(await errTripHandler.execute('getTripLogs', [], 'user-a'), [], 'getTripLogs fails closed to empty array');
+
+  // saveTripLog — the archive entry reaches the account, sanitized and
+  // idempotent by the client's archiveId (an outbox replay must not duplicate)
+  const writes = { updates: [], inserts: [] };
+  const logDb = {
+    collection(name) {
+      assert.equal(name, 'trip_logs', 'saveTripLog writes the trip_logs collection');
+      return {
+        async updateOne(filter, update, opts) {
+          writes.updates.push({ filter, update, opts });
+          return { upsertedId: 'new-1' };
+        },
+        async insertOne(doc) {
+          writes.inserts.push(doc);
+          return { insertedId: { toString: () => 'ins-1' } };
+        },
+      };
+    },
+  };
+  const saveHandler = createUserHandler({
+    getDb: () => logDb,
+    getCurrentUser: () => ({ id: 'user-a' }),
+    getFavoritesRepo: () => favoritesRepo,
+    getGearRepo: () => gearRepo,
+  });
+  const saved = await saveHandler.execute('saveTripLog', [{
+    archiveId: 'trip-1',
+    title: 'Ridge',
+    userId: 'attacker',
+    _id: 'client-id',
+    '$set': { evil: true },
+    'a.b': 1,
+    createdAt: '1999-01-01',
+  }], 'user-a');
+  assert.equal(saved.saved, true);
+  assert.equal(saved.archiveId, 'trip-1');
+  assert.equal(writes.updates.length, 1, 'one upsert, keyed by archiveId');
+  assert.deepEqual(writes.updates[0].filter, { userId: 'user-a', archiveId: 'trip-1' });
+  assert.equal(writes.updates[0].opts.upsert, true);
+  const setDoc = writes.updates[0].update.$set;
+  assert.equal(setDoc.userId, 'user-a', 'userId is the session user, never the payload');
+  assert.equal(setDoc.title, 'Ridge', 'the real trip fields are stored');
+  assert.equal(Object.prototype.hasOwnProperty.call(setDoc, '$set'), false, 'operator keys are stripped');
+  assert.equal(Object.prototype.hasOwnProperty.call(setDoc, 'a.b'), false, 'dotted paths are stripped');
+  assert.equal(Object.prototype.hasOwnProperty.call(setDoc, '_id'), false, '_id is never client-controlled');
+  assert.ok(writes.updates[0].update.$setOnInsert.createdAt, 'createdAt is server-stamped');
+
+  await saveHandler.execute('saveTripLog', [{ title: 'No id' }], 'user-a');
+  assert.equal(writes.inserts.length, 1, 'an entry without an archiveId is inserted');
+  assert.equal(writes.inserts[0].userId, 'user-a');
+  assert.ok(writes.inserts[0].createdAt, 'the insert is timestamped server-side');
+
+  assert.equal((await anonHandler.execute('saveTripLog', [{ title: 'x' }], null)).saved, false,
+    'unauthenticated saves fail closed');
+  assert.equal((await saveHandler.execute('saveTripLog', [{ notes: 'x'.repeat(70 * 1024) }], 'user-a')).saved, false,
+    'an oversized entry is rejected, not stored');
+  const brokenSave = createUserHandler({
+    getDb: () => ({ collection() { return { async updateOne() { throw new Error('boom'); } }; } }),
+    getCurrentUser: () => ({ id: 'user-a' }),
+    getFavoritesRepo: () => favoritesRepo,
+    getGearRepo: () => gearRepo,
+  });
+  assert.equal((await brokenSave.execute('saveTripLog', [{ archiveId: 't' }], 'user-a')).saved, false,
+    'a DB failure is reported, never thrown at the transport');
 
   // syncRecentLocations — persists user's recent locations
   const syncResult = await userHandler.execute('syncRecentLocations', [[{ name: 'Madrid', lat: 40.4, lon: -3.7 }]], 'user-a');
