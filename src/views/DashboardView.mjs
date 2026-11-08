@@ -405,13 +405,16 @@ function _computeDaylight(lat, lon, now) {
   } catch (_) { return null; }
 }
 
-// ── Live hero sub line ─────────────────────────────────────────────────
-// The sub is a COUNTDOWN ("Sunrise in 39m", "3h 12m of daylight left") and it
-// was written once at mount, so the number then froze until something else
-// re-rendered the whole hero (user report: "the 39m doesn't update"). One
-// interval re-derives ONLY the sub line — never a full hero re-render, so the
-// chips, focus and the welcome animation are untouched. It re-arms on every
-// hero mount, and stops itself when the hero it was armed for leaves the DOM.
+// ── Live hero clock lines ──────────────────────────────────────────────
+// Both hero lines are readings of the CLOCK, and both used to be written once
+// at mount: the sub ("Sunrise in 39m") froze (user report: "the 39m doesn't
+// update") and so did the greeting, which for an active trip IS a countdown
+// ("DEPARTS IN 8 MINUTES · LEISURELY WALK IN LONDON") — it still read 8
+// minutes an hour later (user report: "this is not dynamic"). One interval
+// re-derives the greeting, the sub, and the time-of-day class/glyph — never a
+// full hero re-render, so the chips, focus and the welcome animation are
+// untouched. It re-arms on every hero mount, and stops itself when the hero it
+// was armed for leaves the DOM.
 var _heroSubTimer = null;
 var _heroSubWiring = null;
 
@@ -432,11 +435,26 @@ function _startHeroSubTicker(heroRoot, draft, locale) {
     try {
       // A re-mount supersedes this ticker: the wiring object is the identity.
       if (_heroSubWiring !== wiring) return;
-      if (wiring.root && wiring.root.isConnected === false) { _stopHeroSubTicker(); return; }
-      var el = wiring.root.querySelector('[data-bind="hero-sub"]');
-      if (!el) { _stopHeroSubTicker(); return; }
-      var next = buildActiveTripHero(wiring.draft, wiring.locale).sub;
-      if (next && el.textContent !== next) el.textContent = next;
+      if (!wiring.root || wiring.root.isConnected === false) { _stopHeroSubTicker(); return; }
+      var hero = buildActiveTripHero(wiring.draft, wiring.locale);
+      var subEl = wiring.root.querySelector('[data-bind="hero-sub"]');
+      if (subEl && hero.sub && subEl.textContent !== hero.sub) subEl.textContent = hero.sub;
+      // The greeting counts down too. Re-stamp it from the SAME builder the
+      // mount used, so the two can never disagree about the trip.
+      var greetEl = wiring.root.querySelector('[data-bind="hero-greeting"]');
+      if (greetEl && hero.greeting && greetEl.textContent !== hero.greeting) {
+        greetEl.textContent = hero.greeting;
+      }
+      // …and the palette/glyph follow the hour: crossing 12:00 or 18:00 used to
+      // keep yesterday's afternoon gradient until the next remount.
+      var time = resolveTimeOfDay();
+      if (greetEl && greetEl.className !== time.className) greetEl.className = time.className;
+      var emojiEl = wiring.root.querySelector('[data-bind="hero-emoji"]');
+      if (emojiEl) {
+        var glyph = _heroWeatherGlyph() || time.emoji;
+        if (glyph && emojiEl.textContent !== glyph) emojiEl.textContent = glyph;
+        emojiEl.__tdTimeOfDayGlyph = time.emoji;
+      }
     } catch (_) { /* a clock tick must never throw into the page */ }
   };
   _heroSubTimer = setInterval(tick, 30000);
