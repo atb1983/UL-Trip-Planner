@@ -7,6 +7,24 @@
 - **Static assets:** Served by Express (behind CDN/proxy in production)
 - **Build:** Vite + legacy GAS include pipeline → `public/`
 
+## Deploy builds (Render / Railway / Fly / any container)
+
+`public/` is generated (Vite + the legacy include pipeline) and is **not** in
+the repository, so the deploy itself must build it:
+
+| Setting | Value |
+|---|---|
+| Build command | `npm ci && npm run build` |
+| Start command | `npm start` |
+| Health check | `/api/health` |
+
+Skipping the build leaves the server with no `public/index.html`. Signed-in
+requests then get a 503 "The app is updating" page, and the deploy log carries a
+`static_bundle_missing` event (`BUNDLE_NOT_BUILT_AT_BOOT` at start,
+`BUNDLE_NOT_BUILT` on the request). Re-run the build and restart — no
+database or environment change is involved, and this is not a per-user cache
+problem: the bundle is served by the server, so every signed-in user sees it.
+
 ## Prerequisites
 - Node.js 18+ runtime environment
 - MongoDB Atlas cluster (or self-hosted MongoDB 6+)
