@@ -1409,6 +1409,7 @@
         'brand.feat.weather': 'Elevation-aware weather forecasts and sun/moon tracking',
         'brand.feat.crew': 'Crew logistics — share tents, stoves, and filters with your team',
         'brand.terms': 'Terms',
+        'brand.privacy': 'Privacy',
         'brand.support': 'Support',
         'brand.copyright': '© 2026 Trip Dialed',
         'home.link': 'Home',
@@ -1426,6 +1427,8 @@
         'auth.signup.cta': 'Create Account',
         'auth.terms.checkbox': 'I agree to the',
         'auth.terms.link': 'Terms & Conditions',
+        'auth.terms.and': 'and',
+        'auth.terms.privacy': 'Privacy Policy',
         'auth.terms.muted': 'Terms',
         'auth.forgot.link': 'Forgot password?',
         'auth.divider': 'or',
@@ -1478,6 +1481,7 @@
         'brand.feat.weather': 'Previsión meteorológica según elevación y seguimiento sol/luna',
         'brand.feat.crew': 'Logística de equipo — comparte tiendas, hornillos y filtros con tu grupo',
         'brand.terms': 'Términos',
+        'brand.privacy': 'Privacidad',
         'brand.support': 'Soporte',
         'brand.copyright': '© 2026 Trip Dialed',
         'home.link': 'Inicio',
@@ -1495,6 +1499,8 @@
         'auth.signup.cta': 'Crear cuenta',
         'auth.terms.checkbox': 'Acepto los',
         'auth.terms.link': 'Términos y Condiciones',
+        'auth.terms.and': 'y',
+        'auth.terms.privacy': 'Política de Privacidad',
         'auth.terms.muted': 'Términos',
         'auth.forgot.link': '¿Olvidaste tu contraseña?',
         'auth.divider': 'o',
@@ -1547,10 +1553,18 @@
       },
       apply() {
         document.querySelectorAll('[data-i18n]').forEach(el => {
-          const v = this.t(el.getAttribute('data-i18n'));
+          const key = el.getAttribute('data-i18n');
+          const v = this.t(key);
+          // A MISSING key must never be painted. t() answers the key itself when
+          // neither locale defines it, and writing that put raw tokens on the
+          // page ("auth.terms.and", "brand.privacy" — user report 2026-11).
+          // Leaving the element alone keeps the English text authored in the
+          // markup, which is the right fallback; the dictionary is still where a
+          // translation belongs.
+          if (!v || typeof v !== 'string' || v === key) return;
           // XSS-safety: only safe because every translation is hardcoded in this file.
           // If loading from a network source, sanitize via textContent.
-          if (typeof v === 'string' && v.indexOf('<') !== -1) {
+          if (v.indexOf('<') !== -1) {
             el.innerHTML = v;
           } else {
             el.textContent = v;
