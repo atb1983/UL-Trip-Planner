@@ -601,7 +601,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // The high+low pair stays two separate spans (grading + test contract)
     // inside a shared .fc-day-temps row.
     var cardsHtml = '';
-    var dayLabels = ['Today', 'Tue', 'Wed', 'Thu', 'Fri'];
+    var dayLabels = [_t('widget.forecast.today','Today'), _t('common.day.tue','Tue'), _t('common.day.wed','Wed'), _t('common.day.thu','Thu'), _t('common.day.fri','Fri')];
     for (var di = 0; di < 5; di++) {
       var isToday = di === 0;
       cardsHtml +=
@@ -1295,8 +1295,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
               '<span class="fc-hc-temp">' + _esc(hTemp) + '</span>' +
               // The chip is 66px wide and nowrap, so the amount rides in the
               // tooltip here (the hero and the day cards state it visibly).
-              '<span class="fc-hc-rain" title="' + _esc('Precipitation chance' + (precipMmText(hSlot.precipMm) ? ' · ' + precipMmText(hSlot.precipMm) : '')) + '"><span class="ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span>' + _esc(hRain) + '</span>' +
-              '<span class="fc-hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>' + _esc(hWind) + '</span>' +
+              '<span class="fc-hc-rain" title="' + _esc(_t('widget.forecast.precipChance','Precipitation chance') + (precipMmText(hSlot.precipMm) ? ' · ' + precipMmText(hSlot.precipMm) : '')) + '"><span class="ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span>' + _esc(hRain) + '</span>' +
+              '<span class="fc-hc-wind" title="' + _esc(_t('widget.forecast.windSpeed','Wind speed')) + '"><span class="ico" aria-hidden="true">💨</span>' + _esc(hWind) + '</span>' +
             '</div>';
           }
           scrollContainer.innerHTML = chipsHtml;

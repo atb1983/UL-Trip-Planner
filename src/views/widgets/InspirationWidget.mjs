@@ -554,6 +554,9 @@
     return short || n;
   }
 
+  function _inspIsLocalTravel(label){
+    try { var txt=String(label||'').replace(/<[^>]+>/g,''); var local=_t('dashboard.widget.inspiration.local','Local'); return txt.indexOf('Local')!==-1 || (local && txt.indexOf(local)!==-1); } catch(_){ return String(label||'').indexOf('Local')!==-1; }
+  }
   function _t(key, fallback) {
     var value = fallback || key;
     try {
@@ -671,7 +674,7 @@
     }
     if (distVal) {
       chipsHtml += '<span class="insp-chip">📏 ' + distVal + '</span>';
-    } else if (choice.travelLabel && choice.travelLabel.indexOf('Local') === -1) {
+    } else if (choice.travelLabel && !_inspIsLocalTravel(choice.travelLabel)) {
       var strippedLabel = choice.travelLabel.replace(/<[^>]+>/g, '').replace(/^[📍🔭📏\s]+/, '').trim();
       if (strippedLabel) {
         chipsHtml += '<span class="insp-chip">🔭 ' + strippedLabel + '</span>';
@@ -704,7 +707,7 @@
         chipsHtml +
         '<div class="insp-cta-row">' +
           '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="' + ctaAria + '">' +
-            (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? createCta : planCta) + ' <span class="insp-cta-arrow">→</span>' +
+            (_inspIsLocalTravel(choice.travelLabel) ? createCta : planCta) + ' <span class="insp-cta-arrow">→</span>' +
           '</button>' +
         '</div>' +
       '</div>';
