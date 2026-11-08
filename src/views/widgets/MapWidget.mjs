@@ -464,7 +464,16 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   }
 
   function _renderPopulated(slotEl, name, lat, lon, cache, loading, error, isActive) {
-    slotEl.innerHTML = populatedTemplate(isActive);
+    var variant = isActive === true ? 'active' : 'home';
+    // A refresh is not a re-mount. The card is refreshed several times while
+    // the app boots (mount → cached place → server place → widget state), and
+    // rewriting innerHTML each time throws away the preview host, so Leaflet
+    // builds a new map and repaints every tile — the 3-4 visible flashes.
+    // Same card shape in, same DOM out: only the bound values change.
+    if (slotEl._dashMapVariant !== variant) {
+      slotEl.innerHTML = populatedTemplate(isActive);
+      slotEl._dashMapVariant = variant;
+    }
     // Never surface the internal geocoder-fallback marker ("(no-server-geocoder)
     // 38.9838, -3.9305") — it is plumbing, not copy. When the marker is all
     // there is, the coordinate pair itself is the honest label, the same
@@ -620,6 +629,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
 
     if (!coords || !name) {
       slotEl.innerHTML = emptyTemplate();
+      slotEl._dashMapVariant = null;
       // F15: clear the populated branch's interactive affordances — without
       // this a re-mount into the empty state still announces as a button.
       // (_dashMapOpenHomeWired stays true so the delegated listeners are never
@@ -702,6 +712,8 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   function unmountMapWidget(slotEl) {
     if (!slotEl) return;
     _stopGpsWatch(slotEl);
+    // The slot is going away: the next mount must rebuild the markup.
+    slotEl._dashMapVariant = null;
     try {
       var preview = slotEl.querySelector('#dash-map-preview');
       // The seam owns the instance + handles it created, so its teardown is the
