@@ -77,8 +77,24 @@ import { policyFor, ttlFor } from './rpc-cache-policy.mjs';
  * Node/test contexts, with the documented localhost dev default as the
  * last resort.
  */
+function nativeApiBaseUrl() {
+  try {
+    if (typeof window === 'undefined') return '';
+    const cap = window.Capacitor;
+    if (!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform())) return '';
+    const override = (window.__TRIP_DIALED_API_BASE_URL || window.__MOBILE_API_BASE_URL || '').toString().trim();
+    return (override ? override.replace(/\/+$/, '') : 'https://trip-dialed-app.onrender.com/api');
+  } catch (_) { return ''; }
+}
+
 export function resolveApiBaseUrl() {
   if (typeof window !== 'undefined' && window.location && window.location.origin) {
+    // Capacitor bundled shells run from a local app origin (capacitor://localhost,
+    // https://localhost, file://, etc.). Relative `/api` calls then hit the shell,
+    // which serves HTML instead of JSON and triggers `Unexpected token '<'` parse
+    // errors. In native Capacitor builds, route API calls to the hosted backend.
+    const nativeBase = nativeApiBaseUrl();
+    if (nativeBase) return nativeBase;
     return window.location.origin + '/api';
   }
   return (typeof process !== 'undefined' && process.env && process.env.API_URL) || 'http://localhost:3000/api';
@@ -105,7 +121,9 @@ let csrfTokenPromise = null;
 
 export function getCsrfToken() {
   if (!csrfTokenPromise) {
-    csrfTokenPromise = apiGet('/api/auth/csrf')
+    const nativeBase = nativeApiBaseUrl();
+    const csrfUrl = nativeBase ? (nativeBase.replace(/\/+$/, '') + '/auth/csrf') : '/api/auth/csrf';
+    csrfTokenPromise = apiGet(csrfUrl)
       .then((data) => (data && data.token) || null)
       .catch((err) => {
         csrfTokenPromise = null;
@@ -357,7 +375,9 @@ export async function rpc(method, ...args) {
 
   let response;
   try {
-    response = await offlineAwareFetch('/api/rpc', {
+    const nativeBase = nativeApiBaseUrl();
+    const rpcUrl = nativeBase ? (nativeBase.replace(/\/+$/, '') + '/rpc') : '/api/rpc';
+    response = await offlineAwareFetch(rpcUrl, {
       method: 'POST',
       headers,
       credentials: 'same-origin',
@@ -493,7 +513,9 @@ function _offlineError(target, reason) {
  */
 export async function apiGet(path, opts) {
   const options = opts || {};
-  if (typeof path !== 'string' || path.indexOf('/api/') !== 0) {
+  const nativeBase = nativeApiBaseUrl();
+  const isNativeApiPath = !!(nativeBase && typeof path === 'string' && path.indexOf(nativeBase) === 0 && path.indexOf('/api/') >= 0);
+  if (typeof path !== 'string' || (path.indexOf('/api/') !== 0 && !isNativeApiPath)) {
     // The table is the allowlist: a non-/api target has no policy and could not
     // be gated, so it is refused rather than passed through ungated.
     throw new Error('API.apiGet: path must be an /api/ target');
@@ -524,7 +546,7 @@ export async function apiGet(path, opts) {
   if (gated && getMonitorStatus() === 'offline') return serveOffline('monitor-offline');
 
   const headers = Object.assign({ Accept: 'application/json' }, options.headers || {});
-  const url = path.indexOf('://') >= 0 ? path : API_BASE_URL.replace(/\/api$/, '') + path;
+  const url = path.indexOf('://') >= 0 ? path : (API_BASE_URL.replace(/\/api\/?$/, '') + path);
   let response;
   try {
     response = await offlineAwareFetch(url, {
