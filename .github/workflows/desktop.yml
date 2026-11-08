@@ -24,6 +24,11 @@ jobs:
       - run: npm test
 
   package:
+    # Desktop installers are a RELEASE artifact, not a per-commit check: they
+    # download Electron and package twice (macOS + Windows) on every push for a
+    # result nobody consumes. Build them on tags only; unit tests still run on
+    # every push and PR.
+    if: startsWith(github.ref, 'refs/tags/') && github.event_name == 'push'
     name: Package (${{ matrix.os }})
     strategy:
       fail-fast: false
