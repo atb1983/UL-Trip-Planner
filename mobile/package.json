@@ -21,6 +21,8 @@
     "apk:full": "npm run build:web && npx cap sync android && bash scripts/build-apk.sh",
     "bundle:release": "bash scripts/build-apk.sh bundleRelease",
     "bundle:release:full": "npm run build:web && npx cap sync android && bash scripts/build-apk.sh bundleRelease",
+    "android:version": "bash scripts/android-version.sh",
+    "upload:android:firebase": "bash scripts/upload-android-firebase.sh",
     "upload:android:internal": "bash scripts/upload-android-internal.sh",
     "upload:ios:internal": "bash scripts/upload-ios-internal.sh",
     "test": "node tests/config.tests.js && node tests/origin-policy.tests.js"
