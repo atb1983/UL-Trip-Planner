@@ -491,8 +491,15 @@ const emailService = createEmailService({
   allowDevSend: process.env.EMAIL_ALLOW_DEV_SEND === 'true',
   client: resendClient,
 });
-bootLog('CONFIG', 'Email provider: ' + (emailService.canSendReal() ? 'Resend (live)' : 'dev simulator')
+const mailReady = emailService.canSendReal();
+bootLog('CONFIG', 'Email provider: ' + (mailReady ? 'Resend (live)' : 'dev simulator')
   + ' (recipients honored, HTML escaped, plain-text alternatives included)');
+if (!mailReady && productionEnvironment) {
+  // Verification email is the ONLY way an account becomes usable, so a
+  // production boot without a mail provider is a broken registration flow,
+  // not a cosmetic warning: the account is created and the link never arrives.
+  console.error('[CONFIG] RESEND_API_KEY is not set in production — email verification cannot be delivered.');
+}
 
 function getBaseUrl(req) {
   return getEmailBaseUrl({ configuredBaseUrl: process.env.APP_BASE_URL, req });
