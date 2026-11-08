@@ -289,7 +289,11 @@
       + '<div class="prof-meta">'
       + '<div class="prof-name">' + _esc(p.displayName) + '</div>'
       + (p.displayName
-        ? '<div class="prof-handle">@' + _esc(p.displayName.toLowerCase().replace(/\\s+/g, '.')) + ' · ' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>'
+        // `\s` is WHITESPACE. The pattern used to be written `/\\s+/g` in the
+        // source, which is a backslash followed by a literal "s" — it matched
+        // nothing, so the handle printed the raw display name ("@alejandro
+        // franco núñez") instead of the mockup's slug ("@alejandro.franco.núñez").
+        ? '<div class="prof-handle">@' + _esc(p.displayName.trim().toLowerCase().replace(/\s+/g, '.')) + ' · ' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>'
         : '<div class="prof-handle">' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>')
       + '<div class="prof-stats-row">'
       + '<div class="prof-stat-item"><span class="prof-stat-val">' + p.tripsCount + '</span><span class="prof-stat-lbl">' + _t('panel.profile.trips', 'Trips') + '</span></div>'
