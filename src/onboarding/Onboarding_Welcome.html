@@ -1898,10 +1898,38 @@
     }
 
     reportProgress(35, "Saving gear to your workspace...", 'loader.sampleGear.saving');
+    // The generated items ARE the closet now, so put them where every reader
+    // looks BEFORE any surface mounts: through the ONE owner
+    // (`gearClosetStore.write` — the global, both storage keys, one announce).
+    //
+    // This step was missing, and it is why onboarding called
+    // `getGearLibraryFull` dozens of times (user report). The import wrote the
+    // server, IndexedDB and `gear_items`, but never `td_gear_closet`, so every
+    // gear surface that found an empty local closet re-read it from the server:
+    // `GearClosetWidget.mount` (empty branch), the optimizer's
+    // `_ensureClosetLoaded`, `gearClosetStore.refresh`, the closet panel's
+    // mount. Each of those is a RAW `API.rpc`, which has no cache read and no
+    // coalescing — `js/api.service.mjs` merely STORES an offline copy after
+    // every successful read (the `[CACHE] STORE … caller=service.mjs` lines;
+    // that label is the stack regex chopping `api.service.mjs`). One entry per
+    // read, and nothing ever read them back.
+    try {
+      if (window.gearClosetStore && typeof window.gearClosetStore.write === 'function') {
+        window.gearClosetStore.write(items);
+      }
+    } catch (_) { /* no store on this host — the server copy below still lands */ }
     await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
     reportProgress(70, "Caching your gear for offline use...", 'loader.sampleGear.saving');
     await window.GearDataImporter.cacheData('Master Gear', items);
     window.API.rpc('importGearItemsBulk', items).catch(function() {});
+    // The library just changed, so drop the declared offline copy
+    // (`rpc-cache-policy.mjs`: invalidation 'gear-import') — otherwise a surface
+    // that reads through `cachedRpc` could still be handed the pre-import list.
+    try {
+      if (window.AppCache && typeof window.AppCache.invalidateMethod === 'function') {
+        window.AppCache.invalidateMethod('getGearLibraryFull');
+      }
+    } catch (_) { /* the cache must never break the import */ }
     reportProgress(85, "Finishing up...", 'loader.sampleGear.saving');
     await new Promise(r => setTimeout(r, 200));
     // Phase 6a §10.5 — defensive write (see Storage.mjs).

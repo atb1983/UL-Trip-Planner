@@ -264,6 +264,10 @@ const sandbox = {
   location: mockWindow.location,
   URLSearchParams: globalThis.URLSearchParams,
   DOMException: globalThis.DOMException,
+  // globalImportSampleGear paces its loader with `setTimeout`; a vm context has
+  // no timers of its own unless they are injected.
+  setTimeout: globalThis.setTimeout,
+  clearTimeout: globalThis.clearTimeout,
   Storage: { importState: { markSampleLoaded: () => {} } },
   _presetInfoStyleInjected: false,
   _ensurePresetInfoStyles: function() {
@@ -759,6 +763,50 @@ async function runTests() {
       'the chip render sets the per-category --chip-accent custom property (user request: chip accents)');
     t.assert(/ob-gear-chip-ico/.test(scriptBody) && /ob-gear-chip-count/.test(scriptBody),
       'the icon + count child spans are still rendered inside the chip');
+  });
+
+  // ── 6b4. globalImportSampleGear — the closet lands where readers look ──
+  // USER REPORT: "we are calling getGearLibrary too many times (when importing
+  // gear defaults (welcome page))". The generated starter gear was written to
+  // the server + IndexedDB only, never through `gearClosetStore` — so every
+  // gear surface that found an empty local closet re-read the library from the
+  // server, on a raw uncached `API.rpc` that merely STOREs an AppCache entry
+  // per call. This group pins the fix: the import populates the closet through
+  // its ONE owner, never re-reads the library it just built, and invalidates
+  // the declared offline copy.
+  await tester.group('globalImportSampleGear — starter closet lands locally (no library re-reads)', async (t) => {
+    const rpcCalls = [];
+    const writes = [];
+    const invalidated = [];
+    const prevImporter = sandbox.window.GearDataImporter;
+    const prevApi = sandbox.window.API;
+    sandbox.window.GearDataImporter = { cacheData: () => Promise.resolve() };
+    sandbox.window.API = {
+      rpc: (method) => { rpcCalls.push(method); return Promise.resolve([]); }
+    };
+    sandbox.window.gearClosetStore = { write: (items) => { writes.push(items); return true; } };
+    sandbox.window.AppCache = { invalidateMethod: (m) => { invalidated.push(m); } };
+    let count = 0;
+    try {
+      count = await sandbox.window.globalImportSampleGear();
+    } finally {
+      sandbox.window.gearClosetStore = undefined;
+      sandbox.window.AppCache = undefined;
+      sandbox.window.GearDataImporter = prevImporter;
+      sandbox.window.API = prevApi;
+    }
+
+    t.assert(count > 0, 'the importer reports the generated item count');
+    t.assert(writes.length === 1,
+      'the generated items are written through gearClosetStore EXACTLY once (one owner, one announce)');
+    t.assert(writes[0] && writes[0].length === count,
+      'that write carries the same items the import seeded (' + count + ' rows)');
+    t.assert(rpcCalls.indexOf('getGearLibraryFull') === -1,
+      'the import never re-reads the library it just built (no getGearLibraryFull call)');
+    t.assert(rpcCalls.indexOf('seedCategoryServer') !== -1,
+      'the server seed still runs');
+    t.assert(invalidated.indexOf('getGearLibraryFull') !== -1,
+      'the declared offline library copy is invalidated after the import');
   });
 
   // ── 6c. CSV import removal pins (user request 2026-08) ───────────
