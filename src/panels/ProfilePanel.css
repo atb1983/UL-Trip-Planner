@@ -346,47 +346,146 @@ button.prof-pill,
 .prof-form-btn--danger:hover { background: rgba(239,68,68,0.20); box-shadow: 0 8px 20px rgba(239,68,68,0.16); }
 
 /* ── Edit subpanel form fields ─────────────────────────────────── */
-.prof-edit-field { margin-bottom: 10px; }
-.prof-edit-field label {
-  display: block; font-size: 10px; font-weight: 700; color: var(--text-secondary,#94a3b8);
-  text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px;
+/* ONE vertical rhythm: the form wrapper owns the spacing (flex gap) and the
+   fields contribute none, so a hint, a disclosure and a textarea all sit on
+   the same measure instead of each field guessing a margin. */
+.prof-edit-form { display: flex; flex-direction: column; gap: 16px; }
+.prof-edit-form .prof-edit-field { margin-bottom: 0; }
+.prof-edit-field { margin-bottom: 12px; }
+.prof-edit-field:last-child { margin-bottom: 0; }
+/* Direct-child labels only: the field heading is a label, the hint below it is
+   copy (see .prof-edit-hint) — one selector for both made hints shout. */
+.prof-edit-field > label,
+.prof-edit-field > .prof-edit-label {
+  display: block; margin-bottom: 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+  text-transform: uppercase; color: var(--text-secondary,#94a3b8);
 }
 .prof-edit-input {
-  width: 100%; padding: 8px 10px; border-radius: var(--radius-sm,8px);
-  background: rgba(255,255,255,0.05); border: 1px solid var(--border-mockup,rgba(255,255,255,0.10));
-  color: var(--text-primary,#f8fafc); font-size: 12px; font-family: inherit; outline: none;
-  transition: border-color .15s ease, box-shadow .15s ease; box-sizing: border-box;
+  width: 100%; min-height: 44px; padding: 10px 12px; box-sizing: border-box;
+  background-color: rgba(255,255,255,0.045);
+  border: 1px solid var(--border-mockup,rgba(255,255,255,0.12));
+  border-radius: 10px; color: var(--text-primary,#f8fafc);
+  font-size: 13px; font-family: inherit; line-height: 1.4;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
 }
-.prof-edit-input:focus { border-color: rgba(6,182,212,0.55); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
-.prof-edit-textarea { resize: vertical; min-height: 60px; line-height: 1.4; }
+.prof-edit-input:hover { border-color: rgba(255,255,255,0.20); background-color: rgba(255,255,255,0.06); }
+.prof-edit-input:focus { border-color: rgba(6,182,212,0.55); background-color: rgba(6,182,212,0.06); box-shadow: 0 0 0 3px rgba(6,182,212,0.14); }
+.prof-edit-input:focus-visible { outline: 2px solid var(--accent,#06b6d4); outline-offset: 2px; }
+.prof-edit-input::placeholder { color: var(--text-tertiary,#64748b); opacity: 1; }
+.prof-edit-input:disabled { opacity: .55; cursor: not-allowed; }
+.prof-edit-input[aria-invalid="true"] { border-color: rgba(239,68,68,0.60); box-shadow: 0 0 0 3px rgba(239,68,68,0.14); }
+.prof-edit-textarea { min-height: 84px; padding-top: 10px; resize: vertical; line-height: 1.5; }
+.prof-edit-field select.prof-edit-input {
+  cursor: pointer; padding-right: 36px;
+  -webkit-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%2394a3b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+
+/* Field copy: lowercase, secondary, wrapping — never the uppercase label
+   treatment it used to inherit by being a <label>. */
+.prof-edit-hint {
+  display: block; margin: 8px 0 0;
+  font-size: 11px; font-weight: 500; line-height: 1.5;
+  color: var(--text-tertiary,#64748b); letter-spacing: 0; text-transform: none;
+}
+
+/* Value + unit read as ONE control: the unit is an inset suffix, and the
+   group (not the bare input) carries the focus ring. */
+.prof-edit-inline {
+  display: flex; align-items: stretch; overflow: hidden;
+  border: 1px solid var(--border-mockup,rgba(255,255,255,0.12));
+  border-radius: 10px; background-color: rgba(255,255,255,0.045);
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.prof-edit-inline:hover { border-color: rgba(255,255,255,0.20); }
+.prof-edit-inline:focus-within {
+  border-color: rgba(6,182,212,0.55); background-color: rgba(6,182,212,0.06);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.14);
+}
+.prof-edit-inline .prof-edit-input {
+  flex: 1 1 auto; min-width: 0; min-height: 42px;
+  border: 0; border-radius: 0; background-color: transparent; box-shadow: none;
+}
+.prof-edit-inline .prof-edit-input:hover,
+.prof-edit-inline .prof-edit-input:focus,
+.prof-edit-inline .prof-edit-input:focus-visible {
+  outline: none; border-color: transparent;
+  background-color: transparent; box-shadow: none;
+}
+.prof-edit-unit {
+  flex: 0 0 auto; display: flex; align-items: center; padding: 0 12px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase;
+  color: var(--text-tertiary,#64748b);
+  background-color: rgba(255,255,255,0.05);
+  border-left: 1px solid var(--border-mockup,rgba(255,255,255,0.10));
+}
+
+/* Two short numbers share a row; a single column below 360px keeps the unit
+   suffix from squeezing the value. */
+.prof-edit-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 360px) { .prof-edit-pair { grid-template-columns: 1fr; } }
+
+/* ── Edit subpanel: optional "better estimates" disclosure ──────── */
+/* Scoped to this panel's form (a bare summary/input rule would land in the one
+   global cascade). Sentence case at reading size: it is a section title, not a
+   field label, so it must not shout in caps like one. */
+.prof-edit-optional {
+  border: 1px solid var(--border-mockup,rgba(255,255,255,0.10)); border-radius: 12px;
+  background-color: rgba(255,255,255,0.025); overflow: hidden;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.prof-edit-optional:hover { border-color: rgba(255,255,255,0.18); }
+.prof-edit-optional[open] { border-color: rgba(6,182,212,0.28); background-color: rgba(6,182,212,0.035); }
+.prof-edit-optional summary {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 10px 14px; box-sizing: border-box;
+  cursor: pointer; list-style: none;
+  font-size: 12px; font-weight: 700; letter-spacing: 0;
+  text-transform: none; color: var(--text-secondary,#94a3b8);
+  transition: color .15s ease;
+}
+.prof-edit-optional summary:hover { color: var(--text-primary,#f8fafc); }
+.prof-edit-optional[open] summary { color: var(--text-primary,#f8fafc); }
+.prof-edit-optional summary::-webkit-details-marker { display: none; }
+.prof-edit-optional summary::before {
+  content: ''; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%;
+  background-color: var(--accent,#06b6d4); opacity: .8;
+}
+.prof-edit-optional summary::after {
+  content: ''; margin-left: auto; flex: 0 0 auto; width: 7px; height: 7px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); opacity: .7;
+  transition: transform .15s ease;
+}
+.prof-edit-optional[open] summary::after { transform: rotate(-135deg); }
+.prof-edit-optional summary:focus-visible { outline: 2px solid var(--accent,#06b6d4); outline-offset: -2px; border-radius: 12px; }
+.prof-edit-optional-body {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 14px 14px 16px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+.prof-edit-optional-body .prof-edit-hint { margin: 0; }
+.prof-edit-optional-body .prof-edit-field { margin-bottom: 0; }
 
 /* ── Edit subpanel error message ──────────────────────────────── */
-/* ── Edit subpanel: optional "better estimates" disclosure ──────── */
-/* Collapsed by default and scoped to this panel's form — a bare
-   summary/input rule would land in the one global cascade. */
-.prof-edit-optional { margin-bottom: 10px; border: 1px solid var(--border-mockup,rgba(255,255,255,0.10)); border-radius: var(--radius-sm,8px); background: rgba(255,255,255,0.03); }
-.prof-edit-optional summary {
-  padding: 8px 10px; cursor: pointer; list-style: none;
-  font-size: 10px; font-weight: 700; color: var(--text-secondary,#94a3b8);
-  text-transform: uppercase; letter-spacing: 0.6px;
-  display: flex; align-items: center; gap: 6px; min-height: 44px; box-sizing: border-box;
+/* An inline alert, not a red line: the left bar carries the signal so the
+   copy itself can stay legible at 12px. */
+.prof-edit-error {
+  display: none; margin: 0; padding: 10px 12px; border-radius: 10px;
+  background-color: rgba(239,68,68,0.10);
+  border: 1px solid rgba(239,68,68,0.28); border-left: 3px solid var(--critical,#ef4444);
+  color: var(--critical,#ef4444); font-size: 12px; font-weight: 700; line-height: 1.45;
 }
-.prof-edit-optional summary::-webkit-details-marker { display: none; }
-.prof-edit-optional summary::before { content: '▸'; font-size: 10px; color: var(--accent,#06b6d4); transition: transform .15s ease; }
-.prof-edit-optional[open] summary::before { transform: rotate(90deg); }
-.prof-edit-optional summary:focus-visible { outline: 2px solid var(--accent,#06b6d4); outline-offset: -2px; border-radius: var(--radius-sm,8px); }
-.prof-edit-optional-body { padding: 0 10px 10px; }
-.prof-edit-optional-body .prof-edit-hint { margin: 0 0 8px; }
-/* Value + unit on one row (the number input keeps the panel's own styling). */
-.prof-edit-inline { display: flex; align-items: center; gap: 8px; }
-.prof-edit-inline .prof-edit-input { flex: 1 1 auto; min-width: 0; }
-.prof-edit-unit { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: var(--text-tertiary,#64748b); }
-.prof-edit-optional select.prof-edit-input { cursor: pointer; }
 
-.prof-edit-error { display: none; font-size: 11px; color: var(--critical,#ef4444); padding: 6px 0; }
-
-/* ── Edit subpanel save button ─────────────────────────────────── */
-.prof-save-btn { margin-top: 12px; width: 100%; }
+/* ── Edit subpanel footer ─────────────────────────────────────── */
+.prof-edit-actions {
+  display: flex; flex-direction: column; gap: 12px;
+  margin-top: 4px; padding-top: 16px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+}
+.prof-save-btn { width: 100%; height: 44px; margin-top: 0; font-size: 12px; border-radius: 10px; }
 
 /* ── Basic tier badge fallback ─────────────────────────────────── */
 .prof-tier-badge-lg--basic {
@@ -398,7 +497,9 @@ button.prof-pill,
 /* ── Reduced motion ────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .prof-plugin-card, .prof-pill, .prof-form-btn, .prof-section-action,
-  .prof-field, .prof-link-row, .prof-section { transition: none !important; }
+  .prof-field, .prof-link-row, .prof-section, .prof-edit-input,
+  .prof-edit-inline, .prof-edit-optional, .prof-edit-optional summary,
+  .prof-edit-optional summary::after { transition: none !important; }
 }
 
 /* ── Responsive ─────────────────────────────────────────────────── */

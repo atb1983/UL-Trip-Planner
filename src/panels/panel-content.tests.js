@@ -4650,6 +4650,47 @@ async function runTests() {
   // body range 35–200 kg, no pack presets, no inline footer: the panel's
   // own Save commits). The value persists in td_user_profile.weight (kg)
   // and the full view shows it formatted in the Account section.
+  // Edit-profile form chrome (user request: "the CSS is not great"). The
+  // fields, the disclosure and the footer sit on ONE rhythm; every control has
+  // a visible keyboard ring, a 44px touch target and an error state. The panel
+  // is mount-only, so these are markup + CSS contracts on the real sources.
+  await tester.group('ProfilePanel: edit-form chrome is scoped, accessible and shared', (t) => {
+    const src = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+    const css = readSrc(path.join(__dirname, 'ProfilePanel.css'), 'utf8');
+
+    t.assert(src.indexOf('class="sp-detail-body prof-edit-form"') !== -1,
+      'the edit body carries the shared form wrapper (one vertical rhythm)');
+    ['autocomplete="name"', 'autocomplete="email"', 'autocomplete="url"'].forEach((attr) => {
+      t.assert(src.indexOf(attr) !== -1, 'edit fields opt into autofill: ' + attr);
+    });
+    // A <label> with no `for` labels nothing; the picker names its own inputs.
+    t.assert(src.indexOf('<div class="prof-edit-label">\' + _t(\'panel.profile.weight\'') !== -1,
+      'the weight heading is text, not an orphan <label>');
+    t.assert(!/<label[^>]*class="prof-edit-hint"/.test(src),
+      'hints are paragraphs — never a second <label> pointing at an input');
+    t.assert(src.indexOf('<div class="prof-edit-pair">') !== -1,
+      'height + age share one row');
+    t.assert(src.indexOf('<div class="prof-edit-actions">') !== -1,
+      'the error + Save live in their own footer');
+
+    [
+      '.prof-edit-form {',
+      '.prof-edit-pair {',
+      '.prof-edit-actions {',
+      '.prof-edit-input:focus-visible',
+      '.prof-edit-input[aria-invalid="true"]',
+      '.prof-edit-inline:focus-within',
+      '.prof-edit-optional[open]',
+      '.prof-edit-hint {'
+    ].forEach((sel) => t.assert(css.indexOf(sel) !== -1, 'edit-form CSS defines ' + sel));
+    t.assert(/\.prof-edit-input \{[^}]*min-height: 44px/.test(css),
+      'edit inputs are 44px touch targets');
+    t.assert(/\.prof-edit-optional summary \{[^}]*min-height: 44px/.test(css),
+      'the disclosure row is a 44px touch target');
+    t.assert(!/^\s*(label|input|select|textarea) \{/m.test(css),
+      'no bare element selectors — one global cascade, class-scoped only');
+  });
+
   await tester.group('ProfilePanel: weight field uses the canonical weight picker + persists', (t) => {
     const src = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
 
