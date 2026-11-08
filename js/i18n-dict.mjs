@@ -4072,6 +4072,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.title.trailTips': 'Trail Tips',
     'widget.trailTip.pack-light.title': "Pack Light",
     'widget.trailTip.pack-light.body': "Every gram counts. Aim for a base weight under 4.5 kg (10 lbs).",
+    // Seeded My Notes for a brand-new account (Onboarding_Welcome.html): the
+    // notes are written into the user's own data at signup, so they are
+    // resolved in the onboarding locale rather than stored in English.
+    'onboarding.sampleNote.essentials': 'Pack the hiking essentials: map, headlamp, first-aid kit, extra layers and a whistle.',
+    'onboarding.sampleNote.weather': 'Check the trailhead weather before you go — afternoon storms are common in the high country.',
+    'onboarding.sampleNote.water': 'Plan water refills: filter from streams every 5–8 km along the ridge.',
+    'onboarding.sampleNote.weight': 'Weigh your pack after packing — aim for a base weight under 4.5 kg.',
     'widget.trailTip.hydrate-smart.title': "Hydrate Smart",
     'widget.trailTip.hydrate-smart.body': "Drink before you feel thirsty. Carry at least 1L per 5 km of hiking.",
     'widget.trailTip.break-in-boots.title': "Break In Boots",
@@ -11038,6 +11045,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.preferences': 'Preferencias',
     'widget.trailTip.pack-light.title': "Empaca ligero",
     'widget.trailTip.pack-light.body': "Cada gramo cuenta. Apunta a un peso base menor de 4,5 kg (10 lb).",
+    'onboarding.sampleNote.essentials': 'Lleva lo esencial para la ruta: mapa, frontal, botiquín, capas extra y un silbato.',
+    'onboarding.sampleNote.weather': 'Consulta el tiempo en el punto de partida antes de salir: en la montaña son habituales las tormentas de tarde.',
+    'onboarding.sampleNote.water': 'Planifica las recargas de agua: filtra en arroyos cada 5–8 km por la cresta.',
+    'onboarding.sampleNote.weight': 'Pesa la mochila después de prepararla: intenta un peso base por debajo de 4,5 kg.',
     'widget.trailTip.hydrate-smart.title': "Hidrátate con inteligencia",
     'widget.trailTip.hydrate-smart.body': "Bebe antes de tener sed. Lleva al menos 1 L por cada 5 km de caminata.",
     'widget.trailTip.break-in-boots.title': "Ablanda tus botas",
