@@ -17337,6 +17337,43 @@ async function runTests() {
       'without a trip window the tooltip states the place alone (got ' + JSON.stringify(titleNoWin) + ')');
   });
 
+  // User request: with the map plugin off, the Offline & freshness card drops
+  // its map row entirely. "Unavailable · Map plugin is off" spent a line on a
+  // feature the user had switched off, and nothing in it can be cached, probed
+  // or downloaded — the row comes back with the plugin.
+  await tester.group('TripDesignerView: the offline map row follows the map plugin', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.sandbox.window['AppCache'] = { peek() { return { ts: Date.now(), ttl: 21600, data: { temp: 18 } }; } };
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+    const st = sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.originLat = 40.41; st.originLon = -3.70;
+    st.destination = 'Toledo';
+    st.destinationLat = 39.86; st.destinationLon = -4.02;
+    st.startDate = '2026-09-20T08:00';
+    st.durationDays = 1;
+
+    sandbox.window.localStorage.setItem('plugin_map', 'false');
+    sandbox.tdRenderOfflineReadiness(sb.canvas, st);
+    const mapRow = sb.canvas.querySelector('[data-off-row="map"]');
+    t.assert(!!mapRow && mapRow.hidden === true,
+      'the map row is hidden while its plugin is off (was: "Unavailable · Map plugin is off")');
+    t.assert(sb.canvas.querySelector('[data-off-row="forecast"]').hidden === false,
+      'only the map row follows the map plugin — the forecast row is a separate feature');
+    // The row must actually paint nothing: `display:grid` on the row class beats
+    // the UA [hidden] rule, so the stylesheet carries the matching rule.
+    const htmlNow = fs.readFileSync(path.join(REPO_ROOT, 'src', 'views', 'TripDesignerView.html'), 'utf8');
+    t.assert(/\.td-off-row\[hidden\] \{\s*display: none;\s*\}/.test(htmlNow),
+      'the stylesheet lets a hidden row collapse (display:grid would otherwise win)');
+
+    sandbox.window.localStorage.setItem('plugin_map', 'true');
+    sandbox.tdRenderOfflineReadiness(sb.canvas, st);
+    t.assert(sb.canvas.querySelector('[data-off-row="map"]').hidden === false,
+      'the row returns as soon as the plugin is back on');
+  });
+
   // A finished download is a MEASUREMENT, and the notice's own control must
   // survive it (user report: "just downloaded the map successfully but it says
   // that it is partially downloaded", with the notice frozen on a disabled
