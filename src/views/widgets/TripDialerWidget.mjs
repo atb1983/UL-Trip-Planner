@@ -3298,22 +3298,15 @@ function _buildDashboardRadar(locale) {
   return '<div class="tp-tracker-box td-radar-block" id="radar-block">'
     + '<div class="td-telemetry-strip" id="prep-telemetry">' + cells + '</div></div>';
 }
-// ── Span preference (1-slot compact vs 2-slot wide) ──────────────────────────
-// READ-ONLY since the header span toggle was removed (user request: hide the
-// ⤢ button). The persisted value is still honoured on purpose: a user who had
-// already chosen a layout keeps it, exactly as the legacy array checklist kept
-// being healed. Nothing writes the key any more, so the writer went with the
-// button rather than being left as dead code — and the span still resolves from
-// `props.span` (the explicit/test seam) and from container-width detection.
-var DIALER_SPAN_KEY = 'td_trip_dialer_span';
-function readDialerSpanPref() {
-  try {
-    var v = (typeof window !== 'undefined' && window.localStorage)
-      ? window.localStorage.getItem(DIALER_SPAN_KEY) : null;
-    var n = Number(v);
-    return (n === 1 || n === 2) ? n : 0;
-  } catch (_) { return 0; }
-}
+// ── Span: ONE slot unless the caller asks for the wide layout ─────────────────
+// One slot is the catalog contract — fixtures/plugin-surfaces.json5 declares
+// `span: 1` for both the dashboard slot and the Active-Trip alias. The card
+// used to widen itself anyway: the Active-Trip surface defaulted to 2, and a
+// stored `td_trip_dialer_span` (written by the retired header ⤢ toggle) was
+// honoured on purpose, so anyone who had ever pressed that button got a
+// two-column card with no control left to undo it. Both routes are gone. The
+// span now resolves from `props.span` (the explicit API/test seam) and is 1
+// otherwise, on every surface.
 // Keep the slot's grid column span in sync with the internal layout: the
 // dashboard grid uses grid-span-1/2; the AT canvas uses span-2 = full width.
 function applyDialerSpanClass(slotEl, surface, span) {
@@ -3401,23 +3394,11 @@ function mountTripDialerWidget(slotEl, props) {
   // suggestions are blocked on the Active Trip (see the suggestion gates
   // below).
   var surface = detectSurface(slotEl, props);
-  var span = Number(props.span) || 0;
-  // User preference (td_trip_dialer_span — set by the header span toggle)
-  // beats width detection: the choice persists across mounts/live-syncs.
-  if (span !== 1 && span !== 2) span = readDialerSpanPref();
-  if (span !== 1 && span !== 2) {
-    // Dashboard trip dialer defaults to 1 slot (TODO 10); never auto-widen
-    // from container width on dashboard unless an explicit prop/pref chose 2.
-    if (surface === 'dashboard') {
-      span = 1;
-    } else {
-      span = 2; // AT grid supplies real width; keep responsive behavior
-      try {
-        var w = slotEl.clientWidth || (slotEl.getBoundingClientRect ? slotEl.getBoundingClientRect().width : 0);
-        if (w < 380) span = 1;
-      } catch (_) { span = 2; }
-    }
-  }
+  // ONE slot on both surfaces (user request). Neither the client width nor a
+  // stale `td_trip_dialer_span` may widen it: the retired toggle is the only
+  // thing that ever wrote that key, so honouring it left a wide card with no
+  // way back. `props.span` stays as the explicit API/test seam.
+  var span = Number(props.span) === 2 ? 2 : 1;
   var spanClass = span === 2 ? 'tp-span-2' : 'tp-span-1';
   slotEl._tpSpan = span;
   // Grid column span follows the internal layout (dashboard: grid-span-1/2;
