@@ -491,8 +491,10 @@ function loadStore(storage, returnSandbox) {
       'a row whose bands still match the catalog is byte-identical');
     t.assert(items[2].bestForTemp === 'range_lt0;range0_2',
       'user-owned gear is never rewritten');
-    t.assert(items[3].bestForTemp === 'any',
-      'seeded sleep clothing stays unconstrained (context-specific recommendations)');
+    t.assert(items[3].bestForTemp === 'range2_5',
+      'seeded sleep clothing now carries the catalog rating (merino: 2–5 °C), so the same heal '
+        + 'that retunes a jacket also separates the thermal pair from the summer pair '
+        + '(got ' + items[3].bestForTemp + ')');
     t.assert(items[4].bestForTemp === 'any' && items[4].bestForActivity === 'any');
     t.assert(items[5].bestForTemp === 'range5_8', 'an item with no catalog twin is left alone');
     t.assert(store.healSampleGearBands(items) === false, 'a second pass is a no-op');
