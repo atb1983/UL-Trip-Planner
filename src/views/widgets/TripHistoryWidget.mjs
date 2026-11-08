@@ -321,6 +321,15 @@ function () {
   function mountTripHistoryWidget(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
+    // Boot hydration (Onboarding_Handler) fills the local mirror from the
+    // server after sign-in. If this widget mounted first it showed the empty
+    // state; re-mount once the hydration lands. `once` so no listener leaks.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !slotEl.__thHydrationWired) {
+      slotEl.__thHydrationWired = true;
+      window.addEventListener('trip-history:hydrated', function () {
+        try { mountTripHistoryWidget(slotEl, props); } catch (_) { /* unmounted */ }
+      }, { once: true });
+    }
     var locale = props.locale || detectLocale();
     var items = (props && Array.isArray(props.items)) ? props.items : getTripLogs();
 

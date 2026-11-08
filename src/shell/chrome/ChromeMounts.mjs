@@ -1172,22 +1172,7 @@ if (typeof window !== 'undefined') {
     return null;
   };
 
-  let tripsCount = 0;
-  if (typeof window !== 'undefined' && window.UserStatsRepository && typeof window.UserStatsRepository.get === 'function') {
-    try {
-      const stats = window.UserStatsRepository.get();
-      if (stats && typeof stats.tripsCount === 'number') {
-        tripsCount = stats.tripsCount;
-      }
-    } catch (_) {}
-  }
 
-  const _hasWeatherKey = function () {
-    try {
-      if (window.__apiKeyStatus && window.__apiKeyStatus.openweather && window.__apiKeyStatus.openweather.configured) return true;
-      return !!(window.localStorage && window.localStorage.getItem('pref_apikey_openweather'));
-    } catch (_) { return false; }
-  };
   // Weather task CTA — lands the user on the Preferences full panel's
   // API-keys section and then opens the API-key configuration sub-panel
   // focused on the OpenWeather provider. This mirrors the overview
@@ -1210,19 +1195,9 @@ if (typeof window !== 'undefined') {
     } catch (_) { /* best-effort */ }
   };
   let showNoLocation = (mockScenario === 'no-location') || (mockScenario === 'none' && !_resolveHomeCoordsName());
-  let showApiKey = (mockScenario === 'missing-key') || (mockScenario === 'none' && !_hasWeatherKey());
-  let showNewUser = (mockScenario === 'new-user') || (mockScenario === 'none' && tripsCount === 0 && !_getDesignerDraft());
-
   if (mockScenario !== 'none') {
     showNoLocation = (mockScenario === 'no-location');
-    showApiKey = (mockScenario === 'missing-key');
-    showNewUser = (mockScenario === 'new-user');
   }
-
-  // Keep both the progressive card and its standalone fallbacks behind the
-  // same dependency gate. A missing key is actionable only when the owning
-  // extension is enabled; otherwise the user intentionally opted out.
-  const showApiKeyTask = showApiKey && _isSetupPluginEnabled('weather');
 
   // Dismissals are PERMANENT per account (user decision): a dismissed
   // reminder must never resurface, even when the underlying condition
@@ -1230,129 +1205,6 @@ if (typeof window !== 'undefined') {
   // Weather plugin while the API key is still missing. There is
   // deliberately no auto-clear here; see the helpers below.
 
-  // The dashboard owns the weather/API-key reminder. Other views (including
-  // Trip Designer) must not repeat a banner already shown in the dashboard.
-  if (viewType === 'dashboard' && showApiKeyTask && !_isSetupBannerDismissed('no-api-key')) {
-    const banner = document.createElement('div');
-    banner.className = 'setup-banner setup-banner--key';
-    banner.id = 'apikey-banner';
-    banner.setAttribute('role', 'status');
-
-    banner.innerHTML = '<div class="setup-banner-icon" aria-hidden="true">' + window.UL_ICONS.key + '</div>' +
-      '<div class="setup-banner-body"><div class="setup-banner-title">Weather Forecast plugin needs an OpenWeather API key</div>' +
-      '<div class="setup-banner-sub">Add a key in Preferences → Integrations to unlock live temperatures and condition updates.</div></div>' +
-      '<div class="setup-banner-actions">' +
-      '<button type="button" class="setup-banner-btn"><span aria-hidden="true">' + window.UL_ICONS.key + '</span>Add API key</button>' +
-      '<button type="button" class="setup-banner-dismiss" aria-label="' + (typeof window.globalT === 'function' ? window.globalT('setup.banner.dismiss.apikey') : 'Dismiss API key reminder') + '"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
-
-    const ctaBtn = banner.querySelector('.setup-banner-btn');
-    if (ctaBtn) {
-      ctaBtn.addEventListener('click', function () {
-        _openWeatherApiKeyConfig();
-      });
-    }
-    const dismissBtn = banner.querySelector('.setup-banner-dismiss');
-    if (dismissBtn) {
-      dismissBtn.addEventListener('click', function () { _dismissSetupBanner(banner, 'no-api-key'); });
-    }
-    heroCard.parentNode.insertBefore(banner, heroCard);
-  }
-
-  if (showNewUser && viewType === 'dashboard' && !_isSetupBannerDismissed('new-user')) {
-    const banner = document.createElement('div');
-    banner.className = 'setup-banner setup-banner--new';
-    banner.id = 'new-user-banner';
-    banner.setAttribute('role', 'status');
-
-    // Context-aware CTAs — hide actions whose underlying plugin is
-    // disabled so the banner never promises a flow the user can't take.
-    var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
-    var pluginOn = function (id) {
-      if (!ls) return true;
-      try { return ls.getItem('plugin_' + id) !== 'false'; } catch (_) { return true; }
-    };
-    var hasGear = pluginOn('gearManager');
-    var hasCrew = pluginOn('adventureTeam');
-
-    var actionsHtml = '';
-    var subParts = [];
-    if (hasGear) {
-      actionsHtml += '<button type="button" class="setup-banner-btn setup-banner-btn--ghost" data-welcome-cta="gear"><span aria-hidden="true">' + window.UL_ICONS.camp + '</span>Gear Closet</button>';
-      subParts.push('customizing your gear closet');
-    }
-    if (hasCrew) {
-      actionsHtml += '<button type="button" class="setup-banner-btn setup-banner-btn--ghost" data-welcome-cta="crew"><span aria-hidden="true">' + window.UL_ICONS.group + '</span>Add Partners</button>';
-      subParts.push('adding your adventure partners');
-    }
-    actionsHtml += '<button type="button" class="setup-banner-btn" data-welcome-cta="plan"><span aria-hidden="true">' + window.UL_ICONS.map + '</span>Plan a Trip</button>';
-    subParts.push('creating a trip');
-
-    var subText = 'Get started by ' + subParts.join(', ') + '.';
-
-    banner.innerHTML = '<div class="setup-banner-icon" aria-hidden="true">' + window.UL_ICONS.wave + '</div>' +
-      '<div class="setup-banner-body"><div class="setup-banner-title">Welcome to Trip Dialed!</div>' +
-      '<div class="setup-banner-sub">' + subText + '</div></div>' +
-      '<div class="setup-banner-actions">' + actionsHtml +
-      '<button type="button" class="setup-banner-dismiss" aria-label="Dismiss welcome banner"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
-
-    // Gear Closet → opens the gear-closet inspector panel (or legacy
-    // globalOpenGearClosetInline as a fallback for non-shell contexts).
-    var gearBtn = banner.querySelector('[data-welcome-cta="gear"]');
-    if (gearBtn) {
-      gearBtn.addEventListener('click', function () {
-        try {
-          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-            window.globalRightInspector.mountPanel('gear-closet');
-            return;
-          }
-        } catch (_) { /* fall through */ }
-        try {
-          if (typeof window.globalOpenGearClosetInline === 'function') {
-            window.globalOpenGearClosetInline();
-          }
-        } catch (_) { /* best-effort */ }
-      });
-    }
-    // Add Partners → opens the crew panel (or legacy CrewQuickEditor).
-    var crewBtn = banner.querySelector('[data-welcome-cta="crew"]');
-    if (crewBtn) {
-      crewBtn.addEventListener('click', function () {
-        try {
-          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-            window.globalRightInspector.mountPanel('crew');
-            return;
-          }
-        } catch (_) { /* fall through */ }
-        try {
-          if (typeof window.globalOpenCrewQuickEditor === 'function') {
-            window.globalOpenCrewQuickEditor();
-          }
-        } catch (_) { /* best-effort */ }
-      });
-    }
-    // Plan a Trip → flips shell mode to 'designing' (primary CTA).
-    var planBtn = banner.querySelector('[data-welcome-cta="plan"]');
-    if (planBtn) {
-      planBtn.addEventListener('click', function () {
-        var go = function () {
-          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-            window.globalShellMode.set('designing');
-          }
-        };
-        // Shared create-trip gate: confirm discard of an active trip first.
-        if (typeof window.globalConfirmTripCreation === 'function') {
-          window.globalConfirmTripCreation(go);
-        } else {
-          go();
-        }
-      });
-    }
-    const dismissBtn = banner.querySelector('.setup-banner-dismiss');
-    if (dismissBtn) {
-      dismissBtn.addEventListener('click', function () { _dismissSetupBanner(banner, 'new-user'); });
-    }
-    heroCard.parentNode.insertBefore(banner, heroCard);
-  }
 });
 }
 
@@ -2811,7 +2663,7 @@ function globalMountFooter(container) {
         <span class="footer-right">
           <span class="footer-build-info">
             <span class="footer-build-label">BUILD</span>
-            <span class="footer-build-version">local-dev</span>
+            <span class="footer-build-version">${(typeof CLIENT_VERSION_ID !== 'undefined' && String(CLIENT_VERSION_ID).trim()) ? String(CLIENT_VERSION_ID).trim() : 'dev'}</span>
           </span>
           <button type="button" class="footer-report" id="footer-report"
             title="${safeReportLabel}" aria-label="${safeReportLabel}"

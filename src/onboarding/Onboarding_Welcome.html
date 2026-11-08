@@ -1351,10 +1351,24 @@
     const successWrap = document.getElementById('first-run-success-wrap');
     const progressMsg = document.getElementById('first-run-progress-msg');
     const progressBar = document.getElementById('first-run-progress-bar');
+    const progressHint = document.getElementById('first-run-progress-hint');
     const successMsg = document.getElementById('first-run-success-msg');
     const failHint = document.getElementById('first-run-import-fail-hint');
     if (progressWrap) progressWrap.classList.remove('hidden');
+    if (progressHint) progressHint.classList.remove('hidden');
     if (successWrap) successWrap.classList.add('hidden');
+
+    // The server round-trip (seedCategoryServer) can take a while on a slow
+    // link. Creep the bar toward 90% on a timer so it never looks frozen
+    // between the real progress checkpoints.
+    let creep = null;
+    if (progressBar) {
+      progressBar.style.width = '8%';
+      creep = setInterval(() => {
+        const cur = parseFloat(progressBar.style.width) || 0;
+        if (cur < 90) progressBar.style.width = (cur + 1.5) + '%';
+      }, 700);
+    }
 
     let count = 0;
     try {
@@ -1366,6 +1380,11 @@
       console.error('> [FIRST_RUN] Sample gear generation failed:', e);
       count = 0;
     }
+    if (creep) {
+      clearInterval(creep);
+      creep = null;
+    }
+    if (progressHint) progressHint.classList.add('hidden');
 
     if (progressWrap) progressWrap.classList.add('hidden');
     if (successWrap) successWrap.classList.remove('hidden');
@@ -1551,6 +1570,7 @@
         <div class="ob-progress">
           <div id="first-run-progress-bar" class="ob-progress-bar" style="width: 0%;"></div>
         </div>
+        <p id="first-run-progress-hint" class="ob-hint" data-i18n="onboarding.welcome.generating.slow">This can take a few seconds on a slow connection. Hang tight — your gear is being saved.</p>
       </div>
 
       <div id="first-run-success-wrap" class="hidden">
@@ -1877,10 +1897,12 @@
       throw new Error('Sample gear catalog is unavailable. Reload and try again.');
     }
 
-    reportProgress(50, "Saving gear to your workspace...", 'loader.sampleGear.saving');
+    reportProgress(35, "Saving gear to your workspace...", 'loader.sampleGear.saving');
     await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
+    reportProgress(70, "Caching your gear for offline use...", 'loader.sampleGear.saving');
     await window.GearDataImporter.cacheData('Master Gear', items);
     window.API.rpc('importGearItemsBulk', items).catch(function() {});
+    reportProgress(85, "Finishing up...", 'loader.sampleGear.saving');
     await new Promise(r => setTimeout(r, 200));
     // Phase 6a §10.5 — defensive write (see Storage.mjs).
     Storage?.importState?.markSampleLoaded?.();

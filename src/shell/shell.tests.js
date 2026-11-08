@@ -1324,10 +1324,13 @@ async function runTests() {
       'ChromeMounts does not create setup-card banner markup');
     t.assert(!chromeSrc.includes("window.globalRenderScenarioBanners(canvasEl, '.dashboard-hero-card', 'dashboard')"),
       'no plugin-toggle observer re-renders the removed setup card');
-    t.assert(/showApiKeyTask/.test(chromeSrc) && /_isSetupBannerDismissed\('no-api-key'\)/.test(chromeSrc),
-      'standalone dashboard API-key reminder remains');
-    t.assert(/_isSetupBannerDismissed\('new-user'\)/.test(chromeSrc),
-      'standalone dashboard new-user reminder remains');
+    // User request 2026-11: both standalone dashboard reminders are gone.
+    // The API-key task lives in Preferences → Integrations and the new-user
+    // path is the onboarding wizard, so a second banner only duplicates them.
+    t.assert(!/showApiKeyTask/.test(chromeSrc) && !/_isSetupBannerDismissed\('no-api-key'\)/.test(chromeSrc),
+      'standalone dashboard API-key reminder removed');
+    t.assert(!/_isSetupBannerDismissed\('new-user'\)/.test(chromeSrc),
+      'standalone dashboard new-user reminder removed');
   });
 
   // ─── Setup-card/banner buttons must not be stretched by the legacy
@@ -1918,7 +1921,8 @@ async function runTests() {
     const footerHtml = containers['shell-footer']._innerHTML;
     t.assert(!footerHtml.includes('footer-mode-pulse'), 'footer no longer renders the mode-pulse element');
     t.assert(footerHtml.includes('footer-build-info'), 'footer has build info');
-    t.assert(footerHtml.includes('local-dev'), 'footer shows local-dev build version');
+    t.assert(footerHtml.includes('footer-build-version'), 'footer shows a build version');
+    t.assert(!footerHtml.includes('>local-dev<'), 'footer build version is resolved, not hardcoded');
     // P2.10: footer keyboard shortcuts — desktop-only affordance (user
     // request). The sandbox mounts with window.tripdialedDesktop (Electron
     // shell), so the shortcuts row renders here.

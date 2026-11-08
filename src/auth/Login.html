@@ -939,6 +939,75 @@
       color: #f1c40f;
       border: 1px solid rgba(241, 196, 15, 0.35);
     }
+    /* ── Post-signup verification panel ──────────────────────────────────
+       Signup used to flash a green "check your email" line for 1.5s and then
+       jump to the login tab. This panel is the destination instead: the user
+       stays here, sees the address we mailed, and can resend (throttled). */
+    .verify-panel {
+      text-align: center;
+      padding: 8px 0 0;
+    }
+    .verify-icon {
+      font-size: 40px;
+      line-height: 1;
+      margin-bottom: 14px;
+    }
+    .verify-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 26px;
+      letter-spacing: -0.6px;
+      margin: 0 0 10px;
+      color: var(--color-text);
+    }
+    .verify-body {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--color-text-secondary);
+      margin: 0 0 8px;
+    }
+    .verify-body strong {
+      color: var(--color-text);
+      word-break: break-all;
+    }
+    .verify-note {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--color-text-muted);
+      margin: 0 0 18px;
+    }
+    .verify-status {
+      min-height: 18px;
+      margin: 12px 0 0;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--color-accent-secondary);
+    }
+    .verify-resend {
+      margin-top: 4px;
+    }
+    .verify-resend:disabled {
+      cursor: default;
+      opacity: 0.6;
+      transform: none;
+      box-shadow: none;
+    }
+    .verify-back {
+      display: inline-block;
+      margin-top: 18px;
+      background: none;
+      border: none;
+      color: var(--color-accent);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 8px 12px;
+      border-radius: 8px;
+    }
+    .verify-back:hover {
+      text-decoration: underline;
+    }
     .hidden {
       display: none !important;
     }
@@ -1277,6 +1346,21 @@
           </div>
           <button type="submit" class="auth-btn" data-i18n-loading="auth.signup.loading"><span data-i18n="auth.signup.cta">Create Account</span></button>
         </form>
+        <!-- Check-your-email state after signup (or an unverified login).
+             Stay here instead of bouncing to the login tab so the user keeps
+             the address they just used and can resend without retyping. -->
+        <div id="verify-panel" class="verify-panel hidden" role="region" aria-labelledby="verify-title">
+          <div class="verify-icon" aria-hidden="true">✉️</div>
+          <h2 class="verify-title" id="verify-title" data-i18n="auth.verify.title">Check your email</h2>
+          <p class="verify-body">
+            <span data-i18n="auth.verify.body">We sent a verification link to</span>
+            <strong id="verify-email"></strong>
+          </p>
+          <p class="verify-note" data-i18n="auth.verify.note">Open the link in that email to activate your account. It can take a minute to arrive — check your spam folder if you don’t see it.</p>
+          <button type="button" class="auth-btn verify-resend" id="verify-resend-btn" data-i18n="auth.verify.resend">Resend verification email</button>
+          <p class="verify-status" id="verify-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button type="button" class="verify-back" id="verify-back-btn" data-i18n="auth.verify.back">Back to sign in</button>
+        </div>
         <div id="unverified-message" class="hidden" role="status" aria-live="polite" aria-atomic="true">
           <span id="unverified-message-text" data-i18n="auth.unverified">Your email is not verified.</span>
         </div>
@@ -1349,6 +1433,14 @@
         'auth.captcha.unavailable': 'The human check could not load. Reload the page and try again.',
         'auth.google.cta': 'Continue with Google',
         'auth.unverified': 'Your email is not verified.',
+        'auth.verify.title': 'Check your email',
+        'auth.verify.body': 'We sent a verification link to',
+        'auth.verify.note': 'Open the link in that email to activate your account. It can take a minute to arrive — check your spam folder if you don’t see it.',
+        'auth.verify.resend': 'Resend verification email',
+        'auth.verify.resendIn': 'Resend in {s}s',
+        'auth.verify.sent': 'Verification email sent. Check your inbox.',
+        'auth.verify.error': 'We could not resend right now. Please try again in a minute.',
+        'auth.verify.back': 'Back to sign in',
         'locale.current': 'English',
         'locale.target': 'Español',
         // ── Phase 24 PR-N14e: i18n expansion for hardcoded auth strings ──
@@ -1406,6 +1498,14 @@
         'auth.terms.muted': 'Términos',
         'auth.forgot.link': '¿Olvidaste tu contraseña?',
         'auth.divider': 'o',
+        'auth.verify.title': 'Revisa tu correo',
+        'auth.verify.body': 'Enviamos un enlace de verificación a',
+        'auth.verify.note': 'Abre el enlace del correo para activar tu cuenta. Puede tardar un minuto — revisa la carpeta de spam si no lo ves.',
+        'auth.verify.resend': 'Reenviar correo de verificación',
+        'auth.verify.resendIn': 'Reenviar en {s}s',
+        'auth.verify.sent': 'Correo de verificación enviado. Revisa tu bandeja de entrada.',
+        'auth.verify.error': 'No pudimos reenviar ahora. Inténtalo de nuevo en un minuto.',
+        'auth.verify.back': 'Volver a iniciar sesión',
         'auth.captcha.notRequired': 'La verificación humana está desactivada en este servidor.',
         'auth.captcha.unavailable': 'No se pudo cargar la verificación humana. Recarga la página e inténtalo de nuevo.',
         'auth.google.cta': 'Continuar con Google',
@@ -1711,20 +1811,6 @@
         }
       }
     }
-    // ── Phase 24 PR-N14e: HTML escape helper ──────────────────────────────
-    // Used wherever user-supplied data is injected into innerHTML (currently
-    // just the unverified-email banner, which interpolates body.email). The
-    // old code interpolated raw — a latent XSS vector if an attacker could
-    // craft an email with markup. Now safe.
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, c => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-      }[c]));
-    }
     // Phase 24 PR-N14f: clear localStorage but preserve the user's locale
     // preference (`td_locale`). Without this guard, picking Spanish on
     // /landing.html then visiting /login.html would wipe the preference
@@ -1872,6 +1958,118 @@
         if (signedInOnce) localStorage.setItem('td_signed_in_once', signedInOnce);
       } catch (e) { /* localStorage may be unavailable */ }
     }
+    // ── Verification panel (check-email state) ───────────────────────────
+    // The resend button is throttled client-side to the same order of
+    // magnitude the server enforces (5/hour/IP), so a user who clicks it
+    // repeatedly gets a countdown rather than a wall of 429s.
+    const VERIFY_RESEND_COOLDOWN_MS = 60000;
+    let _verifyCooldownTimer = null;
+    let _verifyCooldownUntil = 0;
+
+    function _verifyEmailValue() {
+      const shown = document.getElementById('verify-email');
+      const login = document.getElementById('login-email');
+      const reg = document.getElementById('register-email');
+      return (shown && (shown.textContent || '').trim()) || (login && login.value) || (reg && reg.value) || '';
+    }
+
+    function _updateVerifyResendButton() {
+      const btn = document.getElementById('verify-resend-btn');
+      if (!btn) return;
+      const remaining = Math.max(0, Math.ceil((_verifyCooldownUntil - Date.now()) / 1000));
+      if (remaining > 0) {
+        btn.disabled = true;
+        btn.textContent = tOr('auth.verify.resendIn', 'Resend in {s}s').replace('{s}', String(remaining));
+      } else {
+        btn.disabled = false;
+        btn.textContent = tOr('auth.verify.resend', 'Resend verification email');
+      }
+    }
+
+    function _startVerifyCooldown(ms) {
+      _verifyCooldownUntil = Date.now() + (ms || VERIFY_RESEND_COOLDOWN_MS);
+      _updateVerifyResendButton();
+      if (_verifyCooldownTimer) clearInterval(_verifyCooldownTimer);
+      _verifyCooldownTimer = setInterval(() => {
+        if (Date.now() >= _verifyCooldownUntil) {
+          clearInterval(_verifyCooldownTimer);
+          _verifyCooldownTimer = null;
+        }
+        _updateVerifyResendButton();
+      }, 1000);
+    }
+
+    function showVerifyPanel(email) {
+      const panel = document.getElementById('verify-panel');
+      if (!panel) return;
+      const emailEl = document.getElementById('verify-email');
+      if (emailEl) emailEl.textContent = email || '';
+      panel.classList.remove('hidden');
+      const tabs = document.querySelector('.auth-tabs');
+      if (tabs) tabs.classList.add('hidden');
+      const loginForm = document.getElementById('login-form');
+      const registerForm = document.getElementById('register-form');
+      if (loginForm) loginForm.classList.add('hidden');
+      if (registerForm) registerForm.classList.add('hidden');
+      const errorDiv = document.getElementById('error-message');
+      if (errorDiv) errorDiv.classList.add('hidden');
+      const unverifiedDiv = document.getElementById('unverified-message');
+      if (unverifiedDiv) unverifiedDiv.classList.add('hidden');
+      const status = document.getElementById('verify-status');
+      if (status) status.textContent = '';
+      _startVerifyCooldown(VERIFY_RESEND_COOLDOWN_MS);
+    }
+
+    function hideVerifyPanel() {
+      const panel = document.getElementById('verify-panel');
+      if (panel) panel.classList.add('hidden');
+      const tabs = document.querySelector('.auth-tabs');
+      if (tabs) tabs.classList.remove('hidden');
+      if (_verifyCooldownTimer) {
+        clearInterval(_verifyCooldownTimer);
+        _verifyCooldownTimer = null;
+      }
+    }
+
+    async function resendVerificationFromPanel() {
+      const btn = document.getElementById('verify-resend-btn');
+      const status = document.getElementById('verify-status');
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = tOr('form.resend.sending', 'Sending...');
+      const errorText = tOr('auth.verify.error', 'We could not resend right now. Please try again in a minute.');
+      try {
+        const response = await fetch('/api/auth/resend-verification', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: _verifyEmailValue() })
+        });
+        if (status) {
+          status.textContent = response.ok
+            ? tOr('auth.verify.sent', 'Verification email sent. Check your inbox.')
+            : errorText;
+        }
+      } catch (_) {
+        if (status) status.textContent = errorText;
+      }
+      _startVerifyCooldown(VERIFY_RESEND_COOLDOWN_MS);
+    }
+
+    document.getElementById('verify-resend-btn')?.addEventListener('click', resendVerificationFromPanel);
+    document.getElementById('verify-back-btn')?.addEventListener('click', function () {
+      hideVerifyPanel();
+      switchTab('login');
+      // The register submit spent its Turnstile token; give the login form a
+      // fresh challenge instead of letting it submit a consumed one.
+      if (window.turnstile && typeof window.turnstile.reset === 'function') {
+        try {
+          document.querySelectorAll('.cf-turnstile').forEach((el) => {
+            try { window.turnstile.reset(el); } catch (_) { /* widget not ready */ }
+          });
+        } catch (_) { /* Turnstile not loaded */ }
+      }
+    });
+
     // ── Generic auth action (login or register POST) ──────────────────────
     // USER REQUEST (2026-08): a RE-REGISTERED account (user deleted from
     // MongoDB, cookies never cleared, same email re-created) must see the
@@ -1906,13 +2104,11 @@
         const data = await response.json();
         if (response.ok) {
           if (data.needsVerification) {
-            // Registration success — show check-email message, don't redirect
+            // Registration succeeded — stay on a check-your-email panel. The
+            // old flow flashed this message for 1.5s and switched tabs, which
+            // read as "your account vanished; sign in again".
             if (isRegister) clearWelcomeSeenForEmail(body.email);
-            errorDiv.style.background = 'rgba(46, 204, 113, 0.1)';
-            errorDiv.style.color = '#2ecc71';
-            errorDiv.style.borderColor = 'rgba(46, 204, 113, 0.35)';
-            errorDiv.textContent = data.message || 'Account created! Please check your email to verify before logging in.';
-            errorDiv.classList.remove('hidden');
+            showVerifyPanel(body.email || '');
             return { ok: true, needsVerification: true };
           } else {
             // Successful login/auto-login — clear storage and redirect
@@ -1939,17 +2135,9 @@
           errorDiv.style.color = '';
           errorDiv.style.borderColor = '';
           if (data.error && data.error.toLowerCase().includes('verify your email')) {
-            const unverifiedText = document.getElementById('unverified-message-text');
-            if (unverifiedText && body.email) {
-              // Phase 24 PR-N14e: escape user-supplied email (XSS hardening
-              // — the old code interpolated body.email raw) and localize the
-              // Resend button label via i18n.t(). Fallback to English copy
-              // if the dict key is missing in the active locale.
-              const emailSafe = escapeHtml(body.email);
-              const resendLabel = tOr('auth.resend.cta', 'Resend verification email');
-              unverifiedText.innerHTML = `Your email <strong>${emailSafe}</strong> is not verified. <button id="resend-btn" onclick="resendVerification(event)" style="background: none; border: none; color: #f1c40f; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px;">${resendLabel}</button>`;
-            }
-            unverifiedDiv.classList.remove('hidden');
+            // An unverified sign-in lands on the same panel as a fresh
+            // signup — email + resend in one place, no retyping.
+            showVerifyPanel(body.email || '');
             return { ok: false, reason: 'unverified' };
           } else {
             errorDiv.textContent = data.error || defaultErrorMsg;
@@ -2015,35 +2203,19 @@
           'Registration failed'
         );
         if (result && result.ok && result.needsVerification) {
-          // We cannot reliably auto-login after register:
-          //   1. The Turnstile token was just spent on the register submit
-          //      and may fail a second siteverify call.
-          //   2. The user's email is unverified anyway, so login would just
-          //      bounce with the unverified error.
-          // Cleanest UX: pre-fill the login form, switch to it, and let the
-          // user complete the captcha + click Sign In after verifying email.
+          // The user stays on the verification panel (shown by
+          // performAuthAction). Pre-fill sign-in so "Back to sign in" is one
+          // click, but never auto-switch away from the panel.
           document.getElementById('login-email').value = email;
           document.getElementById('login-password').value = password;
-          // Reset any visible Turnstile widgets so the user gets a fresh
-          // challenge on the login form. Turnstile may not be loaded yet
-          // (script is async) — that's fine, the widget will just render
-          // fresh on its own.
-          if (window.turnstile && typeof window.turnstile.reset === 'function') {
-            try {
-              document.querySelectorAll('.cf-turnstile').forEach((el) => {
-                try { window.turnstile.reset(el); } catch (_) { /* widget may not be mounted yet */ }
-              });
-            } catch (_) { /* Turnstile not loaded yet */ }
-          }
-          // Clear the now-stale tokens so the login form doesn't submit a
-          // token the server may have already consumed.
+          // Clear the spent Turnstile tokens so a later sign-in submits a
+          // fresh challenge instead of a consumed one.
           const loginInput = document.getElementById('login-turnstile-token');
           const registerInput = document.getElementById('register-turnstile-token');
           if (loginInput) loginInput.value = '';
           if (registerInput) registerInput.value = '';
           activeTurnstileToken = null;
           clearCaptchaUnavailableNotice();
-          setTimeout(() => switchTab('login'), 1500);
         }
       } finally {
         setAuthButtonLoading(btn, false);
@@ -2063,6 +2235,18 @@
       btn.classList.add('loading');
     }
     // ── Resend verification email ─────────────────────────────────────────
+    // HTML escape helper (Phase 24 PR-N14e). The verification panel writes
+    // the address with textContent; any future innerHTML interpolation on
+    // this page must route through here.
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[c]));
+    }
     async function resendVerification(e) {
       e.preventDefault();
       const button = e.target.closest('button') || e.target;

@@ -74,7 +74,11 @@
   // and closes on an outside click / Escape, so nothing defers it any more)
 
   // ── v3 Simulator & Guides State ──
-  var _simEnabled = false;
+  // ON by default (user request 2026-11): the optimizer opens against a live
+  // scenario instead of an abstract ladder, so the matrix grades the trip the
+  // user is actually packing for. The DRAWER BODY still starts collapsed (see
+  // `_simCollapsed`) — the simulator is on, its cockpit is parked.
+  var _simEnabled = true;
   // The drawer's PREVIOUS visibility, so the entry fade can be tied to a real
   // hidden -> shown transition instead of replaying on every panel rebuild.
   // `null` = not yet rendered, so the first paint of an enabled drawer still
@@ -166,14 +170,24 @@
   var _simTripStyle = 'overnight'; // 'overnight' | 'day' | 'multi'
   var _modeNoteDismissed = false;   // ✕ on the mode note — dismissed forever
   // The cockpit body is parked, not the simulator: `_simEnabled` stays true so
-  // the drawer (and its scenario) survives a collapse/expand round trip.
-  var _simCollapsed = false;
+  // the drawer (and its scenario) survives a collapse/expand round trip. The
+  // body starts COLLAPSED (user request 2026-11): the panel opens on the whole
+  // matrix, and the scenario controls are one caret away.
+  //
+  // PARKED MEANS PARKED: `_simActive()` (below) is what grades the matrix, and
+  // a collapsed cockpit does not — otherwise opening the panel would silently
+  // narrow eight bands to the stored 5 °C one while the control that explains
+  // why is folded away. Expanding applies the scenario; collapsing parks it
+  // again without losing any of it.
+  var _simCollapsed = true;
   // ONE Matrix Guides toggle (user: "remove required slot badges option, show
   // the gaps and the required-slot badges all in 1"): Show Gaps controls the
   // gold required-cell wash, the coverage badges, the compact missing labels
   // AND the ✓/⚠️ required-slot cell indicators — the old separate
-  // "Required Slot Badges" option (td_gop_req) is retired.
-  var _showGaps = true;
+  // "Required Slot Badges" option (td_gop_req) is retired. OFF by default
+  // (user request 2026-11): the matrix opens clean and the gap indicators are
+  // asked for, rather than every empty required slot shouting on first paint.
+  var _showGaps = false;
   // REUSE IS REQUIREMENT-SCOPED, and it is not a preference any more. A
   // reusable item answers a question the trip actually asks — a REQUIRED
   // layer that would otherwise be uncovered — so the off-band fill never
@@ -236,8 +250,16 @@
       if (a) _activeAct = a;
       var m = ls.getItem(STORAGE_PREFIX + 'mode');
       if (m === 'manual' || m === 'recommended' || m === 'ultralight') _mode = m;
+      // The simulator defaults ON (collapsed) — see the state declarations.
+      // A stored '1' means the user was USING the scenario, so that mount opens
+      // the cockpit expanded; a stored collapse state then wins, because it is
+      // the more specific answer to "was it parked".
       var sim = ls.getItem(STORAGE_PREFIX + 'sim');
-      if (sim === '1' || sim === 'true') _simEnabled = true;
+      if (sim === '0' || sim === 'false') _simEnabled = false;
+      else if (sim === '1' || sim === 'true') _simCollapsed = false;
+      var sc = ls.getItem(STORAGE_PREFIX + 'simcollapsed');
+      if (sc === '0' || sc === 'false') _simCollapsed = false;
+      else if (sc === '1' || sc === 'true') _simCollapsed = true;
       var st = ls.getItem(STORAGE_PREFIX + 'temp');
       if (st && !isNaN(Number(st))) _simTemp = Number(st);
       var sw = ls.getItem(STORAGE_PREFIX + 'weather');
@@ -270,8 +292,9 @@
           };
         }
       }
+      // Show Gaps defaults OFF, so only an explicit ON is restored.
       var gp = ls.getItem(STORAGE_PREFIX + 'gaps');
-      if (gp === '0' || gp === 'false') _showGaps = false;
+      if (gp === '1' || gp === 'true') _showGaps = true;
       // `td_gop_reuse` is RETIRED: reuse is now unconditionally offered, so
       // there is no preference left to restore. A stored value is ignored,
       // never reinterpreted.
@@ -301,6 +324,7 @@
       ls.setItem(STORAGE_PREFIX + 'act', _activeAct);
       ls.setItem(STORAGE_PREFIX + 'mode', _mode);
       ls.setItem(STORAGE_PREFIX + 'sim', _simEnabled ? '1' : '0');
+      ls.setItem(STORAGE_PREFIX + 'simcollapsed', _simCollapsed ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'temp', String(_simTemp));
       ls.setItem(STORAGE_PREFIX + 'weather', _simWeather);
       ls.setItem(STORAGE_PREFIX + 'uvi', _simUvi == null ? '' : String(_simUvi));
@@ -1027,6 +1051,12 @@
     return 'background:#fcd34d;';
   }
 
+  // Is the scenario GRADING the matrix? `_simEnabled` is the drawer's
+  // existence + remembered scenario; a collapsed cockpit parks it (see
+  // `_simCollapsed`). Every filtering/derivation seam reads THIS, while the
+  // drawer render reads the two raw flags.
+  function _simActive() { return _simEnabled && !_simCollapsed; }
+
   // Trip SHAPE for the strategy seam. The simulator's own trip style is the
   // only place the panel can know it (a planning tool has no trip), so the
   // style applies WHILE the simulator is on — that control lives inside the
@@ -1034,7 +1064,7 @@
   // temperature projection (every band, no scenario), so it keeps the plain
   // day-hike answer. 'multi' spends nights too, so it is the overnight shape.
   function _simShape() {
-    if (!_simEnabled) return 'day';
+    if (!_simActive()) return 'day';
     return _simTripStyle === 'day' ? 'day' : 'overnight';
   }
 
@@ -1050,7 +1080,7 @@
   // Every surface that DERIVES a pack reads this; only the drawer control that
   // SETS the style reads the raw one.
   function _tripStyle() {
-    return _simEnabled ? _simTripStyle : 'day';
+    return _simActive() ? _simTripStyle : 'day';
   }
 
   // CLOSING THE SIMULATOR LEAVES NO SCENARIO BEHIND (user request). The
@@ -1095,7 +1125,7 @@
   // we don't really need to cook"). "There is no trip" was only ever true of
   // the CATEGORY list; the roles a fastpacker drops are still dropped.
   function _catalogOpts() {
-    return _simEnabled ? null : { completeCatalog: true };
+    return _simActive() ? null : { completeCatalog: true };
   }
 
   function _requiredLayers(catKey, tempKey) {
@@ -2322,7 +2352,7 @@
   // on screen instead of a union of all eight bands (user: "we are filtering
   // and showing 1 row, why are we counting the weight of all the temperatures?").
   function _visibleTempKeys() {
-    if (_simEnabled) {
+    if (_simActive()) {
       var simBandKey = _bandForTemp(_simTemp);
       return TEMPS.filter(function (t) { return t.key === simBandKey; }).map(function (t) { return t.key; });
     }
@@ -2839,7 +2869,7 @@
   // is the forecast the user picked and only narrows WHICH band the table
   // shows. Manual is exempt from the SHAPE, never from the band —
   // `_visibleTempKeys()` narrows the table for every mode.
-  function _simShapeFilters() { return _simEnabled && _mode !== 'manual'; }
+  function _simShapeFilters() { return _simActive() && _mode !== 'manual'; }
 
   function _catInShape(catKey, forPack) {
     if (!GK || typeof GK.categoryInShape !== 'function') return true;
@@ -3019,7 +3049,7 @@
     // names — in every mode, so Manual's temperature pill filters the same rows
     // the other modes do. Manual's exemption is the trip SHAPE
     // (`_simShapeFilters`), never the forecast.
-    var isSimFiltered = _simEnabled;
+    var isSimFiltered = _simActive();
     if (isSimFiltered) {
       var curSimBandKey = _bandForTemp(_simTemp);
       temps = temps.filter(function (t) { return t.key === curSimBandKey; });
@@ -3246,7 +3276,7 @@
     // throughout the mild bands, Tarp for Ultralight at 15–18 °C, Bivy above
     // 18 °C) and the shared GearKit lookup filters the remaining suggestions
     // to that live condition.
-    var simFiltersActive = _simEnabled && _mode !== 'manual';
+    var simFiltersActive = _simActive() && _mode !== 'manual';
     var kitBand = simFiltersActive ? _bandForTemp(_simTemp) : null;
     var shelterSystem = null;
     if (simFiltersActive && catKey === 'Shelter' && ['tent', 'tarp', 'bivy'].indexOf(layer) !== -1) {
@@ -3293,7 +3323,7 @@
     // simulator's shape is exempt — with it OFF the panel still plans a day
     // fastpack everywhere else, so the trim stays (unchanged behavior).
     var shapeTrim = [];
-    if (!(_simEnabled && _mode === 'manual')) {
+    if (!(_simActive() && _mode === 'manual')) {
       shapeTrim = (GK && typeof GK.shapeTrimmedLayers === 'function')
         ? GK.shapeTrimmedLayers(_simShape(), catKey)
         : [];
@@ -4745,7 +4775,7 @@
     // scenario-extra pills; the exclusions and their reason are detail.
     var hideItems = [];
     var hideStyle = null;
-    if (_simEnabled) {
+    if (_simActive()) {
       hideItems = _styleHiddenList(_simTripStyle);
       if (hideItems.length) hideStyle = styleMeta[_simTripStyle] || styleMeta.overnight;
     }
@@ -5167,7 +5197,7 @@
     // strategies under the drawer's scenario; with the simulator off there is no
     // live trip to compare and the claim would be about a scenario that is not
     // on screen.
-    if (!_simEnabled) return '';
+    if (!_simActive()) return '';
     var ultra = _simWeightTotals('ultralight');
     var recommended = _simWeightTotals('recommended');
     if (!ultra.knownWeights || !recommended.knownWeights) {
@@ -6688,7 +6718,7 @@
     var matrixOnScreen = !kit && _viewMode === 'table';
     var searchModeTxt = _t('panel.gearOptimizer.searchMode', '🔍 Search mode — showing matching items only; coverage summary hidden.');
     var simNoticeHtml = '';
-    if (_simEnabled) {
+    if (_simActive()) {
       var searchSeg = (_searchQ && matrixOnScreen) ? searchModeTxt + ' · ' : '';
       // PARKED (user: "hide this, it is not useful for now"). The row is not
       // rendered away: an active search folds its sentence INTO this element
@@ -7566,7 +7596,7 @@
       var simBand = _tempByKey(_bandForTemp(_simTemp));
       ctxPill.textContent = _t('panel.gearOptimizer.sameLayer', 'SAME LAYER') + ' \u00B7 ' + String((CATS[_activeCat] && CATS[_activeCat].label) || _activeCat).toUpperCase()
         + ' \u00B7 ' + String(_layerLabel(_activeCat, cur.layer)).toUpperCase()
-        + (_simEnabled ? ' \u00B7 ' + ((simBand && simBand.label) || _simTemp + '\u00B0C') + ' \u00B7 ' + String(_actDisplay(_activeAct === 'all' ? 'hiking' : _activeAct)).toUpperCase() : '');
+        + (_simActive() ? ' \u00B7 ' + ((simBand && simBand.label) || _simTemp + '\u00B0C') + ' \u00B7 ' + String(_actDisplay(_activeAct === 'all' ? 'hiking' : _activeAct)).toUpperCase() : '');
     }
     // Current compare card.
     var curVal = _gpSwapFind(ov, '[data-gp-cur-val]');
