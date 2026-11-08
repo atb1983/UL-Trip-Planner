@@ -5160,6 +5160,15 @@ function _scanTripTemps(dayArr, draft) {
     // `phone` class (see its name-first phone rule), so trusting it is what keeps
     // the two from drifting.
     if (cls === 'phone') return lyr.cls === 'phone';
+    // The LINER had no case here either, so every owned pack liner fell
+    // through to the final `return false`: the coverage scan could never
+    // see one, whatever it was called, and an owned "Waterproof Pack
+    // Liner" still produced a missing-liner row — in the checklist's
+    // still-need list and as the Active Trip score's "Missing essentials"
+    // deduction (user report: "I have it in the closet"). Same rule as
+    // the phone above: trust the classifier, which already resolves
+    // "pack liner" / "liner bag" by name to the `liner` class.
+    if (cls === 'liner') return lyr.cls === 'liner';
     if (cls === 'other') return lyr.cls === 'other';
     // Headwear classification is band-aware (see the band param doc above).
     // A sun cap is NOT a warm beanie — see the 'Sun hat does NOT satisfy the

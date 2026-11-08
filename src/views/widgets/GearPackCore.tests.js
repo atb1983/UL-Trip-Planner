@@ -1727,6 +1727,17 @@ async function runTests() {
     // phone must not become a general loosening.
     t.assert(!api._satisfiesLayer({ name: 'UL Canister Stove', category: 'Electronics' }, 'stove', 3, 'Cook & Hydration'),
       'a stove filed under Electronics still does not answer the stove ask');
+    // The LINER had the phone's old disease — no case at all, so an owned
+    // "Waterproof Pack Liner" fell through to `return false` and the trip
+    // still reported it missing (Active Trip "Missing essentials").
+    for (const spelling of ['Waterproof Pack Liner', 'Pack Liner', 'Liner Bag']) {
+      t.assert(api._satisfiesLayer({ name: spelling, category: 'Essentials' }, 'liner', 3, 'Essentials'),
+        'an owned "' + spelling + '" satisfies the liner layer');
+    }
+    for (const notLiner of ['Repair Kit / Tape', 'Multi-tool', 'First Aid Kit']) {
+      t.assert(!api._satisfiesLayer({ name: notLiner, category: 'Essentials' }, 'liner', 3, 'Essentials'),
+        '"' + notLiner + '" does NOT satisfy the liner layer');
+    }
     // Item 25: a long-sleeve t-shirt and a sun hoody are ACTIVE garments —
     // never insulation, never the accessory fallback; a down parka stays
     // insulation. (This is the layer classifier the pack strip + label use.)
