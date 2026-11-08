@@ -652,9 +652,11 @@
     var hasHome = home.lat != null && home.lon != null;
     var distText = minDist != null ? (minDist + ' km') : '—';
 
+    var categoryCount = _countCategories(places);
+
     return '<div class="fav-v2-hero panel-hero-tinted panel-hero-tint--pink">' +
       '<div class="fav-v2-hero-top">' +
-        '<div class="fav-v2-hero-ico" aria-hidden="true"><img class="sheet-title-icon-img" src="assets/svg/plugins/favourites.svg" alt="" aria-hidden="true" draggable="false"></div>' +
+        '<div class="fav-v2-hero-ico" aria-hidden="true"><img class="sheet-title-icon-img" src="assets/svg/plugins/favourites.svg" alt="" draggable="false"></div>' +
         '<div class="fav-v2-hero-body">' +
           '<div class="fav-v2-hero-title">' + S.t('panel.favourites.title', 'Your Favourite Locations') + '</div>' +
           '<div class="fav-v2-hero-sub">' + S.t('panel.favourites.subtitle', 'Your saved places, ready to drop into any trip') + '</div>' +
@@ -667,9 +669,10 @@
       '</div>' +
       '<div class="fav-v2-hero-bar">' +
         '<div class="fav-v2-hero-stats">' +
-          '<span class="fav-v2-hero-stat">📍 <strong>' + total + '</strong> ' + S.t('panel.favourites.saved', 'saved') + '</span>' +
-          '<span class="fav-v2-hero-stat">📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> ' + S.t('panel.favourites.nearest', 'nearest') + '</span>' +
-          '<span class="fav-v2-hero-stat">🏷️ <strong class="fav-v2-hero-warning">' + _countCategories(places) + '</strong> ' + S.t('panel.favourites.categories', 'categories') + '</span>' +
+          // Plural agreement: Spanish rendered "1 guardados" / "1 categorías".
+          '<span class="fav-v2-hero-stat">📍 <strong>' + total + '</strong> ' + _t(total === 1 ? 'panel.favourites.savedOne' : 'panel.favourites.saved', 'saved') + '</span>' +
+          '<span class="fav-v2-hero-stat">📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> ' + _t('panel.favourites.nearest', 'nearest') + '</span>' +
+          '<span class="fav-v2-hero-stat">🏷️ <strong class="fav-v2-hero-warning">' + categoryCount + '</strong> ' + _t(categoryCount === 1 ? 'panel.favourites.categoriesOne' : 'panel.favourites.categories', 'categories') + '</span>' +
         '</div>' +
         (actionsHtml || '') +
       '</div>' +
@@ -799,7 +802,7 @@
     place = place || {};
     isNew = isNew !== false;
 
-    var titleText = isNew ? 'Add Location' : 'Edit Location';
+    var titleText = isNew ? _t('panel.favourites.addLocation', 'Add Location') : _t('panel.favourites.editLocation', 'Edit Location');
     var subText = isNew
       ? 'Search or enter coordinates, then validate to confirm the spot.'
       : 'Update location details, notes, or category.';
@@ -1185,23 +1188,23 @@
     var S = window._sharedPanel;
     if (!S && total > 0) console.warn('[FavouritesPanel] window._sharedPanel is undefined — view toggle will not render. Ensure _shared-panel.mjs is included before FavouritesPanel.mjs.');
 
-    var overflowHtml = (total > 0 ? '<div class="fav-v2-overflow-wrap" id="fav-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
+    var overflowHtml = (total > 0 ? '<div class="fav-v2-overflow-wrap" id="fav-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-overflow-btn" type="button" title="' + _t('panel.favourites.overflowOptions', 'View, sort & filter options') + '" aria-label="' + _t('panel.favourites.overflowOptions', 'View, sort & filter options') + '" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
             '<div class="fav-v2-overflow-popover" id="fav-overflow-popover" role="menu" hidden>' +
-              '<div class="fav-v2-overflow-section"><div class="fav-v2-overflow-section-label">View</div>' +
-                '<div class="fav-v2-overflow-row"><button class="fav-v2-overflow-chk" id="fav-ov-grid" role="menuitemradio" aria-checked="true">▦ Grid</button><button class="fav-v2-overflow-chk" id="fav-ov-table" role="menuitemradio" aria-checked="false">☰ Table</button></div>' +
+              '<div class="fav-v2-overflow-section"><div class="fav-v2-overflow-section-label">' + _t('panel.favourites.view', 'View') + '</div>' +
+                '<div class="fav-v2-overflow-row"><button class="fav-v2-overflow-chk" id="fav-ov-grid" role="menuitemradio" aria-checked="true">▦ ' + _t('panel.favourites.grid', 'Grid') + '</button><button class="fav-v2-overflow-chk" id="fav-ov-table" role="menuitemradio" aria-checked="false">☰ ' + _t('panel.favourites.table', 'Table') + '</button></div>' +
               '</div>' +
-              '<div class="fav-v2-overflow-section"><div class="fav-v2-overflow-section-label">Sort by</div>' +
-                '<div class="fav-v2-overflow-row"><button class="fav-v2-overflow-chk" id="fav-ov-sort-az" role="menuitemradio" aria-checked="true">🔤 A–Z</button><button class="fav-v2-overflow-chk" id="fav-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button><button class="fav-v2-overflow-chk" id="fav-ov-sort-nearby" role="menuitemradio" aria-checked="false">📍 Nearby</button></div>' +
+              '<div class="fav-v2-overflow-section"><div class="fav-v2-overflow-section-label">' + _t('panel.favourites.sortBy', 'Sort by') + '</div>' +
+                '<div class="fav-v2-overflow-row"><button class="fav-v2-overflow-chk" id="fav-ov-sort-az" role="menuitemradio" aria-checked="true">🔤 ' + _t('panel.favourites.sortAz', 'A–Z') + '</button><button class="fav-v2-overflow-chk" id="fav-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 ' + _t('panel.favourites.category', 'Category') + '</button><button class="fav-v2-overflow-chk" id="fav-ov-sort-nearby" role="menuitemradio" aria-checked="false">📍 ' + _t('panel.favourites.nearby', 'Nearby') + '</button></div>' +
               '</div>' +
               '<div class="fav-v2-overflow-section">' +
-                '<button class="fav-v2-overflow-row fav-v2-overflow-toggle" id="fav-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="fav-v2-overflow-toggle-track"><span class="fav-v2-overflow-toggle-knob"></span></span> Group by category</button>' +
+                '<button class="fav-v2-overflow-row fav-v2-overflow-toggle" id="fav-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="fav-v2-overflow-toggle-track"><span class="fav-v2-overflow-toggle-knob"></span></span> ' + _t('panel.favourites.groupByCategory', 'Group by category') + '</button>' +
               '</div>' +
               '<div class="fav-v2-overflow-divider"></div>' +
-              '<button class="fav-v2-overflow-row fav-v2-overflow-action" id="fav-ov-refresh" role="menuitem">🔄 Refresh</button>' +
+              '<button class="fav-v2-overflow-row fav-v2-overflow-action" id="fav-ov-refresh" role="menuitem">🔄 ' + _t('panel.favourites.refresh', 'Refresh') + '</button>' +
             '</div></div>' : '');
     var headerActionsHtml = '<div class="fav-v2-header-actions">' +
-        (hasHome ? '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' : '') +
-        (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-map-all-btn" type="button" title="Show all locations on map">🌍 Map</button>' : '') +
+        (hasHome ? '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> ' + _t('panel.favourites.addLocation', 'Add Location') + '</button>' : '') +
+        (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-map-all-btn" type="button" title="' + _t('panel.favourites.mapAll', 'Show all locations on map') + '" aria-label="' + _t('panel.favourites.mapAll', 'Show all locations on map') + '">🌍 ' + _t('panel.favourites.map', 'Map') + '</button>' : '') +
       '</div>';
 
     // No home base set — show a dedicated prompt to set one.
