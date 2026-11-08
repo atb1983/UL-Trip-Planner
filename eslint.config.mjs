@@ -90,6 +90,11 @@ export default [
       // `.freebuff/taparea-tests.snippet.js`, a red that is unfixable in the
       // product tree and therefore trains people to ignore the lint gate.
       '.freebuff/**',
+      // Local Kilo agent worktrees. They are full checkouts of this repo nested
+      // inside it, so without this every finding is reported twice — and the
+      // copy is edited by whatever agent owns it, which is exactly the red an
+      // unrelated PR cannot fix.
+      '.kilo/**',
     ],
   },
 
