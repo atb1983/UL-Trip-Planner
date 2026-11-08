@@ -1367,7 +1367,6 @@
         <div id="error-message" class="error-message hidden" role="status" aria-live="polite" aria-atomic="true"></div>
         <div class="extra-links">
           <a href="/forgot-password.html"><span data-i18n="auth.forgot.link">Forgot password?</span></a>
-          <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="muted"><span data-i18n="auth.terms.muted">Terms</span></a> <span aria-hidden="true">·</span> <a href="/terms.html#privacy" target="_blank" rel="noopener noreferrer" class="muted"><span data-i18n="brand.privacy">Privacy</span></a>
         </div>
         <div class="divider"><span data-i18n="auth.divider">or</span></div>
         <a href="/api/auth/google" class="google-signin-btn" onclick="handleGoogleSignIn(event)">
@@ -1443,6 +1442,7 @@
         'auth.verify.resendIn': 'Resend in {s}s',
         'auth.verify.sent': 'Verification email sent. Check your inbox.',
         'auth.verify.error': 'We could not resend right now. Please try again in a minute.',
+        'auth.verify.verified': 'Email verified! You can now sign in.',
         'auth.verify.back': 'Back to sign in',
         'locale.current': 'English',
         'locale.target': 'Español',
@@ -1511,6 +1511,7 @@
         'auth.verify.resendIn': 'Reenviar en {s}s',
         'auth.verify.sent': 'Correo de verificación enviado. Revisa tu bandeja de entrada.',
         'auth.verify.error': 'No pudimos reenviar ahora. Inténtalo de nuevo en un minuto.',
+        'auth.verify.verified': 'Email verificado. Ya puedes iniciar sesión.',
         'auth.verify.back': 'Volver a iniciar sesión',
         'auth.captcha.notRequired': 'La verificación humana está desactivada en este servidor.',
         'auth.captcha.unavailable': 'No se pudo cargar la verificación humana. Recarga la página e inténtalo de nuevo.',
@@ -2310,7 +2311,28 @@
       sessionStorage.clear();
       const urlParams = new URLSearchParams(window.location.search);
       const mode = urlParams.get('mode') || urlParams.get('tab');
-      if (mode === 'register' || mode === 'signup') {
+      // A successful email verification lands here (?verified=1). Without
+      // this the login page had no way to know the token was consumed, so
+      // the signup tab stayed on the "Check your email" panel forever even
+      // after the user clicked the link (user report). Dismiss the panel,
+      // show the login form, and confirm the verification inline.
+      if (urlParams.get('verified') === '1') {
+        hideVerifyPanel();
+        switchTab('login');
+        const verifiedMsg = document.getElementById('error-message');
+        if (verifiedMsg) {
+          verifiedMsg.style.background = 'rgba(46, 204, 113, 0.15)';
+          verifiedMsg.style.color = '#2ecc71';
+          verifiedMsg.style.borderColor = 'rgba(46, 204, 113, 0.35)';
+          verifiedMsg.textContent = tOr('auth.verify.verified', 'Email verified! You can now sign in.');
+          verifiedMsg.classList.remove('hidden');
+        }
+        urlParams.delete('verified');
+        try {
+          const clean = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
+          window.history.replaceState({}, '', clean);
+        } catch (e) { /* non-fatal */ }
+      } else if (mode === 'register' || mode === 'signup') {
         switchTab('register');
       }
     });

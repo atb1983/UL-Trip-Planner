@@ -378,7 +378,7 @@ export function createAuthRouter({
   router.get('/verify-email/:token', rateLimits.verifyEmail, async (req, res) => {
     try {
       await authService.verifyEmail(req.params.token);
-      res.type('html').send(authHtml('Email Verified', '<p>Your email has been successfully verified. You can now close this tab or <a href="/">return to the app</a>.</p>'));
+      res.type('html').send(authHtml('Email Verified', '<p>Your email has been successfully verified. You can now <a href="/login.html?verified=1">sign in</a>.</p>'));
     } catch (err) {
       if (err.status === 400) {
         return res.status(400).type('html').send(authHtml('Email Verification Failed', '<p>Token is invalid or has expired.</p><p><a href="/login.html">Go to Login</a></p>'));

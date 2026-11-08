@@ -5319,7 +5319,7 @@ async function runTests() {
   // Each level is the same { key, label, iconHtml, tint, items } shape so the
   // grid, table and card renderers walk one tree; only the levels below the
   // activity carry a + (an activity can't name a category).
-  await tester.group('GearClosetPanel: activity grouping is the default and nests category + subcategory', (t) => {
+  await tester.group('GearClosetPanel: activity grouping nests category + subcategory', (t) => {
     const lsStore = {};
     const lsSpy = {
       getItem: (k) => (k in lsStore ? lsStore[k] : null),
@@ -5356,6 +5356,9 @@ async function runTests() {
       cachedGearItems: ITEMS,
     });
     const gcObj = gcWin.GearClosetPanel;
+    // The nested activity tree is exercised explicitly: the shipped default
+    // is now flat Subcategory (user request 2026-11).
+    gcObj._setGroupBy('activity');
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
@@ -5595,6 +5598,7 @@ async function runTests() {
       ],
     });
     const gcObj = gcWin.GearClosetPanel;
+    gcObj._setGroupBy('activity');
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
@@ -5776,6 +5780,7 @@ async function runTests() {
     ];
     const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: ITEMS });
     const gcObj = gcWin.GearClosetPanel;
+    gcObj._setGroupBy('activity');
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
@@ -6379,6 +6384,7 @@ async function runTests() {
       ],
     });
     const gcObj = gcWin.GearClosetPanel;
+    gcObj._setGroupBy('activity');
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
@@ -7096,14 +7102,16 @@ async function runTests() {
         .filter(c => depth === undefined || c.getAttribute('data-gc-depth') === String(depth));
     };
 
-    // Default grouping is the nested activity tree: the LEAF (depth 3) header's
-    // + carries parent+child. (The mock's getAttribute keeps HTML entities, so
-    // match on the button's own data-add-sub instead of the '>' in data-group.)
-    const hdr = headers(3).find(h => {
+    // Default grouping is flat Subcategory for new users (state per user
+    // request 2026-11): the rendered headers are depth-1 subcategory groups.
+    // (The mock's comma-separated group-by selector can't flip _groupBy to
+    // Activity here, so the nested-tree levels are pinned against the source
+    // below rather than rendered.)
+    const hdr = headers(1).find(h => {
       const p = h.querySelector('.gc-add-in-group');
       return p && p.getAttribute('data-add-sub') === 'Quilts';
     });
-    t.assert(!!hdr, 'a depth-3 (subcategory) header renders');
+    t.assert(!!hdr, 'a depth-1 (flat subcategory) header renders');
     const plus = hdr.querySelector('.gc-add-in-group');
     t.assert(!!plus, 'subcategory header shows the + button');
     t.assert((plus.getAttribute('data-add-cat') || '').indexOf('Sleep') !== -1
@@ -7114,23 +7122,9 @@ async function runTests() {
       && captured[0].subcategory === 'Quilts',
       'clicking + opens the add dialog pre-filled with the group (category + subcategory)');
 
-    // The ACTIVITY level names no category, but it does name the activity — and
-    // the Add dialog reads `prefill.bestForActivity` — so its + pre-fills the
-    // activity instead of vanishing.
-    t.assert(headers(1).length === 1, 'one activity header in this fixture');
-    const actPlus = headers(1)[0].querySelector('.gc-add-in-group');
-    t.assert(!!actPlus, 'the activity header renders a +');
-    t.assert(actPlus.getAttribute('data-add-act') === 'hiking'
-      && actPlus.getAttribute('data-add-cat') === null,
-      'the activity + carries the activity, not a category');
-    actPlus.dispatchEvent({ type: 'click', stopPropagation() {} });
-    t.assert(captured.length === 2 && captured[1].bestForActivity === 'hiking'
-      && captured[1].category === '',
-      'clicking it opens the add dialog pre-filled with the activity (got ' + JSON.stringify(captured[captured.length - 1]) + ')');
-    // ...and the category level carries the category alone (no data-add-sub).
-    const catPlus = headers(2)[0].querySelector('.gc-add-in-group');
-    t.assert(!!catPlus && catPlus.getAttribute('data-add-sub') === null,
-      'a category-level + carries the category only');
+    // Each flat subcategory header names its own subcategory; the second
+    // fixture item gives a second depth-1 header.
+    t.assert(headers(1).length === 2, 'one header per subcategory in this fixture');
 
     // The mode-dependent branches are pinned against the SOURCE (the mock's
     // selector matcher can't query the comma-separated group-by buttons, so a
@@ -20172,11 +20166,11 @@ async function runTests() {
     t.assert(!!wandImg && /display:\s*block/.test(wandImg[0]) && /width:\s*18px/.test(wandImg[0]),
       'the robot icon is a block 18px box on that line (no inline baseline gap)');
 
-    // 5. Group by defaults to ACTIVITY (the nested tree itself is covered by
-    //    the grouping group above); pinned at the source so reordering the ⋯
-    //    menu cannot silently change the default.
+    // 5. Group by defaults to SUBCATEGORY for new users (state per user request
+    //    2026-11); pinned at the source so reordering the ⋯ menu cannot
+    //    silently change the default.
     const gcSrc = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
-    t.assert(/var _groupBy = 'activity';/.test(gcSrc), "the default Group by is 'activity'");
+    t.assert(/var _groupBy = 'subcategory';/.test(gcSrc), "the default Group by is 'subcategory'");
 
     // 6. ONE icon per control: the dictionary owns the glyph, the markup must
     //    not repeat it (user report: "🔍 🔍 Search gear…").
