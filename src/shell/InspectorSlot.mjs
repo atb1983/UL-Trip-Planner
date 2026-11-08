@@ -60,7 +60,12 @@ const _PANEL_WIDGET_ALIASES = {
 // credit (and its label) from the fixture without a second list to keep in sync.
 const _PANEL_PLUGIN_IDS = {
   'hydration-and-nutrition': 'hydrationNutrition',
-  'gear-checklist': 'gearManager'
+  'gear-checklist': 'gearManager',
+  // Set Location is the home-base ENTRY POINT: no extension owns it and none
+  // may switch it off (`ALWAYS_MOUNTABLE_PANELS`), so no plugin declares it in
+  // the fixture — which left its sheet with no footer at all (user report).
+  // It belongs to the always-on core, so that is what the credit names.
+  'set-location': 'system'
 };
 
 /**

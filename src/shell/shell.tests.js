@@ -5982,6 +5982,16 @@ async function runTests() {
     t.assert(credit && credit.textContent === 'Hydration & Nutrition plugin',
       'the planner credit reads the canonical label (got "' + (credit && credit.textContent) + '")');
 
+    // Core panel attribution (user report: the Set Location sheet had NO
+    // footer). `set-location` is the home-base entry point — it opens even
+    // with every extension switched off — so no plugin declares it and it is
+    // credited to the always-on core through the last-resort table.
+    i.registerPanel('set-location', { mount: function (el) { el.innerHTML = 'loc'; }, unmount: function () {} });
+    t.assert(i.mountPanel('set-location') === true, 'the Set Location sheet mounts');
+    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'system',
+      'the Set Location sheet credits its owning plugin (was: no footer at all)');
+
     // Catalogue-driven attribution: a panel the FIXTURE declares gets its
     // credit even though no hand-written table lists it. Gear Closet and the
     // Pack Optimiser are the reported cases — both are `gearManager` panels
