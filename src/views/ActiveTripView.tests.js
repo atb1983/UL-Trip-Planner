@@ -4595,6 +4595,49 @@ tester.group('Group 17 — canonical trip score: live-service penalties (widget 
   tester.assertEq(calm.deductions.length, 0, 'calm day has no deduction rows');
 });
 
+tester.group('Group 17-C — the payload the caller displays is the one the score grades', function () {
+  // User report: the Conditions card listed a 37 °C heatwave (HIGH) while the
+  // Trip Score beside it read 100/100 "Well dialed". The card's payload is the
+  // scenario the user is previewing (demo mode ships several); the scorer
+  // fetched its OWN reading — the default 'clear' scenario — so the number
+  // described weather nobody was looking at. A caller that holds the payload
+  // hands it in, and the score grades THAT forecast.
+  const mildWin = makeDefaultSandboxWindow();
+  mildWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 22, wind: 5, rain: 0, uvi: 1 }, days: [] }; },
+  };
+  const sb = runOrchestratorInSandbox(mildWin);
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const pad = function (n) { return String(n).padStart(2, '0'); };
+  const localIso = function (d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+      + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  };
+  const draft = {
+    intensity: 'low',
+    forecastSource: 'live',
+    startDate: localIso(new Date(midnight.getTime() + 8 * 3600000)),
+    durationDays: 1,
+  };
+  const hotDay = {
+    dt: Math.floor(midnight.getTime() / 1000),
+    start: { temp: 30, feel: 30, wind: 4, rain: 0 },
+    peak: { temp: 37, feel: 34, wind: 6, rain: 0 },
+    cold: { temp: 24, feel: 24, wind: 3, rain: 0 },
+  };
+  const own = sb.window.atComputeTripScore(draft);
+  tester.assertEq(own.score, 100, 'the service reading scores 100 (precondition: the mismatch)');
+  const shown = sb.window.atComputeTripScore(draft, {
+    temp: 37, feel: 34, wind: 6, rain: 0, uvi: 1, days: [hotDay],
+  });
+  const rows = (shown.deductions || []).map(function (d) { return d.label; });
+  tester.assert(rows.indexOf('Temp impact') !== -1,
+    'the heatwave the card displays is charged (rows: ' + JSON.stringify(rows) + ')');
+  tester.assert(shown.score < 100,
+    'a 37 °C heatwave can no longer sit beside a 100/100 score (got ' + shown.score + ')');
+});
+
 tester.group('Group 17-F — the advisory band, the trip END and a must-have gear gap are charged', function () {
   // 1) A cold ADVISORY and a 100/100 Weather row cannot both be true. Insights
   //    raises "Cold temperatures" at a feels-like of ≤ 5 °C, so the score opens

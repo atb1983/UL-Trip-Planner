@@ -1716,13 +1716,23 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   // auto-save is a no-op, so a persisted draft can be stale vs the trip
   // being edited — live state first, everywhere.
   var draft = tdEnvScoreDraft(state);
+  // Score the payload this card is DISPLAYING (user report: a 37 °C heatwave
+  // chip sat beside a 100/100 score). The scorer used to fetch its own reading,
+  // which in demo mode is the default 'clear' scenario rather than the
+  // scenario on screen — one card, two forecasts. The payload is remembered on
+  // the card because the envelope repaint re-renders the score with no weather
+  // argument, and that second pass must grade the same forecast.
+  if (wxRaw && typeof wxRaw === 'object') {
+    try { card.__tdEnvWx = wxRaw; } catch (_) { /* frozen card — the fetch path answers */ }
+  }
+  var scoreWx = (wxRaw && typeof wxRaw === 'object') ? wxRaw : (card.__tdEnvWx || null);
 
   var score = 85;
   var deductions = [];
   var scoreUnavailable = false;
   if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
     try {
-      var res = window.atComputeTripScore(draft);
+      var res = window.atComputeTripScore(draft, scoreWx);
       if (res && typeof res.score === 'number') {
         score = Math.round(res.score);
         deductions = Array.isArray(res.deductions) ? res.deductions : [];

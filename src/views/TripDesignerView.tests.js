@@ -18085,10 +18085,14 @@ async function runTests() {
     };
     sb.sandbox.window.__tdForecastOrigin = '38.9839,-3.9298';
     const received = [];
+    const receivedWx = [];
     // Controllable canonical scorer: wind penalty on the trip's windowed
-    // days, so a window change must change the score.
-    sb.sandbox.window.atComputeTripScore = function (draft) {
+    // days, so a window change must change the score. The payload argument is
+    // recorded too: the card must score the forecast it DISPLAYS, never a
+    // second fetch (user report: a 37 °C heatwave beside a 100/100 score).
+    sb.sandbox.window.atComputeTripScore = function (draft, wx) {
       received.push(draft);
+      receivedWx.push(wx);
       const d = draft || {};
       const startMs = new Date(d.startDate).getTime();
       const dur = Math.max(1, Math.round(Number(d.durationDays)) || 1);
@@ -18116,6 +18120,9 @@ async function runTests() {
     st.forecastSource = 'live';
 
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(receivedWx.length > 0 && receivedWx[0] === sb.sandbox.window.__tdLastWeatherData,
+      'the score is computed from the payload the card displays, not a second fetch (got '
+        + JSON.stringify(receivedWx.map(function (wx) { return wx && wx.temp; })) + ')');
     const badge = sb.canvas.querySelector('#td-env-score-badge');
     const num = sb.canvas.querySelector('#td-env-score-num');
     const before = num ? num.textContent : null;
