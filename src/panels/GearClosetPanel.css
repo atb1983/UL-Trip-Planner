@@ -893,7 +893,7 @@
 #gc-view-table {
   display: none;
   overflow-x: auto;
-  margin: 0 20px 16px;
+  margin: 12px 20px 16px;
   /* Breathing room INSIDE the card: the column-header row sat flush against the
      card's own top border (user request). The grid view's equivalent inset is
      the 2px top on .gc-grid — the table needs more because the header band is
