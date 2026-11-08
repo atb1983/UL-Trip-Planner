@@ -5405,6 +5405,29 @@ function _gpRunPackAll(names, opts) {
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
+    // PLUGIN GATE, RE-READ WHEN THE BOOT RECONCILE LANDS (user report: "I don't
+    // have the hydration and nutrition plugin on … you are nevertheless counting
+    // them (water and electrolytes rows)"). The gate below IS respected at mount
+    // — a pack that mounts with the plugin off derives nothing (measured). But
+    // the plugin state is pulled from the server AFTER boot and applied by
+    // `globalApplyPlugins`, which announces `td:plugins-applied`: a pack mounted
+    // in the window before that reconcile drew the plan's Water Carry /
+    // Electrolyte Tabs rows and counted them in the footer's denominator, and
+    // stayed that way until a reload (the announcement is a re-read for whoever
+    // listens, and the pack did not).
+    var _gpHydGate = _isPluginEnabled('hydrationNutrition');
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      try {
+        if (slotEl.__gpHydGateOff) document.removeEventListener('td:plugins-applied', slotEl.__gpHydGateOff);
+      } catch (_) {}
+      slotEl.__gpHydGateOff = function () {
+        var now = _isPluginEnabled('hydrationNutrition');
+        if (now === _gpHydGate) return;
+        _gpHydGate = now;
+        try { mountGearPackWidget(slotEl, props); } catch (_) {}
+      };
+      document.addEventListener('td:plugins-applied', slotEl.__gpHydGateOff);
+    }
     // A stored aggregate Food Rations row leaves the checklist BEFORE anything
     // is read below, so the paint cannot draw a row nothing derives any more
     // (see `_prunePlanFoodRations`).
@@ -8938,6 +8961,14 @@ function _gpRunPackAll(names, opts) {
   }
 
   function unmountGearPackWidget(slotEl) {
+    // The plugin-gate wire is per slot and must not outlive it: a detached card
+    // listening for `td:plugins-applied` would re-mount itself into nothing.
+    try {
+      if (slotEl && slotEl.__gpHydGateOff && typeof document !== 'undefined' && document.removeEventListener) {
+        document.removeEventListener('td:plugins-applied', slotEl.__gpHydGateOff);
+        slotEl.__gpHydGateOff = null;
+      }
+    } catch (_) {}
     // Drop this slot's live-mount record FIRST: a later td:hydration-changed
     // must not re-mount a torn-down surface (the contract
     // HydrationTrackerWidget's unmount already follows), and an entry left
