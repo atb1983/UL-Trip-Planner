@@ -1,0 +1,21 @@
+# Android release lane (optional convenience over scripts/upload-android-internal.sh).
+# Requires: fastlane, signed AAB, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.
+default_platform(:android)
+
+platform :android do
+  desc "Upload signed release AAB to Google Play Internal testing"
+  lane :internal do
+    aab = ENV.fetch("ANDROID_AAB_PATH", "android/app/build/outputs/bundle/release/app-release.aab")
+    upload_to_play_store(
+      track: "internal",
+      package_name: ENV.fetch("ANDROID_PACKAGE_NAME", "com.tripdialed.mobile"),
+      json_key: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"),
+      aab: File.expand_path("../#{aab}", __dir__),
+      release_status: ENV.fetch("ANDROID_RELEASE_STATUS", "completed"),
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: false
+    )
+  end
+end
