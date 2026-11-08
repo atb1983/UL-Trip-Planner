@@ -4260,8 +4260,9 @@ function mountActiveTripFull(slotEl, props) {
         '</div>' +
         '<div class="atf-footer">' +
           '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
-            '<span aria-hidden="true">' + (state === 'active' ? (journalOn ? '📓' : '🏁') : (launchReview ? '⚠️' : '🚀')) + '</span>' +
-            '<span data-i18n="' + (state === 'active' ? (journalOn ? 'at.footer.logTrip' : 'at.footer.finishTrip') : 'at.footer.startTrip') + '">' + _esc(state === 'active' ? (journalOn ? _t('at.footer.logTrip', 'LOG MY TRIP') : _t('at.footer.finishTrip', 'FINISH TRIP')) : _t('at.footer.startTrip', 'START TRIP · LAUNCH TIMER')) + '</span>' +
+            (state === 'active'
+              ? (journalOn ? '📓 ' + _esc(_t('at.footer.logTrip', 'LOG MY TRIP')) : '🏁 ' + _esc(_t('at.footer.finishTrip', 'FINISH TRIP')))
+              : (launchReview ? '⚠️ ' + _esc(_t('at.footer.startTripShort', 'START TRIP')) : '🚀 ' + _esc(_t('at.footer.startTripShort', 'START TRIP')))) +
           '</button>' +
         '</div>' +
       '</div>';
