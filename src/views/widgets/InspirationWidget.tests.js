@@ -213,7 +213,7 @@ async function runTests() {
       'dashboard.widget.inspiration.loading': { en: 'Loading inspiration…', es: 'Cargando inspiración…' },
       'dashboard.widget.inspiration.loadingLabel': { en: 'Preparing your next idea…', es: 'Preparando tu próxima idea…' },
       'dashboard.widget.inspiration.planCta': { en: 'Plan This Trip', es: 'Planear este viaje' },
-      'dashboard.widget.inspiration.createCta': { en: '✏️ Create plan', es: '✏️ Crear plan' },
+      'dashboard.widget.inspiration.createCta': { en: '✏️ Start trip', es: '✏️ Iniciar viaje' },
       'dashboard.widget.inspiration.ctaAria': { en: 'View trip inspiration details', es: 'Ver detalles de inspiración de viaje' },
     };
     sandbox.window.localStorage.getItem = (key) => key === 'td_locale' ? 'es' : null;
@@ -273,8 +273,13 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('The Cairngorms'), 'canonical choice is rendered');
     t.assert(!slot._innerHTML.includes('insp-loading'), 'loading shell is removed after the result');
     t.assert(slot._innerHTML.includes('insp-cta-row'), 'CTA sits in the two-column .insp-cta-row wrapper');
-    t.assert(slot._innerHTML.includes('Create plan'), 'local trips use the "Create plan" CTA (renamed from Explore Nearby)');
+    t.assert(slot._innerHTML.includes('Start trip'), 'local trips use the "Start trip" CTA');
     t.assert(!slot._innerHTML.includes('Explore Nearby'), 'old "Explore Nearby" label is gone');
+    // The duration chip must carry the count, not the dictionary's raw
+    // `{n}` placeholder: `_t` has no interpolation, so passing vars to it
+    // rendered "⏱️ {n} days" verbatim in the widget.
+    t.assert(slot._innerHTML.includes('⏱️ 2 days'), 'the duration chip interpolates the day count');
+    t.assert(!slot._innerHTML.includes('{n}'), 'no raw {n} placeholder leaks into the chip');
   });
 
   await tester.group('moon-themed choice gets the night-sky treatment', (t) => {
