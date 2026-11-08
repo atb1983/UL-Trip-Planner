@@ -193,12 +193,28 @@ function globalShowAchievementProgressionOverlay() {
     if (!achOn) {
       return;
     }
-    // Refresh stats & achievements
+    // Refresh stats & achievements, then update visible lifetime telemetry.
+    var statsRefresh = null;
+    try {
+      if (window.UserStatsRepository && typeof window.UserStatsRepository.refresh === 'function') {
+        statsRefresh = window.UserStatsRepository.refresh();
+      }
+    } catch (_) {}
     if (window.AchievementRepository && typeof window.AchievementRepository.refresh === 'function') {
       window.AchievementRepository.refresh();
     }
-    if (window.UserStatsRepository && typeof window.UserStatsRepository.refresh === 'function') {
-      window.UserStatsRepository.refresh();
+    var applyStats = function (stats) {
+      try {
+        var slot = document.getElementById('slot-stats');
+        if (slot && typeof window.refreshLifetimeStatsWidget === 'function') {
+          window.refreshLifetimeStatsWidget(slot, stats || undefined);
+        }
+      } catch (_) {}
+    };
+    if (statsRefresh && typeof statsRefresh.then === 'function') {
+      statsRefresh.then(applyStats).catch(function () { applyStats(null); });
+    } else {
+      applyStats(null);
     }
 
     var stats = (window.UserStatsRepository && typeof window.UserStatsRepository.get === 'function')

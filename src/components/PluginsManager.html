@@ -231,6 +231,13 @@
           if (layoutChanged) {
             _scheduleDashboardArrange();
           }
+          // Restore trip history for this signed-in account. Login reset
+          // clears local caches; the server is authoritative per user.
+          try {
+            if (typeof window.globalRestoreTripHistoryFromServer === 'function') {
+              window.globalRestoreTripHistoryFromServer();
+            }
+          } catch (_) {}
           if (data.preferences.has_seen_welcome_message === 'true' || data.preferences.has_seen_welcome_message === true) {
             localStorage.setItem('has_seen_welcome_message', 'true');
             if (typeof window.getWelcomeSeenKey === 'function') {
@@ -249,6 +256,50 @@
       });
   }
   window.globalSyncUserPreferences = globalSyncUserPreferences;
+
+  // Restore signed-in user's trip history caches after auth/login. Login reset
+  // intentionally clears local trip history; server trip_logs is authoritative
+  // per account. Best-effort, scoped to current authenticated user via RPC.
+  function _restoreTripHistoryFromServer() {
+    try {
+      if (!window.API || typeof window.API.rpc !== 'function') return Promise.resolve(false);
+      var identity = (typeof window !== 'undefined' && window.__userIdentity && typeof window.__userIdentity === 'object')
+        ? window.__userIdentity : null;
+      if (identity && identity.isAuthenticated === false) return Promise.resolve(false);
+      return Promise.resolve(window.API.rpc('getTripLogs'))
+        .then(function (logs) {
+          if (!Array.isArray(logs)) return false;
+          var capped = logs.slice(0, 200);
+          try { localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify(capped)); } catch (_) {}
+          try { localStorage.setItem('mission_history_logs', JSON.stringify(capped)); } catch (_) {}
+          // Invalidate computed lifetime stats so the next read aggregates fresh history.
+          try { localStorage.removeItem('td_user_stats'); } catch (_) {}
+          try {
+            if (window.UserStatsRepository && typeof window.UserStatsRepository.refresh === 'function') {
+              var p = window.UserStatsRepository.refresh();
+              if (p && typeof p.then === 'function') p.catch(function () {});
+            }
+          } catch (_) {}
+          try {
+            var ls = document.getElementById('slot-stats');
+            if (ls && typeof window.refreshLifetimeStatsWidget === 'function') window.refreshLifetimeStatsWidget(ls);
+          } catch (_) {}
+          try {
+            if (window.globalAppEventBus && typeof window.globalAppEventBus.emit === 'function') {
+              window.globalAppEventBus.emit('stats:changed', { source: 'trip-logs-restore' });
+            }
+          } catch (_) {}
+          return capped.length > 0;
+        })
+        .catch(function (err) {
+          if (!(err && err.offline)) { try { console.warn('[trip-history] restore skipped:', err && err.message); } catch (_) {} }
+          return false;
+        });
+    } catch (_) {
+      return Promise.resolve(false);
+    }
+  }
+  window.globalRestoreTripHistoryFromServer = _restoreTripHistoryFromServer;
 
   /**
    * One-time seed migration (Discovery plugin split, 2026-08): the retired

@@ -1,5 +1,3 @@
-'use strict';
-
 /**
  * PR-A8 slice 7 — user-profile-stats RPC domain handler.
  *
@@ -21,6 +19,7 @@
 
 const USER_METHODS = new Set([
   'getUserProfileStats',
+  'getTripLogs',
   'syncRecentLocations',
 ]);
 
@@ -31,6 +30,28 @@ function createUserHandler({ getDb, getCurrentUser, getFavoritesRepo, getGearRep
   if (typeof getGearRepo !== 'function') throw new Error('createUserHandler requires getGearRepo().');
 
   const ZERO_STATS = { engineRulesCount: 0, tripsCount: 0, favoritesCount: 0, gearCount: 0 };
+  const TRIP_LOG_LIMIT = 200;
+  // Keep restore payload bounded and account-scoped. Exclude storage/control
+  // fields; preserve trip/journal data clients use for history and stats.
+  const TRIP_LOG_PROJECT = {
+    userId: 0,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  function toTripLogDto(doc) {
+    if (!doc || typeof doc !== 'object') return null;
+    const out = {};
+    Object.keys(doc).forEach((key) => {
+      if (key === '_id') {
+        if (doc._id != null) out.id = String(doc._id);
+        return;
+      }
+      if (key === 'userId' || key === 'createdAt' || key === 'updatedAt') return;
+      out[key] = doc[key];
+    });
+    return out;
+  }
 
   return {
     canHandle(method) {
@@ -71,6 +92,25 @@ function createUserHandler({ getDb, getCurrentUser, getFavoritesRepo, getGearRep
         } catch (e) {
           logger.warn('[user] getUserProfileStats error:', e && e.message);
           return { ...ZERO_STATS };
+        }
+      }
+
+      if (method === 'getTripLogs') {
+        try {
+          const currentUser = getCurrentUser();
+          const userId = currentUser ? (currentUser.id || currentUser._id) : null;
+          if (!userId) return [];
+          const db = getDb();
+          if (!db) return [];
+          const docs = await db.collection('trip_logs')
+            .find({ userId }, { projection: TRIP_LOG_PROJECT })
+            .sort({ timestamp: -1, completedAt: -1, _id: -1 })
+            .limit(TRIP_LOG_LIMIT)
+            .toArray();
+          return Array.isArray(docs) ? docs.map(toTripLogDto).filter(Boolean) : [];
+        } catch (e) {
+          logger.warn('[user] getTripLogs error:', e && e.message);
+          return [];
         }
       }
 
