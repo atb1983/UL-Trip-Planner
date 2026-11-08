@@ -686,8 +686,8 @@
     }
     if (choice.time && String(choice.time) !== '0' && String(choice.time) !== '') {
       var t = String(choice.time);
-      var suffix = (t.indexOf('day') === -1 && t.indexOf('hr') === -1 && t.indexOf('min') === -1) ? ' days' : '';
-      chipsHtml += '<span class="insp-chip">⏱️ ' + t + suffix + '</span>';
+      var needsDay = (t.indexOf('day') === -1 && t.indexOf('hr') === -1 && t.indexOf('min') === -1 && t.indexOf('día') === -1);
+      chipsHtml += '<span class="insp-chip">⏱️ ' + (needsDay ? _t('dashboard.widget.inspiration.day.many','{n} days',{n:t}) : t) + '</span>';
     }
     chipsHtml += '</div>';
 

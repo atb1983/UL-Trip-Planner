@@ -589,9 +589,9 @@
     const activity = esc(choice.activity || 'Adventure');
     const timeRaw = String(choice.time || '1');
     const time = esc(timeRaw);
-    const timeLabel = timeRaw === '1' ? '1 day' : timeRaw + ' days';
+    const timeLabel = timeRaw === '1' ? _inspT('dashboard.widget.inspiration.day.one','1 day') : _inspT('dashboard.widget.inspiration.day.many','{n} days',{n:timeRaw});
     const badge = esc(choice.badge || '💡 INSPIRATION');
-    const travelLabel = choice.travelLabel || '<span class="inspiration-travel-pill">📍 Local</span>';
+    const travelLabel = choice.travelLabel || '<span class="inspiration-travel-pill">📍 ' + _inspT('dashboard.widget.inspiration.local','Local') + '</span>';
     // Phase 39 PR-N (closing pass): stash the choice on window so the CTA
     // inline-handler can pre-fill the location from choice.place. Inline
     // onclick runs in global scope so it can't close over `choice`; the
@@ -709,6 +709,21 @@
   // picker / generate functions already consult, so no bridge code is needed.
   // The gear icon in src/legacy/Component_Inspiration.js now opens Preferences and lands
   // on sec-inspiration instead of mounting this dialog.
+
+  
+  function _inspT(key, fallback, vars) {
+    var out = fallback || key;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) out = v;
+      }
+    } catch (_) {}
+    if (vars && out && typeof out === 'string') {
+      for (var k in vars) { if (Object.prototype.hasOwnProperty.call(vars,k)) out = out.split('{' + k + '}').join(String(vars[k])); }
+    }
+    return out;
+  }
 
   window.globalGenerateInspiration = function(hasLastAdventure, force = false, forceCategory = null, onChoice) {
     // Phase 42 PR-N — forward forceCategory through the helper that
@@ -879,9 +894,9 @@
           const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
           const newMoonImgs = _UAL.newMoon || [];
           selectionPool.push({
-            badge: '🌑 NEW MOON — DARK SKY', icon: '🔭', time: '1', activity: actType,
+            badge: _inspT('dashboard.widget.inspiration.badge.newMoonDarkSky','🌑 NEW MOON — DARK SKY'), icon: '🔭', time: '1', activity: actType,
             img: newMoonImgs[Math.floor(Math.random() * newMoonImgs.length)],
-            text: `Hey! The sky is perfectly dark with a new moon. Wanna try a <span class="insp-highlight-val">${randomDist}km</span> starlight walk near <span class="insp-highlight-loc">${tLabel}</span>?`,
+            text: _inspT('dashboard.widget.inspiration.text.newMoonDarkSky','Hey! The sky is perfectly dark with a new moon. Wanna try a <span class="insp-highlight-val">{km}km</span> starlight walk near <span class="insp-highlight-loc">{place}</span>?',{km:randomDist,place:tLabel}),
             place: target, weight: moonWeight, requiresNasa: true
           });
         } else if (isFullMoon) {
@@ -890,9 +905,9 @@
           const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
           const fullMoonImgs = _UAL.fullMoon || [];
           selectionPool.push({
-            badge: '🌕 FULL MOON — NIGHT HIKE', icon: '🌙', time: '1', activity: actType,
+            badge: _inspT('dashboard.widget.inspiration.badge.fullMoonNightHike','🌕 FULL MOON — NIGHT HIKE'), icon: '🌙', time: '1', activity: actType,
             img: fullMoonImgs[Math.floor(Math.random() * fullMoonImgs.length)],
-            text: `Hey! The full moon is perfect for a <span class="insp-highlight-val">${randomDist}km</span> night hike near <span class="insp-highlight-loc">${tLabel}</span>! No headlamp needed.`,
+            text: _inspT('dashboard.widget.inspiration.text.fullMoonNightHike','Hey! The full moon is perfect for a <span class="insp-highlight-val">{km}km</span> night hike near <span class="insp-highlight-loc">{place}</span>! No headlamp needed.',{km:randomDist,place:tLabel}),
             place: target, weight: moonWeight, requiresNasa: true
           });
         } else if (isQuarterMoon) {
@@ -901,9 +916,9 @@
           const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
           const quarterMoonImgs = _UAL.quarterMoon || [];
           selectionPool.push({
-            badge: '🌓 QUARTER MOON — TWILIGHT RIDE', icon: '🚴', time: '1', activity: actType,
+            badge: _inspT('dashboard.widget.inspiration.badge.quarterMoonTwilightRide','🌓 QUARTER MOON — TWILIGHT RIDE'), icon: '🚴', time: '1', activity: actType,
             img: quarterMoonImgs[Math.floor(Math.random() * quarterMoonImgs.length)],
-            text: `Hey! The quarter moon offers great twilight conditions for a <span class="insp-highlight-val">${randomDist}km</span> ride near <span class="insp-highlight-loc">${tLabel}</span>.`,
+            text: _inspT('dashboard.widget.inspiration.text.quarterMoonTwilightRide','Hey! The quarter moon offers great twilight conditions for a <span class="insp-highlight-val">{km}km</span> ride near <span class="insp-highlight-loc">{place}</span>.',{km:randomDist,place:tLabel}),
             place: target, weight: moonWeight, requiresNasa: true
           });
         }
@@ -1217,11 +1232,11 @@
         // placeholder when the base/place IS the user's own location.
         const fromLbl = _inspirationPlaceLabel({ name: userLocName, lat: userLat, lon: userLon }, userLat, userLon);
         const toLbl = _inspirationPlaceLabel(choice.place, userLat, userLon);
-        choice.fromTo = `FROM ${String(fromLbl).toUpperCase()} TO ${String(toLbl).toUpperCase()}`;
+        choice.fromTo = _inspT('dashboard.widget.inspiration.fromTo','FROM {from} TO {to}',{from:String(fromLbl).toUpperCase(),to:String(toLbl).toUpperCase()});
 
         // Commute is estimated using car speed
         const commuteSpeed = 75;
-        choice.travelLabel = travelDist > 0 ? `<span class="inspiration-travel-pill">📍 ${travelDist}km travel</span> <small style="opacity:0.6;">${globalEstimateTravelTime(travelDist, commuteSpeed)}</small>` : `<span class="inspiration-travel-pill">📍 Local</span>`;
+        choice.travelLabel = travelDist > 0 ? `<span class="inspiration-travel-pill">📍 ${_inspT('dashboard.widget.inspiration.travelKm','{n} km travel',{n:travelDist})}</span> <small style="opacity:0.6;">${globalEstimateTravelTime(travelDist, commuteSpeed)}</small>` : `<span class="inspiration-travel-pill">📍 ${_inspT('dashboard.widget.inspiration.local','Local')}</span>`;
 
         choice.isCached = isCached;
         // Phase 39 PR-N: render client-side instead of via RPC. See
