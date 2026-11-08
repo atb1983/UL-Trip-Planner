@@ -18,12 +18,27 @@ the repository, so the deploy itself must build it:
 | Start command | `npm start` |
 | Health check | `/api/health` |
 
+Use `--include=dev`: Render runs the build with `NODE_ENV=production`,
+and a production install drops the dev dependencies Vite needs, so a plain
+`npm ci` can leave the build without `vite` and fail (or, if the build step is
+absent entirely, leave the service with no bundle at all).
+
+The repository ships `render.yaml` with exactly this configuration — a
+Blueprint deploy uses it as-is. An EXISTING Render service does not read it:
+set **Build Command** and **Start Command** in the dashboard (Settings), then
+"Manual Deploy → Clear build cache & deploy". `public/` is in `.gitignore`, so
+no code change can substitute for the build step.
+
 Skipping the build leaves the server with no `public/index.html`. Signed-in
 requests then get a 503 "The app is updating" page, and the deploy log carries a
 `static_bundle_missing` event (`BUNDLE_NOT_BUILT_AT_BOOT` at start,
 `BUNDLE_NOT_BUILT` on the request). Re-run the build and restart — no
 database or environment change is involved, and this is not a per-user cache
 problem: the bundle is served by the server, so every signed-in user sees it.
+
+Seeing the OLD wording (`Build bundle not found at /opt/render/... Run
+`npm run build:legacy` first`) means the running build predates the change
+that replaced it — deploy the current `main`, not a cached build.
 
 ## Prerequisites
 - Node.js 18+ runtime environment
