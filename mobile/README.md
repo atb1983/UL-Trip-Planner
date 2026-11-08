@@ -78,6 +78,26 @@ Output: `android/app/build/outputs/apk/debug/app-debug.apk` (debug) or `android/
 
 These scripts automate the **local build + upload** steps. They do **not** contain or create secrets; provide credentials via environment variables or your local credential store.
 
+### Android — Firebase App Distribution (free, recommended)
+
+Prerequisites:
+- Firebase project with **App Distribution** enabled and an Android app registered (`com.tripdialed.mobile`).
+- Firebase CLI installed (`npm i -g firebase-tools` or `brew install firebase-cli`).
+- Service account JSON with Firebase App Distribution Admin role (set `GOOGLE_APPLICATION_CREDENTIALS`).
+- `FIREBASE_APP_ID` (Firebase Android app id, e.g. `1:123456789:android:abcdef`).
+
+```bash
+cd mobile
+npm run apk:full   # or set FIREBASE_ANDROID_ARTIFACT to a release APK/AAB
+FIREBASE_APP_ID=1:123456789:android:abcdef \
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/firebase-service-account.json \
+FIREBASE_GROUPS=testers \
+FIREBASE_RELEASE_NOTES="Internal test build" \
+npm run upload:android:firebase
+```
+
+Optional env vars: `FIREBASE_ANDROID_ARTIFACT`, `FIREBASE_GROUPS`, `FIREBASE_TESTERS`, `FIREBASE_RELEASE_NOTES`, `FIREBASE_RELEASE_NOTES_FILE`.
+
 ### Android — Google Play Internal testing
 
 Prerequisites:
@@ -96,7 +116,7 @@ GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=/path/to/play-service-account.json \
 npm run bundle:release:full && npm run upload:android:internal
 ```
 
-Optional env vars: `ANDROID_PACKAGE_NAME` (default `com.tripdialed.mobile`), `ANDROID_AAB_PATH`, `ANDROID_RELEASE_STATUS` (`completed` or `draft`), `ANDROID_RELEASE_NOTES`.
+Optional env vars: `ANDROID_PACKAGE_NAME` (default `com.tripdialed.mobile`), `ANDROID_AAB_PATH`, `ANDROID_RELEASE_STATUS` (`completed` or `draft`), `ANDROID_RELEASE_NOTES`, `ANDROID_VERSION_CODE`, `ANDROID_VERSION_NAME`. Use `npm run android:version` to see the default computed version values.
 
 ### iOS — TestFlight Internal testing
 
