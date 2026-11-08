@@ -142,7 +142,11 @@
   color: var(--accent, #06b6d4); font-size: 12px; font-weight: 800; cursor: pointer;
   font-family: var(--font-display, 'Sora', sans-serif); transition: all 0.15s;
   margin: 0; /* reset legacy unscoped button margin leak */
+  display: flex; align-items: center; justify-content: center; gap: 6px;
 }
+/* ⛶ sits LEFT of the label — keep it glued to the text when the CTA wraps. */
+.gop-cond-open-ico { flex-shrink: 0; line-height: 1; }
+.gop-cond-open-lbl { min-width: 0; }
 .gop-cond-open:hover { filter: brightness(1.15); }
 
 /* ── Hero (v3 mockup match: brand row + coverage bar) ── */
