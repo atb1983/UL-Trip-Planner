@@ -818,7 +818,7 @@ function _tierWord(which) {
     opts = opts || {};
     var model = _packSummaryModel(filtered || [], packed || {});
     var totalWt = model.packedWt + model.wornWt + model.consWt;
-    var title = opts.title || 'Packed Items Summary';
+    var title = opts.title || (globalThis.globalT ? globalThis.globalT('widget.gearpack.summary.title', 'Packed Items Summary') : 'Packed Items Summary');
     var closeAttr = opts.closeAttr || 'data-gp-summary-close';
     var strategy = opts.strategyLabel ? '<span class="summary-strategy-badge">' + _esc(opts.strategyLabel) + '</span>' : '';
     var metrics = '<div class="summary-metrics-ribbon">' +
