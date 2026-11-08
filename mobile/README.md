@@ -145,6 +145,34 @@ TD_MOBILE_MODE=staging TD_MOBILE_API_ORIGIN=https://staging.example.com npx cap 
 The default origin in `config.js` matches the documented hosted deployment
 (see `desktop/config.js`); it must be re-verified before packaging.
 
+## Firebase (App Distribution, Analytics, Crashlytics)
+
+This project can use **Firebase App Distribution** for free Android testing (no App Hosting required). Native **Analytics** and **Crashlytics** are scaffolded for Android.
+
+### Android setup
+
+1. In Firebase Console, use **Build → App Distribution** / **Project settings → General** for the app config (not App Hosting).
+2. Register Android app package `com.tripdialed.mobile`.
+3. Download `google-services.json` and place it at:
+   - `mobile/android/app/google-services.json` (local only; ignored by git)
+4. Rebuild/sync:
+   ```bash
+   cd mobile
+   npm run apk:full
+   ```
+
+When `google-services.json` is present, Android applies `com.google.gms.google-services` and `com.google.firebase.crashlytics` (`mobile/android/app/build.gradle`). Firebase dependencies are included via BoM (`firebase-analytics`, `firebase-crashlytics`).
+
+### What this captures
+
+- **Crashlytics (native):** Android/iOS shell/native crashes after platform-specific integration. For Android, config-file scaffolding is added now.
+- **WebView/JS errors:** not automatically captured by native Crashlytics. Keep web-side error reporting/bridging for JS runtime failures.
+- **Analytics:** native Firebase Analytics SDK is included on Android when configured; mapping webview screens/events to Firebase Analytics events is a separate step.
+
+### iOS note
+
+iOS Firebase/Crashlytics is **not fully wired** in this pass. It requires adding `GoogleService-Info.plist` to the Xcode project and Crashlytics run-script/SPM/Pod configuration; do that as a separate, signing-aware change.
+
 ## Brand assets (icons + splash)
 
 The native icon and splash rasters are **generated**, never hand-edited.
