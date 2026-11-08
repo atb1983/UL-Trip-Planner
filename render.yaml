@@ -1,0 +1,36 @@
+# Render blueprint for Trip Dialer.
+#
+# `public/` is GENERATED (Vite + the legacy include pipeline) and is not in the
+# repository, so the BUILD step is what produces the client bundle. A service
+# that only runs `npm install` starts without `public/index.html` and answers
+# every signed-in request with the "app is updating" page (503), regardless of
+# who the user is.
+services:
+  - type: web
+    name: trip-dialer
+    runtime: node
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.12.0
+      # Set these in the Render dashboard (Blueprint: "sync: false" prompts for
+      # them on create; never commit real values).
+      - key: MONGO_URI
+        sync: false
+      - key: MONGO_DB
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: API_KEY_ENCRYPTION_KEY
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: TURNSTILE_SITE_KEY
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
