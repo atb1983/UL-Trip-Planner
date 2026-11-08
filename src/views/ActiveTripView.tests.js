@@ -1972,6 +1972,14 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'the hero template keeps both readings inside #at-chips-slot');
   tester.assert(/prefers-reduced-motion: reduce\) \{[\s\S]{0,400}?\.ha-row2 \{ transition: none; \}/.test(cssSrc),
     'the chip fade respects prefers-reduced-motion');
+  // The ≤640px row is nowrap + horizontal scroll, so each item keeps its own
+  // width. The merged pair needs the pin as much as a flat chip does: the pair
+  // owns `overflow: hidden` (it IS the pill), which makes its automatic minimum
+  // size 0, so an unpinned `.trip-chip-pair` was crushed by the nowrap row —
+  // measured on the real hero, the 225px activity-dist pill read 103px / 46px /
+  // 2px at 640 / 520 / 375px and clipped its contents to slivers.
+  tester.assert(/@media \(max-width: 640px\) \{[\s\S]{0,1600}?\.ha-row2 \.trip-chip,\s*\n\s*\.ha-row2 \.trip-chip-pair \{ flex-shrink: 0; \}/.test(cssSrc),
+    'the ≤640px scrolling row pins the merged pair, not only the flat chips');
   // User request: clicking the mission-score ring scrolls to the Trip Score
   // widget and flashes it. The ring is promoted to a keyboard-accessible
   // button (role + tabindex + Enter/Space), and the flash targets the

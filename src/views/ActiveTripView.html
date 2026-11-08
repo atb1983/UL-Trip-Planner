@@ -5576,7 +5576,16 @@
       scrollbar-width: none;
     }
     .ha-row2::-webkit-scrollbar { display: none; }
-    .ha-row2 .trip-chip { flex-shrink: 0; }
+    /* Every item in the scrolling row keeps its content width. The PAIR needs
+       this as much as the chip does: `.trip-chip-pair` owns `overflow: hidden`,
+       which makes its automatic minimum size 0, so an unpinned pair was crushed
+       by the nowrap row — measured on the real hero at 640px/520px/375px, the
+       225px activity-dist pill collapsed to 103px / 46px / 2px and clipped its
+       contents to slivers. The row scrolls horizontally at these widths, so
+       overflowing the slot is the DESIGNED behaviour and the pill must stay
+       whole. */
+    .ha-row2 .trip-chip,
+    .ha-row2 .trip-chip-pair { flex-shrink: 0; }
   }
 
   /* ── Row 1-end / roadmap / timer chrome: hover-reveal of secondary chrome ──
