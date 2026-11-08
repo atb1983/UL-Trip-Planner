@@ -16,7 +16,7 @@
 #   FIREBASE_RELEASE_NOTES             optional release notes text
 #   FIREBASE_RELEASE_NOTES_FILE        optional path to release notes file
 #   FIREBASE_ENV_FILE                  optional local env file to source (gitignored). Defaults to
-#                                      mobile/.env.firebase.local, then mobile/.env.firebase when present.
+#                                      mobile/.env.firebase.local, then mobile/.env.firebase, then mobile/.env when present.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,6 +29,8 @@ elif [[ -f "$ROOT_DIR/.env.firebase.local" ]]; then
   set -a; . "$ROOT_DIR/.env.firebase.local"; set +a
 elif [[ -f "$ROOT_DIR/.env.firebase" ]]; then
   set -a; . "$ROOT_DIR/.env.firebase"; set +a
+elif [[ -f "$ROOT_DIR/.env" ]]; then
+  set -a; . "$ROOT_DIR/.env"; set +a
 fi
 
 ARTIFACT="${FIREBASE_ANDROID_ARTIFACT:-$ROOT_DIR/android/app/build/outputs/apk/debug/app-debug.apk}"
