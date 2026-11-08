@@ -3402,11 +3402,17 @@ function mountTripDialerWidget(slotEl, props) {
   // beats width detection: the choice persists across mounts/live-syncs.
   if (span !== 1 && span !== 2) span = readDialerSpanPref();
   if (span !== 1 && span !== 2) {
-    span = 2; // mockup default (2-Slot Wide); the AT grid supplies real width
-    try {
-      var w = slotEl.clientWidth || (slotEl.getBoundingClientRect ? slotEl.getBoundingClientRect().width : 0);
-      span = (w >= 380) ? 2 : 1;
-    } catch (_) { span = 2; }
+    // Dashboard trip dialer defaults to 1 slot (TODO 10); never auto-widen
+    // from container width on dashboard unless an explicit prop/pref chose 2.
+    if (surface === 'dashboard') {
+      span = 1;
+    } else {
+      span = 2; // AT grid supplies real width; keep responsive behavior
+      try {
+        var w = slotEl.clientWidth || (slotEl.getBoundingClientRect ? slotEl.getBoundingClientRect().width : 0);
+        if (w < 380) span = 1;
+      } catch (_) { span = 2; }
+    }
   }
   var spanClass = span === 2 ? 'tp-span-2' : 'tp-span-1';
   slotEl._tpSpan = span;
@@ -5027,17 +5033,12 @@ function mountTripDialerWidget(slotEl, props) {
   }
 
   // ── Help / "I have a problem" (user request 2026-11) ───────────────
-  // Always rendered: the card is the surface a stranded reader has open, and a
-  // help door that only appears once something is wrong is a door they cannot
-  // find when they need it. It is a DOOR, not an answer — the questions and the
-  // advice stay the Travel Helper panel's, reached through its single seam.
   // The door belongs to the Travel Helper plugin (user request 2026-11: "don't
-  // show #tp-help-btn if the travel helper is disabled"). With the plugin off
-  // the triage flow and the panel it opens are both gone, so the press would be
-  // a control that lies — and the same rule already hides this plugin's SOS
-  // cell (`isPluginEnabled('travelHelper')`) a few cells away.
+  // show #tp-help-btn if the travel helper is disabled"). It is also hidden on
+  // the dashboard surface (TODO 2026-11): the dashboard is planning/status, not
+  // an active problem context.
   var helpAria = _t(locale, 'dashboard.widget.tripDialer.helpAria', 'I have a problem — get step-by-step help');
-   var helpHtml = isPluginEnabled('travelHelper')
+   var helpHtml = (surface !== 'dashboard' && isPluginEnabled('travelHelper'))
     ? '<button type="button" class="tp-help-btn" id="tp-help-btn"'
       + ' aria-label="' + _esc(helpAria) + '" title="' + _esc(helpAria) + '">?</button>'
     : '';

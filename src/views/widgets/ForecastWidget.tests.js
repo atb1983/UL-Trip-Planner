@@ -2669,7 +2669,7 @@ async function runTests() {
     t.assert(cls('fc-today-clouds').indexOf('fc-grade-severe') !== -1, '80% clouds → fc-grade-severe');
   });
 
-  await tester.group('compact widget: Today hourly strip is collapsible + persisted (user request)', (t) => {
+  await tester.group('compact widget: Today hourly strip is collapsible + persisted (user request, collapsed by default for new users)', (t) => {
     // User request: "class=fc-today-hourly — add a collapsible button here too
     // (persist it)". Same fold idiom as Forecast Detail: the section title
     // row is the toggle (▾ chevron rotates via aria-expanded) and the
@@ -2712,7 +2712,7 @@ async function runTests() {
     t.assert(ctxCollapsed.sandbox.window.localStorage.getItem('td_fc_hourly_fold') === '0',
       'collapse state persists (td_fc_hourly_fold=0)');
 
-    // Missing key → expanded by default.
+    // Missing key → collapsed by default for new users (TODO 15).
     const ctxOpen = buildSandbox({
       keyAvailable: true,
       storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
@@ -2722,8 +2722,8 @@ async function runTests() {
     ctxOpen.sandbox.window.mountForecastWidget(slotO, { weather: LIVE_WEATHER });
     const wrapO = slotO.querySelector('#fc-hourly-wrap');
     const btnO = slotO.querySelector('.fc-hourly-fold');
-    t.assert(!!btnO && btnO.getAttribute('aria-expanded') === 'true' && wrapO.hidden === false,
-      'no stored key → strip starts expanded');
+    t.assert(!!btnO && btnO.getAttribute('aria-expanded') === 'false' && wrapO.hidden === true,
+      'no stored key → strip starts collapsed (new users)');
   });
 
   await tester.group('live card tap opens Forecast Detail on ANY host (Active Trip canvas regression)', (t) => {
