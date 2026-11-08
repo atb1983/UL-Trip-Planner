@@ -1403,9 +1403,13 @@
       font-weight: 800;
       letter-spacing: 0.5px;
       text-transform: uppercase;
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
       padding: 2px 6px;
       border-radius: 3px;
+      width: fit-content;
+      max-width: max-content;
+      white-space: nowrap;
     }
     .plugin-tile-meta.basic { background: rgba(46, 204, 113, 0.15); color: #2ecc71; }
     .plugin-tile-meta.pro { background: rgba(241, 196, 15, 0.15); color: #f1c40f; }
@@ -1492,8 +1496,13 @@
       /* The tier sits in a shared `auto` grid track, so by default EVERY
          badge stretches to the column width (PRO inherits BASIC's width).
          Size each pill to its own label instead. */
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       justify-self: start;
       width: fit-content;
+      max-width: max-content;
+      flex: 0 0 auto;
       white-space: nowrap;
     }
     .plugin-line-tier.basic { background: rgba(46, 204, 113, 0.15); color: #2ecc71; }
@@ -1951,7 +1960,7 @@
              so "20 free plugins" cannot outlive the catalogue it describes. -->
         <ul class="hero-stats" role="list">
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat1.num">22</span><span class="hero-stat-label" data-i18n="hero.stat1.label">free plugins</span></li>
-          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat2.num">0</span><span class="hero-stat-label" data-i18n="hero.stat2.label">API keys needed</span></li>
+          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat2.num">3</span><span class="hero-stat-label" data-i18n="hero.stat2.label">API keys required</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat3.num">2</span><span class="hero-stat-label" data-i18n="hero.stat3.label">free modes</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat4.num">100%</span><span class="hero-stat-label" data-i18n="hero.stat4.label">offline-ready</span></li>
         </ul>
@@ -2767,8 +2776,8 @@
         // number the app stopped having.
         'hero.stat1.num': '22',
         'hero.stat1.label': 'free plugins',
-        'hero.stat2.num': '0',
-        'hero.stat2.label': 'API keys needed',
+        'hero.stat2.num': '3',
+        'hero.stat2.label': 'API keys required',
         'hero.stat3.num': '2',
         'hero.stat3.label': 'free modes',
         'hero.stat4.num': '100%',
@@ -2974,8 +2983,8 @@
         'hero.webHint': '🌐 App web \u2014 se instala en tu pantalla de inicio y funciona sin conexi\u00f3n',
         'hero.stat1.num': '22',
         'hero.stat1.label': 'plugins gratis',
-        'hero.stat2.num': '0',
-        'hero.stat2.label': 'claves API necesarias',
+        'hero.stat2.num': '3',
+        'hero.stat2.label': 'claves API requeridas',
         'hero.stat3.num': '2',
         'hero.stat3.label': 'modos gratis',
         'hero.stat4.num': '100%',
