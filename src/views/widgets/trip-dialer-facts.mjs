@@ -388,9 +388,19 @@ export const DASHBOARD_ADVISOR_RULES = {
   favourites_empty: {
     tag: 'FAVOURITES', heading: 'No Favourites Saved',
     open: function () {
+      // The CTA promises the list it is talking about, so it mounts that panel
+      // directly (user request: the CTA must open the Favourites full panel).
+      // `globalShowPanel` only navigates the shell and returns undefined, so
+      // leading with it made the click look successful whether or not a panel
+      // appeared.
       _mountFirst([
-        function () { return _win().globalShowPanel && _win().globalShowPanel('favourites'); },
+        function () {
+          return _win().globalRightInspector
+            && _win().globalRightInspector.mountPanel
+            && _win().globalRightInspector.mountPanel('favourites');
+        },
         function () { return _win().globalOpenWidgetFullPanel && _win().globalOpenWidgetFullPanel('Favourites'); },
+        function () { return _win().globalShowPanel && _win().globalShowPanel('favourites'); },
       ]);
     },
   },
@@ -398,8 +408,13 @@ export const DASHBOARD_ADVISOR_RULES = {
     tag: 'SAVED ROUTES', heading: 'No Saved Routes',
     open: function () {
       _mountFirst([
-        function () { return _win().globalShowPanel && _win().globalShowPanel('saved-routes'); },
+        function () {
+          return _win().globalRightInspector
+            && _win().globalRightInspector.mountPanel
+            && _win().globalRightInspector.mountPanel('saved-routes');
+        },
         function () { return _win().globalOpenWidgetFullPanel && _win().globalOpenWidgetFullPanel('SavedRoutes'); },
+        function () { return _win().globalShowPanel && _win().globalShowPanel('saved-routes'); },
       ]);
     },
   },

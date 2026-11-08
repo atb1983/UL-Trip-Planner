@@ -1722,6 +1722,16 @@ var PANEL_MAP = {
   // as the `celestial` inspector panel (index-shell.html). It had no mapping, so
   // the ⛶ resolved through neither step and the card never offered one.
   'CelestialOutlook': 'celestial',
+  // The radar strip's Favourites cell and the dashboard advisor's "add a
+  // favourite" CTA both open by widget name; without an entry the lookup fell
+  // through to a `FavouritesFull` widget that does not exist, so the tap did
+  // nothing. The rail panel IS that full view.
+  'Favourites': 'favourites',
+  // The Inspiration card's expand opened InspirationFull, whose body is a
+  // curated placeholder list (Chamonix, Yosemite, …) whenever the user has no
+  // saved places. The card exists to configure WHICH sources feed it, so its
+  // full view is the insp-cfg panel (user request).
+  'Inspiration': 'inspiration-config',
 };
 
 /**

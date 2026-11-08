@@ -4073,6 +4073,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.widgets': 'Widgets',
     'shell.sheet.title.discovery': 'Discovery',
     'shell.sheet.title.favourites': 'Favourites',
+    // The home-base sheet head resolves `shell.sheet.title.<panelId>`; without
+    // this the ES sheet read the English 'Set location' (prettified id).
+    'shell.sheet.title.set-location': 'Set location',
     'shell.sheet.title.celestial': 'Celestial',
     'shell.sheet.title.lunar': 'Lunar',
     'shell.sheet.title.place-details': 'Location Details',
@@ -13360,6 +13363,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.widgets': 'Widgets',
     'shell.sheet.title.discovery': 'Descubrimientos',
     'shell.sheet.title.favourites': 'Favoritos',
+    'shell.sheet.title.set-location': 'Establecer ubicación',
     'shell.sheet.title.celestial': 'Celestial',
     'shell.sheet.title.lunar': 'Lunar',
     'shell.sheet.title.place-details': 'Detalles de la Ubicación',
