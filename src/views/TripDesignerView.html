@@ -2816,7 +2816,10 @@
     border-top: 1px solid color-mix(in srgb, var(--td-accent-purple, #a78bfa) 38%, transparent);
     border-radius: var(--td-radius-lg);
     padding: 6px 10px 8px;
-    margin-bottom: 12px;
+    /* No margin-bottom: .td-canvas-grid's 16px gap is the ONE owner of the
+       vertical space between the banner and the first form section. A margin
+       here stacked on top of it and left a dead band above the Where card
+       (user report: big gap between the presets and the form). */
     /* Anchor for the '👇 Start here' gate hint, which overlays the banner's
        top edge while it is the active starting-point gate. */
     position: relative;
@@ -3084,6 +3087,10 @@
     opacity: 0;
     overflow: hidden;
     margin: 0;
+    /* The resting row carries 14px top + 6px bottom padding; zero it so a
+       collapsed banner is exactly its header, independent of box-sizing. */
+    padding-top: 0;
+    padding-bottom: 0;
     /* Fully remove the chips from the interaction graph while collapsed:
        max-height:0 + overflow:hidden already clips pointer hits, but the
        buttons stay keyboard-focusable — visibility:hidden drops them from
