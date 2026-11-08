@@ -162,12 +162,33 @@ export const WeatherDemoState = {
     var legacy = _readLS(LS_LEGACY);
     if (_isValidScenario(legacy)) return legacy;
 
-    // 3. Deterministic per-location fallback
+    // 3. ONE scenario for the whole app, derived once and remembered.
+    //
+    // This used to hash `locKey`, so the SAME trip could show different demo
+    // weather on different surfaces: the Forecast widget asks with the draft's
+    // origin while the Conditions card asks with its resolved forecast
+    // location, and two keys hash to different scenarios — one surface showed
+    // a 20° clear day while the other showed a 37° heatwave, with the trip
+    // score grading whichever payload it happened to receive. A demo is a
+    // single presentation state, not a per-place forecast: the FIRST surface to
+    // need one derives it (from its own key, so the app still varies per fresh
+    // install) and persists it, and every later caller — whatever key it asks
+    // with — reads that same answer. `locKey` is kept for deterministic first
+    // derivation; it no longer decides the scenario.
     if (locKey) {
-      return VALID_KEYS[_hashLocation(locKey) % VALID_KEYS.length];
+      var derived = VALID_KEYS[_hashLocation(locKey) % VALID_KEYS.length];
+      // Persist immediately: the choice must outlive this call, or the next
+      // surface derives its own from a different key and the app disagrees
+      // with itself. When storage is unavailable the call still returns a
+      // stable value (same key → same scenario).
+      _writeLS(LS_CANONICAL, derived);
+      return derived;
     }
 
-    // 4. Final fallback
+    // 4. Final fallback — calm, and the same everywhere. Persisted like the
+    //    derived case above: "nothing chosen yet" must resolve to one value the
+    //    whole app can read back, not a per-call default.
+    _writeLS(LS_CANONICAL, 'clear');
     return 'clear';
   },
 
