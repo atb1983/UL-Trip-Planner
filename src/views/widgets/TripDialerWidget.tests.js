@@ -4410,11 +4410,14 @@ async function runTests() {
     // "2 of 2" — a suggestion nobody turns to.
     t.assert(dashMeals._innerHTML.indexOf('id="tp-dash-sug-draft"') !== -1,
       'dashboard: the draft card still renders');
-    t.assert(dashMeals._innerHTML.indexOf('id="tp-dash-act-meals"') !== -1,
-      'dashboard: an empty meal plan puts Plan meals on the draft card (got '
-        + (dashMeals._innerHTML.match(/id="tp-dash-act-[a-z-]+/g) || ['none']).join(', ') + ')');
-    t.assert(dashMeals._innerHTML.indexOf('No meals planned') !== -1,
-      'and it names the gap in words');
+    // The dashboard draft card is a RESUME door, not a planning surface: a
+    // meal plan is sized to the trip's days, so asking for picks from the
+    // dashboard grid was a call to action with nowhere to act. The meal
+    // suggestion belongs to the trip feed / planner panel.
+    t.assert(dashMeals._innerHTML.indexOf('id="tp-dash-act-meals"') === -1,
+      'dashboard: no Plan meals CTA on the draft card');
+    t.assert(dashMeals._innerHTML.indexOf('No meals planned') === -1,
+      'dashboard: and no ready-made meal gap copy on it');
 
     // A plan that HAS picks is not this card's business — the partial case is
     // `meal_plan_check`'s measurement on the trip feed.
