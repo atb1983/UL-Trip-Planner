@@ -11056,6 +11056,26 @@ tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + o
   tester.assert(secSlots[0].id === 'slot-lunar-at', 'second call keeps the same order (idempotent)');
 });
 
+// ─── Group 33-B2: the AT layout never writes the dashboard's widget state ───
+// User report (2026-11): finishing a trip then returning to the dashboard left
+// the widgets collapsed. The AT and the dashboard share ONE `td_widget_state`
+// key (widget NAME as key) and the AT parks Forecast — a dashboard FOCUS
+// widget — in its Everything-Else grid on the gear / start / on-trail steps, so
+// a persisting layout pass left `Forecast: 'mini'` behind and the dashboard
+// restored it collapsed. Layout/hydration calls must pass `{ persist: false }`;
+// explicit toggles (⋯ menu, section expand/collapse-all) still persist.
+tester.group('Group 33-B2 — AT widget layout hydrates state without persisting it', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/setWidgetState\(fEl, 'expanded', \{ persist: false \}\)/.test(src),
+    'step layout expands Focus slots without writing td_widget_state');
+  tester.assert(/setWidgetState\(sEl, 'mini', \{ persist: false \}\)/.test(src),
+    'step layout collapses Everything-Else slots without writing td_widget_state');
+  tester.assert(/setWidgetState\(as, desired, \{ persist: false \}\)/.test(src),
+    'the deferred re-apply hydrates the persisted state without rewriting it');
+  tester.assert(/setWidgetState\(w, newState\);/.test(src),
+    'section expand/collapse-all still records the explicit user choice');
+});
+
 // ─── Group 33-C: atApplyStepWidgetLayout (step-aware Focus/Everything-Else) ─
 // At the GEAR step (pre-deploy, weather confirmed, gear not packed) the
 // Focus grid shows GearPack + Hydration (user request: water capacity is

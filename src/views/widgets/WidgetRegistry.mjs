@@ -710,9 +710,14 @@
    *
    * @param {HTMLElement} slotEl — the [data-widget] container
    * @param {string} newState — 'expanded' or 'mini'
+   * @param {{persist?: boolean}} [opts] — `persist: false` for LAYOUT passes:
+   *   the DOM state is applied but the persisted per-widget choice is left
+   *   alone. `td_widget_state` is ONE key shared by the dashboard and the
+   *   Active Trip, so a surface that applies its own layout (Focus expanded,
+   *   Everything Else mini) must not rewrite the other surface's answer.
    * @returns {boolean} — true if the state changed
    */
-  WidgetRegistry.prototype.setWidgetState = function (slotEl, newState) {
+  WidgetRegistry.prototype.setWidgetState = function (slotEl, newState, opts) {
     if (!slotEl) return false;
     var oldState = this.getWidgetState(slotEl);
     var changed = oldState !== newState;
@@ -732,11 +737,26 @@
 
     // Persist the widget state to localStorage so it survives page reloads.
     // The key td_widget_state is the canonical per-widget mini/expanded state.
-    // Only persist when the state actually changes to avoid unnecessary writes.
+    //
+    // NOT persisted when the caller is applying a LAYOUT rather than recording
+    // a choice (`opts.persist === false`). The dashboard and the Active Trip
+    // share this one key, keyed by widget NAME, and both apply a default layout:
+    // the dashboard collapses "Everything else" and the AT collapses its own
+    // Everything-Else grid on every mount. Those defaults are not answers to
+    // "did the user collapse this widget?" — writing them clobbered the other
+    // surface. The AT puts Forecast (a dashboard FOCUS widget) in its secondary
+    // grid on the gear/start/on-trail steps, so every trip ended by leaving
+    // `td_widget_state.Forecast = 'mini'` behind, and the dashboard obediently
+    // restored it collapsed (user report 2026-11: "after I completed the trip I
+    // came back to the dashboard and was all collapsed").
+    //
+    // The flag is remembered on the slot so the re-render watcher re-asserts
+    // the state with the SAME intent — otherwise a layout collapse would still
+    // reach storage on the widget's next async render.
+    var shouldPersist = !(opts && opts.persist === false);
+    try { slotEl._tdWidgetStatePersist = shouldPersist; } catch (_) {}
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var stateObj = {};
-        stateObj[slotEl.getAttribute('data-widget')] = newState;
+      if (shouldPersist && typeof window !== 'undefined' && window.localStorage) {
         var existing = JSON.parse(window.localStorage.getItem('td_widget_state') || '{}');
         existing = existing || {};
         // Merge: the new entry wins over any existing entry for this widget.
@@ -858,7 +878,9 @@
       var wrapper = slotEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
       // Still mirrored → nothing was lost, nothing to re-apply.
       if (wrapper && wrapper.getAttribute('data-widget-state') === 'mini') return;
-      self.setWidgetState(slotEl, 'mini');
+      // Re-assert with the intent of the collapse that installed this watcher:
+      // a layout-driven mini must stay out of td_widget_state.
+      self.setWidgetState(slotEl, 'mini', { persist: slotEl._tdWidgetStatePersist !== false });
     });
     obs.observe(slotEl, { childList: true });
     slotEl._tdWidgetStateObserver = obs;
