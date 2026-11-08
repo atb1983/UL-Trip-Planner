@@ -26,6 +26,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const PANEL = fs.readFileSync(
   path.join(ROOT, 'src', 'panels', 'GearClosetPanel.mjs'), 'utf8');
 const SERVER = fs.readFileSync(
+  path.join(ROOT, 'server', 'rpc', 'gear-items-sheets.js'), 'utf8');
+// The allowlist (GEAR_METHODS) stays in the RPC handler; only the sheet helpers moved.
+const RPC = fs.readFileSync(
   path.join(ROOT, 'server', 'rpc', 'gear-items.js'), 'utf8');
 
 // ── the reader every surface uses, lifted from the panel ──
@@ -112,7 +115,7 @@ test('ROUND TRIP: what the server stores comes back as the flag the user set', (
 });
 
 test('the method the panel calls is the one the server allowlists', () => {
-  const allow = /const GEAR_METHODS = new Set\(\[([\s\S]*?)\]\);/.exec(SERVER);
+  const allow = /const GEAR_METHODS = new Set\(\[([\s\S]*?)\]\);/.exec(RPC);
   assert.ok(allow, 'GEAR_METHODS not found — it may have changed shape again');
   assert.match(allow[1], /'setGearWeightTypeServer'/,
     'the seam is no longer allowlisted — the call would be rejected at the transport');
