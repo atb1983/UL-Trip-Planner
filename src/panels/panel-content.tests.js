@@ -4670,8 +4670,8 @@ async function runTests() {
       'hints are paragraphs — never a second <label> pointing at an input');
     t.assert(src.indexOf('<div class="prof-edit-pair">') !== -1,
       'height + age share one row');
-    t.assert(src.indexOf('<div class="prof-edit-actions">') !== -1,
-      'the error + Save live in their own footer');
+    t.assert(src.indexOf("footerActions: '<div class=\"prof-edit-actions\">'") !== -1,
+      'the error + Save live in the sub-panel footer slot, outside the scroller (pinned)');
 
     [
       '.prof-edit-form {',
