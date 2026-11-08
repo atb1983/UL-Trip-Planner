@@ -78,10 +78,17 @@ const OVERPASS_MAX_BYTES = 10 * 1024 * 1024; // Overpass area scans can be large
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://lz4.overpass-api.de/api/interpreter',
-  'https://overpass.osm.ch/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'
 ];
-const OVERPASS_TIMEOUT_MS = 15000;
+// `overpass.osm.ch` is deliberately absent: it is a Switzerland-only extract,
+// and it answers a Spanish bbox with HTTP 200 and zero elements. That looked
+// like a successful scan and ended every search with "no landmarks".
+//
+// Each mirror gets its own short cap and they run in parallel, so the whole
+// provider phase is bounded by one timeout instead of 4 x (timeout + retry).
+// The RPC client gives up after 60 s (js/api.service.mjs); the old sequential
+// fan-out could spend 120 s here and guarantee that timeout.
+const OVERPASS_TIMEOUT_MS = 7000;
 
 // ── Public API ──────────────────────────────────────────────────────
 export async function fetchNearbyLocations(
@@ -135,92 +142,92 @@ export async function fetchNearbyLocations(
   const qBody = qSelectors.join(';').replace(/\{\{B\}\}/g, bbox) + ';';
     const query = `[out:json][timeout:25];(${qBody});out center 100;`;
 
+  const startedAt = Date.now();
+
+  // Every mirror is asked at once; the first non-empty answer wins. An empty
+  // 200 is NOT a successful scan (see the endpoint list above), so it is
+  // skipped rather than cached as "nothing nearby".
+  const attempts = await Promise.allSettled(
+    OVERPASS_ENDPOINTS.map(function (endpoint) { return _fetchOverpassQuery(endpoint, query); })
+  );
   var lastError = null;
-    for (var epIdx = 0; epIdx < OVERPASS_ENDPOINTS.length; epIdx++) {
-      var endpoint = OVERPASS_ENDPOINTS[epIdx];
-      try {
-        // PR-R1.6: unified transport — bounded timeout, 10MB response cap,
-        // redacted logging. Overpass queries are read-only, so the caller
-        // opts into retries for the non-idempotent POST method.
-        var resp = await externalFetch(endpoint, {
-          method: 'POST',
-          retryable: true,
-          timeoutMs: OVERPASS_TIMEOUT_MS,
-          maxBytes: OVERPASS_MAX_BYTES,
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'User-Agent': 'TripDialed/1.0 (+https://tripdialed.com; server-side discovery)'
-          },
-          body: 'data=' + encodeURIComponent(query)
-        });
-        // externalFetch only returns for 2xx — non-2xx throws HTTP_ERROR /
-        // HTTP_429 / HTTP_5XX, which the catch below routes to the next
-        // endpoint.
-        var data = await resp.json();
-        if (!data || !Array.isArray(data.elements) || data.elements.length === 0) {
-          _cachePut(cacheKey, []);
-          return [];
-        }
-
-        var items = [];
-        for (var ei = 0; ei < data.elements.length; ei++) {
-          var el = data.elements[ei];
-          var assignedCategory = (safeCategory !== 'all') ? safeCategory : categorizeElement(el);
-          var item = mapElementToItem(el, assignedCategory);
-          if (item) items.push(item);
-          if (items.length >= 100) break;
-        }
-
-        // Enrich first 5 items with wiki data for real images & descriptions
-        await _enrichWithWikipedia(items, 20, lat, lon);
-
-        // Diagnostic (redacted): what the UI actually receives — raw count +
-        // per-item enrichment flags, never image URLs or wiki text bodies.
-        var wikiTagged = 0, withImage = 0, withDesc = 0;
-        for (var di = 0; di < items.length; di++) {
-          if (items[di].wiki) wikiTagged++;
-          if (items[di].image) withImage++;
-          if (items[di].desc) withDesc++;
-        }
-        logOperationalEvent({
-          event: 'discovery_fetch_ok',
-          code: 'OK',
-          data: {
-            category: categoryFilter,
-            radius,
-            total: items.length,
-            wikiTagged,
-            withImage,
-            withDesc,
-            cached: false
-          }
-        });
-
-        _cachePut(cacheKey, items);
-        return items;
-      } catch (innerErr) {
-        lastError = innerErr && innerErr.name === 'AbortError' ? 'timeout' : (innerErr && innerErr.code || innerErr && innerErr.name || 'provider_error');
-        // Continue to the next endpoint without logging the endpoint URL or query.
-
-      }
+  var rawElements = null;
+  for (var ai = 0; ai < attempts.length; ai++) {
+    var attempt = attempts[ai];
+    if (attempt.status === "rejected") {
+      lastError = (attempt.reason && (attempt.reason.code || attempt.reason.name)) || "provider_error";
+      continue;
     }
-    // All Overpass endpoints failed — attempt Wikipedia Geosearch fallback
-    try {
-      var geoFallbacks = await _fetchWikipediaGeosearch(lat, lon, r, _regionLangFor(lat, lon));
-      if (geoFallbacks && geoFallbacks.length) {
-        _cachePut(cacheKey, geoFallbacks);
-        return geoFallbacks;
-      }
-    } catch (_) {}
+    if (Array.isArray(attempt.value) && attempt.value.length > 0) {
+      rawElements = attempt.value;
+      break;
+    }
+  }
 
-    logOperationalEvent({
-      event: 'discovery_provider_failed',
-      code: lastError || 'PROVIDER_ERROR',
-      data: { endpointCount: OVERPASS_ENDPOINTS.length, cacheFallback: _cacheGet(cacheKey) !== null },
-    });
-    var cachedOnErr = _cacheGet(cacheKey);
-    if (cachedOnErr) return cachedOnErr;
-    return [];
+  if (rawElements) {
+    var items = [];
+    for (var ei = 0; ei < rawElements.length; ei++) {
+      var el = rawElements[ei];
+      var assignedCategory = (safeCategory !== "all") ? safeCategory : categorizeElement(el);
+      var item = mapElementToItem(el, assignedCategory);
+      if (item) items.push(item);
+      if (items.length >= 100) break;
+    }
+
+    if (items.length) {
+      // Wikipedia lookups are the slow tail (they rate-limit aggressively).
+      // Enrich the first few within a 10 s budget instead of touring every
+      // item and blowing the client timeout with nothing to show.
+      await _enrichWithWikipedia(items, 8, lat, lon, Date.now() + 10000);
+
+      var wikiTagged = 0, withImage = 0, withDesc = 0;
+      for (var di = 0; di < items.length; di++) {
+        if (items[di].wiki) wikiTagged++;
+        if (items[di].image) withImage++;
+        if (items[di].desc) withDesc++;
+      }
+      logOperationalEvent({
+        event: "discovery_fetch_ok",
+        code: "OK",
+        data: {
+          category: categoryFilter,
+          radius: radius,
+          total: items.length,
+          wikiTagged: wikiTagged,
+          withImage: withImage,
+          withDesc: withDesc,
+          cached: false,
+          elapsedMs: Date.now() - startedAt
+        }
+      });
+
+      _cachePut(cacheKey, items);
+      return items;
+    }
+  }
+
+  // Overpass had nothing usable — try a different provider before giving up.
+  // Wikipedia geosearch has its own 8 s cap: it used to be reachable only
+  // after both Overpass phases, which the client never waited for.
+  try {
+    var geoFallbacks = await Promise.race([
+      _fetchWikipediaGeosearch(lat, lon, r, _regionLangFor(lat, lon)),
+      new Promise(function (resolve) { setTimeout(function () { resolve([]); }, 8000); })
+    ]);
+    if (geoFallbacks && geoFallbacks.length) {
+      _cachePut(cacheKey, geoFallbacks);
+      return geoFallbacks;
+    }
+  } catch (_) { /* fall through to cached/empty */ }
+
+  logOperationalEvent({
+    event: "discovery_provider_failed",
+    code: lastError || "PROVIDER_ERROR",
+    data: { endpointCount: OVERPASS_ENDPOINTS.length, cacheFallback: _cacheGet(cacheKey) !== null, elapsedMs: Date.now() - startedAt },
+  });
+  var cachedOnErr = _cacheGet(cacheKey);
+  if (cachedOnErr) return cachedOnErr;
+  return [];
   }
 
 // ── Exports (for unit testing) ──────────────────────────────────────
@@ -244,6 +251,28 @@ export {
 };
 
 // ── Helpers ─────────────────────────────────────────────────────────
+
+/**
+ * One Overpass attempt. Resolves with the element array (possibly empty) and
+ * throws on transport/parse failure so `Promise.allSettled` can pick another
+ * mirror. No retries: retrying a 7 s timeout only doubles the user's wait.
+ */
+async function _fetchOverpassQuery(endpoint, query) {
+  const resp = await externalFetch(endpoint, {
+    method: 'POST',
+    retryable: false,
+    timeoutMs: OVERPASS_TIMEOUT_MS,
+    maxBytes: OVERPASS_MAX_BYTES,
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'User-Agent': 'TripDialed/1.0 (+https://tripdialed.com; server-side discovery)'
+    },
+    body: 'data=' + encodeURIComponent(query)
+  });
+  const data = await resp.json();
+  if (!data || !Array.isArray(data.elements)) return [];
+  return data.elements;
+}
 
 /**
  * Convert lat/lon + radius(m) to OSM bbox: [south, west, north, east].
@@ -433,7 +462,10 @@ function categorizeElement(el) {
  * hardcoded to en.wikipedia.org, so non-English POIs (e.g. Spanish molinos
  * / lagunas) silently got NO image + NO description.
  */
-async function _enrichWithWikipedia(items, limit, scanLat, scanLon) {
+/**
+ * @param {number} [deadline] epoch ms after which enrichment stops early
+ */
+async function _enrichWithWikipedia(items, limit, scanLat, scanLon, deadline) {
   if (!items || !items.length) return;
   // Region hint: when an item has no wiki URL we still know the scan
   // center, so infer the likely language from the country (no extra
@@ -442,6 +474,7 @@ async function _enrichWithWikipedia(items, limit, scanLat, scanLon) {
   var regionLang = _regionLangFor(scanLat, scanLon) || 'en';
   var enriched = 0;
   for (var i = 0; i < items.length && enriched < limit; i++) {
+    if (deadline && Date.now() > deadline) break;
     var item = items[i];
     if (item.image) continue;
     try {
@@ -571,7 +604,7 @@ async function _fetchWikipediaGeosearch(lat, lon, radius, lang) {
     var language = (lang && /^[a-z]{2,3}(-[a-z]{2,4})?$/i.test(lang)) ? lang.toLowerCase() : 'en';
     var r = Math.min(Math.max(radius, 1000), 10000);
     var url = 'https://' + language + '.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord='
-      + lat + '|' + lon + '&ggsradius=' + r + '&ggslimit=25&prop=coordinates|pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exchars=300&pithumbsize=600&format=json';
+      + lat + '|' + lon + '&ggsradius=' + r + '&ggslimit=500&ggsprimary=all&prop=coordinates|pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exchars=300&pithumbsize=600&format=json';
     var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
     var resp = await fetchFn(url, { headers: WIKI_HEADERS });
     if (!resp.ok) return [];

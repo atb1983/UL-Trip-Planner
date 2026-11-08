@@ -91,7 +91,7 @@ async function run() {
 
   // fetchNearbyLocations without a backend → safe stub shape.
   const bareNearby = await bareHandler.execute('fetchNearbyLocations', [1, 2], 'user-a');
-  assert.deepEqual(bareNearby, { nearby: [], note: 'stub - discovery backend unavailable' });
+  assert.deepEqual(bareNearby, []);
 
   // Input/ownership guards.
   await assert.rejects(
