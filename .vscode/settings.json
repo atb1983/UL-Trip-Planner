@@ -22,12 +22,6 @@
             "alignment": "right"
         },
         {
-            "label": "$(terminal) OpenCode",
-            "task": "Run OpenCode",
-            "tooltip": "Launch OpenCode Agent in terminal",
-            "alignment": "right"
-        },
-        {
             "label": "$(play) Dev: Start All",
             "task": "Dev: Start (Mongo + Vite + Node)",
             "tooltip": "Start full dev environment (MongoDB + Vite + Node)",
@@ -46,9 +40,15 @@
             "alignment": "right"
         },
         {
-            "label": "$(debug-stop) Dev: Stop All",
-            "task": "Dev: Stop All",
-            "tooltip": "Stop all dev processes (vite, nodemon, npm)",
+            "label": "$(package) macOS DMG",
+            "task": "Desktop: Build macOS DMG",
+            "tooltip": "Build unsigned macOS desktop DMG for local testing",
+            "alignment": "right"
+        },
+        {
+            "label": "$(rocket) macOS Release",
+            "task": "Desktop: Build macOS Release (signed + notarized)",
+            "tooltip": "Build signed + notarized macOS DMG for release (requires Apple signing/notarization credentials)",
             "alignment": "right"
         }
     ],
