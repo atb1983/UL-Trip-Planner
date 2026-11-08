@@ -202,6 +202,14 @@ function loadSw(overrides) {
         return corsTypedResponse(PNG_BYTES, 'image/png');
       }
       if (plan.plain === 'throw') throw new TypeError('Failed to fetch');
+      // A static asset behind an origin that never answers (a booting host):
+      // the fetch stays pending, exactly like a cold start past the event budget.
+      if (plan.plain === 'hang') return new Promise(() => {});
+      if (plan.plain === 'slow') {
+        return new Promise((resolve) => setTimeout(
+          () => resolve(new Response(SVG_BYTES, { headers: { 'Content-Type': 'image/svg+xml' } })),
+          40));
+      }
       // The app's image-based backdrop artwork, precached at install. Reached
       // only after the offline switch above, so `plain: 'throw'` takes it down
       // with everything else (an offline install caches nothing).
@@ -282,6 +290,12 @@ function tileRequest(url) {
  *  exactly like navigateRequest above. */
 function scriptRequest(url) {
   return { url: url, method: 'GET', mode: 'cors', destination: 'script', cache: 'default' };
+}
+
+/** A static asset request (an `<img>` or a stylesheet), same shape the browser
+ *  hands the worker. */
+function staticAssetRequest(url) {
+  return { url: url, method: 'GET', mode: 'no-cors', destination: 'image', cache: 'default' };
 }
 
 // ── Harness ────────────────────────────────────────────────────────────
@@ -453,6 +467,42 @@ function bodyText(res) {
     assert.strictEqual(await bodyText(fallback), 'cached-body', 'the cached copy is served offline');
     await flushUnhandled();
     assert.deepStrictEqual(unhandled, [], 'the failed cache write is handled');
+  });
+
+  await t('a hung network answers inside the worker budget, not the browser cut-off', async () => {
+    unhandled.length = 0;
+    const url = ORIGIN + '/assets/svg/plugins/briefing.svg';
+    // A booting origin never answers. Chrome aborts the fetch event after ~30 s
+    // and reports it as "A ServiceWorker intercepted the request and encountered
+    // an unexpected error" AT THE respondWith LINE — a worker-shaped message for
+    // an origin that is simply slow — so the strategy has to settle on its own.
+    const cached = loadSw({ fetchPlan: { plain: 'hang' } });
+    const cacheName = 'td-static-' + cached.sandbox.CACHE_VERSION;
+    cached.caches._entries(cacheName)
+      .set(url, new Response(SVG_BYTES, { headers: { 'Content-Type': 'image/svg+xml' } }));
+    const res = await cached.sandbox.staleWhileRevalidate(staticAssetRequest(url), cacheName, 20);
+    assert.strictEqual(res.status, 200, 'the cached asset answers while the origin is still booting');
+    assert.ok(/<svg/.test(await bodyText(res)), '...with its own body');
+
+    const cold = loadSw({ fetchPlan: { plain: 'hang' } });
+    const res2 = await cold.sandbox.staleWhileRevalidate(
+      staticAssetRequest(url), 'td-static-' + cold.sandbox.CACHE_VERSION, 20);
+    assert.strictEqual(res2.status, 504, 'an uncached asset fails fast and cleanly');
+    assert.strictEqual(await bodyText(res2), '', '...with no body an <img> could misread');
+    await flushUnhandled();
+    assert.deepStrictEqual(unhandled, [], 'the abandoned fetch does not leak a rejection');
+  });
+
+  await t('an answer that arrives after the budget is still cached for next time', async () => {
+    const url = ORIGIN + '/assets/svg/plugins/briefing.svg';
+    const sw = loadSw({ fetchPlan: { plain: 'slow' } });
+    const cacheName = 'td-static-' + sw.sandbox.CACHE_VERSION;
+    const res = await sw.sandbox.staleWhileRevalidate(staticAssetRequest(url), cacheName, 10);
+    assert.strictEqual(res.status, 504, 'the caller is not made to wait past the budget');
+    await new Promise((r) => setTimeout(r, 80));
+    const stored = sw.caches._entries(cacheName).get(url);
+    assert.ok(stored, 'the late answer fills the cache, so the next load is a hit');
+    assert.strictEqual(stored.headers.get('content-type'), 'image/svg+xml', '...as the asset it really is');
   });
 
   await t('shell navigation is network-first, then the cached shell, then an offline page', async () => {
