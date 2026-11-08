@@ -2263,11 +2263,13 @@
         var overlaySub = slotEl.querySelector('#disc-search-overlay-sub');
 
         // Animate progress messages while searching
+        // Localized: these overwrite the overlay's own text every 1.8 s, so a
+        // hardcoded English step turned the whole Spanish overlay English.
         var progressSteps = [
-          { t: 'Querying Overpass API…', s: 'Searching OpenStreetMap for landmarks' },
-          { t: 'Scanning for peaks & trails…', s: 'Finding viewpoints, campsites & lakes' },
-          { t: 'Enriching with details…', s: 'Fetching descriptions & images' },
-          { t: 'Organizing results…', s: 'Grouping by category & distance' }
+          { t: _discT('panel.discovery.progressQuery', 'Querying Overpass API…'), s: _discT('panel.discovery.progressQuerySub', 'Searching OpenStreetMap for landmarks') },
+          { t: _discT('panel.discovery.progressPeaks', 'Scanning peaks & trails…'), s: _discT('panel.discovery.progressPeaksSub', 'Finding viewpoints, campsites & lakes') },
+          { t: _discT('panel.discovery.progressEnrich', 'Enriching with details…'), s: _discT('panel.discovery.progressEnrichSub', 'Fetching descriptions & images') },
+          { t: _discT('panel.discovery.progressGroup', 'Organizing results…'), s: _discT('panel.discovery.progressGroupSub', 'Grouping by category & distance') }
         ];
         var _progressIdx = 0;
         var _progressTimer = setInterval(function () {
@@ -2315,7 +2317,7 @@
                 if (attempt < 2 && err && err.name === 'TypeError' && err.message && err.message.indexOf('NetworkError') !== -1) {
                   // Clear progress timer so the retry message isn't overwritten
                   if (_progressTimer) { clearInterval(_progressTimer); _progressTimer = null; }
-                  if (overlaySub) overlaySub.textContent = 'Connection hiccup — retrying… (' + (attempt + 1) + '/2)';
+                  if (overlaySub) overlaySub.textContent = _discT('panel.discovery.retrying', 'Connection hiccup — retrying…') + ' (' + (attempt + 1) + '/2)';
                   return new Promise(function (resolve) { setTimeout(resolve, 1200); })
                     .then(function () { return _rpcWithRetry(attempt + 1); });
                 }
