@@ -13191,6 +13191,8 @@ async function runTests() {
         'the base chip is not tied to the retired 150px cap');
       t.assert(/gop-cell-chips > \.gop-chip \{[^}]*flex:\s*1 1 auto[^}]*width:\s*100%[^}]*max-width:\s*300px[^}]*min-width:\s*0/.test(cssSrc),
         'matrix chips use available width up to the 300px maximum');
+      t.assert(/\.gop-cell:has\(> \.cell-req-indicator\) > \.gop-cell-chips > \.gop-chip \{[^}]*max-width:\s*none/.test(cssSrc),
+        'a chip in a cell that carries the required-layer badge expands to it (no dead gap between chip and ✓)');
       t.assert(/gop-cell-chips \{[^}]*width:\s*100%/.test(cssSrc),
         'the chips container fills the cell so chips can use the space');
       t.assert(/\.gop-role-items \.gop-chip \{[^}]*max-width:\s*none/.test(cssSrc),

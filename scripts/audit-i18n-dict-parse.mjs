@@ -180,7 +180,13 @@ export const EXPECTED = Object.freeze({
     // stopped being 15% of anything, so it is re-set to ~15% over today's size,
     // which is what this number is defined to be. The floor and the growth
     // budget are unchanged and still bind first.
-    charcountMax: 1_150_000,
+    // RE-ANCHORED 2026-11 (1,150,000 → 1,350,000) by the same rule again: the
+    // catalog reached the previous backstop through ordinary localization
+    // (today ~1,169,600 LF-normalized), with `growthBudget` — the operative
+    // check — never firing, so this is the backstop drifting out of its own
+    // definition rather than a runaway edit. Re-set to ~15% over today's size;
+    // the floor and the growth budget are unchanged and still bind first.
+    charcountMax: 1_350_000,
     // How many characters ONE change may add before it looks like a runaway
     // rather than a feature. Measured: a normal localized feature lands
     // between 150 and 900 characters (the largest in recent history was the

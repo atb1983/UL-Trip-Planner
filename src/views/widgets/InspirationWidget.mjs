@@ -41,9 +41,14 @@
      + '.insp-title{grid-column:1;margin:0}'
      + '.insp-sub{grid-column:1;margin:0}'
      + '.insp-chips{grid-column:1;margin-top:4px;margin-bottom:2px}'
-     // CTA row — right-aligned (user request): the ✏️ Create plan button
+     // CTA row — right-aligned (user request): the ✏️ Start trip button
     // sits flush right under the chips instead of hugging the left edge.
-    + '.insp-cta-row{grid-column:1;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}'
+    // `width:100%` is load-bearing: `.insp-widget .insp-content` (global
+    // stylesheet) is a column flex box whose cross-axis alignment comes from
+    // this block's `align-items:start`, so without it the row shrinks to its
+    // content, sits at the left edge and `justify-content:flex-end` has no
+    // free space to distribute.
+    + '.insp-cta-row{grid-column:1;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;width:100%}'
     // Night-sky treatment for moon-themed ideas (full/new/quarter moon): a deep
     // indigo overlay + violet-tinted tag so the card reads as a stargazing moment.
     + '.insp-hero.insp-hero-night::after{background:linear-gradient(180deg,rgba(9,11,32,0.22) 0%,rgba(9,11,32,0.68) 50%,rgba(6,8,24,0.97) 100%)}'
@@ -690,14 +695,24 @@
     if (choice.time && String(choice.time) !== '0' && String(choice.time) !== '') {
       var t = String(choice.time);
       var needsDay = (t.indexOf('day') === -1 && t.indexOf('hr') === -1 && t.indexOf('min') === -1 && t.indexOf('día') === -1);
-      chipsHtml += '<span class="insp-chip">⏱️ ' + (needsDay ? _t('dashboard.widget.inspiration.day.many','{n} days',{n:t}) : t) + '</span>';
+      // `_t` looks a key up and returns the dictionary string VERBATIM — it has
+      // no variable interpolation, so passing `{n}` as a third argument left
+      // the literal placeholder on screen ("⏱️ {n} days"). Substitute after the
+      // lookup, and use the singular entry for a one-day idea instead of
+      // printing "1 days".
+      if (needsDay) {
+        t = (t === '1')
+          ? _t('dashboard.widget.inspiration.day.one', '1 day')
+          : _t('dashboard.widget.inspiration.day.many', '{n} days').replace('{n}', t);
+      }
+      chipsHtml += '<span class="insp-chip">⏱️ ' + t + '</span>';
     }
     chipsHtml += '</div>';
 
     // Single-column layout: title/desc, chips, and CTA stack vertically.
     // The CTA row is a wrapper (.insp-cta-row) for consistent spacing.
     var planCta = _t('dashboard.widget.inspiration.planCta', 'Plan This Trip');
-    var createCta = _t('dashboard.widget.inspiration.createCta', '✏️ Create plan');
+    var createCta = _t('dashboard.widget.inspiration.createCta', '✏️ Start trip');
     var ctaAria = _t('dashboard.widget.inspiration.ctaAria', 'View trip inspiration details');
     hero.innerHTML =
       '<div class="insp-content">' +

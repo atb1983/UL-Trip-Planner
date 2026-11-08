@@ -861,6 +861,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    keeps a lone long-name chip from stretching across the whole 360px cell,
    while narrow cells still fill 100% and multi-chip rows can still wrap. */
 .gop-cell-chips > .gop-chip { flex: 1 1 auto; width: 100%; max-width: 300px; min-width: 0; }
+/* A cell that renders the required-layer ✓/⚠ owns the top-right corner and its
+   chips row reserves 16px for it (`.gop-cell:has(> .cell-req-indicator)` above).
+   The 300px cap then left a dead gap between a lone chip and the badge that
+   belongs to it — in a 360px cell that is ~46px of empty space, so the ✓ read
+   as a separate column rather than the chip's state. Cells WITH the badge lift
+   the cap and let the chip meet it; cells without one keep the readable cap. */
+.gop-cell:has(> .cell-req-indicator) > .gop-cell-chips > .gop-chip { max-width: none; }
 /* The chip is a CLICK target (it opens the shared item-detail dialog), so it
    has to LOOK like one. The pointer + border/background shift is the primary
    affordance; `:focus-visible` is the keyboard half and was missing entirely,
