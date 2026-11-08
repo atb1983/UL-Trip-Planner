@@ -87,7 +87,11 @@ export function createAuthRouter({
   // ── Registration ─────────────────────────────────────────────────────────────
   router.post('/register', rateLimits.register, validateBody(registerSchema), async (req, res) => {
     try {
-      const { user } = await authService.register(req);
+      const { user, verificationEmailSent } = await authService.register(req);
+      // The account exists either way. Saying the mail did not go out is
+      // the difference between a user retrying a signup that already
+      // succeeded and one who knows to use the resend button.
+      const emailSent = verificationEmailSent !== false;
       // Production: registration must not mint a session for an unverified
       // address. The login gate would refuse one a moment later, and this
       // auto-login was the way around it. The login page renders this exact
@@ -97,7 +101,10 @@ export function createAuthRouter({
         return res.status(201).json({
           success: true,
           needsVerification: true,
-          message: 'Account created! Please check your email to verify before logging in.',
+          emailSent,
+          message: emailSent
+            ? 'Account created! Please check your email to verify before logging in.'
+            : 'Account created, but we could not send the verification email. Use "Resend verification email" in a minute, or contact support.',
         });
       }
       req.logIn(user, (err) => {
