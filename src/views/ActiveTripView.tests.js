@@ -4570,6 +4570,54 @@ tester.group('Group 16 — no live weather → atComputeWeatherScore reports no 
     'canonical returns score:null + hasLiveWeather:false when no forecast');
 });
 
+tester.group('Group 17-D — the "worst on route" hour is inside the trip window', function () {
+  // User report 2026-11: "Peor punto en ruta: \uD83D\uDCA8 53 km/h \u00b7 13:00 —
+  // this is totally made up, at any point of the trip we get 53 km/h, not
+  // even gusts". The line scanned every forecast day; a sub-day trip whose
+  // window holds no 3-hourly slot fell through to the RAW payload and led
+  // with a gust from the next day. It must name an hour of THIS trip, and
+  // must say when the number is a gust.
+  const day = function (y, m, d, hourly) {
+    return { dt: Math.floor(new Date(y, m, d).getTime() / 1000), hourly: hourly };
+  };
+  const at = function (y, m, d, h, slot) {
+    return { dt: Math.floor(new Date(y, m, d, h).getTime() / 1000), slot: slot };
+  };
+  const run = function (draft, days) {
+    const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+    return sb.window.atComputeTripScore(draft, {
+      current: { temp: 15, wind: 8, rain: 0, uvi: 1, condition: 'Clouds' },
+      days: days,
+    });
+  };
+
+  const shortTrip = {
+    origin: 'Ciudad Real', intensity: 'mod',
+    startDate: new Date(2026, 10, 8, 10, 32).toISOString(),
+    durationDays: 1 / 24,
+  };
+  const empty = run(shortTrip, [
+    day(2026, 10, 8, [at(2026, 10, 8, 10, { temp: 16, rain: 0, wind: 12, gust: 24 })]),
+    day(2026, 10, 9, [at(2026, 10, 9, 13, { temp: 15, rain: 0, wind: 27, gust: 53 })]),
+  ]);
+  tester.assert(empty && empty.worst === null,
+    'a window with no hourly slot invents no worst hour (got ' + JSON.stringify(empty && empty.worst) + ')');
+
+  const fullDay = {
+    origin: 'Ciudad Real', intensity: 'mod',
+    startDate: new Date(2026, 10, 8, 10, 32).toISOString(),
+    durationDays: 1,
+  };
+  const gusty = run(fullDay, [
+    day(2026, 10, 8, [at(2026, 10, 8, 12, { temp: 16, rain: 0, wind: 12, gust: 45 })]),
+    day(2026, 10, 9, [at(2026, 10, 9, 13, { temp: 15, rain: 0, wind: 27, gust: 53 })]),
+  ]);
+  tester.assert(gusty && gusty.worst && /gusts 45 km\/h/.test(gusty.worst.label),
+    'the worst hour is the IN-WINDOW gust, named as a gust (got ' + JSON.stringify(gusty && gusty.worst) + ')');
+  tester.assert(gusty && gusty.worst && gusty.worst.atMs === new Date(2026, 10, 8, 12).getTime(),
+    'and it is stamped at that hour');
+});
+
 tester.group('Group 17 — canonical trip score: live-service penalties (widget algorithm)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.__tdWeatherService = {
