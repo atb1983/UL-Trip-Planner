@@ -209,7 +209,16 @@
       if (surface === 'trip') {
         return keys.every(function (k) { return vis[k] !== false; });
       }
-      return !!vis[keys[0]];
+      // An ABSENT dashboard key means the catalogue default, not "off".
+      // `_loadVis` only seeds entries for widgets whose plugin was enabled when
+      // it ran, and every raw-map path (early boot, a server-synced map written
+      // before the plugin was on) can therefore reach a card with no key at all
+      // — `!!vis[key]` rendered that as a disabled switch, which is how the
+      // Travel Tips carousel (no `hideDefault`) appeared OFF under an enabled
+      // `travelHelper` plugin. Same rule as `_loadVis`'s seeding: visible unless
+      // the catalogue hides it. An explicit persisted true/false still wins.
+      if (keys[0] in vis) return !!vis[keys[0]];
+      return !w.hideDefault;
     }
 
     function _scrollGalleryToTop(container) {
