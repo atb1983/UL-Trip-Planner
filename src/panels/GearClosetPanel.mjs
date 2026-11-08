@@ -1893,10 +1893,9 @@
       + '<span>' + text + '</span></span></th>';
   }
 
-  // Default Group by (user request): Activity, which nests category and
-  // subcategory inside each activity. The ⋯ menu still offers the flat
-  // Category / Subcategory modes.
-  var _groupBy = 'activity';
+  // Default Group by (user request): Subcategory for new users. The ⋯ menu
+  // still offers the flat Category / Activity modes.
+  var _groupBy = 'subcategory';
 
   // Active table sort ({ field, dir }) — module-scoped so a header sort
   // survives the re-render/refresh cycle (mount re-applies it at bind time),
@@ -5184,9 +5183,10 @@
     _recoSummaryPill: _recoSummaryPill,
     _recoFindIdxSet: _recoFindIdxSet,
     // Grouping seam: the nested activity tree (activity → category →
-    // subcategory) is the panel's default shape, so tests can resolve it
-    // without a rendered pane (same precedent as the _reco* seams above).
+    // subcategory) is covered by tests without a rendered pane (same
+    // precedent as the _reco* seams above).
     _computeGroups: _computeGroups,
+    _setGroupBy: function (key) { _groupBy = key; },
     _recoFindFilter: _recoFindFilter,
     _recoFocusSection: _recoFocusSection,
     /* MOVE A ROW TO A PACK ZONE (the Pack Load Map's "Move to" control).
