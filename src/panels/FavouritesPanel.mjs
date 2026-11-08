@@ -656,7 +656,7 @@
 
     return '<div class="fav-v2-hero panel-hero-tinted panel-hero-tint--pink">' +
       '<div class="fav-v2-hero-top">' +
-        '<div class="fav-v2-hero-ico" aria-hidden="true"><img class="sheet-title-icon-img" src="assets/svg/plugins/favourites.svg" alt="" draggable="false"></div>' +
+        '<div class="fav-v2-hero-ico" aria-hidden="true"><img class="sheet-title-icon-img" src="assets/svg/plugins/favourites.svg" alt="" aria-hidden="true" draggable="false"></div>' +
         '<div class="fav-v2-hero-body">' +
           '<div class="fav-v2-hero-title">' + S.t('panel.favourites.title', 'Your Favourite Locations') + '</div>' +
           '<div class="fav-v2-hero-sub">' + S.t('panel.favourites.subtitle', 'Your saved places, ready to drop into any trip') + '</div>' +
