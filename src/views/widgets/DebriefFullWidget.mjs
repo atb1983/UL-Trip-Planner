@@ -27,23 +27,24 @@ function _dbfConsumptionStore() {
   } catch (_) { return null; }
 }
 
+  var _t = function (k, f) { try { return (window.globalT && window.globalT(k, f)) || f; } catch (_) { return f; } };
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="debrief" id="at-insp-debrief" role="region" aria-labelledby="at-insp-debrief-title">' +
       '<div class="at-insp-panel-head">' +
         '<span class="at-insp-panel-icon" aria-hidden="true">\uD83D\uDCC4</span>' +
-        '<span class="at-insp-panel-title" id="at-insp-debrief-title">Trip Summary</span>' +
-        '<span class="at-insp-panel-badge" data-bind="at-insp-debrief-badge">Completed</span>' +
+        '<span class="at-insp-panel-title" id="at-insp-debrief-title">' + _t('widget.tripSummary.title', 'Trip Summary') + '</span>' +
+        '<span class="at-insp-panel-badge" data-bind="at-insp-debrief-badge">' + _t('widget.tripSummary.completed', 'Completed') + '</span>' +
       '</div>' +
       '<div class="at-insp-debrief-stats">' +
-        '<div class="at-insp-debrief-stat success" id="at-insp-debrief-stat-dist"><div class="k">Distance</div><div class="v" data-bind="at-insp-debrief-dist">-- km</div></div>' +
-        '<div class="at-insp-debrief-stat accent" id="at-insp-debrief-stat-asc"><div class="k">Ascent</div><div class="v" data-bind="at-insp-debrief-asc">-- m</div></div>' +
-        '<div class="at-insp-debrief-stat purple" id="at-insp-debrief-stat-days"><div class="k">Days</div><div class="v" data-bind="at-insp-debrief-days">--</div></div>' +
-        '<div class="at-insp-debrief-stat warning" id="at-insp-debrief-stat-packed"><div class="k">Packed</div><div class="v" data-bind="at-insp-debrief-packed">-- / --</div></div>' +
-        '<div class="at-insp-debrief-stat hnp" id="at-insp-debrief-stat-hnp"><div class="k">HNP consumed</div><div class="v" data-bind="at-insp-debrief-hnp-consumed">--</div></div>' +
+        '<div class="at-insp-debrief-stat success" id="at-insp-debrief-stat-dist"><div class="k">' + _t('widget.tripSummary.distance', 'Distance') + '</div><div class="v" data-bind="at-insp-debrief-dist">-- km</div></div>' +
+        '<div class="at-insp-debrief-stat accent" id="at-insp-debrief-stat-asc"><div class="k">' + _t('widget.tripSummary.ascent', 'Ascent') + '</div><div class="v" data-bind="at-insp-debrief-asc">-- m</div></div>' +
+        '<div class="at-insp-debrief-stat purple" id="at-insp-debrief-stat-days"><div class="k">' + _t('widget.tripSummary.days', 'Days') + '</div><div class="v" data-bind="at-insp-debrief-days">--</div></div>' +
+        '<div class="at-insp-debrief-stat warning" id="at-insp-debrief-stat-packed"><div class="k">' + _t('widget.tripSummary.packed', 'Packed') + '</div><div class="v" data-bind="at-insp-debrief-packed">-- / --</div></div>' +
+        '<div class="at-insp-debrief-stat hnp" id="at-insp-debrief-stat-hnp"><div class="k">' + _t('widget.tripSummary.hnpConsumed', 'HNP consumed') + '</div><div class="v" data-bind="at-insp-debrief-hnp-consumed">--</div></div>' +
       '</div>' +
       '<div class="at-insp-debrief-note" id="at-insp-debrief-note">' +
         '<span>\u2139\uFE0F</span>' +
-        '<span data-bind="at-insp-debrief-note-text">Nice work \u2014 the trip ran to plan. Capture highlights in your journal before reopening for edits.</span>' +
+        '<span data-bind="at-insp-debrief-note-text">' + _t('widget.tripSummary.note', 'Nice work \u2014 the trip ran to plan. Capture highlights in your journal before reopening for edits.') + '</span>' +
       '</div>' +
     '</div>';
 
