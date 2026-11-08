@@ -1631,12 +1631,30 @@ function _wxDayKeyOf(day) {
   }
   return '';
 }
+// Condition → one glyph, for the metric rows that otherwise read as a grey
+// sentence. Unknown skies get the neutral sun-behind-cloud, never an invented
+// "storm".
+function _wxCondEmoji(cond) {
+  var c = String(cond || '').toLowerCase();
+  if (!c) return '';
+  if (c.indexOf('thunder') !== -1 || c.indexOf('storm') !== -1) return '⛈️';
+  if (c.indexOf('rain') !== -1 || c.indexOf('drizzle') !== -1 || c.indexOf('shower') !== -1) return '🌧️';
+  if (c.indexOf('snow') !== -1 || c.indexOf('sleet') !== -1 || c.indexOf('ice') !== -1) return '🌨️';
+  if (c.indexOf('fog') !== -1 || c.indexOf('mist') !== -1 || c.indexOf('haze') !== -1) return '🌫️';
+  if (c.indexOf('cloud') !== -1 || c.indexOf('overcast') !== -1) return '☁️';
+  if (c.indexOf('clear') !== -1 || c.indexOf('sun') !== -1) return '☀️';
+  return '🌤️';
+}
+
 function tripWeatherSummary(wData, draft, locale) {
   if (!wData) return null;
   var days = Array.isArray(wData.days)
     ? wData.days.filter(function (d) { return d && typeof d === 'object'; })
     : [];
   var tripDays = [];
+  // Did the draft's own window actually match a forecast day? The fallback
+  // below (days[0]) is TODAY, so the cell has to be able to say which it is.
+  var matchedTripWindow = false;
   try {
     var n = (draft && typeof draft.durationDays === 'number' && draft.durationDays >= 1)
       ? Math.round(draft.durationDays) : 1;
@@ -1646,7 +1664,7 @@ function tripWeatherSummary(wData, draft, locale) {
       for (var i = 0; i < n; i++) want[_wxDayKey(new Date(startMs + i * 86400000))] = true;
       for (var d = 0; d < days.length; d++) {
         var key = _wxDayKeyOf(days[d]);
-        if (key && want[key]) tripDays.push(days[d]);
+        if (key && want[key]) { tripDays.push(days[d]); matchedTripWindow = true; }
       }
     }
   } catch (_) { tripDays = []; }
@@ -1682,21 +1700,33 @@ function tripWeatherSummary(wData, draft, locale) {
   if (hi === null && lo === null && rain === null && wind === null) {
     // A payload that states only the sky still answers something; deriving a
     // range from nothing would be a guess, so it stays one word.
-    return cond ? { value: cond, full: cond, warn: false } : null;
+    var skyOnly = _wxCondEmoji(cond) ? _wxCondEmoji(cond) + ' ' + cond : cond;
+    return cond ? { value: skyOnly, full: skyOnly, warn: false } : null;
   }
 
+  // WHICH conditions: the cell summarises the trip's own days, but nothing in
+  // it said so — "Clouds · 17°/9°" could be now, today or the trip (user report
+  // 2026-11). State the scope, and give the row one glyph per datum so it is
+  // not a grey sentence.
+  var scopeTxt = noDays
+    ? _t(locale, 'dashboard.widget.tripDialer.weatherScopeNow', 'Now')
+    : (matchedTripWindow
+      ? _t(locale, 'dashboard.widget.tripDialer.weatherScopeTrip', 'Trip')
+      : _t(locale, 'dashboard.widget.tripDialer.weatherScopeToday', 'Today'));
+  var condGlyph = _wxCondEmoji(cond);
+  var condWithGlyph = (condGlyph ? condGlyph + ' ' : '') + (cond || '');
   var range;
   if (hi !== null && lo !== null) {
-    range = _t(locale, 'dashboard.widget.tripDialer.weatherRange', '{cond} · {hi}/{lo}',
-      { cond: cond, hi: Math.round(hi) + '°', lo: Math.round(lo) + '°' });
+    range = scopeTxt + ' · ' + _t(locale, 'dashboard.widget.tripDialer.weatherRange', '{cond} · {hi}/{lo}',
+      { cond: condWithGlyph, hi: Math.round(hi) + '°', lo: Math.round(lo) + '°' });
   } else {
-    range = cond || _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded');
+    range = scopeTxt + ' · ' + (condWithGlyph || _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded'));
   }
   var rainTxt = rain !== null
-    ? _t(locale, 'dashboard.widget.tripDialer.weatherRainPct', 'rain {n}%', { n: Math.round(rain) })
+    ? '🌧️ ' + _t(locale, 'dashboard.widget.tripDialer.weatherRainPct', 'rain {n}%', { n: Math.round(rain) })
     : '';
   var windTxt = wind !== null
-    ? _t(locale, 'dashboard.widget.tripDialer.weatherWindKmh', 'wind {n} km/h', { n: Math.round(wind) })
+    ? '💨 ' + _t(locale, 'dashboard.widget.tripDialer.weatherWindKmh', 'wind {n} km/h', { n: Math.round(wind) })
     : '';
   // Wind earns space in the cell only when it is worth a decision (the same
   // 30 km/h gust threshold the Camp Wind cell colours on); the tooltip always

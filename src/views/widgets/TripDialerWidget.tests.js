@@ -3947,9 +3947,13 @@ async function runTests() {
       'and the worst rain chance in the window, not today\u2019s 10%');
     t.assert(html.indexOf('wind 34 km/h') !== -1,
       'a peak wind above the 30 km/h gust threshold earns space in the cell');
-    t.assert(/data-bind="tp-weather"[^>]*>Clear · 19°\/9° · rain 80% · wind 34 km\/h</.test(html)
-      || html.indexOf('>Clear · 19°/9° · rain 80% · wind 34 km/h<') !== -1,
-      'the value reads as one trip sentence');
+    // User report 2026-11: "are those conditions for NOW or for the trip?" —
+    // the sentence never said, and it read as a grey string. It now names the
+    // scope it used and carries a glyph per datum.
+    t.assert(html.indexOf('Trip · ☀️ Clear · 19°/9° · 🌧️ rain 80% · 💨 wind 34 km/h') !== -1,
+      'the value names its scope (Trip) and reads with a glyph per datum');
+    t.assert(/id="tp-metric-weather" title="[^"]*Trip · ☀️ Clear/.test(html),
+      'the tooltip states the same scope, plus the peak wind the cell trims');
     t.assert(/class="tp-cell-val is-warn"[^>]*data-bind="tp-weather"/.test(html),
       'rain 80% / wind 34 marks the cell as a warning state');
   });
