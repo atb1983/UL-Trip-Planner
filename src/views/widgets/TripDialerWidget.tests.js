@@ -1960,8 +1960,14 @@ async function runTests() {
       slot._innerHTML.indexOf('tp-metric-wide') === -1,
       'weather metric is a regular tp-metric-item (no wide-button classes)');
     (metricBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
-    t.assert(sb.sandbox.window._openedFullPanels.indexOf('Forecast') !== -1,
-      'tapping the weather metric opens the Forecast full panel');
+    // Same door as "Review gear" (user request 2026-11): the app's own
+    // WEATHER panel via globalShowPanel, not the inspector's widget-full
+    // adapter — and it carries the trip-summary flag so the panel opens on
+    // this trip rather than the app-level forecast.
+    t.assert(sb.sandbox.window._openedPanels.indexOf('weather') !== -1,
+      'tapping the weather metric opens the Weather panel (same seam as Review gear)');
+    t.assert(sb.sandbox.window._openedFullPanels.indexOf('Forecast') === -1,
+      'and does not fall back to the Forecast full-widget adapter');
 
     // (b) Weather plugin off → static div, no dead tap target.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: {
