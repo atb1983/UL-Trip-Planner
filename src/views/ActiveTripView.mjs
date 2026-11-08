@@ -6225,7 +6225,7 @@ function atGearPackCautionText() {
     var total = packed + counts.unpacked;
     // The count is translated as a WHOLE string, not glued together from an
     // English count plus a translated suffix — that composition rendered
-    // "No gear packed yet — opcional" for a Spanish reader.
+    // "No gear packed yet — optional" for a reader when no gear is packed.
     var text = packed === 0
       ? _atT('at.footer.gearPackEmptyOptional', 'No gear packed yet — optional')
       : (packed < total
@@ -11883,11 +11883,11 @@ function atHydrateHeroTimer(canvas) {
         if (depMs != null && completedMs != null) {
           var dur = Math.max(0, Math.floor((completedMs - depMs) / 1000));
           timerText = atFormatHeroTimer(dur);
-          subText = 'Total';
+          subText = _atT('at.hero.timer.total', 'Total');
         }
       } catch (_) {}
     } else {
-      subText = 'Finished';
+      subText = _atT('at.hero.timer.finished', 'Finished');
     }
   } else if (state === 'pre-deploy' && draft.startDate) {
     try {
