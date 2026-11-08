@@ -6961,7 +6961,7 @@ function _gpRunPackAll(names, opts) {
       '<div class="gp-weight-overlay" hidden data-gp-weight-overlay>' +
         '<div class="gp-weight-popover" role="dialog" aria-modal="true" aria-label="Edit item weight">' +
           '<div class="gwp-head"><span class="gwp-title">&#9878;&#65039; Item Weight</span>' +
-            '<button type="button" class="gwp-close" data-gp-weight-cancel aria-label="Close">&#10005;</button></div>' +
+            '<button type="button" class="gwp-close" data-gp-weight-cancel aria-label="' + _esc(_tGp('common.close', 'Close')) + '">&#10005;</button></div>' +
           _weightPickerBodyHtml(slotEl) +
         '</div>' +
       '</div>' +
@@ -6979,7 +6979,7 @@ function _gpRunPackAll(names, opts) {
       '<div class="gp-drift-overlay" hidden data-gp-drift-overlay>' +
         '<div class="gp-drift-modal" role="dialog" aria-modal="true" aria-label="Review pack vs. closet">' +
           '<div class="gp-drift-head"><h3>&#128270; Pack vs. Closet</h3>' +
-            '<button type="button" class="gp-sd-close" data-gp-drift-close aria-label="Close">&#10005;</button></div>' +
+            '<button type="button" class="gp-sd-close" data-gp-drift-close aria-label="' + _esc(_tGp('common.close', 'Close')) + '">&#10005;</button></div>' +
           '<div class="gp-drift-body" data-gp-drift-body></div>' +
         '</div>' +
       '</div>' +

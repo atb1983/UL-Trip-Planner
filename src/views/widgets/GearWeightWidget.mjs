@@ -714,7 +714,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 
     var html = '<div class="gw-card">' +
       '<div class="gw-head">' +
-        '<span class="gw-title"><span class="gw-emoji">&#9878;</span>Weight Breakdown</span>' +
+        '<span class="gw-title"><span class="gw-emoji">&#9878;</span>' + _esc(_tGw('widget.gearWeight.breakdownTitle', 'Weight Breakdown')) + '</span>' +
         cardToggleButtonHtml({
           ariaLabel: _tGw('widget.gearWeight.card.toggleAria', 'Collapse or expand the weight breakdown'),
           title: _tGw('widget.gearWeight.card.toggleTitle', 'Collapse/Expand')
