@@ -323,6 +323,17 @@ function _apTripKm(rec, fallback) {
       }
     } catch (_) {}
 
+    // Unlocked-only filter: ON by default for new users (user request
+    // 2026-11), persisted under td_achievements_unlocked_only ('true'/'false').
+    var _unlockedDefault = true;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var _savedUnlocked = window.localStorage.getItem('td_achievements_unlocked_only');
+        if (_savedUnlocked === 'false') _unlockedDefault = false;
+        else if (_savedUnlocked === 'true') _unlockedDefault = true;
+      }
+    } catch (_) {}
+
     // Nearest-unlock remaining amount (shared by the condensed metric tile
     // and the full-view NEXT row).
     var nearestRemaining = 0;
@@ -410,7 +421,7 @@ function _apTripKm(rec, fallback) {
       +     '<div class="stats-sub">\u{1F3C6} ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + '</div>'
       +     '<hr class="stats-hero-divider" aria-hidden="true">'
       +     '<div class="stats-hero-pills">'
-      +       '<button type="button" class="stats-hero-stat stats-hs-green" data-ach-quick="earned" aria-pressed="false" title="' + _t('panel.stats.filterEarned', 'Show unlocked badges only') + '">\u{1F3C6} <strong data-count-up="' + earnedCount + '">' + earnedCount + '</strong> ' + _t('panel.stats.pillEarned', 'Earned') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-green" data-ach-quick="earned" aria-pressed="' + _unlockedDefault + '" title="' + _t('panel.stats.filterEarned', 'Show unlocked badges only') + '">\u{1F3C6} <strong data-count-up="' + earnedCount + '">' + earnedCount + '</strong> ' + _t('panel.stats.pillEarned', 'Earned') + '</button>'
       // The Unlocked and Level pills only REPORT a number — they were buttons
       // with no handler (audit): focusable, hoverable, inert. A span says the
       // truth and cannot be tabbed to for nothing.
@@ -448,7 +459,7 @@ function _apTripKm(rec, fallback) {
       +   '<input class="stats-search-input" type="text" id="achievements-search" placeholder="' + _t('panel.stats.searchAch', 'Search achievements\u2026') + '" aria-label="' + _t('panel.stats.searchAch', 'Search achievements') + '">'
       +   '<button type="button" class="stats-search-clear" id="achievements-search-clear" hidden aria-label="' + _t('panel.stats.clearSearch', 'Clear search') + '">\u2715</button>'
       + '</div>'
-      + '<button type="button" class="stats-view-chip" id="achievements-filter-unlocked-btn" title="' + _t('panel.stats.unlockedOnlyTitle', 'Show unlocked badges only') + '" aria-pressed="false">🏆 ' + _t('panel.stats.unlockedOnly', 'Unlocked Only') + '</button>'
+      + '<button type="button" class="stats-view-chip' + (_unlockedDefault ? ' active' : '') + '" id="achievements-filter-unlocked-btn" title="' + _t('panel.stats.unlockedOnlyTitle', 'Show unlocked badges only') + '" aria-pressed="' + _unlockedDefault + '">🏆 ' + _t('panel.stats.unlockedOnly', 'Unlocked Only') + '</button>'
       + '</div>';
 
     // ── Category Filter Chips ──
@@ -751,7 +762,16 @@ function _apTripKm(rec, fallback) {
     // Search & Unlocked filter function
     var currentCat = 'all';
     var currentQuery = '';
-    var unlockedOnly = false;
+    // Unlocked-only starts ON for new users (missing key) and restores the
+    // persisted choice otherwise (user request 2026-11).
+    var unlockedOnly = true;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var _savedUnlocked2 = window.localStorage.getItem('td_achievements_unlocked_only');
+        if (_savedUnlocked2 === 'false') unlockedOnly = false;
+        else if (_savedUnlocked2 === 'true') unlockedOnly = true;
+      }
+    } catch (_) {}
 
     function filterBadges() {
       var cards = slotEl.querySelectorAll('.stats-badge-card');
@@ -799,8 +819,11 @@ function _apTripKm(rec, fallback) {
         unlockFilterBtn.setAttribute('aria-pressed', String(unlockedOnly));
       }
       if (earnedQuick) earnedQuick.setAttribute('aria-pressed', String(unlockedOnly));
+      try { window.localStorage.setItem('td_achievements_unlocked_only', unlockedOnly ? 'true' : 'false'); } catch (_) {}
       filterBadges();
     }
+    // Apply the restored default to the freshly-rendered chrome, then filter.
+    setUnlockedOnly(unlockedOnly);
     if (unlockFilterBtn) {
       _on(unlockFilterBtn, 'click', function () { setUnlockedOnly(!unlockedOnly); });
     }
