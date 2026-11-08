@@ -33,6 +33,10 @@ import {
   resetPasswordSchema,
 } from './auth.schemas.mjs';
 
+function escHtmlText(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 function authHtml(title, body) {
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -306,8 +310,16 @@ export function createAuthRouter({
         return res.status(502).type('html').send(authHtml('Authentication failed', '<p>Authentication failed. Please try again.</p><p><a href="/login.html">Go to Login</a></p>'));
       }
       if (!user) {
-        console.error('No user returned from Google');
-        return res.redirect('/login.html');
+        // A refused link is a DECISION, not a crash: say why (Google did not
+        // verify the address, the email belongs to another Google account, …)
+        // instead of bouncing to a login form that would only repeat it.
+        const reason = (info && info.message)
+          ? String(info.message)
+          : 'Google sign-in could not be completed. Please try again.';
+        return res.status(403).type('html').send(authHtml(
+          'Google sign-in could not continue',
+          '<p>' + escHtmlText(reason) + '</p><p><a href="/login.html">Go to Login</a></p>'
+        ));
       }
       req.logIn(user, (err) => {
         if (err) {

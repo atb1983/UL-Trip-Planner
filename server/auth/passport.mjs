@@ -1,5 +1,6 @@
 import { Strategy as LocalStrategy } from 'passport-local';
 import { emailMatch, normalizeEmail } from './identity.mjs';
+import { googleIdentityFromProfile, linkGoogleAccount } from './google-link.mjs';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
@@ -248,37 +249,44 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
       async (accessToken, refreshToken, profile, done) => {
         try {
           const User = userModel();
-          const existingUser = await User.findOne({ googleId: profile.id });
-          if (existingUser) {
-            return done(null, existingUser);
-          }
-          // The email unique index means an existing LOCAL account for this
-          // address must be LINKED, not duplicated. Google has already verified
-          // the address, so attaching googleId here is the same trust decision
-          // the old code made implicitly by creating a second account — minus
-          // the duplicate. A different googleId on that email is a genuine
-          // conflict and must not be overwritten.
-          const email = normalizeEmail(profile.emails && profile.emails[0] && profile.emails[0].value);
-          const existingEmailUser = email ? await User.findOne(emailMatch(email)) : null;
-          if (existingEmailUser) {
-            if (existingEmailUser.googleId && existingEmailUser.googleId !== profile.id) {
-              return done(null, false, { message: 'This email is already linked to another account.' });
+
+          // Already signed in with Google before: settle the account (flag,
+          // pending verification record) and return it.
+          const byGoogleId = await User.findOne({ googleId: profile.id });
+          if (byGoogleId) {
+            const linked = linkGoogleAccount(byGoogleId, profile);
+            if (linked.action === 'refuse' || linked.action === 'conflict') {
+              return done(null, false, { message: linked.message });
             }
-            if (!existingEmailUser.googleId) {
-              existingEmailUser.googleId = profile.id;
-              existingEmailUser.isEmailVerified = true;
-              if (!existingEmailUser.photo && profile.photos && profile.photos[0]) {
-                existingEmailUser.photo = profile.photos[0].value;
-              }
-              await existingEmailUser.save();
-            }
-            return done(null, existingEmailUser);
+            if (linked.changed) await byGoogleId.save();
+            return done(null, byGoogleId);
           }
+
+          // An account already owns this address (local password, or a Google
+          // link under a different id). The unique email index forbids a second
+          // account, so the existing one is LINKED — or refused as a conflict —
+          // by the policy in google-link.mjs rather than guessed here.
+          const { email } = googleIdentityFromProfile(profile);
+          if (!email) {
+            return done(null, false, {
+              message: 'Google did not share an email address, so this sign-in cannot be completed.',
+            });
+          }
+          const byEmail = await User.findOne(emailMatch(email));
+          if (byEmail) {
+            const linked = linkGoogleAccount(byEmail, profile);
+            if (linked.action === 'refuse' || linked.action === 'conflict') {
+              return done(null, false, { message: linked.message });
+            }
+            if (linked.changed) await byEmail.save();
+            return done(null, byEmail);
+          }
+
           const newUser = await new User({
             googleId: profile.id,
             displayName: profile.displayName,
             email,
-            photo: profile.photos[0].value,
+            photo: profile.photos && profile.photos[0] ? profile.photos[0].value : undefined,
             isEmailVerified: true, // Google-authenticated emails are already verified
             apiKeys: defaultApiKeys,
           }).save();
