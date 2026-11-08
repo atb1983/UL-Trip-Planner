@@ -118,6 +118,16 @@
         // generator is a real failure.
         report(50, 'Saving gear items on this device...', 'info');
         await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
+        // …and into the closet every reader actually resolves through, via its
+        // ONE owner. Seeding only the server + IndexedDB left `td_gear_closet`
+        // empty, so each gear widget/panel that mounted afterwards read
+        // `getGearLibraryFull` from the server again (a raw, uncached request
+        // apiece) — the same amplification the welcome importer documents.
+        try {
+          if (window.gearClosetStore && typeof window.gearClosetStore.write === 'function') {
+            window.gearClosetStore.write(safeMasterData);
+          }
+        } catch (_) { /* no store on this host — the seed below still lands */ }
 
         var seedErr = null;
         report(80, 'Syncing gear items to your workspace...', 'info');
@@ -134,6 +144,14 @@
             globalShowToast('Gear saved on this device — the cloud copy will sync when you are back online.', 'warning');
           }
         }
+
+        // The library changed: invalidate the declared offline copy so no
+        // reader can be served the pre-import answer from `AppCache`.
+        try {
+          if (window.AppCache && typeof window.AppCache.invalidateMethod === 'function') {
+            window.AppCache.invalidateMethod('getGearLibraryFull');
+          }
+        } catch (_) { /* the cache must never break the import */ }
 
         if (typeof window.loadAllGearManager === 'function') {
           window.loadAllGearManager();
