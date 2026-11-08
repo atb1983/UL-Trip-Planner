@@ -2724,12 +2724,13 @@ async function runTests() {
     t.assert(/SALE EN 3 MINUTOS/.test(gEs.greeting), 'es: "SALE EN 3 MINUTOS" (got: ' + gEs.greeting + ')');
   });
 
-  // The hero sub is a COUNTDOWN ("Sunrise in 39m", "3h 12m of daylight left"),
-  // and it used to be written once at mount — the number then froze until
-  // something else re-rendered the hero (user report: "the 39m doesn't
-  // update"). The ticker re-derives only the sub line; this drives it with a
-  // moving clock and asserts the text actually moves.
-  await tester.group('Dashboard hero sub: the countdown re-derives on every tick', (t) => {
+  // Both hero lines are clock readings, and both used to be written once at
+  // mount: the sub froze (user report: "the 39m doesn't update") and so did the
+  // greeting, which for an active trip IS a countdown ("DEPARTS IN 8 MINUTES ·
+  // LEISURELY WALK IN LONDON") — it still said 8 minutes an hour later (user
+  // report: "this is not dynamic"). The ticker re-derives them, plus the
+  // time-of-day class/glyph; this drives it with a moving clock.
+  await tester.group('Dashboard hero clock lines: greeting + sub re-derive on every tick', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const start = sb.sandbox.window._startHeroSubTicker || sb.sandbox._startHeroSubTicker;
@@ -2756,26 +2757,52 @@ async function runTests() {
     sb.sandbox.clearInterval = function () { tick = null; };
 
     const subEl = { textContent: 'Your dashboard will fill up as you plan trips.' };
+    const greetEl = { textContent: 'GOOD EVENING, SCOUT', className: 'dashboard-greeting-evening' };
+    const emojiEl = { textContent: '🌙' };
     const root = {
       isConnected: true,
-      querySelector: (sel) => (sel === '[data-bind="hero-sub"]' ? subEl : null)
+      querySelector: (sel) => (sel === '[data-bind="hero-sub"]' ? subEl
+        : sel === '[data-bind="hero-greeting"]' ? greetEl
+        : sel === '[data-bind="hero-emoji"]' ? emojiEl : null)
     };
-    start(root, { activity: 'Hike' }, 'en');
+    // A trip departing eight minutes after the sandbox clock: the greeting is
+    // the minute countdown the user reported as frozen.
+    const draft = { activity: 'Hike', startDate: new Date(clock.getTime() + 8 * 60000).toISOString() };
+    start(root, draft, 'en');
     t.assert(typeof tick === 'function', 'starting the ticker schedules an interval');
     if (typeof tick !== 'function') return;
 
     tick();
     const first = subEl.textContent;
+    const firstGreet = greetEl.textContent;
     t.assert(/Sunrise in/.test(first),
       '03:00 at the equator reads a pre-dawn sunrise countdown (got: ' + first + ')');
     t.assert(first.indexOf('Your dashboard will fill up') === -1,
       'the tick replaces the frozen quote with the live line');
+    t.assert(/DEPARTS IN 8 MINUTES/.test(firstGreet),
+      'the greeting counts down to departure (got: ' + firstGreet + ')');
+    t.assert(firstGreet !== 'GOOD EVENING, SCOUT',
+      'the frozen time-of-day greeting is replaced by the trip-aware line');
 
     clock = new Date(clock.getTime() + 5 * 60000);
     tick();
     const second = subEl.textContent;
+    const secondGreet = greetEl.textContent;
     t.assert(second !== first,
-      'five minutes later the countdown has moved (was: ' + first + ' / still: ' + second + ')');
+      'five minutes later the sub countdown has moved (was: ' + first + ' / still: ' + second + ')');
+    t.assert(/DEPARTS IN 3 MINUTES/.test(secondGreet) && secondGreet !== firstGreet,
+      'and so has the GREETING countdown (was: ' + firstGreet + ' / still: ' + secondGreet + ')');
+
+    // Crossing a palette boundary re-stamps the class + glyph without a remount
+    // (the mount used to leave yesterday's afternoon gradient in place).
+    clock = new Date(clock); clock.setHours(11, 59, 0, 0);
+    tick();
+    t.assert(greetEl.className === 'dashboard-greeting-morning' && emojiEl.textContent === '☀️',
+      '11:59 re-stamps the morning palette + glyph (got: ' + greetEl.className + ' / ' + emojiEl.textContent + ')');
+    clock = new Date(clock); clock.setHours(12, 4, 0, 0);
+    tick();
+    t.assert(greetEl.className === 'dashboard-greeting-afternoon' && emojiEl.textContent === '🌤️',
+      '12:04 flips it to the afternoon palette + glyph (got: ' + greetEl.className + ' / ' + emojiEl.textContent + ')');
   });
 
   await tester.group('_friendlyTripName strips no-server-geocoder markers', (t) => {
