@@ -415,7 +415,14 @@
     var showHeader = opts.showHeader !== false;
     var showFooter = opts.showFooter !== false;
 
-    var html = '<div class="' + rootClass + '"><div class="sl-root-inner">';
+    // Source/precision hint sits at the TOP of the panel shell (user request),
+    // outside `.sl-root-inner` so it spans the card above the header rather
+    // than trailing the status card. It is a sibling of the inner column, not
+    // a member of it — the inner column's 10px gap would otherwise place it on
+    // the same rhythm as the status card and the input.
+    var html = '<div class="' + rootClass + '">'
+      + (statusHint ? '<div class="sl-status-hint" role="status">' + _esc(statusHint) + '</div>' : '')
+      + '<div class="sl-root-inner">';
 
     // Header — full custom markup when given, else structured title/sub.
     if (showHeader) {
@@ -444,7 +451,6 @@
         + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="' + _esc(_t('setlocation.editAria', 'Edit location')) + '" title="' + _esc(_t('setlocation.editAria', 'Edit location')) + '">✏️</button>'
         + '</div>'
         + '</div>'
-        + (statusHint ? '<div class="sl-status-hint" role="status">' + _esc(statusHint) + '</div>' : '')
         ;
     }
 
@@ -902,6 +908,27 @@
       if (locationInfoEl) locationInfoEl.style.display = 'none';
     }
 
+    /** Wikipedia language for the info card. The app persists its locale as
+     *  `td_locale` (canonical getter `window.tdGetLocale`), so a Spanish UI
+     *  resolves the summary from es.wikipedia.org — the same article in the
+     *  page's own language instead of the English one. WikiService already
+     *  keys its cache by language and the server proxy accepts `lang`, so
+     *  this is a parameter, not a second fetch path. Unknown/absent locale
+     *  falls back to 'en': a summary request is never language-less. */
+    function _wikiLang() {
+      var lang = '';
+      try {
+        if (typeof window !== 'undefined' && typeof window.tdGetLocale === 'function') {
+          lang = String(window.tdGetLocale() || '');
+        }
+        if (!lang && typeof window !== 'undefined' && window.localStorage) {
+          lang = String(window.localStorage.getItem('td_locale') || '');
+        }
+      } catch (_) {}
+      lang = lang.toLowerCase();
+      return lang === 'es' ? 'es' : 'en';
+    }
+
     function _fetchLocationInfo(name) {
       if (!locationInfoEl || !locationInfoImg || !locationInfoTitle || !locationInfoSummary || !locationInfoLink) return;
       if (!name || typeof window === 'undefined' || !WikiService || typeof WikiService.getSummary !== 'function') {
@@ -914,7 +941,7 @@
       locationInfoTitle.textContent = name;
       locationInfoSummary.textContent = _t('setlocation.loadingInfo', 'Loading info…');
       locationInfoLink.href = '#';
-      WikiService.getSummary(name).then(function (data) {
+      WikiService.getSummary(name, _wikiLang()).then(function (data) {
         if (seq !== _wikiReqSeq) return; // superseded by a newer request/clear
         if (!data || !data.summary) {
           _hideLocationInfo();
@@ -1155,11 +1182,41 @@
       }
     }
 
+    /** The location under edit, rendered as a value the input can hold.
+     *  The input's own grammar is "City, trail, or lat, lon…", so a named
+     *  place seeds its NAME (the pair stays visible in the validation row
+     *  below it) and a coordinate-only location seeds the parseable pair. */
+    function _editSeedValue() {
+      var label = state.name && String(state.name).trim() ? String(state.name).trim() : '';
+      var hasCoords = typeof state.lat === 'number' && Number.isFinite(state.lat)
+        && typeof state.lon === 'number' && Number.isFinite(state.lon);
+      if (label && !_isCoordLikeName(label)) return label;
+      if (hasCoords) return state.lat.toFixed(4) + ', ' + state.lon.toFixed(4);
+      return label;
+    }
+
     function enterEditMode() {
       state.inEditMode = true;
       if (statusEl) statusEl.style.display = 'none';
       if (inputCard) inputCard.style.display = 'block';
       if (applyBtn) applyBtn.hidden = false;
+      // Seed the field with the location being edited (user request): the
+      // panel used to open an EMPTY input directly beneath a status card
+      // naming the place, so the value under edit was invisible and the
+      // verification row had nothing to describe. Only seeds an EMPTY field —
+      // re-entering edit mode must not overwrite what the user typed.
+      if (input && !String(input.value || '').trim()) {
+        var seed = _editSeedValue();
+        if (seed) {
+          input.value = seed;
+          input.classList.remove('invalid');
+          input.classList.toggle('coord-mode', _isCoordLikeName(seed));
+          input.classList.toggle('valid', !!state.validated && !_isCoordLikeName(seed));
+          updateIcon();
+          updateClearBtn();
+          updateVerifyBtn();
+        }
+      }
       // The whole footer (Apply + Cancel) belongs to edit mode only (user
       // request): the read-only view shows the status card + map preview
       // with no action footer. When editing, reveal the footer and the
