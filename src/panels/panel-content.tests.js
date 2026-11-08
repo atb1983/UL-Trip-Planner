@@ -6236,6 +6236,29 @@ async function runTests() {
     t.assert(softVsRain.count === 0 && softVsRain.drop === 0,
       'Softshell vs Rain Shell are different types — NOT flagged as same-role');
 
+    // User report 2026-11: the duplicate view kept a 230 g trail runner and
+    // offered to sell the trail sandals beside it. An open shoe is its own
+    // kind, like boots — a closed runner is not what replaces a sandal, even
+    // when their covering reads the same.
+    const shoeRow = (id, name, weight) => ({ id: id, name: name, weight: weight,
+      category: 'Clothing \uD83E\uDDE5', subcategory: 'Clothing \uD83E\uDDE5>Shoes',
+      bestForTemp: 'range8_12', bestForActivity: 'hiking' });
+    const sandalVsShoe = gcObj._recoDuplicates([
+      shoeRow('1', 'UL Trail Runners', 230),
+      shoeRow('2', 'Trail Sandals', 420),
+    ], GK);
+    t.assert(sandalVsShoe.count === 0 && sandalVsShoe.drop === 0,
+      'a sandal and a closed runner are different kinds — never flagged to sell');
+    // …and the kind test is not vacuous: two closed shoes with the same
+    // covering ARE the sell case.
+    const twoShoes = gcObj._recoDuplicates([
+      shoeRow('1', 'Trail Runners', 230),
+      shoeRow('2', 'Trail Runners Pro', 380),
+    ], GK);
+    t.assert(twoShoes.count === 1 && twoShoes.groups[0].keepName === 'Trail Runners'
+      && twoShoes.groups[0].sell[0].name === 'Trail Runners Pro',
+      '…while two closed shoes covering the same range still ARE (keep the lightest)');
+
     // Two Rain Shells covering the same temps/activities ARE the sell case.
     const twoRain = gcObj._recoDuplicates([
       { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
