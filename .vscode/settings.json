@@ -40,6 +40,12 @@
             "alignment": "right"
         },
         {
+            "label": "$(cloud-upload) Android → Firebase",
+            "task": "Android: Build + Upload Firebase",
+            "tooltip": "Build Android APK and upload to Firebase App Distribution",
+            "alignment": "right"
+        },
+        {
             "label": "$(debug-stop) Dev: Stop All",
             "task": "Dev: Stop All",
             "tooltip": "Stop all dev processes (vite, nodemon, npm)",
