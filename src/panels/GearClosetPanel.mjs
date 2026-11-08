@@ -2029,10 +2029,10 @@
     var avgItemWeight = totalItems > 0 ? totalWeight / totalItems : 0;
     var categoryRingBg = _categoryRingBg(catByWeight, categoryWeight, totalWeight);
 
-    // The grid + table are grouped per the ⋯ menu's Group by choice
-    // (category / subcategory / activity; default subcategory — user
-    // request). _computeGroups handles all three modes; multi-value
-    // subcategories/activities appear in each of their groups.
+    // The grid + table are grouped per the ⋯ menu's Group by choice (category /
+    // subcategory / activity); the default is Activity, which nests category and
+    // subcategory inside each activity. _computeGroups handles all three modes;
+    // multi-value subcategories/activities appear in each of their groups.
 
     // ═══════════════════════════════════════════════════════════════
     // CONDENSED VIEW
