@@ -827,6 +827,13 @@
     window.__prefSidebarInit();
   }
 
+  // Renders ONE tile. The title comes from the `title` parameter — plain text or
+  // caller-built markup (the `data-i18n` spans). It must never look a plugin up:
+  // this same helper renders the unit/font/language tiles, which have no plugin
+  // behind them. A source-i18n pass copied the plugin card's title line in here
+  // (`_esc(_pluginName(p) || p.label)`), and neither `_esc` nor `p` exists in
+  // this scope — so every Preferences tile threw `ReferenceError: _esc is not
+  // defined` and the panel rendered nothing.
   function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs, chevron }) {
     // `chevron: true` marks the tile as a navigation row: the whole tile is
     // clickable (the caller carries the data-open-inspector / data-*-config
@@ -838,7 +845,7 @@
           <div class="pref-tile-icon">${icon}</div>
           <div class="pref-tile-body">
             <div class="pref-tile-title">
-              <span class="pref-tile-name">${_esc(_pluginName(p) || p.label || '')}</span>
+              <span class="pref-tile-name">${title || ''}</span>
               ${badgeHtml || ''}
             </div>
             <div class="pref-tile-desc">${desc}</div>

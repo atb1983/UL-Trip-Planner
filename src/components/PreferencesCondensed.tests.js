@@ -174,7 +174,36 @@ const pluginCardEnd = component.indexOf('\n  function renderPluginsPanel(', plug
 if (pluginCardStart < 0 || pluginCardEnd < 0) throw new Error('Could not isolate renderPluginCard()');
 const pluginCardRenderer = component.slice(pluginCardStart, pluginCardEnd);
 checkPresent(pluginCardRenderer, '<div class="pref-tile-actions">', 'plugin tile wraps status + Configure in a pinned bottom action row');
-checkPresent(pluginCardRenderer, 'pref-tile-actions', 'plugin tile actions row carries the grid-view pin class');  // The badge MARKUP lives in the shared builder both renderers call, so the
+checkPresent(pluginCardRenderer, 'pref-tile-actions', 'plugin tile actions row carries the grid-view pin class');
+
+// The tile renderer renders ITS OWN title parameter and nothing else. A
+// source-i18n pass copied the plugin card's title line into it
+// (`_esc(_pluginName(p) || p.label)`), and neither name exists in the tile's
+// scope: every Preferences tile threw `ReferenceError: _esc is not defined`,
+// which took the whole panel down ("[PREFS] render failed" in the console).
+// Behavioural, not textual: the real function is called and its markup read.
+// Scope the assertions to the FUNCTION, not to everything up to the next JSDoc:
+// the sub-panel renderers that follow it (night mode, sidebar) do read plugins,
+// and their use of `_pluginName(` is legitimate.
+const tileBodyEnd = component.indexOf('window.renderNightModeSubpanel', tileRendererStart);
+if (tileBodyEnd < 0) throw new Error('Could not bound renderPrefTile()');
+const tileBody = component.slice(tileRendererStart, tileBodyEnd);
+checkAbsent(tileBody, '_pluginName(', 'the tile renderer never reaches for a plugin (it renders any tile)');
+checkPresent(tileBody, '${title', 'the tile renderer prints the title its caller passes');
+{
+  const tileFor = new Function(tileBody + '\nreturn renderPrefTile;')();
+  const tileHtml = tileFor({
+    icon: '⚙️',
+    title: '<span data-i18n="preferences.unitPreferences">Unit Preferences</span>',
+    desc: 'Choose the default measurement system.',
+    chevron: true,
+    wrapAttrs: 'data-open-inspector="units" role="button" tabindex="0"'
+  });
+  checkPresent(tileHtml, 'Unit Preferences</span>', 'the tile shows its caller\u2019s title (was a ReferenceError)');
+  checkPresent(tileHtml, 'data-open-inspector="units"', 'and keeps the nav-row attributes its caller passed');
+  checkPresent(tileHtml, 'pref-tile--nav', 'a chevron tile still renders as a nav row');
+  checkAbsent(tileHtml, 'undefined', 'no interpolation leaked an undefined value into the tile');
+}  // The badge MARKUP lives in the shared builder both renderers call, so the
 // string is asserted on the component rather than on the tile's own slice.
 checkPresent(component, 'pref-offline-capability', 'plugin tile exposes offline capability');
 checkPresent(component, 'pref-detail-offline-status', 'plugin detail exposes offline capability');
