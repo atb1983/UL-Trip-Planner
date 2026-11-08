@@ -32,6 +32,13 @@ import {
   resetPasswordSchema,
 } from './auth.schemas.mjs';
 
+function authHtml(title, body) {
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    + '<title>' + esc(title) + '</title></head><body style="font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px">'
+    + '<h1>' + esc(title) + '</h1>' + body + '</body></html>';
+}
+
 export function createAuthRouter({
   authService,
   rateLimits,
@@ -259,7 +266,7 @@ export function createAuthRouter({
 
   router.get('/google/callback', rateLimits.oauth, (req, res, next) => {
     if (!consumeOAuthState(req, req.query && req.query.state)) {
-      return res.status(400).send('Authentication could not be verified. Please try again.');
+      return res.status(400).type('html').send(authHtml('Authentication failed', '<p>Authentication could not be verified. Please try again.</p><p><a href="/login.html">Go to Login</a></p>'));
     }
     if (!process.env.GOOGLE_AUTH_CLIENT_ID || !process.env.GOOGLE_AUTH_CLIENT_SECRET) {
       return res.status(503).json({ error: 'Google sign-in is not configured.' });
@@ -271,7 +278,7 @@ export function createAuthRouter({
           code: err.code || 'OAUTH_ERROR',
           message: err.message || 'provider error',
         });
-        return res.status(502).send('Authentication failed. Please try again.');
+        return res.status(502).type('html').send(authHtml('Authentication failed', '<p>Authentication failed. Please try again.</p><p><a href="/login.html">Go to Login</a></p>'));
       }
       if (!user) {
         console.error('No user returned from Google');
@@ -280,7 +287,7 @@ export function createAuthRouter({
       req.logIn(user, (err) => {
         if (err) {
           console.error('Login error:', err);
-          return res.status(500).send('Login failed');
+          return res.status(500).type('html').send(authHtml('Login failed', '<p>Login failed. Please try again.</p><p><a href="/login.html">Go to Login</a></p>'));
         }
         return res.redirect('/');
       });
@@ -294,13 +301,13 @@ export function createAuthRouter({
   router.get('/verify-email/:token', rateLimits.verifyEmail, async (req, res) => {
     try {
       await authService.verifyEmail(req.params.token);
-      res.send('<h1>Email Verified!</h1><p>Your email has been successfully verified. You can now close this tab or <a href="/">return to the app</a>.</p>');
+      res.type('html').send(authHtml('Email Verified', '<p>Your email has been successfully verified. You can now close this tab or <a href="/">return to the app</a>.</p>'));
     } catch (err) {
       if (err.status === 400) {
-        return res.status(400).send('<h1>Email Verification Failed</h1><p>Token is invalid or has expired.</p><a href="/login.html">Go to Login</a>');
+        return res.status(400).type('html').send(authHtml('Email Verification Failed', '<p>Token is invalid or has expired.</p><p><a href="/login.html">Go to Login</a></p>'));
       }
       console.error('Email verification error:', err);
-      res.status(500).send('<h1>Error</h1><p>An internal error occurred.</p>');
+      res.status(500).type('html').send(authHtml('Error', '<p>An internal error occurred.</p>'));
     }
   });
 
