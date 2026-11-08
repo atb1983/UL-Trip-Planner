@@ -1999,6 +1999,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // unpacked count are the two things the count alone cannot say.
     'widget.gearpack.miniNonePacked': 'Nothing packed yet',
     'widget.gearpack.miniUnconfirmed': 'Gear not confirmed yet',
+    // Forecast strip disclosure (user request: collapsed by default, so the card
+    // does not state every reading at once). `{n}` is the number held back.
+    'widget.gearpack.fcShowMore': 'Show {n} more conditions',
+    'widget.gearpack.fcShowLess': 'Show fewer conditions',
+    'widget.gearpack.fcLess': 'Less',
     'widget.gearpack.miniRecommendedMissing': '{n} recommended items not packed',
     'widget.gearpack.v2.itemsEmpty': 'No items in your checklist yet',
     'widget.gearpack.v2.itemsEmptyHint': 'Add gear in Edit Pack to start packing',
@@ -11628,6 +11633,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.badgeEmpty': 'Aún no hay nada',
     'widget.gearpack.miniNonePacked': 'Aún no has preparado nada',
     'widget.gearpack.miniUnconfirmed': 'Equipo sin confirmar',
+    'widget.gearpack.fcShowMore': 'Mostrar {n} condiciones más',
+    'widget.gearpack.fcShowLess': 'Mostrar menos condiciones',
+    'widget.gearpack.fcLess': 'Menos',
     'widget.gearpack.miniRecommendedMissing': '{n} recomendados sin preparar',
     'widget.gearpack.v2.itemsEmpty': 'Aún no hay nada en tu lista',
     'widget.gearpack.v2.itemsEmptyHint': 'Añade equipo en Editar mochila para empezar',
