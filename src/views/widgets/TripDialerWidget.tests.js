@@ -4389,6 +4389,44 @@ async function runTests() {
       && dashA._innerHTML.indexOf('id="tp-sug-sunset"') === -1,
       'dashboard: no trip-lifecycle suggestions (tp-sug-*) on this surface');
 
+    // (a1) NEW USER with a key still missing: "Connect API Key" is the FIRST
+    //      suggestion the dialer offers (user request 2026-11). It used to be
+    //      unreachable for exactly this user: the setup gaps above set
+    //      `blockingGap`, and api_key_missing was gated on `!blockingGap`, so a
+    //      fresh account opened on "View Tips" and never saw the one card that
+    //      turns live weather on. The card now rides alongside the gaps at the
+    //      top weight (1000), so the carousel's first page is the key card.
+    const sbA1 = buildSandbox({ overrides: {
+      i18nDict: i18n,
+      localStorage: dashLsMock(),
+      apiKeyStatus: { openweather: { configured: false, masked: '****' } },
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbA1.sandbox);
+    const dashA1 = mountDash(sbA1);
+    t.assert(dashA1._innerHTML.indexOf('id="tp-dash-sug-apikey"') !== -1,
+      'new user: a missing OpenWeather key renders the Connect API Key card');
+    t.assert(dashA1._innerHTML.indexOf('Connect your OpenWeather API key') !== -1,
+      'new user: the card names the provider it actually unlocks');
+    t.assert(dashA1._innerHTML.indexOf('tp-sug-counter">1 of ') !== -1,
+      'new user: the carousel opens on page 1 with the API key card');
+    t.assert(dashA1._innerHTML.indexOf('id="tp-dash-sug-home"') === -1
+      && dashA1._innerHTML.indexOf('id="tp-dash-sug-tips"') === -1,
+      'new user: the setup-gap cards wait behind the API key card (never "View Tips" first)');
+
+    // (a1b) The boost is for NEW accounts only: once a trip is on record the
+    //      key card goes back to being a filler, so a returning user's datagap
+    //      card is not pushed off the first page by a key prompt.
+    const sbA1b = buildSandbox({ overrides: {
+      i18nDict: i18n,
+      localStorage: dashLsMock({ td_trip_logs: JSON.stringify([{ id: 't1', origin: 'Yosemite' }]) }),
+      apiKeyStatus: { openweather: { configured: false, masked: '****' } },
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbA1b.sandbox);
+    const dashA1b = mountDash(sbA1b);
+    t.assert(dashA1b._innerHTML.indexOf('id="tp-dash-sug-home"') !== -1
+      && dashA1b._innerHTML.indexOf('id="tp-dash-sug-apikey"') === -1,
+      'returning user: the key card stays a filler behind the blocked setup-gap feed');
+
     // (a2) MEALS: a draft with nothing picked has to say so (user report
     //      2026-11: "Trip dialer I still don't see any suggestions about Meals
     //      i.e if the user hasn't added any"). The feed returned as soon as it
