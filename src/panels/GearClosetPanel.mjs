@@ -3847,12 +3847,14 @@
     if (titleEl) titleEl.textContent = item.name || item.displayName || 'Gear Item';
     var iconEl = overlay.querySelector('.insp-subpanel-icon');
     if (iconEl && built.icon) iconEl.textContent = built.icon;
-    // Re-render the ⋯ head actions AND the pinned footer (both carry the
-    // item index, so an edit after open must refresh them with the new
-    // payload). The header refresh below must NOT rebuild the ✕ close
-    // button (see the inline comment — that was a user-reported dead-close bug).
+    // Re-render the pinned footer (it carries the item index, so an edit
+    // after open must refresh it with the new payload). The head now
+    // holds only the ✕ close button — headerActions is empty by design,
+    // so the refresh below strips any stale head actions instead of
+    // re-adding them. It must NOT rebuild the ✕ close button (see the
+    // inline comment — that was a user-reported dead-close bug).
     var actionsEl = overlay.querySelector('.insp-subpanel-head-actions');
-    if (actionsEl && built.headerActions) {
+    if (actionsEl) {
       // Re-render ONLY the action part: the ✕ close button that follows it
       // was bound by shell's openSubPanel at open time (its handler lives on
       // THAT node). A wholesale innerHTML swap destroys the live node and
@@ -4252,17 +4254,12 @@
       + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="export" data-gc-idx="' + idx + '">📤 Export</button>'
       + '<div class="sp-detail-more-divider" role="separator"></div>'
       + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑️ Delete</button>';
-    // Header actions (user request): the ⋯ overflow button lives in the
-    // INSPECTOR SUBPANEL HEAD (insp-subpanel-head), left of the ✕ close
-    // button — not in the detail body. It's rendered through
-    // openSubPanel's opts.headerActions slot; the menu stays a sibling of
-    // the trigger so the document-delegated handler (parentNode lookup)
-    // keeps working. The item name lives in the hero visual below
+    // Header actions: NONE (user request) — the ⋯ overflow lives in the
+    // pinned footer, far right after Edit. The subpanel head keeps only
+    // the ✕ close button. The item name lives in the hero visual below
     // (mockup's icon+name hero), and the category eyebrow is redundant
     // with the specs Category card.
-    var headerActions = ''
-      + '<button type="button" class="sp-detail-more" data-gc-detail-more aria-haspopup="menu" aria-expanded="false" aria-label="Item options" title="Item options"><span aria-hidden="true">⋯</span></button>'
-      + '<div class="sp-detail-more-menu" role="menu" aria-label="Item options" hidden>' + overflowItems + '</div>';
+    var headerActions = '';
 
     // Hero visual: photo banner when present (name overlay + zoom only),
     // else the mockup's gradient hero panel with the big category icon and
@@ -4395,14 +4392,21 @@
       notesHtml += '<div class="sp-detail-notes-card sp-detail-notes-card--empty">No notes added.</div>';
     }
 
-    // Persistent footer action rendered OUTSIDE the scrollable body via
+    // Persistent footer actions rendered OUTSIDE the scrollable body via
     // openSubPanel's footerActions slot — the panel's transform/backdrop-filter
     // create a containing block that breaks position:sticky, so the footer
     // slot is the reliable way to pin the bar to the bottom (user request).
-    // All other actions live in the header ⋯ overflow menu above.
+    // Edit + the ⋯ overflow (user request: ⋯ moved from the subpanel head
+    // to the far right of this bar, after Edit; Cancel removed — the head
+    // ✕ closes). The menu stays a sibling of its trigger inside the
+    // positioned wrap so the document-delegated handler (parentNode
+    // lookup) keeps working and the menu opens upward from the footer.
     var footerActions = '<div class="sp-detail-actions">'
-      + '<button type="button" class="sp-btn sp-btn--cancel" data-gc-detail="close" data-gc-idx="' + idx + '">Cancel</button>'
       + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
+      + '<span class="sp-detail-more-wrap">'
+      + '<button type="button" class="sp-detail-more" data-gc-detail-more aria-haspopup="menu" aria-expanded="false" aria-label="Item options" title="Item options"><span aria-hidden="true">⋯</span></button>'
+      + '<div class="sp-detail-more-menu" role="menu" aria-label="Item options" hidden>' + overflowItems + '</div>'
+      + '</span>'
       + '</div>';
     var html = '<div class="sp-detail-wrap">'
       + heroHtml
@@ -4419,10 +4423,10 @@
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       var built = _buildDetailHtml(item, idx);
       // The subpanel title icon reuses the SAME resolved icon as the hero so
-      // the detail never shows two different glyphs for one item. The ⋯
-      // overflow goes through the head-actions slot (user request: it
-      // belongs in the subpanel head, left of the ✕ close button); the
-      // Edit/Duplicate bar pins to the bottom through the footer slot.
+      // the detail never shows two different glyphs for one item. The
+      // Edit + ⋯ bar pins to the bottom through the footer slot (user
+      // request: ⋯ moved from the head to the far right of Edit; the head
+      // keeps only the ✕ close button).
       window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: built.icon, headerActions: built.headerActions, footerActions: built.footerActions, props: { html: built.html } });
     }
   }
@@ -5461,7 +5465,7 @@
         if (!btn) return;
         // A menu item click runs its action AND closes its own menu (the
         // outside-click branch above deliberately skips targets INSIDE the
-        // menu, so we close it here) — keeps the header tidy after Delete's
+        // menu, so we close it here) — keeps the footer tidy after Delete's
         // confirm dialog or any other action that doesn't open an overlay.
         var itemMenu = btn.closest ? btn.closest('.sp-detail-more-menu') : null;
         if (itemMenu && !itemMenu.hidden) {
@@ -5471,16 +5475,7 @@
         }
         var action = btn.getAttribute('data-gc-detail');
         var idx = parseInt(btn.getAttribute('data-gc-idx'), 10);
-        if (action === 'close') {
-          // Cancel: dismiss only the item-detail subpanel (same contract as
-          // delete's finishDelete — never close() the whole inspector).
-          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-            try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
-          } else if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-            try { window.globalRightInspector.close(); } catch (_) {}
-          }
-        }
-        else if (action === 'edit') { if (window.globalEditGearItemFromDetail) window.globalEditGearItemFromDetail(idx); }
+        if (action === 'edit') { if (window.globalEditGearItemFromDetail) window.globalEditGearItemFromDetail(idx); }
         else if (action === 'delete') { if (window.globalDeleteGearItemFromDetail) window.globalDeleteGearItemFromDetail(idx); }
         else if (action === 'trip') { if (window.globalAddGearToTripFromDetail) window.globalAddGearToTripFromDetail(idx); }
         else if (action === 'optimizer') { if (window.globalViewGearInOptimizerFromDetail) window.globalViewGearInOptimizerFromDetail(idx); }

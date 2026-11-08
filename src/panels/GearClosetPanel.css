@@ -1527,8 +1527,6 @@
   /* Cancel — no background, quiet text button (user request: "cancel button
      without bg next to Edit"). Hover adds only a whisper of fill so the
      affordance isn't invisible. */
-  .sp-btn--cancel { background: transparent; border-color: transparent; color: var(--text-tertiary, #94a3b8); flex: 1; }
-  .sp-btn--cancel:hover { background: rgba(255,255,255,0.05); color: var(--text-secondary, #cbd5e1); }
 
 /* ── IMPORT FLOW ────────────────────────────────────────────────── */
 .import-step { background: linear-gradient(145deg, rgba(255,255,255,0.03) 0%, rgba(15,23,42,0.8) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 18px; margin-bottom: 12px; transition: border-color 0.2s ease; }
@@ -1888,9 +1886,17 @@
 #shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .sp-detail-more {
   flex: 0 0 auto;
 }
+/* The ⋯ lives in the pinned footer (far right, after Edit), so its menu
+   opens UPWARD from the trigger instead of downward from the head. */
 #shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .sp-detail-more-menu {
-  top: calc(100% + 4px);
+  top: auto;
+  bottom: calc(100% + 4px);
   right: 0;
+}
+.sp-detail-more-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
 }
 .sp-detail-more {
   flex: 0 0 auto;
@@ -2231,13 +2237,16 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  /* Edit + ⋯ hug the far right (user request); no Cancel stretches them. */
+  justify-content: flex-end;
+  align-items: center;
 }
 
 .sp-detail-actions .sp-btn {
   margin: 0;
   width: auto;
   min-width: 0;
-  flex: 1 1 calc(50% - 4px);
+  flex: 0 0 auto;
   min-height: 42px;
   height: 42px;
   line-height: 1.4;
