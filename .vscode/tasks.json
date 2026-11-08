@@ -177,9 +177,9 @@
       }
     },
     {
-      "label": "Android: Build + Upload Firebase (Fastlane)",
+      "label": "Android: Build + Upload Firebase",
       "type": "shell",
-      "command": "npm run apk:full && npm run upload:android:firebase:fastlane",
+      "command": "npm run apk:full && npm run upload:android:firebase",
       "options": {
         "cwd": "${workspaceFolder}/mobile"
       },
