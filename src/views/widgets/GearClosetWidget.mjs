@@ -99,7 +99,11 @@
 
   function buildWidgetHtml(stats, locale) {
     var count = stats.itemCount;
-    var countText = count + ' item' + (count !== 1 ? 's' : '');
+    // Compiled from the catalog, not by gluing an English 's' on: a Spanish
+    // card read "104 items" while every label beside it was translated.
+    var countText = count + ' ' + (count === 1
+      ? _t('common.item', 'item')
+      : _t('common.items', 'items').toLowerCase());
 
     // No count badge (gc-count) — header has no metaHtml so the span is not rendered.
     var h = window.BaseWidget.header('🎒', _t('dashboard.widget.gearCloset.title', 'Gear Closet'), null, { metaHtml: '', i18nKey: 'widget.title.gearCloset' });
