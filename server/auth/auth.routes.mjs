@@ -84,6 +84,18 @@ export function createAuthRouter({
   router.post('/register', rateLimits.register, validateBody(registerSchema), async (req, res) => {
     try {
       const { user } = await authService.register(req);
+      // Production: registration must not mint a session for an unverified
+      // address. The login gate would refuse one a moment later, and this
+      // auto-login was the way around it. The login page renders this exact
+      // shape ("needsVerification") as a check-your-email panel instead of
+      // redirecting into the app.
+      if (isUnverifiedLogin(user)) {
+        return res.status(201).json({
+          success: true,
+          needsVerification: true,
+          message: 'Account created! Please check your email to verify before logging in.',
+        });
+      }
       req.logIn(user, (err) => {
         if (err) {
           console.error('Auto-login after registration failed:', err);

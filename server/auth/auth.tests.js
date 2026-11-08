@@ -103,6 +103,12 @@ const path = require('node:path');
     'login route consults the shared unverified-login policy');
   assert.match(routeSource, /EMAIL_UNVERIFIED/,
     'unverified login returns a stable error code');
+  // Registration used to call req.logIn unconditionally, which handed an
+  // unverified account a session before the login gate could ever see it.
+  // The same policy now guards the auto-login, and the response carries the
+  // shape the login page renders as "check your email".
+  assert.match(routeSource, /isUnverifiedLogin\(user\)\) \{\s*return res\.status\(201\)\.json\(\{\s*success: true,\s*needsVerification: true/,
+    'registration does not auto-login an unverified account in production');
   assert.match(serviceSource, /user\.isEmailVerified = true/,
     'verifyEmail marks the account verified');
   assert.match(routeSource, /router\.get\('\/google', rateLimits\.oauth/);
