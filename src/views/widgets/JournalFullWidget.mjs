@@ -697,7 +697,7 @@ function _jfRecordedReviewHtml(trip) {
   }
   if (!rows) return '';
   return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">📋 ' +
-    _esc(_jfT('widget.journal.review.title', 'Recorded at finish')) + '</span>' +
+    _esc(_jfT('widget.journal.summary.title', 'Summary')) + '</span>' +
     '<span class="jfd-chip">' + _esc(_jfT('widget.journal.review.chip', 'This trip')) + '</span></div>' +
     rows + '</div>';
 }
@@ -1579,8 +1579,8 @@ function _jfBuildRouteTab(trip, mp) {
   // chain: the chain read three aliases in one statement and disagreed with
   // every other surface about precedence.
   var km = _jfwTripKm(trip, _jfwTripKm(mp, null));
-  var head = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🗺️ Route</span>'
-    + (r.wpList.length ? '<span class="jfd-chip">' + r.wpList.length + ' points</span>' : '')
+  var head = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🗺️ ' + _esc(_jfT('widget.journal.route.title', 'Route')) + '</span>'
+    + (r.wpList.length ? '<span class="jfd-chip">' + r.wpList.length + ' ' + _esc(_jfT('widget.journal.route.points', 'points')) + '</span>' : '')
     + '</div>';
   // The START leads the card (user request: "it should say at the very least the
   // start point as this is mandatory"), then the destination, then the preview,
@@ -1756,7 +1756,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   // the summary data — the hero already carries route/distance/days/score
   // as at-a-glance pills, so this card keeps only the facts the hero does
   // not show: activity, region, crew, elevation, lunar.
-  html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">' + _esc(_jfT('widget.journal.tripFacts.title', '🎯 Trip Facts')) + '</span></div>'
+  html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎯 ' + _esc(_jfT('widget.journal.tripFacts.title', 'Trip Facts')) + '</span></div>'
     + '<div class="jfd-row"><span class="jfd-lbl">🏷️ ' + _esc(_jfT('widget.journal.tripFacts.activity', 'Activity')) + '</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
     + (region ? '<div class="jfd-row"><span class="jfd-lbl">🗺️ ' + _esc(_jfT('widget.journal.tripFacts.region', 'Region')) + '</span><span class="jfd-val">' + _esc(region) + '</span></div>' : '')
     + (crewInfo.count > 0 ? '<div class="jfd-row jfd-row-crew"><span class="jfd-lbl">👥 ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + (crewInfo.chips || _esc(crew)) + '</span></div>' : (crew ? '<div class="jfd-row"><span class="jfd-lbl">👥 ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : ''))
@@ -1801,14 +1801,14 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
         + (_bdDist != null && _bdMove != null ? ' · ' : '')
         + (_bdMove != null ? '⏱️ ' + _esc(String(_bdMove)) + ' h' : '')
         + (_bdLunar || '');
-      html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">📅 Day Detail</span><span class="jfd-chip">' + _esc(_jfDayLabel(briefDayKey, _briefDayZero)) + '</span></div>'
+      html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">📅 ' + _esc(_jfT('widget.journal.route.dayDetail', 'Day Detail')) + '</span><span class="jfd-chip">' + _esc(_jfDayLabel(briefDayKey, _briefDayZero)) + '</span></div>'
         + '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_jfDayLabel(briefDayKey, _briefDayZero)) + '</span><span class="jfd-val">' + _bdVal + '</span></div>'
         + '</div>';
     }
   }
 
   if (wpList.length) {
-    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🧭 Route &amp; Waypoints</span><span class="jfd-chip">' + wpList.length + ' points</span></div>'
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🧭 ' + _esc(_jfT('widget.journal.route.waypoints', 'Route & Waypoints')) + '</span><span class="jfd-chip">' + wpList.length + ' ' + _esc(_jfT('widget.journal.route.points', 'points')) + '</span></div>'
       + (mapSvg || '')
       + '<div class="jfd-wp-list">';
     for (var wi = 0; wi < wpList.length; wi++) {
@@ -1818,12 +1818,12 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   }
 
   if (cur && (cond || temp || wind || rain)) {
-    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🌤️ Weather</span>'
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🌤️ ' + _esc(_jfT('widget.journal.weather.title', 'Weather')) + '</span>'
       + (temp ? '<span class="jfd-chip jfd-chip-cyan">' + _esc(temp) + '</span>' : '') + '</div>'
-      + (cond ? '<div class="jfd-row"><span class="jfd-lbl">📊 Conditions</span><span class="jfd-val">' + _esc(cond) + '</span></div>' : '')
-      + (lo ? '<div class="jfd-row"><span class="jfd-lbl">🌙 Night Low</span><span class="jfd-val">' + _esc(lo) + '</span></div>' : '')
-      + (wind ? '<div class="jfd-row"><span class="jfd-lbl">💨 Wind</span><span class="jfd-val">' + _esc(wind) + '</span></div>' : '')
-      + (rain ? '<div class="jfd-row"><span class="jfd-lbl">🌧️ Precip</span><span class="jfd-val">' + _esc(rain) + '</span></div>' : '')
+      + (cond ? '<div class="jfd-row"><span class="jfd-lbl">📊 ' + _esc(_jfT('widget.journal.weather.conditions', 'Conditions')) + '</span><span class="jfd-val">' + _esc(cond) + '</span></div>' : '')
+      + (lo ? '<div class="jfd-row"><span class="jfd-lbl">🌙 ' + _esc(_jfT('widget.journal.weather.nightLow', 'Night Low')) + '</span><span class="jfd-val">' + _esc(lo) + '</span></div>' : '')
+      + (wind ? '<div class="jfd-row"><span class="jfd-lbl">💨 ' + _esc(_jfT('widget.journal.weather.wind', 'Wind')) + '</span><span class="jfd-val">' + _esc(wind) + '</span></div>' : '')
+      + (rain ? '<div class="jfd-row"><span class="jfd-lbl">🌧️ ' + _esc(_jfT('widget.journal.weather.precip', 'Precip')) + '</span><span class="jfd-val">' + _esc(rain) + '</span></div>' : '')
       + (advHtml ? '<div class="jfd-adv-list">' + advHtml + '</div>' : '')
       + '</div>';
   }
@@ -1929,7 +1929,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   }
 
   if (linkHtml) {
-    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🔗 Links</span><span class="jfd-chip">' + linkCount + '</span></div>'
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🔗 ' + _esc(_jfT('widget.journal.links.title', 'Links')) + '</span><span class="jfd-chip">' + linkCount + '</span></div>'
       + '<div class="jfd-link-list">' + linkHtml + '</div></div>';
   }
 
