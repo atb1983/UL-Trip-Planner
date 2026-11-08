@@ -24,7 +24,9 @@ function trackedFiles() {
 }
 
 function isAllowedEnvFile(file) {
-  return ALLOWED_ENV_FILES.has(file) || file.endsWith('/.env.example');
+  if (ALLOWED_ENV_FILES.has(file) || file.endsWith('/.env.example')) return true;
+  const base = path.basename(file);
+  return base.startsWith('.env') && base.endsWith('.example');
 }
 
 function isDeletedFromWorkingTree(file) {
