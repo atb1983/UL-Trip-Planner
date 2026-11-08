@@ -2270,6 +2270,20 @@ async function runTests() {
       && /WikiService\.getSummary\(name, _wikiLang\(\)\)/.test(pickerSrc),
       'the location info card requests its summary in the active locale');
 
+    // The footer hint must not advertise the 📍 row in the state that hides it
+    // (a VALID location collapses the actions row), and the static
+    // source/precision hint is metadata, not a live region.
+    t.assert(/setlocation\.hintTyping/.test(pickerSrc)
+      && /if \(hintEl && !hintIsCustom\)/.test(pickerSrc),
+      'the footer hint drops the 📍 instruction when the actions row is hidden');
+    t.assert(!/sl-status-hint" role="status"/.test(pickerSrc),
+      'the static source/precision hint is not an aria-live status region');
+    t.assert(/function _wikiTitleFromUrl\(/.test(pickerSrc)
+      && /_wikiTitleFromUrl\(data\.url\) \|\| name/.test(pickerSrc),
+      'the info card titles itself from the resolved article, not the raw query');
+    t.assert(/Remove saved location/.test(pickerSrc),
+      'the saved-location clear reads differently from the field\u2019s text ✕');
+
     // Prefix isolation — every id derives from the caller's prefix.
     t.assert(/var id = function \(suffix\) { return prefix \+ '-' \+ suffix; };/.test(pickerSrc)
       && /var prefix = opts\.prefix \|\| 'setloc';/.test(pickerSrc),

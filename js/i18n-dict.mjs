@@ -6560,7 +6560,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'setlocation.update': 'Update Location',
     'setlocation.save': 'Save Location',
     'setlocation.hint': 'Type a place name or coordinates. Tap 📍 to use your current location.',
-    'setlocation.clearLocation': 'Clear location',
+    // Used instead of `setlocation.hint` while the 📍/🌍 row is collapsed (a
+    // valid location is already selected), so the copy never points at an
+    // affordance that is not on screen.
+    'setlocation.hintTyping': 'Type a place name or coordinates.',
+    'setlocation.clearLocation': 'Remove saved location',
     'setlocation.clearLocationAria': 'Clear selected location',
     'dashboard.widget.tripPrep.actConfirmWeather': 'Confirm Forecast',
     'dashboard.widget.tripPrep.actStartTrip': 'Start Trip',
@@ -9697,7 +9701,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'setlocation.update': 'Actualizar ubicación',
     'setlocation.save': 'Guardar ubicación',
     'setlocation.hint': 'Escribe un nombre de lugar o coordenadas. Toca 📍 para usar tu ubicación actual.',
-    'setlocation.clearLocation': 'Borrar ubicación',
+    'setlocation.hintTyping': 'Escribe un nombre de lugar o coordenadas.',
+    'setlocation.clearLocation': 'Quitar ubicación guardada',
     'setlocation.clearLocationAria': 'Borrar ubicación seleccionada',
     'onboarding.presetInfo.hideDetails': 'Ocultar detalles',
     'onboarding.presetInfo.toggleAriaLabel': 'Ver detalles de este espacio de trabajo',
