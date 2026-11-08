@@ -545,6 +545,34 @@ function atIsOvernightPlan(draft) {
   return !sameDay && end.getHours() >= 4 && end.getHours() < 12;
 }
 
+// Local midnight (epoch ms) for a forecast day. `dt` (seconds, or ms) is
+// preferred; an ISO day key is accepted because several payload shapers keep
+// the calendar and drop `dt`; the last resort is the payload's own ordering,
+// since a forecast array is contiguous and its first entry is the day the
+// card calls "today".
+function _forecastDayStartMs(day, index) {
+  try {
+    if (day && typeof day === 'object') {
+      var dt = Number(day.dt);
+      if (isFinite(dt) && dt > 0) {
+        var dd = new Date(dt < 1e12 ? dt * 1000 : dt);
+        if (!isNaN(dd.getTime())) { dd.setHours(0, 0, 0, 0); return dd.getTime(); }
+      }
+      var iso = day.dateISO || day.dateKey;
+      var m = (typeof iso === 'string') ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+      if (m) {
+        var t = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+        if (isFinite(t)) return t;
+      }
+    }
+    if (typeof index === 'number' && index >= 0) {
+      var base = new Date(); base.setHours(0, 0, 0, 0);
+      return base.getTime() + index * 86400000;
+    }
+  } catch (_) { /* fall through to the honest full-range fallback */ }
+  return null;
+}
+
 function atTripWindowDays(days, draft) {
   try {
     if (!Array.isArray(days) || !days.length) return days;
@@ -563,8 +591,12 @@ function atTripWindowDays(days, draft) {
     var out = [];
     for (var i = 0; i < days.length; i++) {
       var d = days[i];
-      if (!d || typeof d.dt !== 'number') return days; // unwindowable payload → full range
-      var ms = d.dt * 1000;
+      // Placing a day used to REQUIRE `dt`. A payload that kept the calendar
+      // label but dropped `dt` therefore returned the WHOLE forecast as "the
+      // trip", which is how a one-hour trip was labelled a "5-day window" and
+      // collected a 11/11 rain advisory it never sees (user report 2026-11).
+      var ms = _forecastDayStartMs(d, i);
+      if (ms == null) return days; // genuinely unwindowable payload → full range
       if (ms >= startMs && ms < endMs) out.push(d);
     }
     // Honest out-of-range behavior (user request: score ONLY the trip's

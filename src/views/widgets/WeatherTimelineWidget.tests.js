@@ -1894,6 +1894,41 @@ const tester = new SimpleTester();
       'records outside the trip range are ignored');
   });
 
+  // User report 2026-11: "how can I get a score of 95 if high rain probability
+  // ... is it not taking into account the trip's window?" — the chip warned
+  // about 09–12/11 on a trip that ends 08/11. The window rule needs a DATE
+  // beside the hazard's clock; per-day hazards carried neither, so
+  // hazardRelation answered 'noWindow' and every downpour counted.
+  await tester.group('a forecast-day hazard is stamped with its DAY and hour', async (t) => {
+    const { ctx } = runSandbox();
+    const day = {
+      dt: new Date(2026, 10, 9, 0, 0, 0).getTime() / 1000,
+      hourly: [
+        { time: '04:00', slot: { temp: 14, rain: 46, wind: 5 } },
+        { time: '07:00', slot: { temp: 14, rain: 100, precipMm: 2.3, wind: 11 } },
+      ],
+    };
+    const haz = JSON.parse(vm.runInContext('JSON.stringify(forecastDayHazard(' + JSON.stringify(day) + '))', ctx));
+    const hz = haz.hazards.filter((h) => h.time === '07:00')[0];
+    t.assert(!!hz, 'the heavy-rain hour is detected');
+    t.assert(hz && hz.dateKey === '2026-11-09',
+      'the hazard carries its calendar day (got ' + (hz && hz.dateKey) + ')');
+    t.assert(hz && hz.whenMs === new Date(2026, 10, 9, 7, 0, 0).getTime(),
+      'and the real instant (day + hour), so a sub-day trip can place it');
+
+    // The shared rule can now decide: this downpour is AFTER a trip that
+    // ends on 08/11, so it must not raise the card's warning.
+    const wh = await import('../../services/WeatherHazards.mjs');
+    const win = wh.tripWindowFromDraft({
+      startDate: new Date(2026, 10, 8, 10, 32).toISOString(),
+      durationDays: 1 / 24,
+    });
+    const cls = wh.classifyHazardList(haz.hazards, win);
+    const late = cls.filter((h) => h.time === '07:00')[0];
+    t.assert(late && late.outsideTrip === true,
+      'the trip-window rule marks it outside the trip (relation ' + (late && late.relation) + ')');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

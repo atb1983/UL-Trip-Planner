@@ -744,6 +744,32 @@ function hazardSeverity(d) {
  * day onto the timeline day shape and reuses buildEvents + hazardSeverity.
  * Returns { severity: 'red' | 'yellow' | null, hazards: [{ico, text, time}] }.
  */
+/**
+ * Local calendar-day key ("YYYY-MM-DD") for a forecast day. The day shape is
+ * not uniform across payload shapers: some carry `dt` (epoch seconds), some a
+ * calendar key, some neither. Returns null when the day cannot be placed.
+ */
+function _forecastDayKey(day) {
+  try {
+    if (!day || typeof day !== 'object') return null;
+    var iso = day.dateISO || day.dateKey;
+    if (typeof iso === 'string') {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+      if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    }
+    var dt = Number(day.dt);
+    if (isFinite(dt) && dt > 0) {
+      var d = new Date(dt < 1e12 ? dt * 1000 : dt);
+      if (!isNaN(d.getTime())) {
+        var mm = String(d.getMonth() + 1);
+        var dd = String(d.getDate());
+        return d.getFullYear() + '-' + (mm.length < 2 ? '0' + mm : mm) + '-' + (dd.length < 2 ? '0' + dd : dd);
+      }
+    }
+  } catch (_) { /* no date → caller leaves hazards unplaced */ }
+  return null;
+}
+
 function forecastDayHazard(day) {
   var out = { severity: null, hazards: [] };
   if (!day || !Array.isArray(day.hourly) || !day.hourly.length) return out;
@@ -777,9 +803,28 @@ function forecastDayHazard(day) {
   var b = buildEvents(mapped);
   if (!b.hazards.length) return out;
   out.severity = hazardSeverity(mapped);
+  // A hazard that carried only its CLOCK ("07:00") could not be placed in
+  // time: the trip-window rule (WeatherHazards.hazardRelation) needs a date or
+  // an epoch beside the clock, and with neither it answers 'noWindow' — so a
+  // 09/11 downpour counted on a trip that ends on 08/11, and the header chip
+  // raised "⚠️ 4" for a one-hour walk (user report 2026-11). Stamp the DAY
+  // here once, for every consumer of this builder: the mini chip, the full
+  // widget and the insights card.
+  var hazDayKey = _forecastDayKey(day);
   out.hazards = b.hazards.map(function (hz) {
     var tm = String(hz.text).match(/(?:around|near)\s+(\d{2}:\d{2})/);
-    return { ico: hz.ico, text: hz.text, time: (tm && tm[1]) || '' };
+    var time = (tm && tm[1]) || '';
+    var rec = { ico: hz.ico, text: hz.text, time: time };
+    if (hazDayKey) {
+      rec.dateKey = hazDayKey;
+      // Day key + clock is a real instant, so a sub-day trip can tell its own
+      // 07:00 from a 10:32 start instead of treating the whole day as its own.
+      if (time) {
+        var at = new Date(hazDayKey + 'T' + time + ':00');
+        if (!isNaN(at.getTime())) rec.whenMs = at.getTime();
+      }
+    }
+    return rec;
   });
   return out;
 }
