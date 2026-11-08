@@ -570,7 +570,7 @@ async function verifyTurnstileToken(req) {
 // AUTHENTICATION (PASSPORT) - Will be initialized after DB connection
 // ============================================
 
-function setupAuthentication() {
+async function setupAuthentication() {
   // PR-R2.2 — Passport strategies are now configured in server/auth/passport.mjs.
   setupPassport(passport, {
     port,
@@ -665,6 +665,24 @@ function setupAuthentication() {
     getBaseUrl: () => process.env.APP_BASE_URL || getBaseUrl({}),
   }));
 
+  // Push notifications (FCM). Requires server service account config; client
+  // registration is authenticated and CSRF-protected under /api.
+  try {
+    const { createPushNotificationsService } = await import('./api/push-notifications.service.mjs');
+    const { createPushNotificationsRouter } = await import('./api/push-notifications.routes.mjs');
+    const pushService = createPushNotificationsService({ getDb: () => db, env: process.env, logger: console });
+    app.use('/api/push', createPushNotificationsRouter({
+      pushService,
+      ensureAuthenticated: ensureApiAuthenticated,
+      rateLimit: (req, res, next) => {
+        const limit = req.path === '/test' ? rateLimits.pushTest : rateLimits.pushTokens;
+        return limit(req, res, next);
+      },
+    }));
+  } catch (err) {
+    console.warn('[PUSH] routes unavailable:', err && err.message ? err.message : err);
+  }
+
   bootLog('AUTH', 'Authentication routes configured');
   // A secret without a site key makes every sign-in fail for a reason the
   // response never names (see turnstileConfigWarning). Say it at boot, once.
@@ -703,7 +721,7 @@ async function startServer() {
 
     // Setup authentication after DB is connected
     bootLog('CACHE', 'GearRepository cache initialized (TTL 3600s)');
-    setupAuthentication();
+    await setupAuthentication();
     bootLog('AUTH', 'Passport strategies configured (Local + Google)');
 
   // Phase 1D/2: load the ESM-migrated root files via dynamic

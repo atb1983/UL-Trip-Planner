@@ -238,6 +238,12 @@
               window.globalRestoreTripHistoryFromServer();
             }
           } catch (_) {}
+          // Register FCM push token on native Capacitor builds after auth/preferences sync.
+          try {
+            if (typeof window.globalRegisterPushNotifications === 'function') {
+              window.globalRegisterPushNotifications();
+            }
+          } catch (_) {}
           if (data.preferences.has_seen_welcome_message === 'true' || data.preferences.has_seen_welcome_message === true) {
             localStorage.setItem('has_seen_welcome_message', 'true');
             if (typeof window.getWelcomeSeenKey === 'function') {
