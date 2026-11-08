@@ -5338,7 +5338,7 @@ async function runTests() {
       'with no sunrise/sunset the local-clock fallback still refuses a 02:00 hour');
   });
 
-  await tester.group('span toggle: header button switches 1-slot ↔ 2-slot and persists', (t) => {
+  await tester.group('span: ONE slot by default, explicit props.span is the only way to widen', (t) => {
     const i18n = minimalI18nDict();
     // Plain localStorage with td_trip_dialer_span initially unset — the
     // mock slot reports width 0, so the width fallback picks 1-slot.
@@ -5349,15 +5349,18 @@ async function runTests() {
       removeItem(k) { delete this._store[k]; }
     });
 
-    // (a) Persisted preference forces the span without props.span — and the
-    // slot grid class follows the surface convention (dashboard grid-span-2).
+    // (a) A STORED span no longer widens the card (user request: "should take 1
+    // slot only"). `td_trip_dialer_span` was written only by the retired ⤢
+    // toggle, so honouring it left a two-column card with no control to undo it.
     const lsA = mkLs({ td_trip_dialer_span: '2' });
     const sbA = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsA } });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot('slot-trip-dialer'); // dashboard surface
     sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite' } });
-    t.assert(slotA._innerHTML.includes('tp-span-2'),
-      'persisted span=2 renders the 2-slot internal layout');
+    t.assert(/tp-widget-shell tp-span-1\b/.test(slotA._innerHTML),
+      'a stored span=2 is ignored — the card renders ONE slot');
+    t.assert(mjsSrc.indexOf('DIALER_SPAN_KEY') === -1 && mjsSrc.indexOf('readDialerSpanPref') === -1,
+      'and the retired preference key is gone from the widget (no reader, no writer)');
     t.assert(slotA._innerHTML.indexOf('tp-widget-shell--dash"') !== -1,
       'dashboard surface: shell carries the --dash class (span toggle right-justifies the header pair)');
     // Dashboard header layout: the ⋯ wam trigger is the trailing unit and
@@ -5425,8 +5428,8 @@ async function runTests() {
     // grid (mockup .mode-compact .td-telemetry-strip).
     t.assert(/\.tp-span-1 \.td-telemetry-strip\{grid-template-columns:1fr 1fr;gap:6px\}/.test(mjsSrc),
       '1-slot telemetry strip pins to a 2×2 grid (no colliding cells)');
-    t.assert(slotA.classList.contains('grid-span-2') && !slotA.classList.contains('grid-span-1'),
-      'dashboard surface: slot carries grid-span-2 (grid-span-1 removed)');
+    t.assert(slotA.classList.contains('grid-span-1') && !slotA.classList.contains('grid-span-2'),
+      'dashboard surface: the slot keeps ONE grid column (grid-span-1, the catalog span)');
 
     // (b) Persisted compact preference → 1-slot on the AT canvas (span-2 off).
     const lsB = mkLs({ td_trip_dialer_span: '1' });
@@ -5467,15 +5470,16 @@ async function runTests() {
     t.assert(slotC2._innerHTML.includes('tp-span-1') && lsC2.getItem('td_trip_dialer_span') === null,
       'with no stored preference the card falls back to width detection and stores nothing');
 
-    // (d) Live-sync re-mount honors the stored preference (no props.span).
+    // (d) The Active-Trip canvas is ONE slot too (it used to default to 2), and
+    // a live-sync re-mount cannot drift it back — the stored span is dead.
     const lsD = mkLs({ td_trip_dialer_span: '2' });
     const sbD = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsD } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot(); // AT surface
     sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite' } });
     sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite' } }); // re-mount
-    t.assert(slotD._innerHTML.includes('tp-span-2') && slotD.classList.contains('span-2'),
-      're-mount (live-sync pattern) keeps the persisted wide span + AT span-2');
+    t.assert(slotD._innerHTML.includes('tp-span-1') && !slotD.classList.contains('span-2'),
+      'Active Trip canvas: one slot as well — no stored span, no AT span-2 class');
     t.assert(slotD._innerHTML.indexOf('tp-widget-shell--dash"') === -1,
       'active-trip surface: no --dash class — the dial right-justifies the trigger there');
 
@@ -5486,7 +5490,16 @@ async function runTests() {
     const slotE = buildMockSlot();
     sbE.sandbox.window.mountTripDialerWidget(slotE, { draft: { origin: 'Yosemite' }, span: 1 });
     t.assert(slotE._innerHTML.includes('tp-span-1'),
-      'explicit props.span=1 beats the persisted pref');
+      'explicit props.span=1 still renders the compact layout');
+    // ...and the explicit WIDE request survives the default change: the wide
+    // rendering path, its slot class and its CSS are still reachable through the
+    // one seam that is left.
+    const sbF = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs({}) } });
+    vm.runInContext(stripEsm(mjsSrc), sbF.sandbox);
+    const slotF = buildMockSlot(); // AT surface
+    sbF.sandbox.window.mountTripDialerWidget(slotF, { draft: { origin: 'Yosemite' }, span: 2 });
+    t.assert(slotF._innerHTML.includes('tp-span-2') && slotF.classList.contains('span-2'),
+      'explicit props.span=2 still renders the wide layout (API/test seam)');
   });
 
   await tester.group('collapsed mini state renders a preview, not a blank body (user request)', (t) => {
