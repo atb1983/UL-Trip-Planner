@@ -12888,7 +12888,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.next': 'Siguiente',
     'widget.activeTrip.status.liveNow': 'En vivo',
     'widget.activeTrip.status.readyToDepart': 'Listo para salir',
-    'widget.activeTrip.status.returnTo': 'Return to',
     'widget.activeTrip.status.returnTo': 'Volver a',
     'widget.activeTrip.status.returnToStop': 'Volver a',
     'widget.timer.title': 'Temporizador del viaje',
