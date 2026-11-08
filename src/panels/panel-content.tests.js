@@ -4388,6 +4388,14 @@ async function runTests() {
       'full view keeps Edit + Sign out buttons');
     // Mockup parity: the handle line can carry the home location chip.
     t.assert(/prof-handle/.test(html), 'full-view handle line is rendered');
+    // The handle is a SLUG of the display name: whitespace → dots. The pattern
+    // was written `/\\s+/g` in the source (a backslash + a literal "s"), so it
+    // matched nothing and the handle printed the raw name (user-facing DOM:
+    // "@alejandro franco núñez").
+    t.assert(html.indexOf('@alex.hikes') !== -1,
+      'handle slug joins the display name with dots (@alex.hikes)');
+    t.assert(html.indexOf('@alex hikes') === -1,
+      'handle never keeps the raw spaces of the display name');
   });
 
   // ─── ProfilePanel Emergency Contact (SOS → active trip card) ────────
