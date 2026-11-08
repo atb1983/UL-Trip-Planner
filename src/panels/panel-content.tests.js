@@ -2239,6 +2239,37 @@ async function runTests() {
       && /sl-footer/.test(pickerSrc),
       'component renders the full picker surface (header, status, input, validation, chips, map preview, footer)');
 
+    // The source/precision hint is the panel's TOP strip (user request): it is
+    // emitted as a sibling BEFORE `.sl-root-inner`, not trailing the status
+    // card inside the column.
+    {
+      var hintAt = pickerSrc.indexOf('sl-status-hint');
+      var innerAt = pickerSrc.indexOf('<div class="sl-root-inner">');
+      t.assert(hintAt !== -1 && innerAt !== -1 && hintAt < innerAt,
+        'the status hint renders at the top of .sl-root, before the inner column');
+      t.assert(/sl-status-hint/.test(pickerSrc)
+        && new RegExp('\\.sl-status-hint \\{[^}]*background:').test(readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8')),
+        'the status hint carries the grey card treatment (background + border)');
+    }
+
+    // Edit mode seeds the field with the location being edited (user request):
+    // an empty input under a status card that names the place hides the value
+    // the user is about to change.
+    {
+      var editFn = pickerSrc.slice(pickerSrc.indexOf('function enterEditMode()'), pickerSrc.indexOf('function exitEditMode()'));
+      t.assert(/function _editSeedValue\(\)/.test(pickerSrc)
+        && /if \(input && !String\(input\.value \|\| ''\)\.trim\(\)\)/.test(editFn)
+        && /_editSeedValue\(\)/.test(editFn)
+        && /if \(input\) input\.focus\(\);/.test(editFn),
+        'entering edit mode prefills the EMPTY input with the current location (name, or the coordinate pair)');
+    }
+
+    // The Wikipedia card follows the UI language (user request): ES UI reads
+    // es.wikipedia.org, EN reads en.wikipedia.org.
+    t.assert(/function _wikiLang\(\)/.test(pickerSrc)
+      && /WikiService\.getSummary\(name, _wikiLang\(\)\)/.test(pickerSrc),
+      'the location info card requests its summary in the active locale');
+
     // Prefix isolation — every id derives from the caller's prefix.
     t.assert(/var id = function \(suffix\) { return prefix \+ '-' \+ suffix; };/.test(pickerSrc)
       && /var prefix = opts\.prefix \|\| 'setloc';/.test(pickerSrc),
