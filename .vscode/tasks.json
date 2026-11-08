@@ -177,14 +177,88 @@
       }
     },
     {
-      "label": "Run OpenCode",
+      "label": "Mobile: Build Android APK",
       "type": "shell",
-      "command": "opencode",
+      "command": "npm run apk",
+      "options": {
+        "cwd": "${workspaceFolder}/mobile"
+      },
       "problemMatcher": [],
       "presentation": {
+        "echo": true,
         "reveal": "always",
-        "panel": "new",
-        "focus": true
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": false
+      }
+    },
+    {
+      "label": "Desktop: Build macOS DMG",
+      "type": "shell",
+      "command": "npm run dmg",
+      "options": {
+        "cwd": "${workspaceFolder}/desktop"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": false
+      }
+    },
+    {
+      "label": "Mobile: Build Android Release AAB",
+      "type": "shell",
+      "command": "npm run bundle:release:full",
+      "options": {
+        "cwd": "${workspaceFolder}/mobile"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": false
+      }
+    },
+    {
+      "label": "Mobile: Upload Android Internal Test",
+      "type": "shell",
+      "command": "npm run upload:android:internal",
+      "options": {
+        "cwd": "${workspaceFolder}/mobile"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": false
+      }
+    },
+    {
+      "label": "Mobile: Upload iOS TestFlight Internal",
+      "type": "shell",
+      "command": "npm run upload:ios:internal",
+      "options": {
+        "cwd": "${workspaceFolder}/mobile"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": false
       }
     }
   ]

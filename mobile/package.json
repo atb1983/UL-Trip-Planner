@@ -19,6 +19,10 @@
     "open:android": "cap open android",
     "apk": "bash scripts/build-apk.sh",
     "apk:full": "npm run build:web && npx cap sync android && bash scripts/build-apk.sh",
+    "bundle:release": "bash scripts/build-apk.sh bundleRelease",
+    "bundle:release:full": "npm run build:web && npx cap sync android && bash scripts/build-apk.sh bundleRelease",
+    "upload:android:internal": "bash scripts/upload-android-internal.sh",
+    "upload:ios:internal": "bash scripts/upload-ios-internal.sh",
     "test": "node tests/config.tests.js && node tests/origin-policy.tests.js"
   },
   "devDependencies": {

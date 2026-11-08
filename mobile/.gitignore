@@ -1,0 +1,20 @@
+# Signing / upload credentials (never commit)
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+play-service-account*.json
+appstore-connect-api-key*.json
+AuthKey_*.p8
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output
+ios/build/
+android/build/
+android/.gradle/
+.env
+.env.*.local
