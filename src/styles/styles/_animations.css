@@ -256,14 +256,6 @@
 
 }
 
-letter-spacing: 0.5px;
-text-transform: uppercase;
-display: inline-flex;
-align-items: center;
-gap: 5px;
-box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
-}
-
 .loadout-explanation {
   text-align: center;
 }

@@ -1,30 +1,9 @@
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-/* shared-modal stack) + 1 so the inline tooltip sits ABOVE the
-   floating tooltip z-index for the rare overlap case. */
-  /* Phase 103 PR-N (2026-07-12) — structural fix for the user-reported
-     "bg of the tool tip is smaller" bug. The root cause was the default
-     `display: inline` ignoring inline `width: NNNpx` (and padding
-     expanding the width). `display: block` + `box-sizing: border-box`
-     makes the inline width respect the content box and keeps padding
-     inside the declared width.
-
-     This is a MINIMAL structural fix only. Visual styling (background,
-     border, padding, color, font-size, shadow, z-index, etc.) is
-     intentionally delegated to the per-component rules below
-         shared-modal stack (100040-100057) and the legacy
-         #webapp-modal-overlay (10002). Sits BELOW the loading-overlay
-         (1000000) so a loading screen still covers the toast during
-         a page transition. The src/views/DialogSavedLocation.html copy of
-         this rule mirrors the same value. The build's staticFilesPlugin
-         mirrors this file to public/src/styles/Styles.html so the runtime CSS
-         stays in lockstep with this source-of-truth. */
-      z-index: 200000;
-      box-shadow: 0 15px 35px rgba(0,0,0,0.4);
-      opacity: 0;
-      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-      pointer-events: none;
-      text-transform: uppercase;
-    }
+/* A legacy tooltip rule used to begin this file, but its selector and opening
+   brace were deleted and only a comment tail plus orphan declarations were
+   left — with a `}` that closed whatever block happened to be open (the file
+   ended two braces short). The debris is gone so this partial starts at top
+   level; styles.tests.js rule 9 keeps it that way. */
 /* canonical shared-modal subsystem (see src/components/Error.html
    docstring + js/shared-modal/core.mjs). The mount z-index is
    derived from the modal's stack position (100040 base + stack
@@ -669,8 +648,8 @@ input.location-input {
        Anything below --z-shared-modal-base will be hidden by the shared-modal
        stack. Anything above --z-loading-overlay is impossible by convention.
        Inline-style z-indexes elsewhere (e.g. #webapp-modal-overlay 10002,
-       #global-menu-overlay 10002) are LEGACY and are scheduled for
-       followup migration in a separate PR. */
+       #global-menu-overlay 10002) are LEGACY and are scheduled for         followup migration in a separate PR. */
+    :root {
       --z-floating-tooltip: 100080; /* Phase 53c: bumped from 99999 so body-appended floating tooltips + the preset-info popover (Onboarding_Welcome.html) survive the shared-modal stack (100040+) + clothing layers (100060-100070) */
       /* Widget-owned dialog band: the layer JUST under the shared-modal stack,
          above every sheet/menu/legacy overlay (9999-10002) and the full-screen

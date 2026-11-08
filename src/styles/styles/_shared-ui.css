@@ -398,10 +398,10 @@
     flex-wrap: wrap;
   }
   .setup-banner-btn {
-       the action buttons stretch full-width on a narrow canvas (AGENTS.md
-       §5.4). flex: 0 0 auto hugs the label; the row right-aligns via the
-       actions container above. height: 44px matches the card chips' touch
-       target (§5.2) — the desktop height is 32px. */
+    /* Narrow canvas: the actions row right-aligns them (container above), so
+       each button hugs its own label instead of stretching (AGENTS.md §5.4).
+       height: 44px matches the card chips' touch target (§5.2) — the desktop
+       height is 32px. */
     flex: 0 0 auto;
     width: auto;
     min-width: 120px;
@@ -420,39 +420,16 @@
   }
 }
 
-/* Progressive first-session setup card. It consolidates the location,
-   weather, and Pro gear reminders into one calm, dismissible surface.
-   Compact layout: task rows are horizontal strips (icon | copy | action)
-   with the time inline, and descriptions clamp so the card stays short.
-   The footer "Dismiss all" is the single dismiss affordance.
-
-   Geometry contract: keep the card's interactive controls aligned to one
-   shared touch height while compressing only passive spacing. This follows
-   docs/ui-control-alignment-strategy.md and prevents legacy button rules from
-   changing the row geometry. */
-to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-}
-
-to   { transform: scale(1); opacity: 1; }
-}
-
-/* Per-task accent identity — colored left rail + soft tinted wash */
-to   { opacity: 1; transform: translateX(0); }
-}
-
-/* Icon accent glow on hover — mirrors the per-task tint */
-@media (max-width: 640px) {
-  /* Compact chips instead of full-width buttons — the task wraps and the
-     action sits right-aligned on its own row, keeping a real 44px touch
-     target (AGENTS.md §5.2) without spanning the whole card. */
-}
-
-@media (max-width: 360px) {
-}
-
-@media (prefers-reduced-motion: reduce) {
+/* The progressive first-session setup card and its keyframes/compact blocks
+   were removed (a0fa6216). The deletion left debris behind: dangling `to { … }`
+   keyframe steps and, worse, an OPEN `@media (prefers-reduced-motion: reduce) {`
+   with nothing to close it. Everything below it — the UI-kit primitives,
+   `.hero-icon`, `.trip-chip`, the journey band — was therefore parsed as
+   reduced-motion-only, so those shared styles were dead for every other user
+   (measured: the dashboard hero pills computed `display: block` with no border,
+   radius or background). The debris is gone and the rest of this file is top
+   level again; keep new blocks inside their own braces.
+   docs/ui-control-alignment-strategy.md still governs the controls' height. */
 
 /* ── Shared UI-kit primitives (src/utils/UiKit.html) ─────────────────
   * SINGLE SOURCE OF TRUTH for badge + icon-span styling. */

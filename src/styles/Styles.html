@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-08T12:57:05.858Z
+  Generated: 2026-11-08T17:13:23.231Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -155,7 +155,6 @@ button, input, select, textarea, label, form { margin: 0; }
       --badge-missing-bg: rgba(168, 85, 247, 0.15);
       --badge-missing-border: rgba(168, 85, 247, 0.35);
     }
-    :root {
 </style>
 
 <!-- ── base ──────────────────────────────────── -->
@@ -2288,14 +2287,6 @@ button, input, select, textarea, label, form { margin: 0; }
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 15px rgba(52, 152, 219, 0.3);
   }
 
-}
-
-letter-spacing: 0.5px;
-text-transform: uppercase;
-display: inline-flex;
-align-items: center;
-gap: 5px;
-box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 .loadout-explanation {
@@ -7312,32 +7303,11 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 <!-- ── overrides ──────────────────────────────────── -->
 <style>
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-/* shared-modal stack) + 1 so the inline tooltip sits ABOVE the
-   floating tooltip z-index for the rare overlap case. */
-  /* Phase 103 PR-N (2026-07-12) — structural fix for the user-reported
-     "bg of the tool tip is smaller" bug. The root cause was the default
-     `display: inline` ignoring inline `width: NNNpx` (and padding
-     expanding the width). `display: block` + `box-sizing: border-box`
-     makes the inline width respect the content box and keeps padding
-     inside the declared width.
-
-     This is a MINIMAL structural fix only. Visual styling (background,
-     border, padding, color, font-size, shadow, z-index, etc.) is
-     intentionally delegated to the per-component rules below
-         shared-modal stack (100040-100057) and the legacy
-         #webapp-modal-overlay (10002). Sits BELOW the loading-overlay
-         (1000000) so a loading screen still covers the toast during
-         a page transition. The src/views/DialogSavedLocation.html copy of
-         this rule mirrors the same value. The build's staticFilesPlugin
-         mirrors this file to public/src/styles/Styles.html so the runtime CSS
-         stays in lockstep with this source-of-truth. */
-      z-index: 200000;
-      box-shadow: 0 15px 35px rgba(0,0,0,0.4);
-      opacity: 0;
-      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-      pointer-events: none;
-      text-transform: uppercase;
-    }
+/* A legacy tooltip rule used to begin this file, but its selector and opening
+   brace were deleted and only a comment tail plus orphan declarations were
+   left — with a `}` that closed whatever block happened to be open (the file
+   ended two braces short). The debris is gone so this partial starts at top
+   level; styles.tests.js rule 9 keeps it that way. */
 /* canonical shared-modal subsystem (see src/components/Error.html
    docstring + js/shared-modal/core.mjs). The mount z-index is
    derived from the modal's stack position (100040 base + stack
@@ -7982,8 +7952,8 @@ input.location-input {
        Anything below --z-shared-modal-base will be hidden by the shared-modal
        stack. Anything above --z-loading-overlay is impossible by convention.
        Inline-style z-indexes elsewhere (e.g. #webapp-modal-overlay 10002,
-       #global-menu-overlay 10002) are LEGACY and are scheduled for
-       followup migration in a separate PR. */
+       #global-menu-overlay 10002) are LEGACY and are scheduled for         followup migration in a separate PR. */
+    :root {
       --z-floating-tooltip: 100080; /* Phase 53c: bumped from 99999 so body-appended floating tooltips + the preset-info popover (Onboarding_Welcome.html) survive the shared-modal stack (100040+) + clothing layers (100060-100070) */
       /* Widget-owned dialog band: the layer JUST under the shared-modal stack,
          above every sheet/menu/legacy overlay (9999-10002) and the full-screen
@@ -11107,10 +11077,10 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
     flex-wrap: wrap;
   }
   .setup-banner-btn {
-       the action buttons stretch full-width on a narrow canvas (AGENTS.md
-       §5.4). flex: 0 0 auto hugs the label; the row right-aligns via the
-       actions container above. height: 44px matches the card chips' touch
-       target (§5.2) — the desktop height is 32px. */
+    /* Narrow canvas: the actions row right-aligns them (container above), so
+       each button hugs its own label instead of stretching (AGENTS.md §5.4).
+       height: 44px matches the card chips' touch target (§5.2) — the desktop
+       height is 32px. */
     flex: 0 0 auto;
     width: auto;
     min-width: 120px;
@@ -11129,39 +11099,16 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   }
 }
 
-/* Progressive first-session setup card. It consolidates the location,
-   weather, and Pro gear reminders into one calm, dismissible surface.
-   Compact layout: task rows are horizontal strips (icon | copy | action)
-   with the time inline, and descriptions clamp so the card stays short.
-   The footer "Dismiss all" is the single dismiss affordance.
-
-   Geometry contract: keep the card's interactive controls aligned to one
-   shared touch height while compressing only passive spacing. This follows
-   docs/ui-control-alignment-strategy.md and prevents legacy button rules from
-   changing the row geometry. */
-to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-}
-
-to   { transform: scale(1); opacity: 1; }
-}
-
-/* Per-task accent identity — colored left rail + soft tinted wash */
-to   { opacity: 1; transform: translateX(0); }
-}
-
-/* Icon accent glow on hover — mirrors the per-task tint */
-@media (max-width: 640px) {
-  /* Compact chips instead of full-width buttons — the task wraps and the
-     action sits right-aligned on its own row, keeping a real 44px touch
-     target (AGENTS.md §5.2) without spanning the whole card. */
-}
-
-@media (max-width: 360px) {
-}
-
-@media (prefers-reduced-motion: reduce) {
+/* The progressive first-session setup card and its keyframes/compact blocks
+   were removed (a0fa6216). The deletion left debris behind: dangling `to { … }`
+   keyframe steps and, worse, an OPEN `@media (prefers-reduced-motion: reduce) {`
+   with nothing to close it. Everything below it — the UI-kit primitives,
+   `.hero-icon`, `.trip-chip`, the journey band — was therefore parsed as
+   reduced-motion-only, so those shared styles were dead for every other user
+   (measured: the dashboard hero pills computed `display: block` with no border,
+   radius or background). The debris is gone and the rest of this file is top
+   level again; keep new blocks inside their own braces.
+   docs/ui-control-alignment-strategy.md still governs the controls' height. */
 
 /* ── Shared UI-kit primitives (src/utils/UiKit.html) ─────────────────
   * SINGLE SOURCE OF TRUTH for badge + icon-span styling. */
