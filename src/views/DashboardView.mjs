@@ -118,7 +118,7 @@ function _heroTripLength(days, locale) {
   return dayWord + ' ' + hours + 'h';
 }
 
-function buildActiveTripHero(draft, locale) {
+function buildActiveTripHero(draft, locale, nowOverride) {
   var _t = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? function(k,f,v){var r=window.globalT(k,v); return r&&r!==k?r:(f==null?k:(v&&typeof f==='string'?Object.keys(v).reduce(function(o,kk){return o.split('{'+kk+'}').join(String(v[kk]));},f):f));} : function(k,f){return f==null?k:f;};
   locale = (locale === 'es') ? 'es' : 'en';
   var out = { greeting: 'ACTIVE TRIP', sub: '' };
@@ -135,7 +135,9 @@ function buildActiveTripHero(draft, locale) {
   var startMs = NaN;
   try { if (startRaw) { var d = new Date(startRaw); if (!isNaN(d.getTime())) startMs = d.getTime(); } } catch (_) {}
   var dur = (typeof draft.durationDays === 'number' && draft.durationDays > 0) ? draft.durationDays : NaN;
-  var now = new Date();
+  // `nowOverride` lets the live re-render (and its test) ask what the line says
+  // at a different instant — the sub is a countdown, not a snapshot.
+  var now = (nowOverride instanceof Date) ? nowOverride : new Date();
 
   var dayNum = NaN, totalDays = dur;
   if (!isNaN(startMs)) {
@@ -401,6 +403,43 @@ function _computeDaylight(lat, lon, now) {
     }
     return { phase: 'night', daylightLeft: fmt(sr + 1440 - ss), until: fmt(sr + 1440 - nowMin) };
   } catch (_) { return null; }
+}
+
+// ── Live hero sub line ─────────────────────────────────────────────────
+// The sub is a COUNTDOWN ("Sunrise in 39m", "3h 12m of daylight left") and it
+// was written once at mount, so the number then froze until something else
+// re-rendered the whole hero (user report: "the 39m doesn't update"). One
+// interval re-derives ONLY the sub line — never a full hero re-render, so the
+// chips, focus and the welcome animation are untouched. It re-arms on every
+// hero mount, and stops itself when the hero it was armed for leaves the DOM.
+var _heroSubTimer = null;
+var _heroSubWiring = null;
+
+function _stopHeroSubTicker() {
+  if (_heroSubTimer != null) {
+    try { clearInterval(_heroSubTimer); } catch (_) { /* no timer seam */ }
+    _heroSubTimer = null;
+  }
+  _heroSubWiring = null;
+}
+
+function _startHeroSubTicker(heroRoot, draft, locale) {
+  _stopHeroSubTicker();
+  if (!heroRoot || !draft || typeof setInterval !== 'function') return;
+  var wiring = { root: heroRoot, draft: draft, locale: locale };
+  _heroSubWiring = wiring;
+  var tick = function () {
+    try {
+      // A re-mount supersedes this ticker: the wiring object is the identity.
+      if (_heroSubWiring !== wiring) return;
+      if (wiring.root && wiring.root.isConnected === false) { _stopHeroSubTicker(); return; }
+      var el = wiring.root.querySelector('[data-bind="hero-sub"]');
+      if (!el) { _stopHeroSubTicker(); return; }
+      var next = buildActiveTripHero(wiring.draft, wiring.locale).sub;
+      if (next && el.textContent !== next) el.textContent = next;
+    } catch (_) { /* a clock tick must never throw into the page */ }
+  };
+  _heroSubTimer = setInterval(tick, 30000);
 }
 
 var HERO_TEMPLATE = `
@@ -2944,6 +2983,8 @@ function globalMountDashboardView(canvasEl, props) {
       }
       const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
       if (subEl && hero.sub) subEl.textContent = hero.sub;
+      // Keep the countdown live while this hero is on screen.
+      _startHeroSubTicker(heroRoot, atDraft, locale);
     } catch (_) { /* best-effort */ }
     // Hero stat badges mirror (user request): hydrate the SAME .ha-stat
     // badges the Active Trip hero shows (day · intensity · distance ·
@@ -2997,6 +3038,8 @@ function globalMountDashboardView(canvasEl, props) {
     const homeChip = document.querySelector('.dashboard-home-chip');
     if (homeChip) homeChip.hidden = true;
   } else {
+    // No active trip → the sub is the static greeting/quote, not a countdown.
+    _stopHeroSubTicker();
     // Canonical TripSummaryChips row mirrors the AT hero when a trip is
     // active. Without a draft there's nothing to summarise, so hide the
     // whole row (no placeholder pills).
