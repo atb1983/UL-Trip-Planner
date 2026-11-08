@@ -4,10 +4,8 @@
  */
 globalThis.tdBuildTripPreview = function tdBuildTripPreview(state) {
   if (!state) return '';
+  var _t = (typeof tdI18nText === 'function') ? tdI18nText : function (k, f) { return f == null ? k : f; };
   var parts = [];
-  // Activity + intensity: "A moderate hike" — only once an activity is
-  // actually chosen. With no activity (or a nameless custom pick) we must
-  // not invent one, so lead with a neutral "A trip" instead.
   var activity = state.activity;
   var intensity = tdIntensityFor(state);
   var hasNamedActivity = !!(activity && (activity !== 'custom' || (state.customActivityName || '').trim()));
@@ -16,32 +14,33 @@ globalThis.tdBuildTripPreview = function tdBuildTripPreview(state) {
       ? (ACTIVITY_DISPLAY_NAMES[activity] || activity)
       : state.customActivityName.toLowerCase();
     var adj = INTENSITY_ADJECTIVES[intensity] || '';
-    parts.push('A <span class="tp-accent" data-field="activity">' +
+    parts.push(_t('designer.preview.a', 'A') + ' <span class="tp-accent" data-field="activity">' +
       (adj ? tdEscapeHtml(adj) + ' ' : '') + tdEscapeHtml(activityName) + '</span>');
   } else {
-    parts.push('A <span class="tp-accent" data-field="activity">trip</span>');
+    parts.push(_t('designer.preview.a', 'A') + ' <span class="tp-accent" data-field="activity">' + _t('designer.preview.trip', 'trip') + '</span>');
   }
-  // From origin — canonical label (user request): the user's own home
-  // start point reads "My Location" instead of raw coords / a foreign
-  // town name; named origins still win.
   var originDisplay = tdOriginLabel(state) || null;
   if (originDisplay) {
-    parts.push('from <span class="tp-accent" data-field="origin">' + tdEscapeHtml(originDisplay) + '</span>');
+    parts.push(_t('designer.preview.from', 'from') + ' <span class="tp-accent" data-field="origin">' + tdEscapeHtml(originDisplay) + '</span>');
   }
-  // To destination (if set)
   var destDisplay = (state.destinationName && !tdLooksLikeCoords(state.destinationName))
     ? state.destinationName
     : ((state.destination && !tdLooksLikeCoords(state.destination)) ? state.destination : null);
   if (destDisplay) {
-    parts.push('to <span class="tp-accent" data-field="destination">' + tdEscapeHtml(destDisplay) + '</span>');
+    parts.push(_t('designer.preview.to', 'to') + ' <span class="tp-accent" data-field="destination">' + tdEscapeHtml(destDisplay) + '</span>');
   }
-  // Starting date
   if (state.startDate) {
     try {
       var d = new Date(state.startDate);
       if (!isNaN(d.getTime())) {
         var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        parts.push('starting <span class="tp-accent" data-field="start">' + months[d.getMonth()] + ' ' + d.getDate() + '</span>');
+        try {
+          var loc = (typeof globalThis !== 'undefined' && globalThis.tdI18nLocale) ? globalThis.tdI18nLocale() : '';
+          var mraw = _t('designer.preview.monthsShort', '');
+          if (mraw && mraw !== 'designer.preview.monthsShort' && String(mraw).indexOf(',') !== -1) months = String(mraw).split(',');
+          else if (loc === 'es') months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+        } catch (_) {}
+        parts.push(_t('designer.preview.starting', 'starting') + ' <span class="tp-accent" data-field="start">' + months[d.getMonth()] + ' ' + d.getDate() + '</span>');
         var rel = tdRelativeStart(state.startDate);
         if (rel && rel !== '\u2014') {
           parts.push('<span class="tp-rel">\u00b7 ' + tdEscapeHtml(rel) + '</span>');
@@ -49,14 +48,9 @@ globalThis.tdBuildTripPreview = function tdBuildTripPreview(state) {
       }
     } catch (_) { /* best-effort */ }
   }
-  // Duration — through the ONE trip-length formatter (tdFormatDuration → the
-  // canonical chip vocabulary), never the raw stored fraction: this sentence
-  // read "for 1.06 days" for an overnight whose sunrise landed 25h out (user
-  // request: "do not say 1.06d … we need a better format"). A sub-day length
-  // still adds nothing to the sentence, exactly as before.
   var durLabel = (typeof tdFormatDuration === 'function') ? tdFormatDuration(state.durationDays) : '';
   if (durLabel && typeof state.durationDays === 'number' && state.durationDays >= 1) {
-    parts.push('for <span class="tp-accent" data-field="duration">' + tdEscapeHtml(durLabel) + '</span>');
+    parts.push(_t('designer.preview.for', 'for') + ' <span class="tp-accent" data-field="duration">' + tdEscapeHtml(durLabel) + '</span>');
   }
   if (parts.length === 0) return '';
   return parts.join(' ') + '.';
