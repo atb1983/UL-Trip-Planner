@@ -338,7 +338,9 @@
   function _pluginName(p) {
     if (!p) return '';
     var _td = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
-    return _td('preferences.plugins.name.' + (p.id || ''), p.label || p.id || '');
+    var key = 'preferences.plugins.name.' + (p.id || '');
+    var v = _td(key, p.label || p.id || '');
+    return (v && v !== key) ? v : (p.label || p.id || '');
   }
   function _pluginDesc(p) {
     var _td = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
