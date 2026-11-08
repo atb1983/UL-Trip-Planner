@@ -34,9 +34,13 @@
  * `globalGetDashboardHeroStats()` can read it synchronously on mount.
  *
  * Defensive layers (mirrors globalGetDashboardHeroStats):
- *   1. localStorage 'td_user_stats' cache (fastest path)
- *   2. localStorage 'td_trips' / 'td_trip_logs' arrays (offline fallback)
- *   3. ZERO defaults (never throws on missing data)
+ *   1. in-memory TripLogsRepository.getAll() (sync read, when it has docs)
+ *   2. the device's own archived trip arrays, when they hold MORE trips than
+ *      the cache — archiving writes those arrays immediately, while the cache
+ *      only moves when something recomputes, so a cached "0 trips" next to a
+ *      journal holding a trip is stale, not authoritative
+ *   3. localStorage 'td_user_stats' cache (broader than this device, or fresher)
+ *   4. ZERO defaults (never throws on missing data)
  *
  * Conventions (AGENTS.md + sibling repos):
  *   - NO import/export (GAS include-pipeline gotcha)
@@ -303,12 +307,20 @@ function _usrKm(rec, fallback) {
   function get() {
     if (typeof window === 'undefined') return Object.assign({}, ZERO_STATS);
 
-    // 1. Direct synchronous read from in-memory repo if available
+    // 1. Direct synchronous read from in-memory repo if available.
+    // TripLogsRepository is the async Mongo provider, so its getAll() answers a
+    // Promise — never treat that as "zero logs" (the old shape did, which made
+    // the browser path look empty and let the cache below decide alone).
     try {
       var repo = window.TripLogsRepository || (typeof globalThis !== 'undefined' && globalThis.TripLogsRepository);
       if (repo && typeof repo.getAll === 'function') {
         var logs = repo.getAll();
-        if (Array.isArray(logs) && logs.length > 0) {
+        if (logs && typeof logs.then === 'function') {
+          // Async provider (the Mongo class): the synchronous cache/array paths
+          // below own this answer. Swallow the promise — an idle rejection here
+          // is an unhandled rejection, not a data point.
+          if (typeof logs.catch === 'function') logs.catch(function () {});
+        } else if (Array.isArray(logs) && logs.length > 0) {
           var directStats = computeFromLogs(logs);
           _cache(directStats);
           return directStats;
@@ -317,25 +329,45 @@ function _usrKm(rec, fallback) {
     } catch (_) {}
 
     // 2. Cached aggregate.
+    var cachedStats = null;
     try {
       var cached = window.localStorage && window.localStorage.getItem(CACHE_KEY);
       if (cached) {
         var parsed = JSON.parse(cached);
         if (parsed && typeof parsed === 'object' && typeof parsed.tripsCount === 'number') {
-          // Merge with defaults so callers always see every field filled.
-          return Object.assign({}, ZERO_STATS, parsed);
+          cachedStats = parsed;
         }
       }
     } catch (_) { /* fall through */ }
 
-    // 3. Offline fallback — compute from in-memory/localStorage arrays.
+    // 3. This device's own archive. `atArchiveCompletedTrip` writes
+    // `mission_history_logs` + `trip_dialed_pastLogs_cache` the moment a trip is
+    // stored, but `td_user_stats` is only rewritten when something recomputes —
+    // and the recompute can be skipped (achievements plugin off) or fail (no
+    // Mongo session in the browser). The cache then kept answering "0 trips"
+    // beside a journal holding one, which is the lifetime-telemetry stale-zero
+    // bug. More trips in the arrays than in the cache means the cache is behind.
     var fromArrays = _aggregateFromArrays();
+    if (fromArrays && fromArrays.tripsCount > 0 &&
+        (!cachedStats || fromArrays.tripsCount > cachedStats.tripsCount)) {
+      _cache(fromArrays);
+      return fromArrays;
+    }
+
+    // 4. The cache remains broader than this device (trips archived on another
+    // browser/device arrive here via refresh()).
+    if (cachedStats) {
+      // Merge with defaults so callers always see every field filled.
+      return Object.assign({}, ZERO_STATS, cachedStats);
+    }
+
+    // 5. Offline fallback — compute from in-memory/localStorage arrays.
     if (fromArrays && fromArrays.tripsCount > 0) {
       _cache(fromArrays);
       return fromArrays;
     }
 
-    // 4. Zeros.
+    // 6. Zeros.
     return Object.assign({}, ZERO_STATS);
   }
 
@@ -392,6 +424,18 @@ function _usrKm(rec, fallback) {
 
       var logs = await repo.getAll();
       var stats = computeFromLogs(logs);
+      // An empty repo read right after an archive is not "no trips" — the trip
+      // is in the local array until it syncs. Caching zeros here is what made
+      // the stale-zero stick across refreshes, so prefer the local archive and,
+      // failing that, leave the existing cache alone via get().
+      if (stats.tripsCount === 0) {
+        var fromArrays = _aggregateFromArrays();
+        if (fromArrays && fromArrays.tripsCount > 0) {
+          _cache(fromArrays);
+          return fromArrays;
+        }
+        return get();
+      }
       _cache(stats);
       return stats;
     } catch (e) {

@@ -261,4 +261,84 @@ var t = (function () {
   t.assert(r.trendWeight === -0.5, 'trend weight = -0.5kg (got ' + r.trendWeight + ')');
 })();
 
-t.done();
+// ═══════════════════════════════════════════════════════════════════════════
+// Group 11 — a stored trip outranks a stale cached aggregate (sync get())
+// ═══════════════════════════════════════════════════════════════════════════
+
+function fakeStorage(seed) {
+  var m = Object.assign({}, seed || {});
+  return {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; },
+    setItem: function (k, v) { m[k] = String(v); },
+    removeItem: function (k) { delete m[k]; },
+    dump: function () { return m; },
+  };
+}
+
+var storedTrip = { km: 12, elevationGain: 400, timestamp: '2026-11-07T09:00:00Z' };
+
+(function () {
+  // Boot wrote zeros into td_user_stats; a trip was then archived into the
+  // local arrays. Nothing recomputed the cache (achievements plugin off), so
+  // get() used to keep answering 0 trips beside a journal holding one.
+  var ls = fakeStorage({
+    td_user_stats: JSON.stringify(repo.ZERO_STATS),
+    mission_history_logs: JSON.stringify([storedTrip]),
+  });
+  globalThis.window = { localStorage: ls };
+
+  var r = repo.get();
+  t.assert(r.tripsCount === 1, 'stale cache: get() counts the stored trip (got ' + r.tripsCount + ')');
+  t.assert(r.totalKm === 12, 'stale cache: get() reports its distance (got ' + r.totalKm + ')');
+  t.assert(r.totalDistance === 12, 'stale cache: totalDistance alias agrees (got ' + r.totalDistance + ')');
+  var cached = JSON.parse(ls.getItem('td_user_stats'));
+  t.assert(cached.tripsCount === 1, 'stale cache: the cache is repaired on read');
+})();
+
+(function () {
+  // A cache that knows MORE trips than this device (history synced from
+  // another browser) must still win — the arrays are local truth, not the
+  // only truth.
+  var ls = fakeStorage({
+    td_user_stats: JSON.stringify({ tripsCount: 9, totalKm: 130, level: 'Pathfinder' }),
+    mission_history_logs: JSON.stringify([storedTrip]),
+  });
+  globalThis.window = { localStorage: ls };
+
+  var r = repo.get();
+  t.assert(r.tripsCount === 9, 'broader cache still wins (got ' + r.tripsCount + ')');
+  t.assert(r.totalKm === 130, 'broader cache keeps its distance (got ' + r.totalKm + ')');
+  t.assert(r.level === 'Pathfinder', 'broader cache keeps its level (got ' + r.level + ')');
+})();
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Group 12 — refresh() does not cache zeros over a local trip
+// ═══════════════════════════════════════════════════════════════════════════
+
+(async function () {
+  var ls = fakeStorage({
+    td_user_stats: JSON.stringify(repo.ZERO_STATS),
+    trip_dialed_pastLogs_cache: JSON.stringify([storedTrip]),
+  });
+  globalThis.window = { localStorage: ls };
+  globalThis.TripLogsRepository = { getAll: async function () { return []; } };
+
+  var r = await repo.refresh();
+  t.assert(r.tripsCount === 1, 'refresh: empty repo read → local trip survives (got ' + r.tripsCount + ')');
+  t.assert(JSON.parse(ls.getItem('td_user_stats')).tripsCount === 1,
+    'refresh: the cache holds the trip, not zeros');
+
+  // A repo that throws (no Mongo session in the browser) is the other half of
+  // the same failure — the telemetry must still read the local archive.
+  ls = fakeStorage({ mission_history_logs: JSON.stringify([storedTrip]) });
+  globalThis.window = { localStorage: ls };
+  globalThis.TripLogsRepository = { getAll: async function () { throw new Error('no session'); } };
+
+  var r2 = await repo.refresh();
+  t.assert(r2.tripsCount === 1, 'refresh: throwing repo → local trip still reported (got ' + r2.tripsCount + ')');
+
+  delete globalThis.TripLogsRepository;
+  delete globalThis.window;
+
+  t.done();
+})();
