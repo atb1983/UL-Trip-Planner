@@ -310,6 +310,16 @@ async function runTests() {
     t.assert(slot.innerHTML.indexOf('data-wc-action="add"') !== -1,
       'the empty state offers the Add Trip action');
     t.assert(slot.innerHTML.indexOf('0 upcoming') !== -1, 'the badge counts zero');
+    // Improved empty state: art + title + guidance, and exactly one action.
+    t.assert(slot.innerHTML.indexOf('class="wc-empty-art"') !== -1,
+      'the empty state leads with the calendar art');
+    t.assert(slot.innerHTML.indexOf('class="wc-empty-title"') !== -1
+      && slot.innerHTML.indexOf('No trips yet') !== -1,
+      'it names the state instead of only describing it');
+    t.assert(slot.innerHTML.indexOf('data-i18n="panel.calendar.emptyHint"') !== -1,
+      'the guidance line is a keyed string (translated by the walker)');
+    t.assert((slot.innerHTML.match(/data-wc-action="add"/g) || []).length === 1,
+      'one Add Trip action, not a duplicated one per branch');
   });
 
   await tester.group('populated state: today leads, then upcoming rows', (t) => {
