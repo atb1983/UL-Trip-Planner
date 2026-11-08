@@ -2329,9 +2329,19 @@ function run() {
     'a UL row seeds the narrower 0–5 °C window, not the ordinary row\'s freezing pair');
   assert.equal(k.catalogBandsFor(ulRoute.catKey, ulRoute.row).bestForActivity, 'any');
   assert.equal(k.catalogRouteFor('not a catalog item'), null, 'an unknown name has no route');
+  // Sleep clothing seeds the catalog's OWN rating, not a blanket 'any' (user
+  // report 2026-11: the closet's duplicate view sold the thermal leggings
+  // against the summer pair, each "covering the same temperature range").
   const sleepRoute = k.catalogRouteFor('Merino Sleep Top');
-  assert.equal(k.catalogBandsFor(sleepRoute.catKey, sleepRoute.row).bestForTemp, 'any',
-    'seeded sleep clothing stays unconstrained');
+  assert.equal(k.catalogBandsFor(sleepRoute.catKey, sleepRoute.row).bestForTemp, 'range2_5',
+    'seeded sleep clothing carries the catalog rating (merino: 2–5 °C)');
+  const sleepLeggingsRoute = k.catalogRouteFor('Sleep Leggings');
+  const thermalLeggingsRoute = k.catalogRouteFor('Thermal Sleep Leggings');
+  const seededTemp = (route) => k.catalogBandsFor(route.catKey, route.row).bestForTemp;
+  assert.notEqual(seededTemp(sleepLeggingsRoute), seededTemp(thermalLeggingsRoute),
+    'the two sleep-legging rows seed different windows, so neither can cover the other');
+  assert.notEqual(seededTemp(thermalLeggingsRoute), 'any',
+    '…and the thermal pair is not a wildcard');
   const downRoute = k.catalogRouteFor('Down Parka');
   assert.ok(downRoute && downRoute.row.name === 'Down Jacket',
     'the retired spelling routes to the live row (the same alias estimatedWeight uses)');
@@ -2603,6 +2613,30 @@ function run() {
       assert.ok(k.TEMP_IDX[ul.temp[0]] > k.TEMP_IDX[std.temp[0]],
         pair[0] + ' starts at a WARMER band than ' + pair[1] + ' (' + ul.temp[0] + ' vs ' + std.temp[0] + ')');
     });
+    // …and a UL row NEVER covers everything its ordinary twin covers. Full
+    // coverage at a lower weight is exactly what the closet's duplicate view
+    // offers to sell the heavy item on (user report 2026-11: "UL Rain Shell 220 g
+    // vs Rain Shell 450 g — sell the 450 g"); a lighter garment is less warm,
+    // dearer and less durable, so it gives up the band the heavy row is for.
+    const bandCovers = (outer, inner) => outer.indexOf('any') !== -1
+      || inner.every((b) => outer.indexOf(b) !== -1);
+    [['UL Rain Shell', 'Rain Shell'], ['UL Storm Pants', 'Storm Pants'],
+      ['UL Storm Boots', 'Storm Boots'], ['UL Trail Runners', 'Trail Running Shoes']].forEach((pair) => {
+      const ul = rowByName[pair[0]];
+      const std = rowByName[pair[1]];
+      assert.ok(ul && std, 'both rows exist for the coverage comparison (' + pair[0] + ')');
+      assert.ok(k.wtNum(ul) < k.wtNum(std), pair[0] + ' is the lighter garment');
+      assert.equal(bandCovers(ul.temp, std.temp), false,
+        pair[0] + ' cannot stand in for every band ' + pair[1] + ' covers ('
+          + JSON.stringify(ul.temp) + ' vs ' + JSON.stringify(std.temp) + ')');
+    });
+    // The two windbreakers are not the same garment twice: the ordinary shell
+    // carries every band, the packable one is the hot-weather just-in-case
+    // layer — and it is now 110 g against 250 g, so the pair cannot be offered
+    // as a 180 g "saving" on a 180 g item.
+    assert.ok(k.wtNum(rowByName['Windbreaker']) > k.wtNum(rowByName['Packable Windbreaker']),
+      'the ordinary windbreaker is heavier than the packable one ('
+        + rowByName['Windbreaker'].wt + ' vs ' + rowByName['Packable Windbreaker'].wt + ')');
     // The mode split the warmth grading exists for: below zero Ultralight is
     // answered by the ordinary jacket, and at 0–2 °C it is answered by its own
     // lighter one.

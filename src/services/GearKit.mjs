@@ -1125,16 +1125,19 @@ function catalogRouteFor(name) {
  * already-seeded cache (`appDataStore.healSampleGearBands`) cannot disagree
  * about what a row means.
  *
- * Sleep top/bottom rows are context-specific (a cold merino vs a warm tee/shorts),
- * so a seeded sleep garment is left UNCONSTRAINED ('any') rather than labelled
- * warm by default.
+ * Sleep top/bottom rows USED to be seeded UNCONSTRAINED ('any') on the theory
+ * that they are context-specific (a cold merino vs a warm tee). They are not:
+ * the catalog grades them by band on purpose (the 195 g thermal top and the
+ * 160 g thermal leggings own the freezing pair, the merino 2–5 °C, the tee and
+ * shorts the warm window). Seeding all of them as 'any' threw that grading away
+ * and made every sleep garment cover every band, which is how the closet's
+ * duplicate view came to recommend selling the heavier thermal leggings against
+ * the summer pair "covering the same temperature range" (user report 2026-11).
+ * A seeded sleep garment now carries the row's own rating.
  */
 function catalogBandsFor(catKey, entry) {
   if (!entry) return { bestForTemp: 'any', bestForActivity: 'any' };
-  var sleepClothing = catKey === 'Sleep' && (entry.layer === 'top' || entry.layer === 'bottom');
-  var temps = sleepClothing
-    ? ['any']
-    : (Array.isArray(entry.temp) && entry.temp.length ? entry.temp : ['any']);
+  var temps = (Array.isArray(entry.temp) && entry.temp.length) ? entry.temp : ['any'];
   var acts = Array.isArray(entry.act) && entry.act.length ? entry.act : ['any'];
   return {
     bestForTemp: temps.map(function (band) { return TEMP_TOKEN_BY_KEY[band] || band; }).join(';'),
@@ -3111,9 +3114,17 @@ var SUGGEST = {
     // clear 30 °C day (or the keyword-blind fixtures sweep) never grows a
     // storm pant it did not ask for.
     { name: 'Storm Pants',          icon: '👖', layer: 'bottom', wt: '380 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true },
-    { name: 'UL Storm Pants',       icon: '👖', layer: 'bottom', wt: '150 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
+    // THE UL STORM ROWS ARE MILD-WEATHER EMERGENCY SHELLS, not the heavy pair
+    // in lighter fabric (user request 2026-11: "the ultralight versions … don't
+    // cover the same temperatures"). Both used to carry `temp: ['any']`, which
+    // made them byte-identical to the heavy rows in coverage — so the closet's
+    // duplicate view could truthfully say "sell the 620 g boots, the 300 g pair
+    // covers everything". A 150 g packable rain pant and a 300 g light boot are
+    // three-season pieces; below 5 °C / 2 °C the heavy rows are the answer, and
+    // they stay un-gated so every mode still has one.
+    { name: 'UL Storm Pants',       icon: '👖', layer: 'bottom', wt: '150 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
     { name: 'Storm Boots',          icon: '👟', layer: 'shoes',  wt: '620 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true },
-    { name: 'UL Storm Boots',       icon: '👟', layer: 'shoes',  wt: '300 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
+    { name: 'UL Storm Boots',       icon: '👟', layer: 'shoes',  wt: '300 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
     // shell — softshell deep cold, rain shell mild/wet (foot activities);
     // cycling windbreaker mild-hot, softshell deep cold (cycling)
     // WEIGHT AUDIT (user request: "a softshell 210 gr is definitely wrong … the
@@ -3122,7 +3133,7 @@ var SUGGEST = {
     // be the ordinary garment's: a real softshell is a 400–600 g piece, and 210 g
     // described a wind-shirt wearing a softshell's name. The lighter, dearer kit
     // is its own UL row below, gated to that mode, so the two never blur.
-    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '480 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking'], recommended: true },    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '450 g',  temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain'], replaceOnSevere: true },    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '180 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true },
+    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '480 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking'], recommended: true },    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '450 g',  temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain'], replaceOnSevere: true },    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '250 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true },
     // The two entries above are the ORDINARY answers, and the two fixtures
     // rules that name a storm-grade one (`rain.critical.shell`,
     // `wind.advisory.shell`'s critical pickNameBy) are implemented by this
@@ -3139,13 +3150,15 @@ var SUGGEST = {
     // considerably more than the ordinary rows they sit beside.
     //
     // BANDS ARE NOT COPIED FROM THE ORDINARY ROW — that was the unrealistic
-    // half. A lighter garment of the same kind is a LESS warm garment, so a UL
-    // row's window is narrower at the cold end and the ordinary row stays the
-    // answer where the warmth is actually needed. The rain rows are the one
-    // exception: a rain shell is protection, not insulation, so `UL Rain Shell`
-    // keeps the same window as `Rain Shell`.
+    // half. A lighter garment of the same kind is a LESS warm (and more
+    // expensive, and less durable) garment, so a UL row's window is narrower at
+    // the cold end and the ordinary row stays the answer where the warmth is
+    // actually needed. The rain rows are NOT an exception either (user request
+    // 2026-11): a 220 g 2.5-layer shell is a mild-weather piece, and claiming
+    // the 450 g row's whole window is what let the duplicate view offer to sell
+    // the 450 g shell as "covered" by it.
     { name: 'UL Softshell',         icon: '🧥', layer: 'shell',  wt: '320 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking'], recommended: true, strategies: ['ultralight'] },
-    { name: 'UL Rain Shell',        icon: '🧥', layer: 'shell',  wt: '220 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain'], replaceOnSevere: true, strategies: ['ultralight'] },
+    { name: 'UL Rain Shell',        icon: '🧥', layer: 'shell',  wt: '220 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain'], replaceOnSevere: true, strategies: ['ultralight'] },
     // The LAYERS that still had no lightweight answer at all (user request: "UL
     // windbreaker, UL running shoes, UL puff jacket"): the mode can only be
     // LIGHTER where a lighter row exists for the role it is answering, so a
@@ -3161,14 +3174,14 @@ var SUGGEST = {
     // exactly what the lighter list declines — a UL windbreaker offered at 30 °C
     // would hand back the item that decision took away.
     { name: 'UL Windbreaker',       icon: '🌬️', layer: 'shell',  wt: '85 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true, strategies: ['ultralight'] },
-    // Footwear's UL answer. Every band, because that IS the mode's stated policy
-    // ("one lightest pick per layer, band-agnostic") — a 230 g trail runner is
-    // the right shoe in the heat too, so the band list is not a second, invisible
-    // gate on top of the weight rule.
-    // …and it stops at the freezing band. A 230 g mesh runner is not a sub-zero
-    // boot, so `lt0` belongs to `Insulated Boots` in EVERY mode: Ultralight
-    // falls back to the warm row rather than trading warmth for grams.
-    { name: 'UL Trail Runners',     icon: '👟', layer: 'shoes',  wt: '230 g', temp: ['range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true, strategies: ['ultralight'] },
+    // Footwear's UL answer — and it stops at the freezing band. A 230 g mesh
+    // runner is not a sub-zero boot, so `lt0` belongs to `Insulated Boots` in
+    // EVERY mode: Ultralight falls back to the warm row rather than trading
+    // warmth for grams. It now also gives up 0–5 °C (user request 2026-11): the
+    // old list kept every band but the freezing one, which made this shoe a
+    // universal replacement for the 520 g trail shoe / 280 g light runner / 420 g
+    // sandals and left the closet's duplicate view recommending they be sold.
+    { name: 'UL Trail Runners',     icon: '👟', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true, strategies: ['ultralight'] },
     // `preferWind` (not `weather`) on the CYCLING windbreaker on purpose: it is
     // a long-standing catalog pick that must stay visible in an ordinary
     // weather-blind lookup — scoping it to wind deleted it from the
@@ -3206,7 +3219,11 @@ var SUGGEST = {
     // and the one-pick-per-layer projection fell through to the LIGHTEST — the
     // rain shell — so the windbreaker the ladder had just asked for was never
     // the pick, and the Ultralight trade had no windbreaker to name.
-    { name: 'Packable Windbreaker', icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], recommended: true, strategies: ['recommended'] },
+    // 110 g, not the ordinary shell's 250 g: it was seeded at the SAME 180 g as
+    // `Windbreaker`, so a 180 g item with a narrower window sat beside a 180 g
+    // item carrying every band and the duplicate view offered to sell the
+    // packable one for a 180 g "saving" that was not there.
+    { name: 'Packable Windbreaker', icon: '🌬️', layer: 'shell',  wt: '110 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], recommended: true, strategies: ['recommended'] },
     // The RAIN answer for the two hot bands, in EVERY mode. The parity gate
     // reported `Clothing::shell` as a required role the catalog cannot answer,
     // and this is the hole it was reporting: rain forces `shell` at every band,

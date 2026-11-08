@@ -629,9 +629,11 @@ async function runTests() {
       t.assert(bands.has(band), 'temperature band covered: ' + band);
     });
 
-    // Sleep clothing is context-specific (cold merino vs. warm tee/shorts),
-    // but the generated starter closet must not label it warm by default.
-    // The recommendation catalog still owns the band-specific matching.
+    // Sleep clothing seeds the catalog's OWN band rating (user report 2026-11:
+    // a blanket 'any' on every sleep garment made the thermal leggings and the
+    // summer pair cover the same window, so the closet's duplicate view offered
+    // to sell the heavier one). The recommendation catalog still owns the
+    // band-specific matching; the seed just stops erasing it.
     const sleepClothing = items.filter((it) => {
       const normalized = String(it.category || '').toLowerCase();
       const sub = Array.isArray(it.subcategory) ? it.subcategory.join(';').toLowerCase() : '';
@@ -654,7 +656,11 @@ async function runTests() {
       'the starter closet seeds exactly the catalog\'s sleep top/bottom entries (expected '
         + catalogSleepClothing.join(', ') + '; got ' + seededSleepClothing.join(', ') + ')');
     sleepClothing.forEach((it) => {
-      t.assert(it.bestForTemp === 'any', 'sleep clothing defaults to any temperature: ' + it.name);
+      const entry = GK.SUGGEST.Sleep.filter((e) => e.name === it.name)[0];
+      t.assert(entry && Array.isArray(entry.temp) && entry.temp.length > 0,
+        'the catalog row this item was seeded from is band-rated (precondition): ' + it.name);
+      t.assert(it.bestForTemp !== 'any',
+        'sleep clothing seeds its rated bands, not a wildcard: ' + it.name + ' (' + it.bestForTemp + ')');
     });
     t.assert(GK.SUGGEST.Sleep.some((entry) => entry.name === 'Light Sleep Tee' && entry.temp.includes('gt18')),
       'sleep clothing recommendation catalog remains band-specific');
