@@ -1538,13 +1538,26 @@
     // than at the top of <head> so `data-callback` already resolves to the
     // global handlers declared just below.
     var TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
-    /** Show the "human check unavailable" line once, in the form's error strip. */
     function showCaptchaUnavailable() {
       try {
         const errorDiv = document.getElementById('error-message');
-        if (!errorDiv || !errorDiv.classList.contains('hidden')) return;
+        if (!errorDiv) return;
+        // Only show the unavailable notice when no other auth error is visible.
+        if (!errorDiv.classList.contains('hidden')) return;
+        if (activeTurnstileToken) return;
+        if (document.querySelector('.cf-turnstile iframe')) return;
+        errorDiv.dataset.captchaUnavailable = '1';
         errorDiv.textContent = i18n.t('auth.captcha.unavailable');
         errorDiv.classList.remove('hidden');
+      } catch (_) { /* never break the form over a notice */ }
+    }
+    function clearCaptchaUnavailableNotice() {
+      try {
+        const errorDiv = document.getElementById('error-message');
+        if (!errorDiv || errorDiv.dataset.captchaUnavailable !== '1') return;
+        delete errorDiv.dataset.captchaUnavailable;
+        errorDiv.textContent = '';
+        errorDiv.classList.add('hidden');
       } catch (_) { /* never break the form over a notice */ }
     }
     function loadTurnstile() {
@@ -1554,7 +1567,11 @@
       s.defer = true;
       // A blocked request fires no Turnstile callback at all, so report it here
       // instead of leaving the reader to guess why the box is empty.
-      s.onerror = showCaptchaUnavailable;
+      s.onerror = function () {
+        if (!activeTurnstileToken && !document.querySelector('.cf-turnstile iframe')) {
+          showCaptchaUnavailable();
+        }
+      };
       document.head.appendChild(s);
     }
     // When the check IS required, make a failed LOAD visible. The script is
@@ -1568,10 +1585,21 @@
       loadTurnstile();
       setTimeout(function () {
         try {
-          if (document.querySelector('.cf-turnstile iframe')) return;
+          // Turnstile can auto-succeed or render after a delay; do not show a
+          // load error when the widget is present or a token was already issued.
+          if (activeTurnstileToken) return;
+          if (document.querySelector('.cf-turnstile iframe, .cf-turnstile [data-state], [name="cf-turnstile-response"][value]')) return;
+          if (window.turnstile && typeof window.turnstile.getResponse === 'function') {
+            try {
+              var widgets = document.querySelectorAll('.cf-turnstile');
+              for (var i = 0; i < widgets.length; i++) {
+                if (window.turnstile.getResponse(widgets[i])) return;
+              }
+            } catch (_) {}
+          }
           showCaptchaUnavailable();
         } catch (_) { /* never break the form over a notice */ }
-      }, 6000);
+      }, 8000);
     }
     // ── Turnstile callbacks ───────────────────────────────────────────────
     function onTurnstileSuccess(token) {
@@ -1580,6 +1608,7 @@
       const registerInput = document.getElementById('register-turnstile-token');
       if (loginInput) loginInput.value = token;
       if (registerInput) registerInput.value = token;
+      clearCaptchaUnavailableNotice();
     }
     function onTurnstileError() {
       activeTurnstileToken = null;
@@ -2013,6 +2042,7 @@
           if (loginInput) loginInput.value = '';
           if (registerInput) registerInput.value = '';
           activeTurnstileToken = null;
+          clearCaptchaUnavailableNotice();
           setTimeout(() => switchTab('login'), 1500);
         }
       } finally {
