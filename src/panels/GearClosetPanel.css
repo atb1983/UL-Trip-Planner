@@ -2519,8 +2519,11 @@
 .gcr-title { font-family: 'Sora', 'Inter', sans-serif; font-size: 16px; font-weight: 700; color: #fff; }
 .gcr-sub { font-size: 11.5px; color: var(--text-tertiary, #64748b); margin-top: 2px; }
 .gcr-close {
+  /* SQUARE (user request): a 34×34 button with 9px corners read as a small
+     rounded tile beside the rounded icon plate. The dismissal is a distinct
+     control, so its corners are square rather than the tile's radius. */
   width: 34px; height: 34px; flex-shrink: 0;
-  background: transparent; border: 1px solid transparent; border-radius: 9px;
+  background: transparent; border: 1px solid transparent; border-radius: 0;
   color: var(--text-secondary, #94a3b8); font-size: 15px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
 }
