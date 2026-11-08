@@ -132,6 +132,19 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
   app.use('/assets', express.static(path.join(__dirname, '..', '..', 'assets')));
   app.use('/js', express.static(path.join(__dirname, '..', '..', 'public/js')));
 
+  // `/favicon.ico` is requested by the browser BY CONVENTION whenever a page
+  // carries no icon link — including pages that are not ours at all (a proxy's
+  // error page) and any surface that forgets the hint. Answering 404 made a
+  // healthy app look like it was missing an asset; serve the icon it actually
+  // ships, typed so the SVG is used rather than sniffed.
+  app.get('/favicon.ico', (req, res) => {
+    res.sendFile(
+      path.join(__dirname, '..', '..', 'public', 'assets', 'favicon.svg'),
+      { headers: { 'Content-Type': 'image/svg+xml' }, maxAge: '1d' },
+      (fileErr) => { if (fileErr && !res.headersSent) res.status(204).end(); }
+    );
+  });
+
   // Root-level ESM entry points the app shell asks for BY PATH.
   //
   // The shell's include emits `<script type="module" src="src/utils/Config.mjs">`

@@ -8,6 +8,7 @@ import passport from 'passport';
 import { logOperationalEvent } from '../operational-log.js';
 import mongoose from 'mongoose';
 import { createOAuthState, consumeOAuthState } from './oauth-state.mjs';
+import { describeOAuthFailure } from './oauth-errors.mjs';
 import { getGoogleCallbackUrl } from './passport.mjs';
 import { isUnverifiedLogin, UNVERIFIED_LOGIN_ERROR } from './email-verification.mjs';
 
@@ -39,9 +40,21 @@ function escHtmlText(s) {
 
 function authHtml(title, body) {
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // The icon link is what stops the browser probing /favicon.ico on these
+  // standalone pages (verify-email, OAuth failure). Without it the console
+  // carried a 404 that read like a broken asset on a page that was already
+  // telling the user something had gone wrong.
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    + '<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">'
     + '<title>' + esc(title) + '</title></head><body style="font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px">'
     + '<h1>' + esc(title) + '</h1>' + body + '</body></html>';
+}
+
+/** A support line the user can quote, without leaking anything about the
+ *  session or the provider's response body. */
+function authSupportLine(req) {
+  const id = req && req.requestId ? String(req.requestId) : '';
+  return id ? '<p style="color:#64748b;font-size:12px">Reference: ' + escHtmlText(id) + '</p>' : '';
 }
 
 export function createAuthRouter({
@@ -309,12 +322,32 @@ export function createAuthRouter({
     }
     passport.authenticate('google', { callbackURL: oauthCallbackUrl(req) }, (err, user, info) => {
       if (err) {
+        // Name the fault. passport wraps provider failures in an
+        // InternalOAuthError whose own `code` is undefined and whose reason
+        // lives in `oauthError` — logging `err.code` alone made every failure
+        // look identical. See server/auth/oauth-errors.mjs.
+        const failure = describeOAuthFailure(err);
         console.error('[AUTH] Google callback failed:', {
           requestId: req.requestId || null,
-          code: err.code || 'OAUTH_ERROR',
+          code: failure.code || failure.providerError || 'OAUTH_ERROR',
+          providerStatus: failure.status,
+          retryable: failure.retryable,
           message: err.message || 'provider error',
         });
-        return res.status(502).type('html').send(authHtml('Authentication failed', '<p>Authentication failed. Please try again.</p><p><a href="/login.html">Go to Login</a></p>'));
+        // An authorization code is single-use and short-lived: "expired or
+        // already used" is a fresh attempt to make, not a server fault, and
+        // answering 502 told the user the app was down.
+        if (failure.retryable) {
+          return res.status(400).type('html').send(authHtml(
+            'Google sign-in expired',
+            '<p>That sign-in could not be completed — the sign-in link had expired or had already been used. Please start again.</p>'
+            + '<p><a href="/login.html">Go to Login</a></p>' + authSupportLine(req)
+          ));
+        }
+        return res.status(502).type('html').send(authHtml(
+          'Authentication failed',
+          '<p>Authentication failed. Please try again.</p><p><a href="/login.html">Go to Login</a></p>' + authSupportLine(req)
+        ));
       }
       if (!user) {
         // A refused link is a DECISION, not a crash: say why (Google did not
