@@ -1230,121 +1230,9 @@ if (typeof window !== 'undefined') {
   // Weather plugin while the API key is still missing. There is
   // deliberately no auto-clear here; see the helpers below.
 
-  // Progressive first-session setup: keep the dashboard calm by showing one
-  // card with the unresolved tasks instead of stacking separate banners.
-  // Existing panel CTAs remain the source of truth for each task.
-  const setupCardDismissed = _isSetupBannerDismissed('setup-card');
-  const showSetupCard = viewType === 'dashboard'
-    && (showNewUser || showApiKeyTask)
-    && !setupCardDismissed;
-  if (showSetupCard) {
-    const escapeSetupText = function (value) {
-      return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-      });
-    };
-    // Both locales travel with the call (the setup.card.* copy is authored
-    // inline, not in the dict), so the shared resolver takes the locale-picked
-    // literal as its fallback and still prefers the bridge dict when the key
-    // resolves there. Locale comes from the app's persisted key — the old
-    // chain used `__tripDesignerLocale` / `globalUserPreferencesStore`, both
-    // unset on a plain dashboard boot, so the esValue literals were dead.
-    const setupT = function (key, enValue, esValue) {
-      return resolveText(key, tdGetLocale() === 'es' ? esValue : enValue);
-    };
-    const taskCandidates = [];
-    if (showApiKeyTask) {
-      taskCandidates.push({
-        pluginId: 'weather',
-        id: 'weather',
-        icon: window.UL_ICONS.key,
-        title: setupT('setup.card.weather.title', 'Enable live weather', 'Activar el tiempo en directo'),
-        desc: setupT('setup.card.weather.desc', 'Add an OpenWeather key for live forecasts. Demo weather remains available.', 'Añade una clave de OpenWeather para pronósticos en directo. El tiempo de demo sigue disponible.'),
-        time: setupT('setup.card.weather.time', 'About 1 minute', 'Unos 2 minutos'),
-        action: setupT('setup.card.weather.action', 'Add weather key', 'Añadir clave del tiempo')
-      });
-    }
-    const tier = typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() : 'basic';
-    if (showNewUser && tier === 'pro' && !_hasGearClosetItems()) {
-      taskCandidates.push({
-        pluginId: 'gearManager',
-        id: 'gear',
-        icon: window.UL_ICONS.camp,
-        title: setupT('setup.card.gear.title', 'Set up your Gear Closet', 'Configura tu Armario de equipo'),
-        desc: setupT('setup.card.gear.desc', 'Use defaults, import your own gear, or start with an empty closet.', 'Usa valores predeterminados, importa tu equipo o empieza con el armario vacío.'),
-        time: setupT('setup.card.gear.time', 'About 2–5 minutes', 'Unos 2–5 minutos'),
-        action: setupT('setup.card.gear.action', 'Open Gear Closet', 'Abrir Armario de equipo')
-      });
-    }
-    // Keep this filter as the final safety net: future setup tasks can be
-    // added to taskCandidates with an owner without duplicating gate logic.
-    const tasks = taskCandidates.filter(function (task) {
-      return _isSetupPluginEnabled(task.pluginId);
-    });
-    if (tasks.length > 0) {
-      const title = setupT('setup.card.title', 'Finish setting up your workspace', 'Termina de configurar tu espacio de trabajo');
-      const subtitle = setupT('setup.card.subtitle', 'You can do these whenever you’re ready. Your dashboard works without completing them.', 'Puedes hacerlo cuando quieras. Tu panel funciona aunque no completes estos pasos.');
-      const dismissLabel = setupT('setup.card.dismiss', 'Dismiss setup reminders', 'Descartar recordatorios de configuración');
-      const footerDismissLabel = setupT('setup.card.footerDismiss', 'Dismiss all', 'Descartar todo');
-      const rows = tasks.map(function (task) {
-        return '<div class="setup-card-task" data-setup-task="' + task.id + '">' +
-          '<div class="setup-card-task-icon" aria-hidden="true">' + task.icon + '</div>' +
-          '<div class="setup-card-task-body"><div class="setup-card-task-title"><span class="setup-card-task-title-text">' + escapeSetupText(task.title) + '</span>' +
-          '<span class="setup-card-task-time">' + escapeSetupText(task.time) + '</span></div>' +
-          '<div class="setup-card-task-desc">' + escapeSetupText(task.desc) + '</div></div>' +
-          '<button type="button" class="setup-card-task-action">' + escapeSetupText(task.action) + '</button>' +
-          '</div>';
-      }).join('');
-      const totalTasks = tasks.length;
-      const card = document.createElement('section');
-      card.className = 'setup-banner setup-card';
-      card.id = 'progressive-setup-card';
-      card.setAttribute('aria-labelledby', 'progressive-setup-title');
-      card.innerHTML = '<div class="setup-card-header"><div class="setup-card-icon" aria-hidden="true">' + (window.UL_ICONS ? window.UL_ICONS.wave : '') + '</div>' +
-        '<div class="setup-card-header-body"><div class="setup-card-title-row"><h2 class="setup-card-title" id="progressive-setup-title">' + escapeSetupText(title) + '</h2>' +
-        '<span class="setup-card-progress-badge">0 / ' + totalTasks + '</span></div>' +
-        '<p class="setup-card-subtitle">' + escapeSetupText(subtitle) + '</p></div></div>' +
-        '<div class="setup-card-tasks">' + rows + '</div>' +
-        '<div class="setup-card-footer"><span class="setup-card-footer-hint">You can always set these up later from Settings.</span>' +
-        '<button type="button" class="setup-card-footer-dismiss" aria-label="' + escapeSetupText(footerDismissLabel) + '">' + escapeSetupText(footerDismissLabel) + '</button></div>';
-
-      const taskRows = card.querySelectorAll('[data-setup-task]');
-
-      taskRows.forEach(function (row) {
-        const action = row.querySelector('.setup-card-task-action');
-        if (!action) return;
-        action.addEventListener('click', function () {
-          // Opening a setup flow is not completion. The row remains visible
-          // if the user cancels or validation fails; the next dashboard render
-          // omits it only after the underlying condition is actually resolved.
-          const taskId = row.getAttribute('data-setup-task');
-          try {
-            if (taskId === 'location' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-              window.globalRightInspector.mountPanel('set-location');
-            } else if (taskId === 'weather') {
-              _openWeatherApiKeyConfig();
-            } else if (taskId === 'gear' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-              window.globalRightInspector.mountPanel('gear-closet');
-            }
-          } catch (_) {}
-        });
-      });
-
-      const footerDismissBtn = card.querySelector('.setup-card-footer-dismiss');
-      if (footerDismissBtn) {
-        footerDismissBtn.addEventListener('click', function () {
-          _dismissSetupBanner(card, 'setup-card');
-        });
-      }
-    heroCard.parentNode.insertBefore(card, heroCard);
-    if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
-  }
-  return;
-}
-
   // The dashboard owns the weather/API-key reminder. Other views (including
   // Trip Designer) must not repeat a banner already shown in the dashboard.
-  if (viewType === 'dashboard' && showApiKeyTask && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-api-key')) {
+  if (viewType === 'dashboard' && showApiKeyTask && !_isSetupBannerDismissed('no-api-key')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--key';
     banner.id = 'apikey-banner';
@@ -1370,7 +1258,7 @@ if (typeof window !== 'undefined') {
     heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
-  if (showNewUser && viewType === 'dashboard' && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('new-user')) {
+  if (showNewUser && viewType === 'dashboard' && !_isSetupBannerDismissed('new-user')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--new';
     banner.id = 'new-user-banner';
@@ -3384,41 +3272,6 @@ function globalMountKeyboardShortcuts() {
     }
   } catch (_) { /* best-effort */ }
   _refreshNotifBadgeVisibility();
-})();
-
-// ── Progressive setup card reactivity (plugin toggles) ───────────────
-// The "Finish setting up your workspace" card is gated by plugin
-// enablement (`_isSetupPluginEnabled` for weather / geolocation /
-// gearManager) and previously only re-rendered on view mount — enabling
-// or disabling a plugin in Preferences required an app restart for the
-// card (or its task rows) to appear/disappear. Re-run the banner renderer
-// on the canonical `plugin:toggled` event and on cross-tab plugin storage
-// changes so the dashboard reflects plugin state immediately. The
-// renderer itself re-checks dismiss flags, so a dismissed card stays
-// dismissed and only genuinely unresolved tasks come back.
-(function globalMountSetupCardPluginObserver() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  function _refreshSetupCard() {
-    try {
-      if (typeof window.globalRenderScenarioBanners !== 'function') return;
-      var canvasEl = document.getElementById('shell-canvas');
-      if (!canvasEl) return;
-      // Only re-render when the dashboard hero is actually mounted; the
-      // renderer itself guards on viewType === 'dashboard'.
-      if (!canvasEl.querySelector('.dashboard-hero-card')) return;
-      window.globalRenderScenarioBanners(canvasEl, '.dashboard-hero-card', 'dashboard');
-    } catch (_) { /* best-effort — non-blocking */ }
-  }
-  try {
-    window.addEventListener('storage', function (e) {
-      if (e.key && e.key.indexOf('plugin_') === 0) _refreshSetupCard();
-    });
-  } catch (_) { /* best-effort */ }
-  try {
-    if (window.globalAppEventBus && typeof window.globalAppEventBus.on === 'function') {
-      window.globalAppEventBus.on('plugin:toggled', function () { _refreshSetupCard(); });
-    }
-  } catch (_) { /* best-effort */ }
 })();
 
 /**
