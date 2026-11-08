@@ -1064,7 +1064,10 @@ function globalMountRail(container) {
       'trip-designer': 'assets/svg/plugins/globe.svg',
       briefing: 'assets/svg/plugins/weather.svg',
       widgets: 'assets/svg/plugins/widget.svg',
-      summary: 'assets/svg/plugins/stats.svg',
+      // The Summary tab wears its own mark: `stats` is the Stats plugin's
+      // icon, and sharing it made two different tabs look like the same
+      // surface.
+      summary: 'assets/svg/plugins/summary.svg',
       tips: 'assets/svg/rocket.svg',
       trips: 'assets/svg/plugins/trips.svg'
     };
