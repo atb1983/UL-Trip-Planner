@@ -51,6 +51,21 @@ const path = require('node:path');
     'legacy GET /api-keys response does not serialize developer env keys');
   assert.doesNotMatch(legacyResponse[0], /\beffectiveApiKeys\s*:/,
     'legacy GET /api-keys response does not serialize effective key maps');
+  // The callback must NAME the provider fault (passport's outer error has no
+  // code; the reason is in `oauthError`), and an expired/replayed authorization
+  // code is a fresh attempt to make — not the 502 it used to answer with.
+  assert.match(routeSource, /describeOAuthFailure\(err\)/,
+    'the Google callback classifies the provider failure');
+  assert.match(routeSource, /if \(failure\.retryable\)/,
+    'a retryable provider failure gets its own response, distinct from the gateway error');
+  assert.match(routeSource, /providerStatus: failure\.status/,
+    'the log line carries the provider status the old one dropped');
+  // Auth pages are standalone documents, so they declare the icon themselves;
+  // otherwise the browser probes /favicon.ico and logs a 404 beside an error
+  // the user is already being told about.
+  assert.match(routeSource, /link rel="icon" type="image\/svg\+xml" href="\/assets\/favicon\.svg"/,
+    'the auth HTML declares the app icon');
+
   assert.equal(schemas.preferencesSchema.safeParse({ preferences: { theme: 'dark' } }).success, true);
   assert.equal(schemas.preferencesSchema.safeParse({ preferences: 'x' }).success, false);
   assert.equal(schemas.resetPasswordSchema.safeParse({ token: 'token', password: 'a-secure-password' }).success, true);
