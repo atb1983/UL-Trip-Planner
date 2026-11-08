@@ -16,10 +16,11 @@
 #   FIREBASE_RELEASE_NOTES             optional release notes text
 #   FIREBASE_RELEASE_NOTES_FILE        optional path to release notes file
 #   FIREBASE_ENV_FILE                  optional local env file to source (gitignored). Defaults to
-#                                      mobile/.env.firebase.local, then mobile/.env.firebase, then mobile/.env when present.
+#                                      mobile/.env.firebase.local, then mobile/.env.firebase, mobile/.env, then repo-root .env when present.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$ROOT_DIR/.." && pwd)"
 
 # VS Code tasks run in fresh shells and do not inherit exports from other terminals.
 # Source a local, gitignored env file when present (never print values).
@@ -31,6 +32,8 @@ elif [[ -f "$ROOT_DIR/.env.firebase" ]]; then
   set -a; . "$ROOT_DIR/.env.firebase"; set +a
 elif [[ -f "$ROOT_DIR/.env" ]]; then
   set -a; . "$ROOT_DIR/.env"; set +a
+elif [[ -f "$REPO_ROOT/.env" ]]; then
+  set -a; . "$REPO_ROOT/.env"; set +a
 fi
 
 ARTIFACT="${FIREBASE_ANDROID_ARTIFACT:-$ROOT_DIR/android/app/build/outputs/apk/debug/app-debug.apk}"
