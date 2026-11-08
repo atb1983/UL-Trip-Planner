@@ -868,9 +868,9 @@
         const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
 
         selectionPool.push({
-          badge: '🔥 CELESTIAL WINDOW', icon: '🌌', time: '1', activity: actType,
+          badge: _inspT('dashboard.widget.inspiration.badge.celestialWindow','🔥 CELESTIAL WINDOW'), icon: '🌌', time: '1', activity: actType,
           img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?w=1200&q=80',
-          text: `Hey! Wanna try to view ${imminentAstro.name}? Let's plan a <span class="insp-highlight-val">${randomDist}km</span> session near <span class="insp-highlight-loc">${tLabel}</span>!`,
+          text: _inspT('dashboard.widget.inspiration.text.celestialWindow','Hey! Wanna try to view {name}? Let\'s plan a <span class="insp-highlight-val">{km}km</span> session near <span class="insp-highlight-loc">{place}</span>!',{name:imminentAstro.name,km:randomDist,place:tLabel}),
           place: target, weight: astroWeight, requiresNasa: true
         });
       }
@@ -939,9 +939,9 @@
         if (target) {
           const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
           selectionPool.push({
-            badge: '🏹 RURAL AWARENESS', icon: '🟠', time: '2', activity: 'Hiking 🏔️',
+            badge: _inspT('dashboard.widget.inspiration.badge.ruralAwareness','🏹 RURAL AWARENESS'), icon: '🟠', time: '2', activity: 'Hiking 🏔️',
             img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&q=80',
-            text: `Hey! Do you wanna go for a mid-week <span class="insp-highlight-val">${randomDist}km</span> hike around <span class="insp-highlight-loc">${tLabel}</span>? Just stay alert for active hunting.`,
+            text: _inspT('dashboard.widget.inspiration.text.ruralAwareness','Hey! Do you wanna go for a mid-week <span class="insp-highlight-val">{km}km</span> hike around <span class="insp-highlight-loc">{place}</span>? Just stay alert for active hunting.',{km:randomDist,place:tLabel}),
             place: target, weight: ruralWeight, requiresGeo: true
           });
         }
@@ -960,9 +960,9 @@
         const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
 
         selectionPool.push({
-          badge: '🚀 NEW FRONTIER', icon: '🌍', time: '1', activity: actType,
+          badge: _inspT('dashboard.widget.inspiration.badge.newFrontier','🚀 NEW FRONTIER'), icon: '🌍', time: '1', activity: actType,
           img: target.img || FALLBACK_IMAGES[0],
-          text: `Hey! Wanna explore somewhere new? How about a <span class="insp-highlight-val">${randomDist}km</span> run near <span class="insp-highlight-loc">${tLabel}</span>?`,
+          text: _inspT('dashboard.widget.inspiration.text.newFrontier','Hey! Wanna explore somewhere new? How about a <span class="insp-highlight-val">{km}km</span> run near <span class="insp-highlight-loc">{place}</span>?',{km:randomDist,place:tLabel}),
           place: target, weight: frontierWeight, requiresGeo: true
         });
       }
@@ -997,10 +997,10 @@
 
         const pLabel = _inspirationPlaceLabel(randPlace, userLat, userLon);
         selectionPool.push({
-          badge: isMountain ? '🏔️ MOUNTAIN MISSION' : '🌲 LOCAL EXPLORATION',
+          badge: isMountain ? _inspT('dashboard.widget.inspiration.badge.mountainMission','🏔️ MOUNTAIN MISSION') : _inspT('dashboard.widget.inspiration.badge.localExploration','🌲 LOCAL EXPLORATION'),
           icon: act.icon, time: '2', activity: selectedActivityType,
           img: randPlace.img || FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-          text: `Hey! Do you wanna try to go for a ${act.label.toLowerCase()} of <span class="insp-highlight-val">${randomDist}km</span> near <span class="insp-highlight-loc">${pLabel}</span>?`,
+          text: _inspT('dashboard.widget.inspiration.text.activityNear','Hey! Do you wanna try to go for a {activity} of <span class="insp-highlight-val">{km}km</span> near <span class="insp-highlight-loc">{place}</span>?',{activity:act.label.toLowerCase(),km:randomDist,place:pLabel}),
           place: randPlace,
           routeDist: randomDist,
           weight: activityWeight, requiresGeo: true
@@ -1064,10 +1064,10 @@
         return h + ':' + (mn < 10 ? '0' : '') + mn + ' ' + ap;
       }
       let motif = null;
-      if (inGoldenAM)      motif = { emoji: '\u{1F305}', badge: '\u{1F305} GOLDEN HOUR — SUNRISE', desc: 'soft warm light, mist over ridges', bestTime: _fmtMin(sun.sunriseMinutes) };
-      else if (inGoldenPM) motif = { emoji: '\u{1F307}', badge: '\u{1F307} GOLDEN HOUR — SUNSET',  desc: 'long shadows, golden east-facing ridges', bestTime: _fmtMin(sun.sunsetMinutes) };
-      else if (inBluePre)  motif = { emoji: '\u{1F30C}', badge: '\u{1F535} BLUE HOUR — DAWN',      desc: 'still-blue sky against sleepy city lights', bestTime: _fmtMin(sun.sunriseMinutes) };
-      else if (inBluePost) motif = { emoji: '\u{1F535}', badge: '\u{1F535} BLUE HOUR — DUSK',      desc: 'deep saturated sky — perfect for silhouettes', bestTime: _fmtMin(sun.sunsetMinutes) };
+      if (inGoldenAM)      motif = { emoji: '\u{1F305}', badge: _inspT('dashboard.widget.inspiration.badge.goldenSunrise','🌅 GOLDEN HOUR — SUNRISE'), desc: _inspT('dashboard.widget.inspiration.desc.goldenSunrise','soft warm light, mist over ridges'), bestTime: _fmtMin(sun.sunriseMinutes) };
+      else if (inGoldenPM) motif = { emoji: '\u{1F307}', badge: _inspT('dashboard.widget.inspiration.badge.goldenSunset','🌇 GOLDEN HOUR — SUNSET'),  desc: _inspT('dashboard.widget.inspiration.desc.goldenSunset','long shadows, golden east-facing ridges'), bestTime: _fmtMin(sun.sunsetMinutes) };
+      else if (inBluePre)  motif = { emoji: '\u{1F30C}', badge: _inspT('dashboard.widget.inspiration.badge.blueDawn','🔵 BLUE HOUR — DAWN'),      desc: _inspT('dashboard.widget.inspiration.desc.blueDawn','still-blue sky against sleepy city lights'), bestTime: _fmtMin(sun.sunriseMinutes) };
+      else if (inBluePost) motif = { emoji: '\u{1F535}', badge: _inspT('dashboard.widget.inspiration.badge.blueDusk','🔵 BLUE HOUR — DUSK'),      desc: _inspT('dashboard.widget.inspiration.desc.blueDusk','deep saturated sky — perfect for silhouettes'), bestTime: _fmtMin(sun.sunsetMinutes) };
       const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName };
       const targetLabel = _inspirationPlaceLabel(target, userLat, userLon);
       if (motif && (inGoldenAM || inGoldenPM || inBluePre || inBluePost)) {
@@ -1077,7 +1077,7 @@
         selectionPool.push({
           badge: motif.badge, icon: motif.emoji, time: '1', activity: 'Walk \u{1F6B6}',
           img: magicImg,
-          text: `Hey! Wanna try a <span class="insp-highlight-val">${randomDist}km</span> walk and snap ${motif.desc} near <span class="insp-highlight-loc">${targetLabel}</span>? Best light around <span class="insp-highlight-val">${motif.bestTime}</span>. ${seasonCap} light is magic right now.`,
+          text: _inspT('dashboard.widget.inspiration.text.photoWindow','Hey! Wanna try a <span class="insp-highlight-val">{km}km</span> walk and snap {desc} near <span class="insp-highlight-loc">{place}</span>? Best light around <span class="insp-highlight-val">{time}</span>. {season} light is magic right now.',{km:randomDist,desc:motif.desc,place:targetLabel,time:motif.bestTime,season:seasonCap}),
           place: target, weight: photoWeight, requiresGeo: true
         });
       } else if (places.length > 0) {
@@ -1099,7 +1099,7 @@
         selectionPool.push({
           badge: seasonMeta.badge, icon: seasonMeta.icon, time: '2', activity: 'Hiking \u{1F3D4}\u{FE0F}',
           img: seasonImgs[seasonWord],
-          text: `Hey! ${seasonCap} is in full swing — how about a <span class="insp-highlight-val">${randomDist}km</span> hike near <span class="insp-highlight-loc">${targetLabel}</span> to ${seasonMeta.verb}?`,
+          text: _inspT('dashboard.widget.inspiration.text.seasonHike','Hey! {season} is in full swing — how about a <span class="insp-highlight-val">{km}km</span> hike near <span class="insp-highlight-loc">{place}</span> to {verb}?',{season:seasonCap,km:randomDist,place:targetLabel,verb:seasonMeta.verb}),
           place: target, weight: photoWeight * 0.6 // season card is softer when not time-aligned
         });
       }
@@ -1167,7 +1167,7 @@
               time: String(srDays),
               activity: actKey,
               img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-              text: `Hey! Wanna revisit your <span class="insp-highlight-loc">${_routeLbl}</span> route${_startSuffix}? Your saved <span class="insp-highlight-val">${routeKm}km</span> ${act.label.toLowerCase()} route is ready to go again.`,
+              text: _inspT('dashboard.widget.inspiration.text.revisitRoute','Hey! Wanna revisit your <span class="insp-highlight-loc">{route}</span> route{start}? Your saved <span class="insp-highlight-val">{km}km</span> {activity} route is ready to go again.',{route:_routeLbl,start:_startSuffix,km:routeKm,activity:act.label.toLowerCase()}),
               place: target, weight: savedRouteWeight, requiresGeo: false
             });
           }
