@@ -104,7 +104,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '[data-widget-state="mini"] .ht-body{display:none!important}'
     // ── Compact visual summary ──
     + '.ht-body{padding-top:2px}'
-    + '.ht-visual{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:14px;min-height:122px}'
+    + '.ht-visual{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:14px;min-height:112px}'
     + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:108px;height:108px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.28),transparent 17%),linear-gradient(145deg,rgba(96,165,250,0.22),rgba(14,116,144,0.18));border:1px solid rgba(96,165,250,0.42);box-shadow:inset 0 0 22px rgba(14,165,233,0.16),0 8px 24px rgba(14,116,144,0.18);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
     + '.ht-water-orb::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none;transition:border-color .35s ease}'
     + '.ht-water-fill{position:absolute;left:-12%;right:-12%;bottom:-22%;height:var(--ht-water-pct);border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.82),rgba(14,116,144,0.94));box-shadow:0 -5px 18px rgba(56,189,248,0.25);z-index:1;animation:ht-water-rise 1.1s cubic-bezier(0.22,1,0.36,1) both;transition:height .5s cubic-bezier(.22,1,.36,1),transform .5s cubic-bezier(.22,1,.36,1)}'
@@ -166,7 +166,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-pack-status.is-added{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     + '.ht-pack-status.is-missing{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
     + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite;flex:0 0 auto}'
-    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-txt{flex:1;min-width:0}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
+    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-lead{flex:1;min-width:0;font-size:10px;font-weight:850;color:#fde68a;letter-spacing:0.1px}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
     // The consumption line stays a FACT: same box as the doors, no chevron
     // and no hover, because there is nothing behind it to open.
     + '.htw-consumption-row{cursor:default}'
@@ -1075,16 +1075,21 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // and did nothing at all (user request: the card should tell the user where
     // to get more water). role=status rather than role=alert: this is a standing
     // fact about the plan, not an event, and it repaints with the card.
-    return '<div class="ht-resupply-warn" role="status">' +
+    // ONE line, not a paragraph (user request: "this is a widget so it should
+    // be simpler"): the card states the fact and the way out, while the
+    // shortfall, the carry cap and the tagged stops ride the tooltip and the
+    // region's accessible name. Nothing is lost, it just stops being a wall of
+    // text in a dashboard tile — and the full planner still prints the lot.
+    var detailTxt = parts.join(' \u00b7 ') + ' \u00b7 ' + limitTxt + ' \u2014 ' + whereTxt;
+    var leadTxt = _t('widget.hydration.resupplyLabelShort', 'Resupply needed');
+    return '<div class="ht-resupply-warn" role="status" title="' + _esc(detailTxt) + '" aria-label="' +
+        _esc(leadTxt + ': ' + detailTxt) + '">' +
       '<span class="ht-resupply-ico" aria-hidden="true">&#9888;&#65039;</span>' +
-      '<span class="ht-resupply-txt">' +
-        '<strong class="ht-resupply-lead">' + _esc(_t('widget.hydration.resupplyLabel', 'Resupply needed')) + '</strong> ' +
-        _esc(parts.join(' \u00b7 ')) + ' \u00b7 ' + _esc(limitTxt) + ' \u2014 ' + _esc(whereTxt) +
-      '</span>' +
+      '<span class="ht-resupply-lead">' + _esc(leadTxt) + '</span>' +
       '<button type="button" class="ht-resupply-cta" data-ht-resupply-route aria-label="' +
         _esc(_t('widget.hydration.resupplyCtaAria', 'Open the trip route to tag resupply stops')) +
         '" title="' + _esc(_t('widget.hydration.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '">' +
-        _esc(_t('widget.hydration.resupplyCta', 'Plan stops')) + '</button>' +
+        _esc(_t('widget.hydration.resupplyCtaShort', 'Plan stops')) + '</button>' +
     '</div>';
   }
 
