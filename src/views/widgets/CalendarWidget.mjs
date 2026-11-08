@@ -295,16 +295,24 @@ function buildWidgetHtml(props) {
     + '</div>';
 
   var body;
+  // Empty states lead with the card's own art and a title, then the action:
+  // a lone sentence beside a button read as a broken list rather than the
+  // invitation a new user needs. ONE builder, so both empty branches cannot
+  // drift apart (no trips / every trip already past).
+  var emptyCta = '<button type="button" class="wc-cta" data-wc-action="add" data-i18n="panel.calendar.addTrip">'
+    + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>';
+  function _wcEmpty(titleKey, titleFallback) {
+    return '<div class="wc-empty">'
+      + '<span class="wc-empty-art" aria-hidden="true">' + _iconHtml('wc-empty-img') + '</span>'
+      + '<p class="wc-empty-title" data-i18n="' + titleKey + '">' + _esc(_t(titleKey, titleFallback)) + '</p>'
+      + '<p class="wc-empty-txt" data-i18n="panel.calendar.emptyHint">' + _esc(_t('panel.calendar.emptyHint', 'Plan one and it appears here with its dates.')) + '</p>'
+      + emptyCta
+      + '</div>';
+  }
   if (!list.length) {
-    body = '<div class="wc-empty">'
-      + '<p class="wc-empty-txt" data-i18n="panel.calendar.empty">' + _esc(_t('panel.calendar.empty', 'No trips yet \u2014 plan one and it appears here.')) + '</p>'
-      + '<button type="button" class="wc-cta" data-wc-action="add" data-i18n="panel.calendar.addTrip">' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
-      + '</div>';
+    body = _wcEmpty('panel.calendar.emptyTitle', 'No trips yet');
   } else if (!up.length) {
-    body = '<div class="wc-empty">'
-      + '<p class="wc-empty-txt" data-i18n="widget.calendar.noUpcoming">' + _esc(_t('widget.calendar.noUpcoming', 'No upcoming trip \u2014 every trip in the calendar is past.')) + '</p>'
-      + '<button type="button" class="wc-cta" data-wc-action="add" data-i18n="panel.calendar.addTrip">' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
-      + '</div>';
+    body = _wcEmpty('widget.calendar.noUpcomingTitle', 'No upcoming trips');
   } else {
     // ── Today, then what is next ─────────────────────────────────────────
     // The trip you are on IS today's answer, so it is stated ONCE here: the
