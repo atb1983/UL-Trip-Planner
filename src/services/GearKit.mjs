@@ -3042,7 +3042,12 @@ var SUGGEST = {
     // walking and hiking, where the sandals are the right hot-band answer, and a
     // 520 g trail shoe is not what a runner wears in the heat. A runner still
     // wears SHOES, just lighter ones.
-    { name: 'Light Running Shoes',  icon: '👟', layer: 'shoes',  wt: '280 g', temp: ['range15_18', 'gt18'], act: ['running'], replaceOnSevere: true },
+    // 200 g, not 280 g: a "light running shoe" heavier than the 230 g UL trail
+    // runner made the UL row a lighter, wider replacement for it, so the closet's
+    // duplicate view offered to sell the road shoe on 50 g (user report 2026-11).
+    // The two are different garments for different ground; the weight is what
+    // the model can state honestly.
+    { name: 'Light Running Shoes',  icon: '👟', layer: 'shoes',  wt: '200 g', temp: ['range15_18', 'gt18'], act: ['running'], replaceOnSevere: true },
     // Sandals are a WALKING/HIKING choice and are NOT offered to a runner:
     // nothing else in the row was activity-split, so a 30 °C run was handed
     // trail sandals (the user report). The axis already carried every other

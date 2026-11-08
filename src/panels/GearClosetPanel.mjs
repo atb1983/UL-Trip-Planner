@@ -1203,7 +1203,13 @@
     // one another even when their temperature bands match (user example).
     if (/\b(boots?|shoes?|sneakers?|trainers?|runners?|sandals?)\b/.test(n)) k.push('footwear');
     if (/\bboots?\b/.test(n)) k.push('boot');
-    else if (/\b(shoes?|sneakers?|trainers?|runners?|sandals?)\b/.test(n)) k.push('shoe');
+    // Sandals are their own kind, like boots: an open shoe is not the thing a
+    // closed runner replaces (user report 2026-11: the duplicate view kept a
+    // 230 g trail runner and offered to sell the trail sandals beside it). The
+    // same "different garments are not interchangeable" rule that already keeps
+    // boots out of the shoe role.
+    else if (/\bsandals?\b/.test(n)) k.push('sandals');
+    else if (/\b(shoes?|sneakers?|trainers?|runners?)\b/.test(n)) k.push('shoe');
     if (/\b(rain|hardshell|hard\s?shell|waterproof|storm)\b/.test(n)) k.push('rain');
     if (/\bsoftshell\b|\bsoft\s?shell\b|\bsoft\b/.test(n)) k.push('soft');
     if (/\bwind\w*\b/.test(n)) k.push('wind');
