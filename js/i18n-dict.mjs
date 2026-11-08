@@ -3982,6 +3982,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.supportFull.footer': 'Trip Dialed · free ultralight trip planner',
     // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
     'shell.footer.report': 'Report issue or feature',
+    // Shell footer chrome — build-mode chip (ChromeMounts.mjs): the
+    // Production / Development word next to the build version.
+    'shell.footer.buildProd': 'Production',
+    'shell.footer.buildDev': 'Development',
     // Shell footer chrome — network status dot + popover (ChromeMounts.mjs)
     'shell.network.aria': 'Network status',
     'shell.network.title': 'Network status',
@@ -13337,6 +13341,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.supportFull.footer': 'Trip Dialed · planificador de viajes ultraligero gratuito',
     // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
     'shell.footer.report': 'Reportar un problema o sugerir una función',
+    // Shell footer chrome — chip de modo de compilación (ChromeMounts.mjs):
+    // la palabra Producción / Desarrollo junto a la versión.
+    'shell.footer.buildProd': 'Producción',
+    'shell.footer.buildDev': 'Desarrollo',
     // Shell footer chrome — network status dot + popover (ChromeMounts.mjs)
     'shell.network.aria': 'Estado de la red',
     'shell.network.title': 'Estado de la red',

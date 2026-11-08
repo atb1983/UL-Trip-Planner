@@ -833,12 +833,16 @@ function _renderTopbarWeatherState(container) {
   weatherPill.classList.add('w-live');
   if (weatherPill.getAttribute('data-w-state') !== 'live') {
     weatherPill.setAttribute('data-w-state', 'live');
-    weatherPill.innerHTML = '<span aria-hidden="true" style="margin-right:2px;">' + ((window.UL_ICONS && window.UL_ICONS.sun) || '☀️') + '</span>' +
+    // Polished live layout (user request): a pulsing live dot leads,
+    // sunrise/sunset follow, and the temperature is the focal readout
+    // (Sora, larger). The old leading ☀️ sun glyph is gone — it
+    // duplicated the sunrise/sunset icons beside it.
+    weatherPill.innerHTML = '<span class="tw-live-dot" aria-hidden="true"><span class="tw-live-dot-core"></span></span>' +
       '<span id="tw-sunrise" title="' + _esc(_topbarT('panel.sky.sunrise', 'Sunrise')) + '"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunrise) || '') + '</span><span class="tw-time">--:--</span></span>' +
       '<span class="tw-sep" aria-hidden="true"></span>' +
       '<span id="tw-sunset" title="' + _esc(_topbarT('panel.sky.sunset', 'Sunset')) + '"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunset) || '🌇') + '</span><span class="tw-time">--:--</span></span>' +
       '<span class="tw-sep-dot" aria-hidden="true">·</span>' +
-      '<span aria-hidden="true" style="margin-right:1px;">' + ((window.UL_ICONS && window.UL_ICONS.temp) || '🌡️') + '</span>' +
+      '<span class="tw-temp-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.temp) || '🌡️') + '</span>' +
       '<span id="tw-temp">—°</span><span class="tw-sep-dot" aria-hidden="true">·</span>' +
       '<span id="tw-sync">---</span>';
   }
@@ -1443,12 +1447,12 @@ function globalMountTopbar(container) {
       </div>
       <div class="topbar-right">
          <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" style="display:none">
-           <span aria-hidden="true" style="margin-right:2px;">${window.UL_ICONS.sun}</span>
+           <span class="tw-live-dot" aria-hidden="true"><span class="tw-live-dot-core"></span></span>
            <span id="tw-sunrise" title="${_topbarT('panel.sky.sunrise', 'Sunrise')}"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunrise}</span><span class="tw-time">--:--</span></span>
            <span class="tw-sep" aria-hidden="true"></span>
            <span id="tw-sunset" title="${_topbarT('panel.sky.sunset', 'Sunset')}"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunset}</span><span class="tw-time">--:--</span></span>
            <span class="tw-sep-dot" aria-hidden="true">·</span>
-           <span aria-hidden="true" style="margin-right:1px;">${window.UL_ICONS.temp}</span>
+           <span class="tw-temp-ico" aria-hidden="true">${window.UL_ICONS.temp}</span>
            <span id="tw-temp">—°</span>
            <span class="tw-sep-dot" aria-hidden="true">·</span>
            <span id="tw-sync">---</span>
@@ -2638,6 +2642,38 @@ function globalMountFooter(container) {
     const safeNetErrorValue = String(net.lastError ? net.lastError.message : '—')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    // Build mode + version (user request: the footer should say whether
+    // this is a production or development build, and which version).
+    // The build injects the authoritative signals: __BUILD_STAMP.mode
+    // (scripts/build-stamp.mjs via vite.config.mjs) and __APP_MODE.
+    // An unstamped document is a dev render (BootLog.mjs reports it the
+    // same way), so the fallback is Development, never a guessed
+    // Production. The version is CLIENT_VERSION_ID (the ver.html stamp
+    // regenerated every build); escape it like every innerHTML value.
+    var _buildMode = 'development';
+    try {
+      var _stampMode = (window.__BUILD_STAMP && window.__BUILD_STAMP.mode) || window.__APP_MODE;
+      if (_stampMode === 'production' || _stampMode === 'development') {
+        _buildMode = _stampMode;
+      } else if (typeof document !== 'undefined' && document.querySelector
+        && document.querySelector('script[src*="@vite/client"]')) {
+        _buildMode = 'development';
+      } else if (typeof CLIENT_VERSION_ID !== 'undefined'
+        && String(CLIENT_VERSION_ID).trim()
+        && String(CLIENT_VERSION_ID).trim() !== 'local-dev') {
+        _buildMode = 'production';
+      }
+    } catch (_) { /* best-effort — Development is the honest fallback */ }
+    var _buildModeKey = _buildMode === 'production' ? 'shell.footer.buildProd' : 'shell.footer.buildDev';
+    var _buildModeLabel = _buildMode === 'production' ? 'Production' : 'Development';
+    var safeBuildModeLabel = String(_topbarT(_buildModeKey, _buildModeLabel))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    var _buildVersion = (typeof CLIENT_VERSION_ID !== 'undefined' && String(CLIENT_VERSION_ID).trim())
+      ? String(CLIENT_VERSION_ID).trim() : 'dev';
+    var safeBuildVersion = String(_buildVersion)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     container.innerHTML = `
       <div class="footer-inner">
         <!-- Live current date + time pill (user request): the active-trip
@@ -2663,7 +2699,8 @@ function globalMountFooter(container) {
         <span class="footer-right">
           <span class="footer-build-info">
             <span class="footer-build-label">BUILD</span>
-            <span class="footer-build-version">${(typeof CLIENT_VERSION_ID !== 'undefined' && String(CLIENT_VERSION_ID).trim()) ? String(CLIENT_VERSION_ID).trim() : 'dev'}</span>
+            <span class="footer-build-mode" data-build-mode="${_buildMode}" data-i18n="${_buildModeKey}">${safeBuildModeLabel}</span>
+            <span class="footer-build-version">${safeBuildVersion}</span>
           </span>
           <button type="button" class="footer-report" id="footer-report"
             title="${safeReportLabel}" aria-label="${safeReportLabel}"
