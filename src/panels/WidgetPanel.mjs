@@ -85,7 +85,7 @@ var WIDGET_PANEL_ID = 'widgets';
       cat.push({
         id: w.id,
         emoji: w.icon,
-        name: w.label,
+        name: (function(){ try{ if(typeof window!=='undefined'&&window.globalT&&w&&w.id){ var k='widget.catalogue.'+w.id; var v=window.globalT(k); if(v&&v!==k) return v; } }catch(_){} return w.label; })(),
         categoryId: w.category || '',
         category: _CAT_LABELS[w.category] || w.category || '',
         type: w.type,

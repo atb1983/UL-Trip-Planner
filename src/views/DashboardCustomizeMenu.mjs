@@ -171,6 +171,7 @@
       }
     } catch (_) {}
     var label = (meta && meta.label) || entry.name;
+    try { if (typeof window !== 'undefined' && window.globalT && entry.name) { var lk = 'widget.catalogue.' + entry.name; var lv = window.globalT(lk); if (lv && lv !== lk) label = lv; } } catch (_) {}
     var icon = (meta && meta.icon) || '🧩';
     var isVisible = vis[entry.slotId] !== false; // absent key = visible
 

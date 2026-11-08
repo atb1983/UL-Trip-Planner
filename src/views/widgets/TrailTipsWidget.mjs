@@ -30,6 +30,18 @@
   // TrailTipsWidget.tests.js asserts that uniqueness.
   import { markTipViewed } from './trip-dialer-facts.mjs';
 
+  function _ttSlug(title) { return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function _ttTipText(tip, field, fallback) {
+    try {
+      if (typeof window !== 'undefined' && window.globalT && tip && tip.title) {
+        var k = 'widget.trailTip.' + _ttSlug(tip.title) + '.' + field;
+        var v = window.globalT(k);
+        if (v && v !== k) return v;
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
   function trailTipKey(tip) {
     return tip && tip.title ? 'trail:' + tip.title : '';
   }
@@ -153,7 +165,7 @@
 
   var TEMPLATE =
     window.BaseWidget.container(
-      window.BaseWidget.header('💡', 'Trail Tips', null, {
+      window.BaseWidget.header('💡', ((typeof window!=='undefined'&&window.globalT&&window.globalT('dashboard.widget.missionTips.title'))||'Trail Tips'), null, {
         titleId: 'tt-widget-title',
         i18nKey: 'widget.title.trailTips'
       }) +
@@ -234,10 +246,10 @@
       currentIdx = idx;
       var tip = tips[idx];
       if (emojiEl) emojiEl.textContent = tip.emoji;
-      if (titleEl) titleEl.textContent = tip.title;
-      if (bodyEl) bodyEl.textContent = tip.body || tip.desc || '';
+      if (titleEl) titleEl.textContent = _ttTipText(tip,'title',tip.title);
+      if (bodyEl) bodyEl.textContent = _ttTipText(tip,'body',tip.body || tip.desc || '');
       if (miniEmojiEl) miniEmojiEl.textContent = tip.emoji;
-      if (miniTitleEl) miniTitleEl.textContent = tip.title;
+      if (miniTitleEl) miniTitleEl.textContent = _ttTipText(tip,'title',tip.title);
     }
 
     function nextTip() {

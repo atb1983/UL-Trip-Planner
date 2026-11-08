@@ -10,6 +10,8 @@
     return fallback;
   }
 
+  function _ttSlug(title){ return String(title||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
+  function _ttTip(tip,field){ try{ if(typeof window!=='undefined'&&window.globalT&&tip&&tip.title){ var k='widget.trailTip.'+_ttSlug(tip.title)+'.'+field; var v=window.globalT(k); if(v&&v!==k) return v; } }catch(_){ } return tip ? (tip[field]||'') : ''; }
   function _esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
@@ -47,8 +49,8 @@
         '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
           '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + t.emoji + '</span>' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;margin-bottom:2px;">' + t.title + '</div>' +
-            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + t.body + '</div>' +
+            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;margin-bottom:2px;">' + _esc(_ttTip(t,'title')) + '</div>' +
+            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _esc(_ttTip(t,'body')) + '</div>' +
           '</div>' +
         '</div>';
     }
