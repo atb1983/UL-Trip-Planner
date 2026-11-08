@@ -6743,11 +6743,13 @@ async function runTests() {
     const gcCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(/\.sp-detail-weight-type \{[^}]*margin:\s*0/.test(gcCss),
       'weight-type chip neutralizes the legacy button margin-top leak (margin: 0)');
-    // ⋯ overflow trigger + menu live in the subpanel HEAD-ACTIONS slot
-    // (user request: sp-detail-more belongs in the insp-subpanel-head, left
-    // of the ✕ close button), so they're no longer in the body html.
+    // ⋯ overflow trigger + menu live in the pinned FOOTER, far right after
+    // Edit (user request: moved out of the subpanel head — the head keeps
+    // only the ✕ close button), so they're in neither head actions nor body.
     const headActions = captured.opts.headerActions || '';
-    t.assert(headActions.indexOf('data-gc-detail-more') !== -1, 'header ⋯ overflow trigger renders (in head actions)');
+    const footerActionsEarly = captured.opts.footerActions || '';
+    t.assert(headActions.indexOf('data-gc-detail-more') === -1, 'no ⋯ overflow trigger in the subpanel head');
+    t.assert(footerActionsEarly.indexOf('data-gc-detail-more') !== -1, '⋯ overflow trigger renders in the footer');
     t.assert(html.indexOf('data-gc-detail-more') === -1, '⋯ trigger no longer renders inside the detail body');
     // Header-meta (eyebrow + name) was removed per user request: the head
     // holds ONLY the ⋯ overflow, and the item name lives in the hero visual
@@ -6756,9 +6758,9 @@ async function runTests() {
       'header-meta (eyebrow + name block) is removed from the detail header');
     t.assert(html.indexOf('sp-detail-hero-name') !== -1 && html.indexOf('>Tent</div>') !== -1,
       'item name relocated into the hero visual (sp-detail-hero-name)');
-    t.assert(headActions.indexOf('data-gc-detail="export"') !== -1, 'overflow menu includes Export (single-item CSV)');
-    t.assert(headActions.indexOf('data-gc-detail="delete"') !== -1, 'overflow menu includes Delete');
-    t.assert(headActions.indexOf('data-gc-detail="trip"') === -1 && headActions.indexOf('data-gc-detail="optimizer"') === -1,
+    t.assert(footerActionsEarly.indexOf('data-gc-detail="export"') !== -1, 'overflow menu includes Export (single-item CSV)');
+    t.assert(footerActionsEarly.indexOf('data-gc-detail="delete"') !== -1, 'overflow menu includes Delete');
+    t.assert(footerActionsEarly.indexOf('data-gc-detail="trip"') === -1 && footerActionsEarly.indexOf('data-gc-detail="optimizer"') === -1,
       'overflow menu no longer includes Add to Current Trip / View in Optimizer (removed per user request)');
     // View in Optimizer must open the REGISTERED panel id ('gear-optimizer')
     // — the old 'optimizer' id matched no panel, so the action silently did
@@ -6772,19 +6774,19 @@ async function runTests() {
     optWin.globalViewGearInOptimizerFromDetail(0);
     t.assert(shownPanelId === 'gear-optimizer',
       'View in Optimizer opens the registered gear-optimizer panel (got ' + shownPanelId + ')');
-    // Pinned footer bar: Cancel (no-bg, left) + Edit via the footerActions
-    // slot (Duplicate was removed from the footer per user request — it still
-    // lives in the ⋯ overflow menu), no standalone Delete button and no links
-    // row.
+    // Pinned footer bar: Edit + the ⋯ overflow at the far right via the
+    // footerActions slot (Cancel removed per user request — the head ✕
+    // closes; Duplicate still lives only in the ⋯ menu), no standalone
+    // Delete button and no links row.
     const footerActions = captured.opts.footerActions || '';
     t.assert(footerActions.indexOf('sp-detail-actions') !== -1
       && footerActions.indexOf('data-gc-detail="edit"') !== -1
-      && footerActions.indexOf('data-gc-detail="duplicate"') === -1,
-      'footer bar renders Edit through the pinned footer slot (Duplicate removed)');
-    t.assert(footerActions.indexOf('data-gc-detail="close"') !== -1
-      && footerActions.indexOf('sp-btn--cancel') !== -1
-      && footerActions.indexOf('data-gc-detail="close"') < footerActions.indexOf('data-gc-detail="edit"'),
-      'Cancel (no-bg) sits to the LEFT of Edit in the footer');
+      && footerActions.indexOf('sp-detail-more-item" role="menuitem" data-gc-detail="duplicate"') !== -1,
+      'footer bar renders Edit through the pinned footer slot (Duplicate lives only in the ⋯ menu)');
+    t.assert(footerActions.indexOf('data-gc-detail="close"') === -1
+      && footerActions.indexOf('sp-btn--cancel') === -1
+      && footerActions.indexOf('data-gc-detail="edit"') < footerActions.indexOf('data-gc-detail-more'),
+      'Cancel is removed and the ⋯ sits to the RIGHT of Edit in the footer');
     t.assert(html.indexOf('sp-detail-actions') === -1, 'actions bar no longer renders inside the scrollable body');
     t.assert(footerActions.indexOf('sp-btn--danger') === -1, 'no standalone Delete button in the footer bar (lives in ⋯ menu)');
     t.assert(html.indexOf('sp-detail-links') === -1, 'no second links row (moved into ⋯ menu)');
@@ -6858,8 +6860,9 @@ async function runTests() {
       && (opened[0].opts.props.html || '').indexOf('sp-detail-weight-val') !== -1,
       'subpanel body is the read-only item detail (weight hero present)');
     t.assert((opened[0].opts.footerActions || '').indexOf('data-gc-detail="edit"') !== -1
-      && (opened[0].opts.headerActions || '').indexOf('data-gc-detail-more') !== -1,
-      'detail actions (footer Edit / header ⋯) are wired');
+      && (opened[0].opts.footerActions || '').indexOf('data-gc-detail-more') !== -1
+      && (opened[0].opts.headerActions || '').indexOf('data-gc-detail-more') === -1,
+      'detail actions (footer Edit + footer ⋯, none in the head) are wired');
     const missing = gcWin.globalOpenGearItemDetail({ name: 'Not In Closet' });
     t.assert(missing === false && opened.length === 1,
       'item not in the closet → false, no subpanel (caller falls back)');
@@ -7381,49 +7384,50 @@ async function runTests() {
       'Edit footer bar is pinned below the scrollable body');
     t.assert(cssSrc.slice(cssSrc.indexOf('.sp-detail-actions {'), cssSrc.indexOf('.sp-detail-actions .sp-btn')).indexOf('position: sticky') === -1,
       'no sticky positioning inside the body (the panel transform breaks it — footer slot is the pin)');
-    // ⋯ overflow lives in the INSPECTOR SUBPANEL HEAD (user request), not
-    // the detail body: _buildDetailHtml returns headerActions and the body
-    // no longer carries sp-detail-header; the head wrapper renders the
-    // actions before the ✕ close button.
+    // ⋯ overflow lives in the pinned FOOTER (user request: moved out of
+    // the subpanel head), not the detail body: _buildDetailHtml returns
+    // an empty headerActions and the body no longer carries
+    // sp-detail-header; the footer bar carries Edit + the ⋯ trigger.
     const inspSrc = readSrc(path.join(__dirname, '..', 'shell', 'InspectorSlot.mjs'), 'utf8');
-    t.assert(src.indexOf('headerActions: headerActions') !== -1
+    t.assert(src.indexOf("var headerActions = '';") !== -1
       && src.indexOf("headerActions: built.headerActions") !== -1,
-      'gear detail returns headerActions through the subpanel head-actions slot');
+      'gear detail passes an empty headerActions (head keeps only the ✕ close)');
     t.assert(inspSrc.indexOf("opts.headerActions != null ? String(opts.headerActions) : ''") !== -1
       && inspSrc.indexOf('insp-subpanel-head-actions') !== -1,
       'InspectorSlot renders header actions in the head, before the ✕ close');
     t.assert(src.indexOf("var html = '<div class=\"sp-detail-wrap\">'" ) !== -1
       && src.indexOf("+ headerHtml") === -1,
       'sp-detail-header is no longer rendered in the detail body');
-    t.assert(src.indexOf('actionsEl.innerHTML = built.headerActions') !== -1,
-      'edit-refresh re-renders the head actions alongside the body');
+    t.assert(src.indexOf('if (actionsEl) {') !== -1
+      && src.indexOf('actionsEl.innerHTML = built.headerActions') !== -1,
+      'edit-refresh strips stale head actions alongside the body');
     t.assert(src.indexOf('footerActions: footerActions') !== -1
       && src.indexOf("footerActions: built.footerActions") !== -1,
-      'gear detail returns the Edit bar through the footer slot');
+      'gear detail returns the Edit + ⋯ bar through the footer slot');
     t.assert(src.indexOf('footerEl.innerHTML = built.footerActions') !== -1,
       'edit-refresh re-renders the pinned footer');
-    t.assert(/action === 'close'[\s\S]{0,400}closeSubPanel\(\)/.test(src),
-      'Cancel routes to closeSubPanel() — dismisses the subpanel, never the whole inspector');
+    t.assert(src.indexOf('data-gc-detail=\"close\"') === -1 && src.indexOf('sp-btn--cancel') === -1,
+      'Cancel CTA is removed from the detail entirely (head ✕ closes)');
 
     // True bottom pinning: the footer slot lives BELOW the scrollable body
     // in the panel's flex column (flex:0 0 auto), so the bar can never
     // scroll away — no sticky/margin-top tricks needed.
     t.assert(footerRule.indexOf('padding: 12px 16px 14px') !== -1,
       'pinned footer gets its own padding (independent of the body scroll gutter)');
-    // Head-actions CSS: the trigger is a normal flex child (no absolute
-    // anchoring hack) and the head is the menu's positioning context.
-    t.assert(cssSrc.indexOf('[data-subpanel="gear-detail"] .insp-subpanel-head {') !== -1
+    // Footer-actions CSS: the ⋯ wrap is the menu's positioning context
+    // (position: relative) and the menu opens UPWARD from the footer,
+    // right-aligned under the trigger.
+    t.assert(cssSrc.indexOf('.sp-detail-more-wrap {') !== -1
       && cssSrc.indexOf('position: relative;') !== -1,
-      'gear-detail head is the overflow menu positioning context');
+      'the ⋯ footer wrap is the overflow menu positioning context');
     t.assert(cssSrc.indexOf('[data-subpanel="gear-detail"] .sp-detail-more-menu') !== -1
-      && cssSrc.indexOf('top: calc(100% + 4px);') !== -1,
-      'overflow menu drops below the head, right-aligned under the trigger');
-    // The ⋯ sits immediately left of the shell's 44px ✕ in the head; a 34px
-    // trigger read as a different-sized control. Both boxes are 44px now, and
-    // the glyph span fills its button.
+      && cssSrc.indexOf('bottom: calc(100% + 4px);') !== -1,
+      'overflow menu opens above the footer, right-aligned under the trigger');
+    // The ⋯ keeps the 44px touch target (a 34px trigger read as a
+    // different-sized control) and its glyph span fills the button.
     t.assert(/\.sp-detail-more \{[^}]*width:\s*44px[^}]*height:\s*44px/.test(cssSrc)
       && /\.sp-detail-more > span \{[^}]*width:\s*100%[^}]*height:\s*100%/.test(cssSrc),
-      'the ⋯ head trigger matches the 44px ✕ box and its glyph fills it');
+      'the ⋯ footer trigger keeps the 44px box and its glyph fills it');
     t.assert(cssSrc.indexOf('.sp-detail-header {') === -1,
       'orphaned .sp-detail-header rule removed');
 
