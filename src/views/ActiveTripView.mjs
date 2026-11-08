@@ -15937,7 +15937,7 @@ function atReviewHazards() {
     var _gRow = atGearPackCautionText();
     if (_gRow) {
       _hasGearRow = true;
-      _mealGearRows.push({ name: 'Gear pack not confirmed \u2014 ' + _gRow.text, title: 'Gear pack not confirmed', sub: _gRow.text, emoji: '\uD83C\uDF92' });
+      _mealGearRows.push({ name: _atT('at.dialog.gearPackConfirm.itemLabel', 'Gear pack not confirmed — ') + _gRow.text, title: _atT('at.dialog.gearPackConfirm.itemTitle', 'Gear pack not confirmed'), sub: _gRow.text, emoji: '\uD83C\uDF92' });
     }
   } catch (_) {}
   // Each hazard rides as { title, sub, severity, time } — NOT a pre-merged
