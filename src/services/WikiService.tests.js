@@ -154,6 +154,52 @@ async function run() {
       global.window.globalLocationStore = savedStore;
     }
 
+    // Persistence: the summary must survive a RELOAD. The in-memory TTL cache
+    // died with the page, so a place reopened after a refresh re-asked
+    // Wikipedia and showed an empty block until the answer landed.
+    const lsBacking = new Map();
+    global.window.localStorage = {
+      getItem(k) { return lsBacking.has(k) ? lsBacking.get(k) : null; },
+      setItem(k, v) { lsBacking.set(k, String(v)); },
+      removeItem(k) { lsBacking.delete(k); },
+    };
+    try {
+      global.fetch = function () {
+        fetchCalls += 1;
+        return Promise.resolve({
+          ok: true,
+          json() {
+            return Promise.resolve({
+              extract: 'Cached on disk',
+              thumbnail: { source: 'https://upload.wikimedia.org/persisted-thumb.jpg' },
+              content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Persisted_Place' } },
+            });
+          },
+        });
+      };
+      const persisted = await WikiService.getSummary('Persisted Place');
+      assert.strictEqual(persisted.summary, 'Cached on disk', 'the first lookup resolves normally');
+      assert.ok(lsBacking.has('td_wiki_summary_v1'), 'the summary is mirrored to td_wiki_summary_v1');
+
+      // A fresh module instance IS a reload: no memory cache, same storage.
+      const reloadUrl = 'file://' + path.resolve(__dirname, 'WikiService.mjs') + '?reload=' + Date.now();
+      const fresh = (await import(reloadUrl)).WikiService;
+      const syncHit = fresh.getCachedSummary('Persisted Place');
+      assert.ok(syncHit && syncHit.summary === 'Cached on disk',
+        'getCachedSummary answers synchronously from the persisted mirror');
+      const callsBefore = fetchCalls;
+      const afterReload = await fresh.getSummary('Persisted Place');
+      assert.strictEqual(afterReload.summary, 'Cached on disk', 'a reload still resolves the summary');
+      assert.strictEqual(fetchCalls, callsBefore,
+        'a reload reads the persisted summary WITHOUT another Wikipedia request');
+
+      // Clearing really clears both layers.
+      fresh.clearCache();
+      assert.strictEqual(lsBacking.has('td_wiki_summary_v1'), false, 'clearCache removes the persisted mirror');
+    } finally {
+      delete global.window.localStorage;
+    }
+
     console.log('WikiService tests passed');
   } finally {
     global.window = previousWindow;
