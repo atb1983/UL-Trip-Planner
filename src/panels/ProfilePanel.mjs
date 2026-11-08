@@ -505,15 +505,20 @@
           + '<option value="male"' + (p.sex === 'male' ? ' selected' : '') + '>' + _esc(_t('panel.profile.sexMale', 'Male')) + '</option>'
           + '</select></div>'
           + '</div></details>'
-          + '<div class="prof-edit-actions">'
-          + '<div class="prof-edit-field prof-edit-error" id="prof-edit-error" role="alert" aria-live="polite"></div>'
-          + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-edit-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
-          + '</div>'
-          + '</div>'
           + '</div>';
+        // The Save row is NOT in the body. The sub-panel's transform and
+        // backdrop-filter create a containing block, so `position: sticky`
+        // cannot pin inside the scrolling body (see InspectorSlot.openSubPanel);
+        // the footer slot is rendered outside it. Keeping the button — and the
+        // error that explains a refused save — down there means they stay where
+        // the user is looking however far the form has scrolled.
         window.globalRightInspector.openSubPanel('profile-edit', {
           title: _t('panel.profile.edit', 'Edit profile'),
           icon: '✏️',
+          footerActions: '<div class="prof-edit-actions">'
+            + '<div class="prof-edit-error" id="prof-edit-error" role="alert" aria-live="polite"></div>'
+            + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-edit-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
+            + '</div>',
           props: { html: editHtml }
         });
         // Wire save button after DOM injection + focus first input

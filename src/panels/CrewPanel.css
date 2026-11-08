@@ -238,36 +238,61 @@
    ═══════════════════════════════════════════════════════════════════ */
 .cv2-form-field{margin-bottom:16px}
 #edit-weight-section .cv2-form-field{margin-bottom:4px}
-.cv2-form-label{font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px}
-.cv2-form-input{width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:12px 14px;color:var(--text-primary,#f8fafc);font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;transition:border-color 0.15s,box-shadow 0.15s}
-.cv2-form-input:focus{border-color:rgba(6,182,212,0.5);box-shadow:0 0 0 3px rgba(6,182,212,0.08)}
-.cv2-form-input::placeholder{color:var(--text-tertiary,#64748b);font-size:13px}
+/* Field chrome matches the profile edit form (user request: the two forms
+   should read as one): same label treatment, 44px control, hover /
+   focus-visible / invalid states, and the unit drawn INSIDE the control. */
+.cv2-form-label{font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px}
+.cv2-form-input{width:100%;min-height:44px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:10px 12px;color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;line-height:1.4;outline:none;box-sizing:border-box;transition:border-color 0.15s,background-color 0.15s,box-shadow 0.15s}
+.cv2-form-input:hover{border-color:rgba(255,255,255,0.20);background-color:rgba(255,255,255,0.06)}
+.cv2-form-input:focus{border-color:rgba(6,182,212,0.55);background-color:rgba(6,182,212,0.06);box-shadow:0 0 0 3px rgba(6,182,212,0.14)}
+.cv2-form-input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.cv2-form-input::placeholder{color:var(--text-tertiary,#64748b);font-size:13px;opacity:1}
+.cv2-form-input:disabled{opacity:.55;cursor:not-allowed}
+.cv2-form-input[aria-invalid="true"]{border-color:rgba(239,68,68,0.60);box-shadow:0 0 0 3px rgba(239,68,68,0.14)}
 .cv2-form-input-wrap{display:flex;gap:8px}
-.cv2-form-textarea{width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:12px 14px;color:var(--text-primary,#f8fafc);font-size:14px;font-family:inherit;outline:none;resize:vertical;box-sizing:border-box;min-height:80px;transition:border-color 0.15s,box-shadow 0.15s}
-.cv2-form-textarea:focus{border-color:rgba(6,182,212,0.5);box-shadow:0 0 0 3px rgba(6,182,212,0.08)}
-.cv2-form-textarea::placeholder{color:var(--text-tertiary,#64748b);font-size:13px}
+.cv2-form-textarea{width:100%;min-height:84px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:10px 12px;color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;line-height:1.5;outline:none;resize:vertical;box-sizing:border-box;transition:border-color 0.15s,background-color 0.15s,box-shadow 0.15s}
+.cv2-form-textarea:hover{border-color:rgba(255,255,255,0.20);background-color:rgba(255,255,255,0.06)}
+.cv2-form-textarea:focus{border-color:rgba(6,182,212,0.55);background-color:rgba(6,182,212,0.06);box-shadow:0 0 0 3px rgba(6,182,212,0.14)}
+.cv2-form-textarea:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.cv2-form-textarea::placeholder{color:var(--text-tertiary,#64748b);font-size:13px;opacity:1}
 .cv2-form-slider{width:100%;accent-color:var(--accent,#06b6d4);height:6px;border-radius:3px}
 /* OPTIONAL "better estimates" disclosure — collapsed by default. Scoped to
    .cv2-form-optional so nothing here leaks into the global cascade. */
-.cv2-form-optional{margin-bottom:16px;border:1px solid rgba(255,255,255,0.12);border-radius:8px;background:rgba(255,255,255,0.03)}
-.cv2-form-optional summary{padding:10px 14px;min-height:44px;box-sizing:border-box;display:flex;align-items:center;gap:7px;cursor:pointer;list-style:none;font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px}
+.cv2-form-optional{margin-bottom:16px;border:1px solid rgba(255,255,255,0.10);border-radius:12px;background-color:rgba(255,255,255,0.025);overflow:hidden;transition:border-color 0.15s,background-color 0.15s}
+.cv2-form-optional:hover{border-color:rgba(255,255,255,0.18)}
+.cv2-form-optional[open]{border-color:rgba(6,182,212,0.28);background-color:rgba(6,182,212,0.035)}
+/* Sentence case at reading size: this is a section title, not a field label,
+   so it must not shout in caps like one. */
+.cv2-form-optional summary{padding:10px 14px;min-height:44px;box-sizing:border-box;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text-secondary,#94a3b8);transition:color 0.15s}
+.cv2-form-optional summary:hover,.cv2-form-optional[open] summary{color:var(--text-primary,#f8fafc)}
 .cv2-form-optional summary::-webkit-details-marker{display:none}
-.cv2-form-optional summary::before{content:'\25B8';font-size:10px;color:var(--accent,#06b6d4);transition:transform 0.15s}
-.cv2-form-optional[open] summary::before{transform:rotate(90deg)}
-.cv2-form-optional summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px;border-radius:8px}
-.cv2-form-optional-body{padding:0 14px 4px}
-.cv2-form-hint{margin:0 0 12px;font-size:11px;line-height:1.45;color:var(--text-tertiary,#64748b)}
-.cv2-form-select{width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:12px 14px;color:var(--text-primary,#f8fafc);font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;cursor:pointer;transition:border-color 0.15s,box-shadow 0.15s}
-.cv2-form-select:focus{border-color:rgba(6,182,212,0.5);box-shadow:0 0 0 3px rgba(6,182,212,0.08)}
-.cv2-form-inline{display:flex;align-items:center;gap:8px}
-.cv2-form-inline .cv2-form-input{flex:1;min-width:0}
-.cv2-form-unit{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--text-tertiary,#64748b)}
+.cv2-form-optional summary::before{content:'';flex:0 0 auto;width:6px;height:6px;border-radius:50%;background-color:var(--accent,#06b6d4);opacity:.8}
+.cv2-form-optional summary::after{content:'';margin-left:auto;flex:0 0 auto;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);opacity:.7;transition:transform 0.15s}
+.cv2-form-optional[open] summary::after{transform:rotate(-135deg)}
+.cv2-form-optional summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px;border-radius:12px}
+.cv2-form-optional-body{display:flex;flex-direction:column;gap:14px;padding:14px 14px 16px;border-top:1px solid rgba(255,255,255,0.06)}
+.cv2-form-optional-body .cv2-form-field{margin-bottom:0}
+.cv2-form-optional-body .cv2-form-hint{margin:0}
+.cv2-form-hint{margin:0 0 12px;font-size:11px;line-height:1.5;color:var(--text-tertiary,#64748b)}
+.cv2-form-select{width:100%;min-height:44px;-webkit-appearance:none;appearance:none;background-color:rgba(255,255,255,0.045);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%2394a3b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:10px 36px 10px 12px;color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;line-height:1.4;outline:none;box-sizing:border-box;cursor:pointer;transition:border-color 0.15s,background-color 0.15s,box-shadow 0.15s}
+.cv2-form-select:hover{border-color:rgba(255,255,255,0.20);background-color:rgba(255,255,255,0.06)}
+.cv2-form-select:focus{border-color:rgba(6,182,212,0.55);background-color:rgba(6,182,212,0.06);box-shadow:0 0 0 3px rgba(6,182,212,0.14)}
+.cv2-form-select:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* Value + unit read as ONE control: the unit is an inset suffix and the group
+   (not the bare input) carries the focus ring. */
+.cv2-form-inline{display:flex;align-items:stretch;overflow:hidden;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background-color:rgba(255,255,255,0.045);transition:border-color 0.15s,background-color 0.15s,box-shadow 0.15s}
+.cv2-form-inline:hover{border-color:rgba(255,255,255,0.20)}
+.cv2-form-inline:focus-within{border-color:rgba(6,182,212,0.55);background-color:rgba(6,182,212,0.06);box-shadow:0 0 0 3px rgba(6,182,212,0.14)}
+.cv2-form-inline .cv2-form-input{flex:1 1 auto;min-width:0;min-height:42px;border:0;border-radius:0;background-color:transparent;box-shadow:none}
+.cv2-form-inline .cv2-form-input:hover,.cv2-form-inline .cv2-form-input:focus,.cv2-form-inline .cv2-form-input:focus-visible{outline:none;border-color:transparent;background-color:transparent;box-shadow:none}
+.cv2-form-unit{flex:0 0 auto;display:flex;align-items:center;padding:0 12px;font-size:11px;font-weight:700;letter-spacing:0.3px;text-transform:uppercase;color:var(--text-tertiary,#64748b);background-color:rgba(255,255,255,0.05);border-left:1px solid rgba(255,255,255,0.10)}
 .cv2-form-slider--purple{accent-color:#a78bfa}
 /* padding:0 16px overrides the legacy unscoped `_forms.css`
    `input, select, button { padding: 20px }` leak that squeezed the
    label off-center inside the 48px CTA (AGENTS.md §5.2). */
 .cv2-form-btn{flex:1;height:48px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;transition:all 0.15s}
 .cv2-form-btn:active{transform:translateY(1px)}
+.cv2-form-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .cv2-form-btn--primary{border:1px solid rgba(6,182,212,0.40);background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.08));color:var(--accent,#06b6d4)}
 .cv2-form-btn--secondary{border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8)}
 .cv2-form-btn--secondary:hover{background:rgba(255,255,255,0.10);color:var(--text-primary,#f8fafc)}
