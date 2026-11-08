@@ -363,11 +363,10 @@ var TP_CSS = ''
   // a documented exception to the 44px target rule — it lives inside the
   // widget header beside the readiness dial, and the card body remains the
   // primary click target; this is a secondary door, not a primary action.
-  + '.tp-help-btn{font-family:var(--font-display,"Sora",sans-serif);flex-shrink:0;min-width:36px;height:28px;padding:0 8px;margin:0;border-radius:99px;border:1px solid rgba(254,202,202,0.55);background:linear-gradient(135deg,rgba(239,68,68,0.95),rgba(185,28,28,0.98));color:#fff;font-size:10px;font-weight:900;letter-spacing:0.7px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;box-shadow:0 0 0 1px rgba(239,68,68,0.22),0 2px 10px rgba(239,68,68,0.30);animation:tpSosPulse 2.6s ease-out infinite}'
-  + '.tp-help-btn:hover{animation:none;background:linear-gradient(135deg,#ef4444,#dc2626);border-color:#fecaca;color:#fff;box-shadow:0 0 0 2px rgba(239,68,68,0.35),0 4px 16px rgba(239,68,68,0.5)}'
-  + '.tp-help-btn:focus-visible{animation:none;outline:2px solid #fecaca;outline-offset:2px;box-shadow:0 0 0 4px rgba(239,68,68,0.35)}'
-  + '@keyframes tpSosPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0.42),0 2px 10px rgba(239,68,68,0.30)}50%{box-shadow:0 0 0 5px rgba(239,68,68,0),0 2px 14px rgba(239,68,68,0.42)}}'
-  + '.tp-span-1 .tp-help-btn{min-width:32px;height:25px;padding:0 6px;font-size:9px;letter-spacing:0.5px}'
+  + '.tp-help-btn{font-family:var(--font-display,"Sora",sans-serif);flex-shrink:0;width:28px;height:28px;padding:0;margin:0;border-radius:99px;border:1px solid rgba(239,68,68,0.28);background:rgba(239,68,68,0.14);color:#b91c1c;font-size:15px;font-weight:700;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;box-shadow:none}'
+  + '.tp-help-btn:hover{background:rgba(239,68,68,0.22);border-color:rgba(239,68,68,0.42);color:#991b1b}'
+  + '.tp-help-btn:focus-visible{outline:2px solid rgba(239,68,68,0.55);outline-offset:2px;box-shadow:none}'
+  + '.tp-span-1 .tp-help-btn{width:25px;height:25px;font-size:13px}'
   // Compact (1-Slot) dial — matches the mockup's mode-compact rule set.
   + '.tp-span-1 .td-readiness-dial{padding:3px 7px;gap:5px}'
   + '.tp-span-1 .dial-pct-label{font-size:10.5px}'
@@ -5038,9 +5037,9 @@ function mountTripDialerWidget(slotEl, props) {
   // a control that lies — and the same rule already hides this plugin's SOS
   // cell (`isPluginEnabled('travelHelper')`) a few cells away.
   var helpAria = _t(locale, 'dashboard.widget.tripDialer.helpAria', 'I have a problem — get step-by-step help');
-  var helpHtml = isPluginEnabled('travelHelper')
+   var helpHtml = isPluginEnabled('travelHelper')
     ? '<button type="button" class="tp-help-btn" id="tp-help-btn"'
-      + ' aria-label="' + _esc(helpAria) + '" title="' + _esc(helpAria) + '">SOS</button>'
+      + ' aria-label="' + _esc(helpAria) + '" title="' + _esc(helpAria) + '">?</button>'
     : '';
 
   // ── Mini-preview (collapsed state, user request) ────────────────
