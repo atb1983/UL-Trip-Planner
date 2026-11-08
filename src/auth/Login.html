@@ -1124,7 +1124,7 @@
       </div>
       <footer role="contentinfo">
         <div class="brand-bottom">
-          <a href="/terms.html" target="_blank"><span data-i18n="brand.terms">Terms</span></a>
+          <a href="/terms.html" target="_blank"><span data-i18n="brand.terms">Terms</span></a> <span aria-hidden="true">·</span> <a href="/terms.html#privacy" target="_blank" rel="noopener noreferrer"><span data-i18n="brand.privacy">Privacy</span></a>
           <!-- Phase 110 PR-N: mailto copy "Support" / "Soporte" kept as-is. It's a customer-service channel (mailto:support@...), not a BMC/Sponsor/donation ask. Stripe compliance renamed bmc.badge + bmc.aria in BOTH locales: EN: 'Support Us' → 'Support my work'; ES: 'Apóyanos' → 'Invítame un café' (badge) + 'Apoya el proyecto' → 'Invítame un café' (aria prefix). -->
           <a href="mailto:support@tripdialed.com?subject=Trip%20Dialed%20Support"><span data-i18n="brand.support">Support</span></a>
           <span data-i18n="brand.copyright">© 2026 Trip Dialed</span>
@@ -1178,7 +1178,7 @@
           <div class="input-group">
             <label class="input-label" for="login-email"><span data-i18n="auth.email.label">Email</span></label>
             <div class="input-wrapper">
-              <input type="email" id="login-email" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required>
+              <input type="email" id="login-email" name="username" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -1189,7 +1189,7 @@
           <div class="input-group">
             <label class="input-label" for="login-password"><span data-i18n="auth.password.label">Password</span></label>
             <div class="input-wrapper password-wrapper">
-              <input type="password" id="login-password" placeholder="Your password" data-i18n-placeholder="auth.password.placeholder" autocomplete="current-password"
+              <input type="password" id="login-password" name="password" placeholder="Your password" data-i18n-placeholder="auth.password.placeholder" autocomplete="current-password"
                 autocapitalize="none" spellcheck="false" enterkeyhint="go" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1222,7 +1222,7 @@
           <div class="input-group">
             <label class="input-label" for="register-username"><span data-i18n="auth.name.label">Name</span></label>
             <div class="input-wrapper">
-              <input type="text" id="register-username" placeholder="Your name" data-i18n-placeholder="auth.name.placeholder" autocomplete="name" autocapitalize="words" enterkeyhint="next" required>
+              <input type="text" id="register-username" name="displayName" placeholder="Your name" data-i18n-placeholder="auth.name.placeholder" autocomplete="name" autocapitalize="words" enterkeyhint="next" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -1233,7 +1233,7 @@
           <div class="input-group">
             <label class="input-label" for="register-email"><span data-i18n="auth.email.label">Email</span></label>
             <div class="input-wrapper">
-              <input type="email" id="register-email" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" required>
+              <input type="email" id="register-email" name="email" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -1244,7 +1244,7 @@
           <div class="input-group">
             <label class="input-label" for="register-password"><span data-i18n="auth.password.label">Password</span></label>
             <div class="input-wrapper password-wrapper">
-              <input type="password" id="register-password" placeholder="At least 6 characters" data-i18n-placeholder="auth.password.placeholder.short" autocomplete="new-password"
+              <input type="password" id="register-password" name="password" placeholder="At least 6 characters" data-i18n-placeholder="auth.password.placeholder.short" autocomplete="new-password"
                 autocapitalize="none" spellcheck="false" enterkeyhint="done" minlength="6" required>
               <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1273,7 +1273,7 @@
           <input type="hidden" id="register-turnstile-token" name="cf-turnstile-response">
           <div class="checkbox-row">
             <input type="checkbox" id="register-terms" required>
-            <label for="register-terms"><span data-i18n="auth.terms.checkbox">I agree to the</span> <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="terms-link"><span data-i18n="auth.terms.link">Terms &amp; Conditions</span></a></label>
+            <label for="register-terms"><span data-i18n="auth.terms.checkbox">I agree to the</span> <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="terms-link"><span data-i18n="auth.terms.link">Terms &amp; Conditions</span></a> <span data-i18n="auth.terms.and">and</span> <a href="/terms.html#privacy" target="_blank" rel="noopener noreferrer" class="terms-link"><span data-i18n="auth.terms.privacy">Privacy Policy</span></a></label>
           </div>
           <button type="submit" class="auth-btn" data-i18n-loading="auth.signup.loading"><span data-i18n="auth.signup.cta">Create Account</span></button>
         </form>
@@ -1283,7 +1283,7 @@
         <div id="error-message" class="error-message hidden" role="status" aria-live="polite" aria-atomic="true"></div>
         <div class="extra-links">
           <a href="/forgot-password.html"><span data-i18n="auth.forgot.link">Forgot password?</span></a>
-          <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="muted"><span data-i18n="auth.terms.muted">Terms</span></a>
+          <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="muted"><span data-i18n="auth.terms.muted">Terms</span></a> <span aria-hidden="true">·</span> <a href="/terms.html#privacy" target="_blank" rel="noopener noreferrer" class="muted"><span data-i18n="brand.privacy">Privacy</span></a>
         </div>
         <div class="divider"><span data-i18n="auth.divider">or</span></div>
         <a href="/api/auth/google" class="google-signin-btn" onclick="handleGoogleSignIn(event)">
