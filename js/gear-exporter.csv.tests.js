@@ -96,9 +96,9 @@ test('the backpack fields survive into the CSV (a round-trip needs them)', () =>
 const normKey = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function sheetHeadersFromServer() {
-  const src = fs.readFileSync(path.join(ROOT, 'server', 'rpc', 'gear-items.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'server', 'rpc', 'gear-items-sheets.js'), 'utf8');
   const m = /const MASTER_GEAR_HEADERS = \[\[([\s\S]*?)\]\]/.exec(src);
-  assert.ok(m, 'MASTER_GEAR_HEADERS not found in server/rpc/gear-items.js');
+  assert.ok(m, 'MASTER_GEAR_HEADERS not found in server/rpc/gear-items-sheets.js');
   // Drop the // comments inside the array literal before splitting on commas,
   // or a comment's words end up glued onto the next key.
   return m[1].replace(/\/\/[^\n]*/g, '').split(',')
@@ -121,11 +121,11 @@ test('every exported column normalizes onto a canonical sheet key', () => {
    through the server's own mapper — the function that turned 'Image URL' into
    nothing before — so the assertion is about the round-trip, not the spelling. */
 function loadSeedRowToSheetItem() {
-  const src = fs.readFileSync(path.join(ROOT, 'server', 'rpc', 'gear-items.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'server', 'rpc', 'gear-items-sheets.js'), 'utf8');
   const normStart = src.indexOf('function normHeaderKey(');
   const normEnd = src.indexOf('function sheetHeaderIndexes(', normStart);
   const start = src.indexOf('function seedRowToSheetItem(');
-  const end = src.indexOf('// Upsert a row for addGearItemServer', start);
+  const end = src.indexOf('module.exports', start);
   assert.ok(normStart !== -1 && normEnd > normStart, 'normHeaderKey could not be sliced out');
   assert.ok(start !== -1 && end > start, 'seedRowToSheetItem could not be sliced out');
   const stub = 'const parseSheetWeightType = (v) => { const n = parseInt(String(v), 10); return Number.isNaN(n) ? 0 : n; };';
@@ -175,7 +175,7 @@ test('description and image are read under BOTH spellings', () => {
 
 test('every header reader compares NORMALIZED keys (no exact-match relapse)', () => {
   const readers = [
-    'server/rpc/gear-items.js',
+    'server/rpc/gear-items-sheets.js',
     'src/repositories/GearRepository.mjs',
     'src/components/ImportDialog.html',
     'src/components/gearClosetData.mjs',
