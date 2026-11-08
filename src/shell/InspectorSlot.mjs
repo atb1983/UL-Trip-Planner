@@ -1290,7 +1290,7 @@ export class InspectorSlot {
       +     '<div class="h"><span class="insp-subpanel-icon">' + icon + '</span>'
       +       '<span class="insp-subpanel-title">' + _inspEscHtml(title) + '</span></div>'
       +     '<span class="insp-subpanel-head-actions">' + headerActions
-      +       '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="Close">✕</button>'
+      +       '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="' + _sheetT('shell.sheet.close', 'Close') + '">✕</button>'
       +     '</span>'
       +   '</div>'
       +   '<div class="insp-subpanel-body"></div>'
