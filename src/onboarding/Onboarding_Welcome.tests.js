@@ -948,6 +948,56 @@ async function runTests() {
       sandbox.window.dispatchEvent = saved.de;
       delete sandbox.CustomEvent;
     }
+
+    // Locale at signup (user request): a Spanish user must not find four
+    // English notes in My Notes on their first day. The seed resolves each
+    // note's key through the i18n bridge BEFORE it writes, so what lands in
+    // `td_notes` is copy in the locale the user is onboarding in.
+    const esDict = {
+      'onboarding.sampleNote.essentials': 'Lleva lo esencial para la ruta: mapa, frontal, botiquín, capas extra y un silbato.',
+      'onboarding.sampleNote.weather': 'Consulta el tiempo en el punto de partida antes de salir: en la montaña son habituales las tormentas de tarde.',
+      'onboarding.sampleNote.water': 'Planifica las recargas de agua: filtra en arroyos cada 5–8 km por la cresta.',
+      'onboarding.sampleNote.weight': 'Pesa la mochila después de prepararla: intenta un peso base por debajo de 4,5 kg.',
+    };
+    const savedT = sandbox.window.globalT;
+    sandbox.window.globalT = (key) => esDict[key] || key;
+    try {
+      mockLocalStorage.clear();
+      globalSeedSampleNotes();
+      const esNotes = JSON.parse(mockLocalStorage.getItem('td_notes'));
+      t.assert(Array.isArray(esNotes) && esNotes.length === 4
+        && esNotes.every((n) => /ruta|tiempo|agua|mochila/i.test(n.text)),
+        'a Spanish onboarding seeds the notes in Spanish (got ' + JSON.stringify(esNotes && esNotes.map((n) => n.text)) + ')');
+      t.assert(esNotes && esNotes[0].text === esDict['onboarding.sampleNote.essentials'],
+        'seeded copy is the dictionary value, not the English literal');
+    } finally {
+      sandbox.window.globalT = savedT;
+    }
+
+    // Bridge absent (early init / legacy build) → the English literal, never
+    // the raw key. globalT returns the key for a missing entry, so the fallback
+    // must be explicit.
+    const savedT2 = sandbox.window.globalT;
+    delete sandbox.window.globalT;
+    try {
+      mockLocalStorage.clear();
+      globalSeedSampleNotes();
+      const enNotes = JSON.parse(mockLocalStorage.getItem('td_notes'));
+      t.assert(Array.isArray(enNotes) && enNotes.length === 4
+        && enNotes.every((n) => !/^onboarding\./.test(n.text)),
+        'without the i18n bridge the notes keep their English copy (never a raw key)');
+    } finally {
+      sandbox.window.globalT = savedT2;
+    }
+
+    // The keys must exist in BOTH locales of the canonical dictionary — a
+    // missing Spanish entry would silently fall back and look translated
+    // only because the English literal is baked in.
+    const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    Object.keys(esDict).forEach((key) => {
+      const hits = (dictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "'", 'g')) || []).length;
+      t.assert(hits === 2, key + ' exists in both en and es (got ' + hits + ')');
+    });
   });
 
   // ── 10b. Language switcher (EN/ES) — user request ──────────────

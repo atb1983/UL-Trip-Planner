@@ -1645,12 +1645,29 @@
   // priority }. Persistence uses the same canonical TripDialedStorage
   // adapter (namespaced tripdialed.storage.v1.td_notes) with the legacy
   // flat-key fallback, and fires notes:changed so mounted widgets refresh.
+  // Each note carries an i18n key AND its English text: the seeded notes are
+  // written into the user's own data once, at signup, so the copy has to be
+  // resolved in the locale they are onboarding in — a Spanish user must not
+  // find four English notes in My Notes on their first day. `text` stays the
+  // fallback for a boot where the i18n bridge is not up yet (early init).
   const SAMPLE_HIKING_NOTES = [
-    { id: 'sample-note-essentials', emoji: '📌', text: 'Pack the hiking essentials: map, headlamp, first-aid kit, extra layers and a whistle.', priority: 'high' },
-    { id: 'sample-note-weather', emoji: '⚠️', text: 'Check the trailhead weather before you go — afternoon storms are common in the high country.', priority: 'high' },
-    { id: 'sample-note-water', emoji: '💧', text: 'Plan water refills: filter from streams every 5–8 km along the ridge.', priority: 'medium' },
-    { id: 'sample-note-weight', emoji: '🎒', text: 'Weigh your pack after packing — aim for a base weight under 4.5 kg.', priority: 'low' }
+    { id: 'sample-note-essentials', emoji: '📌', key: 'onboarding.sampleNote.essentials', text: 'Pack the hiking essentials: map, headlamp, first-aid kit, extra layers and a whistle.', priority: 'high' },
+    { id: 'sample-note-weather', emoji: '⚠️', key: 'onboarding.sampleNote.weather', text: 'Check the trailhead weather before you go — afternoon storms are common in the high country.', priority: 'high' },
+    { id: 'sample-note-water', emoji: '💧', key: 'onboarding.sampleNote.water', text: 'Plan water refills: filter from streams every 5–8 km along the ridge.', priority: 'medium' },
+    { id: 'sample-note-weight', emoji: '🎒', key: 'onboarding.sampleNote.weight', text: 'Weigh your pack after packing — aim for a base weight under 4.5 kg.', priority: 'low' }
   ];
+  // Resolve a note's copy in the CURRENT locale. globalT returns the key when
+  // the dictionary has no entry (or the bridge is not loaded), which is why the
+  // English literal above is kept as the fallback rather than returning the key.
+  function _sampleNoteText(n) {
+    try {
+      if (typeof window.globalT === 'function') {
+        var tr = window.globalT(n.key);
+        if (tr && tr !== n.key) return tr;
+      }
+    } catch (_) { /* fall through to the English literal */ }
+    return n.text;
+  }
   function globalSeedSampleNotes() {
     try {
       if (typeof window === 'undefined') return;
@@ -1671,7 +1688,7 @@
       if (existing.length > 0) return; // never clobber user notes
       var now = new Date().toISOString();
       var notes = SAMPLE_HIKING_NOTES.map(function (n) {
-        return { id: n.id, emoji: n.emoji, text: n.text, done: false, createdAt: now, priority: n.priority };
+        return { id: n.id, emoji: n.emoji, text: _sampleNoteText(n), done: false, createdAt: now, priority: n.priority };
       });
       if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
         window.TripDialedStorage.set('td_notes', notes, { migrate: true });
