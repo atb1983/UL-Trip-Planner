@@ -532,12 +532,11 @@ var HERO_TEMPLATE = `
               <span aria-hidden="true">🏆</span>
               <span data-bind="completed-trips-text"></span>
             </span>
+            <span class="trip-chip dashboard-chip dashboard-newuser-chip" hidden data-i18n-title="dashboard.tooltip.newUser">
+              <span aria-hidden="true">✨</span>
+              <span data-i18n="dashboard.hero.chip.newuser"></span>
+            </span>
           </div>
-
-          <span class="trip-chip dashboard-chip dashboard-newuser-chip" hidden data-i18n-title="dashboard.tooltip.newUser">
-            <span aria-hidden="true">✨</span>
-            <span data-i18n="dashboard.hero.chip.newuser"></span>
-          </span>
         </div>
       </div>
       <!-- The telemetry capsule (weather + trip timer) lives ONLY on the
@@ -3163,28 +3162,28 @@ function globalMountDashboardView(canvasEl, props) {
   }
 
   // ── Welcome-hero stat-chip hover gate ──────────────────────────────
-  // On the welcome hero (no active trip) the stat chips (km logged · home
-  // · last trip · completed) hide until the banner is hovered — the same
-  // hover-reveal effect the trip-summary chips get when a trip is active
-  // (user request) — with the #dw-chips-hint teaser visible at rest. A
-  // brand-new user has no stats to reveal, so the gated row + teaser stay
-  // hidden (their chip is the static newuser prompt). The active-trip
-  // branch keeps its own summary-chip gate; its stat chips are hidden
-  // per-stat anyway, so the gate row never shows there.
+  // On the welcome hero (no active trip) stat chips hide until the banner
+  // is hovered, with #dw-chips-hint visible at rest. The new-user prompt is
+  // part of this group so it participates in the same hover/reveal layout
+  // and does not overlap (TODO 25).
   const statWrap = heroRoot.querySelector('#dashboard-stat-chips');
   const hintBox2 = heroRoot.querySelector('#dw-chips-hint');
   if (statWrap) {
     if (atActive) {
       statWrap.hidden = true;
     } else {
+      let anyChipVisible = false;
       let anyStatVisible = false;
       try {
         const statChipsEls = statWrap.querySelectorAll('.trip-chip');
         for (let si = 0; si < statChipsEls.length; si++) {
-          if (statChipsEls[si] && !statChipsEls[si].hidden) { anyStatVisible = true; break; }
+          const ch = statChipsEls[si];
+          if (!ch || ch.hidden) continue;
+          anyChipVisible = true;
+          if (!ch.classList || !ch.classList.contains('dashboard-newuser-chip')) anyStatVisible = true;
         }
       } catch (_) { /* defensive */ }
-      statWrap.hidden = !anyStatVisible;
+      statWrap.hidden = !anyChipVisible;
       if (hintBox2) {
         if (!anyStatVisible) {
           hintBox2.hidden = true;
