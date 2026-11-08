@@ -1454,16 +1454,18 @@
     var s = p.surfaces || {};
     var sidebarItems = _sidebarModeItems(s.sidebar);
     var depItems = [];
-    if (s.widget && s.widget.length) depItems.push({ icon: '🧩', label: 'Widget' + (s.widget.length !== 1 ? 's' : ''), count: s.widget.length });
-    if (sidebarItems && sidebarItems.length) depItems.push({ icon: '📌', label: 'Sidebar', count: sidebarItems.length });
-    if (s.badge && s.badge.length) depItems.push({ icon: '🔔', label: 'Badge' + (s.badge.length !== 1 ? 's' : ''), count: s.badge.length });
-    if (s.active && s.active.length) depItems.push({ icon: '📍', label: 'Active Trip', count: s.active.length });
-    if (s.inspector && s.inspector.length) depItems.push({ icon: '🔍', label: 'Right Panel', count: s.inspector.length });
-    if (s.designer && s.designer.length) depItems.push({ icon: '✏️', label: 'Designer', count: s.designer.length });
+    if (s.widget && s.widget.length) depItems.push({ icon: '🧩', key: s.widget.length !== 1 ? 'preferences.plugins.surface.widgets' : 'preferences.plugins.surface.widget', label: s.widget.length !== 1 ? 'widgets' : 'widget', count: s.widget.length });
+    if (sidebarItems && sidebarItems.length) depItems.push({ icon: '📌', key: 'preferences.plugins.surface.sidebar', label: 'sidebar', count: sidebarItems.length });
+    if (s.badge && s.badge.length) depItems.push({ icon: '🔔', key: s.badge.length !== 1 ? 'preferences.plugins.surface.badges' : 'preferences.plugins.surface.badge', label: s.badge.length !== 1 ? 'badges' : 'badge', count: s.badge.length });
+    if (s.active && s.active.length) depItems.push({ icon: '📍', key: 'preferences.plugins.surface.active', label: 'active trip', count: s.active.length });
+    if (s.inspector && s.inspector.length) depItems.push({ icon: '🔍', key: 'preferences.plugins.surface.inspector', label: 'right panel', count: s.inspector.length });
+    if (s.designer && s.designer.length) depItems.push({ icon: '✏️', key: 'preferences.plugins.surface.designer', label: 'designer', count: s.designer.length });
     if (depItems.length) {
       depChipsHtml = '<div class="pref-dep-chips">'
         + depItems.map(function (d) {
-          return '<span class="pref-dep-chip" title="' + d.count + ' ' + d.label.toLowerCase() + '">'
+          var lbl = _offlineCapabilityText(d.key, d.label);
+          var t = _offlineCapabilityText('preferences.plugins.depChipTitle', '{count} {label}').replace('{count}', String(d.count)).replace('{label}', lbl.toLowerCase());
+          return '<span class="pref-dep-chip" title="' + _offlineCapabilityEscape(t) + '">'
             + '<span class="pref-dep-chip-ico">' + d.icon + '</span>'
             + '<span class="pref-dep-chip-n">' + d.count + '</span>'
             + '</span>';
