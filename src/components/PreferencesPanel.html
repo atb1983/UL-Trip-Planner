@@ -1440,7 +1440,10 @@
 
     const badgeText = tier === 'pro' ? _t('preferences.plugins.tier.pro', 'PRO') : _t('preferences.plugins.tier.basic', 'BASIC');
     const badgeTone = tier === 'pro' ? 'pro' : 'basic';
-    const badgeHtml = `<span class="pref-tile-badge pref-tile-badge--${badgeTone}">${_esc(badgeText)}</span>`;
+    // The tier label is user-facing text, so it is escaped before interpolating
+    // — through this file's shared escaper, which is in THIS scope (`_esc` is a
+    // function-local shim in the other renderers, not a helper this card has).
+    const badgeHtml = `<span class="pref-tile-badge pref-tile-badge--${badgeTone}">${_offlineCapabilityEscape(badgeText)}</span>`;
     const switchLocked = isProLocked || isDependencyBlocked; // key-missing remains demo-capable
     // --- Plugin dependency chips ---
     // Visual overview of what surfaces this plugin contributes to:

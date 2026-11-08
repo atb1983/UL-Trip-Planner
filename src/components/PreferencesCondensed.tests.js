@@ -176,6 +176,60 @@ const pluginCardRenderer = component.slice(pluginCardStart, pluginCardEnd);
 checkPresent(pluginCardRenderer, '<div class="pref-tile-actions">', 'plugin tile wraps status + Configure in a pinned bottom action row');
 checkPresent(pluginCardRenderer, 'pref-tile-actions', 'plugin tile actions row carries the grid-view pin class');
 
+// The tier badge was the card's only interpolation that reached for `_esc(...)`,
+// and `renderPluginCard` never defines that helper — the other renderers each
+// carry their own function-scoped shim. Every plugin card therefore threw
+// `ReferenceError: _esc is not defined`, which took the whole Preferences render
+// down with "[PREFS] render failed". Behavioural: evaluate the real renderer
+// with its collaborators stubbed and read the markup it hands the tile.
+// Bound the check to the card's OWN body: the table-row renderer below it does
+// define a local `_esc`, and sharing one slice would make this unfalsifiable.
+const cardBodyEnd = component.indexOf('\n  function ', pluginCardStart + 1);
+if (cardBodyEnd < 0) throw new Error('Could not bound renderPluginCard()');
+const cardBody = component.slice(pluginCardStart, cardBodyEnd);
+checkAbsent(cardBody, '_esc(', 'the plugin card never reaches for an undefined _esc helper');
+{
+  const escStart = component.indexOf('function _offlineCapabilityEscape(');
+  const escEnd = component.indexOf('\n  }\n', escStart) + 4;
+  if (escStart < 0 || escEnd < 4) throw new Error('Could not isolate _offlineCapabilityEscape()');
+  const escSrc = component.slice(escStart, escEnd);
+  const cardFactory = new Function(
+    'window', 'resolvePluginState', '_sidebarModeItems', '_pluginName', '_pluginDesc',
+    'resolvePrefPluginIcon', 'prefConfigureTarget', 'renderPrefTile', 'OFFLINE_CAPABILITY_LABELS',
+    '_offlineCapabilityText', 'resolveOfflineCapability', 'offlineCapabilityBadge',
+    escSrc + '\n' + pluginCardRenderer + '\nreturn renderPluginCard;'
+  );
+  const tiles = [];
+  const renderCard = cardFactory(
+    { globalT: (key, fallback) => (key === 'preferences.plugins.tier.pro' ? '<Pro & "co">' : (fallback || key)) },
+    () => ({
+      userPro: true, stored: 'true', dependencyState: { blocked: false }, isProLocked: false,
+      keyInfo: null, hasKey: false, keyOptional: false
+    }),
+    () => [],
+    () => 'Weather',
+    () => 'Live conditions',
+    () => '⛅',
+    () => 'plugin-detail',
+    (props) => { tiles.push(props); return '<tile>'; },
+    { 'cached-readonly': { key: 'preferences.plugins.offlineCached', label: 'Cached read-only' } },
+    (key, fallback) => fallback,
+    () => 'cached-readonly',
+    () => '<badge>'
+  );
+  const plugin = { id: 'weather', label: 'Weather', category: 'Weather', tier: 'pro', surfaces: { widget: [1, 2] } };
+  let markup = '';
+  try { markup = renderCard(plugin, 'pro', {}); }
+  catch (err) { throw new Error('plugin card render threw: ' + err.message); }
+  if (markup !== '<tile>' || tiles.length !== 1) throw new Error('the plugin card did not hand exactly one tile to renderPrefTile');
+  const badgeHtml = String(tiles[0].badgeHtml || '');
+  if (!badgeHtml.includes('pref-tile-badge--pro')) throw new Error('tier badge lost its semantic class: ' + badgeHtml);
+  if (!badgeHtml.includes('&lt;Pro &amp; &quot;co&quot;&gt;')) {
+    throw new Error('tier badge text is not escaped: ' + badgeHtml);
+  }
+  checks += 1;
+}
+
 // The tile renderer renders ITS OWN title parameter and nothing else. A
 // source-i18n pass copied the plugin card's title line into it
 // (`_esc(_pluginName(p) || p.label)`), and neither name exists in the tile's
