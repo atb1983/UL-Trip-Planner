@@ -7643,12 +7643,23 @@ function atApplyStepWidgetLayout(canvas, step) {
 
   // 6. Collapse/expand rule: focus-grid widgets are expanded by default,
   // secondary-grid widgets are collapsed (mini mode).
+  //
+  // `{ persist: false }` is load-bearing, NOT a micro-optimisation: the AT and
+  // the dashboard share one `td_widget_state` key (keyed by widget NAME), and
+  // this layout is the AT's default disclosure — Focus expanded, its Everything
+  // Else collapsed. It is not the user's answer about the dashboard card. The
+  // AT parks Forecast (a dashboard FOCUS widget) in its secondary grid on the
+  // gear / start / on-trail steps, so persisting this pass left `Forecast:
+  // 'mini'` behind on every trip and the dashboard restored it collapsed on the
+  // way back (user report 2026-11: "after I completed the trip I came back to
+  // the dashboard and was all collapsed"). Explicit toggles — the ⋯ menu and
+  // the section expand/collapse-all buttons — still persist.
   try {
     var allFocusSlots = focusGrid.querySelectorAll('[data-widget]');
     for (var fsi = 0; fsi < allFocusSlots.length; fsi++) {
       var fEl = allFocusSlots[fsi];
       if (typeof window !== 'undefined' && window.WidgetRegistry && typeof window.WidgetRegistry.setWidgetState === 'function') {
-        window.WidgetRegistry.setWidgetState(fEl, 'expanded');
+        window.WidgetRegistry.setWidgetState(fEl, 'expanded', { persist: false });
       } else if (fEl) {
         fEl.removeAttribute('data-widget-state');
         var fWrap = fEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
@@ -7659,7 +7670,7 @@ function atApplyStepWidgetLayout(canvas, step) {
     for (var ssi = 0; ssi < allSecSlots.length; ssi++) {
       var sEl = allSecSlots[ssi];
       if (typeof window !== 'undefined' && window.WidgetRegistry && typeof window.WidgetRegistry.setWidgetState === 'function') {
-        window.WidgetRegistry.setWidgetState(sEl, 'mini');
+        window.WidgetRegistry.setWidgetState(sEl, 'mini', { persist: false });
       } else if (sEl) {
         sEl.setAttribute('data-widget-state', 'mini');
         var sWrap = sEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
@@ -12738,7 +12749,9 @@ function globalActiveTripOnModeChange(mode) {
               : window.WidgetRegistry.getWidgetState(as);
             var wrapper = as.querySelector(':scope > .widget');
             if (wrapper && wrapper.getAttribute('data-widget-state') !== desired) {
-              window.WidgetRegistry.setWidgetState(as, desired);
+              // Hydration, not a choice: a persisted entry is already in storage
+              // and the AT's own default is not storage's business.
+              window.WidgetRegistry.setWidgetState(as, desired, { persist: false });
             }
           }
           // WAM re-attach (async renders wipe the ⋯ menu)

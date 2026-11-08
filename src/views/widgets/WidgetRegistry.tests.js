@@ -819,6 +819,56 @@ async function runTests() {
     t.assert(changed3 === false, 'no-op returns false');
   });
 
+  // ─── 16a2. Layout passes must not persist (dashboard ↔ Active Trip share the key)
+  await tester.group('WidgetRegistry: setWidgetState { persist: false } leaves the saved choice alone', function (t) {
+    var store = {};
+    var sb = buildSandbox({
+      localStorage: {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; },
+      },
+    });
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    function mkSlot(name) {
+      var slot = buildMockContainer('slot-' + name.toLowerCase());
+      slot._dataWidget = name;
+      var bodyEl = makeChildElement({ classList: ['widget-content'] });
+      var wrapper = makeChildElement({ classList: ['widget'] });
+      wrapper._children = [makeChildElement({ classList: ['w-h'] }), bodyEl];
+      slot._children = [wrapper];
+      return { slot: slot, body: bodyEl };
+    }
+
+    // The user's own dashboard answer: Forecast expanded.
+    var f = mkSlot('Forecast');
+    wr.setWidgetState(f.slot, 'expanded');
+    t.assert(JSON.parse(store['td_widget_state']).Forecast === 'expanded',
+      'a real toggle persists (Forecast: expanded)');
+
+    // The Active Trip's layout parks Forecast in Everything Else and collapses it.
+    wr.setWidgetState(f.slot, 'mini', { persist: false });
+    t.assert(f.slot.getAttribute('data-widget-state') === 'mini',
+      'persist:false still applies the DOM state (slot mini)');
+    t.assert(f.body.getAttribute('data-widget-state-hidden') === '',
+      'persist:false still hides the body (mini rendering intact)');
+    t.assert(JSON.parse(store['td_widget_state']).Forecast === 'expanded',
+      'the saved dashboard choice survives the layout pass');
+
+    // A widget the user never touched gains no entry from a layout pass.
+    var n = mkSlot('Notes');
+    wr.setWidgetState(n.slot, 'mini', { persist: false });
+    t.assert(!Object.prototype.hasOwnProperty.call(JSON.parse(store['td_widget_state'] || '{}'), 'Notes'),
+      'layout state for an untouched widget is never written');
+
+    // …and a real toggle afterwards still works (the flag is per call).
+    wr.setWidgetState(n.slot, 'expanded');
+    t.assert(JSON.parse(store['td_widget_state']).Notes === 'expanded',
+      'the next real toggle persists again');
+  });
+
   await tester.group('WidgetRegistry: setWidgetState mini preserves wam-trigger sibling', function (t) {
     var sb = buildSandbox();
     vm.runInContext(REGISTRY_SRC, sb);
