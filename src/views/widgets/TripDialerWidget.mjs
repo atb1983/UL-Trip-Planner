@@ -5964,10 +5964,22 @@ function mountTripDialerWidget(slotEl, props) {
   });
   // 🌤️ Conditions telemetry cell → Forecast full panel (the footer tool it
   // replaced was removed per user request; the metric keeps the same seam).
+  // 🌤️ Conditions cell → the WEATHER panel, through the SAME seam "Review
+  // gear" uses (globalShowPanel('<tab id>')): both cells are doors into the
+  // app's own panel, not into the inspector's widget-full adapter. The trip
+  // summary rides along so the panel opens on this trip's window (the same
+  // call the Active Trip weather chip makes). The full widget stays as the
+  // fallback for an older shell without the app-panel seam.
   wireById('tp-metric-weather', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Forecast');
-    }
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('weather', { activeTripSummary: true });
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Forecast');
+      }
+    } catch (_) { /* best-effort, like every other cell action */ }
   });
   // 📡 Emergency SOS telemetry cell → the emergency-contact editor (user
   // request 2026-11). The Profile panel is the one owner of `td_user_profile`'s
