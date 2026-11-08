@@ -1718,7 +1718,13 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     }
   }
   tdEnvRenderRisks(card, state, wx);
-  if (typeof tdEnvRenderTripScore === 'function') tdEnvRenderTripScore(card, state, wx);
+  // The score grades the payload THIS CARD is displaying — including the demo
+  // payload. `wx` is the real seam (null in demo mode), so passing only that
+  // made the scorer fetch its own reading: the card listed a 37 °C heatwave
+  // from the demo scenario while the score beside it read 100/100 off the
+  // default clear one. `wxDemo` is the exact payload the numbers above came
+  // from, so the score and the risks can no longer describe different weather.
+  if (typeof tdEnvRenderTripScore === 'function') tdEnvRenderTripScore(card, state, wx || wxDemo);
   if (typeof tdEnvRenderNowcast === 'function') tdEnvRenderNowcast(card, wx);
   tdWireEnvRefresh(card);
   // LAST, because it reads what every pass above decided: which blocks are on

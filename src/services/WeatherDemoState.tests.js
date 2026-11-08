@@ -87,6 +87,24 @@ assert(DEMO_SCENARIOS.some(function (s) { return s.key === sc1; }),
   'getDemoScenario deterministic fallback is a valid scenario');
 restoreWindow();
 
+// Test 7b: ONE demo scenario for the whole app.
+//
+// User report: the Forecast widget showed a 20° clear day while the Conditions
+// card beside it listed a 37° heatwave for the same trip — each surface hashed
+// its own location key, and different keys hash to different scenarios. The
+// first derivation is now persisted, so whatever key a later surface asks
+// with, it reads the same scenario the rest of the app is showing.
+store = mockWindow(null, {});
+var firstScenario = WeatherDemoState.getDemoScenario('40.41,-3.70');
+var otherScenario = WeatherDemoState.getDemoScenario('51.5074,-0.1278');
+var thirdScenario = WeatherDemoState.getDemoScenario('Home');
+assert(otherScenario === firstScenario && thirdScenario === firstScenario,
+  'every surface reads the SAME demo scenario (got ' +
+  [firstScenario, otherScenario, thirdScenario].join(' / ') + ')');
+assert(store['td_demo_weather_scenario'] === firstScenario,
+  'the derived scenario is persisted so it outlives the first caller');
+restoreWindow();
+
 // Test 8: default fallback is 'clear' when no locKey
 store = mockWindow(null, {});
 assert(WeatherDemoState.getDemoScenario() === 'clear',
