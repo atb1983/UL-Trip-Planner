@@ -86,6 +86,16 @@ Prerequisites:
 - Service account JSON with Firebase App Distribution Admin role (set `GOOGLE_APPLICATION_CREDENTIALS`).
 - `FIREBASE_APP_ID` (Firebase Android app id, e.g. `1:123456789:android:abcdef`).
 
+For VS Code tasks / new terminals, create a local gitignored config file (never commit real credentials):
+
+```bash
+cd mobile
+cp .env.firebase.example .env.firebase.local
+# edit .env.firebase.local with FIREBASE_APP_ID and GOOGLE_APPLICATION_CREDENTIALS
+```
+
+`scripts/upload-android-firebase.sh` auto-loads `mobile/.env.firebase.local` (or `mobile/.env.firebase`, or `$FIREBASE_ENV_FILE`) when present.
+
 ```bash
 cd mobile
 npm run apk:full   # or set FIREBASE_ANDROID_ARTIFACT to a release APK/AAB
