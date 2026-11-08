@@ -401,6 +401,13 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   }
   _setState(card.querySelector('[data-bind="td-off-map-state"]'), mapChip.state, mapChip.label);
   _setSub(card, 'td-off-map-sub', mapSub, mapSubTitle);
+  // Plugin off → the ROW goes (user request). "Unavailable · Map plugin is
+  // off" spent a line of an offline-readiness card on a feature the user has
+  // switched off, and nothing about it can be cached, probed or downloaded.
+  // The row comes back the moment the plugin is re-enabled, because this is
+  // read on every render.
+  var mapRow = card.querySelector('[data-off-row="map"]');
+  if (mapRow) mapRow.hidden = !mapOn;
 
   // ── Verdict ─────────────────────────────────────────────────────────
   // Computed from the FORECAST row we already resolved plus the map row's

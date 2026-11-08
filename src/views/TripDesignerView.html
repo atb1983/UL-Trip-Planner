@@ -2170,6 +2170,12 @@
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.06);
   }
+  /* A row the render pass hides (the map row while its plugin is off) has to
+     actually leave: `display:grid` on .td-off-row beats the UA
+     `[hidden]{display:none}` rule, so the row kept its space in the list. */
+  .td-off-row[hidden] {
+    display: none;
+  }
   .td-off-ico {
     font-size: 12px;
     line-height: 1.35;
