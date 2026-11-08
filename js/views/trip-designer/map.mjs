@@ -156,8 +156,8 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
         // inline checkmark SVG (which read as "done") is retired here too. The
         // 💾 offline badge that follows it is the other half of that pair.
         (hasCalc ? '<span class="td-route-status-item is-calc" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcTitle', 'Route calculated')) + '"><span aria-hidden="true">\uD83D\uDCCB</span></span>' : '') +
-        '<span class="td-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label">Cached</span></span>' +
-        '<span class="td-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label">Partial</span></span>' +
+        '<span class="td-route-status-item is-cache" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.cachedTitle', 'Cached offline')) + '" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">' + tdEscapeHtml(tdResolveBadgeText('designer.route.cached', 'Cached')) + '</span></span>' +
+        '<span class="td-route-status-item is-partial" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.partialTitle', 'Partial offline coverage')) + '" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">' + tdEscapeHtml(tdResolveBadgeText('designer.route.partial', 'Partial')) + '</span></span>' +
       '</span>' +
       '<button type="button" class="td-route-row-edit" data-route-id="' + escId + '" aria-label="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editAria', 'Open route in map')) + '" title="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editTitle', 'Edit route on map')) + '">✎</button>' +
     '</div>' +
