@@ -96,7 +96,7 @@ const { bootLog } = require('../src/utils/BootLog.mjs');
 // Use for non-security operational failures (external provider errors,
 // cache-fetch failures) so diagnostics are redacted + JSON-structured.
 const { logOperationalEvent } = require('./operational-log.js');
-const { serveBuiltBundle } = require('./app-bundle.js');
+const { serveBuiltBundle, clientBundlePresent } = require('./app-bundle.js');
 // Phase 36 PR-N — server-side API-key merge helpers. The /api/auth/api-keys
 // endpoint now returns a pre-merged `effectiveApiKeys` field
 // (devEnvKeys priority, user.apiKeys as floor) so consumers don't have to
@@ -342,7 +342,17 @@ const locationHandler = createLocationHandler({
 // PR-R2.3 — health probes must not depend on sessions, CSRF, Passport, or
 // Mongo initialization. This is mounted first so liveness remains reachable
 // while the application is still booting or when Mongo is unavailable.
-app.use('/api/health', createHealthRouter({ getReadinessState: currentReadinessState }));
+app.use('/api/health', createHealthRouter({
+  getReadinessState: currentReadinessState,
+  // Why readiness, not just the request handler: public/ is generated at
+  // build time and gitignored. A service deployed without its build answers
+  // every page with the 503 maintenance view; if /api/health still said 200
+  // the platform would report a successful deploy and nobody would look.
+  getClientBundleState: () => ({
+    required: !!runtimeConfig.production,
+    present: clientBundlePresent(path.join(__dirname, '..', 'public', 'index.html')),
+  }),
+}));
 
 let sessionStoreInitialized = false;
 let resolveMongoClient;
