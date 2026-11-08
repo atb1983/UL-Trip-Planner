@@ -19475,13 +19475,22 @@ async function runTests() {
     t.assert(gridView.style.display === 'none' && listView.style.display !== 'none', 'switching to list shows list container');
     if (listChip) t.assert(listChip.getAttribute('aria-checked') === 'true' && gridChip.getAttribute('aria-checked') === 'false', 'list chip marked checked, grid chip unchecked after toggle');
 
-    // Unlocked-only filter button
+    // Unlocked-only filter button — ON by default for new users (2026-11)
     const unlockFilterBtn = slot.querySelector('#achievements-filter-unlocked-btn');
     t.assert(unlockFilterBtn !== null, 'unlocked only filter chip exists');
+    t.assert(unlockFilterBtn && unlockFilterBtn.classList.contains('active')
+      && unlockFilterBtn.getAttribute('aria-pressed') === 'true', 'unlocked filter starts active for new users');
     if (unlockFilterBtn) {
       unlockFilterBtn.dispatchEvent({ type: 'click' });
-      t.assert(unlockFilterBtn.classList.contains('active'), 'unlocked filter chip toggles active');
+      t.assert(!unlockFilterBtn.classList.contains('active'), 'unlocked filter chip toggles off');
+      unlockFilterBtn.dispatchEvent({ type: 'click' });
+      t.assert(unlockFilterBtn.classList.contains('active'), 'unlocked filter chip toggles back on');
     }
+    // Persistence is a source contract (the sandbox storage swallows writes):
+    // the default reads a missing key as ON and the toggle writes the choice.
+    const achSrc = readSrc(path.join(__dirname, 'AchievementsPanel.mjs'), 'utf8');
+    t.assert(achSrc.indexOf("td_achievements_unlocked_only") !== -1,
+      'unlocked-only filter persists under its own key');
 
     // Column sort (user request 2026-09): every header sorts asc → desc →
     // original order, with aria-sort + the indicator span kept in sync.
@@ -19576,8 +19585,8 @@ async function runTests() {
       UserStatsRepository: { get: () => ({ tripsCount: 4, totalDistance: 25, level: 'Pathfinder' }) }
     });
     const html = win.AchievementsPanel.getContent();
-    t.assert(/data-ach-quick="earned"[^>]*aria-pressed="false"/.test(html),
-      'the hero Earned pill is a real filter, and starts unpressed');
+    t.assert(/data-ach-quick="earned"[^>]*aria-pressed="true"/.test(html),
+      'the hero Earned pill is a real filter, and starts pressed (new-user default)');
     t.assert(/data-ach-quick="cats"/.test(html), 'the Categories pill is a jump control');
     t.assert(/<span class="stats-hero-stat stats-hs-cyan">/.test(html)
       && /<span class="stats-hero-stat stats-hs-amber">/.test(html),
@@ -19600,15 +19609,19 @@ async function runTests() {
     const filterBtn = slot.querySelector('#achievements-filter-unlocked-btn');
     t.assert(earnedPill && filterBtn, 'the Earned pill and the filter chip both mount');
     if (earnedPill && filterBtn) {
-      earnedPill.dispatchEvent({ type: 'click' });
+      // Starts ON (new-user default); the pill turns it off, the chip back on.
       t.assert(earnedPill.getAttribute('aria-pressed') === 'true'
         && filterBtn.classList.contains('active')
         && filterBtn.getAttribute('aria-pressed') === 'true',
-        'pressing the pill turns the filter on — one state, two doors');
-      filterBtn.dispatchEvent({ type: 'click' });
+        'the filter starts on — one state, two doors');
+      earnedPill.dispatchEvent({ type: 'click' });
       t.assert(earnedPill.getAttribute('aria-pressed') === 'false'
         && !filterBtn.classList.contains('active'),
-        'and the chip turns it back off through the same writer');
+        'pressing the pill turns the filter off through the same writer');
+      filterBtn.dispatchEvent({ type: 'click' });
+      t.assert(earnedPill.getAttribute('aria-pressed') === 'true'
+        && filterBtn.classList.contains('active'),
+        'and the chip turns it back on');
     }
     const chips = Array.from(slot.querySelectorAll('.stats-cat-chip'));
     const distanceChip = chips.find((c) => c.getAttribute('data-cat') === 'distance');
