@@ -574,7 +574,7 @@
     };
     const APP_URLS = { ASSETS: { WEATHER_RAIN: '', WEATHER_CLOUDS: '', WEATHER_CLEAR: '' } };
     const WEIGHT_SETTINGS = { USER: { MIN: 30, MAX: 200 }, DOG: { MIN: 5, MAX: 80 } };
-    const CLIENT_VERSION_ID = "<?!= include('src/utils/ver') ?>".trim() || "local-dev";
+    const CLIENT_VERSION_ID = "<?!= include('src/utils/ver'); ?>".trim() || "local-dev";
     // Client-side constants for sleep modes
     const SLEEP_MODE_ULTRALIGHT = 'ultralight';
     const SLEEP_MODE_COMFORT = 'comfort';
