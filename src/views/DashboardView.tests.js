@@ -2724,6 +2724,60 @@ async function runTests() {
     t.assert(/SALE EN 3 MINUTOS/.test(gEs.greeting), 'es: "SALE EN 3 MINUTOS" (got: ' + gEs.greeting + ')');
   });
 
+  // The hero sub is a COUNTDOWN ("Sunrise in 39m", "3h 12m of daylight left"),
+  // and it used to be written once at mount — the number then froze until
+  // something else re-rendered the hero (user report: "the 39m doesn't
+  // update"). The ticker re-derives only the sub line; this drives it with a
+  // moving clock and asserts the text actually moves.
+  await tester.group('Dashboard hero sub: the countdown re-derives on every tick', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const start = sb.sandbox.window._startHeroSubTicker || sb.sandbox._startHeroSubTicker;
+    t.assert(typeof start === 'function', 'the live-sub ticker is reachable');
+    if (typeof start !== 'function') return;
+
+    // Home base drives the daylight countdown; the equator keeps it pre-dawn
+    // at 03:00 regardless of the runner's timezone. `_readHomeCoords` reads the
+    // sandbox's `window`, so both handles get the store.
+    const homeStore = { getHomeLocationFlat: () => ({ lat: 0, lon: 0 }) };
+    sb.sandbox.globalLocationStore = homeStore;
+    if (sb.sandbox.window) sb.sandbox.window.globalLocationStore = homeStore;
+    let clock = new Date();
+    clock.setHours(3, 0, 0, 0);
+    const RealDate = sb.sandbox.Date || Date;
+    class FakeDate extends RealDate {
+      constructor(...args) { super(...(args.length ? args : [clock.getTime()])); }
+      static now() { return clock.getTime(); }
+    }
+    sb.sandbox.Date = FakeDate;
+
+    let tick = null;
+    sb.sandbox.setInterval = function (fn) { tick = fn; return 42; };
+    sb.sandbox.clearInterval = function () { tick = null; };
+
+    const subEl = { textContent: 'Your dashboard will fill up as you plan trips.' };
+    const root = {
+      isConnected: true,
+      querySelector: (sel) => (sel === '[data-bind="hero-sub"]' ? subEl : null)
+    };
+    start(root, { activity: 'Hike' }, 'en');
+    t.assert(typeof tick === 'function', 'starting the ticker schedules an interval');
+    if (typeof tick !== 'function') return;
+
+    tick();
+    const first = subEl.textContent;
+    t.assert(/Sunrise in/.test(first),
+      '03:00 at the equator reads a pre-dawn sunrise countdown (got: ' + first + ')');
+    t.assert(first.indexOf('Your dashboard will fill up') === -1,
+      'the tick replaces the frozen quote with the live line');
+
+    clock = new Date(clock.getTime() + 5 * 60000);
+    tick();
+    const second = subEl.textContent;
+    t.assert(second !== first,
+      'five minutes later the countdown has moved (was: ' + first + ' / still: ' + second + ')');
+  });
+
   await tester.group('_friendlyTripName strips no-server-geocoder markers', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
