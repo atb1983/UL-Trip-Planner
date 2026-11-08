@@ -4750,8 +4750,8 @@ async function runTests() {
       'SidebarState applySidebarState toggles shell classes (sidebar-disabled / auto-hide / labels)');
     t.assert(sidebarStateSrc.includes('sidebar-edge-tab--peek') && sidebarStateSrc.includes('sidebar-edge-tab--reopen'),
       'SidebarState injects the peek + reopen edge affordances');
-    t.assert(/user_tier|globalGetUserTier/.test(sidebarStateSrc),
-      'SidebarState default is tier-aware (basic users get the sidebar hidden by default)');
+    t.assert(sidebarStateSrc.includes('default to enabled') && sidebarStateSrc.includes("return 'auto-hide'") && sidebarStateSrc.includes('return true;'),
+      'SidebarState defaults to enabled, labels on, auto-hide for new users (TODO 14)');
     t.assert(railMountsSrc.includes('globalApplySidebarState'),
       'RailMounts.mjs re-applies sidebar state on mount / refresh / mode change');
     t.assert(idxHtml.indexOf('SidebarState.mjs') < idxHtml.indexOf('RailMounts.mjs'),
@@ -5072,12 +5072,13 @@ async function runTests() {
     );
 
     t.assert(sb.window.globalIsSidebarEnabled() === true, 'sidebar enabled by default');
-    t.assert(sb.window.globalGetSidebarBehavior() === 'fixed', 'sidebar behavior defaults to fixed');
-    t.assert(sb.window.globalGetSidebarLabels() === false, 'sidebar labels default to off');
+    t.assert(sb.window.globalGetSidebarBehavior() === 'auto-hide', 'sidebar behavior defaults to auto-hide (TODO 14)');
+    t.assert(sb.window.globalGetSidebarLabels() === true, 'sidebar labels default to on (TODO 14)');
+    sb.window.globalApplySidebarState();
     t.assert(!containers.shell._classes.has('sidebar-disabled')
-      && !containers.shell._classes.has('sidebar-auto-hide')
-      && !containers.shell._classes.has('sidebar-labels'),
-      'default state applies no sidebar-configuration classes');
+      && containers.shell._classes.has('sidebar-auto-hide')
+      && containers.shell._classes.has('sidebar-labels'),
+      'default state applies auto-hide + labels for new users (TODO 14)');
 
     // Show labels → class + persisted key.
     sb.window.globalSetSidebarLabels(true);
@@ -5126,24 +5127,22 @@ async function runTests() {
     t.assert(!containers.shell._classes.has('sidebar-disabled'), 're-enabling removes .sidebar-disabled');
     t.assert(doc.getElementById('sidebar-reopen-tab') === null, 're-enabling removes the reopen tab');
 
-    // Basic users (no stored td_sidebar_enabled key) default to disabled:
-    // the canvas-first layout hides the rail and creates the ☰ reopen tab.
+    // No explicit key defaults to enabled/labels/auto-hide for new users (TODO 14).
     delete store['td_sidebar_enabled'];
     store['user_tier'] = 'basic';
     sb.window.globalApplySidebarState();
-    t.assert(sb.window.globalIsSidebarEnabled() === false,
-      'basic user with no explicit key: sidebar disabled by default');
-    t.assert(containers.shell._classes.has('sidebar-disabled'),
-      'basic default applies .sidebar-disabled to #shell');
-    t.assert(!!doc.getElementById('sidebar-reopen-tab'),
-      'basic default creates the ☰ reopen tab (sidebar is never a dead end)');
-    // Explicit preference still wins for a basic user: toggling Show
-    // sidebar ON persists the key and re-enables the rail.
-    sb.window.globalSetSidebarEnabled(true);
     t.assert(sb.window.globalIsSidebarEnabled() === true,
-      'basic user explicit toggle re-enables the sidebar');
+      'no explicit key: sidebar enabled by default (TODO 14)');
     t.assert(!containers.shell._classes.has('sidebar-disabled'),
-      'basic user explicit toggle removes .sidebar-disabled');
+      'default does not apply .sidebar-disabled to #shell');
+    t.assert(doc.getElementById('sidebar-reopen-tab') === null,
+      'default enabled sidebar does not create the ☰ reopen tab');
+    // Explicit preference still wins: hiding the sidebar persists the key.
+    sb.window.globalSetSidebarEnabled(false);
+    t.assert(sb.window.globalIsSidebarEnabled() === false,
+      'explicit toggle hides the sidebar');
+    t.assert(containers.shell._classes.has('sidebar-disabled'),
+      'explicit hide applies .sidebar-disabled');
   });
 
   // ─── 25. P1.3 closeout — shell-tests.js size + green light for Sprint 1 ────────

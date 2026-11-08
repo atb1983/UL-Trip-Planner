@@ -61,32 +61,27 @@ function sidebarUserTier() {
 /**
  * Master on/off. An explicit `td_sidebar_enabled` key always wins (the
  * ⋯ menu / Preferences / dashboard Customize switches write it). Without
- * one, the default is tier-aware: basic users get a canvas-first layout
- * with the rail hidden (the floating ☰ reopen tab + the dashboard
- * Customize switch restore it), while pro and developer users keep the
- * rail visible.
+ * one, default to enabled so new users get the rail; existing users with an
+ * explicit stored value keep their choice.
  */
 function sidebarEnabled() {
   const stored = sidebarStorage().getItem(SIDEBAR_ENABLED_KEY);
   if (stored !== null && stored !== undefined) return stored !== 'false';
-  if (sidebarUserTier() === 'pro') return true;
-  // Developer accounts (globalIsUserDeveloper) are not "basic" customers —
-  // keep their rail visible unless they explicitly hide it.
-  try {
-    if (typeof window !== 'undefined' && typeof window.globalIsUserDeveloper === 'function' &&
-        window.globalIsUserDeveloper()) {
-      return true;
-    }
-  } catch (_) { /* fall through */ }
-  return false;
+  return true;
 }
 
 function sidebarBehavior() {
-  return sidebarStorage().getItem(SIDEBAR_BEHAVIOR_KEY) === 'auto-hide' ? 'auto-hide' : 'fixed';
+  // Default auto-hide for new users (TODO 14); explicit stored value wins.
+  const stored = sidebarStorage().getItem(SIDEBAR_BEHAVIOR_KEY);
+  if (stored === 'fixed') return 'fixed';
+  return 'auto-hide';
 }
 
 function sidebarLabels() {
-  return sidebarStorage().getItem(SIDEBAR_LABELS_KEY) === 'true';
+  // Default labels on for new users (TODO 14); explicit stored value wins.
+  const stored = sidebarStorage().getItem(SIDEBAR_LABELS_KEY);
+  if (stored === 'false') return false;
+  return true;
 }
 
 /**
@@ -241,4 +236,6 @@ if (typeof window !== 'undefined') {
     applySidebarState();
     if (typeof window.globalRefreshSidebar === 'function') window.globalRefreshSidebar();
   });
+  // Apply persisted/default sidebar state once #shell exists (TODO 14 defaults).
+  try { applySidebarState(); } catch (_) { /* best-effort */ }
 }

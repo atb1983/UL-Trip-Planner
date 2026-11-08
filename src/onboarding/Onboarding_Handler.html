@@ -257,6 +257,15 @@ async function handleFirstRun() {
     // Cross-file: opens the 4-step onboarding wizard via the
     // shared-modal system (stable id: smc-onboarding-welcome).
     window.showImportSampleDataDialog();
+    // TODO (easy): first-time defaults for plugins — seed only when absent so
+    // existing users and explicit server/local choices are never overwritten.
+    try {
+      if (localStorage.getItem('plugin_adventureTeam') === null) {
+        localStorage.setItem('plugin_adventureTeam', 'false');
+      }
+      // TODO says "offline plugin"; no plugin id named "offline" exists in
+      // the catalog. Do not guess a different plugin.
+    } catch (_) { /* best-effort */ }
     }
   }
   // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` flag removed —

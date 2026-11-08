@@ -619,13 +619,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         // + rotating chevron; the right label (Local Time) stays outside the
         // button so it never scrolls away from the strip's meaning.
         '<div class="fc-hourly-title">' +
-          '<button type="button" class="fc-hourly-fold" aria-expanded="true" aria-controls="fc-hourly-wrap">' +
+          '<button type="button" class="fc-hourly-fold" aria-expanded="false" aria-controls="fc-hourly-wrap">' +
             '<span>' + _esc(_t('widget.forecast.today.hourlyTitle', 'Hourly Telemetry')) + '</span>' +
             '<span class="fc-hourly-chev" aria-hidden="true">▾</span>' +
           '</button>' +
           '<span class="fcf-module-meta" data-bind="fc-hourly-range"></span>' +
         '</div>' +
-        '<div class="fc-hourly-wrap" id="fc-hourly-wrap">' +
+        '<div class="fc-hourly-wrap" id="fc-hourly-wrap" hidden>' +
           '<div class="fc-hourly-scroll" id="fc-hourly-scroll" data-bind="fc-hourly-scroll"></div>' +
           '<button type="button" class="fc-scroll-cue" id="fc-hourly-scroll-cue" aria-label="' + _esc(_t('widget.forecast.today.scrollRight', 'Scroll hourly forecast right')) + '" title="' + _esc(_t('widget.forecast.today.scrollMore', 'Scroll right for more hours')) + '"><span class="scroll-cue-arrow" aria-hidden="true">›</span></button>' +
         '</div>' +
@@ -1928,17 +1928,18 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   // ── Today hourly fold (user request): collapse the hourly strip, persisted
-  // across visits. State lives under td_fc_hourly_fold ('0' = collapsed,
-  // missing/'1' = expanded) — the same fold-idiom as Forecast Detail's
-  // module shells. apply() syncs the DOM whenever the template is written;
-  // the delegated toggle wire is bound once per slot.
+  // across visits. State lives under td_fc_hourly_fold ('1' = expanded,
+  // missing/'0' = collapsed) — the same fold-idiom as Forecast Detail's
+  // module shells, but collapsed by default for new users (TODO 2026-11).
+  // apply() syncs the DOM whenever the template is written; the delegated
+  // toggle wire is bound once per slot.
   var FC_HOURLY_FOLD_KEY = 'td_fc_hourly_fold';
   function _hourlyFoldExpanded() {
     try {
       if (typeof window !== 'undefined' && window.localStorage &&
-          window.localStorage.getItem(FC_HOURLY_FOLD_KEY) === '0') return false;
-    } catch (_) { /* storage unavailable — keep expanded */ }
-    return true;
+          window.localStorage.getItem(FC_HOURLY_FOLD_KEY) === '1') return true;
+    } catch (_) { /* storage unavailable — keep collapsed */ }
+    return false;
   }
   function _applyTodayHourlyFold(slotEl) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
