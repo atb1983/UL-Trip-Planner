@@ -364,6 +364,53 @@ async function runTests() {
     i18n.setLocale('en');
   });
 
+  // ── 3b. No raw i18n keys may reach the page ─────────────────────
+  // User report 2026-11: "I see some raw i18n here" — the terms row printed
+  // `auth.terms.and` / `auth.terms.privacy` and the footer printed
+  // `brand.privacy`. t() answers the key itself when neither locale defines it,
+  // and apply() used to paint that answer straight into the DOM. Both halves
+  // are pinned: the page dicts carry every key the markup uses, and the walker
+  // refuses to write a missing key over the authored English text.
+  await tester.group('i18n — no raw keys render on the auth pages', (t) => {
+    const keysIn = (src) => Array.from(new Set(
+      Array.from(src.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)).map(m => m[1])
+    ));
+    const unresolved = keysIn(html).filter(k => i18n.t(k) === k);
+    t.assert(unresolved.length === 0,
+      'every data-i18n key in Login.html resolves (raw: ' + (unresolved.join(', ') || 'none') + ')');
+
+    if (i18n.locale !== 'en') i18n.setLocale('en');
+    t.assert(i18n.t('auth.terms.and') === 'and', 'terms-row conjunction resolves (en)');
+    t.assert(i18n.t('auth.terms.privacy') === 'Privacy Policy', 'terms-row privacy link resolves (en)');
+    t.assert(i18n.t('brand.privacy') === 'Privacy', 'footer privacy link resolves (en)');
+    i18n.setLocale('es');
+    t.assert(i18n.t('auth.terms.and') === 'y', 'terms-row conjunction resolves (es)');
+    t.assert(i18n.t('auth.terms.privacy') === 'Política de Privacidad', 'terms-row privacy link resolves (es)');
+    t.assert(i18n.t('brand.privacy') === 'Privacidad', 'footer privacy link resolves (es)');
+    i18n.setLocale('en');
+
+    // The sibling auth pages carry their own inline dicts; the same key used on
+    // three pages must not be defined on only one of them.
+    ['ForgotPassword.html', 'ResetPassword.html'].forEach((file) => {
+      const page = fs.readFileSync(path.join(__dirname, file), 'utf8');
+      const dictBlock = page.slice(page.indexOf('const i18nDict'), page.indexOf('const i18n = {'));
+      const missing = keysIn(page).filter((k) => {
+        const literal = "'" + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'\\s*:";
+        return (dictBlock.match(new RegExp(literal, 'g')) || []).length < 2;
+      });
+      t.assert(missing.length === 0,
+        file + ': every data-i18n key is defined in BOTH locales (' + (missing.join(', ') || 'none missing') + ')');
+    });
+
+    // The walker: a key missing from both locales must leave the element alone.
+    const fakeEl = { textContent: 'Privacy', innerHTML: 'Privacy', getAttribute: () => 'no.such.key' };
+    const originalQSA = mockDocument.querySelectorAll;
+    mockDocument.querySelectorAll = (sel) => (sel === '[data-i18n]' ? [fakeEl] : []);
+    try { i18n.apply(); } finally { mockDocument.querySelectorAll = originalQSA; }
+    t.assert(fakeEl.textContent === 'Privacy' && fakeEl.innerHTML === 'Privacy',
+      'apply() never paints a missing key over the authored text');
+  });
+
   // ── 4. i18n.setLocale — localStorage persistence ───────────────
   await tester.group('i18n.setLocale — writes through to localStorage', (t) => {
     i18n.setLocale('es');
