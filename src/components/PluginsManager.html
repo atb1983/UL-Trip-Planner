@@ -368,6 +368,46 @@
   }
 
   /**
+   * One-time seed (2026-11): Gear Manager moved from the Pro tier to Basic.
+   *
+   * The Pro-era tier switch pinned every never-toggled Pro plugin to 'false'
+   * (`globalSetUserTierPersist` on downgrade + the Pro upgrade pin in
+   * PreferencesPanel), so an existing browser can hold
+   * `plugin_gearManager = 'false'` that was never a decision about the plugin
+   * — it was the TIER gate speaking. Now that the plugin ships with Basic,
+   * that stored value would keep Gear Closet / Pack Optimiser off for exactly
+   * the accounts that get it by default.
+   *
+   * Clear it ONCE (marker key) and push the same answer to the server copy, so
+   * `globalSyncUserPreferences` cannot restore the old pin on the next boot.
+   * A later explicit OFF is kept: the marker means this never runs twice, and
+   * the plugin toggle writes its own value from then on.
+   */
+  window._seedGearManagerBasicDefault = function () {
+    try {
+      if (localStorage.getItem('plugin_gearManager_tier_seed') === '1') return false;
+      localStorage.setItem('plugin_gearManager_tier_seed', '1');
+      if (localStorage.getItem('plugin_gearManager') !== 'false') return false;
+      localStorage.removeItem('plugin_gearManager');
+      try {
+        fetch('/api/auth/preferences', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preferences: { plugin_gearManager: 'true' } })
+        }).catch(function () { /* server unreachable — the local clear is the floor */ });
+      } catch (_) { /* fetch may not exist in test envs */ }
+      return true;
+    } catch (_) {
+      return false; /* best-effort — storage may be unavailable */
+    }
+  };
+  function _seedGearManagerBasicDefault() {
+    if (typeof window._seedGearManagerBasicDefault === 'function') {
+      try { window._seedGearManagerBasicDefault(); } catch (_) { /* best-effort */ }
+    }
+  }
+
+  /**
    * One-time seed migration (Hydration & Nutrition plugin split, 2026-10):
    * the planner's surfaces (rail tab, both widget slots, the inspector panel)
    * moved out of `weather` into their own `hydrationNutrition` plugin. Two
@@ -457,6 +497,8 @@
     // (`plugin_nutrition` still gates the legacy Nutrition & Hydration
     // dashboard card further down; this is a seed, not a rename.)
     _seedHydrationNutritionFromLegacy();
+    // Gear Manager is a BASIC plugin now; drop the Pro-era pin (2026-11).
+    _seedGearManagerBasicDefault();
 
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';

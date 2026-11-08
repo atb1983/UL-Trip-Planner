@@ -138,6 +138,28 @@ async function handleFirstRun() {
       return null;
     });
 
+  // Trip history is server-owned (`trip_logs`); the browser copies are
+  // deliberately wiped at sign-out for account privacy. Rehydrate that local
+  // mirror on every boot so "Trip History" is not empty after signing out and
+  // back in. Fire-and-forget: the dashboard must not wait on it, and the
+  // history widget listens for `trip-history:hydrated` to re-render if it
+  // mounted before this resolved.
+  try {
+    var _histRaw = localStorage.getItem('trip_dialed_pastLogs_cache') || localStorage.getItem('mission_history_logs');
+    if ((!_histRaw || _histRaw === '[]') && window.API && typeof window.API.rpc === 'function') {
+      window.API.rpc('getTripLogs').then(function (logs) {
+        if (!Array.isArray(logs) || !logs.length) return;
+        try {
+          localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify(logs));
+          localStorage.setItem('mission_history_logs', JSON.stringify(logs));
+        } catch (_) { /* storage may be unavailable */ }
+        try {
+          window.dispatchEvent(new CustomEvent('trip-history:hydrated'));
+        } catch (_) { /* CustomEvent unavailable in sandboxes */ }
+      }).catch(function () { /* offline / unauthenticated — keep the empty state */ });
+    }
+  } catch (_) { /* best-effort */ }
+
   // Refresh the canonical auth DTO before mounting onboarding so the
   // welcome surface can greet the signed-in user by username. The helper
   // is defined by ModalsController earlier in the shell include order and

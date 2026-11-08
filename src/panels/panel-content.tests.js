@@ -8002,7 +8002,10 @@ async function runTests() {
   // Closet full (mountPanel unmounts the current panel; opts.fullscreen
   // keeps the sheet full). designingContext only when actually designing.
   await tester.group('GearOptimizerPanel: Closet switch closes the optimizer full panel and opens the closet full', (t) => {
-    const ls = () => ({ getItem: (k) => k === 'td_gop_view' ? 'table' : null, setItem() {}, removeItem() {} });
+    // The simulator now defaults ON (`td_gop_sim` absent = on). These cases
+    // describe the matrix without a live scenario, so they state that
+    // explicitly instead of leaning on the old default.
+    const ls = () => ({ getItem: (k) => k === 'td_gop_view' ? 'table' : k === 'td_gop_sim' ? '0' : null, setItem() {}, removeItem() {} });
     const base = (extra) => Object.assign({
       localStorage: ls(),
       cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
@@ -9810,9 +9813,15 @@ async function runTests() {
       { name: 'Down Vest', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range2_5', bestForActivity: 'cycling' },
     ];
     const ls = (extra) => {
+      // `td_gop_sim: '0'` pins these cases to the simulator-off matrix they
+      // assert; the panel's default is now ON. `td_gop_gaps: '1'` keeps Show
+      // Gaps ON for the groups that read its indicators (its own default is
+      // now OFF).
       const map = Object.assign({
         'td_gop_view': 'table',
         'td_gop_cat': 'Clothing',
+        'td_gop_sim': '0',
+        'td_gop_gaps': '1',
       }, extra || {});
       return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
     };
@@ -10440,7 +10449,7 @@ async function runTests() {
     //     cell-req-missing-slot treatment (matches the --partial row-state
     //     palette); turning Show Gaps OFF removes the highlight entirely.
     {
-      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_gaps': '1' }) }));
       const html = win.GearOptimizerPanel.getContent({});
       const gold = (html.match(/cell-req-missing-slot/g) || []).length;
       t.assert(gold > 0,
@@ -11432,7 +11441,7 @@ async function runTests() {
         const map = Object.assign({
           td_gop_cat: 'Clothing', td_gop_view: 'table', td_gop_mode: 'recommended',
           td_gop_sim: '1', td_gop_temp: '30', td_gop_weather: 'clear',
-          td_gop_style: 'day', td_gop_act: 'walk',
+          td_gop_style: 'day', td_gop_act: 'walk', td_gop_gaps: '1',
         }, extra || {});
         return {
           getItem: (k) => (k in map ? map[k] : null),
@@ -12235,7 +12244,7 @@ async function runTests() {
     //      title on screen names the same axis.
     {
       const axisLs = (extra) => {
-        const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }, extra || {});
+        const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_sim': '0', 'td_gop_gaps': '1' }, extra || {});
         return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
       };
       // The reported case, reproduced: an accessory rated for 8–12°C and for
@@ -12524,7 +12533,10 @@ async function runTests() {
   // subcategory) bucket into it instead of falling through to Other or
   // being dropped by the layer classifier.
   await tester.group('GearOptimizerPanel: Backpack category leads the rail (before Clothing)', (t) => {
-    const ls = () => ({ getItem: (k) => k === 'td_gop_view' ? 'table' : null, setItem() {}, removeItem() {} });
+    // The simulator now defaults ON (`td_gop_sim` absent = on). These cases
+    // describe the matrix without a live scenario, so they state that
+    // explicitly instead of leaning on the old default.
+    const ls = () => ({ getItem: (k) => k === 'td_gop_view' ? 'table' : k === 'td_gop_sim' ? '0' : null, setItem() {}, removeItem() {} });
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const win = loadPanel('GearOptimizerPanel.mjs', {
       localStorage: ls(),
@@ -12840,7 +12852,7 @@ async function runTests() {
     const COLD_ONLY_G = 450 + 90;   // Puffy Jacket + Thermal Gloves cannot match >18 °C
     const WARM_ONLY_G = 150 + 250;  // T-Shirt + Trail Shorts cannot match ≤2 °C
     const ls = (extra) => {
-      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_mode': 'recommended' }, extra || {});
+      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_mode': 'recommended', 'td_gop_sim': '0' }, extra || {});
       return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
     };
     const railState = (extra) => {
@@ -13076,9 +13088,15 @@ async function runTests() {
       { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
     ];
     const ls = (extra) => {
+      // `td_gop_sim: '0'` pins these cases to the simulator-off matrix they
+      // assert; the panel's default is now ON. `td_gop_gaps: '1'` keeps Show
+      // Gaps ON for the groups that read its indicators (its own default is
+      // now OFF).
       const map = Object.assign({
         'td_gop_view': 'table',
         'td_gop_cat': 'Clothing',
+        'td_gop_sim': '0',
+        'td_gop_gaps': '1',
       }, extra || {});
       return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
     };
@@ -15508,8 +15526,8 @@ async function runTests() {
     const matrixFn = gopSrc.slice(gopSrc.indexOf('function _matrixHtml'), gopSrc.indexOf('function _compactHtml'));
     t.assert(matrixFn.length > 1000,
       '_matrixHtml was sliced out of the source (got ' + matrixFn.length + ' chars)');
-    t.assert(/var isSimFiltered = _simEnabled;/.test(matrixFn),
-      'the matrix narrows to the forecast band whenever the simulator is on — in every mode');
+    t.assert(/var isSimFiltered = _simActive\(\);/.test(matrixFn),
+      'the matrix narrows to the forecast band whenever the simulator is grading (ON and expanded) — in every mode');
 
     // 4. RENDERED, across every state that used to disagree. The stored
     //    all-bands value is the regression the user reported, so it is a case
@@ -16330,7 +16348,7 @@ async function runTests() {
     // `GearKit.categoryAxisProfile(catKey).actVaries`, derived from `LAYER_SETS`
     // and the catalog's own `act` arrays. This group states the CONSEQUENCE per
     // category, and reads the engine's answer to say why.
-    const ls = (cat) => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': cat }[k] || null), setItem() {}, removeItem() {} });
+    const ls = (cat) => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': cat, 'td_gop_sim': '0' }[k] || null), setItem() {}, removeItem() {} });
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const base = (extra) => Object.assign({
       localStorage: ls('Clothing'),
@@ -16428,7 +16446,7 @@ async function runTests() {
   await tester.group('GearOptimizerPanel: Clothing body-wear fills Sleep gaps as 🛌 sleep reuse', async (t) => {
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const ls = (extra) => {
-      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Sleep' }, extra || {});
+      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Sleep', 'td_gop_sim': '0' }, extra || {});
       return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
     };
     const PANTS = { name: 'Hiking Pants', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'any', bestForActivity: 'hiking' };
@@ -16546,7 +16564,7 @@ async function runTests() {
       { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
     ];
     const ls = (extra) => {
-      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }, extra || {});
+      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_sim': '0', 'td_gop_gaps': '1' }, extra || {});
       return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
     };
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
@@ -16661,22 +16679,24 @@ async function runTests() {
         && (slot.querySelector('#sim-pack-weight').textContent || '').indexOf('kg') !== -1,
         'drawer renders the active pack weight');
 
-      // Collapse/expand: a real disclosure wired to the cockpit body.
+      // Collapse/expand: a real disclosure wired to the cockpit body. The
+      // cockpit is PARKED by default (user request 2026-11: simulator ON,
+      // body collapsed), so the first click EXPANDS it.
       const collapseBtn = slot.querySelector('#btn-collapse-sim-drawer');
       const simBody = slot.querySelector('#gop-sim-body');
       t.assert(collapseBtn !== null && simBody !== null
         && collapseBtn.getAttribute('aria-controls') === 'gop-sim-body'
-        && collapseBtn.getAttribute('aria-expanded') === 'true'
-        && !simBody.hasAttribute('hidden'),
-        'the drawer renders a collapse control wired to its cockpit body');
+        && collapseBtn.getAttribute('aria-expanded') === 'false'
+        && simBody.hasAttribute('hidden'),
+        'the drawer renders a collapse control wired to its cockpit body (parked by default)');
       collapseBtn.dispatchEvent(evt('click', { target: collapseBtn }));
-      t.assert(slot.querySelector('#gop-sim-body').hasAttribute('hidden')
-        && slot.querySelector('#btn-collapse-sim-drawer').getAttribute('aria-expanded') === 'false'
+      t.assert(!slot.querySelector('#gop-sim-body').hasAttribute('hidden')
+        && slot.querySelector('#btn-collapse-sim-drawer').getAttribute('aria-expanded') === 'true'
         && !slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
-        'collapsing hides the cockpit body but leaves the drawer and its ON state in place');
+        'expanding brings the cockpit body back without closing the drawer (its ON state stays)');
       slot.querySelector('#btn-collapse-sim-drawer').dispatchEvent(evt('click', { target: slot.querySelector('#btn-collapse-sim-drawer') }));
-      t.assert(!slot.querySelector('#gop-sim-body').hasAttribute('hidden'),
-        'expanding brings the cockpit body back');
+      t.assert(slot.querySelector('#gop-sim-body').hasAttribute('hidden'),
+        'collapsing parks the cockpit body again');
 
       // 1a. The score is an accessible button that opens its own explanation
       //     dialog, rather than presenting an unexplained percentage.
@@ -18038,7 +18058,7 @@ async function runTests() {
   // asking it.
   await tester.group('GearOptimizerPanel: the rail states each category\u2019s temperature structure from the engine profile', async (t) => {
     const ls = {
-      getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_mode': 'manual' }[k] || null),
+      getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_mode': 'manual', 'td_gop_sim': '0' }[k] || null),
       setItem() {}, removeItem() {},
     };
     const win = loadPanel('GearOptimizerPanel.mjs', {
@@ -18306,8 +18326,8 @@ async function runTests() {
     // The structural half: every pack-deriving read goes through the one
     // accessor, so a future surface cannot pick up the raw stored value again.
     const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
-    t.assert(/function _tripStyle\(\)\s*\{\s*return _simEnabled \? _simTripStyle : 'day';/.test(src),
-      'there is one effective trip-style accessor that folds in the sim-off case');
+    t.assert(/function _tripStyle\(\)\s*\{\s*return _simActive\(\) \? _simTripStyle : 'day';/.test(src),
+      'there is one effective trip-style accessor that folds in the sim-off (parked) case');
     // The reads that used to bypass it — the capacity estimate, the two
     // Shelter/Sleep skips, and the exported conditions line. The DRAWER's own
     // style buttons are exempt: that control is what SETS the style, and it
@@ -18556,7 +18576,7 @@ async function runTests() {
   await tester.group('GearOptimizerPanel: one warning banner (search strip × sim notice)', async (t) => {
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const ls = (extra) => {
-      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }, extra || {});
+      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_sim': '0', 'td_gop_gaps': '1' }, extra || {});
       return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
     };
     const BANNER_ITEMS = [
@@ -18725,7 +18745,7 @@ async function runTests() {
       { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'any', bestForActivity: 'any' },
       { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
     ];
-    const ls = () => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }[k] || null), setItem() {}, removeItem() {} });
+    const ls = () => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_sim': '0', 'td_gop_gaps': '1' }[k] || null), setItem() {}, removeItem() {} });
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const win = loadPanel('GearOptimizerPanel.mjs', {
       localStorage: ls(),
@@ -18796,7 +18816,7 @@ async function runTests() {
     //    preference; an explicit saved choice still wins over the default.
     {
       const noPref = loadPanel('GearOptimizerPanel.mjs', {
-        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        localStorage: { getItem: (k) => (k === 'td_gop_gaps' ? '1' : null), setItem() {}, removeItem() {} },
         cachedGearItems: HERO_ITEMS,
         globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
       });
@@ -18826,8 +18846,9 @@ async function runTests() {
         'explicit saved table view still wins over the compact default (32 temp×act + 4 any-temp rows)');
     }
 
-    // 6. ⋯ Show Gaps toggle — default ON keeps every gap indicator; OFF hides
-    //    the coverage bar, partial/gap row badges and compact missing labels.
+    // 6. ⋯ Show Gaps toggle — OFF by default (user request 2026-11: the matrix
+    //    opens clean); ON brings every gap indicator back — the coverage bar,
+    //    partial/gap row badges and compact missing labels.
     {
       const mk = (view, gapsVal) => {
         const w = loadPanel('GearOptimizerPanel.mjs', {
@@ -18839,40 +18860,40 @@ async function runTests() {
         w.GearOptimizerPanel.mount(s, {});
         return s;
       };
-      const sOn = mk('table', null); // no saved key → default ON
-      t.assert(sOn.querySelector('#gop-hero-cov') !== null && !sOn.querySelector('#gop-hero-cov').hasAttribute('hidden'),
-        'Show Gaps default ON → coverage bar visible');
-      t.assert(sOn.querySelectorAll('.gop-row-state--partial').length + sOn.querySelectorAll('.gop-row-state--gap').length > 0,
-        'Show Gaps ON → partial/gap row badges present');
-      // Toggle OFF via the ⋯ overflow.
-      const ovBtn = sOn.querySelector('#gop-overflow-btn');
-      ovBtn.dispatchEvent(evt('click', { target: ovBtn }));
-      sOn.querySelector('#gop-gaps-toggle').dispatchEvent(evt('click', { target: sOn.querySelector('#gop-gaps-toggle') }));
-      t.assert(sOn.querySelector('#gop-hero-cov').hasAttribute('hidden'),
-        'toggling Show Gaps OFF hides the coverage bar');
-      t.assert(sOn.querySelectorAll('.gop-row-state--partial').length === 0 && sOn.querySelectorAll('.gop-row-state--gap').length === 0,
-        'Show Gaps OFF → partial/gap row badges gone');
-      t.assert(sOn.querySelectorAll('.gop-row-state--covered').length === 0,
-        'Show Gaps OFF → ✓ covered badge hidden too (user: row states only when Show Gaps is on)');
-      t.assert(sOn.querySelectorAll('.gop-row-state--any').length > 0,
-        'Show Gaps OFF → non-gap badges (any) still visible');
-      // Persisted OFF on a fresh mount.
-      const sOff = mk('table', '0');
-      t.assert(sOff.querySelector('#gop-hero-cov').hasAttribute('hidden'),
-        'persisted Show Gaps OFF → coverage bar hidden on mount');
+      const sOff = mk('table', null); // no saved key → default OFF
+      t.assert(sOff.querySelector('#gop-hero-cov') !== null && sOff.querySelector('#gop-hero-cov').hasAttribute('hidden'),
+        'Show Gaps default OFF → coverage bar hidden');
       t.assert(sOff.querySelectorAll('.gop-row-state--partial').length === 0 && sOff.querySelectorAll('.gop-row-state--gap').length === 0,
-        'persisted Show Gaps OFF → partial/gap badges hidden on mount');
-      // Compact: missing-gear labels hidden when OFF.
-      const sOffCompact = mk('compact', '0');
+        'Show Gaps default OFF → partial/gap row badges gone');
+      t.assert(sOff.querySelectorAll('.gop-row-state--covered').length === 0,
+        'Show Gaps default OFF → ✓ covered badge hidden too (user: row states only when Show Gaps is on)');
+      t.assert(sOff.querySelectorAll('.gop-row-state--any').length > 0,
+        'Show Gaps default OFF → non-gap badges (any) still visible');
+      // Toggle ON via the ⋯ overflow.
+      const ovBtn = sOff.querySelector('#gop-overflow-btn');
+      ovBtn.dispatchEvent(evt('click', { target: ovBtn }));
+      sOff.querySelector('#gop-gaps-toggle').dispatchEvent(evt('click', { target: sOff.querySelector('#gop-gaps-toggle') }));
+      t.assert(!sOff.querySelector('#gop-hero-cov').hasAttribute('hidden'),
+        'toggling Show Gaps ON reveals the coverage bar');
+      t.assert(sOff.querySelectorAll('.gop-row-state--partial').length + sOff.querySelectorAll('.gop-row-state--gap').length > 0,
+        'Show Gaps ON → partial/gap row badges present');
+      // Persisted ON on a fresh mount.
+      const sOn = mk('table', '1');
+      t.assert(!sOn.querySelector('#gop-hero-cov').hasAttribute('hidden'),
+        'persisted Show Gaps ON → coverage bar visible on mount');
+      t.assert(sOn.querySelectorAll('.gop-row-state--partial').length + sOn.querySelectorAll('.gop-row-state--gap').length > 0,
+        'persisted Show Gaps ON → partial/gap badges visible on mount');
+      // Compact: missing-gear labels follow the same default.
+      const sOffCompact = mk('compact', null);
       t.assert(sOffCompact.querySelectorAll('.gop-compact-missing').length === 0,
-        'Show Gaps OFF → compact missing-gear labels hidden');
+        'Show Gaps default OFF → compact missing-gear labels hidden');
     }
 
     // 6c. ONE Matrix Guides toggle (regression — user: "remove required slot
     //     badges option, show the gaps and the required-slot badges all in
     //     1"): the ✓/⚠️ required-slot indicators are gated by Show Gaps
-    //     (default ON); the retired td_gop_req key has no effect; gaps OFF
-    //     hides them together with the other gap indicators.
+    //     (default OFF); the retired td_gop_req key has no effect; gaps ON
+    //     shows them, OFF hides them together with the other gap indicators.
     {
       const mkT = (gaps, legacyReq) => {
         const w = loadPanel('GearOptimizerPanel.mjs', {
@@ -18885,7 +18906,7 @@ async function runTests() {
         return s;
       };
       const n = (slot, cls) => slot.querySelectorAll(cls).length;
-      const on = mkT(null, null);        // gaps default ON
+      const on = mkT('1', null);         // gaps ON
       const off = mkT('0', null);        // gaps OFF
       const offReqLegacy = mkT('0', '1'); // gaps OFF + legacy req ON → still off
       t.assert(n(on, '.req-filled') > 0 && n(on, '.req-missing') > 0,
@@ -18903,7 +18924,7 @@ async function runTests() {
     {
       const mkState = (mode) => {
         const w = loadPanel('GearOptimizerPanel.mjs', {
-          localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_mode': mode }[k] || null), setItem() {}, removeItem() {} },
+          localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_mode': mode, 'td_gop_gaps': '1' }[k] || null), setItem() {}, removeItem() {} },
           cachedGearItems: HERO_ITEMS,
           globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
         });
@@ -19013,7 +19034,7 @@ async function runTests() {
       const toasts = [];
       const mk9 = () => {
         const w = loadPanel('GearOptimizerPanel.mjs', {
-          localStorage: { getItem: (k) => (k === 'td_gop_view' ? 'table' : null), setItem() {}, removeItem() {} },
+          localStorage: { getItem: (k) => (k === 'td_gop_view' ? 'table' : k === 'td_gop_gaps' ? '1' : null), setItem() {}, removeItem() {} },
           cachedGearItems: HERO_ITEMS,
           globalShowToast(msg) { toasts.push(msg); },
           globalShowConfirmDialogV2() {},
@@ -19059,7 +19080,7 @@ async function runTests() {
       { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'any', bestForActivity: 'any' },
     ];
     const ls = () => ({
-      getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_act': 'hiking', 'plugin_activities': 'false' }[k] || null),
+      getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_act': 'hiking', 'plugin_activities': 'false', 'td_gop_sim': '0' }[k] || null),
       setItem() {}, removeItem() {},
     });
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
@@ -19183,7 +19204,7 @@ async function runTests() {
       { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
       { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
     ];
-    const ls = () => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }[k] || null), setItem() {}, removeItem() {} });
+    const ls = () => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_sim': '0', 'td_gop_gaps': '1' }[k] || null), setItem() {}, removeItem() {} });
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const win = loadPanel('GearOptimizerPanel.mjs', {
       localStorage: ls(),
@@ -20138,7 +20159,7 @@ async function runTests() {
     // 7. Rendered optimizer: the styles run by TIME ON TRAIL, the temperature
     //    pill names its cold bound, and the shortcut hint row is gone.
     const optWin = loadPanel('GearOptimizerPanel.mjs', {
-      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      localStorage: { getItem: (k) => (k === 'td_gop_gaps' ? '1' : null), setItem: () => {}, removeItem: () => {} },
       cachedGearItems: [],
       globalShowToast() {}, globalShowConfirmDialogV2() {},
       globalShowAddGearModalWithPrefilledItem() {}, API: null,
@@ -20734,7 +20755,7 @@ async function runTests() {
       const map = {
         td_gop_cat: 'Clothing', td_gop_view: 'table', td_gop_mode: 'recommended',
         td_gop_sim: '1', td_gop_temp: '7', td_gop_weather: weather,
-        td_gop_style: 'day', td_gop_act: 'hiking',
+        td_gop_style: 'day', td_gop_act: 'hiking', td_gop_gaps: '1',
       };
       return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
     };

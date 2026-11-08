@@ -262,7 +262,7 @@ export const PLUGIN_TIERS = {
   mock: 'pro',
   history: 'basic',
   weather: 'basic',
-  gearManager: 'pro',
+  gearManager: 'basic',
   adventureTeam: 'pro',
   nutrition: 'basic',
   ultralight: 'basic',

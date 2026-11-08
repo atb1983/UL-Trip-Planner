@@ -718,7 +718,7 @@
     // (PR: single toggle owns all gear surfaces — closet, optimizer, checklist,
     // pack weight, and their inspector panels).
     id: 'gearManager',
-    tier: 'pro',
+    tier: 'basic',
     offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Gear Manager',

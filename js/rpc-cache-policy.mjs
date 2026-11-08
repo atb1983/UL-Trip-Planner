@@ -149,6 +149,10 @@ export const NOT_CACHEABLE = {
   getImportProgress: 'a polled progress value — serving a frozen copy would fake a stalled import',
   getSheetUrl: "legacy Google-Sheets helper; not part of the app's offline data",
   getInspirationData: 'daily-rotating editorial content, not user data; the widget already owns its own cache',
+  getTripLogs: 'the boot hydration writes the server list into the history mirror the rest of the app reads'
+    + ' (trip_dialed_pastLogs_cache + mission_history_logs, one write pass in Onboarding_Handler); a second'
+    + ' AppCache copy would let the two disagree about which trips are archived — the same reason'
+    + ' listPlannedTrips is not cached here',
   getAdventureNarrative: 'generated prose per request; a cached copy would read as the current story',
   getShortAdventureNarrative: 'generated prose per request; a cached copy would read as the current story',
   getWeatherSources: 'a server-config capability probe; a cached copy could hide a source that was'
