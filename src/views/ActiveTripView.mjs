@@ -4141,6 +4141,25 @@ function atComputeTripScore(draft, wxOverride) {
   // walker acts on (rain %, mm, gusts, °C).
   var _worstMoment = null;
   try {
+    // The line names an hour the walker will actually MEET: the same trip
+    // window the ring is scoped to. Without this it read every forecast day,
+    // so a 09/11 13:00 53 km/h gust led a trip that ends 08/11 at 11:32
+    // (user report 2026-11: "this is totally made up — at any point of the
+    // trip we get 53 km/h, not even gusts").
+    // Derived from the draft FIRST, not from the optional WeatherHazards
+    // bridge: a surface without that module loaded must not fall back to
+    // scanning every forecast day (that is how the 53 km/h came back).
+    var _wmStart = (draft && draft.startDate) ? Date.parse(draft.startDate) : NaN;
+    var _wmDur = Number(draft && draft.durationDays);
+    var _wmWin = (isFinite(_wmStart) && isFinite(_wmDur) && _wmDur > 0)
+      ? { startMs: _wmStart, endMs: _wmStart + _wmDur * 86400000 }
+      : null;
+    if (!_wmWin) {
+      var _wmWh = (typeof window !== 'undefined') ? window.WeatherHazards : null;
+      if (_wmWh && typeof _wmWh.tripWindowFromDraft === 'function') {
+        _wmWin = _wmWh.tripWindowFromDraft(draft) || null;
+      }
+    }
     var _wmDays = (wData && Array.isArray(wData.days)) ? wData.days : [];
     var _wmBest = 0;
     for (var _wmd = 0; _wmd < _wmDays.length; _wmd++) {
@@ -4153,6 +4172,11 @@ function atComputeTripScore(draft, wxOverride) {
         var _wmRaw = Number((_wmE && _wmE.dt != null) ? _wmE.dt : _wmS.dt);
         if (!isFinite(_wmRaw) || _wmRaw <= 0) continue;
         var _wmMs = _wmRaw > 1e12 ? _wmRaw : _wmRaw * 1000;
+        if (_wmWin && !(_wmMs >= _wmWin.startMs && _wmMs < _wmWin.endMs)) continue;
+        // The number the penalty reads IS the gust when the provider states
+        // one (a tent answers to the gust), so the label must say so — "💨 53
+        // km/h" implies a steady wind the payload never claimed.
+        var _wmIsGust = _wmS.gust != null && isFinite(Number(_wmS.gust));
         var _wmWind = Number(_wmS.gust != null ? _wmS.gust : (_wmS.wind != null ? _wmS.wind : _wmS.g));
         var _wmRain = Number(_wmS.rain != null ? _wmS.rain : _wmS.r);
         var _wmMm = Number(_wmS.precipMm);
@@ -4183,7 +4207,9 @@ function atComputeTripScore(draft, wxOverride) {
         var _wmTotal = _wmWindPen + _wmRainPen + _wmPrecPen + _wmTempPen;
         if (_wmTotal <= _wmBest) continue;
         var _wmParts = [
-          { w: _wmWindPen, kind: 'wind', label: '💨 ' + Math.round(_wmWind) + ' km/h' },
+          { w: _wmWindPen, kind: 'wind', label: _wmIsGust
+            ? _atT('at.score.worstGusts', '💨 gusts {n} km/h', { n: Math.round(_wmWind) })
+            : '💨 ' + Math.round(_wmWind) + ' km/h' },
           { w: _wmRainPen, kind: 'rain', label: '🌧️ ' + Math.round(_wmRain) + '%' },
           { w: _wmPrecPen, kind: 'rain', label: '🌧️ ' + (Math.round(_wmMm * 10) / 10) + ' mm' },
           { w: _wmTempPen, kind: _wmTempKind, label: _wmTempLabel }
