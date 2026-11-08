@@ -4032,7 +4032,13 @@
       donut +
       covBlock +
       '<div class="gop-cond-bars">' + bars + '</div>' +
-      '<button type="button" id="gop-open-full" class="gop-cond-open">' + _t('panel.gearOptimizer.openFull', 'Open Gear Optimizer ⛶') + '</button>' +
+      // Icon sits LEFT of the label (user request). It is a separate aria-hidden
+      // span rather than a glyph inside the i18n value so both locales render
+      // the same mark in the same place and the label stays pure text.
+      '<button type="button" id="gop-open-full" class="gop-cond-open">' +
+        '<span class="gop-cond-open-ico" aria-hidden="true">⛶</span>' +
+        '<span class="gop-cond-open-lbl">' + _t('panel.gearOptimizer.openFull', 'Open Gear Optimizer') + '</span>' +
+      '</button>' +
     '</div>';
   }
 
