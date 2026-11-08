@@ -196,7 +196,6 @@
 .fav-v2-validate-btn{width:100%;margin-bottom:16px}
 .fav-v2-step-2{display:none}
 .fav-v2-step-2.revealed{display:flex;flex-direction:column;flex:1;min-height:0}
-.fav-v2-form-hint{font-size:11px;color:var(--text-tertiary,#64748b);margin:-6px 0 14px;line-height:1.45}
 .fav-v2-image-row{display:flex;gap:8px;align-items:stretch}
 .fav-v2-image-input{flex:1}
 .fav-v2-image-thumb{width:60px;min-height:44px;border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.10);background-color:rgba(255,255,255,0.03);background-size:cover;background-position:center;flex-shrink:0;transition:border-color .15s ease}

@@ -850,8 +850,7 @@
 
       // ── STEP 2: Details (hidden until validated) ──
       '<div class="fav-v2-step-2' + (alreadyValidated ? ' revealed' : '') + '" id="fav-step-2">' +
-        '<p class="fav-v2-form-hint">Location confirmed — add the details below.</p>' +
-        '<div class="panel-field">' +
+                '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-cat">Category</label>' +
           '<select class="panel-field-select" id="fav-field-cat">' + catOptions + '</select>' +
         '</div>' +
@@ -1533,8 +1532,7 @@
     // renders them in its extraHtml slot, revealed once the location
     // verifies (revealExtra).
     var fieldsHtml =
-      '<p class="fav-v2-form-hint">Location confirmed — add the details below.</p>' +
-      '<div class="panel-field">' +
+            '<div class="panel-field">' +
         '<label class="panel-field-label" for="fav-add-cat">Category</label>' +
         '<select class="panel-field-select" id="fav-add-cat">' + catOptions + '</select>' +
       '</div>' +
@@ -1560,9 +1558,11 @@
     }
     return window.globalGetSetLocationPickerHtml({
       prefix: 'fav-add',
-      title: 'Add Location',
-      sub: 'Search a place, use your current location, or pick on the map — then add the details and save.',
-      icon: '⭐',
+      // The inspector subpanel already renders the ⭐ title, the close and
+      // the sheet chrome, so the picker must not repeat them. The shell
+      // close is the only exit — no second Cancel inside the form.
+      showHeader: false,
+      showCancel: false,
       hasLocation: false,
       startInEdit: true,
       applyLabel: '💾 Save favourite',

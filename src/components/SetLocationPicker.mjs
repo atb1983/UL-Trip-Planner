@@ -414,6 +414,9 @@
     var footerHtml = opts.footerHtml || '';
     var showHeader = opts.showHeader !== false;
     var showFooter = opts.showFooter !== false;
+    // Embedded forms (inspector subpanels) already have the shell's close, so
+    // a second Cancel inside the footer would be a duplicate exit.
+    var showCancel = opts.showCancel !== false;
 
     // Source/precision hint sits at the TOP of the panel shell (user request),
     // outside `.sl-root-inner` so it spans the card above the header rather
@@ -590,9 +593,9 @@
       } else {
         html += '<div class="' + footerClass + '"' + (applyHidden ? ' hidden' : '') + '>'
           + '<div class="sl-footer-actions">'
-          + '<button class="sl-cancel" id="' + id('cancel') + '" type="button"' + (applyHidden || !hasLocation ? ' hidden' : '') + '>'
-          + _esc(_t('setlocation.cancel', 'Cancel'))
-          + '</button>'
+          + (showCancel ? '<button class="sl-cancel" id="' + id('cancel') + '" type="button"' + (applyHidden || !hasLocation ? ' hidden' : '') + '>'
+            + _esc(_t('setlocation.cancel', 'Cancel'))
+            + '</button>' : '')
           + '<button class="sl-apply" id="' + id('apply') + '" type="button"'
           + (applyHidden ? ' hidden' : '') + ' disabled>'
           + _esc(applyLabel)
