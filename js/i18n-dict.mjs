@@ -6732,6 +6732,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.save.quota': 'Saved on this device only — not enough storage to queue the upload. Free up space and save again to sync.',
     'designer.save.storageFailed': 'Not saved — storage full. Free up space and try again.',
     'designer.save.serverFailed': 'Saved locally, but your trip could not sync to the server. It will upload when you reconnect.',
+    'designer.start.setTo': 'Start time set to {time}',
+    'designer.origin.theWild': 'the wild',
+    'designer.activity.adventure': 'Adventure',
+    'designer.deploy.toast': 'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {duration}',
     'designer.draft.corrupt': 'Failed to load draft (it may be corrupt).',
     'designer.draft.corruptSub': 'Tap Reset to start fresh.',
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)
@@ -15357,6 +15361,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.save.quota': 'Guardado solo en este dispositivo: no hay suficiente espacio para encolar la subida. Libera espacio y guarda de nuevo para sincronizar.',
     'designer.save.storageFailed': 'No se guardó — almacenamiento lleno. Libera espacio e intenta de nuevo.',
     'designer.save.serverFailed': 'Guardado localmente, pero no se pudo sincronizar con el servidor. Se subirá al reconectar.',
+    'designer.start.setTo': 'Hora de inicio ajustada a {time}',
+    'designer.origin.theWild': 'la naturaleza',
+    'designer.activity.adventure': 'Aventura',
+    'designer.deploy.toast': '¡Viaje guardado! Revisa el clima y prepara el equipo — {activity} en {origin}, {duration}',
     'designer.draft.corrupt': 'Error al cargar el borrador (puede estar corrupto).',
     'designer.draft.corruptSub': 'Toca Restablecer para empezar de nuevo.',
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)

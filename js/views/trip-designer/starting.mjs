@@ -423,7 +423,7 @@ globalThis.tdFixPastStart = function tdFixPastStart(canvasEl) {
       var toastFn = (typeof window.globalShowToast === 'function')
         ? window.globalShowToast
         : (typeof window.showToast === 'function' ? window.showToast : null);
-      if (toastFn) toastFn('Start time set to ' + timeStr, 'success');
+      if (toastFn) toastFn((typeof tdI18nFmt === 'function' ? tdI18nFmt('designer.start.setTo', 'Start time set to {time}', { time: timeStr }) : ('Start time set to ' + timeStr)), 'success');
     }
   };
 

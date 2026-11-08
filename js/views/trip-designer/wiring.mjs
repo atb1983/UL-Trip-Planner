@@ -428,30 +428,21 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         // "1.06d" for an overnight (user request: "do not say 1.06d … we need
         // a better format"). A draft with no length keeps the old "1 day".
         var durNum = Number(state.durationDays);
-        var durLabel = tdFormatDuration(durNum) || '1 day';
+        var durLabel = tdFormatDuration(durNum) || tdResolveBadgeText('designer.chip.durationDay', '1 day');
         if (_tdQuotaSave) {
-          // Quota full: the trip is saved locally, but the upload queue
-          // could NOT store it — the trip will NOT sync later. Honest,
-          // distinct copy (offline-app §9.6).
           window.globalShowToast(tdResolveBadgeText('designer.save.quota',
             'Saved on this device only — not enough storage to queue the upload. Free up space and save again to sync.'), 'warning');
         } else if (_tdOfflineSave) {
-          // Offline: the trip is saved on this device only — it uploads
-          // automatically on reconnect (outbox flush). Distinct copy so the
-          // user is never misled into thinking it synced.
           window.globalShowToast(tdResolveBadgeText('designer.save.offline',
             'Saved on this device — will upload when you reconnect'), 'info');
         } else if (_tdServerFailed) {
-          // Server sync failed but local save succeeded (TD-D1): the trip
-          // is on this device but did not reach the server. Distinct copy
-          // so the user is never misled into thinking it synced.
           window.globalShowToast(tdResolveBadgeText('designer.save.serverFailed',
             'Saved locally, but your trip could not sync to the server. It will upload when you reconnect.'), 'warning');
         } else {
           var deployMsg = tdResolveBadgeText('designer.deploy.toast',
             'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {duration}')
-            .replace('{activity}', state.activity || 'Adventure')
-            .replace('{origin}', tdOriginLabel(state) || state.origin || 'the wild')
+            .replace('{activity}', state.activity || tdResolveBadgeText('designer.activity.adventure', 'Adventure'))
+            .replace('{origin}', tdOriginLabel(state) || state.origin || tdResolveBadgeText('designer.origin.theWild', 'the wild'))
             .replace('{duration}', durLabel);
           window.globalShowToast(deployMsg, 'success');
         }
