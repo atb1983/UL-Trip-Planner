@@ -590,7 +590,7 @@
     const timeRaw = String(choice.time || '1');
     const time = esc(timeRaw);
     const timeLabel = timeRaw === '1' ? _inspT('dashboard.widget.inspiration.day.one','1 day') : _inspT('dashboard.widget.inspiration.day.many','{n} days',{n:timeRaw});
-    const badge = esc(choice.badge || '💡 INSPIRATION');
+    const badge = esc(choice.badge || _inspT('dashboard.widget.inspiration.badge.default','💡 INSPIRATION'));
     const travelLabel = choice.travelLabel || '<span class="inspiration-travel-pill">📍 ' + _inspT('dashboard.widget.inspiration.local','Local') + '</span>';
     // Phase 39 PR-N (closing pass): stash the choice on window so the CTA
     // inline-handler can pre-fill the location from choice.place. Inline
@@ -603,8 +603,8 @@
     const _hasNasa = _inspirationCheckHasNasaKey();
     const _hasGeo = _inspirationCheckHasGeoCoords();
     const _showDemo = (_needsNasa && !_hasNasa) || (_needsGeo && !_hasGeo);
-    const _demoReason = (_needsNasa && !_hasNasa) ? 'Missing NASA API key'
-                       : (_needsGeo && !_hasGeo) ? 'Missing geolocation'
+    const _demoReason = (_needsNasa && !_hasNasa) ? _inspT('dashboard.widget.inspiration.reason.missingNasa','Missing NASA API key')
+                       : (_needsGeo && !_hasGeo) ? _inspT('dashboard.widget.inspiration.reason.missingGeo','Missing geolocation')
                        : '';
     // Phase 137 PR-N: CTA button now shows for ALL non-TIP ideas.
     // When the idea has a specific location (lat/lon), the button
