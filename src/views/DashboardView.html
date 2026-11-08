@@ -181,10 +181,17 @@
     min-width: 0;
   }
 
+  /* The strip reserves ONE line at rest, and GROWS when the chips need more.
+     It used to be a hard `height: 22px; overflow: hidden`, which clipped the
+     second line once the trip-summary row started rendering merged pills
+     (measured on the built app: at 520px and 375px the row wrapped to two
+     lines and the second one was cut in half). min-height still reserves the
+     single line the hint stands in for — and because the hint and the chip
+     rows share one grid cell, the cell's height is max(hint, chips) in BOTH
+     states, so the hover crossfade still cannot move the banner. */
   @media (min-width: 901px) {
     .dashboard-hero-meta {
-      height: 22px;
-      overflow: hidden;
+      min-height: 22px;
     }
   }
 
@@ -250,7 +257,11 @@
        max-height collapse animated the banner's height instead of the chips
        (see .dashboard-hero-meta). `pointer-events` follows the fade so an
        invisible chip cannot answer a hover with its tooltip. */
-    height: 22px;
+    /* One reserved line, not a fixed box: the row WRAPS (flex-wrap below) as
+       soon as the pills need a second line, and a hard height clipped that
+       line instead of showing it. min-height keeps the at-rest line the hint
+       stands in for without ever cutting a pill. */
+    min-height: 22px;
     opacity: 0;
     transform: translateY(4px);
     pointer-events: none;

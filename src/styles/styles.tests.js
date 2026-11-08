@@ -50,6 +50,13 @@
  *      clipped, not a reason to reopen the box — the fix belongs in that
  *      widget's own preview markup.
  *
+ *   9. Every partial is brace-balanced, and the SHARED primitives (`.trip-chip`,
+ *      `.ul-ico`, `.hero-icon`, `.prep-steps`) are declared at TOP LEVEL. A
+ *      deletion in `_shared-ui.css` left an unclosed `@media (prefers-reduced-
+ *      motion: reduce) {` behind; braces still looked plausible, but every rule
+ *      after the leak parsed as reduced-motion only, so the dashboard hero
+ *      pills computed `display: block` with no pill chrome for everyone else.
+ *
  * Run: node src/styles/styles.tests.js
  */
 
@@ -82,6 +89,46 @@ function rules(css) {
 
 const partialNames = fs.readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css'));
 const partials = partialNames.map((name) => ({ name, css: fs.readFileSync(path.join(STYLES_DIR, name), 'utf8') }));
+
+// ── 9. Partials must be brace-balanced, and the shared primitives top level ──
+// A stylesheet deletion can leave an OPEN at-rule behind. The file can still
+// "look" balanced, but every rule after the leak is nested inside it: the
+// reduced-motion leak in `_shared-ui.css` scoped `.ul-ico`, `.hero-icon`,
+// `.trip-chip` and `.prep-steps` to motion-reduced users, so the trip-summary
+// pill chrome was dead for everyone else (measured in Chromium on the built
+// app: dashboard hero pills computed `display: block`, no border, no radius,
+// no background, and the rendered text sat at 36.8px tall inside a 22px strip).
+const TOP_LEVEL_PRIMITIVES = ['.ul-ico', '.hero-icon', '.trip-chip', '.prep-steps'];
+const unbalanced = [];
+const seenPrimitives = new Set();
+const topLevelPrimitives = new Set();
+for (const { name, css } of partials) {
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  let depth = 0;
+  let minDepth = 0;
+  for (const rawLine of clean.split('\n')) {
+    const line = rawLine.trim();
+    const head = line.split('{')[0].trim();
+    if (TOP_LEVEL_PRIMITIVES.includes(head)) {
+      seenPrimitives.add(head);
+      if (depth === 0) topLevelPrimitives.add(head);
+    }
+    for (const ch of line) {
+      if (ch === '{') depth++;
+      else if (ch === '}') depth--;
+      if (depth < minDepth) minDepth = depth;
+    }
+  }
+  if (depth !== 0 || minDepth < 0) unbalanced.push(`${name}: final depth ${depth}, min ${minDepth}`);
+}
+assert(unbalanced.length === 0,
+  `partials must be brace-balanced (a leak nests every rule after it): ${unbalanced.join(' | ')}`);
+// A media-scoped OVERRIDE of a primitive is legitimate (`.prep-steps` tightens
+// inside `@media (max-width: 420px)`); what must exist is the BASE declaration
+// at top level. That is the half the leak took away.
+const missingBase = [...seenPrimitives].filter((p) => !topLevelPrimitives.has(p));
+assert(missingBase.length === 0,
+  `shared primitives need a top-level declaration (a leaked at-rule scopes them away): ${missingBase.join(' | ')}`);
 
 // ── 1. No unscoped form-control element rule may set a non-zero margin ──
 const marginLeaks = [];
