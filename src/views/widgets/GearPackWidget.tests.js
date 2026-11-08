@@ -830,13 +830,14 @@ async function runTests() {
       'summary close neutralizes the legacy button margin');
     t.assert(/\.gp-sm-header \.gp-sd-close \{[^}]*display:flex/.test(mjsSrc) && /\u2715|\.gp-sm-header \.gp-sd-close[^}]*width:30px/.test(mjsSrc),
       'summary close is the canonical centered square ✕');
-    // Forecast strip is ALWAYS visible (the collapsible 'Forecast Window'
-    // header was removed on user request) — no fold state, toggle, or
-    // collapse styling remains anywhere in the widget.
+    // The removed fold was a HEADER wrapping the whole strip. A different control
+    // exists now (user request: collapse/expand the pills horizontally, collapsed
+    // by default showing only the overnight low) — an inline disclosure ON the
+    // row. It must not bring the old header machinery back with it.
     t.assert(!/gp-fc-head/.test(mjsSrc),
       'forecast fold header fully removed from markup + CSS');
-    t.assert(!/gp-fc-toggle/.test(mjsSrc),
-      'forecast toggle handler removed');
+    t.assert(/data-gp-fc-toggle/.test(mjsSrc) && /data-gp-fc-collapsed/.test(mjsSrc),
+      'the inline strip disclosure replaces the removed fold header');
     t.assert(!/_gpFoldState/.test(mjsSrc),
       'forecast fold state removed');
     t.assert(!/gp-fc-closed/.test(mjsSrc),
@@ -1528,8 +1529,12 @@ async function runTests() {
       'the condensed pill row renders');
     t.assert(slot._innerHTML.indexOf('data-gp-fc="1"') === -1,
       'no collapsible wrapper around the forecast');
-    t.assert(slot._innerHTML.indexOf('data-gp-fc-toggle') === -1,
-      'no separate toggle header rendered');
+    // A NEW inline disclosure is expected (user request: collapse/expand the
+    // strip, collapsed by default) — but it is not the removed collapsible
+    // HEADER: no wrapper and no summary line, just one button that expands the
+    // existing pill row in place.
+    t.assert(/<button[^>]*class="gp-fc-toggle"[^>]*data-gp-fc-toggle[^>]*aria-expanded="false"/.test(slot._innerHTML),
+      'the strip ships a collapsed-by-default expand toggle');
     t.assert(slot._innerHTML.indexOf('gp-fc-summary') === -1,
       'no collapsed summary line rendered');
     const wxTplAt = slot._innerHTML.indexOf('data-gp-wx-template="1"');
@@ -1565,6 +1570,13 @@ async function runTests() {
     // sitting inside the centred box and lifting the pills off the chip's centre.
     t.assert(/\.gp-fc-strip--mini \{ padding-top:0; margin:0; \}/.test(mjsSrc),
       'and cancels the base bottom margin, so the pills centre on the strategy chip');
+    // Collapse contract: hidden, never removed. The lead pill is the only one
+    // that paints while collapsed, and the toggle flips one attribute on the
+    // strip so the row keeps its state without a re-render.
+    t.assert(/\.gp-fc-strip\[data-gp-fc-collapsed="1"\] > \.gp-fc-pill \{ display:none; \}/.test(mjsSrc),
+      'collapsed hides the non-lead pills with CSS (they stay in the DOM)');
+    t.assert(/\.gp-fc-strip\[data-gp-fc-collapsed="1"\] > \.gp-fc-pill--lead \{ display:flex; \}/.test(mjsSrc),
+      'and re-shows the LEAD pill — the bare minimum the user asked for');
   });
 
   await tester.group('forecast strip states the trip activity (GearKit actMeta)', (t) => {

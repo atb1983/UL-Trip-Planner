@@ -2894,7 +2894,29 @@ async function runTests() {
     t.assert(mini1.indexOf('>Very Cold<') !== -1 && mini1.indexOf('>Hot<') !== -1,
       'mini strip shows the temperature triggers after Min (Very Cold / Hot)');
     t.assert(mini1.indexOf('>Windy<') !== -1 && mini1.indexOf('>Rainy<') !== -1,
-      'and states high wind / rain probability in the collapsed row too');
+      'and states high wind / rain probability in the reduced row too');
+
+    // Collapse contract (user request: "let's have a way to collapse and expand
+    // horizontally … collapsed should be by default … the min temp is the most
+    // important"). The strip ships COLLAPSED, exactly one pill paints (the lead,
+    // which is Min Temp), and the toggle states how many readings are held back.
+    // Everything else stays in the DOM — the CSS hides it — so expanding is one
+    // attribute flip instead of a re-render.
+    t.assert(mini1.indexOf('data-gp-fc-collapsed="1"') !== -1,
+      'the strip renders collapsed by default');
+    t.assert((mini1.match(/gp-fc-pill--lead/g) || []).length === 1,
+      'exactly one pill is the lead while collapsed');
+    t.assert(mini1.indexOf('gp-fc-pill--lead') < mini1.indexOf('>Min Temp<'),
+      'and the lead is the Min Temp pill — the overnight low drives the checklist');
+    t.assert(/<button[^>]*data-gp-fc-toggle[^>]*aria-expanded="false"/.test(mini1),
+      'the toggle is a closed disclosure button');
+    t.assert(/data-gp-fc-more="\d+"/.test(mini1),
+      'and says how many readings are held back');
+    t.assert(mini1.indexOf('>Very Cold<') !== -1
+      && mini1.indexOf('>Very Cold<') < mini1.indexOf('data-gp-fc-toggle'),
+      'the other pills stay in the DOM before the toggle — CSS alone hides them');
+    t.assert(/data-gp-fc-collapsed/.test(a.api._triggerStrip({ tempLow: 5 }, null, false)) === false,
+      'a one-pill strip grows no toggle (nothing is held back)');
     // The user's own case: a 12–15 °C walk with wind and a high rain chance.
     const miniRange = a.api._triggerStrip({ tempHigh: 15, tempLow: 12, wind: '22 km/h', rain: 60 },
       { origin: 'Sierra', activity: 'walk' }, true, true);

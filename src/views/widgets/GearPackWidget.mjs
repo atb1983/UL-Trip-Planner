@@ -7084,6 +7084,30 @@ function _gpRunPackAll(names, opts) {
 
 
     function handleCardClick(e) {
+      // Forecast strip expand/collapse. One attribute flip on the strip: every
+      // pill is already in the DOM and the CSS decides what paints, so the
+      // widget is NOT re-mounted and the strip keeps its state (and the card's
+      // scroll position) while the reader opens it.
+      var fcToggle = e.target.closest && e.target.closest('[data-gp-fc-toggle]');
+      if (fcToggle) {
+        if (e.stopPropagation) e.stopPropagation();
+        if (e.preventDefault) e.preventDefault();
+        var fcStrip = fcToggle.closest && fcToggle.closest('.gp-fc-strip');
+        if (!fcStrip) return;
+        var fcCollapsed = fcStrip.getAttribute('data-gp-fc-collapsed') !== '1';
+        fcStrip.setAttribute('data-gp-fc-collapsed', fcCollapsed ? '1' : '0');
+        fcToggle.setAttribute('aria-expanded', fcCollapsed ? 'false' : 'true');
+        var fcMore = fcToggle.getAttribute('data-gp-fc-more') || '';
+        var fcLbl = fcCollapsed
+          ? _tGpFormat('widget.gearpack.fcShowMore', 'Show {n} more conditions', { n: fcMore })
+          : _tGp('widget.gearpack.fcShowLess', 'Show fewer conditions');
+        fcToggle.setAttribute('aria-label', fcLbl);
+        fcToggle.setAttribute('title', fcLbl);
+        var fcNum = fcToggle.querySelector ? fcToggle.querySelector('.gp-fc-toggle-n') : null;
+        if (fcNum) fcNum.textContent = fcCollapsed ? '+' + fcMore : _tGp('widget.gearpack.fcLess', 'Less');
+        return;
+      }
+
       // Used/unused audit toggle — only packed rows in a live trip can
       // become dead weight. Keep the action independent from the checkbox.
       var usedBtn = e.target.closest && e.target.closest('[data-gp-used-toggle]');
@@ -9704,6 +9728,26 @@ function _gpRunPackAll(names, opts) {
       // is zeroed HERE rather than in the pack-context block above, where the base
       // rule would silently override it.
       '.gp-fc-strip--mini { padding-top:0; margin:0; } ' +
+      // Collapse/expand the strip (user request: "let's have a way to collapse
+      // and expand horizontally … collapsed should be by default … the min temp
+      // is the most important"). Only the LEAD pill (the overnight low, which is
+      // what the checklist is generated from) paints while collapsed; the rest
+      // are in the DOM and hidden here, so the toggle is an attribute flip and
+      // never a re-render. `order:99` keeps the toggle trailing the visible pills
+      // in BOTH states — right after the lead when collapsed, last when open.
+      // TOUCH TARGET: this sits in a 22px chip row and deliberately matches the
+      // pill height rather than the 44px rule; it is a secondary disclosure, not
+      // a primary action (documented exception, checked with keyboard focus).
+      '.gp-fc-pill--lead { flex:0 0 auto; } ' +
+      '.gp-fc-strip[data-gp-fc-collapsed="1"] > .gp-fc-pill { display:none; } ' +
+      '.gp-fc-strip[data-gp-fc-collapsed="1"] > .gp-fc-pill--lead { display:flex; } ' +
+      '.gp-fc-toggle { order:99; flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; padding:4px 8px; background:rgba(255,255,255,0.035); border:1px dashed rgba(255,255,255,0.18); border-radius:8px; color:var(--text-secondary,#94a3b8); font:750 9px/1.1 Inter,sans-serif; letter-spacing:0.4px; text-transform:uppercase; cursor:pointer; transition:border-color 0.2s ease,color 0.2s ease,background 0.2s ease,transform 0.2s ease; } ' +
+      '.gp-fc-toggle:hover { border-color:rgba(6,182,212,0.45); color:var(--text-primary,#f8fafc); background:rgba(6,182,212,0.08); } ' +
+      '.gp-fc-toggle:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-fc-toggle-n { font-variant-numeric:tabular-nums; } ' +
+      '.gp-fc-chev { font-size:8px; line-height:1; transition:transform 0.2s ease; } ' +
+      '.gp-fc-strip[data-gp-fc-collapsed="0"] .gp-fc-chev { transform:rotate(180deg); } ' +
+      '@media (prefers-reduced-motion: reduce) { .gp-fc-toggle, .gp-fc-chev { transition:none; } } ' +
       '.gp-fc-pill { flex:0 1 auto; display:flex; flex-direction:row; justify-content:center; align-items:center; gap:5px; padding:4px 8px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.07); border-radius:8px; transition:all 0.2s ease; } ' +
       '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.35); background:rgba(6,182,212,0.06); transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,0.3); } ' +
       '.gp-fc-ico { font-size:13px; line-height:1; } ' +

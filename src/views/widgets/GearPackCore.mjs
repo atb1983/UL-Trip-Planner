@@ -6232,6 +6232,11 @@ function _scanTripTemps(dayArr, draft) {
   // when they fire — a six-pill reading budget, not a single clipped line,
   // because the host row wraps (user request: "show the max temp too. if
   // rain probability is high or wind we need to show those pills too").
+  // COLLAPSED BY DEFAULT (user request: a way to collapse/expand horizontally
+  // so the card does not state everything at once — collapsed shows the bare
+  // minimum, the trip's overnight low): only the LEAD pill paints until the
+  // reader asks for the rest. The other pills stay in the DOM and the CSS hides
+  // them, so expanding is one attribute flip, not a re-render.
   // Empty when the draft has no temps and no trip structure.
   // ═══ Trigger badges ═════════════════════════════════════════════════
   // The ONE owner is `GearKit.triggerBadges` / `triggerBadgesHtml` (window
@@ -6256,6 +6261,27 @@ function _scanTripTemps(dayArr, draft) {
     var gk = _gk();
     if (gk && typeof gk.triggerBadgesHtml === 'function') return gk.triggerBadgesHtml(badges, cls);
     return '';
+  }
+
+  // Strip shell: the FIRST pill is the lead (the collapse state paints only
+  // that one) and a toggle states how many readings are held back. `more` is
+  // the reading budget, so a strip with a single pill grows no control at all.
+  function _fcStripHtml(cls, pills) {
+    var leadHtml = String(pills[0]).replace('<div class="gp-fc-pill"', '<div class="gp-fc-pill gp-fc-pill--lead"');
+    var rest = pills.slice(1);
+    var more = rest.length;
+    var toggle = '';
+    if (more > 0) {
+      var showLbl = _t('widget.gearpack.fcShowMore', 'Show {n} more conditions').replace('{n}', String(more));
+      toggle = '<button type="button" class="gp-fc-toggle" data-gp-fc-toggle'
+        + ' data-gp-fc-more="' + more + '" aria-expanded="false"'
+        + ' aria-label="' + _esc(showLbl) + '" title="' + _esc(showLbl) + '">'
+        + '<span class="gp-fc-toggle-n">+' + more + '</span>'
+        + '<span class="gp-fc-chev" aria-hidden="true">\u25BE</span>'
+        + '</button>';
+    }
+    return '<div class="' + cls + '"' + (more > 0 ? ' data-gp-fc-collapsed="1"' : '') + '>'
+      + leadHtml + rest.join('') + toggle + '</div>';
   }
 
   function _triggerStrip(ctx, draft, hasWeather, mini) {
@@ -6336,10 +6362,10 @@ function _scanTripTemps(dayArr, draft) {
         miniPills.push(lead[mp]);
       }
       if (!miniPills.length) return '';
-      return '<div class="gp-fc-strip gp-fc-strip--mini">' + miniPills.join('') + '</div>';
+      return _fcStripHtml('gp-fc-strip gp-fc-strip--mini', miniPills);
     }
     if (!lead.length) return '';
-    return '<div class="gp-fc-strip">' + lead.join('') + '</div>';
+    return _fcStripHtml('gp-fc-strip', lead);
   }
 
   // Missing-mandatory detection — band-scaled, shared GearKit model.
