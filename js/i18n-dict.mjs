@@ -15875,6 +15875,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecastFull.now': 'Condiciones actuales',
     'widget.forecastFull.nowLabel': 'Ahora',
     'widget.forecastFull.tripLegend': 'Verde = Días de viaje',
+    'widget.forecastFull.hourlyTelemetry': 'TELEMETRÍA HORARIA',
     'widget.forecastFull.daysTitle': 'Ventana de 5 días',
     'widget.forecastFull.telemetryTitle': 'Telemetría diaria',
     'widget.forecastFull.hourlyTitle': 'Telemetría por hora',
