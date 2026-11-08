@@ -318,9 +318,9 @@ import {
     // so the Timeline ⇄ Graph toggle uses the whole available width. The
     // title is kept as a visually-hidden span so the widget region keeps its
     // aria-labelledby accessible name.
-    var toggleHtml = '<span class="wtf-view-toggle" role="tablist" aria-label="View">'
-      + '<button type="button" data-wtf-view="list" class="' + (currentView === 'list' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'list' ? 'true' : 'false') + '">📋 Timeline</button>'
-      + '<button type="button" data-wtf-view="timeline" class="' + (currentView === 'timeline' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'timeline' ? 'true' : 'false') + '">📈 Graph</button>'
+    var toggleHtml = '<span class="wtf-view-toggle" role="tablist" aria-label="' + _esc(_t('weatherTimeline.view.aria', 'View')) + '">'
+      + '<button type="button" data-wtf-view="list" class="' + (currentView === 'list' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'list' ? 'true' : 'false') + '">📋 ' + _esc(_t('weatherTimeline.view.timeline', 'Timeline')) + '</button>'
+      + '<button type="button" data-wtf-view="timeline" class="' + (currentView === 'timeline' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'timeline' ? 'true' : 'false') + '">📈 ' + _esc(_t('weatherTimeline.view.graph', 'Graph')) + '</button>'
       + '</span>';
     var sideHtml = '';
     if (isDemo) {
@@ -334,11 +334,13 @@ import {
         if (isOverdue) {
           sideHtml += '<span class="w-meta warning" title="' + _esc(_t('widget.weatherTimeline.stale.title', 'Trip window has passed')) + '">' + _esc(_t('widget.weatherTimeline.stale.body', 'Timeline data is from the original trip window')) + '</span>';
         } else if (hazInfo && hazInfo.count > 0) {
-          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle">⚠️ ' + hazInfo.count + '</button>';
+          var hazTitle = _t(hazInfo.count > 1 ? 'weatherTimeline.hazard.many' : 'weatherTimeline.hazard.single', hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle').replace('{n}', String(hazInfo.count));
+          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + _esc(hazTitle) + '">⚠️ ' + hazInfo.count + '</button>';
         }
       } catch (_) {
         if (hazInfo && hazInfo.count > 0) {
-          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle">⚠️ ' + hazInfo.count + '</button>';
+          var hazTitle = _t(hazInfo.count > 1 ? 'weatherTimeline.hazard.many' : 'weatherTimeline.hazard.single', hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle').replace('{n}', String(hazInfo.count));
+          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + _esc(hazTitle) + '">⚠️ ' + hazInfo.count + '</button>';
         }
       }
     }

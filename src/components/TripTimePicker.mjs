@@ -42,6 +42,8 @@
   var PRESET_TIMES = ['05:00', '06:52', '07:30', '08:00', '09:00', '12:00', '18:00', '20:00', '22:00'];
   var PRESET_DEFAULT = '06:52';
 
+  function _ttpT(k,f){ try{ if(typeof window!=='undefined'&&window.globalT){ var v=window.globalT(k); if(v&&v!==k) return v; } }catch(_){} return f; }
+
   function pad(n) { return String(n).padStart(2, '0'); }
 
   /** 24h hour → { h12 (1-12), ampm }. */
@@ -111,7 +113,7 @@
     }
 
     var trigger = popover
-      ? '<button type="button" class="ttp-trigger" id="' + id('trigger') + '" aria-haspopup="dialog" aria-expanded="false" aria-label="Pick a start time">'
+      ? '<button type="button" class="ttp-trigger" id="' + id('trigger') + '" aria-haspopup="dialog" aria-expanded="false" aria-label="'+_ttpT('tripTimePicker.pickStart','Pick a start time')+'">'
           + '<span class="ttp-trigger-ico" aria-hidden="true">🕐</span>'
           + '<span class="ttp-trigger-val" id="' + id('val') + '">' + h12.h12 + ':' + (value.split(':')[1] || '00') + ' ' + h12.ampm + '</span>'
           + '<span class="ttp-trigger-caret" aria-hidden="true">▾</span>'
@@ -124,35 +126,35 @@
     }).join('');
 
     var panel =
-      '<div class="ttp-panel' + (popover ? ' ttp-popover' : '') + '" id="' + id('panel') + '" role="' + (popover ? 'dialog' : 'group') + '" aria-label="Time picker">'
+      '<div class="ttp-panel' + (popover ? ' ttp-popover' : '') + '" id="' + id('panel') + '" role="' + (popover ? 'dialog' : 'group') + '" aria-label="'+_ttpT('tripTimePicker.aria','Time picker')+'">'
         + (popover ? '' : '<div class="ttp-label">' + label + '</div>')
         + (hideFooter ? '' : '<div class="ttp-head">'
-          + '<div class="ttp-head-title">Select Time</div>'
-          + '<button type="button" class="ttp-now-btn" id="' + id('now') + '">Now</button>'
+          + '<div class="ttp-head-title">'+_ttpT('tripTimePicker.selectTime','Select Time')+'</div>'
+          + '<button type="button" class="ttp-now-btn" id="' + id('now') + '">' + _ttpT('tripTimePicker.now','Now') + '</button>'
         + '</div>')
-        + '<div class="ttp-clock" id="' + id('clock') + '" role="img" aria-label="Clock: click the inner ring for the hour, outer ring for the minute">'
+        + '<div class="ttp-clock" id="' + id('clock') + '" role="img" aria-label="'+_ttpT('tripTimePicker.clockAria','Clock: click the inner ring for the hour, outer ring for the minute')+'">'
           + '<div class="ttp-clock-center"></div>'
           + markers
           + '<div class="ttp-hand ttp-hand-hour" id="' + id('hour-hand') + '"></div>'
           + '<div class="ttp-hand ttp-hand-minute" id="' + id('minute-hand') + '"></div>'
         + '</div>'
         + '<div class="ttp-pills">'
-          + '<button type="button" class="ttp-pill sunrise" data-time="' + sun.sunrise + '">🌅 Sunrise ' + sun.sunrise + '</button>'
-          + '<button type="button" class="ttp-pill sunset" data-time="' + sun.sunset + '">🌇 Sunset ' + sun.sunset + '</button>'
+          + '<button type="button" class="ttp-pill sunrise" data-time="' + sun.sunrise + '">' + '🌅 ' + _ttpT('tripTimePicker.sunrise','Sunrise') + ' ' + sun.sunrise + '</button>'
+          + '<button type="button" class="ttp-pill sunset" data-time="' + sun.sunset + '">' + '🌇 ' + _ttpT('tripTimePicker.sunset','Sunset') + ' ' + sun.sunset + '</button>'
         + '</div>'
         + '<div class="ttp-presets">' + presets + '</div>'
         + '<div class="ttp-manual">'
-          + '<input type="number" class="ttp-input" id="' + id('hour') + '" value="' + h12.h12 + '" min="1" max="12" aria-label="Hour">'
+          + '<input type="number" class="ttp-input" id="' + id('hour') + '" value="' + h12.h12 + '" min="1" max="12" aria-label="'+_ttpT('tripTimePicker.hour','Hour')+'">'
           + '<span class="ttp-sep" aria-hidden="true">:</span>'
-          + '<input type="number" class="ttp-input" id="' + id('minute') + '" value="' + (value.split(':')[1] || '00') + '" min="0" max="59" aria-label="Minute">'
+          + '<input type="number" class="ttp-input" id="' + id('minute') + '" value="' + (value.split(':')[1] || '00') + '" min="0" max="59" aria-label="'+_ttpT('tripTimePicker.minute','Minute')+'">'
           + '<div class="ttp-ampm">'
             + '<button type="button" class="ttp-ampm-btn' + (h12.ampm === 'AM' ? ' active' : '') + '" data-ampm="AM">AM</button>'
             + '<button type="button" class="ttp-ampm-btn' + (h12.ampm === 'PM' ? ' active' : '') + '" data-ampm="PM">PM</button>'
           + '</div>'
         + '</div>'
         + (hideFooter ? '' : '<div class="ttp-footer">'
-          + '<button type="button" class="ttp-cancel" id="' + id('cancel') + '">Cancel</button>'
-          + '<button type="button" class="ttp-confirm" id="' + id('confirm') + '">Confirm</button>'
+          + '<button type="button" class="ttp-cancel" id="' + id('cancel') + '">' + _ttpT('common.cancel','Cancel') + '</button>'
+          + '<button type="button" class="ttp-confirm" id="' + id('confirm') + '">' + _ttpT('common.confirm','Confirm') + '</button>'
         + '</div>')
       + '</div>';
 
@@ -380,10 +382,10 @@
           var isRise = pills[i].classList.contains('sunrise');
           var isSet = pills[i].classList.contains('sunset');
           if (isRise) {
-            pills[i].textContent = '🌅 Sunrise ' + sunTimes.sunrise;
+            pills[i].textContent = '🌅 ' + _ttpT('tripTimePicker.sunrise','Sunrise') + ' ' + sunTimes.sunrise;
             pills[i].setAttribute('data-time', sunTimes.sunrise);
           } else if (isSet) {
-            pills[i].textContent = '🌇 Sunset ' + sunTimes.sunset;
+            pills[i].textContent = '🌇 ' + _ttpT('tripTimePicker.sunset','Sunset') + ' ' + sunTimes.sunset;
             pills[i].setAttribute('data-time', sunTimes.sunset);
           }
         }
