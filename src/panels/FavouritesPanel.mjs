@@ -956,7 +956,7 @@
       var gItems = groups[gName];
       var gEmoji = CAT_EMOJI[gName] || '📍';
       if (groupBy) {
-        html += '<button type="button" class="fav-v2-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="' + _t('panel.favourites.toggleCategory', 'Toggle {cat} category').replace(/\{cat\}/g, _esc(gName)) + '"><span class="fav-v2-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="fav-v2-group-count">' + gItems.length + '</span></button>';
+        html += '<button type="button" class="fav-v2-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="' + _t('panel.favourites.toggleCategory', 'Toggle {cat} category').replace(/\{cat\}/g, _esc(gName)) + '"><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="fav-v2-group-count">' + gItems.length + '</span><span class="fav-v2-group-toggle" aria-hidden="true">▼</span></button>';
       }
       gItems.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
       for (var gii = 0; gii < gItems.length; gii++) {
@@ -1010,7 +1010,13 @@
     groupHeaders.forEach(function (header) {
       header.addEventListener('click', function (ev) {
         // Don't fire if a checkbox or other control was clicked inside
-        if (ev.target.closest('input, button:not(.fav-v2-group-toggle), select, label, .fav-v2-card-chk, .fav-v2-row-cb .fav-v2-card-chk')) return;
+        // The header IS a <button>: excluding every button except the inner
+        // toggle made it swallow its own click, so collapsing did nothing.
+        // Interactive CHILDREN (row checkboxes, inputs) keep their clicks.
+        var clickedButton = ev.target.closest('button');
+        if (clickedButton && !clickedButton.classList.contains('fav-v2-group-header')
+            && !clickedButton.classList.contains('fav-v2-group-toggle')) return;
+        if (ev.target.closest('input, select, label, .fav-v2-card-chk, .fav-v2-row-cb .fav-v2-card-chk')) return;
         var groupName = header.getAttribute('data-group');
         _toggleGroup(header, groupName);
       });
