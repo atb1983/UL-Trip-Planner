@@ -52,4 +52,24 @@ function serveBuiltBundle(res, bundlePath, onMissing) {
   });
 }
 
-module.exports = { serveBuiltBundle, BUNDLE_MISSING_HTML };
+/**
+ * Is the generated client entry actually present?
+ *
+ * A zero-length or stub file is not a usable bundle, so size is checked
+ * rather than existence alone. Used by readiness so a build-less deploy
+ * fails loudly instead of serving a maintenance page under a green badge.
+ *
+ * @param {string} bundlePath absolute path to public/index.html
+ * @returns {boolean}
+ */
+function clientBundlePresent(bundlePath) {
+  try {
+    const fs = require('node:fs');
+    const stat = fs.statSync(bundlePath);
+    return stat.isFile() && stat.size > 1024;
+  } catch (_) {
+    return false;
+  }
+}
+
+module.exports = { serveBuiltBundle, clientBundlePresent, BUNDLE_MISSING_HTML };

@@ -11,6 +11,9 @@ services:
     runtime: node
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
+    # Fails the deploy when the build produced no public/index.html:
+    # /api/health reports client_bundle_missing (503) instead of a green
+    # instance that can only serve the maintenance page.
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
