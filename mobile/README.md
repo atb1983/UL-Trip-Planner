@@ -96,7 +96,18 @@ FIREBASE_RELEASE_NOTES="Internal test build" \
 npm run upload:android:firebase
 ```
 
-Optional env vars: `FIREBASE_ANDROID_ARTIFACT`, `FIREBASE_GROUPS`, `FIREBASE_TESTERS`, `FIREBASE_RELEASE_NOTES`, `FIREBASE_RELEASE_NOTES_FILE`.
+Fastlane alternative (after `bundle install` in `mobile/`):
+
+```bash
+cd mobile
+FIREBASE_APP_ID=1:123456789:android:abcdef \
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/firebase-service-account.json \
+FIREBASE_GROUPS=testers \
+FIREBASE_RELEASE_NOTES="Internal test build" \
+npm run upload:android:firebase:fastlane
+```
+
+Optional env vars: `FIREBASE_ANDROID_ARTIFACT`, `FIREBASE_GROUPS`, `FIREBASE_TESTERS`, `FIREBASE_RELEASE_NOTES`, `FIREBASE_RELEASE_NOTES_FILE`. The Fastlane lane is `android firebase` (`mobile/fastlane/Fastfile`, `fastlane-plugin-firebase_app_distribution`).
 
 ### Android — Google Play Internal testing
 

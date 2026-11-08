@@ -1,5 +1,6 @@
-# Android release lane (optional convenience over scripts/upload-android-internal.sh).
-# Requires: fastlane, signed AAB, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.
+# Android release lanes.
+# - Play Internal: signed AAB + GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
+# - Firebase App Distribution (free): APK/AAB + FIREBASE_APP_ID + service account credentials
 default_platform(:android)
 
 platform :android do
@@ -17,5 +18,38 @@ platform :android do
       skip_upload_screenshots: true,
       skip_upload_changelogs: false
     )
+  end
+
+  desc "Upload Android build to Firebase App Distribution (free testing)"
+  lane :firebase do
+    app_id = ENV["FIREBASE_APP_ID"]
+    UI.user_error!("FIREBASE_APP_ID is required (Firebase Android app id, e.g. 1:123456789:android:abcdef)") if app_id.to_s.strip.empty?
+
+    service_credentials = ENV["GOOGLE_APPLICATION_CREDENTIALS"] || ENV["FIREBASE_SERVICE_CREDENTIALS_FILE"]
+    UI.user_error!("GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_SERVICE_CREDENTIALS_FILE is required") if service_credentials.to_s.strip.empty?
+    UI.user_error!("Firebase service credentials file not found: #{service_credentials}") unless File.exist?(service_credentials)
+
+    artifact = ENV.fetch("FIREBASE_ANDROID_ARTIFACT", "android/app/build/outputs/apk/debug/app-debug.apk")
+    artifact_path = File.expand_path("../#{artifact}", __dir__)
+    UI.user_error!("Artifact not found: #{artifact_path}. Build it first (e.g. npm run apk:full) or set FIREBASE_ANDROID_ARTIFACT.") unless File.exist?(artifact_path)
+
+    release_notes = ENV["FIREBASE_RELEASE_NOTES"]
+    release_notes_file = ENV["FIREBASE_RELEASE_NOTES_FILE"]
+    if release_notes_file.to_s.strip.empty? && !release_notes.to_s.strip.empty?
+      release_notes_file = File.expand_path("../.firebase-release-notes.txt", __dir__)
+      File.write(release_notes_file, release_notes)
+    end
+
+    params = {
+      app: app_id,
+      service_credentials_file: service_credentials,
+      android_artifact_path: artifact_path,
+    }
+    params[:groups] = ENV["FIREBASE_GROUPS"] unless ENV["FIREBASE_GROUPS"].to_s.strip.empty?
+    params[:testers] = ENV["FIREBASE_TESTERS"] unless ENV["FIREBASE_TESTERS"].to_s.strip.empty?
+    params[:release_notes_file] = release_notes_file unless release_notes_file.to_s.strip.empty?
+
+    UI.message("Uploading #{artifact_path} to Firebase App Distribution (#{app_id})")
+    firebase_app_distribution(params)
   end
 end

@@ -14,6 +14,9 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+.firebase-release-notes.txt
+vendor/bundle/
+.bundle/
 ios/build/
 android/build/
 android/.gradle/
