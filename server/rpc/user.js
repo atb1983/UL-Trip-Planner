@@ -20,8 +20,38 @@
 const USER_METHODS = new Set([
   'getUserProfileStats',
   'getTripLogs',
+  'saveTripLog',
   'syncRecentLocations',
 ]);
+
+// The archive entry is the whole trip record, so the bound is generous — but it
+// is a bound: one client must not be able to turn a trip save into an
+// unbounded document.
+const TRIP_LOG_MAX_BYTES = 64 * 1024;
+const TRIP_LOG_RESERVED_KEYS = new Set(['_id', 'userId', 'createdAt', 'updatedAt']);
+
+/** Take a client archive entry and make it a storable trip_logs document body.
+ *  Returns null when it cannot be stored safely (not an object, unserializable,
+ *  or over the size ceiling). Storage/ownership fields are server-owned, so
+ *  they are dropped rather than honoured; a `$`-prefixed or dotted key is a
+ *  Mongo operator/path and may never come from a caller. */
+function sanitizeTripLogEntry(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  const keys = Object.keys(raw);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (!key || key.charAt(0) === '$' || key.indexOf('.') !== -1) continue;
+    if (TRIP_LOG_RESERVED_KEYS.has(key)) continue;
+    out[key] = raw[key];
+  }
+  try {
+    if (Buffer.byteLength(JSON.stringify(out)) > TRIP_LOG_MAX_BYTES) return null;
+  } catch (_) {
+    return null;
+  }
+  return out;
+}
 
 function createUserHandler({ getDb, getCurrentUser, getFavoritesRepo, getGearRepo, logger = console }) {
   if (typeof getDb !== 'function') throw new Error('createUserHandler requires getDb().');
@@ -111,6 +141,40 @@ function createUserHandler({ getDb, getCurrentUser, getFavoritesRepo, getGearRep
         } catch (e) {
           logger.warn('[user] getTripLogs error:', e && e.message);
           return [];
+        }
+      }
+
+      if (method === 'saveTripLog') {
+        try {
+          const currentUser = getCurrentUser();
+          const userId = currentUser ? (currentUser.id || currentUser._id) : null;
+          if (!userId) return { saved: false, error: 'Not authenticated' };
+          const db = getDb();
+          if (!db) return { saved: false, error: 'Database unavailable' };
+          const entry = sanitizeTripLogEntry(_args[0]);
+          if (!entry) return { saved: false, error: 'Invalid trip log' };
+
+          const now = new Date().toISOString();
+          const archiveId = String(entry.archiveId || '').slice(0, 120);
+          const doc = Object.assign({}, entry, { userId, updatedAt: now });
+          if (archiveId) {
+            // Idempotent by the client's archive id: an outbox replay, a retry
+            // after a dropped response, or the same trip archived again updates
+            // the ONE row instead of adding a second trip to the history.
+            doc.archiveId = archiveId;
+            const res = await db.collection('trip_logs').updateOne(
+              { userId, archiveId },
+              { $set: doc, $setOnInsert: { createdAt: now } },
+              { upsert: true }
+            );
+            return { saved: true, archiveId, created: !!(res && res.upsertedId) };
+          }
+          doc.createdAt = now;
+          const inserted = await db.collection('trip_logs').insertOne(doc);
+          return { saved: true, id: inserted && inserted.insertedId ? String(inserted.insertedId) : null };
+        } catch (e) {
+          logger.warn('[user] saveTripLog error:', e && e.message);
+          return { saved: false, error: 'Trip log could not be saved' };
         }
       }
 

@@ -17090,6 +17090,15 @@ function atComposeArchiveEntry(draftOrEntry, result) {
       ? atComposeArchiveEntry(draftOrEntry)
       : atComposeArchiveEntry(draftOrEntry, result);
     if (!logEntry) return;
+    // Stable id BEFORE the local mirrors are written, so the copies hold the
+    // same identity as the server row (and a retry upserts rather than
+    // duplicates).
+    try {
+      if (typeof logEntry === 'object' && !logEntry.archiveId) {
+        logEntry.archiveId = 'trip-' + Date.now().toString(36) + '-' +
+          Math.random().toString(36).slice(2, 8);
+      }
+    } catch (_) {}
     try {
     // Legacy journal store (LocalJournalRepository — unshifts to top).
     // Single write path: write the key directly so the entry is never
@@ -17117,6 +17126,13 @@ function atComposeArchiveEntry(draftOrEntry, result) {
       logs2.unshift(logEntry);
       window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify(logs2.slice(0, 100)));
     } catch (_) {}
+    // The SERVER copy. The two localStorage mirrors above are the device's
+    // copies and are deliberately wiped at sign-out, so a trip that never
+    // reaches `trip_logs` is gone at the next login (user report: "I logged out
+    // and in, and I don't see the trip anymore"). Fire-and-forget: archival
+    // must not block completion, and an offline finish queues the same entry
+    // for replay instead of dropping it.
+    atPersistArchivedTrip(logEntry);
     // Consume the per-trip pitch-shown marker NOW that the entry is actually
     // archived, so the NEXT trip starts fresh (never leaks across trips).
     // Consumption lives here rather than in atComposeArchiveEntry because
@@ -17128,6 +17144,40 @@ function atComposeArchiveEntry(draftOrEntry, result) {
       }
     } catch (_) {}
   } catch (_) { /* archival is best-effort — never block completion */ }
+}
+
+/** Persist an archived entry to the account (RPC `saveTripLog` → `trip_logs`).
+ *
+ *  The local mirrors are not the account's copy: `resetOwned()` wipes
+ *  `mission_history_logs` / `trip_dialed_pastLogs_cache` at sign-out for
+ *  account privacy, and the boot hydration refills them from `getTripLogs`.
+ *  So the archive has to land server-side too, or the trip exists only until
+ *  the next sign-out. Offline (or a failed call) queues the SAME entry in the
+ *  outbox under its archiveId, which the server upserts on — replay cannot
+ *  duplicate the trip. */
+function atPersistArchivedTrip(logEntry) {
+  try {
+    if (!logEntry || typeof logEntry !== 'object') return;
+    var payload = JSON.parse(JSON.stringify(logEntry));
+    var archiveId = payload.archiveId || '';
+    var api = (typeof window !== 'undefined') ? window.API : null;
+    var queued = function () {
+      try {
+        if (typeof window === 'undefined' || !window.OfflineOutbox ||
+            typeof window.OfflineOutbox.enqueue !== 'function') return;
+        window.OfflineOutbox.enqueue('trip.archive', [payload], {
+          idempotencyKey: 'trip.archive::' + (archiveId || payload.timestamp || Date.now())
+        }).catch(function () { /* storage full — nothing more we can do here */ });
+      } catch (_) {}
+    };
+    if (api && typeof api.rpc === 'function') {
+      Promise.resolve(api.rpc('saveTripLog', payload)).then(function (res) {
+        if (res && res.saved === false) queued();
+      }).catch(queued);
+      return;
+    }
+    queued();
+  } catch (_) { /* best-effort — never block completion */ }
 }
 
 // ── The two doors out of a LOGGED trip (js/trip-record-edit.mjs) ───────────
