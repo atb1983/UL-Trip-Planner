@@ -421,7 +421,12 @@
     // a member of it — the inner column's 10px gap would otherwise place it on
     // the same rhythm as the status card and the input.
     var html = '<div class="' + rootClass + '">'
-      + (statusHint ? '<div class="sl-status-hint" role="status">' + _esc(statusHint) + '</div>' : '')
+      // NOT role="status": this is static metadata about the current value,
+      // not something that changes while the panel is open. A live region here
+      // is announced on mount as if it were an update, then again for every
+      // re-render — noise that teaches screen-reader users to ignore the
+      // region that DOES matter (the validation row).
+      + (statusHint ? '<div class="sl-status-hint">' + _esc(statusHint) + '</div>' : '')
       + '<div class="sl-root-inner">';
 
     // Header — full custom markup when given, else structured title/sub.
@@ -470,7 +475,11 @@
       + ((hasLocation && !startInEdit) ? ' style="display:none"' : '') + '>'
       + '<div class="sl-input-label-row">'
       + '<div class="sl-input-label">' + _esc(_t('setlocation.inputLabel', 'Location')) + '</div>'
-      + (hasLocation ? '<button class="sl-clear-loc-edit" id="' + id('clear-loc-edit') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocationAria', 'Clear selected location')) + '">' + _esc(_t('setlocation.clearLocation', 'Clear location')) + '</button>' : '')
+      // NOT "Clear location": the field's own ✕ sits 12px to the right and
+      // clears the TEXT, while this button deletes the SAVED place (with a
+      // confirmation). Two controls labelled "clear" in one row read as the same
+      // action, so this one says what it actually removes.
+      + (hasLocation ? '<button class="sl-clear-loc-edit" id="' + id('clear-loc-edit') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocationAria', 'Clear selected location')) + '">' + _esc(_t('setlocation.clearLocation', 'Remove saved location')) + '</button>' : '')
       + '</div>'
       + '<div class="sl-input-row">'
       + '<span class="sl-loc-icon" id="' + id('type-icon') + '" aria-hidden="true">🔍</span>'
@@ -589,7 +598,7 @@
           + _esc(applyLabel)
           + '</button>'
           + '</div>'
-          + '<div class="sl-hint">' + _esc(hint) + '</div>'
+          + '<div class="sl-hint" id="' + id('hint') + '">' + _esc(hint) + '</div>'
           + '</div>';
       }
     }
@@ -645,6 +654,8 @@
     var clearLocBtn = el('clear-loc');
     var clearLocEditBtn = el('clear-loc-edit');
     var inputCard = el('input-card');
+    var hintEl = el('hint');
+    var hintIsCustom = !!opts.hint;
     var actionsRow = (inputCard && inputCard.querySelector) ? inputCard.querySelector('.sl-actions-row') : null;
     var mapPreview = el('map-preview');
     var mapLabel = el('map-label');
@@ -929,6 +940,13 @@
       return lang === 'es' ? 'es' : 'en';
     }
 
+    /** Article title from a Wikipedia URL (…/wiki/Manchester → "Manchester"). */
+    function _wikiTitleFromUrl(url) {
+      var m = String(url || '').match(/\/wiki\/([^?#]+)/);
+      if (!m) return '';
+      try { return decodeURIComponent(m[1]).replace(/_/g, ' ').trim(); } catch (_) { return ''; }
+    }
+
     function _fetchLocationInfo(name) {
       if (!locationInfoEl || !locationInfoImg || !locationInfoTitle || !locationInfoSummary || !locationInfoLink) return;
       if (!name || typeof window === 'undefined' || !WikiService || typeof WikiService.getSummary !== 'function') {
@@ -938,6 +956,11 @@
       var seq = ++_wikiReqSeq;
       locationInfoEl.style.display = '';
       locationInfoImg.style.display = 'none';
+      // Show the ARTICLE's title when the summary resolves, not the raw query:
+      // typing "manchester" used to print lowercase "manchester" above an
+      // English article titled "Manchester" (the card repeated the input
+      // instead of naming what it found). The provisional line keeps the query
+      // until the response arrives.
       locationInfoTitle.textContent = name;
       locationInfoSummary.textContent = _t('setlocation.loadingInfo', 'Loading info…');
       locationInfoLink.href = '#';
@@ -954,6 +977,7 @@
         } else {
           locationInfoImg.style.display = 'none';
         }
+        locationInfoTitle.textContent = _wikiTitleFromUrl(data.url) || name;
         locationInfoSummary.textContent = data.summary.length > 180 ? data.summary.substring(0, 180).trim() + '…' : data.summary;
         if (data.url) {
           locationInfoLink.href = data.url;
@@ -1476,6 +1500,17 @@
     function _updateContextVisibility() {
       var showActions = state.inEditMode && !state.validated;
       if (actionsRow) actionsRow.style.display = showActions ? '' : 'none';
+      // The footer hint must not promise an affordance this state hides. The
+      // default copy says "Tap 📍 to use your current location", and the 📍
+      // row is collapsed exactly when a location is already VALID — so the
+      // sentence was false in the state with the most on screen (edit mode on
+      // a saved place). Swap to the plain instruction there; a caller-supplied
+      // `hint` is the panel's own copy and is left alone.
+      if (hintEl && !hintIsCustom) {
+        hintEl.textContent = showActions
+          ? _t('setlocation.hint', 'Type a place name or coordinates. Tap 📍 to use your current location.')
+          : _t('setlocation.hintTyping', 'Type a place name or coordinates.');
+      }
       if (chipsSection) {
         var keepChips = showActions;
         if (keepChips && chipsSection.style.display !== 'block') {
