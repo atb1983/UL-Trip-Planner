@@ -52,6 +52,9 @@ export function setupRateLimits() {
     locationSharesCreate: createRateLimiter({ name: 'location-shares:create', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByUser }),
     locationShareUpdate: createRateLimiter({ name: 'location-shares:update', windowMs: 5 * 60 * 1000, max: 240, keyFn: keyByUser }),
     locationShareView: createRateLimiter({ name: 'location-shares:view', windowMs: 60 * 1000, max: 240, keyFn: keyByIp }),
+    // Push notifications — token registration and test sends are authenticated and bounded.
+    pushTokens: createRateLimiter({ name: 'push:tokens', windowMs: 60 * 60 * 1000, max: 30, keyFn: keyByUser }),
+    pushTest: createRateLimiter({ name: 'push:test', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByUser }),
   };
 }
 
