@@ -37,3 +37,9 @@ services:
         sync: false
       - key: TURNSTILE_SECRET_KEY
         sync: false
+      # Verification email is the only way an account becomes usable; without
+      # these, registration succeeds but the link can never be delivered.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
