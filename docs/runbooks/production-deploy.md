@@ -40,6 +40,30 @@ Seeing the OLD wording (`Build bundle not found at /opt/render/... Run
 `npm run build:legacy` first`) means the running build predates the change
 that replaced it — deploy the current `main`, not a cached build.
 
+### The service runtime must be Node, not Python
+
+`render.yaml` declares `runtime: node`, but that only applies to a service
+created FROM the Blueprint. A service created in the dashboard keeps the
+language picked at creation, so Render installs Python and Poetry and the
+build log opens with `Using Python version …` / `Installing Poetry`.
+`npm run build` still runs, but the brand-asset step needs Cairo, which a
+Python runtime does not have.
+
+Set **Settings → Language** to `Node` (22), then: Build Command
+`npm ci --include=dev && npm run build`, Start Command `npm start`, Health
+Check Path `/api/health`. A Node service never installs Python at all.
+
+### Brand assets when Cairo is unavailable
+
+`assets/*.png` are committed, so the build does not depend on rendering them.
+`scripts/generate-brand-assets.py` first tries to provision a project-local
+`.venv` with `cairosvg` and re-render; when that import fails (no Cairo on the
+host) it keeps the committed PNGs and still writes
+`.build-cache/favicon-data-uri.txt`, which `update-favicons.py` requires.
+`TD_SKIP_ASSET_GENERATION=1` forces the committed path. The script fails only
+when cairosvg is unusable AND the committed PNGs are missing — a state that
+means there is nothing to ship.
+
 ## Prerequisites
 - Node.js 18+ runtime environment
 - MongoDB Atlas cluster (or self-hosted MongoDB 6+)
