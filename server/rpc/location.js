@@ -192,7 +192,11 @@ function createLocationHandler({
         logger.warn('[LOC-SERVER] fetchNearbyLocations delegate failed:', e && e.message);
       }
     }
-    return { nearby: [], note: 'stub - discovery backend unavailable' };
+    // The real backend (server/overpass-discovery.mjs) returns an ARRAY.
+    // Returning `{ nearby: [] }` here made the Discovery panel treat a
+    // degraded backend as an empty scan and hide the overlay behind the
+    // "No landmarks found" toast with no explanation.
+    return [];
   }
 
   return {
