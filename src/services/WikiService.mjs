@@ -39,6 +39,67 @@ var wikiCache = _createTtlCache ? _createTtlCache() : {
 };
 var wikiSummaryInFlight = Object.create(null);
 
+// ── Persistence: the summary cache outlives the page ────────────────────
+// `createTtlCache` is memory-only, so every reload asked Wikipedia again for
+// the same place — a sheet reopened (or the app refreshed) showed an empty
+// Wikipedia block until the lookup landed, even though the answer had been
+// fetched minutes earlier. Summaries change slowly, so each result is mirrored
+// to one namespaced localStorage key and read back before any request.
+//
+// Key/owner/shape (AGENTS §4.3): `td_wiki_summary_v1`, owned by this service,
+// shape `{ [cacheKey]: { t: epochMs, v: {summary,thumbnail,url} | MISS } }`,
+// 24h TTL, oldest entries evicted past WIKI_LS_MAX. A server runtime has no
+// localStorage and simply skips the mirror; the memory cache still works.
+var WIKI_LS_KEY = 'td_wiki_summary_v1';
+var WIKI_LS_MAX = 80;
+var _lsStore = null;
+
+function _lsRead() {
+  if (_lsStore) return _lsStore;
+  _lsStore = {};
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem(WIKI_LS_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) _lsStore = parsed;
+      }
+    }
+  } catch (_) { _lsStore = {}; }
+  return _lsStore;
+}
+
+function _lsWrite(store) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    var keys = Object.keys(store);
+    if (keys.length > WIKI_LS_MAX) {
+      keys.sort(function (a, b) { return (store[a].t || 0) - (store[b].t || 0); });
+      for (var i = 0; i < keys.length - WIKI_LS_MAX; i++) delete store[keys[i]];
+    }
+    window.localStorage.setItem(WIKI_LS_KEY, JSON.stringify(store));
+  } catch (_) { /* private mode / quota — the memory cache still serves */ }
+}
+
+function _lsGet(key) {
+  var store = _lsRead();
+  var entry = store[key];
+  if (!entry || typeof entry !== 'object') return null;
+  var age = Date.now() - (Number(entry.t) || 0);
+  if (!(age >= 0) || age > WIKI_CACHE_TTL_S * 1000) {
+    delete store[key];
+    _lsWrite(store);
+    return null;
+  }
+  return entry.v == null ? null : entry.v;
+}
+
+function _lsPut(key, value) {
+  var store = _lsRead();
+  store[key] = { t: Date.now(), v: value };
+  _lsWrite(store);
+}
+
 /**
  * True when `title` is a bare coordinate pair rather than a name.
  *
@@ -145,6 +206,17 @@ export const WikiService = {
     const cached = wikiCache.get(cacheKey);
     if (cached === WIKI_SUMMARY_MISS) return Promise.resolve(null);
     if (cached !== null) return Promise.resolve(cached);
+    // A summary persisted by an earlier page load is a HIT: no request, and no
+    // empty Wikipedia block while a lookup the device already has travels.
+    const stored = _lsGet(cacheKey);
+    if (stored === WIKI_SUMMARY_MISS) {
+      wikiCache.put(cacheKey, WIKI_SUMMARY_MISS, WIKI_CACHE_TTL_S);
+      return Promise.resolve(null);
+    }
+    if (stored !== null) {
+      wikiCache.put(cacheKey, stored, WIKI_CACHE_TTL_S);
+      return Promise.resolve(stored);
+    }
     if (wikiSummaryInFlight[cacheKey]) return wikiSummaryInFlight[cacheKey];
 
     const encoded = encodeURIComponent(title.replace(/\s+/g, '_'));
@@ -209,10 +281,12 @@ export const WikiService = {
       .then(doFetch)
       .then(function(result) {
         wikiCache.put(cacheKey, result || WIKI_SUMMARY_MISS, WIKI_CACHE_TTL_S);
+        _lsPut(cacheKey, result || WIKI_SUMMARY_MISS);
         return result;
       })
       .catch(function() {
         wikiCache.put(cacheKey, WIKI_SUMMARY_MISS, WIKI_CACHE_TTL_S);
+        _lsPut(cacheKey, WIKI_SUMMARY_MISS);
         return null;
       });
     wikiSummaryInFlight[cacheKey] = sharedRequest;
@@ -220,6 +294,29 @@ export const WikiService = {
       if (wikiSummaryInFlight[cacheKey] === sharedRequest) delete wikiSummaryInFlight[cacheKey];
       return result;
     });
+  },
+
+  /**
+   * The summary this device ALREADY holds, synchronously — or null.
+   *
+   * A surface that renders a place can ask this before painting so a cached
+   * extract appears on the first frame instead of after a request (the
+   * place-details sheet, opened a second time, used to show nothing until the
+   * lookup landed). Memory first, then the persisted mirror.
+   *
+   * @param {string} title
+   * @param {string} [lang='en']
+   * @returns {{summary: string, thumbnail: string, url: string}|null}
+   */
+  getCachedSummary(title, lang) {
+    const language = (lang && typeof lang === 'string' && /^[a-z]{2,3}(-[a-z]{2,4})?$/i.test(lang)) ? lang.toLowerCase() : 'en';
+    if (!title || typeof title !== 'string') return null;
+    if (_isCoordinateTitle(title)) return null;
+    const cacheKey = _cacheKeySummary(title, language);
+    let cached = wikiCache.get(cacheKey);
+    if (cached === null) cached = _lsGet(cacheKey);
+    if (cached === null || cached === WIKI_SUMMARY_MISS || !cached) return null;
+    return cached;
   },
 
   /**
@@ -250,6 +347,12 @@ export const WikiService = {
    */
   clearCache() {
     wikiCache.clear && wikiCache.clear ? wikiCache.clear() : null;
+    _lsStore = {};
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem(WIKI_LS_KEY);
+      }
+    } catch (_) { /* storage unavailable — nothing persisted to clear */ }
   }
 };
 

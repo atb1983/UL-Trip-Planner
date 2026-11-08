@@ -328,6 +328,36 @@
     return null;
   }
 
+  /** The language the article should be read in (same rule the AT uses). */
+  function _placeWikiLangPh() {
+    try {
+      var stored = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('td_locale') : '';
+      if (stored && /^[a-z]{2}$/i.test(String(stored))) return String(stored).toLowerCase();
+    } catch (_) { /* default to English */ }
+    return 'en';
+  }
+
+  /** The summary this device ALREADY holds for `name`, shaped like the panel's
+   *  wiki prop — or null. WikiService caches for 24h and mirrors to storage, so
+   *  a place looked at once (from any surface) paints its extract on the first
+   *  frame instead of waiting on a lookup the device already answered. */
+  function _wikiCachedPh(name) {
+    try {
+      var wiki = (typeof window !== 'undefined') ? window.WikiService : null;
+      if (!wiki || typeof wiki.getCachedSummary !== 'function') return null;
+      var data = wiki.getCachedSummary(name, _placeWikiLangPh());
+      if (!data) return null;
+      var out = {
+        wikiSummary: data.summary || '',
+        wikiThumbnail: data.thumbnail || '',
+        wikiUrl: data.url || ''
+      };
+      if (!out.wikiSummary && !out.wikiThumbnail && !out.wikiUrl) return null;
+      return out;
+    } catch (_) { return null; }
+  }
+
   /** The home card's cached wiki entry, when it describes this place. */
   function _readCachedWikiPh(name) {
     try {
@@ -417,7 +447,10 @@
 
     var wiki = props.wiki || null;
     if (!wiki || (!wiki.wikiSummary && !wiki.wikiThumbnail && !wiki.wikiUrl)) {
-      wiki = _readCachedWikiPh(name) || wiki || {};
+      // Order: the caller's payload, then the home card's own cache, then the
+      // service cache this device already holds for the place (from any
+      // surface — the picker's info card, the map widget, a previous visit).
+      wiki = _readCachedWikiPh(name) || _wikiCachedPh(name) || wiki || {};
     }
     var fav = _matchPlacePh(name) || {};
 
@@ -487,6 +520,34 @@
     var place = _resolvePlacePh(props);
     slotEl.innerHTML = _placeDetailsHtml(place);
     _bootPlaceMapPh(slotEl, place);
+    _hydratePlaceWiki(slotEl, place, props);
+  }
+
+  /** Fill the Wikipedia block when the first paint had none.
+   *
+   * The sheet used to render only name + coordinates unless its OPENER had
+   * already fetched an extract (the Active Trip does; the Forecast pill, the
+   * Trip Dialer's Home Base cell and the map widget do not) — so the same
+   * place showed "London / 38.9840, -3.9298" and nothing else. A cached
+   * summary is painted synchronously by `_resolvePlacePh`; this covers the
+   * cold case, and re-renders only if the panel is still mounted. */
+  function _hydratePlaceWiki(slotEl, place, props) {
+    if (!slotEl || !place || !place.name) return;
+    if (place.extract || place.wikipediaUrl) return; // already answered (cache or caller)
+    var wiki = (typeof window !== 'undefined') ? window.WikiService : null;
+    if (!wiki || typeof wiki.getSummary !== 'function') return;
+    Promise.resolve(wiki.getSummary(place.name, _placeWikiLangPh())).then(function (data) {
+      if (!data || !slotEl.isConnected) return;
+      var summary = {
+        wikiSummary: data.summary || '',
+        wikiThumbnail: data.thumbnail || '',
+        wikiUrl: data.url || ''
+      };
+      if (!summary.wikiSummary && !summary.wikiUrl) return;
+      var next = _resolvePlacePh(Object.assign({}, props, { wiki: summary }));
+      slotEl.innerHTML = _placeDetailsHtml(next);
+      _bootPlaceMapPh(slotEl, next);
+    }).catch(function () { /* the sheet stays usable without the extract */ });
   }
 
   function unmountPlaceDetails(slotEl) {
