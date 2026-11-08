@@ -5,6 +5,7 @@
   "description": "Locked-down Electron wrapper for the hosted Trip Dialed web application (macOS + Windows). Online desktop shell — the hosted web app remains the source of truth.",
   "main": "main.js",
   "private": true,
+  "author": "Trip Dialed <support@tripdialed.com>",
   "license": "GPL-2.0",
   "engines": {
     "node": ">=22.12.0"
