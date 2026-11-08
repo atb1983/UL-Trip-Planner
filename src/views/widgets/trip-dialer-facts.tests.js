@@ -124,5 +124,42 @@ check('a malformed or zero-length span seeds nothing but still opens the designe
   assert.strictEqual(junk.calls.duration.length, 0, 'a span without a start offset is not a window');
 });
 
+check('the empty-data CTAs mount the panel they name', function () {
+  // The CTA copy promises a list, so the click must land on that panel. It used
+  // to lead with `globalShowPanel`, which only navigates and returns undefined,
+  // so the click looked handled whether or not a panel appeared.
+  const fav = buildSandbox();
+  const favMounted = [];
+  fav.win.globalRightInspector = { mountPanel: function (id) { favMounted.push(id); return true; } };
+  fav.sandbox.runDashboardAdvisorAction('favourites_empty');
+  assert.deepStrictEqual(favMounted, ['favourites'], 'the Favourites CTA mounts the favourites panel');
+
+  const routes = buildSandbox();
+  const routesMounted = [];
+  routes.win.globalRightInspector = { mountPanel: function (id) { routesMounted.push(id); return true; } };
+  routes.sandbox.runDashboardAdvisorAction('no_saved_routes');
+  assert.deepStrictEqual(routesMounted, ['saved-routes'], 'the routes CTA mounts the saved-routes panel');
+});
+
+check('the radar cells and the Inspiration card resolve to registered panels', function () {
+  // Both open BY WIDGET NAME through DashboardView's PANEL_MAP. Favourites had
+  // no entry, so the radar cell fell through to a `FavouritesFull` widget that
+  // does not exist and the tap did nothing; Inspiration resolved to its
+  // placeholder full widget instead of the config that feeds it.
+  const dash = fs.readFileSync(path.join(__dirname, '..', 'DashboardView.mjs'), 'utf8');
+  assert.ok(/'Favourites': 'favourites'/.test(dash),
+    'the Favourites radar cell resolves to the favourites panel');
+  assert.ok(/'Inspiration': 'inspiration-config'/.test(dash),
+    'the Inspiration card opens the insp-cfg panel, not the curated placeholder list');
+});
+
+check('the home-base sheet title is translated in both locales', function () {
+  const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  assert.ok(/'shell\.sheet\.title\.set-location': 'Set location'/.test(dict),
+    'EN sheet head key exists');
+  assert.ok(/'shell\.sheet\.title\.set-location': 'Establecer/.test(dict),
+    'ES sheet head key exists (the ES sheet used to read the English prettified id)');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
