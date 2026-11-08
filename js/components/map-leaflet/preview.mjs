@@ -986,7 +986,8 @@ export function renderLocationPreview(opts) {
   var zoom = (typeof opts.zoom === 'number' && isFinite(opts.zoom)) ? opts.zoom : 13;
   var label = opts.label ? String(opts.label) : '';
   try {
-    if (!host._tdLeafletMap) {
+    var firstDraw = !host._tdLeafletMap;
+    if (firstDraw) {
       host.hidden = false;
       // Same interaction options as the other previews: a preview is read-
       // only, so it never steals a drag/scroll from the panel it sits in.
@@ -1010,12 +1011,18 @@ export function renderLocationPreview(opts) {
     }
     // The view the repair re-applies, so invalidateSize() never re-centres the
     // preview on a box the caller has since moved past.
+    var previousView = host._tdLocationPreviewView;
     host._tdLocationPreviewView = { lat: lat, lon: lon, zoom: zoom };
     // A REUSED instance whose host was hidden (collapsed widget, closed sheet)
     // still carries the stale size Leaflet measured at creation — repair it
     // before drawing so this render is not the one that shows a cut-off map.
     remeasurePreview(host);
-    host._tdLeafletMap.setView([lat, lon], zoom);
+    // setView re-projects and repaints every tile, so calling it with the view
+    // already on screen is pure flicker — and callers re-render on mount plus
+    // each refresh. Only move the map when the place or zoom actually changed.
+    var sameView = !firstDraw && previousView
+      && previousView.lat === lat && previousView.lon === lon && previousView.zoom === zoom;
+    if (!sameView) host._tdLeafletMap.setView([lat, lon], zoom);
     return true;
   } catch (err) {
     // NEVER silent (same rule as renderMiniRouteMap): a preview that fails

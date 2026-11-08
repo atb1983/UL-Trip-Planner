@@ -329,6 +329,33 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="map-summary"'] === 'London is the capital of England.', 'summary from cache');
   });
 
+  await tester.group('refresh updates the card in place (no map re-init flash)', (t) => {
+    const sb = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: 'Madrid' }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    // Count slot markup rewrites: every rewrite destroys the preview host, and
+    // a destroyed host means a new Leaflet map and a fresh tile paint.
+    let writes = 0;
+    const desc = Object.getOwnPropertyDescriptor(slot, 'innerHTML');
+    Object.defineProperty(slot, 'innerHTML', {
+      configurable: true,
+      get: desc.get,
+      set(v) { writes++; desc.set.call(slot, v); }
+    });
+    sb.sandbox.window.mountMapWidget(slot, {});
+    t.assert(writes === 1, 'first mount writes the card once (got ' + writes + ')');
+    sb.sandbox.window.refreshMapWidget(slot, {});
+    t.assert(writes === 1, 'a refresh keeps the rendered card, so the map host survives (got ' + writes + ')');
+    t.assert(slot._innerHTML.indexOf('dash-map-preview') !== -1, 'card still present after the in-place refresh');
+    t.assert(slot._textByFingerprint['data-bind="map-name"'] === 'Madrid', 'values still updated in place');
+    sb.sandbox.window.unmountMapWidget(slot);
+    t.assert(slot._innerHTML === '', 'unmount still clears the slot');
+    sb.sandbox.window.mountMapWidget(slot, {});
+    t.assert(writes === 3, 'mount after unmount rebuilds the markup (got ' + writes + ')');
+  });
+
   await tester.group('unmount clears slot and destroys map', (t) => {
     const sb = buildSandbox({
       home: { lat: 48.85, lon: 2.35, name: 'Paris' }
