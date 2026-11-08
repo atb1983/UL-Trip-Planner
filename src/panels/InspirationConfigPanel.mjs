@@ -19,13 +19,18 @@
 
 var INSPIRATION_CONFIG_PANEL_ID = 'inspiration-config';
 
+function _cfgT(key, fallback) {
+  try { if (typeof window !== 'undefined' && window.globalT) { var v = window.globalT(key); if (v && v !== key) return v; } } catch (_) {}
+  return fallback;
+}
+
 var _INSPIRATION_SOURCES = [
-  { key: 'celestial',  title: 'Celestial Windows',    icon: '🌌', desc: 'Meteor showers, eclipses, planetary alignments.', requiresPlugin: 'celestial' },
-  { key: 'moon',       title: 'Moon Phases',          icon: '🌙', desc: 'New & full moon ideas for dark-sky or night hikes.' },
-  { key: 'favorites',  title: 'Saved Favorites',      icon: '⭐', desc: 'Trips near spots you starred.', requiresPlugin: 'locations' },
-  { key: 'discovery',  title: 'Discovered Landmarks', icon: '🛰️', desc: 'New places the engine found nearby.', requiresPlugin: 'locations' },
-  { key: 'activities', title: 'Activity Ideas',       icon: '🥾', desc: 'Distance + activity suggestions (walk, hike, cycle, run).' },
-  { key: 'savedRoutes', title: 'Routes',        icon: '🗺️', desc: 'Revisit routes you drew and saved from the Map panel.', requiresPlugin: 'map' }
+  { key: 'celestial',  titleKey: 'panel.inspirationConfig.celestial.title', title: 'Celestial Windows',    icon: '🌌', descKey: 'panel.inspirationConfig.celestial.desc', desc: 'Meteor showers, eclipses, planetary alignments.', requiresPlugin: 'celestial' },
+  { key: 'moon',       titleKey: 'panel.inspirationConfig.moon.title', title: 'Moon Phases',          icon: '🌙', descKey: 'panel.inspirationConfig.moon.desc', desc: 'New & full moon ideas for dark-sky or night hikes.' },
+  { key: 'favorites',  titleKey: 'panel.inspirationConfig.favorites.title', title: 'Saved Favorites',      icon: '⭐', descKey: 'panel.inspirationConfig.favorites.desc', desc: 'Trips near spots you starred.', requiresPlugin: 'locations' },
+  { key: 'discovery',  titleKey: 'panel.inspirationConfig.discovery.title', title: 'Discovered Landmarks', icon: '🛰️', descKey: 'panel.inspirationConfig.discovery.desc', desc: 'New places the engine found nearby.', requiresPlugin: 'locations' },
+  { key: 'activities', titleKey: 'panel.inspirationConfig.activities.title', title: 'Activity Ideas',       icon: '🥾', descKey: 'panel.inspirationConfig.activities.desc', desc: 'Distance + activity suggestions (walk, hike, cycle, run).' },
+  { key: 'savedRoutes', titleKey: 'panel.inspirationConfig.savedRoutes.title', title: 'Routes',        icon: '🗺️', descKey: 'panel.inspirationConfig.savedRoutes.desc', desc: 'Revisit routes you drew and saved from the Map panel.', requiresPlugin: 'map' }
   // Phase-155b PR-N: 'tips' (Mission Tips) removed from the config list — the
   // dedicated FloatingMissionTips widget manages its own toggle; it was never
   // part of inspSettings either (it checked localStorage.insp_tips directly).
@@ -43,12 +48,12 @@ function _inspirationConfigBuildBodyHtml() {
     var on = localStorage.getItem('insp_' + item.key) !== 'false';
     var pluginOk = !item.requiresPlugin || _inspirationConfigPluginEnabled(item.requiresPlugin);
     var disabledAttr = pluginOk ? '' : ' disabled';
-    var disabledHint = pluginOk ? '' : '<div class="insp-cfg-hint">Enable the ' + (item.requiresPlugin || '') + ' plugin to use this source.</div>';
+    var disabledHint = pluginOk ? '' : '<div class="insp-cfg-hint">' + _cfgT('panel.inspirationConfig.pluginRequired','Enable the {plugin} plugin to use this source.').replace('{plugin}', (item.requiresPlugin || '')) + '</div>';
     return ''
       + '<div class="insp-cfg-row' + (pluginOk ? '' : ' insp-cfg-row--unavailable') + '">'
       +   '<div class="insp-cfg-body">'
-      +     '<div class="insp-cfg-title">' + item.icon + ' ' + item.title + '</div>'
-      +     '<div class="insp-cfg-desc">' + item.desc + '</div>'
+      +     '<div class="insp-cfg-title">' + item.icon + ' ' + _cfgT(item.titleKey,item.title) + '</div>'
+      +     '<div class="insp-cfg-desc">' + _cfgT(item.descKey,item.desc) + '</div>'
       +     disabledHint
       +   '</div>'
       +   '<button type="button" role="switch" class="pref-switch insp-cfg-switch" data-insp-key="' + item.key + '" aria-checked="' + (on && pluginOk ? 'true' : 'false') + '"' + disabledAttr + '></button>'
@@ -58,7 +63,7 @@ function _inspirationConfigBuildBodyHtml() {
   return ''
     + '<div class="insp-cfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
-    +   '<div class="insp-cfg-intro">Personalize your adventure discovery engine. At least one source must stay enabled. Changes apply on the next refresh of the Inspiration card.</div>'
+    +   '<div class="insp-cfg-intro">' + _cfgT('panel.inspirationConfig.intro','Personalize your adventure discovery engine. At least one source must stay enabled. Changes apply on the next refresh of the Inspiration card.') + '</div>'
     +   rows
   
     + '</div>';
@@ -81,7 +86,7 @@ function inspirationConfigPanelMount(slotEl) {
         ).length;
         if (stillOn === 0) {
           if (typeof globalShowToast === 'function') {
-            globalShowToast('At least one inspiration source must remain enabled.', 'error');
+            globalShowToast(_cfgT('panel.inspirationConfig.minOne','At least one inspiration source must remain enabled.'), 'error');
           }
           return;
         }
@@ -106,12 +111,12 @@ function _inspirationConfigFlashSave(scope) {
   if (badge._cfgSaveTimer) { clearTimeout(badge._cfgSaveTimer); badge._cfgSaveTimer = null; }
   badge.hidden = false;
   badge.setAttribute('data-state', 'saving');
-  badge.textContent = '⏳ Saving…';
+  badge.textContent = _cfgT('common.saving','⏳ Saving…');
   // localStorage write is synchronous; flip to "Saved" on the next tick so
   // the user perceives the save round-trip.
   badge._cfgSaveTimer = setTimeout(function () {
     badge.setAttribute('data-state', 'saved');
-    badge.textContent = '✓ Saved';
+    badge.textContent = _cfgT('common.saved','✓ Saved');
     badge._cfgSaveTimer = setTimeout(function () { badge.hidden = true; }, 1400);
   }, 250);
 }
