@@ -439,7 +439,7 @@ globalThis.WHEN_TEMPLATE = `
            summary row) already carries. -->
       <button type="button" class="td-when-fix-btn" id="td-when-badge-fix" hidden
         data-i18n="designer.insp.pastFixBtn" data-i18n-title="designer.insp.pastFixTitle"
-        title="Set start to now" data-i18n-title="designer.insp.pastFixTitle" data-i18n="designer.insp.pastFixBtn">Fix</button>
+        title="Set start to now">Fix</button>
       <span class="badge" data-badge="when">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
@@ -628,7 +628,7 @@ globalThis.SUMMARY_TEMPLATE = `
   <div class="td-insp-head td-summary-head-toggle" id="td-summary-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-insp-summary">
     <div class="h">
       <span class="emoji" aria-hidden="true">📋</span>
-      <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
+      <span class="title" data-i18n="designer.insp.summary.title">Plan Review</span>
     </div>
     <span class="td-summary-head-right">
       <span class="ic accent" data-bind="insp-summary-counter">0/5 required</span>
