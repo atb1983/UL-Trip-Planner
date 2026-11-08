@@ -1579,6 +1579,55 @@ async function runTests() {
       'and re-shows the LEAD pill — the bare minimum the user asked for');
   });
 
+  await tester.group('the pack re-reads the hydration plugin gate when it is applied after mount', (t) => {
+    // User report: the Hydration & Nutrition plugin was off, yet the footer
+    // counted two rows — the plan's Water Carry and Electrolyte Tabs — and the
+    // step chip read "0 of 2 packed". The gate IS respected at mount (measured
+    // in the built app: plugin off → no rows, no denominator), so the failure is
+    // the WINDOW: plugin state is reconciled from the server after boot and
+    // announced as `td:plugins-applied`; a pack mounted before that reconcile
+    // kept its rows until a reload.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'walk', tempLow: 7, tempHigh: 11 }),
+        'htfp_pack_mode': 'AUTO',
+        'plugin_hydrationNutrition': 'true',
+      },
+    });
+    // The sandbox document stub has no event bus, so give it the two calls the
+    // wire uses and dispatch through the same list — the assertion is about the
+    // pack's reaction to the announcement, not about DOM plumbing.
+    const docWires = [];
+    sb.sandbox.document.addEventListener = (type, fn) => { docWires.push({ type, fn }); };
+    sb.sandbox.document.removeEventListener = (type, fn) => {
+      for (let i = docWires.length - 1; i >= 0; i--) {
+        if (docWires[i].type === type && docWires[i].fn === fn) docWires.splice(i, 1);
+      }
+    };
+    sb.sandbox.document.dispatchEvent = (ev) => {
+      docWires.slice().filter((w) => w.type === ev.type).forEach((w) => w.fn(ev));
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('Water Carry') !== -1,
+      'precondition: the derived hydration rows are drawn while the plugin reads ON');
+    t.assert(sb.sandbox.window.gearPackChecklistProgress().total > 0,
+      'precondition: and they are in the count the footer captions');
+
+    // The storage the sandbox exposes on `window` is the one `_isPluginEnabled`
+    // reads; `sb.storage` is the same map seen from the test side.
+    const sbLs = (sb.sandbox.window && sb.sandbox.window.localStorage) || sb.sandbox.localStorage;
+    sbLs.setItem('plugin_hydrationNutrition', 'false');
+    sb.sandbox.document.dispatchEvent({ type: 'td:plugins-applied' });
+
+    t.assert(slot._innerHTML.indexOf('Water Carry') === -1
+      && slot._innerHTML.indexOf('Electrolyte Tabs') === -1,
+      'and the announcement stands them down without a reload');
+    t.assert(sb.sandbox.window.gearPackChecklistProgress().total === 0,
+      'including the count — no rows on the list means no denominator');
+  });
+
   await tester.group('forecast strip states the trip activity (GearKit actMeta)', (t) => {
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 15, tempLow: 5 }) },
