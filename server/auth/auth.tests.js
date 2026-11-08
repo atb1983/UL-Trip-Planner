@@ -95,6 +95,16 @@ const path = require('node:path');
   assert.doesNotMatch(middlewareSource, /p === '\/api\/auth\//,
     'no dead pre-auth CSRF skip paths remain in the /api mount');
   assert.match(routeSource, /router\.get\('\/verify-email\/:token', rateLimits\.verifyEmail/);
+  // Proof of address is enforced at LOGIN (production only): registration
+  // sends the link, verifyEmail() sets the flag, and the login route refuses a
+  // session until it is set. The policy module owns the rule + its
+  // grandfathering so the route cannot drift from it.
+  assert.match(routeSource, /isUnverifiedLogin\(user\)/,
+    'login route consults the shared unverified-login policy');
+  assert.match(routeSource, /EMAIL_UNVERIFIED/,
+    'unverified login returns a stable error code');
+  assert.match(serviceSource, /user\.isEmailVerified = true/,
+    'verifyEmail marks the account verified');
   assert.match(routeSource, /router\.get\('\/google', rateLimits\.oauth/);
   assert.match(routeSource, /router\.get\('\/google\/callback', rateLimits\.oauth/);
   assert.match(routeSource, /state: createOAuthState/);

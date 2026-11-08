@@ -9,6 +9,7 @@ import { logOperationalEvent } from '../operational-log.js';
 import mongoose from 'mongoose';
 import { createOAuthState, consumeOAuthState } from './oauth-state.mjs';
 import { getGoogleCallbackUrl } from './passport.mjs';
+import { isUnverifiedLogin, UNVERIFIED_LOGIN_ERROR } from './email-verification.mjs';
 
 // Express is proxy-aware in production (`trust proxy` = 1), so `req.protocol`
 // is https behind Render's TLS terminator. Resolving the callback per request
@@ -120,6 +121,18 @@ export function createAuthRouter({
         return res.status(503).json({ error: 'Authentication is temporarily unavailable.' });
       }
       if (!user) return res.status(401).json({ error: 'Invalid email or password' });
+      // Production only (user decision 2026-11): an unverified address cannot
+      // obtain a session. The copy below contains "verify your email", the
+      // phrase src/auth/Login.html matches to open its resend-verification
+      // panel — the gate and its recovery path ship together.
+      if (isUnverifiedLogin(user)) {
+        logOperationalEvent({
+          event: 'login_blocked_unverified_email',
+          level: 'warn',
+          code: 'EMAIL_UNVERIFIED',
+        });
+        return res.status(403).json({ error: UNVERIFIED_LOGIN_ERROR, code: 'EMAIL_UNVERIFIED' });
+      }
       req.logIn(user, (err) => {
         if (err) return res.status(500).json({ error: 'Login failed' });
         return res.json({ success: true, user: toPublicUser(user) });
