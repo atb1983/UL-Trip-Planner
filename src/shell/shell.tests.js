@@ -1858,6 +1858,8 @@ async function runTests() {
     // interactive topbar-weather-pill (sunrise/sunset/temp + sync) and the
     // clickable location badge.
     t.assert(topbarHtml.includes('topbar-weather-pill'), 'topbar has weather pill (sunrise/sunset/temp)');
+    t.assert(topbarHtml.includes('tw-live-dot'), 'live weather pill leads with the live dot');
+    t.assert(topbarHtml.includes('tw-temp-ico'), 'live weather pill temperature icon carries the temp class');
     // UX pass: location is now a clickable badge (button) that opens the
     // set-location panel, not a read-only context chip.
     t.assert(topbarHtml.includes('topbar-loc-badge'), 'topbar has clickable location badge');
@@ -1922,6 +1924,11 @@ async function runTests() {
     t.assert(!footerHtml.includes('footer-mode-pulse'), 'footer no longer renders the mode-pulse element');
     t.assert(footerHtml.includes('footer-build-info'), 'footer has build info');
     t.assert(footerHtml.includes('footer-build-version'), 'footer shows a build version');
+    t.assert(footerHtml.includes('footer-build-mode'), 'footer shows the production/development mode chip');
+    t.assert(footerHtml.includes('data-build-mode="development"') || footerHtml.includes('data-build-mode="production"'),
+      'footer build-mode chip carries the resolved mode');
+    t.assert(footerHtml.includes('data-i18n="shell.footer.buildProd"') || footerHtml.includes('data-i18n="shell.footer.buildDev"'),
+      'footer build-mode chip carries its i18n key');
     t.assert(!footerHtml.includes('>local-dev<'), 'footer build version is resolved, not hardcoded');
     // P2.10: footer keyboard shortcuts — desktop-only affordance (user
     // request). The sandbox mounts with window.tripdialedDesktop (Electron
@@ -2385,6 +2392,14 @@ async function runTests() {
     // baseline (no vertical offset) and stay on one line.
     t.assert(/#shell-topbar\s+\.topbar-weather-pill\s+#tw-sunrise,\s*#shell-topbar\s+\.topbar-weather-pill\s+#tw-sunset\s*\{\s*display:\s*inline-flex/.test(topbarCssSrc),
       'Topbar.html flex-centers the sunrise/sunset icon+time readout groups');
+    // (p) Live-state polish: .w-live tints the pill chrome, the live dot
+    // pulses (with a reduced-motion opt-out), and the temperature is the
+    // focal Sora readout.
+    t.assert(topbarCssSrc.includes('.topbar-weather-pill.w-live'), 'Topbar.html tints the live weather pill');
+    t.assert(topbarCssSrc.includes('.tw-live-dot'), 'Topbar.html styles the live dot');
+    t.assert(/#shell-topbar\s+\.topbar-weather-pill\s+#tw-temp\s*\{[^}]*font-size:\s*12px/.test(topbarCssSrc),
+      'Topbar.html makes the temperature the focal readout');
+    t.assert(topbarCssSrc.includes('prefers-reduced-motion'), 'live-dot pulse respects reduced motion');
   });
 
   // ─── 20. Integration: globalMountShell applies mode-class before active-new-shell ──
