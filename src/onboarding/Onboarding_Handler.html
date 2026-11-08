@@ -257,14 +257,32 @@ async function handleFirstRun() {
     // Cross-file: opens the 4-step onboarding wizard via the
     // shared-modal system (stable id: smc-onboarding-welcome).
     window.showImportSampleDataDialog();
-    // TODO (easy): first-time defaults for plugins — seed only when absent so
-    // existing users and explicit server/local choices are never overwritten.
+    // TODO (easy): first-time defaults for plugins/preferences — seed only when
+    // absent so existing users and explicit server/local choices are never
+    // overwritten.
     try {
       if (localStorage.getItem('plugin_adventureTeam') === null) {
         localStorage.setItem('plugin_adventureTeam', 'false');
       }
-      // TODO says "offline plugin"; no plugin id named "offline" exists in
-      // the catalog. Do not guess a different plugin.
+      // Offline Support preference (PreferencesPanel/NetworkMonitor): default
+      // disabled for first-time users. Only seed when no stored network mode.
+      var _nmRaw = null;
+      try {
+        if (window.Storage && window.Storage.network && typeof window.Storage.network.getMode === 'function') {
+          _nmRaw = window.Storage.network.getMode();
+        }
+      } catch (_) {}
+      if (_nmRaw == null || _nmRaw === '') {
+        var _nm = { allowMobileData: true, allowOfflineSupport: false };
+        try {
+          if (window.Storage && window.Storage.network && typeof window.Storage.network.setMode === 'function') {
+            window.Storage.network.setMode(JSON.stringify(_nm));
+          }
+          if (window.NetworkMonitor && typeof window.NetworkMonitor.setMode === 'function') {
+            window.NetworkMonitor.setMode(_nm);
+          }
+        } catch (_) {}
+      }
     } catch (_) { /* best-effort */ }
     }
   }
