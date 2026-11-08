@@ -454,6 +454,17 @@ export function createAuthRouter({
       const result = await authService.resendVerification(req);
       res.json(result);
     } catch (err) {
+      if (err && err.code === 'EMAIL_NOT_CONFIGURED') {
+        logOperationalEvent({
+          event: 'resend_verification_email_unconfigured',
+          level: 'error',
+          code: 'EMAIL_NOT_CONFIGURED',
+        });
+        return res.status(503).json({
+          error: 'Email delivery is not configured on this server. Please contact support.',
+          code: 'EMAIL_NOT_CONFIGURED',
+        });
+      }
       console.error('Resend verification error:', err);
       res.status(500).json({ error: 'An internal error occurred.' });
     }

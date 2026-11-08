@@ -32,3 +32,11 @@ assert.ok(/verificationEmailSent !== false/.test(routes), 'the register route di
 assert.ok(/could not send the verification email/.test(routes), 'and tells the user what to do next');
 
 console.log('register-email-order.tests.js: all assertions passed');
+
+// Resend is the recovery path after a failed verification email; it must name
+// the operator problem instead of answering a generic 500.
+const emailServiceSource = fs.readFileSync(path.join(__dirname, '..', 'email-service.js'), 'utf8');
+assert.ok(/notConfigured\.code = 'EMAIL_NOT_CONFIGURED'/.test(emailServiceSource), 'missing mail client gets a typed code');
+assert.ok(/EMAIL_NOT_CONFIGURED/.test(routes), 'resend maps the unconfigured provider to a clear 503');
+assert.ok(/Email delivery is not configured/.test(routes), 'with copy the user can act on');
+console.log('register-email-order.tests.js: resend path assertions passed');
