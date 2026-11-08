@@ -922,7 +922,7 @@ globalThis._tdInitLocationPicker = function _tdInitLocationPicker(canvasEl, fiel
   var api = window.globalInitSetLocationPicker('td-loc', {
     onApply: function (value) {
       if (!value || value.lat == null || value.lon == null) {
-        if (typeof globalShowToast === 'function') globalShowToast('Verify the location first.', 'warning');
+        if (typeof globalShowToast === 'function') globalShowToast(tdResolveBadgeText('designer.where.verifyLocation', 'Verify the location first.'), 'warning');
         return;
       }
       var target = field || _tdPickerField || 'origin';
@@ -930,7 +930,7 @@ globalThis._tdInitLocationPicker = function _tdInitLocationPicker(canvasEl, fiel
       var st = tdGetState();
       st[target + 'Lat'] = value.lat;
       st[target + 'Lon'] = value.lon;
-      if (typeof globalShowToast === 'function') globalShowToast('📍 ' + value.name + ' set', 'success');
+      if (typeof globalShowToast === 'function') globalShowToast('📍 ' + (tdI18nFmt ? tdI18nFmt('designer.where.locationSet', '{name} set', { name: value.name }) : (value.name + ' set')), 'success');
       tdCloseLocationPicker();
     },
     // Clearing from INSIDE the picker must reach the trip, not just the
