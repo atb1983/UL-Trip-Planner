@@ -96,6 +96,7 @@ const { bootLog } = require('../src/utils/BootLog.mjs');
 // Use for non-security operational failures (external provider errors,
 // cache-fetch failures) so diagnostics are redacted + JSON-structured.
 const { logOperationalEvent } = require('./operational-log.js');
+const { serveBuiltBundle } = require('./app-bundle.js');
 // Phase 36 PR-N — server-side API-key merge helpers. The /api/auth/api-keys
 // endpoint now returns a pre-merged `effectiveApiKeys` field
 // (devEnvKeys priority, user.apiKeys as floor) so consumers don't have to
@@ -2551,6 +2552,20 @@ const ensureAuthenticated = (req, res, next) => {
   res.redirect('/login.html');
 };
 
+// Deploy preflight (advisory): public/ is generated, so a deploy that
+// skipped `npm run build` has no client bundle at all. Surface it in the
+// deploy log at boot instead of only on the first signed-in request.
+try {
+  if (!fs.existsSync(path.join(__dirname, '..', 'public', 'index.html'))) {
+    logOperationalEvent({
+      event: 'static_bundle_missing',
+      level: 'error',
+      code: 'BUNDLE_NOT_BUILT_AT_BOOT',
+      data: { bundle: 'public/index.html', hint: 'run npm run build before start' },
+    });
+  }
+} catch (_) { /* preflight is advisory only */ }
+
 // serve local web application
 app.get('/', async (req, res, next) => {
   try {
@@ -2563,11 +2578,19 @@ app.get('/', async (req, res, next) => {
     // below is preserved unchanged.
     if (req.isAuthenticated()) {
       const bundlePath = path.join(__dirname, '..', 'public', 'index.html');
-      return res.sendFile(bundlePath, (err) => {
-        if (err && !res.headersSent) {
-          console.error('[dev] Failed to send public/index.html:', err.message);
-          res.status(500).send(`Build bundle not found at ${bundlePath}. Run \`npm run build:legacy\` first.`);
-        }
+      // The USER gets a maintenance page, never a server path or a build
+      // instruction; the OPERATOR gets the actionable line in the deploy log.
+      return serveBuiltBundle(res, bundlePath, (err) => {
+        logOperationalEvent({
+          event: 'static_bundle_missing',
+          level: 'error',
+          code: 'BUNDLE_NOT_BUILT',
+          data: {
+            bundle: 'public/index.html',
+            reason: (err && err.code) || 'send-failed',
+            hint: 'run npm run build before start',
+          },
+        });
       });
     }
     // Phase 108 PR-N followup: Landing.html was moved to src/views/ as
