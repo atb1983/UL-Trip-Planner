@@ -130,12 +130,7 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     newUser.emailVerifyExpires = Date.now() + 3600000 * 24; // 24 hours
 
     const verifyUrl = `${getBaseUrl(req)}/api/auth/verify-email/${verifyToken}`;
-    await emailService.send({
-      to: newUser.email,
-      subject: 'Trip Dialed - Verify Your Email',
-      html: `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`,
-      text: 'Welcome to Trip Dialed! Verify your email by opening this link (valid for 24 hours): ' + verifyUrl
-    });
+
 
     // The pre-checks above can still race a second submit (or another tab):
     // the unique index is the real gate, so its 11000 gets the same actionable
@@ -154,7 +149,27 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
       }
       throw err;
     }
-    return { user: newUser };
+    // The account is durable BEFORE the email is attempted. Sending first
+    // meant a mail outage threw here, so the route answered a bare
+    // "Registration failed" with no account created and nothing in the log
+    // naming the real cause (production report, 2026-11). A failed send is
+    // now reported to the caller, not fatal to the registration.
+    let verificationEmailSent = true;
+    try {
+      await emailService.send({
+        to: newUser.email,
+        subject: 'Trip Dialed - Verify Your Email',
+        html: `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`,
+        text: 'Welcome to Trip Dialed! Verify your email by opening this link (valid for 24 hours): ' + verifyUrl
+      });
+    } catch (err) {
+      verificationEmailSent = false;
+      console.error('[AUTH] Verification email could not be sent:', {
+        code: (err && (err.code || err.name)) || 'EMAIL_SEND_FAILED',
+        message: (err && err.message) ? String(err.message).slice(0, 200) : 'unknown error',
+      });
+    }
+    return { user: newUser, verificationEmailSent };
   }
 
   /** Verify an email token. Returns { verified: true } or throws. */
