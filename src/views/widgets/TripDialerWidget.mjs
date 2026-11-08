@@ -2995,12 +2995,16 @@ function buildDashboardSuggestions(locale, draft, opts) {
         apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingMap';
         apiKeyCopy = 'Connect your OpenRouteService API key to unlock live route data.';
       }
+      var isNewUserDash = (readTripCount() === 0 && !hasActiveTripInProgress());
       push({
         cls: 'tp-tint-sky', icon: '🔑', id: 'tp-dash-sug-apikey',
         html: _t(locale, apiKeyCopyKey, apiKeyCopy),
         actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', '🔑 Connect API Key'), actionId: 'tp-dash-act-apikey',
         dismissId: 'tp-dash-dsm-apikey', rule: 'api_key_missing',
-        weight: 80, dashRule: true, pluginId: missingKey.id, action: 'Connect API Key'
+        // TODO 16: for new users, missing weather/API connection is the most
+        // important first task — show it before other dashboard suggestions.
+        weight: (isNewUserDash && missingKey && missingKey.id === 'weather') ? 1000 : 80,
+        dashRule: true, pluginId: missingKey.id, action: 'Connect API Key'
       });
     }
   }
