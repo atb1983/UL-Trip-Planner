@@ -372,16 +372,47 @@ async function cacheFirst(request, cacheName) {
   }
 }
 
-async function staleWhileRevalidate(request, cacheName) {
+/** How long a static asset waits for the network before the CACHED copy (or an
+ *  explicit 504) answers instead. Chrome aborts a fetch event whose response has
+ *  not started after ~30 s and reports it as "A ServiceWorker intercepted the
+ *  request and encountered an unexpected error" at the `respondWith` line — a
+ *  message about the WORKER that is really about a slow origin. A sleeping
+ *  instance (this app's host idles down) can take longer than that to boot, so a
+ *  2 KB SVG behind it looked like a worker bug: settings.briefing.svg reported it
+ *  while every other asset loaded. Waiting is not free — the page gets nothing
+ *  from a request that outlives the event either — so the worker answers inside
+ *  its own budget and lets the late response fill the cache for next time. */
+const STATIC_NETWORK_TIMEOUT_MS = 8000;
+
+async function staleWhileRevalidate(request, cacheName, budgetMs) {
   const cache = await openCache(cacheName);
   const hit = await matchQuietly(cache, request);
+  const budget = typeof budgetMs === 'number' ? budgetMs : STATIC_NETWORK_TIMEOUT_MS;
+  let timer = null;
   try {
-    const res = await fetch(request);
+    // `network` keeps running when the budget wins (see below); Promise.race
+    // attaches a handler to it either way, so a late rejection is handled and
+    // never surfaces as an unhandled rejection.
+    const network = fetch(request);
+    const res = await Promise.race([
+      network,
+      new Promise((resolve) => { timer = setTimeout(() => resolve(null), budget); }),
+    ]);
+    if (res === null) {
+      // Out of time: answer with what we can actually serve NOW. The late
+      // response is still stored (when it is a real, ok answer), so the next
+      // load of this asset is a cache hit rather than another 8 s wait.
+      network.then((late) => { if (late && late.ok) putQuietly(cache, request, late.clone()); }).catch(() => {});
+      if (hit) return hit;
+      return new Response('', { status: 504, statusText: 'Asset timeout' });
+    }
     if (res && res.ok) putQuietly(cache, request, res.clone());
     return res;
   } catch (err) {
     if (hit) return hit;
     return new Response('', { status: 504, statusText: 'Offline' });
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
 }
 
