@@ -66,17 +66,52 @@ npm run open:android  # opens Android Studio (run from there)
 ```bash
 npm run apk        # gradle assembleDebug (uses the already-synced web assets)
 npm run apk:full   # build:web → cap sync android → assembleDebug (end-to-end)
+npm run bundle:release      # signed release AAB when signing env vars are set
+npm run bundle:release:full # build:web → cap sync android → signed release AAB
 ```
 
-`scripts/build-apk.sh` auto-detects a JDK 17+ (explicit `JAVA_HOME` first,
-then Homebrew `openjdk@23`/`openjdk@22`/`openjdk`, then `java_home -v 17+`,
-then any `java` on PATH) because AGP 8.x requires 17+ while this machine's
-default JDK is 8. Every candidate is version-validated, so a global
-`JAVA_HOME` pointing at Java 8 is skipped, not trusted. It also writes or
-reconciles `android/local.properties` (`sdk.dir`) and accepts any Gradle
-task as an argument, e.g. `npm run apk -- assembleRelease`.
+`scripts/build-apk.sh` auto-detects an AGP-compatible JDK (prefers 21/17, accepts 17-23) and rejects an incompatible global `JAVA_HOME` (e.g. Java 8 or very new JDKs like 26 that can break Android SDK `jlink` transforms). It also writes or reconciles `android/local.properties` (`sdk.dir`) and accepts any Gradle task as an argument, e.g. `npm run apk -- assembleRelease`.
 
-Output: `android/app/build/outputs/apk/debug/app-debug.apk`.
+Output: `android/app/build/outputs/apk/debug/app-debug.apk` (debug) or `android/app/build/outputs/bundle/release/app-release.aab` (release bundle).
+
+## Upload to internal testing
+
+These scripts automate the **local build + upload** steps. They do **not** contain or create secrets; provide credentials via environment variables or your local credential store.
+
+### Android — Google Play Internal testing
+
+Prerequisites:
+- Play Console app created for `com.tripdialed.mobile` (first upload may need to be done once manually in the console).
+- A signed release AAB. `mobile/android/app/build.gradle` uses release signing only when all `ANDROID_KEYSTORE_*` env vars are present.
+- `fastlane` installed (`brew install fastlane`).
+- Google Play service-account JSON key with release access.
+
+```bash
+cd mobile
+ANDROID_KEYSTORE_PATH=/path/to/upload-keystore.jks \
+ANDROID_KEYSTORE_PASSWORD=... \
+ANDROID_KEY_ALIAS=upload \
+ANDROID_KEY_PASSWORD=... \
+GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=/path/to/play-service-account.json \
+npm run bundle:release:full && npm run upload:android:internal
+```
+
+Optional env vars: `ANDROID_PACKAGE_NAME` (default `com.tripdialed.mobile`), `ANDROID_AAB_PATH`, `ANDROID_RELEASE_STATUS` (`completed` or `draft`), `ANDROID_RELEASE_NOTES`.
+
+### iOS — TestFlight Internal testing
+
+Prerequisites (macOS only):
+- Xcode + valid Apple signing/provisioning for `com.tripdialed.mobile`.
+- App Store Connect app record created.
+- App Store Connect API key (`.p8`) recommended: set `APP_STORE_CONNECT_API_KEY_PATH`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` (or pass equivalent auth to Xcode/`xcodebuild` as configured locally).
+
+```bash
+cd mobile
+npm run upload:ios:internal
+```
+
+`scripts/upload-ios-internal.sh` builds web assets, runs `cap sync ios`, archives, then exports/uploads using `ios/ExportOptions.internal.plist` (`destination=upload`). Add internal testers in App Store Connect → TestFlight → Internal Testing.
+
 
 ## API origin
 
