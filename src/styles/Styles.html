@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-05T09:50:59.211Z
+  Generated: 2026-11-08T07:13:57.377Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4797,6 +4797,16 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 .widget-mini-preview .mp-v.mp-timer {
     font-size: 16px;
     color: var(--accent, #06b6d4);
+    /* The clock ticks every second inside a flex row, and Sora's figures are
+       proportional — "00:00:11" is narrower than "00:00:08" — so the value's
+       own box changed width on every tick and shoved "· Elapsed" left and
+       right. Tabular figures give every digit one width; the min-width reserves
+       the widest HH:MM:SS the formatter emits, so the label after it holds its
+       place even if the font feature is unavailable. */
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+    display: inline-block;
+    min-width: 8ch;
 }
 
 .widget-mini-preview .mp-sep {
