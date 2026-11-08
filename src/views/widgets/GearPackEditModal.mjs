@@ -2191,6 +2191,7 @@ function createGearPackEditModalController(adapter) {
     call('beforeMount', [current], null);
     var copy = call('header', [current], {});
     copy = copy || {};
+    var _mt = function (k, f) { try { return (window.globalT && window.globalT(k, f)) || f; } catch (_) { return f; } };
     var element = document.createElement('div');
     element.className = 'gp-em';
     element.setAttribute('role', 'dialog');
@@ -2205,11 +2206,11 @@ function createGearPackEditModalController(adapter) {
           (copy.actionsHtml || '') +
           '<span class="gp-em-head-help" id="gp-em-help">' + (copy.noteHtml || '') + '</span>' +
         '</div>' +
-        '<button type="button" class="gp-em-close" data-gp-em-close aria-label="' + (copy.closeLabel || 'Close edit pack') + '">✕</button>' +
+        '<button type="button" class="gp-em-close" data-gp-em-close aria-label="' + (copy.closeLabel || _mt('widget.gearpack.modal.close', 'Close edit pack')) + '">✕</button>' +
       '</div>' +
       '<div class="gp-em-body">' +
         '<div class="gp-em-main" data-gp-em-main></div>' +
-        '<aside class="gp-em-side" aria-label="' + (copy.breakdownLabel || _t('widget.gearpack.modal.breakdown', 'Pack breakdown')) + '">' +
+        '<aside class="gp-em-side" aria-label="' + (copy.breakdownLabel || _mt('widget.gearpack.modal.breakdown', 'Pack breakdown')) + '">' +
           '<div data-gp-em-weight></div><div data-gp-em-dwc></div><div data-gp-em-advisory></div><div data-gp-em-advice></div>' +
         '</aside>' +
       '</div>' +
