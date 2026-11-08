@@ -4,6 +4,7 @@
   "description": "Trip Dialed with standalone Node.js backend",
   "main": "server/server.js",
   "scripts": {
+    "prestart": "node scripts/ensure-built-bundle.mjs",
     "start": "node server/server.js",
     "dev": "concurrently -k -n vite,node -c green,blue \"vite build --watch\" \"NODE_ENV=development nodemon server/server.js\"",
     "dev:node": "NODE_ENV=development nodemon server/server.js",
