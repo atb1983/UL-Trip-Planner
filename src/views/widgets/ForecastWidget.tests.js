@@ -199,6 +199,14 @@ function buildMockSlot() {
       if (selector === '#fc-loc-select' && this._innerHTML.includes('id="fc-loc-select"')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
+      // The one-place pill's details button: the render pass toggles it and the
+      // mount pass attaches its click handler, so the mock must resolve BOTH
+      // shapes (id at wiring time, class at render time).
+      if ((selector === '#fc-loc-info' || selector === '.fc-loc-info') &&
+          this._innerHTML.includes('id="fc-loc-info"')) {
+        const key = '.fc-loc-info';
+        return this._nodes[key] || (this._nodes[key] = makeNode(this, key));
+      }
       // Mode-toggle views + hazard banner (compact Today/5-Day switcher):
       // nodes get a fresh classList, so wiring may toggle .active/.hidden.
       if ((selector === '#fc-today-view' || selector === '#fc-5day-view') &&
@@ -2017,6 +2025,19 @@ async function runTests() {
       'plain mount: no trip waypoint offered as a forecast place');
     t.assert(slotPlain.querySelector('#fc-loc-select').disabled === true,
       'plain mount: the one-place control is disabled (it is a statement, not a chooser)');
+    // ...and a disabled control dispatches no click, so the pill is a BUTTON
+    // over the same place: tapping it opens what we know about that place
+    // (user request). A trip surface with several places keeps the select.
+    t.assert(slotPlain.querySelector('#fc-loc-select').hidden === true,
+      'plain mount: the dead select is hidden under the details button');
+    t.assert(slotPlain.querySelector('#fc-loc-info').hidden === false,
+      'plain mount: the details button is the control the user taps');
+    let plainDetails = null;
+    ctxPlain.sandbox.window.globalOpenPlaceDetails = function (opts) { plainDetails = opts; return true; };
+    const plainInfoClick = (slotPlain.querySelector('#fc-loc-info')._listeners.click || [])[0];
+    if (plainInfoClick) plainInfoClick({ preventDefault() { }, stopPropagation() { } });
+    t.assert(plainDetails !== null,
+      'tapping the one-place pill opens the canonical place details');
 
     // ...and `surface: 'active'` is the OTHER canonical declaration (the prop
     // globalOpenWidgetFullPanel attaches for the AT canvas).
