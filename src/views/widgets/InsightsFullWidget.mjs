@@ -653,9 +653,9 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
       else lowCount++;
     }
 
-    setBind(slotEl, 'at-insp-high-count', highCount + ' HIGH');
-    setBind(slotEl, 'at-insp-med-count', medCount + ' MED');
-    setBind(slotEl, 'at-insp-low-count', lowCount + ' LOW');
+    setBind(slotEl, 'at-insp-high-count', highCount + ' ' + _t('widget.insights.sev.high', 'HIGH'));
+    setBind(slotEl, 'at-insp-med-count', medCount + ' ' + _t('widget.insights.sev.med', 'MED'));
+    setBind(slotEl, 'at-insp-low-count', lowCount + ' ' + _t('widget.insights.sev.low', 'LOW'));
     // The sub-line states BOTH scopes when the list is split, so a "4 found"
     // count can never disagree with the divider underneath it.
     if (!inWinAdv.length) {
@@ -665,7 +665,7 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
         + _t('widget.insights.summary.inWindowCount', 'for your trip window') + ' \u00B7 '
         + outWinAdv.length + ' ' + _t('widget.insights.outside.unit', 'outside'));
     } else {
-      setBind(slotEl, 'at-insp-insights-sub', advisories.length + ' advisories found for your trip window');
+      setBind(slotEl, 'at-insp-insights-sub', _t('widget.insights.summary.found', '{n} advisories found for your trip window').replace('{n}', String(advisories.length)));
     }
 
     // Localize the panel title (same flat key the compact card header uses).

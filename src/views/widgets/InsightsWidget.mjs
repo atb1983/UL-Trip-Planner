@@ -80,7 +80,7 @@ import {
             '&nbsp;·&nbsp;' +
             '<span class="low" id="ov-insight-low" data-bind="ov-insight-low">--</span>' +
           '</div>' +
-          '<div class="ov-insight-sub" id="ov-insight-sub" data-bind="ov-insight-sub">Loading advisories…</div>' +
+          '<div class="ov-insight-sub" id="ov-insight-sub" data-bind="ov-insight-sub">' + _t('widget.insights.loading', 'Loading advisories…') + '</div>' +
         '</div>' +
         // Trip-window badge (user request): the analysis covers the trip's
         // own range — start → start + duration — and the badge states it
@@ -992,9 +992,9 @@ import {
     var medCount = _part.med;
     var lowCount = _part.low;
 
-    setBind(slotEl, 'ov-insight-high', highCount + ' HIGH');
-    setBind(slotEl, 'ov-insight-med', medCount + ' MED');
-    setBind(slotEl, 'ov-insight-low', lowCount + ' LOW');
+    setBind(slotEl, 'ov-insight-high', highCount + ' ' + _t('widget.insights.sev.high', 'HIGH'));
+    setBind(slotEl, 'ov-insight-med', medCount + ' ' + _t('widget.insights.sev.med', 'MED'));
+    setBind(slotEl, 'ov-insight-low', lowCount + ' ' + _t('widget.insights.sev.low', 'LOW'));
     // The sub-line states BOTH scopes whenever the list is split, so a count
     // can never disagree with the divider under it (the panel's contract).
     if (!inWinAdv.length) {
@@ -1004,7 +1004,7 @@ import {
         + _t('widget.insights.summary.inWindowCount', 'for your trip window') + ' \u00B7 '
         + outWinAdv.length + ' ' + _t('widget.insights.outside.unit', 'outside'));
     } else {
-      setBind(slotEl, 'ov-insight-sub', advisories.length + ' advisories found for your trip window');
+      setBind(slotEl, 'ov-insight-sub', _t('widget.insights.summary.found', '{n} advisories found for your trip window').replace('{n}', String(advisories.length)));
     }
 
     // Populate advice list. All advisories render (no silent cap); when

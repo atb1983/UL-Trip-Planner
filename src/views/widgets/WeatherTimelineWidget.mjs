@@ -264,6 +264,13 @@ function _t(key, fallback) {
   } catch (_) {}
   return fallback || key;
 }
+function _tf(key, fallback, vars) {
+  var s = _t(key, fallback);
+  if (vars && s && s.replace) {
+    for (var k in vars) { if (Object.prototype.hasOwnProperty.call(vars, k)) s = s.replace(new RegExp('\\{' + k + '\\}', 'g'), String(vars[k])); }
+  }
+  return s;
+}
 
 /**
  * Canonical weather demo / API-key entry point (Forecast canon): when the
@@ -558,9 +565,16 @@ function buildEvents(d) {
   var coldestNum = NUM(d.coldest && d.coldest.temp);
 
   var hazards = [];
-  if (rainPeakVal >= WT_HAZ.rainHeavy) hazards.push({ ico: '🌧️', text: 'Heavy rain up to <b>' + rainPeakVal + '%</b>' + (rainPeakMm >= 1 ? ' (<b>' + (Math.round(rainPeakMm * 10) / 10) + ' mm</b>)' : '') + ' around ' + hh(rainPeak) });
-  if (windPeakVal >= WT_HAZ.windHigh) hazards.push({ ico: '💨', text: 'High gusts to <b>' + windPeakVal + ' km/h</b> around ' + hh(windPeak) });
-  if (!isNaN(coldestNum) && coldestNum <= WT_HAZ.freeze) hazards.push({ ico: '🥶', text: 'Freezing low of <b>' + (d.coldest.temp) + '</b> near ' + (d.coldest.time) });
+  if (rainPeakVal >= WT_HAZ.rainHeavy) {
+    var _rainMm = Math.round(rainPeakMm * 10) / 10;
+    var _rainT = hh(rainPeak);
+    hazards.push({ ico: '🌧️', text: (rainPeakMm >= 1)
+      ? _tf('weatherTimeline.haz.rainHeavyMm', 'Heavy rain up to <b>{n}%</b> (<b>{mm} mm</b>) around {t}', { n: rainPeakVal, mm: _rainMm, t: _rainT })
+      : _tf('weatherTimeline.haz.rainHeavy', 'Heavy rain up to <b>{n}%</b> around {t}', { n: rainPeakVal, t: _rainT })
+    });
+  }
+  if (windPeakVal >= WT_HAZ.windHigh) hazards.push({ ico: '💨', text: _tf('weatherTimeline.haz.windGusts', 'High gusts to <b>{n} km/h</b> around {t}', { n: windPeakVal, t: hh(windPeak) }) });
+  if (!isNaN(coldestNum) && coldestNum <= WT_HAZ.freeze) hazards.push({ ico: '🥶', text: _tf('weatherTimeline.haz.freezeLow', 'Freezing low of <b>{temp}</b> near {t}', { temp: (d.coldest && d.coldest.temp) || '', t: (d.coldest && d.coldest.time) || '' }) });
 
   var freezeWarn = !isNaN(coldestNum) && coldestNum <= WT_HAZ.freeze;
   var rainWarn = rainPeakVal >= WT_HAZ.rainHeavy;
@@ -579,7 +593,9 @@ function buildEvents(d) {
   // wind / freeze, so every weather surface (day chips, hero ⚠, Hazards
   // section, timeline rows) flags it with the SAME helper.
   if (heatWarn) {
-    hazards.push({ ico: '🥵', text: (heatSev === 'red' ? 'Heatwave' : 'Hot day') + ' up to <b>' + Math.round(hotVal) + '°C</b> around ' + hh(hotHour) });
+    var _heatKey = heatSev === 'red' ? 'weatherTimeline.haz.heatwave' : 'weatherTimeline.haz.hotDay';
+    var _heatFb = heatSev === 'red' ? 'Heatwave up to <b>{n}°C</b> around {t}' : 'Hot day up to <b>{n}°C</b> around {t}';
+    hazards.push({ ico: '🥵', text: _tf(_heatKey, _heatFb, { n: Math.round(hotVal), t: hh(hotHour) }) });
   }
 
   // Peak rows (Heaviest rain / Strongest gusts) are only pushed when the
