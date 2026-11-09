@@ -90,9 +90,11 @@
   outline: 2px solid rgba(6, 182, 212, 0.55);
   outline-offset: 2px;
 }
-.notif-feed-btn .notif-feed-btn-ico {
-  display: inline-flex;
+.notif-feed-btn svg {
   flex-shrink: 0;
+}
+.notif-feed-btn-lbl {
+  font-size: 10.5px;
 }
 .notif-feed-settings {
   width: 32px;
@@ -429,6 +431,14 @@
 .notif-feed-list::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 380px) {
+  /* The mark-all label is the first thing to go when the header is tight;
+     the button keeps its aria-label, so it stays announced. */
+  .notif-feed-btn-lbl {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
