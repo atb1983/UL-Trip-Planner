@@ -2743,7 +2743,7 @@ function globalMountFooter(container) {
       return cands[0];
     } catch (_) { return null; }
   };
-  const _footerFire = function (title, body) {
+  const _footerFire = function (title, body, opts) {
     try {
       var msg = (body || title || '').toString();
       // STICKY on purpose (user request 2026-11: "a permanent toast until
@@ -2752,7 +2752,7 @@ function globalMountFooter(container) {
       // toast would be gone before they looked. It carries the ✕ that every
       // toast has, so dismissal is the user's call.
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        window.globalShowToast(msg, { variant: 'warning', sticky: true });
+        window.globalShowToast(msg, { variant: (opts && opts.variant) || 'warning', sticky: true });
       }
       try {
         if (typeof window !== 'undefined' && window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
@@ -2769,7 +2769,9 @@ function globalMountFooter(container) {
         var key = 'timer:' + _footerQuickTimerEnd;
         if (!_footerFired[key]) {
           _footerFired[key] = true;
-          _footerFire('Timer', _topbarT('shell.footer.timerIn', 'Timer') + ' — ' + _topbarT('shell.footer.now', 'now'));
+          // Not a warning: nothing went wrong, the clock the user set simply
+          // arrived (user request 2026-11: a fired timer read as a system alert).
+          _footerFire('Timer', _topbarT('shell.footer.timerUp', 'Timer is up'), { variant: 'info' });
           _footerQuickTimerEnd = null;
           _footerQuickTimerMin = null;
           _footerQuickTimerSave(null);

@@ -9139,6 +9139,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripSummary.days': 'Days',
     'widget.activeTrip.tab.packReport': '🎒 Pack report',
     'dashboard.widget.tripPrep.actCheckin': 'Check In',
+    'shell.footer.timerUp': 'Timer is up',
   },
   es: {
     'travelHelper.panel.title': 'Ayuda en viaje',
@@ -17503,6 +17504,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.wrap.badges.aria': 'Ver hitos e insignias',
     'at.wrap.export.aria': 'Compartir y exportar el viaje',
     'at.score.missionAriaFallback': 'Puntuación de misión 0 de 100',
+    'shell.footer.timerUp': 'El temporizador ha terminado',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;
