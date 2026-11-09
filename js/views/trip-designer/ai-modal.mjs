@@ -89,10 +89,33 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
     return tdResolveBadgeText('designer.preset.suggest.' + key, arch ? arch.name : '');
   }
 
+  // What a mood will actually produce, in two words: the trip's activity and
+  // its days. Two equal cards with only a mood NAME said nothing about the
+  // difference between "Peak Challenge" and "Expedition Lite"; the meta line
+  // answers it without another decision or a wall of copy.
+  function moodMeta(moodId) {
+    var arch = moodArchetype(moodId);
+    if (!arch) return '';
+    var parts = [];
+    var activity = arch.activity
+      ? ((typeof tdActivityLabelI18n === 'function')
+          ? tdActivityLabelI18n(arch.activity)
+          : String(arch.activity))
+      : '';
+    if (activity) parts.push(activity);
+    if (arch.durationDays) parts.push(arch.durationDays + 'd');
+    return parts.join(' \u00B7 ');
+  }
+
   function buildBodyHtml() {
+    // ONE mood is already chosen when the modal opens, so the primary action
+    // is usable immediately. A disabled Generate under four equal cards made
+    // the user hunt for the step that unlocked it; picking a card is a choice,
+    // and the choice has a sensible default.
+    var chosen = selectedPreset || MOODS[0];
     return '' +
 '<div class="ai-smc-body">' +
-  '<div class="ai-smc-body-desc">' + tt('designer.ai.desc', 'Pick a mood — we will draft the trip from your saved routes, favourite places, and trip history.') + '</div>' +
+  '<p class="ai-smc-body-desc">' + tt('designer.ai.desc', "Pick a mood — we'll fill in the rest.") + '</p>' +
   (readHomeOrigin() ? '' :
     '<div class="ai-smc-note" role="note">⚠️ ' +
       tt('designer.ai.noHome', 'No home location saved — you will pick the start point on the map.') +
@@ -108,17 +131,24 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
       tt('designer.ai.noSavedPlaces', 'No saved places yet — you will set the destination on the map after generating.') +
     '</div>';
   })() +
-  '<div class="ai-smc-opt-grid">' +
+  '<div class="ai-smc-opt-grid" role="group" aria-label="' + tt('designer.ai.moodsAria', 'Trip mood') + '">' +
     MOODS.map(function (moodId) {
       var arch = moodArchetype(moodId);
-      return '<button type="button" class="ai-smc-option" data-preset="' + moodId + '" aria-pressed="false">' +
+      var meta = moodMeta(moodId);
+      var on = moodId === chosen;
+      return '<button type="button" class="ai-smc-option' + (on ? ' selected' : '') + '"' +
+          ' data-preset="' + moodId + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
         '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((arch && arch.icon) || '🧭') + '</span>' +
-        moodLabel(moodId) +
+        '<span class="ai-smc-option-txt">' +
+          '<span class="ai-smc-option-name">' + moodLabel(moodId) + '</span>' +
+          (meta ? '<span class="ai-smc-option-meta">' + _tdEsc(meta) + '</span>' : '') +
+        '</span>' +
+        '<span class="ai-smc-option-check" aria-hidden="true">✓</span>' +
       '</button>';
     }).join('') +
   '</div>' +
-  '<button type="button" class="ai-smc-generate" disabled aria-disabled="true">' +
-    tt('designer.ai.generate', 'Generate Trip') +
+  '<button type="button" class="ai-smc-generate">' +
+    tt('designer.ai.generate', 'Generate trip') +
   '</button>' +
 '</div>';
   }
@@ -128,10 +158,12 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
 
   function openSurpriseModal() {
     if (typeof window.globalShowSharedModal !== 'function') return;
+    // Keep a re-open on the same mood; a first open starts on the first card.
+    if (!selectedPreset) selectedPreset = MOODS[0];
     overlay = window.globalShowSharedModal({
       id: 'smc-surprise-me',
       icon: '🪄',
-      title: tdResolveBadgeText('designer.ai.title', 'What kind of trip are you in the mood for?'),
+      title: tdResolveBadgeText('designer.ai.title', 'What kind of trip?'),
       bodyHtml: buildBodyHtml()
     });
     if (!overlay) return;
@@ -385,9 +417,16 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         ? facts.distance + ' km' : '';
       var duration = (typeof facts.durationDays === 'number' && facts.durationDays > 0)
         ? facts.durationDays + 'd' : '';
+      var resultArch = moodArchetype(selectedPreset);
       body.innerHTML = '' +
         '<div class="ai-smc-result" role="status">' +
-          '<div class="ai-smc-result-title">' + tt('designer.ai.resultTitle', 'Your trip is ready') + '</div>' +
+          '<div class="ai-smc-result-head">' +
+            '<span class="ai-smc-result-emoji" aria-hidden="true">' + ((resultArch && resultArch.icon) || '🧭') + '</span>' +
+            '<div class="ai-smc-result-head-txt">' +
+              '<div class="ai-smc-result-title">' + tt('designer.ai.resultTitle', 'Your trip is ready') + '</div>' +
+              '<div class="ai-smc-result-mood">' + _tdEsc(moodLabel(selectedPreset)) + '</div>' +
+            '</div>' +
+          '</div>' +
           '<dl class="ai-smc-result-rows">' +
             row(tt('designer.ai.factActivity', 'Activity'), activityLabel) +
             row(tt('designer.ai.factDestination', 'Destination'),

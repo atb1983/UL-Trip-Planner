@@ -7742,10 +7742,13 @@
     .ai-smc-body {
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 14px;
     }
 
+    /* ONE short line: the mood grid is the content, and this is the only
+       explanation it needs. */
     .ai-smc-body-desc {
+      margin: 0;
       font-size: 12px;
       color: var(--td-text-secondary);
       line-height: 1.5;
@@ -7769,47 +7772,99 @@
       gap: 14px;
     }
 
+    /* The draw's identity first: the mood's own icon and name, then the title,
+       so "your trip is ready" says WHICH trip without a second heading. */
+    .ai-smc-result-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .ai-smc-result-emoji {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 22px;
+      line-height: 1;
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
+    }
+
+    .ai-smc-result-head-txt {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
     .ai-smc-result-title {
       font-family: 'Sora', sans-serif;
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 800;
       color: var(--td-text-primary);
     }
 
+    .ai-smc-result-mood {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--td-text-secondary);
+    }
+
+    /* The facts are ONE card with hairline separators, not five floating
+       lines: a label/value table reads at a glance, and a long destination
+       wraps inside its own value instead of shoving the label off the row. */
     .ai-smc-result-rows {
       margin: 0;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      padding: 2px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.03);
     }
 
     .ai-smc-result-row {
       display: flex;
       justify-content: space-between;
+      align-items: baseline;
       gap: 12px;
+      padding: 8px 0;
       font-size: 12px;
     }
 
+    .ai-smc-result-row + .ai-smc-result-row {
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
     .ai-smc-result-row dt {
+      flex: 0 0 auto;
+      font-size: 11px;
       color: var(--td-text-secondary);
     }
 
     .ai-smc-result-row dd {
       margin: 0;
       color: var(--td-text-primary);
-      font-weight: 600;
+      font-weight: 650;
       text-align: right;
+      overflow-wrap: anywhere;
     }
 
+    /* Two actions, one primary: Done fills the row, Try another keeps its own
+       width. Both are 44px targets. */
     .ai-smc-actions {
       display: flex;
-      justify-content: flex-end;
-      gap: 10px;
+      gap: 8px;
     }
 
     .ai-smc-retry {
+      flex: 0 0 auto;
+      min-height: 44px;
       padding: 10px 16px;
-      border-radius: 8px;
+      border-radius: 10px;
       font-family: inherit;
       font-size: 12px;
       font-weight: 700;
@@ -7817,7 +7872,6 @@
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.14);
       cursor: pointer;
-      min-height: 40px;
     }
 
     .ai-smc-retry:hover {
@@ -7830,61 +7884,114 @@
     }
 
     .ai-smc-actions .ai-smc-generate {
-      align-self: auto;
-      min-height: 40px;
+      flex: 1 1 auto;
+      min-height: 44px;
     }
 
     .ai-smc-opt-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 8px;
     }
 
+    /* ICON | name + what the mood produces | check. The second line answers
+       the only real question the four cards raise — what do I get — in two
+       words, and the check is the selected state's non-colour cue. */
     .ai-smc-option {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
-      padding: 12px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) 16px;
+      align-items: center;
+      gap: 10px;
+      min-height: 58px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.04);
       color: var(--td-text-primary);
       cursor: pointer;
       text-align: left;
-      font-size: 13px;
-      font-weight: 600;
       font-family: inherit;
-      transition: all 0.2s ease;
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
 
     .ai-smc-option:hover {
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.07);
       border-color: rgba(255, 255, 255, 0.2);
     }
 
+    .ai-smc-option:focus-visible {
+      outline: 2px solid var(--td-accent, #06b6d4);
+      outline-offset: 2px;
+    }
+
     .ai-smc-option.selected {
-      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 25%, transparent);
-      border-color: #a78bfa;
-      box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+      border-color: var(--td-accent, #06b6d4);
     }
 
     .ai-smc-option-emoji {
-      display: block;
-      font-size: 18px;
-      margin-bottom: 4px;
+      font-size: 20px;
+      line-height: 1;
     }
 
-    .ai-smc-generate {
-      align-self: flex-end;
-      padding: 10px 20px;
-      font-size: 12px;
+    .ai-smc-option-txt {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .ai-smc-option-name {
+      font-size: 12.5px;
       font-weight: 700;
-      text-transform: uppercase;
-      border-radius: 8px;
+      line-height: 1.3;
+    }
+
+    .ai-smc-option-meta {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--td-text-secondary);
+    }
+
+    .ai-smc-option-check {
+      justify-self: end;
+      opacity: 0;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--td-accent, #06b6d4);
+    }
+
+    .ai-smc-option.selected .ai-smc-option-check {
+      opacity: 1;
+    }
+
+    @media (max-width: 420px) {
+      .ai-smc-opt-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ONE full-width primary action: the step the modal exists for. */
+    .ai-smc-generate {
+      width: 100%;
+      min-height: 46px;
+      padding: 11px 20px;
+      font-size: 13px;
+      font-weight: 750;
+      letter-spacing: 0.2px;
+      border-radius: 10px;
       border: none;
       cursor: pointer;
       font-family: inherit;
       background: linear-gradient(135deg, #10b981, #059669);
       color: #fff;
       box-shadow: 0 4px 16px color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
-      transition: opacity 0.15s ease, filter 0.15s ease, transform 0.15s ease;
+      transition: filter 0.15s ease, transform 0.15s ease;
+    }
+
+    .ai-smc-generate:focus-visible {
+      outline: 2px solid var(--td-accent, #06b6d4);
+      outline-offset: 2px;
     }
 
     .ai-smc-generate:disabled {
