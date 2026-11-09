@@ -888,7 +888,7 @@
         var tgName = tGroupOrder[tgk];
         var tgItems = tGroups[tgName];
         var tgEmoji = CAT_EMOJI[tgName] || '🧭';
-        html += '<tr class="disc-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="5"><button type="button" class="disc-group-toggle" aria-label="Toggle ' + _esc(tgName) + ' category" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
+        html += '<tr class="disc-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="5"><button type="button" class="disc-group-toggle" aria-label="' + _esc(_discT('panel.discovery.toggleCategory', 'Toggle {cat} category').replace(/\{cat\}/g, tgName)) + '" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
         for (var tri = 0; tri < tgItems.length; tri++) {
           html += _buildTableRowDirect(tgItems[tri], tFlatIdx++);
         }
