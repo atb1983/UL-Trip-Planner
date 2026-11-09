@@ -1082,8 +1082,11 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // text in a dashboard tile — and the full planner still prints the lot.
     var detailTxt = parts.join(' \u00b7 ') + ' \u00b7 ' + limitTxt + ' \u2014 ' + whereTxt;
     var leadTxt = _t('widget.hydration.resupplyLabelShort', 'Resupply needed');
+    // Each part escapes on its own: building the aria string with `+` INSIDE
+    // one `_esc(...)` split the concatenation into a bare `detailTxt)` chunk for
+    // the attr-escaping gate, which cannot see a call across a `+`.
     return '<div class="ht-resupply-warn" role="status" title="' + _esc(detailTxt) + '" aria-label="' +
-        _esc(leadTxt + ': ' + detailTxt) + '">' +
+        _esc(leadTxt) + ': ' + _esc(detailTxt) + '">' +
       '<span class="ht-resupply-ico" aria-hidden="true">&#9888;&#65039;</span>' +
       '<span class="ht-resupply-lead">' + _esc(leadTxt) + '</span>' +
       '<button type="button" class="ht-resupply-cta" data-ht-resupply-route aria-label="' +

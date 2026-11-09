@@ -38,6 +38,8 @@ assert.deepEqual(Object.keys(rateLimits).sort(), [
   'preferences',
   'profile',
   'providers',
+  'pushTest',   // push notification test send (owner-scoped, rate limited)
+  'pushTokens', // push token register/unregister
   'register',
   'resendVerification',
   'resetPassword',
