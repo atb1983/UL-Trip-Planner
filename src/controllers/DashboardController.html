@@ -91,17 +91,29 @@ function startDashboardCountdown(r) {
 
   if (dashboardCountdownInterval) clearInterval(dashboardCountdownInterval);
 
+  // DOM-built countdown: the lead line and the tooltip are written via
+  // textContent, never innerHTML — the daylight text comes from the
+  // briefing payload, so it must not be parsed as markup. Width lives in
+  // the .custom-tooltip--countdown class (styles/styles/_tooltips.css).
+  const showCountdown = (lead, tipText) => {
+    countdownEl.textContent = lead;
+    const tip = document.createElement('div');
+    tip.className = 'custom-tooltip custom-tooltip--countdown';
+    tip.textContent = tipText;
+    countdownEl.appendChild(tip);
+  };
+
   const updateUI = () => {
     const startIdx = parseInt(r.startDate) || 0;
     if (startIdx > 0) {
-      countdownEl.innerHTML = `📅 STARTING IN ${startIdx}D<div class="custom-tooltip" style="width: 200px;">Trip is scheduled for a future window.</div>`;
+      showCountdown(`📅 STARTING IN ${startIdx}D`, 'Trip is scheduled for a future window.');
       return;
     }
 
     const w = r.weather;
     if (!w.days || !w.days[0] || w.days[0].sunriseRaw === undefined) {
       const text = r.briefing?.currentWeather?.daylightRemaining || "";
-      if (text) countdownEl.innerHTML = `⌛ ${text}<div class="custom-tooltip" style="width: 200px;">Countdown to trip start or remaining daylight.</div>`;
+      if (text) showCountdown(`⌛ ${text}`, 'Countdown to trip start or remaining daylight.');
       return;
     }
 
@@ -122,7 +134,7 @@ function startDashboardCountdown(r) {
     const h = Math.floor(diff / 3600);
     const m = Math.floor((diff % 3600) / 60);
 
-    countdownEl.innerHTML = `⌛ ${label}: ${h}h ${m}m<div class="custom-tooltip" style="width: 200px;">Real-time countdown to next solar transition.</div>`;
+    showCountdown(`⌛ ${label}: ${h}h ${m}m`, 'Real-time countdown to next solar transition.');
   };
 
   updateUI();

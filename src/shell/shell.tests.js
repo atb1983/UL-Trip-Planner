@@ -394,6 +394,7 @@ function buildMockWindow({ search = '', localStorageState = {} } = {}) {
       wave: '👋',
       map: '🌍',
       close: '✕',
+      hiking: '🥾',
     },
   };
 }

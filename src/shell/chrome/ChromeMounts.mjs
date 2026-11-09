@@ -3188,7 +3188,7 @@ function globalMountFooter(container) {
             <div class="footer-alarms-sec-label" data-i18n="shell.footer.alarms.presets">${_topbarT('shell.footer.alarms.presets', 'Presets')}</div>
             <div class="footer-alarms-row">
               <button type="button" class="footer-alarms-toggle" data-alarm-preset="sunsetWarn" aria-pressed="${alarmState.sunsetWarn ? 'true' : 'false'}">🌇 <span data-i18n="shell.footer.alarm.sunset">${_topbarT('shell.footer.alarm.sunset', 'Warn before sunset')}</span></button>
-              <button type="button" class="footer-alarms-toggle" data-alarm-preset="tripStart" aria-pressed="${alarmState.tripStart ? 'true' : 'false'}">🥾 <span data-i18n="shell.footer.alarm.trip">${_topbarT('shell.footer.alarm.trip', 'Alarm at trip start')}</span></button>
+              <button type="button" class="footer-alarms-toggle" data-alarm-preset="tripStart" aria-pressed="${alarmState.tripStart ? 'true' : 'false'}"><span aria-hidden="true">${window.UL_ICONS.hiking}</span> <span data-i18n="shell.footer.alarm.trip">${_topbarT('shell.footer.alarm.trip', 'Alarm at trip start')}</span></button>
             </div>
           </div>
           <div class="footer-alarms-sec">

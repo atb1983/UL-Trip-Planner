@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-08T17:13:23.231Z
+  Generated: 2026-11-09T09:47:08.893Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -352,6 +352,12 @@ button, input, select, textarea, label, form { margin: 0; }
   .custom-tooltip {
     display: block;
     box-sizing: border-box;
+  }
+  /* Countdown chips (dashboard mission card) carry a wider tooltip — the
+     old inline `style="width: 200px"` lived on the injected div; class
+     keeps it in the cascade. */
+  .custom-tooltip.custom-tooltip--countdown {
+    width: 200px;
   }
   .has-tooltip:hover .custom-tooltip,
   .has-tooltip.tooltip-open .custom-tooltip {
