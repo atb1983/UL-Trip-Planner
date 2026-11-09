@@ -1825,7 +1825,19 @@ const BADGE_SOURCES = {
     } catch (_) { /* appDataStore or connection may be unavailable */ }
     return 0;
   },
+  // BOTH gear badges count the CLOSET, and they count what the panel SHOWS.
+  // The count has to be the closet store's, not its storage copy's: a name
+  // whose delete is still owed is filtered out of the store's visible list, so
+  // reading storage directly made the rail say `99+` beside a panel that had
+  // just drawn "Your Gear Closet is empty" (user report). `appDataStore` stays
+  // as the fallback for a host where the store is not loaded yet.
   'gear': function () {
+    try {
+      if (typeof window !== 'undefined' && window.gearClosetStore &&
+          typeof window.gearClosetStore.count === 'function') {
+        return window.gearClosetStore.count();
+      }
+    } catch (_) { /* the store or its tombstones may be unavailable */ }
     try {
       if (typeof window !== 'undefined' && window.appDataStore &&
           typeof window.appDataStore.getGearList === 'function') {
@@ -1836,6 +1848,12 @@ const BADGE_SOURCES = {
     return 0;
   },
   'gear-closet': function () {
+    try {
+      if (typeof window !== 'undefined' && window.gearClosetStore &&
+          typeof window.gearClosetStore.count === 'function') {
+        return window.gearClosetStore.count();
+      }
+    } catch (_) { /* the store or its tombstones may be unavailable */ }
     try {
       if (typeof window !== 'undefined' && window.appDataStore &&
           typeof window.appDataStore.getGearList === 'function') {

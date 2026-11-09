@@ -959,8 +959,36 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         const cleanAction = String(action || '').trim();
         if (names.length === 0) return { success: true, persisted: true, count: 0, action: cleanAction, note: 'empty name list' };
         if (cleanAction === 'delete') {
+          // Which names this store actually holds — read BEFORE the delete,
+          // because `deleteMany` reports a COUNT, and the answer the client
+          // needs is per NAME. Guarded: a host whose collection exposes no
+          // cursor (the handler's test fakes) falls back to the count rule
+          // below, which still gets the all-or-nothing cases right.
+          const normName = (value) => String(value == null ? '' : value).toLowerCase().trim();
+          const heldNames = new Set();
+          let heldKnown = false;
+          try {
+            if (typeof collection.find === 'function') {
+              // Projection is passed as an OPTION, not via a cursor method: the
+              // handler's fakes offer `toArray()` (and one only `limit()`), and a
+              // cursor shape that only the real driver has would make this
+              // probe silently unreachable in every test that covers it.
+              const cursor = collection.find({ userId, name: { $in: names } }, { projection: { name: 1 } });
+              const held = (cursor && typeof cursor.toArray === 'function')
+                ? await cursor.toArray()
+                : (cursor && cursor.limit ? await cursor.limit(0).toArray() : []);
+              for (const doc of (Array.isArray(held) ? held : [])) {
+                const key = normName(doc && doc.name);
+                if (key) heldNames.add(key);
+              }
+              heldKnown = true;
+            }
+          } catch (error) {
+            logger.warn('[gear_items] bulk delete name probe failed; falling back to counts:', error.message);
+          }
           const result = await collection.deleteMany({ userId, name: { $in: names } });
           let deletedCount = (result && result.deletedCount) || 0;
+          const removedFromGearItems = deletedCount;
           // Mirror the deleteGearItemServer fix: the Gear Closet reads the
           // sheets-based Master Gear library, so remove the rows there too
           // and invalidate the repo cache.
@@ -975,7 +1003,32 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
             invalidateGearRepoCache(MASTER_GEAR_SHEET);
           } catch (error) {
             logger.warn('[gear_items] bulkModifyGearLibraryCsvServer sheets removal failed:', error.message);
+            // The mirror could not be read at all, so it says nothing about
+            // whether a name was deleted. Anything this store removed is
+            // certainly gone; only the names it did not match stay in doubt.
+            missing = heldKnown ? names.slice() : [];
           }
+          // ── `missing` means "no store matched this name", not "absent from
+          // the sheets mirror" ─────────────────────────────────────────────
+          //
+          // It used to be the SHEETS answer verbatim, while `persisted` counted
+          // both stores. So a closet whose rows live in `gear_items` — the
+          // single-item delete handles them fine, because it matches `name`
+          // there and reports `persisted` from the same count — had every name
+          // come back "missing" from the batch, even though `deleteMany` had
+          // just removed all of them. The client treats `missing` as "still
+          // owed", so it RESTORED the items, kept the intents queued and
+          // re-read: individual deletes worked and bulk deletes did not, for
+          // the same closet (user report).
+          //
+          // A name is missing only when NEITHER store matched it. When the
+          // per-name probe ran, that is exact; otherwise the count decides the
+          // cases it can: everything removed, or nothing removed.
+          const heldByThisStore = (name) => {
+            if (heldKnown) return heldNames.has(normName(name));
+            return removedFromGearItems >= names.length;
+          };
+          missing = missing.filter((name) => !heldByThisStore(name));
           // `missing` is the per-name answer the client needs: every name here
           // matched no row in the Gear Closet's own store, so those deletes are
           // still owed — the client restores those items and keeps their queued

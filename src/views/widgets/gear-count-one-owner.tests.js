@@ -93,7 +93,31 @@ test('the closet store actually offers count()', () => {
   // The chain is only sound if the seam it names exists.
   const store = fs.readFileSync(path.join(ROOT, 'src/stores/gearClosetStore.mjs'), 'utf8');
   assert.match(store, /function count\(\)/, 'gearClosetStore.count() is gone — the chain points at nothing');
-  assert.match(store, /return read\(\)\.length/, 'count() must read through the store, not re-read storage');
+  assert.match(store, /return readVisible\(\)\.length/,
+    'count() must answer what may be SHOWN — a name whose delete is still owed is not in the ' +
+    'closet on screen, so counting it makes the badge contradict the panel');
+  assert.match(store, /function readVisible\(\)/,
+    'readVisible() is gone — the filtered read every counting/painting surface resolves through');
+});
+
+test('the rail badge and the dashboard card count the SAME filtered answer as the panel', () => {
+  // The report was a rail badge reading `99+` beside a panel that showed an
+  // empty closet: the badge counted the storage copy, the panel paints the
+  // tombstone-filtered list. One answer, three surfaces.
+  const rail = fs.readFileSync(path.join(ROOT, 'src/shell/chrome/RailMounts.mjs'), 'utf8');
+  const card = fs.readFileSync(path.join(ROOT, 'src/views/widgets/GearClosetWidget.mjs'), 'utf8');
+  for (const tab of ["'gear': function", "'gear-closet': function"]) {
+    const body = bodyOf(rail, tab);
+    assert.match(body, /gearClosetStore\.count\(\)/,
+      tab + ': the rail badge must ask the closet store, whose count excludes names whose ' +
+      'delete is still owed');
+    assert.ok(body.indexOf('gearClosetStore.count()') < body.indexOf('appDataStore.getGearList'),
+      tab + ': the store must be asked BEFORE the raw storage copy, or the two badge sources disagree');
+  }
+  assert.match(card, /store\.readVisible\(\)/,
+    'the dashboard card (the tele cell) must read the filtered list, not the raw storage copy');
+  assert.ok(card.indexOf('readVisible') < card.indexOf("getItem('td_gear_closet')"),
+    'and it must not fall through to raw storage after a filtered answer');
 });
 
 test('both still answer a number, never a fabricated one', () => {

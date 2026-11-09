@@ -15,10 +15,10 @@
  * "a server list MUST NOT put it back". Two halves are pinned here:
  *
  *   1. BEHAVIOUR (runtime): the filter drops a tombstoned name out of a
- *      server-shaped list, matches by the canonical name key, and — crucially —
- *      RELEASES the tombstone the moment the same name is back in the local
- *      closet, so no writer has to remember this record exists for an item to be
- *      visible again.
+ *      server-shaped list AND out of the FIRST paint, matches by the canonical
+ *      name key, and is released only by a genuine write-back (the refusal
+ *      restore, the edit dialog, the import) — never by a stale local cache
+ *      that happens to hold the deleted name.
  *   2. WIRING (source shape): where the tombstones are recorded relative to the
  *      prune and the request, and that they are cleared ONLY on an answer that
  *      says the row is gone. Those orderings are the whole fix — a tombstone
@@ -93,8 +93,12 @@ function bodyIn(text, marker, from = 0) {
 const HELPER_BLOCK = (() => {
   const start = SRC.indexOf('var GC_TOMBSTONE_KEY');
   assert.notEqual(start, -1, 'the tombstone key constant is gone');
-  const end = SRC.indexOf('function _applyDeleteTombstones');
-  const body = bodyOf('function _applyDeleteTombstones');
+  // The block ends at `_paintableItems`, the PAINT seam. It must be executed
+  // with the filter: the whole defect was that the first paint used a different
+  // rule (none) than the fetch, so proving only the fetch respects the record
+  // would leave the flash untested.
+  const end = SRC.indexOf('function _paintableItems');
+  const body = bodyOf('function _paintableItems');
   const close = SRC.indexOf(body, end) + body.length + 1;
   return SRC.slice(start, close);
 })();
@@ -132,6 +136,7 @@ function loadHelpers({ stored, local = [], closetStore = null }) {
       _addDeleteTombstones: _addDeleteTombstones,
       _clearDeleteTombstones: _clearDeleteTombstones,
       _applyDeleteTombstones: _applyDeleteTombstones,
+      _paintableItems: _paintableItems,
     };
   });`)();
   const api = factory(win, getItemName, normGearName, () => local, () => closetStore);
@@ -167,20 +172,56 @@ test('the filter matches by the canonical name key, not by spelling', () => {
   }
 });
 
-test('the tombstone is RELEASED when the name is back in the local closet', () => {
-  // The safety net that makes a missed clear site harmless: a name the local
-  // closet holds is, by definition, not deleted. Every writer that puts a name
-  // back (add, edit, import, the refusal restore) therefore voids it without
-  // having to know this record exists.
+test('a stale LOCAL copy cannot defeat the record (the strict rule)', () => {
+  // The rule used to be "a tombstoned name that is also in the local closet is
+  // not deleted". A stale cache makes that rule lie: a boot read (the pack
+  // widget, the optimizer, a hydrated localStorage pair) writes the SERVER's
+  // rows back into the closet, so the deleted name is suddenly "present
+  // locally" and the fetch cleared its tombstone instead of hiding it.
   const { api, backing } = loadHelpers({
     stored: { td_gear_closet_tombstones: JSON.stringify({ rainshell: Date.now(), puffyjacket: Date.now() }) },
     local: rows('Rain Shell'),
   });
   const got = api._applyDeleteTombstones(rows('Rain Shell', 'Puffy Jacket'));
-  assert.deepEqual(got.map((r) => r.name), ['Rain Shell'],
-    'the re-added item must be shown: it is in the local closet, so it is not deleted');
-  assert.deepEqual(liveKeys(backing), ['puffyjacket'],
-    'the voided tombstone must be cleared and the still-owed one kept');
+  assert.deepEqual(got.map((r) => r.name), [],
+    'a name whose delete is still owed must stay hidden even though a stale cache holds it');
+  assert.deepEqual(liveKeys(backing), ['rainshell', 'puffyjacket'],
+    'the cache must not release the record — release belongs to the write-back site');
+});
+
+test('the FIRST paint already respects the record (no 104-row flash)', () => {
+  // The mount paint read the raw cache, so a stale copy drew deleted rows until
+  // the fetch resolved and repainted them out: "104 items, then empty half a
+  // second later" (user report). The paint seam must answer the same filtered
+  // list the fetch does, from the very first frame.
+  const { api } = loadHelpers({
+    stored: { td_gear_closet_tombstones: JSON.stringify({ rainshell: Date.now() }) },
+    local: rows('Rain Shell', 'Puffy Jacket'),
+  });
+  assert.deepEqual(api._paintableItems().map((r) => r.name), ['Puffy Jacket'],
+    'the paint seam still draws a row whose delete is owed — that is the flash');
+});
+
+test('the builder paints through the paint seam, not the raw cache', () => {
+  const build = bodyOf('function _buildHtml(activityFilter)');
+  assert.match(build, /var items = _paintableItems\(\)/,
+    '_buildHtml reads the raw closet, so a stale cache is painted until the fetch resolves');
+  assert.doesNotMatch(build, /_readItems\(\)/,
+    'the builder must not read the unfiltered list at all — every total and chip' +
+    ' is derived from the painted rows');
+  const seam = bodyOf('function _paintableItems()');
+  assert.match(seam, /_applyDeleteTombstones\(_readItems\(\)\)/,
+    'the paint seam must be the same filter the fetch uses — two rules would disagree on screen');
+});
+
+test('the refusal restore releases the record it is putting back on screen', () => {
+  // The strict rule is only safe because a genuine write-back says so. The
+  // restore runs when the server REFUSED the delete, so those names are not
+  // deleted and must stop being hidden at the same moment they are written back.
+  const restore = bodyOf('if (refusedNames && refusedNames.length)');
+  assert.match(restore, /_clearDeleteTombstones\(refusedNames\)/,
+    'the refusal restore restores items without releasing them — the paint filter would keep' +
+    ' the items it just put back off screen');
 });
 
 test('a confirmed delete stops filtering, and nothing else does', () => {

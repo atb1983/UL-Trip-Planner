@@ -166,7 +166,39 @@ function announce(count) {
   } catch (_) { /* noop */ }
 }
 
-function count() { return read().length; }
+/**
+ * The closet MINUS the names whose delete is still owed.
+ *
+ * `read()` answers "what is stored"; this answers "what may be shown". Every
+ * surface that COUNTS or PAINTS the closet must use it — the panel's first
+ * paint, the dashboard card, the rail badge. Without it the delete that the
+ * server has not confirmed yet is invisible to the panel but still counted by
+ * the badge: the rail read `99+` over a closet the panel showed as empty (user
+ * report), and the panel itself painted those rows for the ~500ms before its
+ * fetch resolved and filtered them out.
+ *
+ * Normalization is the canonical key (`GearNameKey.normGearName`), because the
+ * tombstone record is keyed by it and this module deliberately keeps no second
+ * normalizer. When that module is not loaded (a bare harness, a pre-boot call)
+ * the list is returned untouched: fail OPEN, never hide a real item because a
+ * dependency is missing.
+ */
+function readVisible() {
+  const items = read();
+  if (!items.length) return items;
+  let tomb;
+  try { tomb = readTombstones(); } catch (_) { return items; }
+  if (!tomb || !Object.keys(tomb).length) return items;
+  const nk = (typeof window !== 'undefined' && window.GearNameKey) || null;
+  if (!nk || typeof nk.normGearName !== 'function') return items;
+  return items.filter((it) => {
+    const name = (it && (it.name || it.item || it.displayName)) || '';
+    const key = nk.normGearName(name);
+    return !key || !tomb[key];
+  });
+}
+
+function count() { return readVisible().length; }
 
 /**
  * Re-read the AUTHORITATIVE closet (the server's `getGearLibraryFull`) and write
@@ -358,7 +390,7 @@ function mutationToken() { return epoch; }
 function isTokenCurrent(token) { return token === epoch; }
 
 export const gearClosetStore = {
-  read, write, readPersisted, count, announce, refresh,
+  read, readVisible, write, readPersisted, count, announce, refresh,
   mutationToken, isTokenCurrent,
   readTombstones, addTombstones, clearTombstones, hasTombstone,
   KEY, MIRROR_KEY, GLOBAL, TOMBSTONE_KEY, TOMBSTONE_TTL_MS,

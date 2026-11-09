@@ -50,7 +50,7 @@ function guardMatches(stored, expected) {
  * a delete's read and its guarded write, which is the other instance/browser
  * the CAS exists for.
  */
-function createStore({ sheetNames = NAMES, seedGearItems = true, foreignWrite = false } = {}) {
+function createStore({ sheetNames = NAMES, gearItemNames = sheetNames, seedGearItems = true, foreignWrite = false } = {}) {
   const state = {
     sheets: {
       category: 'Master Gear',
@@ -59,7 +59,7 @@ function createStore({ sheetNames = NAMES, seedGearItems = true, foreignWrite = 
       updatedAt: 'rev-0',
       rowsRev: 0,
     },
-    gearItems: new Map(seedGearItems ? sheetNames.map((name) => [name, { userId: 'user-a', name }]) : []),
+    gearItems: new Map(seedGearItems ? gearItemNames.map((name) => [name, { userId: 'user-a', name }]) : []),
     conflicts: 0,
     foreignWrites: 0,
     foreignWritePending: foreignWrite ? 1 : 0,
@@ -170,6 +170,25 @@ async function run() {
     ]);
     assert.deepEqual(batch.missing, [], 'the batch names were all present');
     assert.equal(dataRows(), 0, 'a mixed batch + per-item burst still removes every row');
+  }
+
+  // ── 3b. A closet that lives ONLY in `gear_items` ───────────────────────
+  //
+  // `missing` used to be the SHEETS answer verbatim while `persisted` counted
+  // both stores, so a closet with no Master Gear rows (or a sheet whose name
+  // cell does not match) reported EVERY deleted name as missing — and the
+  // client restores `missing`, so the bulk delete undid itself. A per-item
+  // delete worked on the same closet because that handler reports `persisted`
+  // from the store it actually deleted in: the reported asymmetry.
+  {
+    const { state, handler } = createStore({ sheetNames: [], gearItemNames: NAMES, seedGearItems: true });
+    const res = await handler.execute('bulkModifyGearLibraryCsvServer', [NAMES, 'delete'], 'user-a');
+    assert.equal(state.gearItems.size, 0, 'precondition: the closet store rows really were removed');
+    assert.deepEqual(res.missing, [],
+      'a name the closet store removed must not be reported missing: the client treats `missing` as '
+      + '"still owed", restores those items and re-reads — so this is what made a bulk delete ' +
+      'restore the whole closet while individual deletes stuck');
+    assert.equal(res.persisted, true, 'and the delete must report success');
   }
 
   // ── 4. `missing` names are reported, and an all-missing delete is not a success ──
