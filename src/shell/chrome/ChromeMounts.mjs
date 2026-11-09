@@ -3104,6 +3104,11 @@ function globalMountFooter(container) {
           <span class="footer-night-ico" aria-hidden="true">${nightEmoji}</span>
         </button>
         ${shortcutsHtml(mode)}
+        <!-- ONE right-justified meta cluster (user request 2026-11): build +
+             report + network are grouped and pinned right, with hairline
+             dividers saying they are three different answers, not three
+             unrelated widgets. -->
+        <span class="footer-end">
         <span class="footer-right">
           <span class="footer-build-info footer-build-chip" id="footer-build" role="button" tabindex="0"
             title="${_topbarT('shell.footer.buildCopyHint', 'Build {version} · {mode} — click to copy the version').replace('{version}', safeBuildVersion).replace('{mode}', safeBuildModeLabel)}"
@@ -3117,6 +3122,7 @@ function globalMountFooter(container) {
             <span class="footer-build-sep" aria-hidden="true">·</span>
             <span class="footer-build-mode" data-build-mode="${_buildMode}" data-i18n="${_buildModeKey}">${safeBuildModeLabel}</span>
           </span>
+          <span class="footer-divider" aria-hidden="true"></span>
           <button type="button" class="footer-report" id="footer-report"
             title="${safeReportLabel}" aria-label="${safeReportLabel}"
             data-i18n-title="shell.footer.report" data-i18n-aria-label="shell.footer.report">
@@ -3124,6 +3130,7 @@ function globalMountFooter(container) {
             <span data-i18n="shell.footer.report">${safeReportLabel}</span>
           </button>
         </span>
+        <span class="footer-divider" aria-hidden="true"></span>
         <span class="footer-net" id="footer-net">
           <button type="button" class="topbar-status-dot" id="footer-status-dot" data-status="${net.status}"
             aria-haspopup="true" aria-expanded="false" aria-controls="footer-net-popover" aria-label="${safeNetAria}"
@@ -3172,6 +3179,7 @@ function globalMountFooter(container) {
               <span data-i18n="shell.network.configure">${safeNetConfigureLabel}</span>
             </button>
           </div>
+        </span>
         </span>
       </div>
     `;
