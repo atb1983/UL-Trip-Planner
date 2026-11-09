@@ -40,6 +40,18 @@ function makeNode(tag, withChildren) {
         if (!this._dwcTag) this._dwcTag = makeNode('button', false);
         return this._dwcTag;
       }
+      // The breakdown collapse controls, so the suite can PRESS them (the
+      // collapse is chrome the user drives, not a stylesheet-only claim).
+      if (selector === '[data-gp-em-side-collapse]') {
+        if (String(this.innerHTML || '').indexOf('data-gp-em-side-collapse') === -1) return null;
+        if (!this._sideCollapse) this._sideCollapse = makeNode('button', false);
+        return this._sideCollapse;
+      }
+      if (selector === '[data-gp-em-side-expand]') {
+        if (String(this.innerHTML || '').indexOf('data-gp-em-side-expand') === -1) return null;
+        if (!this._sideExpand) this._sideExpand = makeNode('button', false);
+        return this._sideExpand;
+      }
       return null;
     },
     querySelectorAll() { return this.tabs || []; },
@@ -1748,6 +1760,68 @@ context.document = { body: null, createElement() { return makeNode('div', false)
 assert(failedController.open({ slot: failedSlot }) === false && failedController.isOpen() === false,
   'rolls back the session when the host cannot be mounted');
 context.document = oldDocument;
+
+/* ── BREAKDOWN COLUMN COLLAPSE (user request: make `.gp-em-side` collapsible /
+   expandable, like the Active Trip sidebar). The collapse is real chrome: a
+   chevron in the column and a right-edge tab when it is gone, with the choice
+   persisted per reader. These assertions press the controls, so a stylesheet
+   that hides the column without a way back (or a button with no listener)
+   fails here. */
+assert(styleNode.textContent.indexOf('.gp-em--side-collapsed .gp-em-side{display:none;}') !== -1,
+  'collapsed state removes the breakdown column');
+assert(styleNode.textContent.indexOf('.gp-em--side-collapsed .gp-em-body{grid-template-columns:minmax(0,1fr);}') !== -1,
+  'and hands the stage the width the empty track would waste');
+assert(styleNode.textContent.indexOf('.gp-em-side-expand[hidden]{display:none;}') !== -1,
+  'the expand tab keeps the JS-driven hidden authoritative');
+assert(styleNode.textContent.indexOf('.gp-em[data-gp-em-mode="packmap"] .gp-em-side-expand') !== -1,
+  'report stages hide the expand tab — it would open nothing there');
+assert(modalSrc.indexOf('data-gp-em-side-collapse') !== -1
+  && modalSrc.indexOf('data-gp-em-side-expand') !== -1,
+  'the dialog renders both halves of the collapse control');
+assert(modalSrc.indexOf('td_gp_em_side_collapsed') !== -1,
+  'the choice is persisted under its own key');
+assert(modalSrc.indexOf('aria-controls="gp-em-side"') !== -1,
+  'both controls name the region they show/hide');
+
+const _sideStore = {};
+context.window = {
+  localStorage: {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(_sideStore, k) ? _sideStore[k] : null; },
+    setItem(k, v) { _sideStore[k] = String(v); },
+  },
+};
+const sideController = context.createGearPackEditModalController({
+  header() { return { title: 'Gear Checklist', breakdownLabel: 'Pack breakdown' }; },
+  modeState() { return { edit: true, deadweight: true, summary: true, def: 'edit' }; },
+  renderMode() {},
+  onContentChange() {},
+});
+assert(sideController.open({ slot: { id: 'side-card' } }) === true,
+  'opens the dialog so the collapse can be driven');
+const sideHost = sideController.element();
+assert(sideHost.classList.contains('gp-em--side-collapsed') === false,
+  'a reader with no stored choice opens EXPANDED (absent means expanded)');
+assert(sideHost._sideCollapse && sideHost._sideExpand,
+  'both controls exist in the mounted markup');
+sideHost._sideCollapse._events.click[0]({ stopPropagation() {} });
+assert(sideHost.classList.contains('gp-em--side-collapsed') === true
+  && sideHost._sideExpand.hidden === false
+  && sideHost._sideCollapse.getAttribute('aria-expanded') === 'false',
+  'pressing the chevron collapses the column, reveals the tab and flips aria-expanded');
+assert(_sideStore['td_gp_em_side_collapsed'] === 'true',
+  'the collapse is persisted (got ' + _sideStore['td_gp_em_side_collapsed'] + ')');
+sideController.close();
+sideController.open({ slot: { id: 'side-card-2' } });
+const sideHostAgain = sideController.element();
+assert(sideHostAgain.classList.contains('gp-em--side-collapsed') === true
+  && sideHostAgain._sideExpand.hidden === false,
+  'reopening hydrates the stored collapse');
+sideHostAgain._sideExpand._events.click[0]({ stopPropagation() {} });
+assert(sideHostAgain.classList.contains('gp-em--side-collapsed') === false
+  && _sideStore['td_gp_em_side_collapsed'] === 'false',
+  'pressing the edge tab expands again and records that choice');
+sideController.close();
+delete context.window;
 
 console.log(`GearPackEditModal.tests.js: ${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;
