@@ -555,9 +555,12 @@
    *
    * @param {HTMLElement} parentEl — container to scan for [data-widget]
    * @param {Object} [props] — shared props passed to every widget mount
+   * @param {{skipMounted?: boolean}} [opts] — when true, skip invoking mount
+   *   for slots already mounted to the same widget (bulk layout idempotency).
+   *   Duplicate attempts are still counted by the churn watchdog.
    * @returns {{mounted: string[], missing: string[], errored: {name: string, err: *}[], skipped: string[]}}
    */
-  WidgetRegistry.prototype.mountSlots = function (parentEl, props) {
+  WidgetRegistry.prototype.mountSlots = function (parentEl, props, opts) {
     var mounted = [];
     var missing = [];
     var errored = [];
@@ -568,6 +571,7 @@
     }
 
     props = props || {};
+    opts = opts || {};
     var slots = parentEl.querySelectorAll('[data-widget]');
     for (var i = 0; i < slots.length; i++) {
       var slot = slots[i];
@@ -961,9 +965,11 @@
    * @param {HTMLElement} parentEl
    * @param {string} profileName
    * @param {Object} [props]
+   * @param {{skipMounted?: boolean}} [opts] — when true, skip invoking mount
+   *   for slots already mounted to the same widget (bulk layout idempotency).
    * @returns {{mounted: string[], missing: string[], errored: {name: string, err: *}[], skipped: string[]}}
    */
-  WidgetRegistry.prototype.mountProfile = function (parentEl, profileName, props) {
+  WidgetRegistry.prototype.mountProfile = function (parentEl, profileName, props, opts) {
     var profile = this._profiles[profileName];
     if (!profile) {
       var result = { mounted: [], missing: [], errored: [], skipped: [] };
@@ -979,6 +985,7 @@
     }
 
     props = props || {};
+    opts = opts || {};
     var mounted = [];
     var missing = [];
     var errored = [];
@@ -1047,7 +1054,12 @@
       }
 
       try {
+        var _alreadyMounted = slot.getAttribute && slot.getAttribute('data-widget-mounted') === name;
         this._noteMountAttempt(slot, name);
+        if (opts.skipMounted && _alreadyMounted) {
+          mounted.push(name);
+          continue;
+        }
         mountFn(slot, slotProps);
         mounted.push(name);
         this._markMounted(slot, name);

@@ -1267,7 +1267,8 @@ function globalArrangeDashboardWidgets() {
         window.WidgetRegistry.mountProfile(
           focusGridEl,
           profileName,
-          { locale: detectLocale() }
+          { locale: detectLocale() },
+          { skipMounted: true }
         );
       }
     } catch (_) { /* best-effort */ }
@@ -1405,7 +1406,7 @@ function globalArrangeDashboardWidgets() {
   try {
     if (typeof window.WidgetRegistry === 'object' &&
         typeof window.WidgetRegistry.mountSlots === 'function') {
-      window.WidgetRegistry.mountSlots(secGrid, { locale: detectLocale() });
+      window.WidgetRegistry.mountSlots(secGrid, { locale: detectLocale() }, { skipMounted: true });
     }
   } catch (_) { /* best-effort */ }
 
