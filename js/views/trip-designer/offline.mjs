@@ -141,23 +141,36 @@ function _locParams(state, key) {
   return null;
 }
 
-/** Count how many of the trip's locations have a cached forecast on this device. */
-function _countCachedForecasts(state) {
+/**
+ * Every location this trip needs weather for, in trip order, deduped by
+ * coordinates (the origin and the first destination are often the same place).
+ * The forecast row and the one-press cache both read THIS list, so "3 forecasts
+ * cached" and "cache everything" can never disagree about how many there are.
+ */
+function _tripLocations(state) {
   var locations = [];
-  if (state && state.origin) {
-    var op = _locParams(state, 'origin');
-    if (op) locations.push(op);
+  var seen = {};
+  function push(p) {
+    if (!p || !_payloadHasCoords(p)) return;
+    var key = Number(p.lat).toFixed(3) + ',' + Number(p.lon).toFixed(3);
+    if (seen[key]) return;
+    seen[key] = true;
+    locations.push(p);
   }
-  if (state && state.destination) {
-    var dp = _locParams(state, 'destination');
-    if (dp) locations.push(dp);
-  }
-  if (state && state.destinations && state.destinations.length) {
+  if (!state) return locations;
+  if (state.origin) push(_locParams(state, 'origin'));
+  if (state.destination) push(_locParams(state, 'destination'));
+  if (state.destinations && state.destinations.length) {
     for (var i = 0; i < state.destinations.length; i++) {
-      var ep = _locParams(state, 'destination-' + (i + 1));
-      if (ep) locations.push(ep);
+      push(_locParams(state, 'destination-' + (i + 1)));
     }
   }
+  return locations;
+}
+
+/** Count how many of the trip's locations have a cached forecast on this device. */
+function _countCachedForecasts(state) {
+  var locations = _tripLocations(state);
   var count = 0;
   var w = (typeof window !== 'undefined') ? window : null;
   if (!w || !w.AppCache || typeof w.AppCache.peek !== 'function') return 0;
@@ -327,6 +340,18 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   }
   card.hidden = false;
   state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+
+  // ONE press for the whole card (user request 2026-11). Wired once per pill:
+  // the button is inside the markup this card owns, and a re-render must not
+  // stack listeners on it.
+  var cacheAllBtn = card.querySelector('#td-off-cache-all');
+  if (cacheAllBtn && !cacheAllBtn.__tdWired) {
+    cacheAllBtn.__tdWired = true;
+    cacheAllBtn.addEventListener('click', function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (typeof globalThis.tdCacheEverything === 'function') globalThis.tdCacheEverything(canvasEl);
+    });
+  }
 
   var mapOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('map') : true;
 
@@ -503,6 +528,73 @@ globalThis.tdOfflineCacheSummary = function tdOfflineCacheSummary(state, canvasE
  *   an unmeasurable result answers false, so a caller can neither mistake "no
  *   answer" for "not cached" nor re-ask in a loop).
  */
+/**
+ * Cache EVERYTHING the trip needs, in one press.
+ *
+ * The card's two rows each owned half of "will this work offline?": the map
+ * had its own Download control and the forecast was whatever the app happened
+ * to have fetched for the base location. A trip that moves needs weather for
+ * EVERY stop, so this asks the canonical cachedRpc seam for each one with
+ * `forceRefresh` (it writes AppCache per params object, which is the same key
+ * `readForecast` reads) and resolves when they have all settled. A location
+ * that fails does not abort the rest — the summary after the run reports what
+ * is actually stored, not what was attempted.
+ *
+ * The map download is NOT reimplemented here: the tile cache owns that flow
+ * (its Download control knows the bbox, the zoom window and the progress
+ * reporting), so this presses that control when it is available.
+ */
+globalThis.tdCacheEverything = function tdCacheEverything(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function' || typeof window === 'undefined') {
+    return Promise.resolve(0);
+  }
+  var card = canvasEl.querySelector('#td-canvas-offline');
+  var btn = card ? card.querySelector('#td-off-cache-all') : null;
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  var locations = _tripLocations(state);
+  var idleLabel = btn ? String(btn.textContent || '') : '';
+  function setBusy(on) {
+    if (!btn) return;
+    btn.disabled = !!on;
+    if (btn.setAttribute) btn.setAttribute('aria-busy', on ? 'true' : 'false');
+    btn.textContent = on
+      ? _t('designer.offline.cacheAllBusy', 'Caching…')
+      : (idleLabel || _t('designer.offline.cacheAll', 'Cache everything'));
+  }
+  setBusy(true);
+  var tasks = [];
+  if (typeof window.cachedRpc === 'function') {
+    for (var i = 0; i < locations.length; i++) {
+      tasks.push(
+        window.cachedRpc(FORECAST_METHOD, locations[i], 'auto', false, { forceRefresh: true })
+          .then(function () { return true; }, function () { return false; })
+      );
+    }
+  }
+  var mapBtn = card ? card.querySelector('#td-cache-readiness-action') : null;
+  return Promise.all(tasks).then(function (results) {
+    var ok = 0;
+    for (var i = 0; i < results.length; i++) if (results[i]) ok++;
+    if (ok && mapBtn && !mapBtn.hidden) {
+      try { mapBtn.click(); } catch (_) { /* the forecast is still stored */ }
+    }
+    return ok;
+  }).then(function (ok) {
+    setBusy(false);
+    try { tdRenderOfflineReadiness(canvasEl, state); } catch (_) { /* next render settles it */ }
+    try { tdRefreshCacheReadiness(canvasEl); } catch (_) { /* map seam optional */ }
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(
+          _t('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use', { n: ok }),
+          ok ? 'success' : 'warning'
+        );
+      }
+    } catch (_) { /* toast is optional */ }
+    return ok;
+  });
+};
+
 globalThis.tdProbeOfflineMapArea = function tdProbeOfflineMapArea(canvasEl) {
   var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
   if (!bbox) return Promise.resolve(false);
