@@ -79,6 +79,97 @@
     flex-shrink: 0 !important;
   }
 
+  /* Brand = the network control (user request 2026-11: combine the status dot
+     with the brand, show the green dot when the Network plugin is on, and make
+     the TRIP DIALED label tappable instead of printing "Online"). The label is
+     the button; the LED carries the online state; offline/degraded keep their
+     word so the state is never colour-only. */
+  #shell-topbar .topbar-brand .footer-net {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+  }
+
+  #shell-topbar .topbar-brand .topbar-status-dot {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    padding: 4px 6px !important;
+    min-height: 32px !important;
+    box-sizing: border-box !important;
+    border: none !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    font-family: 'Sora', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+    line-height: 1 !important;
+    color: var(--palette-fg, #f8fafc) !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    transition: background 0.18s ease !important;
+  }
+
+  #shell-topbar .topbar-brand .topbar-status-dot:hover,
+  #shell-topbar .topbar-brand .topbar-status-dot:focus-visible {
+    background: rgba(255, 255, 255, 0.06) !important;
+    outline: none !important;
+  }
+
+  #shell-topbar .topbar-brand .topbar-status-dot:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--shell-chroma, #2ecc71) 55%, transparent) !important;
+  }
+
+  /* Network plugin off (and online): the brand still reads, the LED and the
+     state word do not, and the control is disabled in JS — the label is only
+     tappable when there is a network surface behind it. */
+  #shell-topbar .topbar-brand .topbar-status-dot:disabled {
+    cursor: default !important;
+  }
+
+  #shell-topbar .topbar-brand .footer-net.network-plugin-disabled .topbar-status-dot-led,
+  #shell-topbar .topbar-brand .footer-net.network-plugin-disabled .topbar-status-dot-label {
+    display: none !important;
+  }
+
+  #shell-topbar .topbar-brand .topbar-status-dot-led {
+    display: inline-block !important;
+    width: 7px !important;
+    height: 7px !important;
+    border-radius: 50% !important;
+    background: var(--palette-success, #2ecc71) !important;
+    box-shadow: 0 0 6px var(--palette-success, #2ecc71) !important;
+    flex-shrink: 0 !important;
+  }
+
+  #shell-topbar .topbar-brand .topbar-status-dot[data-status="degraded"] .topbar-status-dot-led {
+    background: var(--palette-warning, #f59e0b) !important;
+    box-shadow: 0 0 6px var(--palette-warning, #f59e0b) !important;
+  }
+
+  #shell-topbar .topbar-brand .topbar-status-dot[data-status="offline"] .topbar-status-dot-led {
+    background: var(--palette-critical, #ef4444) !important;
+    box-shadow: 0 0 6px var(--palette-critical, #ef4444) !important;
+  }
+
+  /* Online is the quiet case: the dot already says it, so the word is
+     suppressed. Offline/degraded print it next to the red/amber LED. */
+  #shell-topbar .topbar-brand .topbar-status-dot[data-status="online"] .topbar-status-dot-label {
+    display: none !important;
+  }
+
+  #shell-topbar .topbar-brand .topbar-status-dot-label {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 8.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+    color: rgba(248, 250, 252, 0.62) !important;
+    white-space: nowrap !important;
+  }
+
   /* App logo mark — matches proposal/dashboard_mockup.html .brand-mark
      (22×22 blue gradient square with centered emoji). */
   #shell-topbar .topbar-brand-icon {

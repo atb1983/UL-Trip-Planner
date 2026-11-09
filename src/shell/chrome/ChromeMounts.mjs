@@ -295,14 +295,21 @@ function _setFooterNetworkVisibility(networkRoot, enabled) {
     ? networkRoot.querySelector('#footer-status-dot')
     : null;
   if (!enabled) {
+    // The brand label lives INSIDE this button now, so the root must stay
+    // rendered: hiding it would hide "TRIP DIALED". Only the LED + state word
+    // go away (CSS keys them to `.network-plugin-disabled`), and the control
+    // stops being operable — a status the plugin does not track must not open
+    // the network popover.
     networkRoot.classList.add('network-plugin-disabled');
-    networkRoot.hidden = true;
-    networkRoot.style.display = 'none';
-    networkRoot.setAttribute('aria-hidden', 'true');
+    networkRoot.hidden = false;
+    networkRoot.style.display = '';
+    networkRoot.removeAttribute('aria-hidden');
     if (dot) {
-      dot.hidden = true;
-      dot.setAttribute('aria-hidden', 'true');
+      dot.hidden = false;
+      dot.disabled = true;
+      dot.setAttribute('aria-disabled', 'true');
       dot.setAttribute('tabindex', '-1');
+      dot.setAttribute('aria-expanded', 'false');
     }
     return;
   }
@@ -312,6 +319,8 @@ function _setFooterNetworkVisibility(networkRoot, enabled) {
   networkRoot.removeAttribute('aria-hidden');
   if (dot) {
     dot.hidden = false;
+    dot.disabled = false;
+    dot.removeAttribute('aria-disabled');
     dot.removeAttribute('aria-hidden');
     dot.removeAttribute('tabindex');
   }
@@ -1432,6 +1441,119 @@ function _footerNetVisible() {
   return _isNetworkPluginEnabled() || _netSnapshot().status === 'offline';
 }
 
+/**
+ * Pending/failed sync counts — module level because BOTH the network surface
+ * markup (rendered in the topbar brand) and its live painter read them.
+ */
+function _queueSnapshot() {
+  try {
+    const q = window.OfflineQueueService;
+    return { count: q && typeof q.getPendingCount === 'function' ? q.getPendingCount() : 0 };
+  } catch (_) { return { count: 0 }; }
+}
+function _netSyncText(count) {
+  return count ? count + ' pending' : 'Up to date';
+}
+function _netFailedSyncText(failed) {
+  return failed ? failed + ' failed — retry pending' : '';
+}
+
+/**
+ * The network status control — ONE surface, rendered into the TOPBAR brand.
+ * The status dot used to be a separate footer button that printed "Online";
+ * the brand now owns it (user request 2026-11: "combine [the status dot] and
+ * [the brand] ... if network plugin is on we show the green dot and we make
+ * the Trip DIALED label tappable ... if offline then we do show it and a red
+ * dot"). The label is the trigger; the LED carries online, and offline /
+ * degraded keep their word so the state is never colour-only.
+ *
+ * The popover is emitted here but resolves through `document.getElementById`
+ * because the live painter opens it moved to document.body (the topbar is
+ * `overflow: hidden`), exactly like the footer version it replaces.
+ */
+function _netSurfaceHtml() {
+  const net = _netSnapshot();
+  const netT = function (key, fallback) {
+    try {
+      if (window.globalT && typeof window.globalT === 'function') {
+        const localized = window.globalT(key);
+        if (localized && localized !== key) return localized;
+      }
+    } catch (_) { /* best-effort */ }
+    return fallback;
+  };
+  const esc = function (value) {
+    return String(value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  const safeNetAria = esc(netT('shell.network.aria', 'Network status'));
+  const safeNetLabel = esc(_netStatusT(net.label));
+  const safeNetTitle = esc(netT('shell.network.title', 'Network status'));
+  const safeNetSpeedLabel = esc(netT('shell.network.speed', 'Connection speed'));
+  const safeNetDbLabel = esc(netT('shell.network.db', 'Database'));
+  const safeNetErrorLabel = esc(netT('shell.network.lastError', 'Last error'));
+  const safeNetSyncLabel = esc(netT('shell.network.sync', 'Pending sync'));
+  const safeNetFailedSyncsLabel = esc(netT('shell.network.failedSyncs', 'Failed syncs'));
+  const safeNetModeLabel = esc(netT('shell.network.mode', 'Network mode'));
+  const safeNetModeAllLabel = esc(netT('shell.network.modeAll', 'WiFi + Data'));
+  const safeNetModeWifiLabel = esc(netT('shell.network.modeWifi', 'WiFi only'));
+  const safeNetModeOfflineLabel = esc(netT('shell.network.modeOffline', 'Flight mode'));
+  const safeNetConfigureLabel = esc(netT('shell.network.configure', 'Configure network'));
+  const pendingSync = _queueSnapshot().count;
+  return `
+        <span class="footer-net" id="footer-net">
+          <button type="button" class="topbar-status-dot" id="footer-status-dot" data-status="${net.status}"
+            aria-haspopup="true" aria-expanded="false" aria-controls="footer-net-popover" aria-label="${safeNetAria}"
+            data-i18n-aria-label="shell.network.aria">
+            <span class="topbar-brand-text">TRIP DIALED</span>
+            <span class="topbar-status-dot-led" aria-hidden="true"></span>
+            <span class="topbar-status-dot-label">${safeNetLabel}</span>
+          </button>
+          <div class="footer-net-popover" id="footer-net-popover" role="dialog" aria-label="${safeNetAria}" hidden="">
+            <div class="footer-net-pop-head">
+              <span class="footer-net-pop-title" data-i18n="shell.network.title">${safeNetTitle}</span>
+              <span class="footer-net-pop-state" data-net-state="">${safeNetLabel}</span>
+            </div>
+            <dl class="footer-net-pop-grid">
+              <dt data-i18n="shell.network.speed">${safeNetSpeedLabel}</dt>
+              <dd data-net-speed="">—</dd>
+              <dt data-i18n="shell.network.db">${safeNetDbLabel}</dt>
+              <dd data-net-db="">—</dd>
+              <dt data-i18n="shell.network.lastError">${safeNetErrorLabel}</dt>
+              <dd data-net-error="">${esc(net.lastError ? net.lastError.message : '—')}</dd>
+              <dt data-i18n="shell.network.sync">${safeNetSyncLabel}</dt>
+              <dd data-net-sync="">${_netSyncText(pendingSync)}</dd>
+              <dt data-net-failed-label="" data-i18n="shell.network.failedSyncs" hidden>${safeNetFailedSyncsLabel}</dt>
+              <dd data-net-failed-sync="" hidden></dd>
+            </dl>
+            <div class="footer-net-mode">
+              <span class="footer-net-mode-label" data-i18n="shell.network.mode">${safeNetModeLabel}</span>
+              <div class="footer-net-mode-seg" role="group" aria-label="${safeNetModeLabel}">
+                <button type="button" class="footer-net-mode-btn" data-net-mode="all" aria-pressed="true">
+                  <span aria-hidden="true">📶+📱</span>
+                  <span data-i18n="shell.network.modeAll">${safeNetModeAllLabel}</span>
+                </button>
+                <button type="button" class="footer-net-mode-btn" data-net-mode="wifi" aria-pressed="false">
+                  <span aria-hidden="true">📶</span>
+                  <span data-i18n="shell.network.modeWifi">${safeNetModeWifiLabel}</span>
+                </button>
+                <button type="button" class="footer-net-mode-btn" data-net-mode="offline" aria-pressed="false">
+                  <span aria-hidden="true">✈️</span>
+                  <span data-i18n="shell.network.modeOffline">${safeNetModeOfflineLabel}</span>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="footer-net-config" data-net-config="true"
+              aria-label="${safeNetConfigureLabel}"
+              data-i18n-aria-label="shell.network.configure">
+              <span aria-hidden="true">⚙️</span>
+              <span data-i18n="shell.network.configure">${safeNetConfigureLabel}</span>
+            </button>
+          </div>
+        </span>`;
+}
+
 /** Localized network-state label (Online/Offline/Degraded) — used by both
  *  the footer render (paint-time) and the live _updateNet refresh path so
  *  the dot + popover stay translated when the connection state flips.
@@ -1484,9 +1606,9 @@ function globalMountTopbar(container) {
   container.innerHTML = `
     <div class="topbar-inner">
       <div class="topbar-left">
-        <span class="topbar-brand">
+        <span class="topbar-brand" id="topbar-brand">
           <span class="topbar-brand-icon" aria-hidden="true"><img class="topbar-brand-logo" src="assets/logo.svg" alt="" draggable="false"></span>
-          <span class="topbar-brand-text">TRIP DIALED</span>
+          ${_netSurfaceHtml()}
         </span>
       </div>
       <div class="topbar-right">
@@ -2297,18 +2419,6 @@ function globalMountFooter(container) {
   let _netDbText = '—';
   let _netDbCheckedAt = 0;
   let _netLatencyMs = null;
-  const _queueSnapshot = function () {
-    try {
-      const q = window.OfflineQueueService;
-      return { count: q && typeof q.getPendingCount === 'function' ? q.getPendingCount() : 0 };
-    } catch (_) { return { count: 0 }; }
-  };
-  const _netSyncText = function (count) {
-    return count ? count + ' pending' : 'Up to date';
-  };
-  const _netFailedSyncText = function (failed) {
-    return failed ? failed + ' failed — retry pending' : '';
-  };
   const _paintNetDb = function (pop) {
     const dbEl = pop ? pop.querySelector('[data-net-db]') : null;
     if (dbEl) dbEl.textContent = _netDbText;
@@ -2394,22 +2504,24 @@ function globalMountFooter(container) {
   };
   const _updateNet = function () {
     try {
-      if (!container || !container.parentNode) return;
-      const dot = container.querySelector('#footer-status-dot');
+      if (typeof document === 'undefined') return;
+      // The trigger lives in the TOPBAR brand now (user request); resolve
+      // through the document so a footer re-render cannot orphan it.
+      const dot = document.getElementById('footer-status-dot');
       if (!dot) return;
       const snap = _netSnapshot();
       const snapLabel = _netStatusT(snap.label);
       dot.setAttribute('data-status', snap.status);
       const labelEl = dot.querySelector('.topbar-status-dot-label');
       if (labelEl) labelEl.textContent = snapLabel;
-      // Offline is a system status the bottom bar must always state: force the
+      // Offline is a system status the chrome must always state: force the
       // badge on screen even when the Network plugin hides its online/degraded
       // chrome, and re-hide under the plugin gate once the server answers again.
-      const netRoot = container.querySelector('#footer-net');
+      const netRoot = document.getElementById('footer-net');
       if (netRoot) _setFooterNetworkVisibility(netRoot, _footerNetVisible());
-      // The popover may live in the footer (fresh render) OR in document.body
-      // (moved there while open) — resolve via document lookup so live
-      // updates reach whichever location is current.
+      // The popover may live in the topbar brand (fresh render) OR in
+      // document.body (moved there while open) — resolve via document lookup
+      // so live updates reach whichever location is current.
       const pop = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
       if (!pop) return;
       const stateEl = pop.querySelector('[data-net-state]');
@@ -2470,15 +2582,16 @@ function globalMountFooter(container) {
       const pop = document.getElementById('footer-net-popover');
       if (pop) {
         pop.setAttribute('hidden', '');
-        // Keep the freshly rendered popover in the footer. Only move a
-        // popover back when it was deliberately moved to body while open;
-        // otherwise the first render must not delete its own trigger target.
+        // Return the popover to its brand host. Only move a popover back when
+        // it was deliberately moved to body while open; otherwise the first
+        // render must not delete its own trigger target.
         if (pop.parentNode === document.body) {
-          if (container && typeof container.appendChild === 'function') container.appendChild(pop);
+          const host = document.getElementById('footer-net') || container;
+          if (host && typeof host.appendChild === 'function') host.appendChild(pop);
           else pop.parentNode.removeChild(pop);
         }
       }
-      const dot = container ? container.querySelector('#footer-status-dot') : null;
+      const dot = document.getElementById('footer-status-dot');
       if (dot) dot.setAttribute('aria-expanded', 'false');
     } catch (_) { /* best-effort */ }
   };
@@ -3053,19 +3166,20 @@ function globalMountFooter(container) {
       if (typeof document === 'undefined' || !document.body || !dot) return;
       let pop = document.getElementById('footer-net-popover');
       if (!pop) {
-        // Fresh render replaced the footer nodes after the last close —
-        // grab the current popover from the footer markup.
+        // Fresh render replaced the nodes after the last close — grab the
+        // current popover from the brand's markup (single instance, topbar).
         pop = container ? container.querySelector('#footer-net-popover') : null;
       }
       if (!pop) return;
-      // Move out of the clipped footer into body, anchored just above the
-      // dot via getBoundingClientRect (rail-ctx-menu pattern).
+      // Move out of the clipped chrome into body, anchored just BELOW the
+      // trigger via getBoundingClientRect (rail-ctx-menu pattern). The trigger
+      // now lives in the topbar, so "above" would open off-screen.
       document.body.appendChild(pop);
       const rect = dot.getBoundingClientRect();
       pop.removeAttribute('hidden');
       pop.style.position = 'fixed';
-      pop.style.top = 'auto';
-      pop.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
+      pop.style.top = (rect.bottom + 8) + 'px';
+      pop.style.bottom = 'auto';
       pop.style.left = 'auto';
       pop.style.right = Math.max(8, (window.innerWidth - rect.right)) + 'px';
       dot.setAttribute('aria-expanded', 'true');
@@ -3099,56 +3213,6 @@ function globalMountFooter(container) {
     const nightLabelKey = _nightModeLabelKey(nightMode);
     const nightEmoji = _nightModeEmoji(nightMode);
     const safeNightLabel = String(_topbarT(nightLabelKey, NIGHT_MODE_LABEL_FALLBACKS[nightMode] || NIGHT_MODE_LABEL_FALLBACKS.off))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    // Network status dot + popover — resolve the live ConnectionMonitor
-    // snapshot and localized labels so the markup embeds real values on
-    // every render (mock-DOM innerHTML stays accurate for tests). Same
-    // globalT bridge as the Report label above.
-    const net = _netSnapshot();
-    const netT = function (key, fallback) {
-      try {
-        if (window.globalT && typeof window.globalT === 'function') {
-          const localized = window.globalT(key);
-          if (localized && localized !== key) return localized;
-        }
-      } catch (_) { /* best-effort */ }
-      return fallback;
-    };
-    // Resolve the network state label through the locale (Online/Offline/
-    // Degraded are surfaced in the footer dot + popover).
-    net.label = _netStatusT(net.label);
-    const safeNetAria = String(netT('shell.network.aria', 'Network status'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    const safeNetLabel = String(net.label)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetTitle = String(netT('shell.network.title', 'Network status'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetSpeedLabel = String(netT('shell.network.speed', 'Connection speed'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetDbLabel = String(netT('shell.network.db', 'Database'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetErrorLabel = String(netT('shell.network.lastError', 'Last error'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const pendingSync = _queueSnapshot().count;
-    const safeNetSyncLabel = String(netT('shell.network.sync', 'Pending sync'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetFailedSyncsLabel = String(netT('shell.network.failedSyncs', 'Failed syncs'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetModeLabel = String(netT('shell.network.mode', 'Network mode'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetModeAllLabel = String(netT('shell.network.modeAll', 'WiFi + Data'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetModeWifiLabel = String(netT('shell.network.modeWifi', 'WiFi only'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetModeOfflineLabel = String(netT('shell.network.modeOffline', 'Flight mode'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetConfigureLabel = String(netT('shell.network.configure', 'Configure network'))
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetSpeedValue = _humanizeEffectiveType(net.effectiveType) || (_netLatencyMs ? (_netLatencyMs + 'ms') : '—');
-    const safeNetDbValue = _netDbText;
-    const safeNetErrorValue = String(net.lastError ? net.lastError.message : '—')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     // Build mode + version (user request: the footer should say whether
@@ -3294,56 +3358,6 @@ function globalMountFooter(container) {
             <span data-i18n="shell.footer.report">${safeReportLabel}</span>
           </button>
         </span>
-        <span class="footer-divider" aria-hidden="true"></span>
-        <span class="footer-net" id="footer-net">
-          <button type="button" class="topbar-status-dot" id="footer-status-dot" data-status="${net.status}"
-            aria-haspopup="true" aria-expanded="false" aria-controls="footer-net-popover" aria-label="${safeNetAria}"
-            data-i18n-aria-label="shell.network.aria">
-            <span class="topbar-status-dot-led" aria-hidden="true"></span>
-            <span class="topbar-status-dot-label">${safeNetLabel}</span>
-          </button>
-          <div class="footer-net-popover" id="footer-net-popover" role="dialog" aria-label="${safeNetAria}" hidden="">
-            <div class="footer-net-pop-head">
-              <span class="footer-net-pop-title" data-i18n="shell.network.title">${safeNetTitle}</span>
-              <span class="footer-net-pop-state" data-net-state="">${safeNetLabel}</span>
-            </div>
-            <dl class="footer-net-pop-grid">
-              <dt data-i18n="shell.network.speed">${safeNetSpeedLabel}</dt>
-              <dd data-net-speed="">${safeNetSpeedValue}</dd>
-              <dt data-i18n="shell.network.db">${safeNetDbLabel}</dt>
-              <dd data-net-db="">${safeNetDbValue}</dd>
-              <dt data-i18n="shell.network.lastError">${safeNetErrorLabel}</dt>
-              <dd data-net-error="">${safeNetErrorValue}</dd>
-              <dt data-i18n="shell.network.sync">${safeNetSyncLabel}</dt>
-              <dd data-net-sync="">${_netSyncText(pendingSync)}</dd>
-              <dt data-net-failed-label="" data-i18n="shell.network.failedSyncs" hidden>${safeNetFailedSyncsLabel}</dt>
-              <dd data-net-failed-sync="" hidden></dd>
-            </dl>
-            <div class="footer-net-mode">
-              <span class="footer-net-mode-label" data-i18n="shell.network.mode">${safeNetModeLabel}</span>
-              <div class="footer-net-mode-seg" role="group" aria-label="${safeNetModeLabel}">
-                <button type="button" class="footer-net-mode-btn" data-net-mode="all" aria-pressed="true">
-                  <span aria-hidden="true">📶+📱</span>
-                  <span data-i18n="shell.network.modeAll">${safeNetModeAllLabel}</span>
-                </button>
-                <button type="button" class="footer-net-mode-btn" data-net-mode="wifi" aria-pressed="false">
-                  <span aria-hidden="true">📶</span>
-                  <span data-i18n="shell.network.modeWifi">${safeNetModeWifiLabel}</span>
-                </button>
-                <button type="button" class="footer-net-mode-btn" data-net-mode="offline" aria-pressed="false">
-                  <span aria-hidden="true">✈️</span>
-                  <span data-i18n="shell.network.modeOffline">${safeNetModeOfflineLabel}</span>
-                </button>
-              </div>
-            </div>
-            <button type="button" class="footer-net-config" data-net-config="true"
-              aria-label="${safeNetConfigureLabel}"
-              data-i18n-aria-label="shell.network.configure">
-              <span aria-hidden="true">⚙️</span>
-              <span data-i18n="shell.network.configure">${safeNetConfigureLabel}</span>
-            </button>
-          </div>
-        </span>
         </span>
       </div>
     `;
@@ -3436,9 +3450,11 @@ function globalMountFooter(container) {
     // pattern as rail-ctx-menu) — a child of the footer would be clipped.
     try {
       _closeNetPopover(); // clean any popover orphaned in body by a prior open
-      const netRoot = container.querySelector('#footer-net');
+      // The surface is the topbar brand's (user request), so wiring resolves
+      // it in the document rather than in this footer container.
+      const netRoot = document.getElementById('footer-net');
       _setFooterNetworkVisibility(netRoot, _footerNetVisible());
-      const netDot = container.querySelector('#footer-status-dot');
+      const netDot = document.getElementById('footer-status-dot');
       if (netDot && netDot.getAttribute('data-td-net-wired') !== 'true') {
         netDot.addEventListener('click', function (ev) {
           if (ev) ev.stopPropagation();
@@ -3635,7 +3651,7 @@ function globalMountFooter(container) {
   // tick instead of waiting for a full shell remount.
   try {
     TripDialed.register('globalRefreshFooterNetworkState', function () {
-      const netRoot = container.querySelector('#footer-net');
+      const netRoot = document.getElementById('footer-net');
       const enabled = _footerNetVisible();
       _setFooterNetworkVisibility(netRoot, enabled);
       if (!enabled) _closeNetPopover();
@@ -3684,7 +3700,7 @@ function globalMountFooter(container) {
     if (typeof document !== 'undefined') {
       document.addEventListener('click', function (ev) {
         try {
-          const dot = container ? container.querySelector('#footer-status-dot') : null;
+          const dot = document.getElementById('footer-status-dot');
           const pop = document.getElementById('footer-net-popover');
           if (!dot || !pop || pop.hasAttribute('hidden')) return;
           const t = ev && ev.target;

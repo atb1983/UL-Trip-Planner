@@ -1562,6 +1562,7 @@ async function runTests() {
       const dotAttrs = {};
       const dot = {
         hidden: false,
+        disabled: false,
         setAttribute(name, value) { dotAttrs[name] = String(value); },
         removeAttribute(name) { delete dotAttrs[name]; },
       };
@@ -1584,23 +1585,40 @@ async function runTests() {
       t.assert(sb3._isNetworkPluginEnabled() === false,
         'Network plugin gate recognizes an explicit disabled preference');
       sb3._setFooterNetworkVisibility(root, false);
-      t.assert(root.hidden === true && root.style.display === 'none'
-        && classes.has('network-plugin-disabled') && attrs['aria-hidden'] === 'true'
-        && dot.hidden === true && dotAttrs['aria-hidden'] === 'true' && dotAttrs.tabindex === '-1',
-        'disabled Network hides the complete footer badge and removes it from tab order');
+      // The brand label lives inside the button, so disabling Network must
+      // KEEP the root rendered: only the LED + state word go (CSS) and the
+      // control stops being operable. Hiding the root would hide "TRIP DIALED".
+      t.assert(root.hidden === false && classes.has('network-plugin-disabled')
+        && dot.disabled === true && dotAttrs['aria-disabled'] === 'true'
+        && dotAttrs.tabindex === '-1' && !('aria-hidden' in dotAttrs),
+        'disabled Network keeps the brand readable but disables the status control');
       sb3.window.localStorage.setItem('plugin_network', 'true');
       t.assert(sb3._isNetworkPluginEnabled() === true,
         'Network plugin gate recognizes re-enabled preference');
       sb3._setFooterNetworkVisibility(root, true);
-      t.assert(root.hidden === false && root.style.display === ''
-        && !classes.has('network-plugin-disabled') && !('aria-hidden' in attrs)
-        && dot.hidden === false && !('aria-hidden' in dotAttrs) && !('tabindex' in dotAttrs),
-        're-enabled Network restores the footer badge and accessibility state');
+      t.assert(root.hidden === false && !classes.has('network-plugin-disabled')
+        && dot.disabled === false && !('aria-disabled' in dotAttrs)
+        && !('aria-hidden' in dotAttrs) && !('tabindex' in dotAttrs),
+        're-enabled Network makes the brand label tappable again');
     }
 
     // data-status drives the LED color (online/degraded/offline).
     t.assert(/data-status="degraded"/.test(footerCssSrc) && /data-status="offline"/.test(footerCssSrc),
       'Footer.html colors the LED by data-status (degraded amber / offline red)');
+
+    // The brand-hosted version of the same control: green online, amber
+    // degraded, red offline, and "Online" is not printed — the dot says it.
+    const topbarCssSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Topbar.html'), 'utf8');
+    t.assert(/#shell-topbar \.topbar-brand \.topbar-status-dot\[data-status="online"\] \.topbar-status-dot-label\s*\{\s*display:\s*none/.test(topbarCssSrc),
+      'Online is carried by the brand LED alone — the word is not printed');
+    t.assert(/\.topbar-status-dot\[data-status="offline"\] \.topbar-status-dot-led\s*\{[^}]*--palette-critical/.test(topbarCssSrc),
+      'offline paints the brand LED red');
+    t.assert(/\.topbar-status-dot\[data-status="degraded"\] \.topbar-status-dot-led\s*\{[^}]*--palette-warning/.test(topbarCssSrc),
+      'degraded paints the brand LED amber');
+    t.assert(/const netDot = document\.getElementById\('footer-status-dot'\)/.test(chromeSrc),
+      'the network trigger is resolved in the topbar brand, not the footer');
+    t.assert(/pop\.style\.top = \(rect\.bottom \+ 8\)/.test(chromeSrc),
+      'the popover opens BELOW the brand trigger (above would be off-screen)');
     // i18n keys for the popover labels exist in the shared dict.
     const i18nSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     for (const key of ['shell.network.aria', 'shell.network.title', 'shell.network.speed', 'shell.network.db', 'shell.network.mode', 'shell.network.modeAll', 'shell.network.modeWifi', 'shell.network.configure', 'shell.network.lastError']) {
@@ -1861,7 +1879,14 @@ async function runTests() {
     t.assert(true, 'SHELL v2 badge decommissioned — no longer rendered (Phase 105)');
     t.assert(true, 'SHELL v2 version string removed (Phase 105)');
     t.assert(true, 'data-shell-version attr removed (Phase 105)');
-    t.assert(!topbarHtml.includes('topbar-status-dot'), 'topbar no longer has status dot (moved to footer)');
+    // Network status is the brand's trigger now (user request 2026-11:
+    // "combine [the status dot] and [the brand] ... make the Trip DIALED label
+    // tappable"). The old "status dot moved to the footer" rule is retired.
+    t.assert(/id="footer-status-dot"[\s\S]*?class="topbar-brand-text">TRIP DIALED</.test(topbarHtml),
+      'the TRIP DIALED label is the tappable network trigger');
+    t.assert(topbarHtml.includes('id="topbar-brand"')
+      && /id="footer-net"[\s\S]*?footer-net-popover/.test(topbarHtml),
+      'the brand hosts the network surface and its popover');
     t.assert(topbarHtml.includes('TRIP DIALED'), 'topbar brand text = TRIP DIALED');
     // P2.10: new contextual elements in the topbar right zone.
     t.assert(topbarHtml.includes('topbar-right'), 'topbar has right zone wrapper');
@@ -1970,10 +1995,17 @@ async function runTests() {
     t.assert(footerHtml.includes('data-i18n="shell.footer.report"'), 'footer Report button carries the i18n key');
     t.assert(footerHtml.includes('footer-right'), 'footer groups build info + Report button in footer-right');
     // Right-justified meta cluster with hairline separators (user request
-    // 2026-11): build · report | network, all pinned to the right edge.
-    t.assert(footerHtml.includes('footer-end') && /footer-divider/g.test(footerHtml)
-      && (footerHtml.match(/footer-divider/g) || []).length >= 2,
-      'build, report and network share one right-justified cluster with two dividers');
+    // 2026-11): build · report, pinned to the right edge. The network control
+    // left this cluster for the topbar brand (user request: combine it with
+    // the brand), so there is ONE divider here now — asserting two would pin
+    // a surface that no longer exists in the footer.
+    t.assert(footerHtml.includes('footer-end')
+      && (footerHtml.match(/footer-divider/g) || []).length === 1,
+      'build and report share one right-justified footer cluster');
+    t.assert(!footerHtml.includes('id="footer-net"'),
+      'the footer no longer renders a separate network surface');
+    t.assert(topbarHtml.includes('id="footer-net"'),
+      'the network surface lives in the topbar brand');
 
     // The mode label/badge was removed entirely from the chrome (footer
     // mode-pulse deleted per user request). Nothing in the topbar or footer
