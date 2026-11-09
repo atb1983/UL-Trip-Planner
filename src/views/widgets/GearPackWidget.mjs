@@ -1964,11 +1964,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // contract, wired through data-gp-weight-* selectors.
     return '<div class="gwp-display"><span class="gwp-value" data-gp-weight-val>0 g</span></div>' +
       '<div class="gwp-row">' +
-        '<button type="button" class="gwp-step" data-gp-weight-step="-10" aria-label="Decrease 10 grams">-10</button>' +
-        '<input type="range" class="gwp-slider" data-gp-weight-slider min="0" max="3000" step="10" aria-label="Item weight">' +
-        '<button type="button" class="gwp-step" data-gp-weight-step="10" aria-label="Increase 10 grams">+10</button>' +
+        '<button type="button" class="gwp-step" data-gp-weight-step="-10" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.weight.decrease10', 'Decrease 10 grams')) || 'Decrease 10 grams')) + '">-10</button>' +
+        '<input type="range" class="gwp-slider" data-gp-weight-slider min="0" max="3000" step="10" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.weight.itemWeight', 'Item weight')) || 'Item weight')) + '">' +
+        '<button type="button" class="gwp-step" data-gp-weight-step="10" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.weight.increase10', 'Increase 10 grams')) || 'Increase 10 grams')) + '">+10</button>' +
       '</div>' +
-      '<div class="gwp-num-wrap"><input type="number" class="gwp-num" data-gp-weight-num min="0" max="50000" step="1" inputmode="numeric" aria-label="Item weight in grams"><span class="gwp-num-unit">g</span></div>' +
+      '<div class="gwp-num-wrap"><input type="number" class="gwp-num" data-gp-weight-num min="0" max="50000" step="1" inputmode="numeric" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.weight.itemWeightGrams', 'Item weight in grams')) || 'Item weight in grams')) + '"><span class="gwp-num-unit">g</span></div>' +
       '<div class="gwp-footer">' +
         '<button type="button" class="gwp-btn gwp-cancel" data-gp-weight-cancel>' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
         '<button type="button" class="gwp-btn gwp-confirm" data-gp-weight-confirm>' + ((typeof window !== 'undefined' && window.globalT && window.globalT('panel.common.confirm', 'Confirm')) || 'Confirm') + '</button>' +

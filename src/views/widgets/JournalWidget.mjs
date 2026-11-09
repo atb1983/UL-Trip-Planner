@@ -1223,11 +1223,11 @@ function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayD
         '</div>' +
       '</div>' +
       '<div>' +
-        '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">Field Reflections / Highlights</label>' +
+        '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.fieldReflections', 'Field Reflections / Highlights')) || 'Field Reflections / Highlights') + '</label>' +
         '<textarea name="notes" rows="3" class="jfe-input" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11.5px; resize:vertical;">' + _esc(notesStr) + '</textarea>' +
       '</div>' +
       '<div style="display:flex; gap:8px; margin-top:4px;">' +
-        '<button type="submit" class="jf-btn jf-btn-primary" style="flex:1; padding:8px; background:#10b981; border-color:#10b981; color:#fff; font-weight:700; font-size:11.5px;">💾 Save Log</button>' +
+        '<button type="submit" class="jf-btn jf-btn-primary" style="flex:1; padding:8px; background:#10b981; border-color:#10b981; color:#fff; font-weight:700; font-size:11.5px;">💾 ' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.saveLog', 'Save Log')) || 'Save Log') + '</button>' +
         '<button type="button" class="jf-btn jf-btn-secondary" data-jse-action="cancel" style="padding:8px 12px; font-size:11.5px;">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
       '</div>' +
       '<div class="jf-actions" style="margin-top:6px; border-top:1px solid rgba(255,255,255,0.1); padding-top:6px;">' +

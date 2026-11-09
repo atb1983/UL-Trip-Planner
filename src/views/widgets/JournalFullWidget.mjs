@@ -473,14 +473,14 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
             '<textarea class="jfe-input" name="weatherNotes" rows="2" style="resize:vertical;">' + _esc(weatherNotes) + '</textarea>' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Hydration Notes</label>' +
+            '<label class="jfe-label">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.hydrationNotes', 'Hydration Notes')) || 'Hydration Notes') + '</label>' +
             '<textarea class="jfe-input" name="hydrationNotes" rows="2" style="resize:vertical;">' + _esc(hydrationNotes) + '</textarea>' +
           '</div>' +
         '</div>' +
         '<div class="jfe-actions">' +
-          '<button type="submit" class="jf-btn jf-btn-primary" data-jfe-action="save">💾 Save Changes</button>' +
+          '<button type="submit" class="jf-btn jf-btn-primary" data-jfe-action="save">💾 ' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.saveChanges', 'Save Changes')) || 'Save Changes') + '</button>' +
           '<button type="button" class="jf-btn jf-btn-secondary" data-jfe-action="cancel">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
-          '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 Export journal</button>' +
+          '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 ' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.exportJournal', 'Export journal')) || 'Export journal') + '</button>' +
         '</div>' +
       '</form>' +
     '</div>' +
