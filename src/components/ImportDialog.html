@@ -538,7 +538,7 @@
 
   async function handleFileImport(file) {
     if (!file.name.endsWith('.csv')) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Error: Only CSV files are supported.', 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.import.onlyCsv','Error: Only CSV files are supported.'))||'Error: Only CSV files are supported.', 'error');
       return;
     }
     currentFile = file;
@@ -584,7 +584,7 @@
         showPreviewStep(category);
 
       } catch (err) {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to read file: ' + err.message, 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.import.readFailed','Failed to read file: {msg}'))||'Failed to read file: {msg}').replace('{msg}', err && err.message || ''), 'error');
       }
     };
     reader.readAsText(file);
@@ -1122,7 +1122,7 @@
     } catch (err) {
       console.error(err);
       updateProgress(0, "Import failed!");
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to import file: ' + err.message, 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.import.failed','Failed to import file: {msg}'))||'Failed to import file: {msg}').replace('{msg}', err && err.message || ''), 'error');
       // Fallback show upload screen again
       _dlgShow('onboarding-import-initial-view', 'block');
       if (progressContainer) progressContainer.style.display = 'none';

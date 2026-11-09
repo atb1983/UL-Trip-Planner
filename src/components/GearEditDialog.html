@@ -4263,7 +4263,7 @@
         }
       } catch (_) { /* queueing must never break the dialog */ }
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Could not reach the server. "' + (updatedItem && (updatedItem.item || updatedItem.name) || 'your change') + '" is queued and will sync when you are back online.', 'error');
+        window.globalShowToast(((window.globalT&&window.globalT('toast.gear.editQueuedDialog','Could not reach the server. "{name}" is queued and will sync when you are back online.'))||'Could not reach the server. "{name}" is queued and will sync when you are back online.').replace('{name}', (updatedItem && (updatedItem.item || updatedItem.name) || 'your change')), 'error');
       }
       if (typeof window.globalSetModalSaveState === 'function') {
         window.globalSetModalSaveState('gear-edit-modal-overlay', 'error');

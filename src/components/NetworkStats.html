@@ -40,7 +40,7 @@ const _sparklineHistory = { down: [], up: [], maxDown: 1, maxUp: 1 };
 function globalOpenNetworkStatsModal() {
   const Nm = window.NetworkMonitor;
   if (!Nm) {
-    if (typeof globalShowToast === 'function') globalShowToast('Network monitor unavailable. Reload the page.', 'error');
+    if (typeof globalShowToast === 'function') globalShowToast((window.globalT&&window.globalT('toast.network.unavailable','Network monitor unavailable. Reload the page.'))||'Network monitor unavailable. Reload the page.', 'error');
     return;
   }
   // start() is idempotent — guarded by _started inside the service.

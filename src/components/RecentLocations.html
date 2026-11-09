@@ -150,7 +150,7 @@ function globalDeleteRecentLocation(e, name) {
     .then(res => {
       if (res && res.success) {
         if (chip) chip.remove();
-        if (window.globalShowToast) window.globalShowToast("History Updated");
+        if (window.globalShowToast) window.globalShowToast((window.globalT&&window.globalT('toast.location.historyUpdated','History Updated'))||'History Updated');
       }
     })
     .catch(err => console.warn('[RecentLocations] deleteRecentLocation failed:', err));

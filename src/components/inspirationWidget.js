@@ -277,7 +277,7 @@
       // Degenerate case: <2 categories enabled → pick is meaningless.
       // Emit a discrete toast so the user knows the gesture registered
       // but the menu state is too narrow.
-      if (window.globalShowToast) window.globalShowToast('Long-press is enabled but only 1 idea type is on — try Preferences → Inspiration', 'info');
+      if (window.globalShowToast) window.globalShowToast((window.globalT&&window.globalT('toast.inspiration.oneTypeEnabled','Long-press is enabled but only 1 idea type is on — try Preferences → Inspiration'))||'Long-press is enabled but only 1 idea type is on — try Preferences → Inspiration', 'info');
       return;
     }
     const pop = _inspirationEnsurePopoverEl();
@@ -1469,7 +1469,7 @@
       }
     }, 220);
     if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Pick your basecamp to unlock regional ideas', 'info');
+      window.globalShowToast((window.globalT&&window.globalT('toast.inspiration.pickBasecamp','Pick your basecamp to unlock regional ideas'))||'Pick your basecamp to unlock regional ideas', 'info');
     }
   };
 

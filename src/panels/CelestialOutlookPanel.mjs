@@ -31,6 +31,10 @@
 
 var CELESTIAL_PANEL_ID = 'celestial';
 
+function _celT(key, fallback) {
+  try { return (window._sharedPanel && window._sharedPanel.t && window._sharedPanel.t(key, fallback)) || (window.globalT && window.globalT(key, fallback)) || fallback || key; } catch (_) { return fallback || key; }
+}
+
 // PR-R1.7: view preferences migrate onto the versioned TripDialedStorage
 // namespace (js/trip-dialed-storage.mjs). Falls back to the legacy flat
 // keys while the adapter is unavailable, and retires the flat key on the
@@ -2594,7 +2598,7 @@ function celestialPanelMount(slotEl, props) {
             celestialPanelMount(slotEl, props);
           }).catch(function () {
             if (window.globalShowToast) {
-              window.globalShowToast('Could not refresh celestial data', 'error');
+              window.globalShowToast(_celT('panel.celestial.refreshFailed', 'Could not refresh celestial data'), 'error');
             }
           });
         });
@@ -3328,7 +3332,7 @@ if (typeof window !== 'undefined') {
         : (window.globalShellMode._currentMode || '');
       if (currentMode === 'deployed' || currentMode === 'ontrail') {
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('You are already on an active trip. Complete or dismiss it before planning a new one.', 'warning');
+          window.globalShowToast(_celT('panel.celestial.activeTripBlock', 'You are already on an active trip. Complete or dismiss it before planning a new one.'), 'warning');
         }
         return;
       }

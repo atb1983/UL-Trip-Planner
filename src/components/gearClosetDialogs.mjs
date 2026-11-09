@@ -16,6 +16,8 @@
 // Resolve currentWeightUnit: in module context, access via window.
 // In classic script context (AllGearManager.html inline), the var is already
 // on window AND in local scope; window.currentWeightUnit works in both.
+function _gcdT(key,fallback){try{return (window.globalT&&window.globalT(key,fallback))||fallback||key;}catch(_){return fallback||key;}}
+function _gcdTf(key,fallback,vars){var x=_gcdT(key,fallback);if(vars){for(var k in vars)if(Object.prototype.hasOwnProperty.call(vars,k))x=String(x).split('{'+k+'}').join(String(vars[k]));}return x;}
 function _getCurrentWeightUnit() {
   return (typeof window !== 'undefined' && window.currentWeightUnit) ||
          (typeof currentWeightUnit !== 'undefined' ? currentWeightUnit : 'g');
@@ -151,7 +153,7 @@ export function globalTriggerSyncFromModal() {
   if (window._isCSVMode) {
     var rows = window._parsedCSVRows;
     if (!rows || rows.length === 0) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Please select a valid CSV file first.', 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdT('toast.gear.selectValidCsv','Please select a valid CSV file first.'), 'error');
       globalCloseImportDialog();
       return;
     }
@@ -218,7 +220,7 @@ export function globalTriggerSyncFromModal() {
           uploadNextBatch();
         })
         .catch(function(err) {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast('Import failed at item ' + currentIdx + ': ' + ((err && err.message) || err), 'error');
+          if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdTf('toast.gear.importFailedAt','Import failed at item {n}: {msg}',{n:currentIdx,msg:(err&&err.message)||err||''}), 'error');
           globalCloseImportDialog();
         });
     }
@@ -227,7 +229,7 @@ export function globalTriggerSyncFromModal() {
   } else {
     var inputData = (window._packWizardFileData || '').trim();
     if (!inputData) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Please select a file first.', 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdT('toast.gear.selectFile','Please select a file first.'), 'error');
       globalCloseImportDialog();
       return;
     }
@@ -258,7 +260,7 @@ export function globalTriggerSyncFromModal() {
     };
 
     var handleFailure = function(err) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Sync failed: ' + err.message, 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdTf('toast.gear.syncFailed','Sync failed: {msg}',{msg:err&&err.message||''}), 'error');
       globalCloseImportDialog();
     };
 
@@ -320,13 +322,13 @@ export function globalDeleteGearItem(itemName, btnEl, event) {
         }
         console.error("Failed to delete " + itemName + ": " + ((err && err.message) || err));
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Failed to delete ' + itemName + '. Server sync error — try again.', 'error');
+          window.globalShowToast(_gcdTf('toast.gear.deleteFailed','Failed to delete {name}. Server sync error — try again.',{name:itemName}), 'error');
         }
         if (row) {
           row.style.opacity = '1';
           row.style.pointerEvents = 'auto';
         }
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to delete item: ' + ((err && err.message) || err), 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdTf('toast.gear.deleteItemFailed','Failed to delete item: {msg}',{msg:(err&&err.message)||err||''}), 'error');
       });
   };
 
@@ -545,7 +547,7 @@ export function globalBulkAction(action) {
         if (typeof FloatingBulkActionsBar !== 'undefined') {
           FloatingBulkActionsBar.setDisabled(false);
         }
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('Bulk action failed: ' + ((err && err.message) || err), 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdTf('toast.gear.bulkFailed','Bulk action failed: {msg}',{msg:(err&&err.message)||err||''}), 'error');
       });
   };
 

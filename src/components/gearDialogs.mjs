@@ -16,6 +16,9 @@
  * sets each function on `window` for onclick-handler access.
  */
 
+function _gdT(key,fallback){try{return (window.globalT&&window.globalT(key,fallback))||fallback||key;}catch(_){return fallback||key;}}
+function _gdTf(key,fallback,vars){var x=_gdT(key,fallback);if(vars){for(var k in vars)if(Object.prototype.hasOwnProperty.call(vars,k))x=String(x).split('{'+k+'}').join(String(vars[k]));}return x;}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 3. globalDeleteGearItemFromRule — remove a gear item from a rule cell
 // ═══════════════════════════════════════════════════════════════════════════
@@ -26,7 +29,7 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
     const doc = document;
   const rows = Array.from(doc.querySelectorAll(`#logic-row-${key}, #sleep-logic-row-${key}`));
   if (rows.length === 0) {
-    if (typeof window.globalShowToast === 'function') window.globalShowToast("Rule row not found.");
+    if (typeof window.globalShowToast === 'function') window.globalShowToast(_gdT('toast.gear.ruleNotFound','Rule row not found.'));
     return;
   }
 
@@ -75,7 +78,7 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
   // Calculate changes based on the first matched row
   const firstCell = firstRow.querySelector(`.col-${colClass}`);
   if (!firstCell) {
-    if (typeof window.globalShowToast === 'function') window.globalShowToast("Layer cell not found.");
+    if (typeof window.globalShowToast === 'function') window.globalShowToast(_gdT('toast.gear.layerNotFound','Layer cell not found.'));
     return;
   }
 
@@ -211,7 +214,7 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
     window.API.rpc('resetGearOverride', isSleep ? 'sleep' : 'clothing', key)
       .then(() => {
         if (spinner) spinner.classList.add('hidden');
-        if (typeof window.globalShowToast === 'function') window.globalShowToast(`Removed "${itemName}" successfully.`);
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(_gdTf('toast.gear.removed','Removed "{name}" successfully.',{name:itemName}));
       })
       .catch(err => {
         if (spinner) spinner.classList.add('hidden');
@@ -221,7 +224,7 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
     window.API.rpc('updateGearOverride', isSleep ? 'sleep' : 'clothing', key, cleanedClothingState)
       .then(() => {
         if (spinner) spinner.classList.add('hidden');
-        if (typeof window.globalShowToast === 'function') window.globalShowToast(`Removed "${itemName}" successfully.`);
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(_gdTf('toast.gear.removed','Removed "{name}" successfully.',{name:itemName}));
       })
       .catch(err => {
         if (spinner) spinner.classList.add('hidden');
@@ -307,7 +310,7 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
         });
 
         if (isDuplicate) {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast('A rule for Activity "' + newAct + '", Temp Range "' + newTemp + '", and Mode/Loadout "' + newLoadout + '" already exists.', 'error');
+          if (typeof window.globalShowToast === 'function') window.globalShowToast(_gdTf('toast.gear.ruleExists','A rule for Activity "{act}", Temp Range "{temp}", and Mode/Loadout "{mode}" already exists.',{act:newAct,temp:newTemp,mode:newLoadout}), 'error');
           return;
         }
 
@@ -425,13 +428,13 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
             if (typeof window.globalHideGlmActionOverlay === 'function') {
               window.globalHideGlmActionOverlay('glm-add-rule-loading-overlay');
             }
-            if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to create rule: ' + ((err && err.message) || err), 'error');
+            if (typeof window.globalShowToast === 'function') window.globalShowToast(_gdTf('toast.gear.ruleCreateFailed','Failed to create rule: {msg}',{msg:(err&&err.message)||err||''}), 'error');
           });
       }
     });
   } else {
     console.error("[LOGIC TUNER] globalShowGearPreview is not loaded. Cannot open the new-rule preview.");
-    if (typeof window.globalShowToast === 'function') window.globalShowToast("The new-rule preview is unavailable right now. Please reload the app and try again.");
+    if (typeof window.globalShowToast === 'function') window.globalShowToast(_gdT('toast.gear.rulePreviewUnavailable','The new-rule preview is unavailable right now. Please reload the app and try again.'));
   }
 }
 
@@ -644,7 +647,7 @@ export function globalShowRowPreview(key, isSleep, event, isEditable) {
           })
           .catch(function(err) {
             if (spinner) spinner.classList.add('hidden');
-            if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to save changes: ' + ((err && err.message) || err), 'error');
+            if (typeof window.globalShowToast === 'function') window.globalShowToast(_gdTf('toast.gear.ruleSaveFailed','Failed to save changes: {msg}',{msg:(err&&err.message)||err||''}), 'error');
           });
       }
     });
