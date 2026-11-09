@@ -3036,10 +3036,12 @@ function globalMountFooter(container) {
         </button>
         ${shortcutsHtml(mode)}
         <span class="footer-right">
-          <span class="footer-build-info">
-            <span class="footer-build-label">BUILD</span>
+          <span class="footer-build-info footer-build-chip" id="footer-build" role="button" tabindex="0"
+            title="Build ${safeBuildVersion} · ${safeBuildModeLabel}"
+            aria-label="Build ${safeBuildVersion}, ${safeBuildModeLabel}"
+            data-build-version="${safeBuildVersion}">
+            <span class="footer-build-dot" aria-hidden="true">●</span>
             <span class="footer-build-mode" data-build-mode="${_buildMode}" data-i18n="${_buildModeKey}">${safeBuildModeLabel}</span>
-            <span class="footer-build-version">${safeBuildVersion}</span>
           </span>
           <button type="button" class="footer-report" id="footer-report"
             title="${safeReportLabel}" aria-label="${safeReportLabel}"
@@ -3276,6 +3278,37 @@ function globalMountFooter(container) {
             _footerSwStartedAt = null;
             _footerPaintAlarms(new Date());
           } catch (_) {}
+        });
+      }
+      // Build chip: click/Enter/Space copies the build version (the version
+      // stays out of the strip; feedback diagnostics carry it too).
+      var buildChip = container.querySelector('#footer-build');
+      if (buildChip && typeof buildChip.addEventListener === 'function') {
+        var copyBuildVersion = function (ev) {
+          if (ev) ev.stopPropagation();
+          try {
+            var v = buildChip.getAttribute ? buildChip.getAttribute('data-build-version') : null;
+            if (!v) return;
+            var done = function () {
+              try {
+                if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+                  window.globalShowToast(_topbarT('shell.footer.buildCopied', 'Build version copied'), 'info');
+                }
+              } catch (_) {}
+            };
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+              navigator.clipboard.writeText(v).then(done, done);
+            } else {
+              done();
+            }
+          } catch (_) {}
+        };
+        buildChip.addEventListener('click', copyBuildVersion);
+        buildChip.addEventListener('keydown', function (ev) {
+          if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+            if (typeof ev.preventDefault === 'function') ev.preventDefault();
+            copyBuildVersion(ev);
+          }
         });
       }
       _footerPaintAlarms(new Date());
