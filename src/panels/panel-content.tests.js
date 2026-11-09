@@ -5816,6 +5816,21 @@ async function runTests() {
     t.assert(!!slotTagged.querySelector('.gc-group-act'),
       'the ⋯ Group by ▸ Activity toggle shows when the closet has activities');
 
+    // 1b. Canonical VOCABULARY order, not item count. Walk carries two items
+    //     and Hiking one, so a count sort lists Walk first; the vocabulary
+    //     (GearKit ACT_BASE_COLORS / the fixture) puts Hiking first.
+    const slotOrder = mountWith({
+      cachedGearItems: [
+        { id: '1', name: 'A', weight: 100, category: 'Accessories', bestForActivity: 'walk' },
+        { id: '2', name: 'B', weight: 100, category: 'Accessories', bestForActivity: 'walk' },
+        { id: '3', name: 'C', weight: 100, category: 'Accessories', bestForActivity: 'hiking' },
+      ],
+    });
+    const orderTokens = chipTokens(slotOrder);
+    t.assert(orderTokens.indexOf('hiking') !== -1 && orderTokens.indexOf('walk') !== -1
+      && orderTokens.indexOf('hiking') < orderTokens.indexOf('walk'),
+      'activity chips follow the canonical order, not the item count (got ' + orderTokens + ')');
+
     // 2. Nothing tagged → no chips row AND no Activity grouping entry
     //    (default sandbox: the activities plugin is ON — content decides).
     const slotBare = mountWith({
