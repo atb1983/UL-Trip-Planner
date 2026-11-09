@@ -487,8 +487,15 @@ export const DASHBOARD_ADVISOR_RULES = {
   },
   api_key_missing: {
     tag: 'API KEY', heading: 'Connect API Key',
+    // Same job as the topbar's "Add weather key" pill, so same destination:
+    // the canonical flow opens Preferences → API Keys with the OpenWeather
+    // provider FOCUSED. This card used to stop at the Preferences panel, leaving
+    // the user to find the field the card had just asked for (user report:
+    // "Connect API Key should do the same as Add weather key").
     open: function () {
       _mountFirst([
+        function () { return _win().globalOpenWeatherApiKeyConfig && _win().globalOpenWeatherApiKeyConfig(); },
+        function () { return _win().DemoDataDialog && typeof _win().DemoDataDialog.openApiKeyConfig === 'function' && _win().DemoDataDialog.openApiKeyConfig('openweather'); },
         function () { return _win().globalOpenPreferencesModal && _win().globalOpenPreferencesModal('apikeys'); },
         function () { return _win().globalShowPanel && _win().globalShowPanel('preferences'); },
       ]);

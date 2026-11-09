@@ -141,6 +141,28 @@ check('the empty-data CTAs mount the panel they name', function () {
   assert.deepStrictEqual(routesMounted, ['saved-routes'], 'the routes CTA mounts the saved-routes panel');
 });
 
+check('the API-key CTA lands on the weather key input, like the topbar pill', function () {
+  // The card names the SAME job as "Add weather key" in the topbar, so it must
+  // reach the same destination: Preferences → API Keys with OpenWeather
+  // focused. It used to stop at the Preferences panel, which left the user to
+  // find the field the card had just asked for.
+  const sb = buildSandbox();
+  const opened = [];
+  sb.win.globalOpenWeatherApiKeyConfig = function () { opened.push('canonical'); return true; };
+  sb.win.globalShowPanel = function (id) { opened.push('panel:' + id); return true; };
+  assert.strictEqual(sb.sandbox.runDashboardAdvisorAction('api_key_missing'), true, 'the click is routed');
+  assert.deepStrictEqual(opened, ['canonical'], 'the canonical weather-key flow wins, and nothing else opens');
+
+  // A build without the pill's flow still reaches the key section, then the panel.
+  const fallback = buildSandbox();
+  const fallbackOpened = [];
+  fallback.win.globalOpenPreferencesModal = function (section) { fallbackOpened.push('modal:' + section); return true; };
+  fallback.win.globalShowPanel = function (id) { fallbackOpened.push('panel:' + id); return true; };
+  fallback.sandbox.runDashboardAdvisorAction('api_key_missing');
+  assert.deepStrictEqual(fallbackOpened, ['modal:apikeys'],
+    'the Preferences API-keys section is the fallback, and it stops once handled');
+});
+
 check('the radar cells and the Inspiration card resolve to registered panels', function () {
   // Both open BY WIDGET NAME through DashboardView's PANEL_MAP. Favourites had
   // no entry, so the radar cell fell through to a `FavouritesFull` widget that
