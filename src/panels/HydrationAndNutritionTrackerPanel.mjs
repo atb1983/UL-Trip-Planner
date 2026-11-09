@@ -5068,24 +5068,54 @@
           return (Number(a.meal && a.meal.grams) || 0) - (Number(c.meal && c.meal.grams) || 0);
         });
       }
-      // The target chip carries TWO numbers once something is picked — what the
-      // meal time asks for, and what the trip already gives it — so the reader
-      // can see what is still missing without opening another card. Nothing
-      // picked keeps the plain target it has always printed; reaching (or
-      // passing) it turns the chip green.
+      // The chip answers ONE question: how much do I still have to ADD for this
+      // meal time? (user request 2026-11: "those ≈105 kcal should tell the user
+      // how much kcal to add … aware of the meals already added"). It used to
+      // print the target alone ("≈105 kcal") or a ratio ("380/88 kcal") — both
+      // make the reader subtract, and 380/88 read as a 380 kcal requirement
+      // rather than an overshoot. `slotLeft` is the target MINUS what the trip
+      // already holds here, on the same per-day basis the picks are counted on,
+      // so an added meal moves the number the user is being told to fill.
       var slotTarget = Number(slot.kcalTarget) || 0;
       var slotPicked = _slotPickedKcal(slot, chosen, dayTag, plan.days);
+      var slotLeft = Math.max(0, slotTarget - slotPicked);
+      var slotOver = Math.max(0, slotPicked - slotTarget);
       var chipTxt = '', chipCls = '', chipTitle = '';
       if (slotTarget > 0) {
-        if (slotPicked > 0) {
-          chipCls = slotPicked >= slotTarget ? ' is-met' : '';
-          chipTxt = _t('panel.hydrationNutrition.slotPicked', '{picked}/{target} kcal')
-            .replace('{picked}', String(slotPicked)).replace('{target}', String(slotTarget));
-          chipTitle = _t('panel.hydrationNutrition.slotPickedAria', '{picked} of {target} kcal planned')
-            .replace('{picked}', String(slotPicked)).replace('{target}', String(slotTarget));
+        if (slotPicked <= 0) {
+          chipTxt = _t('panel.hydrationNutrition.slotAdd', 'Add ≈{kcal} kcal').replace('{kcal}', String(slotTarget));
+          chipTitle = _t('panel.hydrationNutrition.slotAddAria', 'About {kcal} kcal to add for this meal time')
+            .replace('{kcal}', String(slotTarget));
+        } else if (slotLeft > 0) {
+          chipTxt = _t('panel.hydrationNutrition.slotAdd', 'Add ≈{kcal} kcal').replace('{kcal}', String(slotLeft));
+          chipTitle = _t('panel.hydrationNutrition.slotAddPickedAria', '{picked} of {target} kcal planned · about {left} kcal to add')
+            .replace('{picked}', String(slotPicked)).replace('{target}', String(slotTarget)).replace('{left}', String(slotLeft));
         } else {
-          chipTxt = _t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slotTarget));
+          chipCls = ' is-met';
+          chipTxt = _t('panel.hydrationNutrition.slotMet', '✓ {picked}/{target} kcal')
+            .replace('{picked}', String(slotPicked)).replace('{target}', String(slotTarget));
+          chipTitle = (slotOver > 0
+            ? _t('panel.hydrationNutrition.slotOverAria', '{picked} of {target} kcal planned · {over} kcal over')
+            : _t('panel.hydrationNutrition.slotMetAria', '{picked} of {target} kcal planned — met'))
+            .replace('{picked}', String(slotPicked)).replace('{target}', String(slotTarget)).replace('{over}', String(slotOver));
         }
+      }
+      // "Best fit" means best for what is STILL missing: with the gap known, the
+      // default order prefers the largest meal that fits inside it, then the
+      // smallest overshoot — a 520 kcal dinner should not lead a 158 kcal gap.
+      if (_planSort === 'fit' && slotTarget > 0) {
+        var _sortGap = Math.max(0, slotTarget - slotPicked);
+        ideas.sort(function (a, c) {
+          // A pinned favourite stays on top (its own sort above this one), then
+          // the gap decides: this pass must not undo the pin.
+          var af = _isFav(a.meal && a.meal.id) ? 0 : 1;
+          var cf = _isFav(c.meal && c.meal.id) ? 0 : 1;
+          if (af !== cf) return af - cf;
+          var ak = Number(a.kcalTotal) || 0, ck = Number(c.kcalTotal) || 0;
+          var ao = Math.max(0, ak - _sortGap), co = Math.max(0, ck - _sortGap);
+          if (ao !== co) return ao - co;
+          return ck - ak;
+        });
       }
       h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
         '<span class="hnp-slot-ico" aria-hidden="true">' + _esc(slotIcons[slot.key] || '🍽️') + '</span>' +
@@ -5186,6 +5216,29 @@
             (stock.total > 0 ? ' · ' + (stock.missing === 0
               ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
               : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) : '');
+          // WHETHER THIS ROW OVERFILLS (user request 2026-11: how much to add,
+          // "without over-adding"). The planner's fit compares a meal with the
+          // WHOLE slot target, so on a half-fed slot every row said the same
+          // "off target" and none said what it would cost beyond the gap. With
+          // the head's gap known, the row states it: "fits" inside the gap, or
+          // "+275 over" — and a full slot marks the row "extra".
+          var rowFitCls = idea.fit;
+          var rowFitTxt = fitNames[idea.fit] || '';
+          if (slotTarget > 0) {
+            var _rowGap = slotTarget - slotPicked;
+            var _rowKcal = Number(idea.kcalTotal) || 0;
+            if (_rowGap <= 0) {
+              rowFitCls = 'close';
+              rowFitTxt = _t('panel.hydrationNutrition.fitExtra', 'extra');
+            } else if (_rowKcal <= _rowGap) {
+              rowFitCls = 'spot';
+              rowFitTxt = _t('panel.hydrationNutrition.fitFits', 'fits');
+            } else {
+              rowFitCls = (_rowKcal <= _rowGap * 1.25) ? 'close' : 'stretch';
+              rowFitTxt = _t('panel.hydrationNutrition.fitOver', '+{n} over')
+                .replace('{n}', String(Math.round(_rowKcal - _rowGap)));
+            }
+          }
           h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') +
               (meal.userOwned ? ' is-own' : '') + (picked ? ' is-picked' : '') +
               // A DAY-GROUPED row renders no pick/icon/cart group, so its
@@ -5283,7 +5336,7 @@
                   ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
                   : '') +
                 cookChip +
-                '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
+                '<span class="hnp-fit ' + _fitClass(rowFitCls) + '">' + _esc(rowFitTxt) + '</span>' +
               '</div>' +
             '</div>' +
             '</div>';
