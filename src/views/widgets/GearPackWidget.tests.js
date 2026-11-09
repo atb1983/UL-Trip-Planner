@@ -593,6 +593,14 @@ function gpPickRow(html, name) {
 function buildSandbox(opts) {
   opts = opts || {};
   const storage = opts.storage || {};
+  // A fixture is a pack with a MODE. The PRODUCT default is recommended (an
+  // absent key resolves to it via GearPackCore._gearMode), so a test that needs
+  // the manual universe says so here once instead of inheriting the product
+  // default by accident. `strategy: null` keeps the key absent, for the tests
+  // that assert the default itself.
+  if (opts.strategy !== null && storage['td_gear_pack_strategy'] === undefined) {
+    storage['td_gear_pack_strategy'] = opts.strategy || 'manual';
+  }
   const finishCalls = { count: 0 };
   // Seed trip gear so the card has items to count (the 0/0 guard hides the
   // confirm bar when there is nothing to confirm).
@@ -19215,34 +19223,37 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       '…and still names the heaviest thing genuinely IN the sack');
   });
 
-  await tester.group('PR-GP-3: an ABSENT strategy key means `manual` (the honest first-run state)', (t) => {
-    // The change under test: only the meaning of an ABSENT key moved. Manual is
-    // the only mode that makes no claim about the trip, needs no forecast, and
-    // is the mode whose empty state the card already explains.
-    const ABSENT = null;
+  await tester.group('an ABSENT strategy key means `recommended` (show recommendations by default)', (t) => {
+    // User request: "show recommendations by default". Only the meaning of an
+    // ABSENT key moved — every STORED value still reads as itself, and a trip
+    // WITH weather is what makes the suggested list meaningful. The no-forecast
+    // gate is unchanged: without weather the card still falls back to manual,
+    // because recommendations are derived from the forecast.
     function modeFor(storage) {
-      const sb = buildSandbox({ storage: storage || {} });
+      const sb = buildSandbox({ strategy: null, storage: storage || {} });
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
       sb.sandbox.window.mountGearPackWidget(slot);
-      // The ACTIVE mode is the radio carrying aria-checked (the segment bar
-      // always renders all three), so read that tag - not the first match.
       const active = /<button[^>]*aria-checked="true"[^>]*>/.exec(slot._innerHTML);
       const m = active && /data-gp-strategy="([a-z]+)"/.exec(active[0]);
       return m ? m[1] : null;
     }
 
-    // 1. No key at all, no trip context -> manual.
-    t.assert(modeFor({ 'td_gear_checklist': JSON.stringify({}) }) === 'manual',
-      'an absent key resolves to manual (no trip context)');
-
-    // 2. No key, but a real trip -> STILL manual. This is the case the change
-    //    is actually about: a forecast must not silently pick the user's mode.
+    // 1. No key, but a real trip -> RECOMMENDED. This is the change: a first
+    //    visit lands on the trip's suggested list, not an empty manual one.
     t.assert(modeFor({
       'td_gear_checklist': JSON.stringify({}),
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 8 }),
+    }) === 'recommended',
+      'an absent key resolves to recommended when the trip has weather');
+
+    // 2. No key and no weather -> manual, because there is nothing to derive a
+    //    recommended list from. The gate is the forecast, not the stored key.
+    t.assert(modeFor({
+      'td_gear_checklist': JSON.stringify({}),
+      'plugin_weather': 'false',
     }) === 'manual',
-      'a trip context does NOT promote the absent key to recommended (the reported bug)');
+      'an absent key with the weather plugin off stays manual (suggestions need weather)');
 
     // 3. Every STORED value is untouched - a stored choice is a choice whatever
     //    its spelling, including the legacy 'balanced'.
@@ -19259,12 +19270,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    the widget mount reads the same key again. They live in two files, so a
     //    half-flipped pair is the failure this change is exposed to - and a pair
     //    of separate assertions would each still pass if the OTHER were wrong.
-    const coreSays = /var mode = 'manual';/.test(coreSrc);
-    const widgetSays = /var currentStrategy = 'manual';/.test(mjsSrc);
+    const coreSays = /var mode = 'recommended';/.test(coreSrc);
+    const widgetSays = /var currentStrategy = 'recommended';/.test(mjsSrc);
     t.assert(coreSays && widgetSays,
-      'BOTH read sites default to manual: Core._gearMode() and the widget mount read');
-    t.assert(/var rawStrat = \(window\.localStorage && window\.localStorage\.getItem\('td_gear_pack_strategy'\)\) \|\| 'manual';/.test(mjsSrc),
-      "and the widget's own fallback is 'manual', not a second literal");
+      'BOTH read sites default to recommended: Core._gearMode() and the widget mount read');
+    t.assert(/var rawStrat = \(window\.localStorage && window\.localStorage\.getItem\('td_gear_pack_strategy'\)\) \|\| 'recommended';/.test(mjsSrc),
+      "and the widget's own fallback is 'recommended', not a second literal");
   });
 
   await tester.group('pack ⇄ simulator parity for the SHAPE: a day trip has no kitchen and no off-trip stand-in', (t) => {

@@ -1396,6 +1396,12 @@ MODE, and it is engine **input**: the `mode` argument to
 `GearKit.strategyPlan(mode, opts)`, selecting which of the engine's three plans the
 checklist projects. It is not a display filter.
 
+An ABSENT key resolves to `recommended` (user request 2026-11: "show
+recommendations by default"), so a first visit lands on the trip's suggested
+list. The no-forecast card still falls back to `manual`: the suggested list is
+derived from the forecast, so there is nothing to recommend without one. Every
+STORED value is read as itself (`balanced` still means `recommended`).
+
 ### 16.1 One read, one plan, many consumers
 
 `GearPackCore._gearMode()` reads the key (`'balanced'` is the legacy spelling of

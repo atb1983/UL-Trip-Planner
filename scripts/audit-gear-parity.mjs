@@ -780,9 +780,8 @@ export function packRowsFor(sb, scenario) {
   // optimizer is mounted with, so both surfaces own one closet — see TRIP_ITEMS
   // for why the trip list is the narrower half.
   sb.__store.td_gear_closet = JSON.stringify(CLOSET);
-  // PR-GP-3: the pack now reads an ABSENT `td_gear_pack_strategy` as `manual`,
-  // whose list is presence-based (the user's own added rows) and therefore
-  // weather-independent. This sweep is a RECOMMENDED-mode parity claim - it
+  // The pack's default mode is `recommended` (an absent key resolves to it), but
+  // this sweep is still a RECOMMENDED-mode parity claim stated explicitly - it
   // asks whether the rows the pack names are the ones the engine recommends for
   // that scenario - so it states the mode it audits. Without it the audit
   // compared a weather-independent list against a per-scenario plan and

@@ -325,7 +325,9 @@ function buildSandbox(dom, opts) {
 // An EMPTY pack, so the card renders its starters/empty state rather than the
 // weather-driven delta — this suite is about repaint behaviour, not the engine's
 // comparison (which the engine's own suite owns).
-const EMPTY_PACK = { storage: { td_gear_checklist: '{}' } };
+// A manual pack is the fixture baseline: the PRODUCT default is recommended, so
+// a card whose caption/list is under test states the mode it is describing.
+const EMPTY_PACK = { storage: { td_gear_checklist: '{}', td_gear_pack_strategy: 'manual' } };
 const STARTERS_A = [
   { name: 'Merino Base Layer', cat: 'Clothing', wt: 220, must: true, rec: false },
   { name: 'Rain Shell', cat: 'Clothing', wt: 320, must: true, rec: false },

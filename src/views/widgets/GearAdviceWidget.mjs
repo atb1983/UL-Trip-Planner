@@ -325,7 +325,7 @@ function gearPackAdviceModel(ctx) {
   // Recommendations", which is the second half of why `MODE_LABELS` exists).
   var needsForecast = host.needsForecast === true;
   var mode = 'manual';
-  try { mode = _gearMode() || 'manual'; } catch (_) {}
+  try { mode = _gearMode() || 'recommended'; } catch (_) {}
   // A gated pack IS a manual pack — the host forces it (see `_publishForecastGap`
   // in GearPackWidget) — so the card answers the mode that is really running
   // rather than the stored one it cannot honour. Read from `needsForecast` and

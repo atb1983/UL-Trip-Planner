@@ -3494,11 +3494,16 @@ function _scanTripTemps(dayArr, draft) {
   // an unrecognised mode silently resolves to RECOMMENDED — i.e. a MANUAL pack
   // flipped itself to AUTO on the next mount and started rewriting rows.
   function _gearMode() {
-    var mode = 'manual';
+    // ABSENT means the DEFAULT mode, and the default is RECOMMENDED (user
+    // request: "show recommendations by default"): a first visit lands on the
+    // trip's suggested list instead of an empty manual checklist. An unknown
+    // stored value falls back to that same default rather than to a mode the
+    // user never chose.
+    var mode = 'recommended';
     try {
       var stored = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || mode;
       var alias = stored === 'balanced' ? 'recommended' : stored;
-      mode = (alias === 'manual' || alias === 'recommended' || alias === 'ultralight') ? alias : 'manual';
+      mode = (alias === 'manual' || alias === 'recommended' || alias === 'ultralight') ? alias : 'recommended';
     } catch (_) {}
     return mode;
   }
