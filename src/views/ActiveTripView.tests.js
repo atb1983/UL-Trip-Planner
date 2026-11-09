@@ -8432,6 +8432,44 @@ tester.group('Group 24-D5e — a weather acknowledgment expires with its trip wi
     'confirming the conditions stamps the window it graded (got ' + confirmSrc.slice(0, 140) + ')');
 });
 
+// ── Group 24-D5f: the Active Trip mounts the Designer's Offline card
+// User request: the Offline & freshness card "in the active trip as well".
+// ONE owner: the Designer's template plus offline.mjs seams, given THIS
+// canvas — so the collapse key (td_offline_collapsed), the rows and the cache
+// actions have a single implementation rather than a second copy.
+tester.group('Group 24-D5f — the Active Trip reuses the Designer offline card', function () {
+  var card = {
+    attrs: {},
+    getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+    setAttribute: function (k, v) { this.attrs[k] = String(v); }
+  };
+  var canvas = { querySelector: function (sel) { return sel === '#td-canvas-offline' ? card : null; } };
+  var sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  var calls = [];
+  sb.window.tdWireOfflineReadiness = function (c) { calls.push('wire:' + (c === canvas)); };
+  sb.window.tdRestoreOfflineCardState = function (c) { calls.push('restore:' + (c === canvas)); };
+  sb.window.tdRefreshOfflineReadiness = function (c) { calls.push('refresh:' + (c === canvas)); };
+  var hydrate = sb.window.atHydrateOfflineCard || sb.atHydrateOfflineCard;
+  tester.assert(typeof hydrate === 'function', 'the Active Trip exposes the offline-card mount');
+  if (typeof hydrate !== 'function') return;
+  hydrate(canvas);
+  tester.assert(calls.length === 3
+    && calls[0] === 'wire:true' && calls[1] === 'restore:true' && calls[2] === 'refresh:true',
+    'it hands THIS canvas to the Designer seams — wire, restore, then read (got ' + calls.join(', ') + ')');
+  hydrate(canvas);
+  tester.assert(calls.filter(function (c) { return c.indexOf('refresh') === 0; }).length === 1,
+    'a re-hydrate does not re-read the cache on every UI update');
+  tester.assert(card.attrs['data-at-offline-read'] === '1',
+    'the read is recorded on the card, not on a second module-level mirror');
+  var before = calls.length;
+  hydrate({ querySelector: function () { return null; } });
+  tester.assert(calls.length === before, 'a canvas with no offline card is left alone');
+  // The card must be the Designer's template, never a second copy of its markup.
+  var mountSrc = String(sb.window.globalMountActiveTripView || sb.globalMountActiveTripView || '');
+  tester.assert(/atHydrateOfflineCard/.test(mountSrc) || /atHydrateOfflineCard/.test(String(sb.window.globalUpdateTripUI || sb.globalUpdateTripUI || '')),
+    'the view hydrates the card as part of its own update path');
+});
+
 tester.group('Group 24-D5c — weather update re-hydrates the deploy footer (no stale "No major concerns")', function () {
   // Instrumented shell-canvas: captures the footer-hint text while
   // returning benign stubs for everything else the hero/deploy hydrators
