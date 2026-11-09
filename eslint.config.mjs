@@ -128,7 +128,14 @@ export default [
   //     and must be parsed as modules, not CommonJS). A more specific
   //     glob beats the generic `scripts/**/*.{js,cjs}` block above.
   {
-    files: ['scripts/**/*.tests.js', 'scripts/**/*.tests.mjs'],
+    files: [
+      'scripts/**/*.tests.js',
+      'scripts/**/*.tests.mjs',
+      // ESM test files under server/: PushNotifications uses `import` in a
+      // `.tests.js` name, so it must parse as a module (a miss is a hard
+      // parse error, not a warn).
+      'server/**/*.tests.js',
+    ],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',
