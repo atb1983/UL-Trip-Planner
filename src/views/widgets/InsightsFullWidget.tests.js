@@ -221,6 +221,47 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('at-insp-panel') !== -1, 'renders panel');
   });
 
+  await tester.group('outsideTrip advisories are separated from the trip window', (t) => {
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-23', durationDays: 1 }; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // Canonical seam stub: one risk INSIDE the trip window + one peak AFTER it.
+    sb.sandbox.window.InsightsWidgetAdvisories = {
+      fetch: function() { return { current: { temp: 20 } }; },
+      derive: function() {
+        return [
+          { icon: '🌬️', title: 'Strong winds 34 km/h', sub: 'Wind-blocking layers.', severity: 'med' },
+          { icon: '🌧️', title: 'Heavy rain up to 87% at Mon 13:00', sub: 'Precipitation peaks after your trip window.', severity: 'med', outsideTrip: true },
+        ];
+      },
+      valuation: function() { return 'ok'; },
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsFull(slot);
+    const listHtml = slot._textByFingerprint['#at-insp-insights-list'] || '';
+    const inWinAt = listHtml.indexOf('Strong winds 34 km/h');
+    const dividerAt = listHtml.indexOf('Outside your trip window');
+    const outsideAt = listHtml.indexOf('Heavy rain up to 87%');
+    t.assert(inWinAt !== -1 && dividerAt !== -1 && outsideAt !== -1,
+      'both scopes render, on either side of the separator');
+    t.assert(inWinAt < dividerAt && dividerAt < outsideAt,
+      'the out-of-window row sits AFTER the divider, not inside the risk list');
+    t.assert(/border-top:1px dashed/.test(listHtml), 'the separator is a real divider');
+    t.assert(listHtml.indexOf('rgba(148,163,184,0.06)') !== -1,
+      'out-of-window rows drop the red/amber risk wash for neutral grey');
+    // The header counts are the RISK profile of the trip: an informational
+    // out-of-window peak must not inflate them.
+    t.assert(slot._textByFingerprint['data-bind="at-insp-med-count"'] === '1 MED',
+      'MED count covers the trip window only (got "' + slot._textByFingerprint['data-bind="at-insp-med-count"'] + '")');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-high-count"'] === '0 HIGH'
+      && slot._textByFingerprint['data-bind="at-insp-low-count"'] === '0 LOW',
+      'HIGH/LOW counts stay scoped to the trip window');
+    const sub = String(slot._textByFingerprint['data-bind="at-insp-insights-sub"'] || '');
+    t.assert(sub.indexOf('1 for your trip window') !== -1 && sub.indexOf('1 outside') !== -1,
+      'the sub-line states both scopes (got "' + sub + '")');
+  });
+
   await tester.group('mount populates advisories from real deriveAdvisories', (t) => {
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
