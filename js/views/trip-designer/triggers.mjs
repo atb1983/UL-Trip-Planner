@@ -690,8 +690,9 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
 // Repaint the strip when a weather source announces a change. One binding,
 // module-scoped (never a window global), and the handler resolves the strip at
 // EVENT time: a re-mount replaces the element, so a captured reference would
-// paint a detached node.  var _tdDetailConditionsSyncBound = false;
-  var _tdDetailConditionsToggleBound = false;
+// paint a detached node.
+var _tdDetailConditionsSyncBound = false;
+var _tdDetailConditionsToggleBound = false;
 function _tdWireDetailConditionsSync() {
   if (_tdDetailConditionsSyncBound) return;
   if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
