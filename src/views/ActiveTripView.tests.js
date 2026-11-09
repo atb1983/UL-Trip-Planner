@@ -3585,9 +3585,8 @@ tester.group('Group 13-C2 — atHeroDistanceLabel rounds the hero distance chip'
 // ─── Group 13-C3: merged hero pills (user request) ─────────────────────
 // atSyncChipPairs turns the date+duration and activity+distance chip pairs
 // into ONE pill each: a pair shows when ANY child is populated, the
-// highlighted activity chip tints the WHOLE pair (is-highlight on the
-// wrapper, child class dropped so the pill stays single-tone), and empty
-// pairs stay hidden.
+// pair renders as ONE plain tone (no colour tint), and empty pairs stay
+// hidden.
 tester.group('Group 13-C3 — atSyncChipPairs merges hero chip pairs into one pill each', function () {
   const sandbox = runOrchestratorInSandbox();
   const w = sandbox.window;
@@ -3620,7 +3619,7 @@ tester.group('Group 13-C3 — atSyncChipPairs merges hero chip pairs into one pi
       querySelectorAll() { return kids; },
     };
   }
-  const actPair = mkPair([mkChip(true, 'highlight'), mkChip(true)]);
+  const actPair = mkPair([mkChip(true), mkChip(true)]);
   const whenPair = mkPair([mkChip(true), mkChip(true)]);
   const whenPairHalf = mkPair([mkChip(true), mkChip(false)]);
   const emptyPair = mkPair([mkChip(false), mkChip(false)]);
@@ -3632,10 +3631,8 @@ tester.group('Group 13-C3 — atSyncChipPairs merges hero chip pairs into one pi
   const canvas = { querySelector(sel) { return sel === '#at-hero-chips' ? row : null; } };
   w.atSyncChipPairs(canvas);
   tester.assert(actPair._hidden === false, 'activity+dist pair shows when children are populated');
-  tester.assert(actPair.classList._set.indexOf('is-highlight') !== -1,
-    'highlight tints the WHOLE activity+dist pair (not just the activity chip)');
-  tester.assert(actPair.querySelectorAll()[0].classList._set.indexOf('highlight') === -1,
-    'child highlight moved to the pair so the merged pill renders single-tone');
+  tester.assert(actPair.classList._set.indexOf('is-highlight') === -1,
+    'the pair carries no colour tint — one plain pill per pair');
   tester.assert(whenPair._hidden === false, 'date+duration pair shows when both children are populated');
   tester.assert(whenPairHalf._hidden === false, 'pair with only one populated chip still shows as a single pill');
   tester.assert(emptyPair._hidden === true, 'fully empty pair stays hidden');

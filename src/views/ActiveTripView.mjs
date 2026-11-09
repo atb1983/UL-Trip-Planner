@@ -1537,11 +1537,16 @@ var AT_HERO_TEMPLATE = `
          read as one pill on the dashboard and three flat pills here). The
          child chips keep the canonical data-chip/data-stat hooks so
          TripSummaryChips.syncChips and atHydrateHeroStat still hydrate them;
-         atSyncChipPairs toggles each pair's visibility + the highlight tint.
+         atSyncChipPairs derives each pair's visibility from its children; a pair
+         renders as ONE plain pill (no colour tint — user request: the row is
+         busy enough and the tint signalled nothing actionable).
          The dashboard's markup is the reference — keep the two in step. -->
     <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
     <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
-      <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt"></span></span>
+      <!-- Activity uses svgRoute, NOT svgMountain: elevation draws the mountain,
+         and two chips in one row must not share a glyph (the same rule the
+         day/duration chips follow). -->
+    <span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span><span class="trip-chip-txt"></span></span>
       <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
       <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
     </span>
@@ -13304,8 +13309,8 @@ function atHydrateHeaderFromDraft(canvas) {
 // as ONE pill each (.trip-chip-pair) — the same pairing on BOTH heroes
 // (dashboard markup is the reference). Each pair's visibility follows its
 // children (a pair with only one populated chip still shows as a single
-// pill); the highlighted activity chip tints the whole activity-dist pair
-// green.
+// pill) and renders as ONE plain tone — no colour tint (user request: the
+// tint signalled nothing actionable and made the row louder than the data).
 function atSyncChipPairs(canvas) {
   // Shared by the Active Trip hero (#at-hero-chips) and the Dashboard hero
   // (#dashboard-trip-chips) — the dashboard passes its heroRoot, which
@@ -13319,27 +13324,10 @@ function atSyncChipPairs(canvas) {
     var kids = (typeof pair.querySelectorAll === 'function')
       ? pair.querySelectorAll('.trip-chip') : [];
     var anyVisible = false;
-    var hasHighlight = false;
     for (var j = 0; j < kids.length; j++) {
       if (!kids[j].hidden) anyVisible = true;
-      if (kids[j].classList && typeof kids[j].classList.contains === 'function'
-          && kids[j].classList.contains('highlight')) hasHighlight = true;
     }
     pair.hidden = !anyVisible;
-    var tinted = hasHighlight && anyVisible;
-    if (pair.classList && typeof pair.classList.toggle === 'function') {
-      pair.classList.toggle('is-highlight', tinted);
-    }
-    if (tinted) {
-      // The pair carries the green tint — drop the child's .highlight so
-      // the merged pill renders as ONE tone (the child class would
-      // otherwise paint a separate green segment inside the pill).
-      for (var k = 0; k < kids.length; k++) {
-        if (kids[k].classList && typeof kids[k].classList.remove === 'function') {
-          kids[k].classList.remove('highlight');
-        }
-      }
-    }
   }
 }
 
@@ -13419,16 +13407,8 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
         // both the type and the length.
         durationType: true
       });
-      // Mockup v2: the activity chip is the highlighted "What" pill
-      // (green accent) — the canonical chips row's highlighted sibling.
-      // Scoped to the AT hero via `.at-hero .trip-chip.highlight` so the
-      // shared TripSummaryChips chrome stays untouched.
-      try {
-        var actChip = row.querySelector('[data-chip="activity"]');
-        if (actChip && actChip.classList && typeof actChip.classList.add === 'function') {
-          actChip.classList.add('highlight');
-        }
-      } catch (_) { /* chip row may be a stub — cosmetic only */ }
+      // No colour tint on the activity chip (user request: the tint had no
+      // meaning a reader could act on, and it was the row's loudest colour).
       return;
     }
     // Component absent — hide every canonical chip AND the row so it never
