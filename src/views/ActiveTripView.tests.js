@@ -6513,9 +6513,12 @@ tester.group('Group 24-Z — pack weight reads the packed checklist, not the clo
   sc.sb.window.__tdWeatherService = { getWeatherData: function () {
     return {
       current: { temp: 18, wind: 10, rain: 0, feel: 18, uvi: 1 },
+      // Real dates: the window filter places each day by its own `dt`, so a
+      // fixture without one is dropped from the trip window and the aggregate
+      // scores the benign CURRENT reading instead of day 2.
       days: [
-        { start: { temp: 15, feel: 14, wind: 10, rain: 0, uvi: 1 }, peak: { temp: 20, feel: 20, wind: 10, rain: 0, uvi: 1 }, cold: { temp: 8, feel: 6, wind: 10, rain: 0, uvi: 0 } },
-        { start: { temp: 28, feel: 30, wind: 40, rain: 80, uvi: 8 }, peak: { temp: 37, feel: 39, wind: 40, rain: 80, uvi: 8 }, cold: { temp: 24, feel: 24, wind: 40, rain: 80, uvi: 8 } }
+        { dt: Math.floor(new Date('2026-08-23T00:00:00').getTime() / 1000), start: { temp: 15, feel: 14, wind: 10, rain: 0, uvi: 1 }, peak: { temp: 20, feel: 20, wind: 10, rain: 0, uvi: 1 }, cold: { temp: 8, feel: 6, wind: 10, rain: 0, uvi: 0 } },
+        { dt: Math.floor(new Date('2026-08-24T00:00:00').getTime() / 1000), start: { temp: 28, feel: 30, wind: 40, rain: 80, uvi: 8 }, peak: { temp: 37, feel: 39, wind: 40, rain: 80, uvi: 8 }, cold: { temp: 24, feel: 24, wind: 40, rain: 80, uvi: 8 } }
       ]
     };
   } };
