@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-11-05T08:19:31.392Z",
+  "updated": "2026-11-09T11:42:01.073Z",
   "note": "UI surfaces that derive content from a plugin's domain without consulting that plugin's enabled check. Regenerate with `node scripts/audit-plugin-domain-gate.mjs --update` only after a deliberate migration. The growth gate fails on any NEW offender or any NEW provider on a listed one.",
   "entries": [
     {
@@ -539,6 +539,15 @@
       "kind": "ungated-file",
       "providers": [
         "GearKit"
+      ]
+    },
+    {
+      "file": "src/views/widgets/InsightsFullWidget.mjs",
+      "plugin": "weather",
+      "kind": "ungated-site",
+      "providers": [
+        "WeatherHazards",
+        "WeatherInteractor"
       ]
     },
     {
