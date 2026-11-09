@@ -2129,6 +2129,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.ultralight': 'Show Ultralight',
     'widget.gearpack.strategy.ultralightHint': 'One lightest pick per layer, band-agnostic.',
     'widget.gearpack.strategy.needsForecast': 'Needs a forecast',
+    // "Start here" badge beside the strategy chip — new-user only (capped),
+    // same wording as the dashboard CTA hint.
+    'widget.gearpack.strategy.startHere': 'Start here',
     // Per-mode weight line in the strategy menu (user request: show carry +
     // consumables so the two lists can be compared before switching).
     'widget.gearpack.strategy.weightLine': '≈ {carry} carried · {cons} consumables',
@@ -11889,6 +11892,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.ultralight': 'Mostrar ultraliviana',
     'widget.gearpack.strategy.ultralightHint': 'La opción más ligera por capa, sin importar la banda.',
     'widget.gearpack.strategy.needsForecast': 'Necesita un pronóstico',
+    'widget.gearpack.strategy.startHere': 'Empieza aquí',
     'widget.gearpack.strategy.weightLine': '≈ {carry} a la espalda · {cons} consumibles',
     'widget.gearpack.strategy.lighterLine': ' · {delta} más ligero que Recomendaciones',
     'widget.gearpack.strategy.netLighter': '{delta} más ligero que tu mochila',
