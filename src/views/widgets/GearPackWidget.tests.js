@@ -2763,6 +2763,30 @@ async function runTests() {
       && addOnlyLighter.indexOf('This pack is 710 g lighter') === -1,
       'the plan comparison is stated about the plan, not about a pack its rows make heavier');
 
+    // A ROW THE CHECKLIST DRAWS IS ON THE CHECKLIST (user report 2026-11: "this
+    // is showing elements that are already in my gear checklist … and I have
+    // them here"). The auto modes draw the engine's picks for this trip beside
+    // the user's own entries, so a row can be tickable and visible without a
+    // checklist key of its own. Presence is asked of the DRAWN subject too, or
+    // the card offers to add what the reader is looking at.
+    const drawnSb = buildSandbox({ storage: { 'td_gear_checklist': JSON.stringify({}) } });
+    vm.runInContext(stripEsm(adviceSrc), drawnSb.sandbox);
+    drawnSb.sandbox._setRenderedSubjectRows([{ name: 'UL Storm Pants' }, { name: 'UL Storm Boots' }]);
+    const drawnAdds = [{ name: 'UL Storm Pants', cat: 'Clothing', wt: 150 },
+      { name: 'UL Storm Boots', cat: 'Clothing', wt: 300 }];
+    const drawnHtml = drawnSb.sandbox.buildGearPackAdviceHtml(withPlan({
+      mode: 'recommended',
+      delta: Object.assign({}, plan, {
+        dwG: -710, dropped: [], added: drawnAdds,
+        swap: { dropped: [], added: drawnAdds }
+      })
+    }));
+    t.assert(drawnHtml.indexOf('UL Storm Pants') === -1 && drawnHtml.indexOf('UL Storm Boots') === -1,
+      'rows the checklist already draws are not offered as additions (got: '
+        + (drawnHtml.match(/class="gpa-name">([^<]*)/g) || ['none']).join(', ') + ')');
+    t.assert(drawnHtml.indexOf('data-gpa-add') === -1,
+      'and no + press offers to add them again');
+
     const notUltra = render(withPlan({ mode: 'recommended' }));
     t.assert(notUltra.indexOf('data-gpa-apply') === -1 &&
       notUltra.indexOf('Ultralight itself is set with the Strategy chip') !== -1,

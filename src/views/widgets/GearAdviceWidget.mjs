@@ -36,7 +36,7 @@ import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   gearPackChecklistMutation, _setPackPreApply,
   _catOrder, _catKey, _catLabel, _isPluginEnabled,
   gearPackPlanRowNames, _readDraft, _getAllClosetItems, _getPackedState, _gk, gearPackLighterSwaps,
-  _normGearName, _subCaption, LAYER_CLS_SUB, _thumb } from '/js/widgets/GearPackCore.mjs';
+  _normGearName, _subCaption, _checklistPresentSet, gearPackDrawnSubjectSet, LAYER_CLS_SUB, _thumb } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The day's dark window, from the ONE owner of the rule (GearKit), reached
 // through GearPackCore's `_gk` seam — the same bridge every weight read in this
@@ -515,14 +515,33 @@ function _rowHtml(kind, row, act) {
  */
 function _packPresentSet() {
   var out = {};
+  var addName = function (name) {
+    var key = _normGearName(name);
+    if (key) out[key] = true;
+  };
   try {
     var chk = _getPackedState() || {};
-    for (var k in chk) {
-      if (!Object.prototype.hasOwnProperty.call(chk, k)) continue;
-      var key = _normGearName(k);
-      if (key) out[key] = true;
+    var present = _checklistPresentSet(chk);
+    for (var k in present) {
+      if (Object.prototype.hasOwnProperty.call(present, k)) addName(k);
     }
   } catch (_) { /* no checklist readable: nothing is filtered */ }
+  // …AND the rows the checklist actually DRAWS. The auto modes render the
+  // engine's picks for this trip beside the user's own entries, so a row can be
+  // on screen — tickable, wearing the pack's own ✨ badge — without a checklist
+  // key of its own. A map-only presence test then offered "adds UL Storm Pants"
+  // under a checklist that already showed UL Storm Pants (user report 2026-11).
+  // `gearPackDrawnSubjectSet()` is the publisher's own list of what it drew and
+  // answers null before any pack has drawn — then the map is the only truthful
+  // answer, never a list narrowed to nothing.
+  try {
+    var drawn = gearPackDrawnSubjectSet();
+    if (drawn) {
+      for (var d in drawn) {
+        if (Object.prototype.hasOwnProperty.call(drawn, d)) addName(d);
+      }
+    }
+  } catch (_) { /* no drawn subject yet: the checklist map stands alone */ }
   return out;
 }
 
