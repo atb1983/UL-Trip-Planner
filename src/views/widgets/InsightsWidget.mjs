@@ -978,20 +978,34 @@ import {
     // Classify severity — prefer the canonical severity tag, fall back to
     // the icon classifier (advisorySeverity) for legacy payloads. The low
     // (green) count is shown too (user request: “include how many greens”).
-    var highCount = 0;
-    var medCount = 0;
-    var lowCount = 0;
-    for (var i = 0; i < advisories.length; i++) {
-      var sevI = advisories[i].severity || advisorySeverity(advisories[i].icon);
-      if (sevI === 'high') highCount++;
-      else if (sevI === 'med') medCount++;
-      else lowCount++;
-    }
+    // Trip-window partition (user report 2026-11): the FULL panel has always
+    // separated advisories flagged `outsideTrip` — peaks before or after the
+    // trip's own dates — from the trip's real risks; the compact card counted
+    // and drew every advisory together, so ONE payload read "9 advisories
+    // found for your trip window" here and "4 for your trip window · 5
+    // outside" in the panel. The counts, the sub-line and the list now read
+    // the same partition, so the two surfaces cannot disagree.
+    var _part = partitionAdvisories(advisories);
+    var inWinAdv = _part.inWin;
+    var outWinAdv = _part.outWin;
+    var highCount = _part.high;
+    var medCount = _part.med;
+    var lowCount = _part.low;
 
     setBind(slotEl, 'ov-insight-high', highCount + ' HIGH');
     setBind(slotEl, 'ov-insight-med', medCount + ' MED');
     setBind(slotEl, 'ov-insight-low', lowCount + ' LOW');
-    setBind(slotEl, 'ov-insight-sub', advisories.length + ' advisories found for your trip window');
+    // The sub-line states BOTH scopes whenever the list is split, so a count
+    // can never disagree with the divider under it (the panel's contract).
+    if (!inWinAdv.length) {
+      setBind(slotEl, 'ov-insight-sub', _t('widget.insights.summary.noneInWindow', 'No advisories for your trip window.'));
+    } else if (outWinAdv.length) {
+      setBind(slotEl, 'ov-insight-sub', inWinAdv.length + ' '
+        + _t('widget.insights.summary.inWindowCount', 'for your trip window') + ' \u00B7 '
+        + outWinAdv.length + ' ' + _t('widget.insights.outside.unit', 'outside'));
+    } else {
+      setBind(slotEl, 'ov-insight-sub', advisories.length + ' advisories found for your trip window');
+    }
 
     // Populate advice list. All advisories render (no silent cap); when
     // the list grows long the container becomes a scroll region (max-height
@@ -1000,19 +1014,35 @@ import {
     var list = slotEl.querySelector('#ov-advice-list');
     if (list && typeof list.innerHTML !== 'undefined') {
       var html = '';
-      var maxItems = advisories.length;
+      // In-window risks first, then the out-of-window context under the same
+      // dashed divider the panel draws — never mixed into one risk list.
+      var ordered = inWinAdv.concat(outWinAdv);
+      var outsideHeadDone = false;
+      var outsideHeadHtml = '<div style="margin-top:14px;padding-top:12px;border-top:1px dashed rgba(148,163,184,0.22);">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">' +
+          '<span style="font-family:\'Sora\',sans-serif;font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:rgba(148,163,184,0.95);">\u23F3 ' + _t('widget.insights.outside.title', 'Outside your trip window') + '</span>' +
+          '<span style="font-size:9px;font-weight:800;letter-spacing:0.4px;padding:1px 7px;border-radius:99px;color:rgba(148,163,184,0.95);background:rgba(148,163,184,0.10);border:1px solid rgba(148,163,184,0.22);white-space:nowrap;">' + outWinAdv.length + ' ' + _t('widget.insights.outside.unitShort', 'informational') + '</span>' +
+        '</div>' +
+        '<div style="font-size:10.5px;line-height:1.45;color:var(--text-tertiary,#64748b);margin-bottom:8px;">' + _t('widget.insights.outside.note', 'These peaks fall before or after your trip dates \u2014 planning context, not a risk for this trip.') + '</div>';
+      var maxItems = ordered.length;
       for (var j = 0; j < maxItems; j++) {
-        var a = advisories[j];
+        var a = ordered[j];
         var sev = a.severity || advisorySeverity(a.icon);
         var isOpp = a.isOpportunity;
+        // An out-of-window row drops the red/amber risk wash for neutral grey:
+        // the colour says "informational" before a word is read.
+        var isOut = a.outsideTrip === true;
+        if (isOut && !outsideHeadDone) { outsideHeadDone = true; html += outsideHeadHtml; }
         var cls = isOpp ? 'opportunity' : (sev === 'high' ? 'critical' : (sev === 'low' ? 'advisory-low' : 'advisory'));
-        var iconColor = isOpp ? '#10b981' : (sev === 'high' ? '#ef4444' : (sev === 'low' ? '#10b981' : '#f59e0b'));
+        var iconColor = isOut ? '#94a3b8' : (isOpp ? '#10b981' : (sev === 'high' ? '#ef4444' : (sev === 'low' ? '#10b981' : '#f59e0b')));
         var badgeHtml = a.badge ? '<span class="ov-opp-badge' + (a.isTacticalShift ? ' tactical' : '') + '">' + a.badge + '</span> ' : '';
         // Best-window label (TripOpportunityEngine window scan): "🕗 08:30 – 11:00"
         // shown next to the badge so the card names WHEN to go, not just that
         // conditions are good. Generated from slot timestamps — never user input.
         if (a.windowLabel) badgeHtml += '<span class="ov-opp-window">\uD83D\uDD57 ' + a.windowLabel + '</span> ';
-        html += '<div class="ov-advice-item ' + cls + '">' +
+        html += '<div class="ov-advice-item ' + cls + '"' + (isOut
+          ? ' style="background:rgba(148,163,184,0.06);border-color:rgba(148,163,184,0.16);"'
+          : '') + '>' +
           '<div class="ai" aria-hidden="true" style="color:' + iconColor + ';">' + (a.icon || '⚠️') + '</div>' +
           '<div>' +
             '<div class="at">' + badgeHtml + (a.title || '') + '</div>' +
@@ -1096,9 +1126,35 @@ import {
     window.InsightsWidgetAdvisories = {
       derive: deriveAdvisories,
       fetch: fetchWeatherData,
-      valuation: tripInsightValuation
+      valuation: tripInsightValuation,
+      partition: partitionAdvisories
     };
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
 export { mountInsightsWidget, unmountInsightsWidget };
+
+// ONE trip-window partition for the advisory surfaces (see the call site in
+// mountInsightsWidget): in-window risks vs informational out-of-window peaks,
+// with the severity profile counted over the IN-WINDOW list only. Exported on
+// the shared seam so tests and sibling surfaces read the same rule instead of
+// re-deriving it.
+function partitionAdvisories(advisories) {
+  var inWin = [];
+  var outWin = [];
+  var sev = { high: 0, med: 0, low: 0 };
+  var list = Array.isArray(advisories) ? advisories : [];
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i];
+    if (a && a.outsideTrip === true) {
+      outWin.push(a);
+      continue;
+    }
+    inWin.push(a);
+    var s = (a && a.severity) || advisorySeverity(a && a.icon);
+    if (s === 'high') sev.high++;
+    else if (s === 'med') sev.med++;
+    else sev.low++;
+  }
+  return { inWin: inWin, outWin: outWin, high: sev.high, med: sev.med, low: sev.low };
+}

@@ -338,6 +338,25 @@ async function runTests() {
     t.assert(val([{ severity: 'low' }, { severity: 'low' }]) === 'excellent', 'only low advisories → excellent');
   });
 
+  await tester.group('partition: out-of-window peaks never join the trip risk profile', (t) => {
+    // User report 2026-11: one payload read "9 advisories found for your trip
+    // window" in this card and "4 for your trip window · 5 outside" in the
+    // full panel, because the card counted and drew every advisory together.
+    // The partition is the ONE rule both surfaces now read.
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const part = sb.sandbox.window.InsightsWidgetAdvisories.partition([
+      { icon: '🌬️', title: 'Strong winds 38 km/h', severity: 'med' },
+      { icon: '🌧️', title: 'High rain probability 90%', severity: 'high' },
+      { icon: '🌧️', title: 'Heavy rain up to 87% at Mon Nov 9 13:00', severity: 'med', outsideTrip: true },
+      { icon: '🛰️', title: 'Starlink pass', severity: 'low', outsideTrip: true },
+    ]);
+    t.assert(part.inWin.length === 2 && part.outWin.length === 2,
+      'two scopes, split on outsideTrip (got ' + part.inWin.length + ' / ' + part.outWin.length + ')');
+    t.assert(part.high === 1 && part.med === 1 && part.low === 0,
+      'severity counts cover the trip window only (got ' + part.high + '/' + part.med + '/' + part.low + ')');
+  });
+
   await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {
     // User request: the widget carries the trip range as a badge — same
     // range the advisories + score cover (start → start + duration).
