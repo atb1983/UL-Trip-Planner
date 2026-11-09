@@ -854,10 +854,44 @@
     _dlgShow('onboarding-import-preview-view', 'none');
     if (progressContainer) progressContainer.style.display = 'block';
 
+    // Progress between milestones. The import reports a few coarse numbers and
+    // a server round-trip sits between them, so the bar used to freeze on one
+    // number for seconds and then jump (user report: "stuck at 80% and then it
+    // works after a few seconds"). A REAL report sets the floor and is never
+    // walked back; between reports a timer eases toward 92%, so the bar keeps
+    // moving. 100% is still only ever painted by a real finish.
+    let _shownPct = 0;
+    let _creepTimer = null;
+    const _stopCreep = () => {
+      if (_creepTimer && typeof clearInterval === 'function') clearInterval(_creepTimer);
+      _creepTimer = null;
+    };
+    const _paintPct = (pct) => {
+      if (progressBar) progressBar.style.width = pct + '%';
+      if (progressPercent) progressPercent.innerText = Math.round(pct) + '%';
+    };
     const updateProgress = (percent, status) => {
-      if (progressBar) progressBar.style.width = percent + "%";
-      if (progressPercent) progressPercent.innerText = percent + "%";
-      if (progressStatus) progressStatus.innerText = status;
+      const real = Math.max(0, Math.min(100, Number(percent) || 0));
+      _shownPct = Math.max(_shownPct, real);
+      _paintPct(_shownPct);
+      if (status && progressStatus) progressStatus.innerText = status;
+      if (_shownPct >= 100) _stopCreep();
+    };
+    const _startCreep = () => {
+      _stopCreep();
+      // The dialog is also evaluated by a bare test sandbox with no timers;
+      // without one the bar simply keeps the real milestones (as before).
+      if (typeof setInterval !== 'function') return;
+      _creepTimer = setInterval(function () {
+        // A hidden block means the flow finished or failed: stop on its own so
+        // an abandoned run can never leave a timer behind.
+        if (!progressContainer || progressContainer.style.display === 'none') { _stopCreep(); return; }
+        if (_shownPct >= 92) return;
+        // Ease, not a constant tick: the closer it gets to the ceiling the
+        // smaller the step, so it cannot sprint to 92 and then sit there.
+        _shownPct = Math.min(92, _shownPct + Math.max(0.8, (92 - _shownPct) * 0.08));
+        _paintPct(_shownPct);
+      }, 150);
     };
 
     if (activeOptions.defaults) {
@@ -873,6 +907,7 @@
       }
       try {
         updateProgress(8, _dlgT('panel.gearCloset.defaultsImporting', 'Loading starter gear...'));
+        _startCreep();
         const count = Number(await window.globalImportDefaultGear({
           clearFirst: false,
           onProgress: (percent, message) => updateProgress(percent, message)
@@ -907,6 +942,7 @@
     }
 
     updateProgress(30, "Preparing import batch...");
+    _startCreep();
 
     // Payload cell hygiene for the seed below. A merged payload carries rows
     // copied out of the store, and JSON serialises a missing element as null —
