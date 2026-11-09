@@ -77,8 +77,8 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
       // toggle (user request): the round header switch is gone; this
       // label + chevron row above the rows collapses/expands the section.
       // aria-controls the body; state persisted under
-      // td_sc_breakdown_visible (missing key = visible).
-      '<div class="ov-score-breakdown-head" id="ov-score-breakdown-head" role="button" tabindex="0" aria-expanded="true" aria-controls="ov-score-breakdown">' +
+      // td_sc_breakdown_visible (missing key = collapsed, new users).
+      '<div class="ov-score-breakdown-head" id="ov-score-breakdown-head" role="button" tabindex="0" aria-expanded="false" aria-controls="ov-score-breakdown">' +
         '<span class="ov-score-breakdown-head-lbl">' + _t('widget.score.breakdown.title', 'Score breakdown') + '</span>' +
         '<span class="ov-score-breakdown-chev" aria-hidden="true">▾</span>' +
       '</div>' +
@@ -181,14 +181,15 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
   // The deductions section (#ov-score-breakdown) can be collapsed to save
   // height via its OWN section head (#ov-score-breakdown-head — label +
   // chevron, the same collapsible-head pattern the AT/dashboard cards
-  // use). Persisted under td_sc_breakdown_visible; missing key = visible.
+  // use). Persisted under td_sc_breakdown_visible; missing key = collapsed
+  // (new users start with the breakdown folded; explicit '1'/'0' wins).
   var SC_BD_KEY = 'td_sc_breakdown_visible';
   function _scBdVisible() {
     try {
-      if (typeof window === 'undefined' || !window.localStorage) return true;
+      if (typeof window === 'undefined' || !window.localStorage) return false;
       var raw = window.localStorage.getItem(SC_BD_KEY);
-      return raw === null ? true : raw !== '0';
-    } catch (_) { return true; }
+      return raw === '1';
+    } catch (_) { return false; }
   }
   function _applyBdVisibility(slotEl) {
     try {

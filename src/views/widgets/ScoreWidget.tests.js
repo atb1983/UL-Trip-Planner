@@ -691,7 +691,7 @@ async function runTests() {
     // User request: the deductions section can be collapsed to save height.
     // The round header switch is GONE — the section's own head
     // (#ov-score-breakdown-head, label + chevron) is the toggle, persisted
-    // under td_sc_breakdown_visible (missing key = visible).
+    // under td_sc_breakdown_visible (missing key = collapsed, new users).
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}' } });
     sb.sandbox.window.atComputeTripScore = function () {
       return {
@@ -711,27 +711,27 @@ async function runTests() {
     t.assert(!!head, 'breakdown section head rendered');
     t.assert(slot._innerHTML.indexOf('ov-score-breakdown-head') !== -1, 'breakdown head markup in the template');
     t.assert(slot._innerHTML.indexOf('sc-bd-toggle') === -1, 'old round header switch (📋) removed from the template');
-    t.assert(head.getAttribute('aria-expanded') === 'true',
-      'head defaults to aria-expanded=true (missing key = visible)');
+    t.assert(head.getAttribute('aria-expanded') === 'false',
+      'head defaults to aria-expanded=false (missing key = collapsed, new users)');
     const sec = slot.querySelector('#ov-score-breakdown');
-    t.assert(!!sec && sec.hidden === false, 'breakdown section visible by default');
-    // Click → hides the section, persists '0', flips aria-expanded.
+    t.assert(!!sec && sec.hidden === true, 'breakdown section collapsed by default');
+    // Click → shows the section, persists '1', flips aria-expanded.
     const writes = [];
     const store = sb.sandbox.window.localStorage;
     // Record + actually persist so _scBdVisible() observes the new state.
     sb.sandbox.window.localStorage.setItem = function (k, v) { writes.push([k, v]); store[k] = v; };
     sb.sandbox.window.localStorage.getItem = function (k) { return store[k] != null ? store[k] : null; };
     head._listeners.click({ stopPropagation: function () {} });
-    t.assert(head.getAttribute('aria-expanded') === 'false', 'aria-expanded flips to false when hidden');
-    t.assert(sec.hidden === true, 'breakdown section hidden after click');
-    t.assert(writes.some(function (w) { return w[0] === 'td_sc_breakdown_visible' && w[1] === '0'; }),
-      'collapse state persisted as 0');
-    // Click again → shows + persists '1'.
-    head._listeners.click({ stopPropagation: function () {} });
-    t.assert(head.getAttribute('aria-expanded') === 'true', 'aria-expanded flips back to true');
-    t.assert(sec.hidden === false, 'breakdown section visible again');
+    t.assert(head.getAttribute('aria-expanded') === 'true', 'aria-expanded flips to true when shown');
+    t.assert(sec.hidden === false, 'breakdown section visible after click');
     t.assert(writes.some(function (w) { return w[0] === 'td_sc_breakdown_visible' && w[1] === '1'; }),
       'expand state persisted as 1');
+    // Click again → hides + persists '0'.
+    head._listeners.click({ stopPropagation: function () {} });
+    t.assert(head.getAttribute('aria-expanded') === 'false', 'aria-expanded flips back to false');
+    t.assert(sec.hidden === true, 'breakdown section hidden again');
+    t.assert(writes.some(function (w) { return w[0] === 'td_sc_breakdown_visible' && w[1] === '0'; }),
+      'collapse state persisted as 0');
     // Remount with persisted hidden → starts collapsed.
     const sb2 = buildSandbox({
       storage: {
@@ -751,6 +751,25 @@ async function runTests() {
     t.assert(head2.getAttribute('aria-expanded') === 'false',
       'remount with persisted hidden applies aria-expanded=false');
     t.assert(sec2.hidden === true, 'remount with persisted hidden starts collapsed');
+    // Remount with persisted shown ('1', existing users who expanded it) → expanded.
+    const sb3 = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}',
+        td_sc_breakdown_visible: '1'
+      }
+    });
+    sb3.sandbox.window.atComputeTripScore = function () {
+      return { score: 77, hasLiveWeather: true, deductions: [{ icon: '💨', label: 'Wind impact', val: 18, pct: 100 }] };
+    };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb3.sandbox);
+    loadWidget(sb3.sandbox);
+    const slot3 = buildMockSlot();
+    sb3.sandbox.window.mountScoreWidget(slot3);
+    const head3 = slot3.querySelector('#ov-score-breakdown-head');
+    const sec3 = slot3.querySelector('#ov-score-breakdown');
+    t.assert(head3.getAttribute('aria-expanded') === 'true',
+      'remount with persisted shown applies aria-expanded=true');
+    t.assert(sec3.hidden === false, 'remount with persisted shown starts expanded');
   });
 
   await tester.group('demo/API-key strategy: live weather keeps the numeric score chip', (t) => {
