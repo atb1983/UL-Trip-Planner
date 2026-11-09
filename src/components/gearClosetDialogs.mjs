@@ -16,7 +16,7 @@
 // Resolve currentWeightUnit: in module context, access via window.
 // In classic script context (AllGearManager.html inline), the var is already
 // on window AND in local scope; window.currentWeightUnit works in both.
-function _gcdT(key,fallback){try{return (window.globalT&&window.globalT(key,fallback))||fallback||key;}catch(_){return fallback||key;}}
+function _gcdT(key,fallback){try{if(window.globalT){var v=window.globalT(key,fallback);if(v!=null&&v!==key)return v;}}catch(_){}return fallback!=null?fallback:key;}
 function _gcdTf(key,fallback,vars){var x=_gcdT(key,fallback);if(vars){for(var k in vars)if(Object.prototype.hasOwnProperty.call(vars,k))x=String(x).split('{'+k+'}').join(String(vars[k]));}return x;}
 function _getCurrentWeightUnit() {
   return (typeof window !== 'undefined' && window.currentWeightUnit) ||
@@ -73,20 +73,20 @@ export function globalShowImportDialog(fileName, count, isCSVMode, dbDupCount, f
     '        <span>\ud83d\udcc4</span> <span style=\"text-overflow: ellipsis; overflow: hidden; white-space: nowrap; flex: 1;\">' + fileName + '</span>' +
     '      </div>' +
     '      <div style=\"font-size: 12px; color: #ccc; margin-bottom: 8px;\">' +
-    '        \u2705 Valid entries found: <b>' + count + '</b>' +
+    '        \u2705 ' + _gcdT('component.gearClosetImport.validFound', 'Valid entries found') + ': <b>' + count + '</b>' +
     '      </div>' +
     '      ' + dupBlock +
     '      <div style=\"font-size: 11px; color: #aaa; line-height: 1.4;\">' +
-    '        Ready to import! Click <b>Sync Gear Closet</b> below to write to the database.' +
+    '        ' + _gcdTf('component.gearClosetImport.ready', 'Ready to import! Click <b>{sync}</b> below to write to the database.', { sync: _gcdT('component.gearClosetImport.sync', 'Sync Gear Closet') }) +
     '      </div>' +
     '    </div>' +
     '    <div style=\"display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px;\">' +
-    "      <button type=\"button\" style=\"background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';\" onmouseout=\"this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';\" onclick=\"window.globalCloseImportDialog()\">Cancel</button>" +
-    "      <button type=\"button\" style=\"background: var(--accent-blue,#3b82f6); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='#2980b9'; this.style.transform='translateY(-1px)';\" onmouseout=\"this.style.background='#3498db'; this.style.transform='none';\" onclick=\"window.globalTriggerSyncFromModal()\">Sync Gear Closet</button>" +
+    "      <button type=\"button\" style=\"background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';\" onmouseout=\"this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';\" onclick=\"window.globalCloseImportDialog()\">" + _gcdT('common.cancel', 'Cancel') + "</button>" +
+    "      <button type=\"button\" style=\"background: var(--accent-blue,#3b82f6); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='#2980b9'; this.style.transform='translateY(-1px)';\" onmouseout=\"this.style.background='#3498db'; this.style.transform='none';\" onclick=\"window.globalTriggerSyncFromModal()\">" + _gcdT('component.gearClosetImport.sync', 'Sync Gear Closet') + "</button>" +
     '    </div>' +
     '  </div>' +
     '  <div id=\"agm-import-syncing-state\" style=\"display: none; flex-direction: column; gap: 14px; text-align: center; padding: 10px 0;\">' +
-    '    <div id=\"agm-import-progress-status\" role=\"status\" aria-live=\"polite\" style=\"font-size: 13px; color: #fff; font-weight: 500;\">Starting import...</div>' +
+    '    <div id=\"agm-import-progress-status\" role=\"status\" aria-live=\"polite\" style=\"font-size: 13px; color: #fff; font-weight: 500;\">' + _gcdT('component.gearClosetImport.starting', 'Starting import...') + '</div>' +
     '    <div style=\"width: 100%; height: 10px; background: rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);\">' +
     '      <div id=\"agm-import-progress-bar\" style=\"width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent-blue,#3b82f6), var(--success,#10b981)); border-radius: 10px; transition: width 0.3s ease; box-shadow: 0 0 8px rgba(70,130,180,0.5);\"></div>' +
     '    </div>' +
@@ -334,10 +334,10 @@ export function globalDeleteGearItem(itemName, btnEl, event) {
 
   if (typeof window.globalShowDeleteConfirmModal === 'function') {
     window.globalShowDeleteConfirmModal({
-      title: 'Delete this item?',
-      message: '"' + itemName + '" will be removed from your Gear Closet. This action cannot be undone.',
+      title: _gcdT('component.gearClosetDialog.deleteTitle', 'Delete this item?'),
+      message: _gcdTf('component.gearClosetDialog.deleteMessage', '"{name}" will be removed from your Gear Closet. This action cannot be undone.', { name: itemName }),
       items: [{ name: itemName, emoji: '\uD83D\uDCE6' }],
-      confirmLabel: 'Delete',
+      confirmLabel: _gcdT('component.gearClosetDialog.deleteConfirm', 'Delete'),
       onConfirm: runDelete
     });
   }
