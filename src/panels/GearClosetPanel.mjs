@@ -1647,7 +1647,12 @@
       if (groupBy === 'subcategory') {
         var subs = _subTokens(it);
         if (subs.length) { for (var s = 0; s < subs.length; s++) add(subs[s], it); }
-        else add('Uncategorized', it);
+        // A row with no subcategory still HAS a category, and filing it under
+        // "Uncategorized" told the reader it had neither (user report 2026-11:
+        // a Backpack item appeared under 🏷️ Uncategorized). Its own category
+        // is the honest home: "Daypack 20-25 L" groups under Backpack, which
+        // is also the column the row already prints.
+        else add(_chipLabel(it.category || 'Other'), it);
       } else if (groupBy === 'activity') {
         // ONE group per item (user report 2026-11: "here I have a backpack that
         // is best for hiking and walk … looks like the backpack is
@@ -1678,7 +1683,14 @@
       var label, iconHtml;
       if (groupBy === 'subcategory') {
         label = key;
-        iconHtml = (map[key][0] ? (_subCatIcon(map[key][0]) || '🏷️') : '🏷️');
+        // A bucket named after its CATEGORY (a row with no subcategory) wears
+        // that category's own icon, not the generic tag: "Backpack" with a 🎒
+        // reads as a category, "Backpack" with a 🏷️ reads as a broken group.
+        var firstItem = map[key][0];
+        var isCatBucket = !!(firstItem && _chipLabel(firstItem.category || 'Other') === key);
+        iconHtml = isCatBucket
+          ? _catIcon(key)
+          : (firstItem ? (_subCatIcon(firstItem) || '🏷️') : '🏷️');
       } else if (groupBy === 'activity') {
         label = _actLabelFor(key);
         iconHtml = '';
