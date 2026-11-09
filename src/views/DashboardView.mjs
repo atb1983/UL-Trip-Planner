@@ -491,7 +491,7 @@ var HERO_TEMPLATE = `
                  shared AT pairing pass (atSyncChipPairs) to sync visibility. -->
             <span class="trip-chip" data-chip="location" hidden data-i18n-title="dashboard.tooltip.tripLocation"><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
             <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
-              <span class="trip-chip highlight" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt"></span></span>
+              <span class="trip-chip" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span><span class="trip-chip-txt"></span></span>
               <!-- Intensity sits inside the activity-dist pair (user request):
                    activity · intensity · distance read as one unit. Driven by
                    the shared atHydrateHeroStat / atSyncChipPairs seams. -->
