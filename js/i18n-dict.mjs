@@ -3986,6 +3986,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Production / Development word next to the build version.
     'shell.footer.buildProd': 'Production',
     'shell.footer.buildDev': 'Development',
+    'shell.footer.buildCopied': 'Build version copied',
     // Shell footer chrome — network status dot + popover (ChromeMounts.mjs)
     'shell.network.aria': 'Network status',
     'shell.network.title': 'Network status',
@@ -13362,6 +13363,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // la palabra Producción / Desarrollo junto a la versión.
     'shell.footer.buildProd': 'Producción',
     'shell.footer.buildDev': 'Desarrollo',
+    'shell.footer.buildCopied': 'Versión de compilación copiada',
     // Shell footer chrome — network status dot + popover (ChromeMounts.mjs)
     'shell.network.aria': 'Estado de la red',
     'shell.network.title': 'Estado de la red',
