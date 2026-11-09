@@ -201,7 +201,7 @@
       const container = document.getElementById('lunar-phase-inline-container');
       if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load lunar forecast.</p></div>';
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Failed to load lunar forecast.', 'error');
+        globalShowToast(((window.globalT&&window.globalT('toast.lunar.loadFailed','Failed to load lunar forecast.'))||'Failed to load lunar forecast.'), 'error');
       }
     }
   }
@@ -228,7 +228,7 @@
       const container = document.getElementById('lunar-phase-inline-container');
       if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load lunar forecast.</p></div>';
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Failed to load lunar forecast.', 'error');
+        globalShowToast(((window.globalT&&window.globalT('toast.lunar.loadFailed','Failed to load lunar forecast.'))||'Failed to load lunar forecast.'), 'error');
       }
     }
   }
@@ -299,7 +299,7 @@
       // centred-overlay fallback path so there's nowhere else to fall
       // through to).
       console.error('[cl-current-location] globalChangeStep missing — cannot open the panel.');
-      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Navigation unavailable — please refresh.', 'error'); } catch (_) {}
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.fav.navUnavailable','Navigation unavailable — please refresh.'))||'Navigation unavailable — please refresh.'), 'error'); } catch (_) {}
       return;
     }
 
@@ -332,7 +332,7 @@
       }
     } catch (err) {
       console.error('[cl-current-location] body inject failed:', err);
-      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to render current-location panel.', 'error'); } catch (_) {}
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.location.panelRenderFailed','Failed to render current-location panel.'))||'Failed to render current-location panel.'), 'error'); } catch (_) {}
     }
 
     // Step 5: Post-mount wiring. Each block is independently guarded so
@@ -373,7 +373,7 @@
           if (typeof window.globalConfirmStartFreshTrip === 'function') {
             window.globalConfirmStartFreshTrip();
           } else if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Trip planner is loading… try again in a moment.', 'info');
+            window.globalShowToast(((window.globalT&&window.globalT('toast.trip.plannerLoading','Trip planner is loading… try again in a moment.'))||'Trip planner is loading… try again in a moment.'), 'info');
           }
         };
       }
@@ -427,7 +427,7 @@
                 }).catch(function(err) {
                   console.error('[clp-fav] addFavoritePlaceEnriched failed:', err);
                   if (typeof window.globalShowToast === 'function') {
-                    window.globalShowToast('Failed to add favourite', 'error');
+                    window.globalShowToast(((window.globalT&&window.globalT('toast.fav.addFailed','Failed to add favourite'))||'Failed to add favourite'), 'error');
                   }
                 });
               }
@@ -858,7 +858,7 @@
         var name = input.dataset.resolvedName || input.value;
         if (isNaN(lat) || isNaN(lon)) {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Validate the location first, then tap 🌍 to open the map.', 'error');
+            window.globalShowToast(((window.globalT&&window.globalT('toast.location.validateFirst','Validate the location first, then tap 🌍 to open the map.'))||'Validate the location first, then tap 🌍 to open the map.'), 'error');
           }
           return;
         }
@@ -1650,7 +1650,7 @@
           if (typeof window.globalConfirmStartFreshTrip === 'function') {
             window.globalConfirmStartFreshTrip();
           } else if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Trip planner is loading… try again in a moment.', 'info');
+            window.globalShowToast(((window.globalT&&window.globalT('toast.trip.plannerLoading','Trip planner is loading… try again in a moment.'))||'Trip planner is loading… try again in a moment.'), 'info');
           }
         });
       });
@@ -1685,14 +1685,14 @@
           _renderRows();
           _updateCount();
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Favourite deleted', 'success');
+            window.globalShowToast(((window.globalT&&window.globalT('toast.fav.favouriteDeleted','Favourite deleted'))||'Favourite deleted'), 'success');
           }
         }
       }).catch(function (err) {
         console.error('[clp-fav] deleteFavoritePlace failed:', err);
         if (tr) { tr.style.opacity = ''; tr.style.pointerEvents = ''; }
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Failed to delete favourite', 'error');
+          window.globalShowToast(((window.globalT&&window.globalT('toast.fav.deleteFailedSimple','Failed to delete favourite'))||'Failed to delete favourite'), 'error');
         }
       });
     }
@@ -1722,9 +1722,9 @@
         if (bulkDeleteBtn) bulkDeleteBtn.disabled = false;
         if (typeof window.globalShowToast === 'function') {
           if (failed.length > 0) {
-            window.globalShowToast('Deleted ' + succeeded.length + ', failed ' + failed.length, 'error');
+            window.globalShowToast(((window.globalT&&window.globalT('toast.fav.deletedWithFailed','Deleted {ok}, failed {failed}'))||'Deleted {ok}, failed {failed}').replace('{ok}', succeeded.length).replace('{failed}', failed.length), 'error');
           } else {
-            window.globalShowToast('Deleted ' + succeeded.length + (succeeded.length === 1 ? ' favourite' : ' favourites'), 'success');
+            window.globalShowToast(((window.globalT&&window.globalT('toast.fav.deletedCount','Deleted {n} favourite(s)'))||'Deleted {n} favourite(s)').replace('{n}', succeeded.length), 'success');
           }
         }
       });
@@ -2099,7 +2099,7 @@
       const container = document.getElementById('saved-routes-inline-container');
       if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load favourite locations.</p></div>';
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Failed to load favourite locations.', 'error');
+        globalShowToast(((window.globalT&&window.globalT('toast.fav.loadFailed','Failed to load favourite locations.'))||'Failed to load favourite locations.'), 'error');
       }
     }
   }
@@ -2180,7 +2180,7 @@
       } catch (err) {
         console.error('[Map] Fragment load failed:', err);
         if (typeof globalShowToast === 'function') {
-          globalShowToast('Map failed to load. Please try again.', 'error');
+          globalShowToast(((window.globalT&&window.globalT('toast.map.loadFailed','Map failed to load. Please try again.'))||'Map failed to load. Please try again.'), 'error');
         }
         return;
       }
@@ -4337,7 +4337,7 @@ window.globalOpenAccountDialog = function(type) {
       globalOpenDeveloperToolsModal();
     } catch (err) {
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Failed to refresh dev status: ' + (err && err.message ? err.message : String(err)), 'error');
+        globalShowToast(((window.globalT&&window.globalT('toast.dev.refreshFailed','Failed to refresh dev status: {msg}'))||'Failed to refresh dev status: {msg}').replace('{msg}', (err&&err.message)?err.message:String(err||'')), 'error');
       }
     }
   }
