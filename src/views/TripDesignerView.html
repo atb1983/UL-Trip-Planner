@@ -394,6 +394,12 @@
     color: var(--td-accent-purple, #a78bfa);
   }
   .td-env-lunar-open {
+    /* HIDDEN (user request 2026-11: "hide <button … Open lunar forecast>"):
+       the card already states the phase, the illumination and the best-see
+       line, so this was a second door into a surface the rail's Lunar panel
+       owns. The markup, wiring and modal stay in place; the control is simply
+       out of the layout and the accessibility tree. */
+    display: none !important;
     margin-top: 8px;
     width: 100%;
     background: rgba(167,139,250,0.12);
