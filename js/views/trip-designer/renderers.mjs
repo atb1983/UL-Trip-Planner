@@ -1730,6 +1730,7 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   var score = 85;
   var deductions = [];
   var scoreUnavailable = false;
+  var scoreReason = null;
   if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
     try {
       var res = window.atComputeTripScore(draft, scoreWx);
@@ -1742,6 +1743,12 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
         // from intensity alone — render an honest unavailable state instead
         // of the default 85.
         scoreUnavailable = true;
+        // WHICH unavailable state: the source answered but covers hours
+        // outside this trip's window, or there is no source at all. The card
+        // said "No forecast available — add a weather source" for both, so a
+        // trip with a 5-day forecast whose sub-day window held no slot was
+        // told to add a source it already had.
+        scoreReason = (res && res.noWindowForecast === true) ? 'window' : 'none';
       }
     } catch (_) { scoreUnavailable = true; }
   } else {
@@ -1775,14 +1782,19 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
       dialEl.style.setProperty('--sc-pct', 0);
       dialEl.style.setProperty('--sc-color', 'var(--text-tertiary,#64748b)');
     }
+    var emptySub = (scoreReason === 'window')
+      ? tdI18nText('designer.env.score.noWindowForecastSub', 'The forecast covers hours outside your trip. Refresh, or move the trip window.')
+      : tdI18nText('designer.env.score.noForecastSub', 'Add a weather source to score this trip.');
     if (verdictEl) {
-      verdictEl.textContent = tdI18nText('designer.env.score.noForecast', 'No forecast available');
+      verdictEl.textContent = (scoreReason === 'window')
+        ? tdI18nText('designer.env.score.noWindowForecast', 'No forecast in this trip window')
+        : tdI18nText('designer.env.score.noForecast', 'No forecast available');
       if (verdictEl.style) verdictEl.style.color = 'var(--text-tertiary,#64748b)';
     }
-    if (subEl) subEl.textContent = tdI18nText('designer.env.score.noForecastSub', 'Add a weather source to score this trip.');
+    if (subEl) subEl.textContent = emptySub;
     var dedListEmpty = scoreCard.querySelector('#td-env-score-ded-list');
     if (dedListEmpty) {
-      dedListEmpty.innerHTML = '<div class="td-score-clean">' + tdI18nText('designer.env.score.noForecastSub', 'Add a weather source to score this trip.') + '</div>';
+      dedListEmpty.innerHTML = '<div class="td-score-clean">' + emptySub + '</div>';
     }
     return;
   }

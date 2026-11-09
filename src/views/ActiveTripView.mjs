@@ -845,7 +845,50 @@ function atAggregateWeather(wData, draft) {
         };
       }
     }
-    if (!best) return wData;
+    if (!best) {
+      // Only claim the gap when the shell can actually TEST the window: without
+      // the window bridge (older shell) the day loop never filtered anything,
+      // so "no best" means "could not measure", not "no forecast" — keep the
+      // historical fallback for that case.
+      var _canTestWindow = !!(_whB && _tripWin && typeof _whB.filterHourlySlotsInWindow === 'function');
+      // Independent check, on the draft's own clock: does ANY hourly row land
+      // inside the window? If the bridge's filter said "empty" but a row is
+      // plainly in range, the measurement missed it — keep the historical
+      // fallback rather than declare a forecast missing that is right there.
+      var _hourlyInWindow = 0;
+      try {
+        var _sMs = draft && draft.startDate ? new Date(draft.startDate).getTime() : NaN;
+        var _dD = Number(draft && draft.durationDays);
+        if (isFinite(_sMs) && isFinite(_dD) && _dD > 0) {
+          var _endMs = _sMs + _dD * 86400000;
+          for (var _li = 0; _li < days.length; _li++) {
+            var _lh = days[_li] && days[_li].hourly;
+            if (!Array.isArray(_lh)) continue;
+            for (var _lj = 0; _lj < _lh.length; _lj++) {
+              var _le = _lh[_lj];
+              var _ls = (_le && _le.slot && typeof _le.slot === 'object') ? _le.slot : _le;
+              var _lm = Number((_le && _le.dt != null) ? _le.dt : (_ls && _ls.dt));
+              if (!isFinite(_lm)) continue;
+              _lm = _lm > 1e12 ? _lm : _lm * 1000;
+              if (_lm >= _sMs && _lm < _endMs) _hourlyInWindow++;
+            }
+          }
+        }
+      } catch (_eLocal) { _hourlyInWindow = 0; }
+      if (!_canTestWindow || _hourlyInWindow > 0) return wData;
+      // Days EXIST but none is gradeable inside the trip's window — a sub-day
+      // window whose 3-hourly blocks all fall outside it, or a payload whose
+      // in-range days carry no usable slot. Returning the payload untouched
+      // let the caller grade its CURRENT slot as if it were the trip, which is
+      // how a 10:06–12:30 trip scored 100/100 while the Conditions card printed
+      // the same payload's 87% rain peak (user report 2026-11). The gap is
+      // stated instead, and the score card renders an honest unavailable state.
+      // `current` is KEPT: it is a real reading of the payload, and the
+      // worst-hour line + pitch blend grade per-hour weather rather than this
+      // field. Only the ring's claim about the trip window is withheld — the
+      // scorer reads the flag.
+      return { current: wData.current, days: days, dayCount: days.length, worstDay: -1, noWindowForecast: true };
+    }
     // The trip's ROUTE-WIDE band, not just its origin's days.
     //
     // Everything above collapses the ORIGIN's forecast over the trip's window,
@@ -4039,6 +4082,22 @@ function atComputeTripScore(draft, wxOverride) {
   // between draft.startDate and startDate + durationDays, collapsed to
   // the worst real day per hazard threshold.
   wData = atAggregateWeather(wData, draft);
+  // The aggregate says so itself when the payload has days but none of them is
+  // gradeable inside the trip's window (see its `!best` branch). `hasLive` then
+  // stays false, so the ring reports "no forecast in this window" instead of
+  // grading the payload's CURRENT slot as if it were the trip (user report
+  // 2026-11: 100/100 beside an 87% rain peak over the same window).
+  // Scoped to a SUB-DAY trip window: that is the shape the report describes
+  // (a 10:06–12:30 trip vs 3-hourly blocks that all miss it). A whole-day/
+  // multi-day window still falls back to the payload's reading as before —
+  // widening those to "unscored" would change trips whose day slots are graded
+  // by the aggregate's day path.
+  var _subDayWindow = false;
+  try {
+    var _durDays = Number(draft && draft.durationDays);
+    _subDayWindow = isFinite(_durDays) && _durDays > 0 && _durDays < 1;
+  } catch (_eDur) { _subDayWindow = false; }
+  var _windowUnanswered = _subDayWindow && !!(wData && wData.noWindowForecast === true);
   var hasLive = !!(wData && wData.current);
 
   var deductions = [];
@@ -4478,6 +4537,22 @@ function atComputeTripScore(draft, wxOverride) {
     }
   }
 
+  // A payload that HAS days but none gradeable inside the trip's window: the
+  // number would be the CURRENT reading wearing the trip's label (user report
+  // 2026-11: 100/100 beside an 87% rain peak). Report the gap instead. The
+  // worst-hour line and the blend above stay computed — they are per-hour and
+  // per-night facts about the payload, not a claim about the ring.
+  if (_windowUnanswered) {
+    return {
+      score: null,
+      deductions: deductions,
+      hasLiveWeather: false,
+      pitchBlend: _pitchBlend,
+      worst: _worstMoment,
+      noWindowForecast: true
+    };
+  }
+
   if (hasLive) {
     return {
       score: weatherScore,
@@ -4497,7 +4572,16 @@ function atComputeTripScore(draft, wxOverride) {
   // consumer renders a hidden/no-forecast state. Non-weather deductions
   // (route pacing, night safety, seasonal) are still returned — they are
   // real trip math and breakdown surfaces may list them without a number.
-  return { score: null, deductions: deductions, hasLiveWeather: false, worst: null };
+  return {
+    score: null,
+    deductions: deductions,
+    hasLiveWeather: false,
+    worst: null,
+    // Distinguishes "no weather source at all" from "the source covers hours
+    // outside this trip" so the card can say which one it is instead of a
+    // generic no-forecast line.
+    noWindowForecast: _windowUnanswered
+  };
 }
 
 // Backward-compatible number seam: the full panel, journal, summary, and

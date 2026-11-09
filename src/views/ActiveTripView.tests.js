@@ -4626,6 +4626,92 @@ tester.group('Group 17-D — the "worst on route" hour is inside the trip window
     'and it is stamped at that hour');
 });
 
+tester.group('Group 17-D2 — a window the forecast cannot answer is unscored, never 100', function () {
+  // User report 2026-11: "how can we have 100 score if its raining???". A
+  // sub-day window whose 3-hourly rows all fall OUTSIDE it left the aggregate
+  // with no in-window day, so it returned the payload untouched and the ring
+  // graded the payload's CURRENT slot (calm) while the Conditions card beside
+  // it showed that same payload's 87% rain peak. The honest answer is "no
+  // forecast in this window", not a perfect score.
+  const day = function (y, m, d, hourly) {
+    return { dt: Math.floor(new Date(y, m, d).getTime() / 1000), hourly: hourly };
+  };
+  const at = function (y, m, d, h, slot) {
+    return { dt: Math.floor(new Date(y, m, d, h).getTime() / 1000), slot: slot };
+  };
+  // The aggregate only KNOWS the window through the shell bridge; without it
+  // it cannot tell "no forecast in this window" from "could not measure", and
+  // deliberately keeps the old fallback. So the fixture supplies it.
+  const run = function (draft, days) {
+    const win = makeDefaultSandboxWindow();
+    win.WeatherHazards = {
+      tripWindowFromDraft: function (d) {
+        if (!d || !d.startDate) return null;
+        const s = new Date(d.startDate);
+        const dur = Number(d.durationDays);
+        if (!isFinite(s.getTime()) || !isFinite(dur) || dur <= 0) return null;
+        const startMs = s.getTime();
+        const iso = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
+        return { startMs: startMs, endMs: startMs + dur * 86400000, startKey: iso(startMs), endKey: iso(startMs + dur * 86400000), subDay: dur < 1 };
+      },
+      dateKeyOfDate: function (d) { return new Date(d.getTime()).toISOString().slice(0, 10); },
+      filterHourlySlotsInWindow: function (slots, w) {
+        if (!Array.isArray(slots) || !w) return [];
+        return slots.filter(function (e) {
+          const sl = (e && e.slot) ? e.slot : e;
+          let ms = Number(e && e.dt != null ? e.dt : (sl && sl.dt));
+          if (!isFinite(ms)) return false;
+          ms = ms > 1e12 ? ms : ms * 1000;
+          return ms >= w.startMs && ms < w.endMs;
+        });
+      },
+      relationForTime: function (ms, w) {
+        if (!w) return 'noWindow';
+        if (ms < w.startMs) return 'before';
+        if (ms >= w.endMs) return 'after';
+        return 'in';
+      },
+    };
+    const sb = runOrchestratorInSandbox(win);
+    return sb.window.atComputeTripScore(draft, {
+      current: { temp: 14, wind: 10, rain: 0, uvi: 1, condition: 'Clouds' },
+      days: days,
+    });
+  };
+  // 10:06 + 0.1 day = 12:30. The payload's rows sit at 09:00 and 15:00 — both
+  // outside the window, which is the shape that produced the 100/100.
+  const shortTrip = {
+    origin: 'Ciudad Real', intensity: 'low',
+    startDate: new Date(2026, 10, 9, 10, 6).toISOString(),
+    durationDays: 0.1,
+  };
+  const unanswered = run(shortTrip, [
+    day(2026, 10, 9, [
+      at(2026, 10, 9, 9, { temp: 14, rain: 87, wind: 10 }),
+      at(2026, 10, 9, 15, { temp: 20, rain: 85, wind: 12 }),
+    ]),
+  ]);
+  tester.assert(unanswered && unanswered.score === null,
+    'no in-window forecast → score:null, never a fabricated 100 (got ' + JSON.stringify(unanswered && unanswered.score) + ')');
+  tester.assert(unanswered && unanswered.noWindowForecast === true,
+    'and the result says WHICH unavailable state it is');
+  tester.assert(unanswered && unanswered.hasLiveWeather === false,
+    'the current reading is not substituted for the trip window');
+
+  // Control: the same window answered by its own day-level slots scores and
+  // charges the rain, so the null above is about coverage and not about rain
+  // itself.
+  const answeredDay = day(2026, 10, 9, []);
+  answeredDay.start = { time: '10:10', temp: 14, rain: 10, wind: 8 };
+  answeredDay.peak = { time: '11:30', temp: 15, rain: 87, wind: 10 };
+  answeredDay.cold = { time: '11:00', temp: 12, rain: 5, wind: 6 };
+  const answered = run(shortTrip, [answeredDay]);
+  tester.assert(answered && typeof answered.score === 'number' && answered.score < 100,
+    'an in-window rain row scores and costs points (got ' + JSON.stringify(answered && answered.score) + ')');
+  tester.assert(answered && answered.deductions.some(function (d) { return d && d.icon === '🌧️'; }),
+    'and the deduction list names the rain');
+});
+
 tester.group('Group 17 — canonical trip score: live-service penalties (widget algorithm)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.__tdWeatherService = {
@@ -20604,16 +20690,20 @@ function mkRangeTestPayload() {
     days: [{
       dt: Math.floor(new Date('2026-08-14T00:00:00').getTime() / 1000),
       actualHigh: 34, actualLow: 14,
-      peak: { temp: 34, wind: 55, rain: 85, uvi: 6 },
-      cold: { temp: 14, wind: 5, rain: 0 },
-      start: { temp: 16, wind: 8, rain: 0 },
+      // Provider day slots carry their own clock; without one the aggregate's
+      // day path cannot say whether the slot is inside a sub-day window.
+      peak: { time: '16:00', temp: 34, wind: 55, rain: 85, uvi: 6 },
+      cold: { time: '06:00', temp: 14, wind: 5, rain: 0 },
+      start: { time: '09:00', temp: 16, wind: 8, rain: 0 },
       // 16:00 storm (wind 55 km/h, rain 85%) — inside a full-day window,
       // outside a 08:00–11:00 quick window.
+      // Real provider rows carry `dt` (epoch seconds); without it the
+      // aggregate cannot place a row in a sub-day window and skips the day.
       hourly: [
-        { time: '08:00', slot: { temp: 16, feel: 16, wind: 8, rain: 0, uvi: 2 } },
-        { time: '09:00', slot: { temp: 17, feel: 17, wind: 10, rain: 0, uvi: 2 } },
-        { time: '10:00', slot: { temp: 18, feel: 18, wind: 10, rain: 0, uvi: 2 } },
-        { time: '16:00', slot: { temp: 34, feel: 34, wind: 55, rain: 85, uvi: 6 } }
+        { time: '08:00', dt: Math.floor(new Date('2026-08-14T08:00:00').getTime() / 1000), slot: { temp: 16, feel: 16, wind: 8, rain: 0, uvi: 2 } },
+        { time: '09:00', dt: Math.floor(new Date('2026-08-14T09:00:00').getTime() / 1000), slot: { temp: 17, feel: 17, wind: 10, rain: 0, uvi: 2 } },
+        { time: '10:00', dt: Math.floor(new Date('2026-08-14T10:00:00').getTime() / 1000), slot: { temp: 18, feel: 18, wind: 10, rain: 0, uvi: 2 } },
+        { time: '16:00', dt: Math.floor(new Date('2026-08-14T16:00:00').getTime() / 1000), slot: { temp: 34, feel: 34, wind: 55, rain: 85, uvi: 6 } }
       ]
     }]
   };
@@ -20639,6 +20729,19 @@ tester.group('Trip range reacts: quick 2-3h trip vs 1-day trip scores differ (af
       return { startMs: startMs, endMs: endMs, startKey: isoDate(startMs), endKey: isoDate(endMs), subDay: dur < 1 };
     },
     relationForTime: relFor,
+    // The real bridge's hourly window filter — the aggregate calls it, and a
+    // mock without it makes every sub-day window look empty (which is how an
+    // in-window row set was being graded as "no forecast").
+    filterHourlySlotsInWindow: function (slots, win) {
+      if (!Array.isArray(slots) || !win) return [];
+      return slots.filter(function (e) {
+        var s = (e && e.slot) ? e.slot : e;
+        var ms = Number(e && e.dt != null ? e.dt : (s && s.dt));
+        if (!isFinite(ms)) return false;
+        ms = ms > 1e12 ? ms : ms * 1000;
+        return ms >= win.startMs && ms < win.endMs;
+      });
+    },
     dateKeyOfDate: function (d) { return isoDate(d.getTime()); },
     resolveSlotWhen: function (slot, dayKey) {
       if (!slot) return null;
