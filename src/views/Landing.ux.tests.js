@@ -203,3 +203,57 @@ test('AGENTS.md §6: demo trip feature fully removed from the landing page', () 
   assert.doesNotMatch(html, /hero\.tryDemo/, 'demo CTA i18n keys removed');
   assert.doesNotMatch(html, /window\.location\.href\s*=\s*['"]\/index\.html['"]/, 'no redirect to the authenticated shell');
 });
+
+// ---------------------------------------------------------------------------
+// §5 Copy drift: the marketing sentences the landing page renders live in TWO
+// homes — this page's inline i18nDict and js/i18n-dict.mjs. They drifted for
+// real (ES "ajusta tu mochila" vs "ajusta tu carga"; "misión" vs "control de
+// misión"), and `npm run audit:landing` cannot see it: none of these sentences
+// is one of the four gated capability claims. Pin the shared marketing copy so
+// editing one home and forgetting the other fails here instead of shipping in
+// one locale only.
+// ---------------------------------------------------------------------------
+
+const SHARED_MARKETING_KEYS = [
+  'hero.subtitle',
+  'howItWorks.step2.title',
+  'howItWorks.step3.title',
+  'howItWorks.step3.desc',
+  'features.subtitle',
+  'features.dialer.desc',
+  'mockup.title',
+  'plugins.dialer.desc',
+  'plugins.tripDialer.desc',
+  'tiers.basic.f1',
+  'screenshots.subtitle',
+];
+
+// Decode the source-escaped form (\u2014, \', \\) so the two homes compare by
+// the text a user actually reads, not by how they happened to escape it.
+function decodeDictText(value) {
+  return value
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_m, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\'/g, "'")
+    .replace(/\\\\/g, '\\');
+}
+
+function dictPair(src, key, sourceName) {
+  const re = /'((?:[^'\\]|\\.)+)'\s*:\s*'((?:[^'\\]|\\.)*)'/g;
+  const hits = [];
+  let m;
+  while ((m = re.exec(src))) {
+    if (m[1] === key) hits.push(decodeDictText(m[2]));
+  }
+  assert.equal(hits.length, 2, `${sourceName} must carry ${key} exactly once per locale (found ${hits.length})`);
+  return { en: hits[0], es: hits[1] };
+}
+
+test('AGENTS.md §5: landing marketing copy matches js/i18n-dict.mjs in EN and ES', () => {
+  const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  for (const key of SHARED_MARKETING_KEYS) {
+    const landing = dictPair(html, key, 'Landing.html');
+    const shared = dictPair(dictSrc, key, 'js/i18n-dict.mjs');
+    assert.equal(landing.en, shared.en, `${key}: EN copy drifted between Landing.html and js/i18n-dict.mjs`);
+    assert.equal(landing.es, shared.es, `${key}: ES copy drifted between Landing.html and js/i18n-dict.mjs`);
+  }
+});
