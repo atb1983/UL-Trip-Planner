@@ -148,6 +148,8 @@ async function runTests() {
       'late callbacks are ignored and empty results render an error state');
     t.assert(/function unmountInspirationWidget\(slotEl\)[\s\S]+?__inspRequestId/.test(source),
       'unmount invalidates in-flight requests');
+    t.assert(/hero\.setAttribute\('aria-label'/.test(source),
+      'the painted card replaces the stale loading aria-label');
   });
 
   await tester.group('card background rides the shared widget contract (normalized)', (t) => {

@@ -739,6 +739,15 @@
 
     _bindCta(slotEl, choice);
 
+    // The loading shell is a status region labelled "Loading inspiration…";
+    // once the idea is painted that label is stale and every repaint of the
+    // card re-announced it (the shipped DOM kept aria-label="Loading
+    // inspiration…" on a fully rendered card). Speak the painted idea instead.
+    if (typeof hero.setAttribute === 'function') {
+      var spoken = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      hero.setAttribute('aria-label', (tag ? tag + ': ' : '') + spoken);
+    }
+
     // This slot now holds a painted idea: later overlapping mounts must reuse
     // it instead of replaying the loading shell.
     slotEl.__inspPending = false;

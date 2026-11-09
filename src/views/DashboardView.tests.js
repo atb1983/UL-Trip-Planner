@@ -2992,10 +2992,12 @@ async function runTests() {
         getAttribute: function (n) { return this._attrs[n] || null; },
       };
     }
+    let appends = 0;
     grid = {
       children: [],
       // Real-DOM semantics: appendChild MOVES an already-present child.
       appendChild: function (el) {
+        appends++;
         var i = this.children.indexOf(el);
         if (i !== -1) this.children.splice(i, 1);
         el.parentNode = this;
@@ -3010,6 +3012,13 @@ async function runTests() {
     fn(grid, ['slot-c', 'slot-a']);
     t.assert(grid.children[0] === c && grid.children[1] === a && grid.children[2] === b,
       'listed slots reordered; unlisted slot keeps relative position at the end');
+
+    // Re-inserting an already-correct node restarts its CSS animations, which
+    // is what made the Inspiration card flash on every arrange pass.
+    const appendsAfterOrder = appends;
+    fn(grid, ['slot-c', 'slot-a']);
+    t.assert(appends === appendsAfterOrder,
+      'a settled order re-inserts nothing (no animation restart / no reflow)');
 
     fn(grid, null);
     t.assert(grid.children[0] === c, 'null order is a no-op (default priority kept)');
