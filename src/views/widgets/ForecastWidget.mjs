@@ -1043,9 +1043,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // Today hero
     var hero = days[0];
     if (hero) {
-      var hHigh = null, hLow = null, hRain = 0, hCond = '';
-      if (typeof hero.actualHigh === 'number') hHigh = hero.actualHigh;
-      if (typeof hero.actualLow === 'number') hLow = hero.actualLow;
+      var hRange = _dayRange(hero, weather.current);
+      var hHigh = hRange.high, hLow = hRange.low, hRain = 0, hCond = '';
       if (hero.hourly && hero.hourly.length > 0) {
         for (var hhi = 0; hhi < hero.hourly.length; hhi++) {
           var hs = hero.hourly[hhi];
@@ -1060,7 +1059,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         }
       }
       if (!hCond && hero.start && hero.start.condition) hCond = hero.start.condition;
-      var temp = (weather.current && typeof weather.current.temp === 'number') ? weather.current.temp : hHigh;
+      var temp = _nowReading(hero, weather.current);
+      if (temp == null) temp = hHigh;
       setHtml('fc-hero-emoji', _conditionIcon(hCond, 38));
       setText('fc-hero-cond', _shortCondition(hCond) || '--');
       var grade = _tempGradeClass(temp);
@@ -1903,6 +1903,90 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     _wireDemoBadge(slotEl, reason);
   }
 
+  // ── A day's high/low, from whatever shape the payload states it in ────────
+  // The hero printed "-- / --" while it printed a REAL current temperature
+  // (user report 2026-11), because its range read only `actualHigh/actualLow`:
+  // a cached day object, a mock scenario or a legacy payload carries the pair
+  // under another key, and an empty range is indistinguishable from a day with
+  // no temperatures at all. The provider's own names win; the other shapes and
+  // the day's peak/cold slots are the same statement, and today's own reading
+  // can only widen the range (the day still includes this hour).
+  function _numOf() {
+    for (var i = 0; i < arguments.length; i++) {
+      if (typeof arguments[i] === 'number' && isFinite(arguments[i])) return arguments[i];
+    }
+    return null;
+  }
+  function _dayRange(day, current) {
+    var hi = _numOf(day && day.actualHigh, day && day.high, day && day.tempHigh, day && day.hi);
+    var lo = _numOf(day && day.actualLow, day && day.low, day && day.tempLow, day && day.lo);
+    var peak = (day && day.peak) ? _numOf(day.peak.slot && day.peak.slot.temp, day.peak.temp) : null;
+    var cold = (day && day.cold) ? _numOf(day.cold.slot && day.cold.slot.temp, day.cold.temp) : null;
+    if (hi === null && peak !== null) hi = peak;
+    if (lo === null && cold !== null) lo = cold;
+    var cur = current ? _numOf(current.temp) : null;
+    if (cur !== null) {
+      hi = hi === null ? cur : Math.max(hi, cur);
+      lo = lo === null ? cur : Math.min(lo, cur);
+    }
+    return { high: hi, low: lo };
+  }
+
+  // ── "Now", re-read as the clock moves ──────────────────────────────────
+  // The card used to freeze the temperature it was painted with, so an app left
+  // open (or reopened hours later) still showed the reading from before — the
+  // OLD 'now' (user report 2026-11). The provider's `current` reading is fresh
+  // only while its own timestamp is recent; past that, the NEAREST 3-hour slot
+  // is the honest current reading, and it rolls forward on its own. The ticker
+  // below re-runs this every minute, so no hard refresh is ever needed.
+  function _nowReading(day, current) {
+    var cur = current ? _numOf(current.temp) : null;
+    var curDt = current ? _numOf(current.dt) : null;
+    var nowS = Math.floor(Date.now() / 1000);
+    var fresh = (curDt !== null && (nowS - curDt) <= 90 * 60);
+    if (cur !== null && (curDt === null || fresh)) return cur;
+    var nearest = null, bestDist = null;
+    var list = (day && day.hourly) || [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (!s || !s.slot || typeof s.slot.temp !== 'number') continue;
+      var dt = Number(s.dt);
+      if (!isFinite(dt) || dt <= 0) continue;
+      var dist = Math.abs(dt - nowS);
+      if (bestDist === null || dist < bestDist) { bestDist = dist; nearest = s.slot.temp; }
+    }
+    return nearest !== null ? nearest : cur;
+  }
+
+  function _refreshHeroNow(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var weather = slotEl.__fcWeather;
+    var hero = weather && weather.days && weather.days[0];
+    if (!hero) return;
+    var temp = _nowReading(hero, weather.current);
+    if (temp != null) {
+      var el = slotEl.querySelector('[data-bind="fc-hero-temp"]');
+      if (el) {
+        var txt = Math.round(temp) + '°';
+        if (el.textContent !== txt) el.textContent = txt;
+        if (el.classList) el.className = 'fc-hero-temp fc-grade-' + _tempGradeClass(temp);
+      }
+    }
+    var r = _dayRange(hero, weather.current);
+    var rEl = slotEl.querySelector('[data-bind="fc-hero-range"]');
+    if (rEl && r.high != null && r.low != null) {
+      var rTxt = Math.round(r.high) + '° / ' + Math.round(r.low) + '°';
+      if (rEl.textContent !== rTxt) rEl.textContent = rTxt;
+    }
+  }
+
+  function _ensureNowTicker(slotEl) {
+    if (!slotEl || slotEl.__fcNowTimer || typeof setInterval !== 'function') return;
+    slotEl.__fcNowTimer = setInterval(function () {
+      try { _refreshHeroNow(slotEl); } catch (_) { /* keep the last paint */ }
+    }, 60 * 1000);
+  }
+
   function _renderLive(slotEl, weather) {
     _clearDemoInteraction(slotEl);
     var root = slotEl && slotEl.querySelector ? slotEl.querySelector('.widget') : null;
@@ -1925,6 +2009,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     _wireModeSwitcher(slotEl);
     // Whole-card tap → Forecast Detail on any host (see _bindCardTapToFull).
     _bindCardTapToFull(slotEl);
+    // Keep "now" now: the payload is remembered on the slot and a one-minute
+    // ticker re-reads the current hour from it (old → next 3-hour slot).
+    slotEl.__fcWeather = weather;
+    _ensureNowTicker(slotEl);
   }
 
   // ── Today hourly fold (user request): collapse the hourly strip, persisted
@@ -2434,6 +2522,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         }
         try { window.PluginEventBus.off('weather', 'data:updated', _handleWeatherUpdate); } catch (_) {}
       }
+      if (slotEl.__fcNowTimer) {
+        try { clearInterval(slotEl.__fcNowTimer); } catch (_) {}
+        slotEl.__fcNowTimer = null;
+      }
+      slotEl.__fcWeather = null;
       slotEl.__fcLiveKey = null;
       slotEl.__fcHomeKey = null;
       // Drop the surface flag with the markup: a slot re-used by another
