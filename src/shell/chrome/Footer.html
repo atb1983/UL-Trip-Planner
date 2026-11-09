@@ -257,7 +257,17 @@
     border-color: rgba(239, 68, 68, 0.6) !important;
     background: rgba(239, 68, 68, 0.18) !important;
   }
+  /* The icon span is its own centred box (user request: "justify center").
+     The pill already centres its flex line, but a plain inline span sized by
+     the emoji's own line box does not sit on that centre: ☀️ carries a
+     variation selector and emoji-font bearings that push the glyph off the
+     pill's middle. A zero-leading inline-flex box centres the glyph itself,
+     and the SVG alarm glyph (same class) is centred the same way. No fixed
+     width/height, so the emoji's wider-than-em box is not clipped. */
   #shell-footer .footer-night-ico {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     font-size: 12px;
     line-height: 1;
   }
