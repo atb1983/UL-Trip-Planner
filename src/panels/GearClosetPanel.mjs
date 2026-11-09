@@ -693,7 +693,7 @@
     if (img) {
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (mirrors _cardVisual's XSS-safe img contract, AGENTS.md §3.6).
-      return '<button type="button" class="gc-td-name-ico gc-td-name-ico--img gc-td-name-visual" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="View image" aria-label="View image of ' + _esc(item.name || item.displayName || 'item') + '"><img class="gc-td-name-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" /></button>';
+      return '<button type="button" class="gc-td-name-ico gc-td-name-ico--img gc-td-name-visual" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '" aria-label="' + _esc(_t('panel.gearCloset.viewImageOf', 'View image of {name}').replace(/\{name\}/g, item.name || item.displayName || _t('panel.gearCloset.item', 'item'))) + '"><img class="gc-td-name-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" /></button>';
     }
     var glyph = _subCatIcon(item)
       || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '')
@@ -865,7 +865,7 @@
       + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '" aria-label="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '">' + _esc(item.brand || '—') + '</button></td>'
       + '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>'
       + '<td class="gc-td-wt"><button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editWeight', 'Edit weight (grams)') + '" aria-label="' + _t('panel.gearCloset.editWeightAria', 'Edit weight in grams') + '">' + _fmtWeight(w) + '</button></td>'
-      + '<td class="gc-td-temp" title="Best for temperature">' + _esc(tempLabel) + '</td>'
+      + '<td class="gc-td-temp" title="' + _esc(_t('panel.gearCloset.tempTitle', 'Best for temperature')) + '">' + _esc(tempLabel) + '</td>'
       + (linkUrl
           ? '<td class="gc-td-link"><a class="gc-td-link-ico" href="' + _esc(linkUrl) + '" target="_blank" rel="noopener noreferrer" title="' + _t('panel.gearCloset.openProductPage', 'Open product page') + '" aria-label="' + _t('panel.gearCloset.openProductPageAria', 'Open product page of') + ' ' + _esc(item.name || item.displayName || 'item') + '">🔗</a></td>'
           : '<td class="gc-td-link"></td>')
@@ -4001,7 +4001,7 @@
         // No surviving node (or a non-browser test DOM): keep the old full
         // swap, but RE-BIND the replacement close button so it never dangles.
         actionsEl.innerHTML = built.headerActions
-          + '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="Close">✕</button>';
+          + '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="' + _esc(_t('panel.gearCloset.close', 'Close')) + '">✕</button>';
         var freshClose = actionsEl.querySelector('.insp-subpanel-close');
         if (freshClose && typeof freshClose.addEventListener === 'function') {
           freshClose.addEventListener('click', function (e) {
@@ -4386,14 +4386,14 @@
     for (var ab = 0; ab < actBadges.length; ab++) {
       badgeChips += '<span class="sp-detail-badge sp-detail-badge--act" role="listitem">' + _esc(actBadges[ab]) + '</span>';
     }
-    var badgeHtml = badgeChips ? '<div class="sp-detail-badges" role="list" aria-label="Best for temperature and activity">' + badgeChips + '</div>' : '';
+    var badgeHtml = badgeChips ? '<div class="sp-detail-badges" role="list" aria-label="' + _esc(_t('panel.gearCloset.bestForBadges', 'Best for temperature and activity')) + '">' + badgeChips + '</div>' : '';
 
     var heroHtml = hasImg
       ? '<div class="sp-detail-media" style="background-image:url(\'' + _escUrl(item.imgUrl) + '\')">'
         + '<div class="sp-detail-media-overlay">'
         + '<div class="sp-detail-hero-name sp-detail-media-name">' + itemName + '</div>'
         + badgeHtml
-        + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="View Full Image">🔍 View Image</button>'
+        + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewFullImage', 'View image')) + '">🔍 ' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '</button>'
         + '</div>'
         + '</div>'
       : '<div class="sp-detail-hero-visual">'
@@ -4410,7 +4410,7 @@
       + '<div class="sp-detail-weight-label">Weight</div>'
       + '<div class="sp-detail-weight-val">' + formattedWeight + '</div>'
       + '</div>'
-      + '<button type="button" class="sp-detail-weight-type ' + typeBadgeClass + '" data-gc-detail="cycle-type" data-gc-idx="' + idx + '" title="Click to cycle weight type: Base / Worn / Consumable" style="cursor:pointer;border:none;">' + typeEmoji + ' ' + typeLabel + '</button>'
+      + '<button type="button" class="sp-detail-weight-type ' + typeBadgeClass + '" data-gc-detail="cycle-type" data-gc-idx="' + idx + '" title="' + _esc(_t('panel.gearCloset.cycleWeightType', 'Click to cycle weight type: Base / Worn / Consumable')) + '" style="cursor:pointer;border:none;">' + typeEmoji + ' ' + typeLabel + '</button>'
       + '</div>';
 
     // Specs grid (mockup 2-col cards). Cards only render when the field has
@@ -4513,8 +4513,8 @@
     var footerActions = '<div class="sp-detail-actions">'
       + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
       + '<span class="sp-detail-more-wrap">'
-      + '<button type="button" class="sp-detail-more" data-gc-detail-more aria-haspopup="menu" aria-expanded="false" aria-label="Item options" title="Item options"><span aria-hidden="true">⋯</span></button>'
-      + '<div class="sp-detail-more-menu" role="menu" aria-label="Item options" hidden>' + overflowItems + '</div>'
+      + '<button type="button" class="sp-detail-more" data-gc-detail-more aria-haspopup="menu" aria-expanded="false" aria-label="' + _esc(_t('panel.gearCloset.itemOptions', 'Item options')) + '" title="' + _esc(_t('panel.gearCloset.itemOptions', 'Item options')) + '"><span aria-hidden="true">⋯</span></button>'
+      + '<div class="sp-detail-more-menu" role="menu" aria-label="' + _esc(_t('panel.gearCloset.itemOptions', 'Item options')) + '" hidden>' + overflowItems + '</div>'
       + '</span>'
       + '</div>';
     var html = '<div class="sp-detail-wrap">'
@@ -4830,12 +4830,12 @@
     if (!f || f.coveragePct == null) return '';
     var covCls = f.coveragePct >= 90 ? 'gcr-finding--ok' : (f.coveragePct >= 50 ? 'gcr-finding--mid' : 'gcr-finding--warn');
     return '<div class="gcr-findings">'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + covCls + '" data-gcr-find="coverage" title="Filter the closet to the Clothing items that score this coverage">🧥 <strong>' + f.coveragePct + '%</strong> coverage</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.gaps === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="gaps" title="Filter to Clothing in the bands that still have gaps">🩹 <strong>' + f.gaps + '</strong> ' + (f.gaps === 1
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + covCls + '" data-gcr-find="coverage" title="' + _esc(_t('panel.gearCloset.findCoverageTitle', 'Filter the closet to the Clothing items that score this coverage')) + '">🧥 <strong>' + f.coveragePct + '%</strong> coverage</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.gaps === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="gaps" title="' + _esc(_t('panel.gearCloset.findGapsTitle', 'Filter to Clothing in the bands that still have gaps')) + '">🩹 <strong>' + f.gaps + '</strong> ' + (f.gaps === 1
         ? _t('panel.gearCloset.recoGap', 'gap area')
         : _t('panel.gearCloset.recoGaps', 'gap areas')) + '</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.duplicates === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="dup" title="Filter to the duplicate items (same name &amp; category)">♻️ <strong>' + f.duplicates + '</strong> dup' + (f.shed ? ' · shed <strong>' + _fmtWeight(f.shed) + '</strong>' : '') + '</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="redundant" title="Filter to the redundant same-role items">🔁 <strong>' + f.redundant + '</strong> redundant</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.duplicates === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="dup" title="' + _esc(_t('panel.gearCloset.findDupTitle', 'Filter to the duplicate items (same name & category)')) + '">♻️ <strong>' + f.duplicates + '</strong> dup' + (f.shed ? ' · shed <strong>' + _fmtWeight(f.shed) + '</strong>' : '') + '</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="redundant" title="' + _esc(_t('panel.gearCloset.findRedundantTitle', 'Filter to the redundant same-role items')) + '">🔁 <strong>' + f.redundant + '</strong> redundant</button>'
       + '</div>';
   }
 
