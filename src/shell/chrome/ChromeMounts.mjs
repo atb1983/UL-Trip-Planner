@@ -2516,11 +2516,13 @@ function globalMountFooter(container) {
       });
     } catch (_) { /* best-effort */ }
   };
-  // ── Footer timers / alarms (user request): next-event countdown chip +
+  // ── Footer timers / alarms (user request): next-event countdown +
   // preset alarms (warn 30m before sunset, alarm at trip start), quick
   // timers (5/15/30/60m) and a stopwatch. Presets persist under
-  // td_footer_alarms; timers/stopwatch are session state. ALL of it is
-  // best-effort: a timer must never break the clock.
+  // td_footer_alarms, the quick timer end under td_footer_quick_timer
+  // (survives refresh; an already-expired one fires once on load).
+  // The stopwatch stays session state. ALL of it is best-effort: a
+  // timer must never break the clock.
   var _footerQuickTimerEnd = null;
   var _footerFired = {};
   var _footerSwElapsedMs = 0;
@@ -2554,6 +2556,26 @@ function globalMountFooter(container) {
         window.localStorage.setItem('td_footer_alarms', JSON.stringify(cur));
       }
     } catch (_) {}
+  };
+  const _footerQuickTimerSave = function (end) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      if (end == null) window.localStorage.removeItem('td_footer_quick_timer');
+      else window.localStorage.setItem('td_footer_quick_timer', String(end));
+    } catch (_) {}
+  };
+  const _footerQuickTimerLoad = function () {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return null;
+      var raw = window.localStorage.getItem('td_footer_quick_timer');
+      if (!raw) return null;
+      var end = Number(raw);
+      if (!Number.isFinite(end) || end <= 0) return null;
+      // Sanity: a quick timer is at most 1h; a far-future timestamp is
+      // stale/corrupt — drop it rather than arming a phantom countdown.
+      if (end > Date.now() + 2 * 3600000) return null;
+      return end;
+    } catch (_) { return null; }
   };
   const _footerSunsetDate = function (now) {
     try {
@@ -2645,6 +2667,7 @@ function globalMountFooter(container) {
           _footerFired[key] = true;
           _footerFire('Timer', _topbarT('shell.footer.timerIn', 'Timer') + ' — ' + _topbarT('shell.footer.now', 'now'));
           _footerQuickTimerEnd = null;
+          _footerQuickTimerSave(null);
         }
       }
       var al = _footerAlarmsGet();
@@ -3248,6 +3271,7 @@ function globalMountFooter(container) {
             var mins = parseInt(btn.getAttribute('data-timer-min'), 10) || 0;
             if (mins > 0) {
               _footerQuickTimerEnd = Date.now() + mins * 60000;
+              _footerQuickTimerSave(_footerQuickTimerEnd);
               _footerPaintNextEvent(new Date());
               _footerPaintAlarms(new Date());
             }
@@ -3322,6 +3346,13 @@ function globalMountFooter(container) {
   // the pre-paint frame with its fixed clock-window fallback; this keeps a
   // re-mounted footer from ever disagreeing with the stored value.
   _nightModeSync();
+  // Restore a persisted quick timer (refresh / navigation must not
+  // silently disarm it). An end already in the past fires once on the
+  // first clock tick via _footerCheckAlarms.
+  try {
+    var _restoredTimer = _footerQuickTimerLoad();
+    if (_restoredTimer != null) _footerQuickTimerEnd = _restoredTimer;
+  } catch (_) {}
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
   render(initial);
   _startFooterClock();
