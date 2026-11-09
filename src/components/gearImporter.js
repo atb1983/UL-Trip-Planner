@@ -90,6 +90,17 @@
     window.globalImportDefaultGear = async function (options) {
       options = options || {};
       var onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+      var _t = function (k, fb) {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalT === 'function') return window.globalT(k, fb) || fb || k;
+        } catch (_) {}
+        return fb || k;
+      };
+      var _tf = function (k, fb, vars) {
+        var s = _t(k, fb);
+        if (vars) { for (var vk in vars) { if (Object.prototype.hasOwnProperty.call(vars, vk)) s = String(s).split('{' + vk + '}').join(String(vars[vk])); } }
+        return s;
+      };
       var report = function (percent, msg, meta) {
         // meta: toast type ('info'/'success'/'warning'/'error') when no progress
         // callback, or an item name for the dialog's per-item feed.
@@ -108,7 +119,7 @@
         // USER REQUEST (2026-08): sample gear is GENERATED from the canonical
         // GearKit catalog (defined in src/onboarding/Onboarding_Welcome.html)
         // — the old /fixtures/atb1983's Pack.csv fetch is gone.
-        report(2, 'Generating starter gear…', 'info');
+        report(2, _t('panel.gearCloset.defaultsGenerating', 'Generating starter gear…'), 'info');
         var safeMasterData = (typeof window.globalGenerateSampleGear === 'function')
           ? window.globalGenerateSampleGear()
           : [];
@@ -129,7 +140,7 @@
           var it = safeMasterData[end - 1];
           if (it) name = it.name || it.item || it.displayName || '';
           var pct = 5 + Math.round((end / totalItems) * 40); // 5% → 45%
-          report(pct, 'Adding gear (' + end + '/' + totalItems + ')…', name);
+          report(pct, _tf('panel.gearCloset.defaultsAdding', 'Adding gear ({n}/{total})…', { n: end, total: totalItems }), name);
           await yieldToPaint();
         }
 
@@ -140,7 +151,7 @@
         // already has every row it needs. Cache first, then try the server, and
         // say plainly when the cloud copy is pending. Only an unavailable
         // generator is a real failure.
-        report(50, 'Saving gear on this device…', 'info');
+        report(50, _t('panel.gearCloset.defaultsSavingDevice', 'Saving gear on this device…'), 'info');
         await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
         // …and into the closet every reader actually resolves through, via its
         // ONE owner. Seeding only the server + IndexedDB left `td_gear_closet`
@@ -170,7 +181,7 @@
         } catch (_) { /* bookkeeping must never fail the import */ }
 
         var seedErr = null;
-        report(60, 'Syncing ' + totalItems + ' items to your workspace…', 'info');
+        report(60, _tf('panel.gearCloset.defaultsSyncing', 'Syncing {n} items to your workspace…', { n: totalItems }), 'info');
         try {
           if (window.API && typeof window.API.rpc === 'function') {
             await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
@@ -181,7 +192,7 @@
           seedErr = e;
           console.warn('[gear] default-gear seed failed:', (e && e.message) || e);
           if (typeof globalShowToast === 'function') {
-            globalShowToast('Gear saved on this device — the cloud copy will sync when you are back online.', 'warning');
+            globalShowToast(_t('panel.gearCloset.defaultsSyncPending', 'Gear saved on this device — the cloud copy will sync when you’re back online.'), 'warning');
           }
         }
 
@@ -193,7 +204,7 @@
           }
         } catch (_) { /* the cache must never break the import */ }
 
-        report(95, 'Finishing up…');
+        report(95, _t('panel.gearCloset.defaultsFinishing', 'Finishing up…'));
         if (typeof window.loadAllGearManager === 'function') {
           window.loadAllGearManager();
         } else if (window.parent && typeof window.parent.loadAllGearManager === 'function') {
@@ -202,11 +213,11 @@
           window.invalidateAllGearCache();
         }
 
-        report(100, 'Gear Closet successfully imported!', 'success');
+        report(100, _t('panel.gearCloset.defaultsSuccess', 'Gear Closet successfully imported!'), 'success');
         return safeMasterData.length;
       } catch (err) {
         console.error(err);
-        if (typeof globalShowToast === 'function') globalShowToast('Failed to import default gear: ' + (err && err.message), 'error');
+        if (typeof globalShowToast === 'function') globalShowToast(_tf('panel.gearCloset.defaultsFailed', 'Failed to import default gear: {msg}', { msg: (err && err.message) || '' }), 'error');
         // Rethrow so the caller's own failure path runs. Swallowing it left the
         // dialog painting a SUCCESS results view ("Import Completed", "0 items")
         // for an import that never happened — the failure was reported by a
