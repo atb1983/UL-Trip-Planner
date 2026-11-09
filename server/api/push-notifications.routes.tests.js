@@ -50,6 +50,40 @@ test('push register stores user token', async () => {
   assert.deepEqual(seen, { userId: 'u1', token: 'abc', platform: 'android', deviceId: 'd1' });
 });
 
+test('push unregister requires authentication', async () => {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/push', createPushNotificationsRouter({
+    pushService: { unregisterToken: async () => ({ ok: true }) },
+    // The mounted router in server.js uses the real guard; this pins that the
+    // route is actually BEHIND it rather than validating first.
+    ensureAuthenticated: (_req, res) => res.status(401).json({ error: 'Authentication required.' }),
+    rateLimit: (_req, _res, next) => next(),
+  }));
+  const res = await requestJson(app, 'POST', '/api/push/unregister', { token: 'abc' });
+  assert.equal(res.status, 401);
+  assert.equal(res.json.ok, undefined);
+});
+
+test('push unregister validates token or deviceId', async () => {
+  const app = appWith({ unregisterToken: async () => ({ ok: true }) });
+  const res = await requestJson(app, 'POST', '/api/push/unregister', {});
+  assert.equal(res.status, 400);
+});
+
+test('push unregister scopes the delete to the authenticated user', async () => {
+  let seen;
+  const app = appWith({ unregisterToken: async (args) => { seen = args; return { ok: true }; } }, { _id: 'u1' });
+  // A userId in the body must not retarget another account: the schema strips
+  // it and the route passes the SESSION user, which is what the service turns
+  // into `{ userId, token }` — the filter that keeps this deletion the owner's.
+  const res = await requestJson(app, 'POST', '/api/push/unregister', { token: 'tok-1', deviceId: 'd1', userId: 'u2' });
+  assert.equal(res.status, 200);
+  assert.equal(seen.userId, 'u1');
+  assert.equal(seen.token, 'tok-1');
+  assert.equal(seen.deviceId, 'd1');
+});
+
 test('push test send routes to current user', async () => {
   let seen;
   const app = appWith({ sendToUser: async (args) => { seen = args; return { ok: true, sent: 1, failed: 0 }; } });
