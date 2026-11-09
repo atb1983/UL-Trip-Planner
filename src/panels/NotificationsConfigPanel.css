@@ -22,19 +22,14 @@
 }
 
 /* ── Status + save badge ──────────────────────────────────────────── */
+/* Offline-guidance note. It used to render as a filled strip ABOVE the
+   header hero, which pushed the panel's own title down and read as a warning.
+   It is a footnote under the list now — the claim still holds, the box doesn't. */
 .notif-category-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 10px;
-  padding: 7px 10px;
-  border-radius: 9px;
-  color: var(--text-tertiary, #94a3b8);
-  background: rgba(148, 163, 184, 0.07);
-  border: 1px solid rgba(148, 163, 184, 0.12);
+  margin: 14px 4px 0;
   font-size: 10px;
-  font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.5;
+  color: var(--text-tertiary, #94a3b8);
 }
 .cfg-save-badge {
   display: inline-flex;

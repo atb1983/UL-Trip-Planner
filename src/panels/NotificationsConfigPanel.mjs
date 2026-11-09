@@ -226,7 +226,7 @@ function _buildGroupedSections() {
   return { groups: groups, ordered: ordered, pluginMap: pluginMap };
 }
 
-function _notificationsConfigBuildBodyHtml(prefix, quietHours) {
+function _notificationsConfigBuildBodyHtml(note, quietHours) {
   var prefs = {};
   try {
     if (typeof window.globalGetNotificationPrefs === 'function') {
@@ -331,7 +331,6 @@ function _notificationsConfigBuildBodyHtml(prefix, quietHours) {
 
   return ''
     + '<div class="notif-cfg">'
-    +   (prefix || '')
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
     +   '<div class="notif-cfg-head">'
     +     '<span class="notif-cfg-head-icon" aria-hidden="true">🔔</span>'
@@ -357,6 +356,9 @@ function _notificationsConfigBuildBodyHtml(prefix, quietHours) {
     +   '</div>'
     +   '<div class="notif-cfg-sub">' + sectionsHtml + '</div>'
     +   '<div class="notif-cfg-search-empty" data-notif-search-empty hidden role="status">' + _t('notif.search.noResults', 'No notifications match your search.') + '</div>'
+    // Footnote, not a banner: the panel's own title leads, and the offline
+    // guidance reads last, under the list it applies to.
+    +   (note || '')
     + '</div>';
 }
 
@@ -375,7 +377,7 @@ function notificationsConfigPanelMount(slotEl) {
   if (!slotEl) return;
   // Keep notification categories visible even when individual plugin sources
   // vary; this gives users a consistent safety/planning/engagement grouping.
-  var categoryStatus = '<div class="notif-category-status" role="status" aria-live="polite">Safety and planning alerts stay available offline when already scheduled.</div>';
+  var categoryStatus = '<div class="notif-category-status">Safety and planning alerts stay available offline when already scheduled.</div>';
   // Plugin-level gate: if the notifications plugin is disabled, show a
   // disabled message instead of the config UI.
   var notificationsPluginEnabled = true;
