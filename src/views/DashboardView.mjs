@@ -2534,7 +2534,7 @@ function globalUpdateCanvasTools() {
           }
         }
         if (!opened && typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Widgets', (window.globalT&&window.globalT('toast.widget.panelUnavailable','Widget panel is not available right now.'))||'Widget panel is not available right now.', { variant: 'warning', duration: 3000 });
+          window.globalShowToast((window.globalT&&window.globalT('widget.gallery.title','Widget Gallery'))||'Widget Gallery', (window.globalT&&window.globalT('toast.widget.panelUnavailable','Widget panel is not available right now.'))||'Widget panel is not available right now.', { variant: 'warning', duration: 3000 });
         }
       } catch (_) { /* best-effort */ }
     });
