@@ -793,6 +793,44 @@ async function runTests() {
       'no Starlink pass advisory when the celestial plugin is off (got: ' + off.slice(0, 160) + ')');
   });
 
+  await tester.group('a Starlink pass OUTSIDE the trip window lands in the out-of-window list', (t) => {
+    // User request: "there are other elements outside the trip such as the
+    // starlink pass tonight that could be added to that outside your trip
+    // window". A pass dated before the trip is still worth knowing, but it is
+    // not this trip's sky — it is an OPPORTUNITY, so it carries the honest
+    // "outside your trip window" wording and stays out of the warning counts.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Test","activity":"hike","startDate":"2026-08-20T06:00","durationDays":2,"intensity":"mod"}',
+        'plugin_celestial': 'true'
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.StarlinkDataService = {
+      getCached: function () {
+        return { passes: { passes: [{ timeMs: new Date('2026-08-14T06:19:00').getTime() }] } };
+      }
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    // The digest card shows what applies to the trip; an out-of-window entry
+    // is not one of those (the out-of-window weather rows behave the same),
+    // so it must NOT be claimed here as tonight’s sky.
+    t.assert(list.indexOf('Starlink pass tonight') === -1,
+      'the digest does not claim an out-of-window pass as this trip’s sky (got: ' + list.slice(0, 220) + ')');
+    // …but it IS filed as an outside-the-window advisory, which is the list the
+    // full Insights panel splits into its own section.
+    t.assert(/outWinAdvisories\.push\(\{[\s\S]{0,300}satellitePassOutsideSub/.test(mjsSrc),
+      'the pass is pushed into the out-of-window list, with its own wording');
+    t.assert(/satellitePassOutsideSub[\s\S]{0,200}outsideTrip: true/.test(mjsSrc)
+      && /_passOut/.test(mjsSrc),
+      'and carries outsideTrip so no surface counts it as a hazard');
+    t.assert(/trains of satellites may be visible/.test(mjsSrc)
+      && /_passOut\) \{\s*outWinAdvisories/.test(mjsSrc),
+      'the in-window wording is reserved for passes inside the trip window');
+  });
+
   await tester.group('demo string feel ("-8°C") still fires cold advisories', (t) => {
     // Providers format feels-like as a string ("-8°C"). Math.round on that
     // string is NaN, which silently dropped every temperature advisory in
