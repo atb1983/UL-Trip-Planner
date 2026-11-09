@@ -3975,6 +3975,7 @@ window.globalOpenAccountFeedbackModal = function() {
         </select>
         <textarea id="dialog-feedback-text" placeholder="Describe your feedback, bug, or feature idea..." required style="width:100%;min-height:100px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;resize:vertical;outline:none;font-family:inherit;transition:border 0.2s;line-height:1.5;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'"></textarea>
         <button id="dialog-feedback-btn" onclick="window.globalHandleSendFeedback()" style="width:100%;background:linear-gradient(135deg,#3498db,#2980b9);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">Send Message</button>
+        <div style="font-size:10px;color:#94a3b8;text-align:center;line-height:1.4;">Build, OS and screen details are attached automatically to help reproduce the issue.</div>
         <div id="dialog-feedback-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
       </div>
     </div>`
@@ -4110,6 +4111,43 @@ window.globalOpenAccountDialog = function(type) {
   }
   window.globalHandleDeleteAccount = globalHandleDeleteAccount;
 
+  // Auto-attached diagnostics for feedback (user request): build version,
+  // environment, OS and viewport — so a bug report arrives with enough
+  // context to reproduce it. Deliberately SAFE fields only: no cookies,
+  // no tokens, no query string (pathname only). Every read is guarded;
+  // a missing field is simply omitted (server schema is all-optional).
+  function buildFeedbackDiagnostics() {
+    const d = {};
+    try {
+      let buildVersion = '';
+      try { buildVersion = (typeof CLIENT_VERSION_ID !== 'undefined' && CLIENT_VERSION_ID) ? String(CLIENT_VERSION_ID).trim() : ''; } catch (_) {}
+      if (buildVersion) d.buildVersion = buildVersion.slice(0, 80);
+      let buildMode = '';
+      try {
+        const stamp = (window.__BUILD_STAMP && window.__BUILD_STAMP.mode) || window.__APP_MODE || '';
+        if (stamp === 'production' || stamp === 'development') buildMode = stamp;
+        else if (buildVersion && buildVersion !== 'local-dev') buildMode = 'production';
+        else buildMode = 'development';
+      } catch (_) {}
+      if (buildMode) d.buildMode = buildMode;
+      try { if (navigator.platform) d.osPlatform = String(navigator.platform).slice(0, 80); } catch (_) {}
+      try { if (navigator.userAgent) d.userAgent = String(navigator.userAgent).slice(0, 500); } catch (_) {}
+      try { if (typeof localStorage !== 'undefined' && localStorage.getItem('td_locale')) d.appLocale = String(localStorage.getItem('td_locale')).slice(0, 20); } catch (_) {}
+      try { if (navigator.language) d.browserLocale = String(navigator.language).slice(0, 32); } catch (_) {}
+      try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz) d.timezone = String(tz).slice(0, 64); } catch (_) {}
+      try { if (window.screen && window.screen.width && window.screen.height) d.screen = window.screen.width + 'x' + window.screen.height; } catch (_) {}
+      try { if (window.innerWidth && window.innerHeight) d.viewport = window.innerWidth + 'x' + window.innerHeight; } catch (_) {}
+      try { if (typeof window.devicePixelRatio === 'number') d.dpr = String(window.devicePixelRatio).slice(0, 16); } catch (_) {}
+      try { d.online = navigator.onLine ? 'online' : 'offline'; } catch (_) {}
+      try { const c = navigator.connection; if (c && c.effectiveType) d.effectiveType = String(c.effectiveType).slice(0, 20); } catch (_) {}
+      try { const m = window.globalShellMode && window.globalShellMode.currentMode; if (m) d.shellMode = String(m).slice(0, 32); } catch (_) {}
+      try { if (window.location && window.location.pathname) d.page = String(window.location.pathname).slice(0, 128); } catch (_) {}
+      try { d.capturedAt = new Date().toISOString().slice(0, 40); } catch (_) {}
+    } catch (_) { /* best-effort */ }
+    return d;
+  }
+  window.buildFeedbackDiagnostics = buildFeedbackDiagnostics;
+
   function globalHandleSendFeedback() {
     const text = (document.getElementById('dialog-feedback-text') || document.getElementById('profile-feedback-text'))?.value || '';
     const type = document.getElementById('dialog-feedback-type')?.value || 'feedback';
@@ -4127,7 +4165,7 @@ window.globalOpenAccountDialog = function(type) {
     fetch('/api/feedback', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, type })
+      body: JSON.stringify({ text, type, diagnostics: buildFeedbackDiagnostics() })
     })
       .then(res => res.json().then(data => ({ status: res.status, data })))
       .then(({ status, data }) => {
