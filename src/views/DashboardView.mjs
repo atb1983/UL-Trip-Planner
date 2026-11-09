@@ -1064,6 +1064,24 @@ function _applyWidgetOrderToGrid(grid, order) {
     var ib = idxMap[b.id] === undefined ? 1e9 : idxMap[b.id];
     return ia - ib;
   });
+  // Only re-append when the order actually changed. appendChild() on a node
+  // that is already in place still removes and re-inserts it, which cancels
+  // and restarts every CSS animation in its subtree: the Inspiration hero's
+  // entrance replayed on each arrange pass, so the card visibly flashed while
+  // its first idea loaded (user report). A settled grid is left untouched.
+  var current = [];
+  for (var c = 0; c < kids.length; c++) {
+    var currentKid = kids[c];
+    if (currentKid && currentKid.getAttribute && currentKid.getAttribute('data-widget') &&
+        currentKid.parentNode === grid) {
+      current.push(currentKid);
+    }
+  }
+  var settled = current.length === slots.length;
+  for (var s = 0; settled && s < slots.length; s++) {
+    if (current[s] !== slots[s]) settled = false;
+  }
+  if (settled) return;
   for (var k = 0; k < slots.length; k++) grid.appendChild(slots[k]);
 }
 
