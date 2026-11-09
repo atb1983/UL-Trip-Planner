@@ -336,6 +336,51 @@ const tester = new Tester();
     }
   }
 
+  // ── Notifications tier move (2026-11) ──────────────────────────────────
+  // Same one-time migration as Network: the Pro-era tier pin left
+  // plugin_notifications='false' on basic accounts that never chose it.
+  {
+    const nsStart = 'function _seedNotificationsBasicDefault(';
+    const nsIdx = source.indexOf(nsStart);
+    const nsSource = nsIdx > -1 ? braceMatchedSource(source, nsIdx) : null;
+    if (!nsSource) throw new Error('could not isolate _seedNotificationsBasicDefault');
+    const runNotificationsSeed = function (localValues) {
+      const store = Object.assign({}, localValues);
+      const localStorage = {
+        getItem(key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+        setItem(key, value) { store[key] = String(value); },
+        removeItem(key) { delete store[key]; },
+      };
+      const sandbox = { localStorage, window: {}, console: { log() {}, warn() {}, error() {} } };
+      vm.createContext(sandbox);
+      vm.runInContext(nsSource, sandbox);
+      const wrote = sandbox._seedNotificationsBasicDefault();
+      return { store, wrote };
+    };
+
+    {
+      const r = runNotificationsSeed({ plugin_notifications: 'false' });
+      tester.assert(r.store.plugin_notifications === undefined && r.wrote === true,
+        'the Pro-era plugin_notifications=false pin is cleared once');
+      tester.assert(r.store.plugin_notifications_tier_seed === '1',
+        'the notifications marker records that the migration ran');
+    }
+    {
+      const r = runNotificationsSeed({ plugin_notifications: 'false', plugin_notifications_tier_seed: '1' });
+      tester.assert(r.store.plugin_notifications === 'false' && r.wrote === false,
+        'a later explicit notifications OFF survives (the marker stops the seed)');
+    }
+    {
+      const r = runNotificationsSeed({ plugin_notifications: 'true' });
+      tester.assert(r.store.plugin_notifications === 'true', 'an explicit notifications ON is left untouched');
+    }
+    {
+      const r = runNotificationsSeed({});
+      tester.assert(r.store.plugin_notifications === undefined && r.wrote === false,
+        'fresh install writes no notifications flag (the plugin default is on)');
+    }
+  }
+
   if (tester.report()) {
     console.log('PluginsManager.migration.tests.js: passed');
   } else {

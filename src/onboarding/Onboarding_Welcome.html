@@ -818,6 +818,10 @@
       // account (user request): it gates data fetches, so a fresh install
       // should start with the control visible rather than off.
       plugin_network: 'true',
+      // Notifications is a Basic plugin (2026-11) and ON for every new
+      // account (user request). Individual notification types keep their own
+      // tier gate; the plugin switch no longer hides the feed from Basic.
+      plugin_notifications: 'true',
       plugin_hydration: isPro ? 'true' : 'false',
       plugin_sponsorslideshow: 'true',
       activity_Walk: 'true',
