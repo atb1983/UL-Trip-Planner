@@ -8329,10 +8329,10 @@ function atShowSocialShareCard() {
               bodyHtml: '<iframe srcdoc="' + escaped + '" allow="popups" style="border:0; width:100%; height:80vh; min-height:600px; background:transparent; border-radius:8px;"></iframe>'
             });
           } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-            try { window.globalShowToast('Social card not available'); } catch (_) {}
+            try { window.globalShowToast(((window.globalT&&window.globalT('toast.social.unavailable','Social card not available'))||'Social card not available')); } catch (_) {}
           }
         } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          try { window.globalShowToast('Social card could not be generated'); } catch (_) {}
+          try { window.globalShowToast(((window.globalT&&window.globalT('toast.social.generateFailed','Social card could not be generated'))||'Social card could not be generated')); } catch (_) {}
         }
       })
       .catch(function () {
@@ -8340,12 +8340,12 @@ function atShowSocialShareCard() {
           try { window.globalCloseTopmostModal(); } catch (_) {}
         }
         if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          try { window.globalShowToast('Social card could not be generated'); } catch (_) {}
+          try { window.globalShowToast(((window.globalT&&window.globalT('toast.social.generateFailed','Social card could not be generated'))||'Social card could not be generated')); } catch (_) {}
         }
       });
   } else {
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('Social card not available'); } catch (_) {}
+      try { window.globalShowToast(((window.globalT&&window.globalT('toast.social.unavailable','Social card not available'))||'Social card not available')); } catch (_) {}
     }
   }
 }
@@ -11424,7 +11424,7 @@ function atWireWrapHub(canvas) {
     try {
       var wps = atWrapTripRouteWaypoints();
       if (!wps.length) {
-        try { if (typeof window.globalShowToast === 'function') window.globalShowToast('No route loaded to export.', 'warn'); } catch (_) {}
+        try { if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.trip.noRouteExport','No route loaded to export.'))||'No route loaded to export.'), 'warn'); } catch (_) {}
         return;
       }
       var mapL = (typeof window !== 'undefined') ? window.mapLeaflet : null;
@@ -11445,7 +11445,7 @@ function atWireWrapHub(canvas) {
       }
     } catch (_) {}
     if (!done) {
-      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('GPX export unavailable.', 'warn'); } catch (_) {}
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.trip.gpxUnavailable','GPX export unavailable.'))||'GPX export unavailable.'), 'warn'); } catch (_) {}
     }
   }
 
@@ -11540,7 +11540,7 @@ function atWireWrapHub(canvas) {
       done = true;
     } catch (_) {}
     if (!done) {
-      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Social card export unavailable.', 'warn'); } catch (_) {}
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.trip.socialExportUnavailable','Social card export unavailable.'))||'Social card export unavailable.'), 'warn'); } catch (_) {}
     }
   }
 
@@ -16854,7 +16854,7 @@ function globalDeployMission(opts) {
   // Zero hazards auto-satisfy the Brief step — no confirm required to start.
   if (!atWeatherStepSatisfied(tdTripConfirmState)) {
     if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('Confirm the conditions before starting.'); } catch (_) {}
+      try { window.globalShowToast(((window.globalT&&window.globalT('toast.trip.confirmConditions','Confirm the conditions before starting.'))||'Confirm the conditions before starting.')); } catch (_) {}
     }
     return;
   }
@@ -17987,7 +17987,7 @@ function globalDiscardActiveTrip() {
     atClearActiveTripState(false);
     tdTripConfirmState = null;
     if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Trip discarded');
+      window.globalShowToast(((window.globalT&&window.globalT('toast.trip.discarded','Trip discarded'))||'Trip discarded'));
     }
     if (typeof window.globalReturnToDashboard === 'function') {
       window.globalReturnToDashboard();
@@ -18009,7 +18009,7 @@ function globalArchiveTrip() {
     atArchiveCompletedTrip(atReadRawTripDraft(), (typeof window !== 'undefined' && window.lastApiResult) || null);
     atClearActiveTripState(false);
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Trip archived');
+      window.globalShowToast(((window.globalT&&window.globalT('toast.trip.archived','Trip archived'))||'Trip archived'));
     }
     if (typeof window !== 'undefined' && typeof window.globalReturnToDashboard === 'function') {
       window.globalReturnToDashboard();
