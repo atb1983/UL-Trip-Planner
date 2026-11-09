@@ -2135,6 +2135,15 @@ async function runTests() {
       t.assert(/_footerSwElapsedMs = _restoredSw\.ms/.test(alarmSrc)
         && /_footerSwStartedAt = _restoredSw\.at/.test(alarmSrc),
         'the persisted stopwatch is restored on mount (a running one resumes)');
+      // A fired alarm must be HEARD and must not vanish (user report 2026-11:
+      // "this doesn't trigger any alarms or sounds ... a permanent toast until
+      // dismissal would be nice"). The sound name only works if
+      // NotificationCenter's SOUND_RECIPES carries it, which is asserted in
+      // NotificationCenter.sound.tests.js; here we pin the wiring.
+      t.assert(/_footerFire[\s\S]{0,900}?playSound\('alarm'\)/.test(alarmSrc),
+        'a fired timer/alarm plays the alarm sound');
+      t.assert(/_footerFire[\s\S]{0,600}?sticky:\s*true/.test(alarmSrc),
+        'the fired-alarm toast is sticky — it waits for dismissal instead of auto-hiding');
       t.assert(/font-variant-numeric:\s*tabular-nums/.test(footerCss),
         'the shared readout uses fixed-width digits so it does not jitter');
       t.assert(/#shell-footer \.footer-night-ico \{[^}]*display: inline-flex[^}]*justify-content: center/.test(footerCss),

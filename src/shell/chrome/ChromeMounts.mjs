@@ -2746,8 +2746,13 @@ function globalMountFooter(container) {
   const _footerFire = function (title, body) {
     try {
       var msg = (body || title || '').toString();
+      // STICKY on purpose (user request 2026-11: "a permanent toast until
+      // dismissal would be nice"). A timer/alarm that fires while the user is
+      // on another screen is exactly the case a 3.5s auto-hide loses — the
+      // toast would be gone before they looked. It carries the ✕ that every
+      // toast has, so dismissal is the user's call.
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        window.globalShowToast(msg, 'info');
+        window.globalShowToast(msg, { variant: 'warning', sticky: true });
       }
       try {
         if (typeof window !== 'undefined' && window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
