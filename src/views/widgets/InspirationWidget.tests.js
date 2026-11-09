@@ -358,6 +358,38 @@ async function runTests() {
     t.assert(sandbox.window.__designerOpened, 'designer opens after the gate confirms (discard + proceed)');
   });
 
+  await tester.group('overlapping mounts do not replay the loading shell', (t) => {
+    const { sandbox, callbacks } = buildSandbox();
+    const slot = buildSlot();
+    sandbox.window.mountInspirationWidget(slot);
+    const firstPaint = slot._innerHTML;
+    t.assert(callbacks.length === 1, 'first mount starts one request');
+
+    // Boot arrange paths call mount again while the request is in flight.
+    sandbox.window.mountInspirationWidget(slot);
+    sandbox.window.mountInspirationWidget(slot);
+    t.assert(callbacks.length === 1, 'later mounts while loading start no second request');
+    t.assert(slot._innerHTML === firstPaint, 'later mounts do not repaint the loading shell');
+
+    callbacks[0]({ badge: 'HIKE', text: 'A painted idea', place: { name: 'Ciudad Real', lat: 39, lon: -4 } });
+    const painted = slot._innerHTML;
+    sandbox.window.mountInspirationWidget(slot);
+    t.assert(callbacks.length === 1, 'mounts after the idea is painted start no new request');
+    t.assert(slot._innerHTML === painted, 'and leave the painted idea untouched');
+
+    sandbox.window.refreshInspirationWidget(slot);
+    t.assert(callbacks.length === 2, 'an explicit refresh asks the generator again');
+    t.assert(slot._innerHTML.includes('insp-loading'), 'an explicit refresh shows the loading shell');
+
+    // A locale change is actionable: the card must repaint in the new language.
+    slot._innerHTML = 'stale paint';
+    sandbox.window.localStorage.getItem = (key) => key === 'td_locale' ? 'es' : null;
+    sandbox.window.mountInspirationWidget(slot);
+    t.assert(callbacks.length === 3, 'a locale change starts a fresh request');
+    t.assert(!slot._innerHTML.includes('stale paint') && slot._innerHTML.includes('insp-loading'),
+      'a locale change repaints the card');
+  });
+
   return tester.report();
 }
 
