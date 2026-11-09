@@ -4129,6 +4129,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.summary.sub': 'How the trip is shaping up, in numbers.',
     'sidebar.tab.tips.sub': 'Field tips matched to this trip.',
     'sidebar.tab.trips.sub': 'Every trip you have planned or finished.',
+    'sidebar.tab.travelHelper.sub': 'Emergency SOS, first aid and field fixes.',
     'sidebar.tab.trip-designer.sub': 'Plan where, when and who — then dial it in.',
     'shell.footer.now': 'now',
     // Command palette (PR-TF.25, src/shell/chrome/CommandPalette.mjs)
@@ -13635,6 +13636,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.summary.sub': 'Cómo va tomando forma el viaje, en cifras.',
     'sidebar.tab.tips.sub': 'Consejos de campo para este viaje.',
     'sidebar.tab.trips.sub': 'Todos los viajes que has planificado o terminado.',
+    'sidebar.tab.travelHelper.sub': 'SOS, primeros auxilios y soluciones sobre el terreno.',
     'sidebar.tab.trip-designer.sub': 'Planifica dónde, cuándo y con quién, y ajústalo.',
     'shell.footer.now': 'ahora',
     // Shell offline gate — banner de modo sin conexión (src/shell/chrome/OfflineGate.mjs)

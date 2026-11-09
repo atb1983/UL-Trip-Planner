@@ -149,6 +149,10 @@ const _RAIL_SUBTEXT_LOCAL = {
   'summary': ['sidebar.tab.summary.sub', 'How the trip is shaping up, in numbers.'],
   'tips': ['sidebar.tab.tips.sub', 'Field tips matched to this trip.'],
   'trips': ['sidebar.tab.trips.sub', 'Every trip you have planned or finished.'],
+  // Travel Helper is a plugin tab, but its catalogue description is the long
+  // plugin-catalogue blurb; the rail wants the one-line door copy its
+  // neighbours carry (user request: "we need a subtext").
+  'travelHelper': ['sidebar.tab.travelHelper.sub', 'Emergency SOS, first aid and field fixes.'],
   'trip-designer': ['sidebar.tab.trip-designer.sub', 'Plan where, when and who \u2014 then dial it in.'],
 };
 
