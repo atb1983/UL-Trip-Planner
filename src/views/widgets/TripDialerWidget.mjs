@@ -6004,22 +6004,20 @@ function mountTripDialerWidget(slotEl, props) {
     slotEl._tpSugIndex = (cur + 1) % len;
     mountTripDialerWidget(slotEl, props);
   });
-  // 🌤️ Conditions telemetry cell → Forecast full panel (the footer tool it
-  // replaced was removed per user request; the metric keeps the same seam).
-  // 🌤️ Conditions cell → the WEATHER panel, through the SAME seam "Review
-  // gear" uses (globalShowPanel('<tab id>')): both cells are doors into the
-  // app's own panel, not into the inspector's widget-full adapter. The trip
-  // summary rides along so the panel opens on this trip's window (the same
-  // call the Active Trip weather chip makes). The full widget stays as the
-  // fallback for an older shell without the app-panel seam.
+  // 🌤️ Conditions telemetry cell → the Forecast full panel — the SAME door as
+  // the Conditions card's ⛶ (user request 2026-11: the cell and the expand
+  // button must open the same surface). It previously opened the separate
+  // Weather app panel, so one card had two controls promising different
+  // places. The weather panel stays as the fallback for a shell without the
+  // widget-full adapter.
   wireById('tp-metric-weather', function () {
     try {
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('weather', { activeTripSummary: true });
-        return;
-      }
       if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
         window.globalOpenWidgetFullPanel('Forecast');
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('weather', { activeTripSummary: true });
       }
     } catch (_) { /* best-effort, like every other cell action */ }
   });
