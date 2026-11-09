@@ -15,8 +15,12 @@
  *      renders would burn both shows before the user read one.
  *   3. The count is checked BEFORE the badge paints, so a retired badge never
  *      flashes for a frame.
- *   4. The motion is optional (reduced-motion turns it off).
- *   5. Both locales carry the key.
+ *   4. The badge is an OVERLAY with a spotlight dim (user request: same
+ *      treatment as the dashboard CTA hint / Trip Designer gate hint) — the
+ *      rest of the app darkens, the badge floats over the strategy chip, and
+ *      BOTH are retired by a few-second timer or the first tap anywhere.
+ *   5. The motion is optional (reduced-motion turns it off).
+ *   6. Both locales carry the key.
  */
 'use strict';
 
@@ -58,9 +62,41 @@ test('the show count is capped at two page loads', () => {
     'the badge is built before the cap is checked');
 });
 
+test('the badge floats over its chip instead of taking row space', () => {
+  assert.match(SRC, /\.gp-strat-hint \{[^}]*position:absolute[^}]*pointer-events:none/,
+    'the badge still occupies layout (or can block the chip it points at)');
+  // Hidden until the mount arms it: the overlay must never paint in the row
+  // for a frame before the dim exists behind it.
+  assert.match(SRC, /\.gp-strat-hint\.show \{[^}]*visibility:visible/,
+    'the badge has no armed state, so it cannot fade in with the dim');
+  assert.match(SRC, /\.gp-strat-hint\.gp-strat-hint-out \{/,
+    'there is no exit style, so the badge would pop out instead of fading');
+});
+
+test('the spotlight dims the app and retires itself', () => {
+  // Same dim primitive as the dashboard hero hint + designer gate hint.
+  assert.match(SRC, /el\.className = 'cta-spotlight'/, 'no spotlight dim element');
+  assert.match(SRC, /var GP_STRAT_HINT_DISMISS_MS = 4800;/, 'no dwell before auto-dismiss');
+  assert.match(SRC, /setTimeout\(_gpStratHintHide, GP_STRAT_HINT_DISMISS_MS\)/,
+    'the badge never auto-dismisses');
+  // Any tap anywhere ends it (user request) — no zone exemption.
+  assert.match(SRC, /addEventListener\('pointerdown', _onTap, true\)/,
+    'no tap-anywhere dismissal');
+  assert.match(SRC, /document\.removeEventListener\('pointerdown', sp\.docTap, true\)/,
+    'the tap listener is never removed');
+  // Armed once per page load, after the markup lands, and torn down with the
+  // card — otherwise a re-mount restarts the dim for a user who just read it.
+  assert.match(SRC, /if \(_gpStratHintArmed \|\| _gpStratHintAllowedThisPage !== true\) return;/,
+    'a re-mount can re-arm the spotlight');
+  assert.match(SRC, /slotEl\.innerHTML = html;\s*\n[\s\S]{0,400}?_gpStratHintArm\(slotEl\)/,
+    'the spotlight is not armed with the markup that carries the badge');
+  assert.match(SRC, /try \{ _gpStratHintHide\(\); \} catch \(_\) \{\}\s*\n\s*if \(slotEl\) slotEl\.innerHTML = ''/,
+    'unmount leaves the dim on #shell');
+});
+
 test('the badge motion is optional', () => {
-  assert.match(SRC, /@media \(prefers-reduced-motion: reduce\) \{ \.gp-strat-hint-ico \{ animation:none; \} \}/,
-    'the bob animation ignores prefers-reduced-motion');
+  assert.match(SRC, /@media \(prefers-reduced-motion: reduce\) \{ \.gp-strat-hint-ico \{ animation:none; \} \.gp-strat-hint, \.gp-strat-hint\.show \{ transition-duration:0\.01ms; \} \}/,
+    'the bob/fades ignore prefers-reduced-motion');
 });
 
 test('both locales carry the badge copy', () => {

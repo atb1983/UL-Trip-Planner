@@ -5414,7 +5414,12 @@ function _gpRunPackAll(names, opts) {
   // shows before the user had read one.
   var GP_STRAT_HINT_MAX_SHOWS = 2;
   var GP_STRAT_HINT_KEY = 'td_gear_strategy_hint_shown';
+  // Same dwell as the dashboard CTA hint (DASH_CTA_ATTENTION_MS) and the
+  // Trip Designer gate hint (TD_GATE_HINT_DISMISS_MS).
+  var GP_STRAT_HINT_DISMISS_MS = 4800;
   var _gpStratHintAllowedThisPage = null;
+  var _gpStratHintArmed = false;
+  var _gpStratSpotlight = null; // { el, hint, targets, settleTimer, dismissTimer, docTap }
   function _gpStratHintAllowed() {
     if (_gpStratHintAllowedThisPage === null) {
       var n = GP_STRAT_HINT_MAX_SHOWS;
@@ -5435,6 +5440,102 @@ function _gpRunPackAll(names, opts) {
       + '<span class="gp-strat-hint-ico" aria-hidden="true">\uD83D\uDC47</span>'
       + '<span>' + _esc(_tGp('widget.gearpack.strategy.startHere', 'Start here')) + '</span>'
       + '</span>';
+  }
+
+  // ── "Start here" spotlight (user request) ─────────────────────────────
+  // Same technique as the dashboard hero hint (src/views/DashboardView.mjs)
+  // and the Trip Designer gate hint (js/views/trip-designer/gate.mjs): a
+  // full-screen dim whose element IS a transparent hole over the live target
+  // rects; its huge spread box-shadow darkens everything else. The dim is the
+  // shared `.cta-spotlight` primitive (stylesheet published by those two
+  // views in the shell page) and is `pointer-events: none`, so it never eats
+  // a tap. Appended to #shell so the card's own clip cannot cut it and it
+  // dies with the workspace.
+  function _gpStratSpotlightHost() {
+    if (typeof document === 'undefined') return null;
+    return document.getElementById('shell') || document.body || document.documentElement;
+  }
+  function _gpStratSpotlightSync() {
+    var sp = _gpStratSpotlight;
+    if (!sp || !sp.el || typeof window === 'undefined') return;
+    var rects = [];
+    for (var i = 0; i < sp.targets.length; i++) {
+      var t = sp.targets[i];
+      if (!t || typeof t.getBoundingClientRect !== 'function') continue;
+      var r = t.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      rects.push(r);
+    }
+    if (!rects.length) return;
+    var pad = 16;
+    var left = Math.max(0, Math.min.apply(null, rects.map(function (r) { return r.left; })) - pad);
+    var top = Math.max(0, Math.min.apply(null, rects.map(function (r) { return r.top; })) - pad);
+    var right = Math.min(window.innerWidth, Math.max.apply(null, rects.map(function (r) { return r.right; })) + pad);
+    var bottom = Math.min(window.innerHeight, Math.max.apply(null, rects.map(function (r) { return r.bottom; })) + pad);
+    sp.el.style.left = left + 'px';
+    sp.el.style.top = top + 'px';
+    sp.el.style.width = Math.max(0, right - left) + 'px';
+    sp.el.style.height = Math.max(0, bottom - top) + 'px';
+  }
+  function _gpStratHintHide() {
+    var sp = _gpStratSpotlight;
+    _gpStratSpotlight = null;
+    if (!sp) return;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('scroll', _gpStratSpotlightSync, true);
+      window.removeEventListener('resize', _gpStratSpotlightSync);
+      if (sp.settleTimer) { try { clearTimeout(sp.settleTimer); } catch (_) {} }
+      if (sp.dismissTimer) { try { clearTimeout(sp.dismissTimer); } catch (_) {} }
+    }
+    if (sp.docTap && typeof document !== 'undefined') {
+      document.removeEventListener('pointerdown', sp.docTap, true);
+    }
+    if (sp.hint && sp.hint.classList) sp.hint.classList.add('gp-strat-hint-out');
+    var el = sp.el;
+    if (el) {
+      el.classList.remove('is-on');
+      // Drop after the CSS fade-out so a rapid re-show never stacks elements.
+      setTimeout(function () {
+        if (el.parentNode && typeof el.parentNode.removeChild === 'function') {
+          el.parentNode.removeChild(el);
+        }
+      }, 450);
+    }
+  }
+  function _gpStratHintArm(slotEl) {
+    // Once per PAGE LOAD: this widget re-mounts on every strategy switch and
+    // gear edit, and re-arming would restart the dwell and re-dim the app.
+    if (_gpStratHintArmed || _gpStratHintAllowedThisPage !== true) return;
+    if (!slotEl || typeof slotEl.querySelector !== 'function' || typeof document === 'undefined') return;
+    var hint = slotEl.querySelector('.gp-strat-hint');
+    var target = slotEl.querySelector('#gp-strat-trigger');
+    if (!hint || !target) return;
+    _gpStratHintArmed = true;
+    hint.classList.remove('gp-strat-hint-out');
+    hint.classList.add('show');
+    var host = _gpStratSpotlightHost();
+    if (!host) return;
+    var el = document.createElement('div');
+    el.className = 'cta-spotlight';
+    el.setAttribute('aria-hidden', 'true');
+    host.appendChild(el);
+    _gpStratSpotlight = { el: el, hint: hint, targets: [target, hint] };
+    // ANY tap anywhere dismisses the badge and the dim (user request). Both
+    // are onboarding chrome with nothing to press, so there is no zone to
+    // exempt the way the dashboard keeps its own CTA alive.
+    var _onTap = function () { _gpStratHintHide(); };
+    _gpStratSpotlight.docTap = _onTap;
+    document.addEventListener('pointerdown', _onTap, true);
+    _gpStratSpotlightSync();
+    window.addEventListener('scroll', _gpStratSpotlightSync, true);
+    window.addEventListener('resize', _gpStratSpotlightSync);
+    requestAnimationFrame(function () {
+      if (el.isConnected) el.classList.add('is-on');
+    });
+    _gpStratSpotlight.settleTimer = setTimeout(_gpStratSpotlightSync, 420);
+    // A few seconds, then it gets out of the way on its own: an introduction,
+    // not permanent chrome.
+    _gpStratSpotlight.dismissTimer = setTimeout(_gpStratHintHide, GP_STRAT_HINT_DISMISS_MS);
   }
 
   function mountGearPackWidget(slotEl, props) {
@@ -7049,6 +7150,11 @@ function _gpRunPackAll(names, opts) {
     var _gpFocusKey = _gpCaptureFocusKey(slotEl);
 
     slotEl.innerHTML = html;
+    // Onboarding spotlight over the strategy chip (user request): dim the
+    // app, float the badge, then retire both after a few seconds or on the
+    // first tap anywhere. Guarded, so the re-mounts this widget does
+    // constantly cannot restart it.
+    try { _gpStratHintArm(slotEl); } catch (_) {}
     // The pack summary's Export PDF action (shared builder,
     // `GearPackRender._wirePackSummaryActions`). Bound on the OVERLAY itself,
     // not the card: the overlay is teleported to <body> when it opens, and a
@@ -9041,6 +9147,10 @@ function _gpRunPackAll(names, opts) {
     if (_gearPackEditModalController.ownsSlot(slotEl)) {
       try { _gearPackEditModalController.close({ remount: false, slot: slotEl }); } catch (_) { /* best-effort */ }
     }
+    // The hint and its dim live on #shell, not in the slot, so the wipe below
+    // cannot reach them — retire them here so an unmounted card never leaves a
+    // darkened app behind a badge pointing at nothing.
+    try { _gpStratHintHide(); } catch (_) {}
     if (slotEl) slotEl.innerHTML = '';
     // If a dialog is open (teleported to <body>), the card wipe above can't
     // reach it — detach it explicitly so no orphaned modal survives. Ownership
@@ -9593,11 +9703,20 @@ function _gpRunPackAll(names, opts) {
       // "Start here" badge (user request): onboarding chrome for a new user,
       // pointing at the strategy chip. Amber, like the unset home-base badge
       // and the dashboard CTA hint, so "act here" reads the same everywhere.
-      // The bob is the only motion and it is off under reduced motion.
-      '.gp-strat-hint { display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:999px; font-size:9px; font-weight:800; letter-spacing:0.3px; text-transform:uppercase; color:#fbbf24; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); white-space:nowrap; } ' +
+      //
+      // It is an OVERLAY, not a chip in the row: absolutely positioned over the
+      // chip's top edge (so the row never shifts and the label/chip stay
+      // readable), pointer-events:none, and hidden until the mount arms it
+      // with `.show` — the badge and its `.cta-spotlight` dim arrive together
+      // and leave together (few-second timer / first tap anywhere). The bob is
+      // the only looping motion and it is off under reduced motion, along with
+      // the fades.
+      '.gp-strat-hint { position:absolute; left:0; top:-9px; z-index:45; display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:999px; font-size:9px; font-weight:800; letter-spacing:0.3px; text-transform:uppercase; color:#fbbf24; background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.35); white-space:nowrap; pointer-events:none; opacity:0; visibility:hidden; transform:translateY(3px); transition:opacity 0.3s ease, transform 0.3s ease, visibility 0s linear 0.3s; } ' +
+      '.gp-strat-hint.show { opacity:1; visibility:visible; transform:none; transition:opacity 0.3s ease, transform 0.3s ease; } ' +
+      '.gp-strat-hint.gp-strat-hint-out { opacity:0; transform:translateY(-3px); } ' +
       '.gp-strat-hint-ico { display:inline-block; font-size:10px; line-height:1; animation:gp-strat-hint-bob 1.8s ease-in-out infinite; } ' +
       '@keyframes gp-strat-hint-bob { 0%, 100% { transform:translateY(-1px); } 50% { transform:translateY(1px); } } ' +
-      '@media (prefers-reduced-motion: reduce) { .gp-strat-hint-ico { animation:none; } } ' +
+      '@media (prefers-reduced-motion: reduce) { .gp-strat-hint-ico { animation:none; } .gp-strat-hint, .gp-strat-hint.show { transition-duration:0.01ms; } } ' +
       // A VERTICAL RULE to the right of the strategy chip: "which list" and
       // "what weather" are two claims, and the line says they are siblings
       // rather than one sentence. A pseudo-element keeps it glued to the chip
