@@ -1484,7 +1484,7 @@ function globalMountTopbar(container) {
            <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
          </button>
         <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="${_topbarT('shell.topbar.notifications', 'Notifications')}" aria-label="${_topbarT('shell.topbar.notifications', 'Notifications')}" style="display:none">
-          <span class="topbar-notif-bell" aria-hidden="true">🔔</span>
+          <span class="topbar-notif-bell" aria-hidden="true"><svg class="topbar-notif-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path><path d="M10.3 21a2 2 0 0 0 3.4 0"></path></svg></span>
           <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
         </button>
         <!-- Sync status merged into #topbar-weather pill -->
@@ -2147,7 +2147,16 @@ function _renderTopbarUserPill(userPillEl, identity) {
         existingLevelPill.className = 'topbar-user-level-pill';
         userPillEl.appendChild(existingLevelPill);
       }
-      existingLevelPill.textContent = '\u{1F3C6} ' + level;
+      // Stroked SVG trophy + the level word, not a coloured emoji: the
+      // topbar's icons are SVG now, and the emoji was the last glyph in the
+      // row ignoring the pill's type, weight and colour.
+      var levelIcon = '<svg class="topbar-user-level-ico" viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v4a5 5 0 0 1-10 0z"></path><path d="M17 5h3v2a3 3 0 0 1-3 3"></path><path d="M7 5H4v2a3 3 0 0 0 3 3"></path></svg>';
+      try {
+        existingLevelPill.innerHTML = levelIcon + '<span class="topbar-user-level-text"></span>';
+        var levelTxt = existingLevelPill.querySelector('.topbar-user-level-text');
+        if (levelTxt) levelTxt.textContent = level;
+        else existingLevelPill.textContent = level;
+      } catch (_) { existingLevelPill.textContent = level; }
       existingLevelPill.setAttribute('title', 'Achievement Level: ' + level);
     } else if (existingLevelPill) {
       existingLevelPill.remove();
