@@ -2083,6 +2083,37 @@ async function runTests() {
       // 2026-11: "this is not vertically centered").
       t.assert(/\.footer-alarms-row\s*\{[^}]*align-items:\s*center/.test(footerCss),
         'alarm/timer rows centre the readout against the chips');
+      // Stopwatch: visible in the strip AND persisted across restarts (user
+      // request 2026-11) — the alarms button must not hide a live stopwatch
+      // behind its idle ⋯, and closing the app must not zero the time.
+      t.assert(alarmSrc.includes("'td_footer_stopwatch'"),
+        'the stopwatch persists under its own storage key');
+      t.assert((alarmSrc.match(/_footerSwSave\(\);/g) || []).length >= 2,
+        'pause/resume and reset both write the persisted stopwatch state');
+      t.assert(/_footerSwStartedAt != null\) \{[\s\S]*?_footerSwText\(swMs\)/.test(alarmSrc),
+        'a running stopwatch paints into the alarms button readout');
+      t.assert(/_footerSwElapsedMs = _restoredSw\.ms/.test(alarmSrc)
+        && /_footerSwStartedAt = _restoredSw\.at/.test(alarmSrc),
+        'the persisted stopwatch is restored on mount (a running one resumes)');
+      t.assert(/font-variant-numeric:\s*tabular-nums/.test(footerCss),
+        'the shared readout uses fixed-width digits so it does not jitter');
+    }
+
+    { // Persisted stopwatch, end to end through the mock DOM: a running
+      // stopwatch is restored on mount, keeps counting through the app's
+      // downtime, and takes the alarms button's readout.
+      const swContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+      const swSb = buildSandbox({
+        document: buildMockDocument(swContainers),
+        window: buildMockWindow({ search: '?shell=new', localStorageState: {
+          td_footer_stopwatch: JSON.stringify({ ms: 4000, at: Date.now() - 6000 }),
+        } }),
+      });
+      vm.runInContext(combined, swSb);
+      swSb.globalMountFooter(swContainers['shell-footer']);
+      const swHtml = swContainers['shell-footer']._innerHTML;
+      t.assert(/footer-alarms-countdown[^>]*>00:10</.test(swHtml),
+        'restored running stopwatch (4s + 6s downtime) prints in the alarms button');
     }
 
     // Persisted td_night_mode='1' renders the button as pressed (on).

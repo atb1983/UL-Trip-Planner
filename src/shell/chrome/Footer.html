@@ -78,14 +78,19 @@
   /* Alarms button (combined control, user request): one button right of
      the clock pill — idle it reads bell + ⋯; while a sunset/trip/quick
      timer is armed it carries the live countdown inside the same button
-     (no separate chip). Teal when a countdown is active, red in the
-     final minute. Pressed = at least one preset on. */
+     (no separate chip). A RUNNING stopwatch takes the readout over while it
+     runs (ChromeMounts#_footerPaintNextEvent); paused, the alarm countdown
+     or ⋯ returns. Teal when a countdown is active, red in the final
+     minute. Pressed = at least one preset on. */
   #shell-footer .footer-alarms-countdown {
     font-family: var(--font-mono, monospace) !important;
     font-size: 9px !important;
     font-weight: 800 !important;
     letter-spacing: 0.6px !important;
     white-space: nowrap !important;
+    /* The same span prints the stopwatch, so fixed-width digits keep the
+       button (and everything left of it) from jittering once a second. */
+    font-variant-numeric: tabular-nums !important;
   }
   /* ARMED IS NOT THE SAME AS IMMINENT (user report 2026-11). `has-active` only
      says something is armed, so it is quiet chrome; `is-soon` (≤ 2h) is the

@@ -2540,7 +2540,10 @@ function globalMountFooter(container) {
   // timers (5/15/30/60m) and a stopwatch. Presets persist under
   // td_footer_alarms, the quick timer end under td_footer_quick_timer
   // (survives refresh; an already-expired one fires once on load).
-  // The stopwatch stays session state. ALL of it is best-effort: a
+  // The stopwatch persists under td_footer_stopwatch and RESUMES by wall
+  // clock: a running stopwatch keeps its start stamp, so time spent with
+  // the app closed still counts — a stopwatch that quietly stopped at
+  // restart would report a false duration. ALL of it is best-effort: a
   // timer must never break the clock.
   var _footerQuickTimerEnd = null;
   var _footerFired = {};
@@ -2594,6 +2597,41 @@ function globalMountFooter(container) {
       // stale/corrupt — drop it rather than arming a phantom countdown.
       if (end > Date.now() + 2 * 3600000) return null;
       return end;
+    } catch (_) { return null; }
+  };
+  // Stopwatch persistence (user request 2026-11: "we need to persist it if
+  // restarting the app"). Shape: { ms: accumulatedElapsed, at: startStamp|null }.
+  // `at` is kept so a RUNNING stopwatch resumes counting through the app's
+  // downtime; a paused one only keeps its accumulated ms.
+  const _footerSwSave = function () {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      var ms = Math.max(0, Math.round(Number(_footerSwElapsedMs) || 0));
+      var at = (typeof _footerSwStartedAt === 'number' && Number.isFinite(_footerSwStartedAt)) ? _footerSwStartedAt : null;
+      if (!ms && at == null) {
+        window.localStorage.removeItem('td_footer_stopwatch');
+        return;
+      }
+      window.localStorage.setItem('td_footer_stopwatch', JSON.stringify({ ms: ms, at: at }));
+    } catch (_) {}
+  };
+  const _footerSwLoad = function () {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return null;
+      var raw = window.localStorage.getItem('td_footer_stopwatch');
+      if (!raw) return null;
+      var p = JSON.parse(raw);
+      if (!p || typeof p !== 'object') return null;
+      var ms = Number(p.ms);
+      if (!Number.isFinite(ms) || ms < 0) ms = 0;
+      var at = Number(p.at);
+      if (!Number.isFinite(at) || at <= 0) at = null;
+      // Corrupt clock state fails closed: a start stamp in the future, or one
+      // older than a week, keeps the accumulated time but drops the running
+      // stamp — never a phantom "running for three years" readout.
+      var nowMs = Date.now();
+      if (at != null && (at > nowMs + 60000 || nowMs - at > 7 * 24 * 3600000)) at = null;
+      return { ms: Math.min(ms, 7 * 24 * 3600000), at: at };
     } catch (_) { return null; }
   };
   const _footerSunsetDate = function (now) {
@@ -2733,8 +2771,29 @@ function globalMountFooter(container) {
       const btn = container ? container.querySelector('#footer-alarms-btn') : null;
       if (!btn) return;
       var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
-      var ev = _footerNextEvent(d);
       var countEl = btn.querySelector && btn.querySelector('.footer-alarms-countdown');
+      // A RUNNING stopwatch owns the strip (user request 2026-11: "if
+      // stopwatch is on ... should be shown it as well"). It is a live,
+      // user-started state, so it outranks an armed alarm's countdown — but
+      // only WHILE running: a paused stopwatch keeps its value in the
+      // popover and hands the strip back to the alarm countdown (or ⋯).
+      // It wears the quiet `has-active` chrome, NOT teal: teal means
+      // "something fires within two hours" (Footer.html) and a stopwatch
+      // never fires.
+      if (_footerSwStartedAt != null) {
+        var swMs = _footerSwElapsed(d);
+        var swText = _footerSwText(swMs);
+        if (countEl) countEl.textContent = swText;
+        try { if (btn.classList) btn.classList.toggle('has-active', true); } catch (_) {}
+        try { if (btn.classList) btn.classList.toggle('is-soon', false); } catch (_) {}
+        try { if (btn.classList) btn.classList.toggle('due', false); } catch (_) {}
+        try {
+          btn.setAttribute('aria-label', _topbarT('shell.footer.stopwatch', 'Stopwatch') + ' '
+            + swText + ' — ' + _topbarT('shell.footer.alarms', 'Alarms and timers'));
+        } catch (_) {}
+        return;
+      }
+      var ev = _footerNextEvent(d);
       if (!ev) {
         if (countEl) countEl.textContent = '⋯';
         try { if (btn.classList) btn.classList.toggle('has-active', false); } catch (_) {}
@@ -3348,7 +3407,9 @@ function globalMountFooter(container) {
             } else {
               _footerSwStartedAt = Date.now();
             }
+            _footerSwSave();
             _footerPaintAlarms(new Date());
+            _footerPaintNextEvent(new Date());
           } catch (_) {}
         });
       }
@@ -3359,7 +3420,9 @@ function globalMountFooter(container) {
           try {
             _footerSwElapsedMs = 0;
             _footerSwStartedAt = null;
+            _footerSwSave();
             _footerPaintAlarms(new Date());
+            _footerPaintNextEvent(new Date());
           } catch (_) {}
         });
       }
@@ -3411,6 +3474,16 @@ function globalMountFooter(container) {
   try {
     var _restoredTimer = _footerQuickTimerLoad();
     if (_restoredTimer != null) _footerQuickTimerEnd = _restoredTimer;
+  } catch (_) {}
+  // Restore the persisted stopwatch BEFORE render, so the first paint shows
+  // the real value instead of a 00:00 flash — and a stopwatch that was
+  // running when the app closed keeps counting through the downtime.
+  try {
+    var _restoredSw = _footerSwLoad();
+    if (_restoredSw) {
+      _footerSwElapsedMs = _restoredSw.ms;
+      _footerSwStartedAt = _restoredSw.at;
+    }
   } catch (_) {}
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
   render(initial);
