@@ -19,7 +19,7 @@ const BUNDLE_MISSING_HTML = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trip Dialer is updating</title>
 <style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#e2e8f0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#e2e8f0;font:16px/1.55 system-ui,-apple-system,sans-serif}
 main{max-width:46ch;padding:28px}
 h1{font-size:1.15rem;margin:0 0 8px}
 p{margin:0 0 10px;color:#94a3b8}

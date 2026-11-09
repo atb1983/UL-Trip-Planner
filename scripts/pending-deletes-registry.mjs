@@ -322,6 +322,22 @@ export const SURFACES = [
       'the browser can repaint.',
   },
   {
+    id: 'server-push-token-deletes',
+    label: 'Server — push token removal (unregister + stale-token cleanup)',
+    kind: 'server-only',
+    record: null,
+    writes: [
+      { file: 'server/api/push-notifications.service.mjs', marker: 'deleteMany(filter)' },
+      { file: 'server/api/push-notifications.service.mjs', marker: 'token: { $in: stale }' },
+    ],
+    read: [],
+    tests: ['server/api/push-notifications.routes.tests.js'],
+    note: 'Both deletes remove `push_tokens` ROWS, not user-visible records: unregister is the ' +
+      'caller saying "stop sending to this device", and the stale bucket is dropped after FCM ' +
+      'answered UNREGISTERED. The next read is a `find(... enabled: { $ne: false })`, so a ' +
+      'deleted row simply cannot come back — there is no optimistic browser list to protect.',
+  },
+  {
     id: 'server-dead-bulk-branch',
     label: 'Server — retired bulk-delete branch',
     kind: 'retired',
