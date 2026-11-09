@@ -989,7 +989,7 @@
           '</div>' +
         '</div>' +
         '<div class="cv2-form-field cv2-edit-identity-name"><label class="cv2-form-label" for="edit-name">' + _t('panel.crew.name', 'Name') + '</label>' +
-          '<input type="text" id="edit-name" value="' + _escAttr(m.name) + '" placeholder="' + 'e.g., Jordan Smith' + '" class="cv2-form-input" autocomplete="name"></div>' +
+          '<input type="text" id="edit-name" value="' + _escAttr(m.name) + '" placeholder="' + _escAttr(_t('panel.crew.namePlaceholder', 'e.g., Jordan Smith')) + '" class="cv2-form-input" autocomplete="name"></div>' +
         // The picker hangs off the ROW, not the 44px badge, so its grid can
         // never be clipped by the panel edge.
         '<div class="cv2-emoji-popover" id="cv2-emoji-popover">' +
@@ -1032,7 +1032,7 @@
             '</div>' +
             '<div class="cv2-role-custom-wrap">' +
               '<span class="cv2-role-custom-label">' + _t('panel.crew.customRole', 'Or type a custom role') + '</span>' +
-              '<input type="text" id="edit-role" value="' + _escAttr(m.role || '') + '" placeholder="' + (isPet ? 'e.g., Trail Dog' : 'e.g., Medic · Navigator') + '" class="cv2-role-input" spellcheck="false">' +
+              '<input type="text" id="edit-role" value="' + _escAttr(m.role || '') + '" placeholder="' + _escAttr(_t(isPet ? 'panel.crew.rolePlaceholderPet' : 'panel.crew.rolePlaceholderHuman', isPet ? 'e.g., Trail Dog' : 'e.g., Medic · Navigator')) + '" class="cv2-role-input" spellcheck="false">' +
             '</div>' +
           '</div>' +
         '</div>' +
