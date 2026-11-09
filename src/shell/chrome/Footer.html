@@ -57,32 +57,76 @@
     }
   }
 
-  /* Live current date + time pill (user request): the active-trip hero's
-     now-clock moved into the footer. Purple tint to read as a sibling
-     status chip, always ticking while in the deployed mode (hidden in
-     every other mode so the strip stays quiet). */
+  /* Combined clock + alarms pill (user request: "combine them, add a vertical
+     separator between the 2"). The capsule chrome (purple tint + border)
+     moved from the clock onto the GROUP, so the two controls read as one pill
+     with a hairline divider instead of two chips side by side. The divider is
+     a real element rather than a border so it can sit inset from the capsule
+     edges and disappear with the clock on narrow screens. No overflow:hidden:
+     each half carries its own corner radius, which keeps a focused control's
+     outline from being clipped. */
+  #shell-footer .footer-now {
+    display: inline-flex !important;
+    align-items: stretch !important;
+    height: 22px !important;
+    flex-shrink: 0 !important;
+    border-radius: 12px !important;
+    border: 1px solid rgba(139, 92, 246, 0.45) !important;
+    background: rgba(139, 92, 246, 0.14) !important;
+  }
+  #shell-footer .footer-now-sep {
+    width: 1px !important;
+    flex: 0 0 auto !important;
+    margin: 4px 0 !important;
+    background: rgba(196, 181, 253, 0.32) !important;
+  }
+
+  /* Live current date + time (user request): the active-trip hero's now-clock
+     moved into the footer. It is the LEFT half of the combined pill, so the
+     group owns the capsule chrome — this control is transparent at rest and
+     only tints on hover. Purple text keeps it reading as a status chip,
+     always ticking while in the deployed mode (hidden in every other mode so
+     the strip stays quiet). */
   #shell-footer .footer-datetime {
     display: inline-flex !important;
     align-items: center !important;
     gap: 6px !important;
-    padding: 3px 12px !important;
-    border-radius: 12px !important;
+    padding: 0 10px !important;
+    border-radius: 11px 0 0 11px !important;
     font-size: 9px !important;
     font-weight: 800 !important;
     letter-spacing: 0.8px !important;
     color: #c4b5fd !important;
-    background: rgba(139, 92, 246, 0.14) !important;
-    border: 1px solid rgba(139, 92, 246, 0.45) !important;
+    background: transparent !important;
+    border: 0 !important;
     flex-shrink: 0 !important;
     white-space: nowrap !important;
     font-family: var(--font-mono, monospace) !important;
     /* Tap-to-toggle affordance (user request): the pill flips 12h/24h. */
     cursor: pointer !important;
-    transition: background 0.15s ease, border-color 0.15s ease !important;
+    transition: background 0.15s ease !important;
   }
   #shell-footer .footer-datetime:hover {
-    background: rgba(139, 92, 246, 0.22) !important;
-    border-color: rgba(139, 92, 246, 0.7) !important;
+    background: rgba(139, 92, 246, 0.16) !important;
+  }
+
+  /* Alarms half of the combined pill: the group owns the capsule, so this
+     button is transparent at rest. Scoped as .footer-night.footer-alarms-btn
+     (two classes) so it outranks the generic .footer-night chrome without
+     outranking the state rules declared below — has-active / is-soon / due
+     still paint the right half, which is where that state belongs. */
+  #shell-footer .footer-night.footer-alarms-btn {
+    height: auto !important;
+    min-width: 32px !important;
+    padding: 0 9px !important;
+    border: 0 !important;
+    border-radius: 0 11px 11px 0 !important;
+    background: transparent !important;
+  }
+  #shell-footer .footer-night.footer-alarms-btn:hover {
+    background: rgba(255, 255, 255, 0.07) !important;
+    border-color: transparent !important;
+    color: rgba(248, 250, 252, 0.85) !important;
   }
   #shell-footer .footer-datetime:focus-visible {
     outline: 2px solid var(--accent, #06b6d4) !important;
@@ -241,6 +285,16 @@
     }
     #shell-footer .footer-alarms-countdown {
       display: none !important;
+    }
+    /* The clock leaves the strip here, so its divider goes with it and the
+       capsule drops the clock's purple tint — what remains is the alarms
+       button in its former neutral pill. */
+    #shell-footer .footer-now-sep {
+      display: none !important;
+    }
+    #shell-footer .footer-now {
+      border-color: rgba(255, 255, 255, 0.08) !important;
+      background: rgba(255, 255, 255, 0.04) !important;
     }
   }
 

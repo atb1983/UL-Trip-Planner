@@ -3279,13 +3279,21 @@ function globalMountFooter(container) {
              hero's now-clock moved here so the chrome strip always shows the
              clock while the workspace is in the deployed/trip-active mode.
              Ticks every second via the footer clock interval. -->
-        <span id="footer-datetime" class="footer-datetime" role="button" tabindex="0" title="${_topbarT('shell.footer.datetimeTitle', 'Tap to switch 12h / 24h')}" aria-label="${_topbarT('shell.footer.datetimeAria', 'Current date and time — tap to switch 12h / 24h')}">
-          <span class="footer-datetime-ico" aria-hidden="true">🕒</span>
-          <span class="footer-datetime-day">—</span>
-          <span class="footer-datetime-sep" aria-hidden="true">·</span>
-          <span class="footer-datetime-time">--:--:--</span>
-        </span>
-        <button type="button" class="footer-night footer-alarms-btn" id="footer-alarms-btn"
+        <!-- Combined pill (user request): clock + alarms live in ONE capsule
+             with a vertical separator between them, so they read as a single
+             control pair instead of two chips. The GROUP owns the capsule
+             chrome; .footer-now-sep is the divider (it hides together with the
+             clock on narrow screens). Ids stay on the two controls — every
+             listener and test still finds them. -->
+        <div class="footer-now">
+          <span id="footer-datetime" class="footer-datetime" role="button" tabindex="0" title="${_topbarT('shell.footer.datetimeTitle', 'Tap to switch 12h / 24h')}" aria-label="${_topbarT('shell.footer.datetimeAria', 'Current date and time — tap to switch 12h / 24h')}">
+            <span class="footer-datetime-ico" aria-hidden="true">🕒</span>
+            <span class="footer-datetime-day">—</span>
+            <span class="footer-datetime-sep" aria-hidden="true">·</span>
+            <span class="footer-datetime-time">--:--:--</span>
+          </span>
+          <span class="footer-now-sep" aria-hidden="true"></span>
+          <button type="button" class="footer-night footer-alarms-btn" id="footer-alarms-btn"
           aria-haspopup="true" aria-expanded="false" aria-controls="footer-alarms-popover"
           title="${_topbarT('shell.footer.alarms', 'Alarms and timers')}" aria-label="${_topbarT('shell.footer.alarms', 'Alarms and timers')}"
           data-i18n-aria-label="shell.footer.alarms">
@@ -3295,7 +3303,8 @@ function globalMountFooter(container) {
                glyph matches the shell icon weight and takes currentColor. -->
           <span class="footer-night-ico footer-alarms-ico" aria-hidden="true"><svg class="footer-alarms-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="6.5"></circle><path d="M12 10.5V13l1.8 1.4"></path><path d="M6 4.6 4 6.6"></path><path d="M18 4.6l2 2"></path></svg></span>
           <span class="footer-alarms-countdown" aria-hidden="true">⋯</span>
-        </button>
+          </button>
+        </div>
         <div class="footer-alarms-popover" id="footer-alarms-popover" role="dialog" aria-label="${_topbarT('shell.footer.alarms.title', 'Alarms & timers')}" hidden="">
           <div class="footer-alarms-pop-head">
             <span data-i18n="shell.footer.alarms.title">${_topbarT('shell.footer.alarms.title', 'Alarms & timers')}</span>
