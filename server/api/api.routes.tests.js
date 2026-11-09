@@ -146,6 +146,34 @@ function request(server, method, path, body) {
     assert.equal(inserted[0].userId.toString(), 'user-1');
     assert.equal(sent.length, 2, 'user and admin notifications are attempted');
     assert.match(sent[0].html, /&lt;script>/);
+    // Diagnostics: stored, escaped in the admin email, oversized rejected.
+    const sentBefore = sent.length;
+    const feedbackDiag = await request(server, 'POST', '/api/feedback', {
+      text: 'crash on deploy, see attached',
+      type: 'bug',
+      diagnostics: {
+        buildVersion: '1794175268127',
+        buildMode: 'production',
+        osPlatform: 'MacIntel',
+        userAgent: 'Mozilla/5.0 <img onerror=x>',
+        timezone: 'Europe/Madrid',
+        page: '/index.html',
+        evil: 'drop me',
+      },
+    });
+    assert.equal(feedbackDiag.status, 200, 'feedback with diagnostics accepted');
+    assert.equal(inserted[1].diagnostics.buildVersion, '1794175268127', 'diagnostics stored on the feedback doc');
+    assert.equal(inserted[1].diagnostics.evil, undefined, 'unknown diagnostics keys dropped');
+    assert.equal(sent.length, sentBefore + 2, 'admin + user emails attempted with diagnostics');
+    assert.match(sent[sent.length - 1].html, /1794175268127/, 'admin email carries the build version');
+    assert.match(sent[sent.length - 1].html, /MacIntel/, 'admin email carries the OS platform');
+    assert.doesNotMatch(sent[sent.length - 1].html, /<img onerror=/, 'diagnostics escaped in admin email');
+    const oversizedDiag = await request(server, 'POST', '/api/feedback', {
+      text: 'oversized ua',
+      diagnostics: { userAgent: 'x'.repeat(501) },
+    });
+    assert.equal(oversizedDiag.status, 400, 'oversized diagnostics rejected');
+    assert.equal(oversizedDiag.body.code, 'VALIDATION_ERROR');
 
     const notReady = await request(server, 'GET', '/api/health/ready');
     assert.equal(notReady.status, 503);
@@ -162,7 +190,7 @@ function request(server, method, path, body) {
     const trip = await request(server, 'POST', '/api/trips', { title: 'Weekend hike' });
     assert.equal(trip.status, 201);
     assert.equal(trip.body.success, true);
-    assert.equal(inserted[1].userId, 'user-1');
+    assert.equal(inserted[2].userId, 'user-1');
 
     // ── PR-TF.22 full data export / backup ──────────────────────────
     // The route returns the JSON bundle as an attachment download.

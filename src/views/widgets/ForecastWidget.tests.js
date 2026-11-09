@@ -1217,6 +1217,15 @@ async function runTests() {
     t.assert(/aria-expanded="true" aria-controls="fcf-fold-days-0"/.test(slotM.innerHTML) &&
       /id="fcf-fold-days-0">/.test(slotM.innerHTML) && !/id="fcf-fold-days-0" hidden/.test(slotM.innerHTML),
       '5-Day fold ships expanded by default (tab body visible)');
+    // Detail modules default COLLAPSED for new users (2026-11).
+    t.assert(/class="fcf-fold-btn fcf-is-collapsed" aria-expanded="false" aria-controls="fcf-fold-metrics-0"/.test(slotM.innerHTML),
+      'Day Telemetry ships collapsed by default');
+    t.assert(/class="fcf-fold-btn fcf-is-collapsed" aria-expanded="false" aria-controls="fcf-fold-hourly-0"/.test(slotM.innerHTML),
+      'Hourly Telemetry ships collapsed by default');
+    t.assert(/class="fcf-fold-btn fcf-is-collapsed" aria-expanded="false" aria-controls="fcf-fold-trend-0"/.test(slotM.innerHTML),
+      'Temperature Trend ships collapsed by default');
+    t.assert(/id="fcf-fold-metrics-0" hidden>/.test(slotM.innerHTML) && /id="fcf-fold-hourly-0" hidden>/.test(slotM.innerHTML),
+      'collapsed detail bodies mount hidden by default');
 
     // Persisted collapsed state (td_fcf_folds) is applied on mount.
     const ctxCol = buildSandbox({ keyAvailable: true, storage: { td_fcf_folds: '{"days":true}' } });
@@ -1249,7 +1258,9 @@ async function runTests() {
 
     // Per-day detail modules persist under <module>-<dayIndex> tokens so
     // each day keeps its own state (user request: persist all folds).
-    const ctxPD = buildSandbox({ keyAvailable: true, storage: { td_fcf_folds: '{"metrics-0":true}' } });
+    // Detail modules default COLLAPSED (user request 2026-11), so the
+    // isolation check seeds day 1 as explicitly expanded (false).
+    const ctxPD = buildSandbox({ keyAvailable: true, storage: { td_fcf_folds: '{"metrics-0":true,"metrics-1":false}' } });
     vm.runInContext(stripEsm(source), ctxPD.sandbox);
     vm.runInContext(stripEsm(fullSrc), ctxPD.sandbox);
     const slotPD = buildMockSlot();

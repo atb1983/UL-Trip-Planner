@@ -614,7 +614,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var persistTok = (typeof opts.persist === 'string' && opts.persist)
       ? opts.persist
       : (opts.persist ? idToken + '-' + index : null);
-    var collapsed = persistTok ? _isFoldCollapsed(persistTok) : !!opts.collapsed;
+    var collapsed = persistTok ? _isFoldCollapsed(persistTok, !!opts.defaultCollapsed) : !!opts.collapsed;
     var persistAttr = persistTok ? ' data-fcf-fold-persist="' + _esc(persistTok) + '"' : '';
     return '<section class="fcf-module ' + extraClass + '" aria-label="' + _esc(ariaLabel || titleFallback) + '">' +
       '<div class="fcf-module-head">' +
@@ -628,11 +628,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   // ── Fold-state persistence (user request) ─────────────────────────────
-  // Namespace td_fcf_folds — a JSON map of fold token → true while that
-  // fold is collapsed. Every collapsible shell opts in: the 5-Day strip
-  // under the literal token 'days', and each per-day detail module under
-  // '<module>-<dayIndex>' so Day Telemetry can stay collapsed on Thursday
-  // while Friday's stays open.
+  // Namespace td_fcf_folds — a JSON map of fold token → explicit boolean.
+  // Every collapsible shell opts in: the 5-Day strip under the literal
+  // token 'days' (expanded by default — it carries the day tabs), and each
+  // per-day detail module under '<module>-<dayIndex>' so Day Telemetry can
+  // stay collapsed on Thursday while Friday's stays open. Detail modules
+  // (metrics, hourly, trend) default COLLAPSED for new users; expanding
+  // writes an explicit false so the choice survives reloads against the
+  // collapsed default (absence means "not set → use the default").
   var _FCF_FOLDS_KEY = 'td_fcf_folds';
   function _readFolds() {
     try {
@@ -642,14 +645,15 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
     } catch (_) { return {}; }
   }
-  function _isFoldCollapsed(token) {
-    return !!_readFolds()[token];
+  function _isFoldCollapsed(token, defaultCollapsed) {
+    var folds = _readFolds();
+    return Object.prototype.hasOwnProperty.call(folds, token) ? !!folds[token] : !!defaultCollapsed;
   }
   function _persistFold(token, collapsed) {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return;
       var folds = _readFolds();
-      if (collapsed) folds[token] = true; else delete folds[token];
+      folds[token] = !!collapsed;
       window.localStorage.setItem(_FCF_FOLDS_KEY, JSON.stringify(folds));
     } catch (_) {}
   }
@@ -862,7 +866,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     '</div>';
     return _moduleShell('fcf-metrics-shell', 'widget.forecastFull.telemetryTitle', 'Day Telemetry',
       _sunMeta(day, wx), grid, index == null ? 0 : index, 'metrics', _t('widget.forecastFull.telemetryTitle', 'Day Telemetry'),
-      { persist: true });
+      { persist: true, defaultCollapsed: true });
   }
 
   // ── Hourly Telemetry module (scrollable strip + chevron) ──────
@@ -874,7 +878,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       return _moduleShell('fcf-hourly-shell', 'widget.forecastFull.hourlyTitle', 'Hourly Telemetry', '',
         '<div class="fcf-hourly-empty" role="status">' + _esc(_t('widget.forecastFull.hourlyEmpty', 'No hourly forecast is available for this day.')) + '</div>',
         index, 'hourly', _t('widget.forecastFull.hourlyTitle', 'Hourly Telemetry'),
-        { persist: true });
+        { persist: true, defaultCollapsed: true });
     }
     var cards = '', count = 0, firstTime = '', lastTime = '';
     for (var i = 0; i < hours.length; i++) {
@@ -906,7 +910,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       return _moduleShell('fcf-hourly-shell', 'widget.forecastFull.hourlyTitle', 'Hourly Telemetry', '',
         '<div class="fcf-hourly-empty" role="status">' + _esc(_t('widget.forecastFull.hourlyEmpty', 'No hourly forecast is available for this day.')) + '</div>',
         index, 'hourly', _t('widget.forecastFull.hourlyTitle', 'Hourly Telemetry'),
-        { persist: true });
+        { persist: true, defaultCollapsed: true });
     }
     var rangeNote = (firstTime && lastTime && firstTime !== lastTime)
       ? '<span class="fcf-module-meta">' + _esc(firstTime + '–' + lastTime) + '</span>' : '';
@@ -916,7 +920,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       '</div>';
     return _moduleShell('fcf-hourly-shell', 'widget.forecastFull.hourlyTitle', 'Hourly Telemetry', rangeNote,
       body, index, 'hourly', _t('widget.forecastFull.hourlyTitle', 'Hourly Telemetry'),
-      { persist: true });
+      { persist: true, defaultCollapsed: true });
   }
 
   // ── Temperature Trend Curve module (degree-labeled chart) ─────
@@ -1013,7 +1017,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     if (!chart) return '';
     return _moduleShell('fcf-trend-shell', 'widget.forecastFull.trendTitle', 'Temperature Trend Curve', '',
       chart, index, 'trend', _t('widget.forecastFull.trendTitle', 'Temperature Trend Curve'),
-      { persist: true });
+      { persist: true, defaultCollapsed: true });
   }
 
   // ── Weather hazards section (only rendered when alerts exist) ─
@@ -1141,8 +1145,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (btn.classList && typeof btn.classList.toggle === 'function') {
         btn.classList.toggle('fcf-is-collapsed', collapse);
       }
-      // Persist folds that opted in (5-Day Window strip) — expanded state is
-      // stored as absence, so the map only ever holds collapsed tokens.
+      // Persist folds that opted in — explicit boolean so expanding a
+      // default-collapsed module survives reloads.
       var persistTok = btn.getAttribute && btn.getAttribute('data-fcf-fold-persist');
       if (persistTok) _persistFold(persistTok, collapse);
       if (ev.stopPropagation) ev.stopPropagation();
