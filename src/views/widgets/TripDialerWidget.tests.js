@@ -3086,6 +3086,8 @@ async function runTests() {
       && /\.td-readiness-dial\{[^}]*box-sizing:border-box/.test(mjsSrc)
       && /\.td-readiness-dial\{[^}]*margin:0 0 0 auto/.test(mjsSrc),
       'dial CSS neutralizes the legacy button{width:100%;margin-top:10px} leak (width:auto;margin:0 0 0 auto;box-sizing)');
+    t.assert(/\.td-readiness-dial\{display:none !important\}/.test(mjsSrc),
+      'dial is hidden (user request 2026-11: "hide this")');
     // Far-right placement (user request): the ⋯ widget-menu trigger renders
     // to the RIGHT of the dial, flush at the header edge. The WAM trigger is
     // injected at .w-h beforeend AFTER the dial in DOM order (dial → trigger),
