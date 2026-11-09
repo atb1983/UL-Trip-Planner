@@ -1,173 +1,41 @@
-/* Quiet hours card — matches the .notif-cfg-row card language. */
-.notif-quiet-hours {
-  margin: 0 0 14px;
-  padding: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  color: var(--text-secondary, #94a3b8);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
-  font-size: 11px;
-}
-.notif-quiet-hours-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-}
-.notif-quiet-hours-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  font-size: 16px;
-  border-radius: 9px;
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.2);
-}
-.notif-quiet-hours-head label {
-  /* Resets the legacy unscoped `label { display:block; margin-top:20px;
-     text-transform:uppercase }` leak from _forms.css (same pattern as the
-     .act-cfg-label reset) so the title sits centered on the moon icon's
-     line instead of being pushed down. */
-  display: inline-flex;
-  align-items: center;
-  margin: 0;
-  text-transform: none;
-  font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: var(--text-primary, #f8fafc);
-}
-.notif-quiet-hours-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-}
-.notif-quiet-hours-times {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.notif-quiet-hours-times input[type="time"] {
-  min-height: 36px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-primary, #f8fafc);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  padding: 4px 8px;
-  font-size: 12px;
-}
-/* Quiet-hours toggle is a canonical pref-switch button (44×44 target).
-   The track/knob visuals are self-contained below (same contract as the
-   .notif-cfg-row switches) so it renders identically even in shells
-   that don't load PreferencesPanel.html's global .pref-switch cascade. */
-.notif-quiet-switch {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  margin: 0;
-  flex: 0 0 44px;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  cursor: pointer;
-  transition: opacity 0.2s, filter 0.2s;
-}
-.notif-quiet-switch::before {
-  content: '';
-  position: absolute;
-  top: 10px;
-  left: 0;
-  width: 44px;
-  height: 24px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-  box-sizing: border-box;
-  transition: background-color 0.25s, border-color 0.25s;
-  pointer-events: none;
-}
-.notif-quiet-switch:hover::before { border-color: rgba(255, 255, 255, 0.22); }
-.notif-quiet-switch::after {
-  content: '';
-  position: absolute;
-  top: 13px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #94a3b8;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
-  pointer-events: none;
-}
-.notif-quiet-switch[aria-checked="true"]::before {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(16, 185, 129, 0.6);
-}
-.notif-quiet-switch[aria-checked="true"]::after {
-  content: '✓';
-  color: var(--bg, #0f1225);
-  font-size: 13px;
-  font-weight: 900;
-  line-height: 18px;
-  text-align: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #10b981;
-  transform: translateX(20px);
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
-}
-.notif-quiet-switch:focus-visible {
-  outline: 2px solid rgba(6, 182, 212, 0.55);
-  outline-offset: 2px;
-}
-.notif-quiet-hours-sep {
-  color: var(--text-tertiary, #64748b);
-  font-weight: 700;
-}
-.notif-quiet-hours-hint {
-  margin: 8px 0 0;
-  color: var(--text-tertiary, #94a3b8);
-  font-size: 10.5px;
-  line-height: 1.45;
-}
-@media (prefers-reduced-motion: reduce) {
-  .notif-quiet-hours * { transition: none; }
-}
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
 /* ═══════════════════════════════════════════════════════════════════
-   NotificationsConfigPanel — extracted from inline <style>
-   Reskinned: header hero, live summary strip, grouped toggle cards,
-   right-side switches, locked empty state. Tokens + motion per design
-   system.
+   NotificationsConfigPanel + quiet-hours card.
+
+   One visual language: every control is a card on the same surface, the
+   master switch is the only accent card, and the group headers are quiet
+   dividers. `--notif-control-size` keeps the 44px touch target while the
+   visual chips inside stay compact.
    ═══════════════════════════════════════════════════════════════════ */
+
 .notif-cfg {
   --notif-control-size: 44px;
-  --notif-row-gap: 12px;
+  --notif-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0.015) 100%);
+  --notif-card-border: rgba(255, 255, 255, 0.08);
+  --notif-card-radius: 12px;
   box-sizing: border-box;
-  padding: 8px 4px 16px;
+  padding: 8px 4px 20px;
   color: var(--text-primary, #f8fafc);
 }
-
 .notif-cfg,
 .notif-cfg * {
   box-sizing: border-box;
 }
 
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Save badge ──────────────────────────────────────────────────── */
+/* ── Status + save badge ──────────────────────────────────────────── */
+.notif-category-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  color: var(--text-tertiary, #94a3b8);
+  background: rgba(148, 163, 184, 0.07);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+}
 .cfg-save-badge {
   display: inline-flex;
   align-items: center;
@@ -175,7 +43,8 @@
   margin-bottom: 10px;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 11px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 10.5px;
   font-weight: 700;
   background: rgba(245, 158, 11, 0.12);
   color: var(--text-warning, #fbbf24);
@@ -187,22 +56,22 @@
   color: var(--text-success, #34d399);
   border-color: rgba(16, 185, 129, 0.28);
 }
-.cfg-save-badge[hidden] { display: none; }
+.cfg-save-badge[hidden] {
+  display: none;
+}
 
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Header hero ─────────────────────────────────────────────────── */
+/* ── Header hero ──────────────────────────────────────────────────── */
 .notif-cfg-head {
   display: grid;
-  grid-template-columns: var(--notif-control-size) minmax(0, 1fr) auto;
+  grid-template-columns: var(--notif-control-size) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  min-height: 68px;
+  min-height: 64px;
   padding: 12px 14px;
+  margin-bottom: 8px;
   border-radius: 14px;
-  margin-bottom: 10px;
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
-  border: 1px solid rgba(6, 182, 212, 0.18);
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(255, 255, 255, 0.015) 60%);
+  border: 1px solid rgba(6, 182, 212, 0.2);
 }
 .notif-cfg-head-icon {
   display: inline-flex;
@@ -213,52 +82,55 @@
   flex-shrink: 0;
   font-size: 21px;
   border-radius: 12px;
-  background: rgba(6, 182, 212, 0.12);
-  border: 1px solid rgba(6, 182, 212, 0.22);
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(6, 182, 212, 0.24);
 }
-.notif-cfg-head-copy { flex: 1; min-width: 0; }
+.notif-cfg-head-copy {
+  min-width: 0;
+}
 .notif-cfg-head-kicker {
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--text-accent, #22d3ee);
 }
 .notif-cfg-head-title {
+  margin-top: 2px;
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
+  line-height: 1.15;
   color: var(--text-primary, #f8fafc);
-  margin-top: 1px;
 }
 
-
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Live summary strip ──────────────────────────────────────────── */
+/* ── Live summary line ────────────────────────────────────────────── */
 .notif-cfg-summary {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--notif-control-size);
-  padding: 9px 12px;
+  padding: 7px 12px;
   margin-bottom: 10px;
-  border-radius: 10px;
+  border-radius: 9px;
   background: rgba(16, 185, 129, 0.07);
-  border: 1px solid rgba(16, 185, 129, 0.2);
-  font-size: 11px;
+  border: 1px solid rgba(16, 185, 129, 0.18);
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--text-secondary, #94a3b8);
   transition: background-color 0.25s, border-color 0.25s;
 }
 .notif-cfg-summary-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--success, #10b981);
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+}
+.notif-cfg-summary[data-state="paused"] {
+  background: rgba(245, 158, 11, 0.07);
+  border-color: rgba(245, 158, 11, 0.22);
 }
 .notif-cfg-summary[data-state="paused"] .notif-cfg-summary-dot {
   background: var(--warning, #f59e0b);
@@ -272,66 +144,73 @@
   background: var(--text-tertiary, #64748b);
   box-shadow: none;
 }
-.notif-cfg-summary-text { flex: 1; min-width: 0; line-height: 1.45; }
-
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Intro copy ──────────────────────────────────────────────────── */
-.notif-cfg-intro {
-  font-size: 10.5px;
-  color: var(--text-secondary, #94a3b8);
-  line-height: 1.55;
-  margin: 0 2px 12px;
+.notif-cfg-summary-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
 }
 
-/* ── Search / filter ────────────────────────────────────────────── */
+/* ── Intro (one line, no paragraph block) ─────────────────────────── */
+.notif-cfg-intro {
+  margin: 0 2px 12px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--text-tertiary, #94a3b8);
+}
+
+/* ── Search ───────────────────────────────────────────────────────── */
 .notif-cfg-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--notif-control-size);
-  padding: 0 12px;
+  min-height: 42px;
+  padding: 0 10px 0 12px;
   margin-bottom: 10px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  transition: border-color 0.18s ease;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 .notif-cfg-search:focus-within {
   border-color: rgba(6, 182, 212, 0.45);
+  background: rgba(255, 255, 255, 0.05);
 }
 .notif-cfg-search-icon {
-  font-size: 13px;
-  opacity: 0.7;
   flex-shrink: 0;
+  font-size: 13px;
+  opacity: 0.65;
 }
 .notif-cfg-search-input {
   flex: 1;
   min-width: 0;
-  height: 42px;
-  background: transparent;
+  height: 40px;
+  padding: 0;
   border: 0;
   outline: 0;
+  background: transparent;
   color: var(--text-primary, #f8fafc);
-  font-size: 12.5px;
   font-family: inherit;
+  font-size: 12.5px;
 }
 .notif-cfg-search-input::placeholder {
   color: var(--text-tertiary, #64748b);
 }
 .notif-cfg-search-clear {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
   border: 0;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-secondary, #94a3b8);
+  font-family: inherit;
   font-size: 15px;
+  line-height: 1;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 .notif-cfg-search-clear:hover {
   background: rgba(255, 255, 255, 0.12);
@@ -342,16 +221,15 @@
   outline-offset: 2px;
 }
 .notif-cfg-search-empty {
-  padding: 12px;
   margin-bottom: 10px;
+  padding: 14px 12px;
   border: 1px dashed rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
+  border-radius: 11px;
   color: var(--text-tertiary, #94a3b8);
   font-size: 11px;
   text-align: center;
 }
-/* The rows/groups use display:grid — the UA [hidden] rule loses, so
-   re-assert hidden wins for filtered-out rows and collapsed groups. */
+/* Rows/groups use display:grid, where the UA [hidden] rule loses. */
 .notif-cfg-row[hidden],
 .notif-cfg-group[hidden],
 .notif-cfg-search-empty[hidden],
@@ -359,37 +237,21 @@
   display: none !important;
 }
 
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Master row ──────────────────────────────────────────────────── */
-.notif-cfg-master {
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(255, 255, 255, 0.015) 100%);
-  border-color: rgba(6, 182, 212, 0.24);
-}
-.notif-cfg-master .notif-cfg-row-icon {
-  background: rgba(6, 182, 212, 0.12);
-  border-color: rgba(6, 182, 212, 0.24);
-}
-
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Toggle rows ─────────────────────────────────────────────────── */
+/* ── Rows (master + per-type) ─────────────────────────────────────── */
 .notif-cfg-row {
   display: grid;
   grid-template-columns: var(--notif-control-size) minmax(0, 1fr) var(--notif-control-size);
   align-items: center;
-  gap: var(--notif-row-gap);
-  min-height: calc(var(--notif-control-size) + 24px);
-  padding: 12px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  gap: 12px;
+  padding: 11px 12px;
   margin-bottom: 8px;
-  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+  border-radius: var(--notif-card-radius);
+  background: var(--notif-card-bg);
+  border: 1px solid var(--notif-card-border);
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 .notif-cfg-row:hover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 .notif-cfg-row:focus-within {
   border-color: rgba(6, 182, 212, 0.45);
@@ -401,62 +263,67 @@
   width: var(--notif-control-size);
   height: var(--notif-control-size);
   flex-shrink: 0;
-  font-size: 16px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 17px;
 }
-.notif-cfg-body { flex: 1; min-width: 0; }
+.notif-cfg-body {
+  min-width: 0;
+}
 .notif-cfg-title {
   font-family: 'Sora', 'Inter', sans-serif;
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 700;
+  line-height: 1.3;
   color: var(--text-primary, #f8fafc);
 }
 .notif-cfg-desc {
-  font-size: 10.5px;
-  color: var(--text-secondary, #94a3b8);
-  line-height: 1.45;
   margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-secondary, #94a3b8);
 }
 
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+/* Master switch: the one accent card. */
+.notif-cfg-master {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(255, 255, 255, 0.015) 100%);
+  border-color: rgba(6, 182, 212, 0.26);
+  padding: 13px 12px;
+}
+.notif-cfg-master .notif-cfg-row-icon {
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(6, 182, 212, 0.26);
+}
 
-/* ── Not-yet-active rows ──────────────────────────────────────────────
-   Catalog types without a wired producer (see NotificationCenter
-   .WIRED_TYPES) render a "Not yet active" badge instead of a switch —
-   the toggle would do nothing today. The row keeps the icon + copy
-   (searchable) but the right track is the badge, so the grid widens the
-   third column from the fixed 44px control track to auto. */
+/* Not-yet-active rows keep their copy (searchable) but carry a badge
+   instead of a switch, so the trailing track is auto-width. */
 .notif-cfg-row--soon {
   grid-template-columns: var(--notif-control-size) minmax(0, 1fr) auto;
-  opacity: 0.78;
+  opacity: 0.75;
 }
 .notif-cfg-soon-badge {
   grid-column: 3;
   justify-self: end;
-  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 999px;
   color: var(--text-tertiary, #94a3b8);
   background: rgba(148, 163, 184, 0.08);
   border: 1px solid rgba(148, 163, 184, 0.16);
-  padding: 4px 9px;
-  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-/* Right-side switch: keeps the 44×44 touch target (pref-switch) while
-   the row card provides the surface. */
+/* ── Switches (self-contained track + knob) ───────────────────────── */
 .notif-cfg-row .pref-switch {
   grid-column: 3;
   justify-self: end;
-  align-self: center;
   width: var(--notif-control-size);
   min-width: var(--notif-control-size);
   height: var(--notif-control-size);
@@ -464,15 +331,6 @@
   margin: 0;
   flex: 0 0 var(--notif-control-size);
 }
-
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Self-contained switch visuals ──────────────────────────────────
-   The canonical .pref-switch track/knob styles live inside
-   PreferencesPanel.html's <style> block. Defining them here (scoped to
-   .notif-cfg-switch) guarantees the panel renders the canonical
-   track + knob + ✓ toggle even in shells that don't load that
-   component — without depending on global cascade order. */
 .notif-cfg-row .notif-cfg-switch {
   position: relative;
   display: inline-flex;
@@ -485,9 +343,6 @@
   cursor: pointer;
   transition: opacity 0.2s, filter 0.2s;
 }
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* Track: 44×24 pill centred inside the 44×44 button. */
 .notif-cfg-row .notif-cfg-switch::before {
   content: '';
   position: absolute;
@@ -495,17 +350,16 @@
   left: 0;
   width: 44px;
   height: 24px;
+  box-sizing: border-box;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-  box-sizing: border-box;
   transition: background-color 0.25s, border-color 0.25s;
   pointer-events: none;
 }
-.notif-cfg-row .notif-cfg-switch:hover::before { border-color: rgba(255, 255, 255, 0.22); }
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* Knob: 18px dot that slides right on ON. */
+.notif-cfg-row .notif-cfg-switch:hover::before {
+  border-color: rgba(255, 255, 255, 0.22);
+}
 .notif-cfg-row .notif-cfg-switch::after {
   content: '';
   position: absolute;
@@ -524,14 +378,14 @@
 }
 .notif-cfg-row .notif-cfg-switch[aria-checked="true"]::after {
   content: '✓';
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--bg, #0f1225);
   font-size: 13px;
   font-weight: 900;
   line-height: 18px;
   text-align: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   background: #10b981;
   transform: translateX(20px);
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
@@ -546,87 +400,85 @@
   outline-offset: 2px;
 }
 
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Plugin groups ───────────────────────────────────────────────── */
-.notif-cfg-group { margin-bottom: 14px; }
+/* ── Plugin groups ────────────────────────────────────────────────── */
+.notif-cfg-group {
+  margin-bottom: 16px;
+}
 .notif-cfg-plugin-header {
   display: flex;
   align-items: center;
-  min-height: 40px;
   gap: 8px;
-  padding: 6px 14px 8px;
+  padding: 10px 4px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 12px;
+  font-size: 10.5px;
   font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-secondary, #94a3b8);
-  letter-spacing: 0.01em;
 }
 .notif-cfg-plugin-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
-  font-size: 14px;
-  border-radius: 8px;
+  border-radius: 7px;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 13px;
 }
 .notif-cfg-plugin-name {
   flex: 1;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .notif-cfg-group-count {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text-tertiary, #64748b);
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 2px 7px;
-  border-radius: 999px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary, #64748b);
+  text-transform: none;
 }
 
-/* Per-group bulk toggle row (user request): Select all / Unselect all
-   below the plugin header. Small text buttons; the whole sub-section is
-   pointer-events:none when the master switch is off, so no extra disabled
-   styling is needed here.
-   Right-aligned (user request): the pair reads as one trailing control
-   cluster rather than floating against the left gutter under a header that
-   itself starts with the plugin icon. `margin-left:auto` on the FIRST child
-   does the pushing so a single child would still hug the right edge. */
+/* Per-group bulk toggles: right-aligned chips under the header, each with
+   its own tint so "Select all" and "Unselect all" read differently. */
 .notif-cfg-group-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  padding: 0 14px 8px;
+  padding: 8px 4px 9px;
 }
 .notif-cfg-group-actions .notif-cfg-group-action:first-child {
   margin-left: auto;
 }
 .notif-cfg-group-actions .notif-cfg-group-action {
-  min-height: 36px;
-  padding: 6px 12px;
-  font-size: 11px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 10px;
   font-weight: 800;
   white-space: nowrap;
-  gap: 6px;
+  gap: 5px;
 }
-/* Each action carries its own tint (user request) so the pair stops reading
-   as two identical neutral buttons. The tint is a border + background wash
-   only — `--text-secondary` on the label is kept so contrast is unchanged,
-   and the UL_ICONS glyph inherits `currentColor` from the icon span. */
 .notif-cfg-group-action--all {
   color: var(--success, #10b981);
-  background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.35);
 }
 .notif-cfg-group-action--all:hover {
-  background: rgba(16, 185, 129, 0.22);
-  border-color: rgba(16, 185, 129, 0.6);
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.55);
 }
 .notif-cfg-group-action--none {
   color: var(--text-secondary, #94a3b8);
@@ -640,38 +492,44 @@
 .notif-cfg-group-actions .notif-cfg-group-action-ico {
   display: inline-flex;
   align-items: center;
-  font-size: 13px;
   flex-shrink: 0;
+  font-size: 12px;
 }
 .notif-cfg-group-actions .notif-cfg-group-action:focus-visible {
   outline: 2px solid rgba(6, 182, 212, 0.55);
   outline-offset: 2px;
 }
 
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Sub-section (gated by master switch) ────────────────────────── */
-.notif-cfg-sub { opacity: 1; transition: opacity 0.2s ease; }
+/* ── Master gate ──────────────────────────────────────────────────── */
+.notif-cfg-sub {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
 .notif-cfg-sub.is-disabled {
   opacity: 0.4;
   pointer-events: none;
 }
 
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Locked empty state (plugin disabled) ────────────────────────── */
+/* ── Locked (plugin disabled) ─────────────────────────────────────── */
 .notif-cfg-locked {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 36px 20px;
+  gap: 8px;
+  padding: 44px 20px;
   text-align: center;
 }
 .notif-cfg-locked-icon {
-  font-size: 30px;
-  opacity: 0.8;
-  margin-bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 2px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 24px;
 }
 .notif-cfg-locked-title {
   font-family: 'Sora', 'Inter', sans-serif;
@@ -680,91 +538,213 @@
   color: var(--text-primary, #f8fafc);
 }
 .notif-cfg-locked-desc {
+  max-width: 260px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--text-secondary, #94a3b8);
+}
+
+/* ═══ Quiet hours ═══════════════════════════════════════════════════ */
+.notif-quiet-hours {
+  margin: 0 0 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0.015) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 11px;
   color: var(--text-secondary, #94a3b8);
-  line-height: 1.55;
-  max-width: 240px;
 }
-
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── PR-TF.19: browser-permission row ──────────────────────────────
-   The row's default 3rd grid column is the fixed 44px control track, but
-   the permission row's trailing zone holds a badge + actions — it needs an
-   auto column so the badge/buttons never overflow or misalign. The
-   actions wrapper (icon | body | actions) replaces the old direct-child
-   grid rules, which no longer apply once badge/btn are flex children. */
-.notif-cfg-perm {
-  grid-template-columns: var(--notif-control-size) minmax(0, 1fr) auto;
+.notif-quiet-hours-head {
+  display: grid;
+  grid-template-columns: var(--notif-control-size) minmax(0, 1fr) var(--notif-control-size);
+  align-items: center;
+  gap: 12px;
 }
-.notif-cfg-perm-actions {
+.notif-quiet-hours-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--notif-control-size);
+  height: var(--notif-control-size);
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.2);
+  font-size: 17px;
+}
+.notif-quiet-hours-copy {
+  min-width: 0;
+}
+.notif-quiet-hours-head label {
+  /* Resets the legacy unscoped `label { display:block; margin-top:20px;
+     text-transform:uppercase }` leak from _forms.css, same pattern as the
+     .act-cfg-label reset. */
+  display: block;
+  margin: 0;
+  font-family: 'Sora', 'Inter', sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-transform: none;
+  color: var(--text-primary, #f8fafc);
+}
+.notif-quiet-hours-hint {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-tertiary, #94a3b8);
+}
+.notif-quiet-hours-controls {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  margin-top: 8px;
+  padding-left: calc(var(--notif-control-size) + 12px);
+}
+.notif-quiet-hours-times {
+  display: flex;
+  align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
-  min-width: 0;
 }
-.notif-cfg-perm .notif-cfg-perm-btn {
-  white-space: nowrap;
-  min-height: 36px;
-  padding: 6px 12px;
-  font-size: 11px;
-  font-weight: 800;
+.notif-quiet-hours-times.is-off {
+  opacity: 0.5;
 }
-.notif-cfg-perm .notif-cfg-perm-btn:focus-visible {
-  outline: 2px solid var(--accent, #60a5fa);
+.notif-quiet-hours-times input[type="time"] {
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #f8fafc);
+  font-family: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.notif-quiet-hours-times input[type="time"]:focus-visible {
+  outline: 2px solid rgba(6, 182, 212, 0.55);
   outline-offset: 2px;
 }
-.notif-cfg-perm-badge {
+.notif-quiet-hours-times input[type="time"]:disabled {
+  cursor: not-allowed;
+}
+.notif-quiet-hours-sep {
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 4px 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary, #64748b);
+}
+
+/* Quiet-hours switch: same canonical track/knob contract as the rows. */
+.notif-quiet-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--notif-control-size);
+  min-width: var(--notif-control-size);
+  height: var(--notif-control-size);
+  min-height: var(--notif-control-size);
+  padding: 0;
+  margin: 0;
+  flex: 0 0 var(--notif-control-size);
+  border: 0;
   border-radius: 999px;
-  white-space: nowrap;
+  background: transparent;
+  cursor: pointer;
 }
-.notif-cfg-perm-badge.granted {
-  color: var(--success, #10b981);
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.35);
+.notif-quiet-switch::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 44px;
+  height: 24px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  transition: background-color 0.25s, border-color 0.25s;
+  pointer-events: none;
 }
-.notif-cfg-perm-badge.denied {
-  color: var(--critical, #ef4444);
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.35);
+.notif-quiet-switch:hover::before {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.notif-quiet-switch::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #94a3b8;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+  pointer-events: none;
+}
+.notif-quiet-switch[aria-checked="true"]::before {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+.notif-quiet-switch[aria-checked="true"]::after {
+  content: '✓';
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--bg, #0f1225);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
+  text-align: center;
+  background: #10b981;
+  transform: translateX(20px);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+}
+.notif-quiet-switch:focus-visible {
+  outline: 2px solid rgba(6, 182, 212, 0.55);
+  outline-offset: 2px;
 }
 
-.notif-category-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
-
-/* ── Motion & narrow-width guards ────────────────────────────────── */
+/* ── Motion & narrow widths ───────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .cfg-save-badge,
   .notif-cfg-summary,
   .notif-cfg-row,
-  .notif-cfg-sub {
+  .notif-cfg-sub,
+  .notif-quiet-switch::after {
     transition: none;
   }
 }
 
 @media (max-width: 520px) {
-  .notif-cfg-head {
+  .notif-cfg-row,
+  .notif-quiet-hours-head {
+    grid-template-columns: var(--notif-control-size) minmax(0, 1fr) var(--notif-control-size);
+    gap: 10px;
+  }
+  .notif-cfg-row--soon {
     grid-template-columns: var(--notif-control-size) minmax(0, 1fr);
   }
-  /* Narrow sheets: the badge + actions move under the copy instead of
-     fighting the auto column for width (touch targets stay 44px). */
-  .notif-cfg-perm {
-    grid-template-columns: var(--notif-control-size) minmax(0, 1fr);
-  }
-  .notif-cfg-perm-actions {
+  .notif-cfg-soon-badge {
     grid-column: 2;
+    justify-self: start;
+    margin-top: 4px;
+  }
+  .notif-quiet-hours-controls {
+    padding-left: 0;
     justify-content: flex-start;
-    flex-wrap: wrap;
   }
 }
 
 @media (max-width: 380px) {
-  .notif-cfg-head { padding: 12px 10px; }
-  .notif-cfg-row { gap: 10px; padding: 10px; }
+  .notif-cfg-head {
+    padding: 12px 10px;
+  }
+  .notif-cfg-row {
+    padding: 10px;
+    gap: 9px;
+  }
+  .notif-cfg-group-actions .notif-cfg-group-action {
+    padding: 4px 8px;
+  }
 }

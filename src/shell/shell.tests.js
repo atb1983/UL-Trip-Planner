@@ -3397,11 +3397,19 @@ async function runTests() {
     const panelSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationFeedPanel.mjs'), 'utf8');
     const cssSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NotificationFeedPanel.css'), 'utf8');
 
-    // Read vs unread styling in CSS
+    // Read vs unread styling in CSS. The read card used to be dimmed with
+    // `opacity: 0.45` on the whole row, which dragged secondary text under
+    // ~3:1 on the dark surface. It is muted by COLOUR (title/text/icon) and a
+    // quieter border instead, so the card stays legible while clearly
+    // de-emphasised — and the opacity hack must not come back.
     t.assert(cssSrc.includes('.notif-feed-item[data-notif-read="true"]')
-      && cssSrc.includes('opacity: 0.45')
       && cssSrc.includes('.notif-feed-item[data-notif-read="false"]'),
-      'CSS styles read notifications as grayed out with 0.45 opacity');
+      'CSS distinguishes read vs unread notifications');
+    t.assert(/\.notif-feed-item\[data-notif-read="true"\] \.notif-feed-item-title\s*\{[^}]*color/s.test(cssSrc)
+      && !cssSrc.includes('opacity: 0.45'),
+      'read notifications are muted by colour, not by a contrast-killing 0.45 opacity');
+    t.assert(/\.notif-feed-item\[data-notif-read="false"\]\s*\{[^}]*border-color/s.test(cssSrc),
+      'unread notifications carry the accent border');
     t.assert(cssSrc.includes('.notif-feed-footer-clear'),
       'CSS includes clear button styling in footer');
 
