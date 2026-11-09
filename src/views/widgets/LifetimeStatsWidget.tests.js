@@ -83,7 +83,13 @@ function buildMockSlot() {
         get className() { return self._classNameByFingerprint[fp] || ''; },
         style: { setProperty() {} },
         setAttribute(k, v) { self._attrsByFingerprint[fp + ':' + k] = String(v); },
-        getAttribute(k) { return self._attrsByFingerprint[fp + ':' + k] || null; },
+        // An EMPTY attribute value is a real value (hidden=""), not "absent".
+        getAttribute(k) {
+          var key = fp + ':' + k;
+          return Object.prototype.hasOwnProperty.call(self._attrsByFingerprint, key)
+            ? self._attrsByFingerprint[key] : null;
+        },
+        removeAttribute(k) { delete self._attrsByFingerprint[fp + ':' + k]; },
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
@@ -101,8 +107,10 @@ function buildSandbox(opts) {
   const i18n = (opts.overrides && opts.overrides.i18nDict) || {};
   const userStatsRepo = (opts.overrides && opts.overrides.userStatsRepo) || null;
 
+  const ls = (opts.overrides && opts.overrides.localStorage) ||
+    { getItem() { return null; }, setItem() {}, removeItem() {} };
   const win = {
-    localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    localStorage: ls,
     BaseWidget: {
       header(emoji, title, meta, opts) {
         const key = opts && opts.i18nKey;
@@ -146,6 +154,7 @@ function minimalI18nDict() {
     'dashboard.widget.stats.pulseKicker':     { en: 'Lifetime expedition pulse',        es: 'Pulso de expediciones' },
     'dashboard.widget.stats.pulseSub':       { en: 'Keep moving — every trip adds to your trail record.', es: 'Sigue avanzando: cada viaje se suma a tu historial.' },
     'dashboard.widget.stats.unit.kmLogged':  { en: 'km logged',                         es: 'km registrados' },
+    'dashboard.widget.stats.keyStats':       { en: 'Key stats',                          es: 'Datos clave' },
     'dashboard.widget.stats.trend.increase': { en: 'Increase {value}',                   es: 'Aumento {value}' },
     'dashboard.widget.stats.trend.decrease': { en: 'Decrease {value}',                  es: 'Disminución {value}' },
     'dashboard.widget.stats.trend.noChange': { en: 'No change',                         es: 'Sin cambios' },
@@ -304,6 +313,69 @@ async function runTests() {
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
     sb.sandbox.window.unmountLifetimeStatsWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
+  });
+
+  // User request: the four metric tiles are a disclosure — collapsed by
+  // default, remembered across mounts, and never a second way into the Stats
+  // panel (the card's own click is the first).
+  await tester.group('key stats disclosure: collapsed by default and persisted', (t) => {
+    const store = {
+      _raw: {},
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this._raw, k) ? this._raw[k] : null; },
+      setItem(k, v) { this._raw[k] = String(v); },
+      removeItem(k) { delete this._raw[k]; },
+    };
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: store } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountLifetimeStatsWidget(slot, {
+      data: { totalDistance: 10, totalElevation: 100, longestTrip: 5, avgBaseWeight: 4 },
+    });
+
+    const btn = slot.querySelector('[data-bind="ls-metrics-toggle"]');
+    const body = slot.querySelector('[data-bind="ls-metrics-body"]');
+    t.assert(slot._innerHTML.indexOf('ls-metrics-toggle') !== -1
+      && slot._innerHTML.indexOf('data-bind="ls-metrics-body" hidden') !== -1,
+      'the Key stats disclosure renders with its grid collapsed');
+    t.assert(btn && btn.getAttribute('aria-expanded') === 'false',
+      'a first visit is collapsed (got "' + (btn && btn.getAttribute('aria-expanded')) + '")');
+    // Static attributes live in the template string, not the mock's attribute
+    // map (only values the widget WRITES at mount are recorded there).
+    t.assert(slot._innerHTML.indexOf('aria-controls="ls-metrics-body"') !== -1,
+      'the button names the panel it controls');
+    t.assert(body && body.getAttribute('hidden') === '',
+      'the metric grid starts hidden');
+
+    // Only the disclosure is wired on this slot (the card-level handler needs
+    // the .lifetime-stats-widget root, which the mock does not resolve).
+    const handlers = slot._clickHandlers.click || [];
+    t.assert(handlers.length === 1,
+      'the disclosure is the slot\u2019s only click handler here (got ' + handlers.length + ')');
+    let stopped = false;
+    handlers[0]({ stopPropagation() { stopped = true; } });
+    t.assert(stopped,
+      'the press stops propagation so it does not also open the Stats panel');
+    t.assert(btn.getAttribute('aria-expanded') === 'true',
+      'the same press expands the grid');
+    const bodyAfter = slot.querySelector('[data-bind="ls-metrics-body"]');
+    t.assert(bodyAfter && bodyAfter.getAttribute('hidden') === null,
+      'and the panel is no longer hidden');
+    t.assert(store._raw.td_ls_metrics_open === '{"expanded":true}',
+      'and the choice persists under td_ls_metrics_open (got ' + store._raw.td_ls_metrics_open + ')');
+
+    const slot2 = buildMockSlot();
+    sb.sandbox.window.mountLifetimeStatsWidget(slot2, { data: { totalDistance: 10 } });
+    const btn2 = slot2.querySelector('[data-bind="ls-metrics-toggle"]');
+    const body2 = slot2.querySelector('[data-bind="ls-metrics-body"]');
+    t.assert(btn2 && btn2.getAttribute('aria-expanded') === 'true'
+      && body2 && body2.getAttribute('hidden') === null,
+      'a later mount restores the expanded choice');
+
+    const slot3 = buildMockSlot();
+    sb.sandbox.window.mountLifetimeStatsWidget(slot3, { data: { totalDistance: 10 }, locale: 'es' });
+    t.assert(slot3._innerHTML.indexOf('Datos clave') !== -1,
+      'the disclosure label is localized');
   });
 
   return tester.report();

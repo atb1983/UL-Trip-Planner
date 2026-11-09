@@ -234,6 +234,7 @@ var TP_CSS = ''
   // grid, active elevation stepper, wrap stats) stay on the Active Trip
   // surface, which owns the trip lifecycle.
   + '.td-radar-block{background:rgba(255,255,255,0.025);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,10px);padding:10px 12px;display:flex;flex-direction:column;gap:9px}'
+  + '.td-radar-block[hidden]{display:none!important}'
   + '.td-telemetry-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px}'
   + '.tele-cell{background:rgba(0,0,0,0.3);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:6px 9px;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}'
   + '.tele-cell-left{display:flex;align-items:center;gap:6px;min-width:0}'
@@ -3385,7 +3386,14 @@ function _buildDashboardRadar(locale) {
     // than opening an empty sheet for the words "Not set".
     cells += _teleCell(f.icon, f.label, f.value, f.tone, f.target, f.key === 'sos' ? 'emergency' : null, (f.key === 'home' && f.ok) ? true : false);
   }
-  return '<div class="tp-tracker-box td-radar-block" id="radar-block">'
+  // HIDDEN BY DEFAULT (user request: "hide the id=prep-telemetry of the trip
+  // dialer"). The strip is app-level context (home base / closet / routes /
+  // favourites) that the dashboard already answers through the rail and the
+  // full widget, so it shipped as a duplicate card body. It is hidden rather
+  // than unbuilt so the four facts keep riding the one shared descriptor
+  // (DASHBOARD_RADAR_FACTS) if this surface is ever re-enabled; the attribute
+  // beats .td-radar-block's own display:flex via the CSS rule above.
+  return '<div class="tp-tracker-box td-radar-block" id="radar-block" hidden>'
     + '<div class="td-telemetry-strip" id="prep-telemetry">' + cells + '</div></div>';
 }
 // ── Span: ONE slot unless the caller asks for the wide layout ─────────────────

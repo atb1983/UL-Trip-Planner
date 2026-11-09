@@ -1298,14 +1298,20 @@ function globalArrangeDashboardWidgets() {
     ]
   };
 
+  // Slots that are OFF unless the user turns them on (Customize writes
+  // td_widget_visibility[slot] = true, which is checked ABOVE this list, so an
+  // explicit choice always wins). Support the App joins them on every profile
+  // (user request): it is a donation card, not a planning surface, and it was
+  // sitting in the default dashboard. It stays available in Customize.
   var DW_SCENARIO_HIDDEN_SLOTS = {
     'at-dashboard-welcome': [
-      'slot-history', 'slot-stats'
+      'slot-history', 'slot-stats', 'slot-support'
     ],
     'at-dashboard-active': [
-      'slot-history', 'slot-inspiration'
+      'slot-history', 'slot-inspiration', 'slot-support'
     ],
     'at-dashboard-returning': [
+      'slot-support'
     ]
   };
 
