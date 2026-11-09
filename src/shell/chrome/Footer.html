@@ -327,8 +327,33 @@
   #shell-footer .footer-right {
     display: inline-flex !important;
     align-items: center !important;
-    gap: 12px !important;
+    gap: 8px !important;
     flex-shrink: 0 !important;
+  }
+
+  /* Everything meta lives in ONE right-justified cluster (user request
+     2026-11): build + report + network status used to be two independent
+     flex children of the space-between row, so their spacing came from the
+     row's leftover space and drifted whenever the shortcuts or the clock
+     changed width. `margin-left:auto` pins the cluster to the right edge and
+     `gap` owns its internal spacing. */
+  #shell-footer .footer-end {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin-left: auto !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Hairline separators between the three meta groups. A 1px rule, not a gap:
+     the pieces answer different questions (which build / tell us something /
+     is it connected), and the divider says so without another box. */
+  #shell-footer .footer-divider {
+    width: 1px !important;
+    height: 14px !important;
+    flex: 0 0 auto !important;
+    background: rgba(255, 255, 255, 0.1) !important;
+    align-self: center !important;
   }
 
   /* "Report issue or feature" button — the one interactive element in

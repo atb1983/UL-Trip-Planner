@@ -1947,6 +1947,11 @@ async function runTests() {
     t.assert(footerHtml.includes('Report issue or feature'), 'footer Report button shows the label');
     t.assert(footerHtml.includes('data-i18n="shell.footer.report"'), 'footer Report button carries the i18n key');
     t.assert(footerHtml.includes('footer-right'), 'footer groups build info + Report button in footer-right');
+    // Right-justified meta cluster with hairline separators (user request
+    // 2026-11): build · report | network, all pinned to the right edge.
+    t.assert(footerHtml.includes('footer-end') && /footer-divider/g.test(footerHtml)
+      && (footerHtml.match(/footer-divider/g) || []).length >= 2,
+      'build, report and network share one right-justified cluster with two dividers');
 
     // The mode label/badge was removed entirely from the chrome (footer
     // mode-pulse deleted per user request). Nothing in the topbar or footer
@@ -2050,6 +2055,13 @@ async function runTests() {
         || mountSrc.indexOf('_restoredTimer') !== -1,
         'persisted quick timer restores on footer mount');
     }
+    {
+      const endCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Footer.html'), 'utf8');
+      t.assert(/\.footer-end\s*\{[^}]*margin-left:\s*auto/.test(endCss)
+        && /\.footer-divider\s*\{[^}]*width:\s*1px/.test(endCss),
+        'the meta cluster is right-pinned and its dividers are hairlines');
+    }
+
     { // Footer.html ships the matching combined-button/popover styles.
       const footerCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Footer.html'), 'utf8');
       t.assert(footerCss.includes('.footer-alarms-countdown') && footerCss.includes('.footer-alarms-popover')
