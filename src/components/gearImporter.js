@@ -90,15 +90,25 @@
     window.globalImportDefaultGear = async function (options) {
       options = options || {};
       var onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
-      var report = function (percent, msg, toastType) {
-        if (onProgress) onProgress(percent, msg);
-        else if (typeof globalShowToast === 'function') globalShowToast(msg, toastType || 'info');
+      var report = function (percent, msg, meta) {
+        // meta: toast type ('info'/'success'/'warning'/'error') when no progress
+        // callback, or an item name for the dialog's per-item feed.
+        var toastTypes = { info: 1, success: 1, warning: 1, error: 1 };
+        var isToast = meta && toastTypes[meta];
+        if (onProgress) onProgress(percent, msg, isToast ? undefined : meta);
+        else if (typeof globalShowToast === 'function') globalShowToast(msg, isToast ? meta : 'info');
+      };
+      var yieldToPaint = function () {
+        return new Promise(function (r) {
+          if (typeof setTimeout === 'function') setTimeout(r, 0);
+          else r();
+        });
       };
       try {
         // USER REQUEST (2026-08): sample gear is GENERATED from the canonical
         // GearKit catalog (defined in src/onboarding/Onboarding_Welcome.html)
         // — the old /fixtures/atb1983's Pack.csv fetch is gone.
-        report(10, 'Generating sample Gear Closet...', 'info');
+        report(2, 'Generating starter gear…', 'info');
         var safeMasterData = (typeof window.globalGenerateSampleGear === 'function')
           ? window.globalGenerateSampleGear()
           : [];
@@ -109,6 +119,20 @@
           throw new Error('Sample gear generator is unavailable. Reload and try again.');
         }
 
+        // Per-item feed so the user sees activity (not a frozen bar). Small
+        // chunks + yield keep the UI painting without adding real delay.
+        var totalItems = safeMasterData.length;
+        var chunk = 8;
+        for (var i = 0; i < totalItems; i += chunk) {
+          var end = Math.min(i + chunk, totalItems);
+          var name = '';
+          var it = safeMasterData[end - 1];
+          if (it) name = it.name || it.item || it.displayName || '';
+          var pct = 5 + Math.round((end / totalItems) * 40); // 5% → 45%
+          report(pct, 'Adding gear (' + end + '/' + totalItems + ')…', name);
+          await yieldToPaint();
+        }
+
         // LOCAL FIRST (user report: "I'm not able to load defaults (gear
         // closet)", with a bare `NetworkError` in the console). The starter
         // closet is GENERATED on this device — the server mirror is a copy, not
@@ -116,7 +140,7 @@
         // already has every row it needs. Cache first, then try the server, and
         // say plainly when the cloud copy is pending. Only an unavailable
         // generator is a real failure.
-        report(50, 'Saving gear items on this device...', 'info');
+        report(50, 'Saving gear on this device…', 'info');
         await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
         // …and into the closet every reader actually resolves through, via its
         // ONE owner. Seeding only the server + IndexedDB left `td_gear_closet`
@@ -146,7 +170,7 @@
         } catch (_) { /* bookkeeping must never fail the import */ }
 
         var seedErr = null;
-        report(80, 'Syncing gear items to your workspace...', 'info');
+        report(60, 'Syncing ' + totalItems + ' items to your workspace…', 'info');
         try {
           if (window.API && typeof window.API.rpc === 'function') {
             await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
@@ -169,6 +193,7 @@
           }
         } catch (_) { /* the cache must never break the import */ }
 
+        report(95, 'Finishing up…');
         if (typeof window.loadAllGearManager === 'function') {
           window.loadAllGearManager();
         } else if (window.parent && typeof window.parent.loadAllGearManager === 'function') {
