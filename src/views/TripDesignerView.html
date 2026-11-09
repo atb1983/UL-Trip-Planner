@@ -4716,6 +4716,37 @@
     pointer-events: none;
     transition: background 0.2s ease, box-shadow 0.2s ease;
   }
+  /* A mandatory section with nothing in it turns its WHOLE border red (user
+     request: "if this is mandatory and not yet filled in, lets make the whole
+     border red") — the left bar alone was easy to read as decoration.
+
+     The ring is painted on ::after, not on the card's own border-color: the
+     per-section #td-sec-*:hover / :focus-within rules are ID selectors that
+     REPLACE the card's border-color and box-shadow, so a class-level border
+     rule would lose the moment the pointer entered or a field took focus
+     (same reason the green/red accent bars live on ::before). A pseudo-
+     element sits outside that contest by construction and keeps working for
+     plugin-generated sections whose ids we don't enumerate. */
+  .td-form-section.td-sec-missing::after {
+    content: '';
+    position: absolute;
+    /* 1px outside the card so the red edge covers the card's own 1px
+       border instead of doubling it; the radius grows with the box. */
+    inset: -1px;
+    border-radius: calc(var(--td-radius-lg, 16px) + 1px);
+    border: 1px solid var(--td-critical, #ef4444);
+    /* Soft 1px halo thickens the edge to ~2px so "red border" reads at a
+       glance on the dark canvas without a warning-grade glow. */
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--td-critical, #ef4444) 30%, transparent);
+    pointer-events: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  /* Hover keeps (and slightly brightens) the red ring — it never reverts to
+     the section's identity tint. */
+  .td-form-section.td-sec-missing:hover::after {
+    border-color: #f87171;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--td-critical, #ef4444) 45%, transparent);
+  }
 
   /* Per-section badge tints */
   #td-sec-where .sec-h .badge {
