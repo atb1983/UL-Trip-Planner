@@ -408,6 +408,43 @@
   }
 
   /**
+   * One-time seed (2026-11): Network Control moved from the Pro tier to Basic
+   * (user request: "make network plugin enabled by default for new users").
+   *
+   * As a Pro plugin the tier gate overrode the default, and the Pro-era tier
+   * switch pinned every never-toggled Pro plugin to 'false' on downgrade
+   * (`globalSetUserTierPersist`). An existing browser can therefore hold
+   * `plugin_network = 'false'` that was the TIER gate speaking, not a decision
+   * about the plugin — and that stored value would keep Network off for exactly
+   * the accounts that now get it by default.
+   *
+   * Clear it ONCE (marker key) and push the same answer to the server copy, so
+   * `globalSyncUserPreferences` cannot restore the old pin on the next boot. A
+   * later explicit OFF is kept: the marker means this never runs twice, and the
+   * plugin toggle writes its own value from then on. A plain local function,
+   * not a `window.*` bridge — nothing outside this file needs the answer, and
+   * the migration test extracts it by name.
+   */
+  function _seedNetworkBasicDefault() {
+    try {
+      if (localStorage.getItem('plugin_network_tier_seed') === '1') return false;
+      localStorage.setItem('plugin_network_tier_seed', '1');
+      if (localStorage.getItem('plugin_network') !== 'false') return false;
+      localStorage.removeItem('plugin_network');
+      try {
+        fetch('/api/auth/preferences', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preferences: { plugin_network: 'true' } })
+        }).catch(function () { /* server unreachable — the local clear is the floor */ });
+      } catch (_) { /* fetch may not exist in test envs */ }
+      return true;
+    } catch (_) {
+      return false; /* best-effort — storage may be unavailable */
+    }
+  }
+
+  /**
    * One-time seed migration (Hydration & Nutrition plugin split, 2026-10):
    * the planner's surfaces (rail tab, both widget slots, the inspector panel)
    * moved out of `weather` into their own `hydrationNutrition` plugin. Two
@@ -499,6 +536,8 @@
     _seedHydrationNutritionFromLegacy();
     // Gear Manager is a BASIC plugin now; drop the Pro-era pin (2026-11).
     _seedGearManagerBasicDefault();
+    // Network Control is a BASIC plugin now too; drop the same kind of pin.
+    _seedNetworkBasicDefault();
 
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';

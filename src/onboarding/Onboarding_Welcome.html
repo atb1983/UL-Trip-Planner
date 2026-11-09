@@ -814,6 +814,10 @@
       plugin_gearManager: 'true',
       plugin_ultralight: 'true',
       plugin_map: isPro ? 'true' : 'false',
+      // Network Control is a Basic plugin (2026-11) and ON for every new
+      // account (user request): it gates data fetches, so a fresh install
+      // should start with the control visible rather than off.
+      plugin_network: 'true',
       plugin_hydration: isPro ? 'true' : 'false',
       plugin_sponsorslideshow: 'true',
       activity_Walk: 'true',

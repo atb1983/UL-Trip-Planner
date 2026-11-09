@@ -282,6 +282,60 @@ const tester = new Tester();
       'the seed is idempotent');
   }
 
+  // ── Network Control tier move (2026-11) ────────────────────────────────
+  // Network became a Basic plugin (user request: enabled by default for new
+  // users). The Pro-era tier switch pinned never-toggled Pro plugins to
+  // 'false', so a false that predates the move is cleared ONCE; a later
+  // explicit OFF is kept because the marker key stops the seed ever running
+  // again.
+  {
+    const nsStart = 'function _seedNetworkBasicDefault(';
+    const nsIdx = source.indexOf(nsStart);
+    const nsSource = nsIdx > -1 ? braceMatchedSource(source, nsIdx) : null;
+    if (!nsSource) throw new Error('could not isolate _seedNetworkBasicDefault');
+    const runNetworkSeed = function (localValues) {
+      const store = Object.assign({}, localValues);
+      const localStorage = {
+        getItem(key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+        setItem(key, value) { store[key] = String(value); },
+        removeItem(key) { delete store[key]; },
+      };
+      // No `fetch`: the seed's server POST is best-effort and must survive a
+      // context without one (the inner try catches the ReferenceError).
+      const sandbox = { localStorage, window: {}, console: { log() {}, warn() {}, error() {} } };
+      vm.createContext(sandbox);
+      vm.runInContext(nsSource, sandbox);
+      const wrote = sandbox._seedNetworkBasicDefault();
+      return { store, wrote };
+    };
+
+    // The Pro-era pin: no marker yet, a stored false → cleared, server told.
+    {
+      const r = runNetworkSeed({ plugin_network: 'false' });
+      tester.assert(r.store.plugin_network === undefined && r.wrote === true,
+        'the Pro-era plugin_network=false pin is cleared once');
+      tester.assert(r.store.plugin_network_tier_seed === '1',
+        'the one-time marker records that the migration ran');
+    }
+    // A false written AFTER the migration is a real choice and must survive.
+    {
+      const r = runNetworkSeed({ plugin_network: 'false', plugin_network_tier_seed: '1' });
+      tester.assert(r.store.plugin_network === 'false' && r.wrote === false,
+        'a later explicit OFF survives (the marker stops the seed)');
+    }
+    // An explicit ON is already the answer; nothing to clear.
+    {
+      const r = runNetworkSeed({ plugin_network: 'true' });
+      tester.assert(r.store.plugin_network === 'true', 'an explicit ON is left untouched');
+    }
+    // Fresh install: absent already means "on", so no flag is written.
+    {
+      const r = runNetworkSeed({});
+      tester.assert(r.store.plugin_network === undefined && r.wrote === false,
+        'fresh install writes no flag (the plugin default is on)');
+    }
+  }
+
   if (tester.report()) {
     console.log('PluginsManager.migration.tests.js: passed');
   } else {
