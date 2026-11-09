@@ -761,7 +761,7 @@
       (p.dist != null ? '<div class="panel-card-badge panel-card-badge--dist">📍 ' + p.dist + ' km</div>' : '') +
     '</div>';
 
-    return '<div class="panel-card fav-v2-card fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '" tabindex="0" role="button" aria-label="View ' + _esc(p.name) + '">' +
+    return '<div class="panel-card fav-v2-card fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '" tabindex="0" role="button" aria-label="' + _esc(_ft('panel.fav.viewPlace', 'View {name}').replace(/\{name\}/g, p.name || '')) + '">' +
       '<div class="fav-v2-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="' + _t('panel.favourites.selectName', 'Select {name}').replace(/\{name\}/g, _esc(p.name)) + '"></div>' +
       imgHtml +
       '<div class="panel-card-body">' +
@@ -839,55 +839,55 @@
       '<div class="panel-loc-preview' + (alreadyValidated ? ' fav-v2-loc-preview-validated' : '') + (hasImage ? ' fav-v2-loc-preview-has-img' : '') + '" id="fav-loc-preview" style="' + previewStyle + '">' +
         '<span>' + (hasImage ? '' : previewEmoji) + '</span>' +
         '<span class="fav-v2-loc-check" aria-hidden="true">✓</span>' +
-        '<div class="panel-loc-badge">' + (alreadyValidated ? _esc(catLabel) : 'Unverified') + '</div>' +
+        '<div class="panel-loc-badge">' + (alreadyValidated ? _esc(catLabel) : _esc(_ft('panel.fav.unverified', 'Unverified'))) + '</div>' +
       '</div>' +
 
       // ── STEP 1: Locate (always visible) ──
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-field-name">Location name</label>' +
-        '<input class="panel-field-input" id="fav-field-name" type="text" placeholder="e.g., Sierra Nevada" value="' + _esc(place.name || '') + '" autocomplete="off">' +
+        '<label class="panel-field-label" for="fav-field-name">' + _esc(_ft('panel.fav.locationName', 'Location name')) + '</label>' +
+        '<input class="panel-field-input" id="fav-field-name" type="text" placeholder="' + _esc(_ft('panel.fav.namePlaceholder', 'e.g., Sierra Nevada')) + '" value="' + _esc(place.name || '') + '" autocomplete="off">' +
       '</div>' +
       '<div class="fav-v2-coord-row">' +
         '<div class="panel-field">' +
-          '<label class="panel-field-label" for="fav-field-lat">Latitude</label>' +
+          '<label class="panel-field-label" for="fav-field-lat">' + _esc(_ft('panel.fav.latitude', 'Latitude')) + '</label>' +
           '<input class="panel-field-input" id="fav-field-lat" type="number" step="any" placeholder="37.1649" value="' + (place.lat != null ? place.lat : '') + '">' +
         '</div>' +
         '<div class="panel-field">' +
-          '<label class="panel-field-label" for="fav-field-lon">Longitude</label>' +
+          '<label class="panel-field-label" for="fav-field-lon">' + _esc(_ft('panel.fav.longitude', 'Longitude')) + '</label>' +
           '<input class="panel-field-input" id="fav-field-lon" type="number" step="any" placeholder="-3.5984" value="' + (place.lon != null ? place.lon : '') + '">' +
         '</div>' +
       '</div>' +
-      '<button class="panel-btn panel-btn-primary fav-v2-validate-btn" id="fav-validate-btn" type="button">🔍 Validate location</button>' +
+      '<button class="panel-btn panel-btn-primary fav-v2-validate-btn" id="fav-validate-btn" type="button">🔍 ' + _esc(_ft('panel.fav.validateLocation', 'Validate location')) + '</button>' +
 
       // ── STEP 2: Details (hidden until validated) ──
       '<div class="fav-v2-step-2' + (alreadyValidated ? ' revealed' : '') + '" id="fav-step-2">' +
                 '<div class="panel-field">' +
-          '<label class="panel-field-label" for="fav-field-cat">Category</label>' +
+          '<label class="panel-field-label" for="fav-field-cat">' + _esc(_ft('panel.fav.category', 'Category')) + '</label>' +
           '<select class="panel-field-select" id="fav-field-cat">' + catOptions + '</select>' +
         '</div>' +
         '<div class="panel-field">' +
-          '<label class="panel-field-label" for="fav-field-image">Image URL</label>' +
+          '<label class="panel-field-label" for="fav-field-image">' + _esc(_ft('panel.fav.imageUrl', 'Image URL')) + '</label>' +
           '<div class="fav-v2-image-row">' +
             '<input class="panel-field-input fav-v2-image-input" id="fav-field-image" type="text" placeholder="https://images.unsplash.com/photo-..." value="' + _esc(place.image || place.imgUrl || '') + '" autocomplete="off">' +
             '<div class="fav-v2-image-thumb' + (hasImage ? ' has-img' : '') + '" id="fav-image-thumb" aria-hidden="true"' + (hasImage ? ' style="background-image:url(\'' + _escUrl(imageUrl) + '\')"' : '') + '></div>' +
           '</div>' +
         '</div>' +
         '<div class="panel-field">' +
-          '<label class="panel-field-label" for="fav-field-wikipedia">Wikipedia URL</label>' +
+          '<label class="panel-field-label" for="fav-field-wikipedia">' + _esc(_ft('panel.fav.wikipediaUrl', 'Wikipedia URL')) + '</label>' +
           '<input class="panel-field-input" id="fav-field-wikipedia" type="text" placeholder="https://en.wikipedia.org/wiki/..." value="' + _esc(place.wikipedia || '') + '" autocomplete="off">' +
         '</div>' +
         '<div class="panel-field">' +
-          '<label class="panel-field-label" for="fav-field-description">Wikipedia Description</label>' +
+          '<label class="panel-field-label" for="fav-field-description">' + _esc(_ft('panel.fav.wikipediaDesc', 'Wikipedia Description')) + '</label>' +
           '<textarea class="panel-field-input panel-field-textarea fav-v2-desc-input" id="fav-field-description" placeholder="' + _esc(_ft('panel.fav.descAutoWiki', 'Auto-filled from Wikipedia on validation…')) + '" rows="3">' + _esc(place.description || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-field">' +
-          '<label class="panel-field-label" for="fav-field-notes">Notes</label>' +
+          '<label class="panel-field-label" for="fav-field-notes">' + _esc(_ft('panel.fav.notes', 'Notes')) + '</label>' +
           '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="' + _esc(_ft('panel.fav.notesPlaceholder', 'Access notes, best season, water sources…')) + '">' + _esc(place.notes || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-edit-actions">' +
-          '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 Save</button>' +
+          '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 ' + _esc(_ft('panel.fav.save', 'Save')) + '</button>' +
           '<button class="panel-btn panel-btn-ghost" id="fav-edit-cancel" type="button">✕ ' + S.t('panel.common.cancel', 'Cancel') + '</button>' +
-          (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">🗑️ Delete</button>' : '') +
+          (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">🗑️ ' + _esc(_ft('panel.fav.delete', 'Delete')) + '</button>' : '') +
         '</div>' +
       '</div>' +
     '</div>';
@@ -931,7 +931,7 @@
           '<div class="panel-featured-name">' + _esc(p.name) + '</div>' +
           '<div class="panel-featured-cat">' + _esc(p.category || 'Other') + '</div>' +
         '</div>' +
-        (p.wikipedia ? '<a href="' + _esc(p.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-featured-wiki" aria-label="Wikipedia: ' + _esc(p.name) + '" title="Wikipedia" onclick="event.stopPropagation()">📖</a>' : '') +
+        (p.wikipedia ? '<a href="' + _esc(p.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-featured-wiki" aria-label="' + _esc(_ft('panel.fav.wikipediaFor', 'Wikipedia: {name}').replace(/\{name\}/g, p.name || '')) + '" title="Wikipedia" onclick="event.stopPropagation()">📖</a>' : '') +
         '<div class="panel-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
       '</div>';
     }
@@ -1550,22 +1550,22 @@
     // verifies (revealExtra).
     var fieldsHtml =
             '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-add-cat">Category</label>' +
+        '<label class="panel-field-label" for="fav-add-cat">' + _esc(_ft('panel.fav.category', 'Category')) + '</label>' +
         '<select class="panel-field-select" id="fav-add-cat">' + catOptions + '</select>' +
       '</div>' +
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-add-image">Photo URL</label>' +
+        '<label class="panel-field-label" for="fav-add-image">' + _esc(_ft('panel.fav.photoUrl', 'Photo URL')) + '</label>' +
         '<div class="fav-image-row">' +
           '<input class="panel-field-input" id="fav-add-image" type="text" placeholder="https://images.unsplash.com/photo-…" autocomplete="off">' +
           '<div class="fav-image-thumb" id="fav-add-image-thumb" aria-hidden="true"></div>' +
         '</div>' +
       '</div>' +
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-add-desc">Description</label>' +
+        '<label class="panel-field-label" for="fav-add-desc">' + _esc(_ft('panel.fav.description', 'Description')) + '</label>' +
         '<textarea class="panel-field-input panel-field-textarea" id="fav-add-desc" rows="3" placeholder="' + _esc(_ft('panel.fav.descShort', 'Short description of the spot…')) + '"></textarea>' +
       '</div>' +
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-add-notes">Notes</label>' +
+        '<label class="panel-field-label" for="fav-add-notes">' + _esc(_ft('panel.fav.notes', 'Notes')) + '</label>' +
         '<textarea class="panel-field-input panel-field-textarea" id="fav-add-notes" rows="3" placeholder="' + _esc(_ft('panel.fav.notesPlaceholder', 'Access notes, best season, water sources…')) + '"></textarea>' +
       '</div>';
 
@@ -1582,8 +1582,8 @@
       showCancel: false,
       hasLocation: false,
       startInEdit: true,
-      applyLabel: '💾 Save favourite',
-      hint: 'Type a place name or coordinates. Tap 📍 to use your current location.',
+      applyLabel: '💾 ' + _ft('panel.fav.saveFavourite', 'Save favourite'),
+      hint: _ft('panel.fav.addHint', 'Type a place name or coordinates. Tap 📍 to use your current location.'),
       extraHtml: fieldsHtml,
       revealExtra: true
     });
