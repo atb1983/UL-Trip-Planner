@@ -21,6 +21,14 @@
   'use strict';
 
   var S = window._sharedPanel;
+  function _ft(k, fb) {
+    try { return (S && S.t && S.t(k, fb)) || (window.globalT && window.globalT(k, fb)) || fb || k; } catch (_) { return fb || k; }
+  }
+  function _ftf(k, fb, vars) {
+    var s = _ft(k, fb);
+    if (vars) { for (var vk in vars) { if (Object.prototype.hasOwnProperty.call(vars, vk)) s = String(s).split('{' + vk + '}').join(String(vars[vk])); } }
+    return s;
+  }
   // ═════════════════════════════════════════════════════════════════════
   // Constants
   // ═════════════════════════════════════════════════════════════════════
@@ -183,7 +191,7 @@
     // static modal HTML and does not boot Leaflet or hydrate Favourite markers.
     try {
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Map view is not available right now.', 'warning');
+        globalShowToast(_ft('toast.map.unavailable','Map view is not available right now.'), 'warning');
       }
     } catch (_) {}
     return false;
@@ -439,7 +447,7 @@
         if (callback) callback(true);
       }).catch(function () {
         _addPendingChange('save', placeObj);
-        if (typeof globalShowToast === 'function') globalShowToast('⚠️ Save not synced to cloud — saved locally.', 'warning');
+        if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.saveNotSynced','⚠️ Save not synced to cloud — saved locally.'), 'warning');
         if (callback) callback(true);
       });
     } else {
@@ -460,7 +468,7 @@
         if (callback) callback(true);
       }).catch(function () {
         _addPendingChange('delete', placeId);
-        if (typeof globalShowToast === 'function') globalShowToast('⚠️ Delete not synced to cloud.', 'warning');
+        if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.deleteNotSynced','⚠️ Delete not synced to cloud.'), 'warning');
         if (callback) callback(true);
       });
     } else {
@@ -494,7 +502,7 @@
       }
       chain.then(function () {
         if (failedAny) {
-          if (typeof globalShowToast === 'function') globalShowToast('⚠️ Some deletes not synced to cloud.', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.someDeletesNotSynced','⚠️ Some deletes not synced to cloud.'), 'warning');
         } else {
           if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
           _announce(_slotEl, ids.length + (ids.length === 1 ? ' location deleted.' : ' locations deleted.'));
@@ -533,7 +541,7 @@
           if (!slotEl || !slotEl.isConnected) return;
           _deletePlace(id, function (success) {
             if (success) {
-              if (typeof globalShowToast === 'function') globalShowToast('🗑️ Location deleted.', 'info');
+              if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.deleted','🗑️ Location deleted.'), 'info');
               if (slotEl.isConnected) mount(slotEl, props);
             }
           });
@@ -1073,7 +1081,7 @@
         })) {
           return;
         } else if (typeof globalShowToast === 'function') {
-          globalShowToast('🌍 Opening ' + (name || 'location') + ' on map…', 'info');
+          globalShowToast(_ftf('toast.map.opening','🌍 Opening {name} on map…',{name:(name||'location')}), 'info');
         }
       });
     });
@@ -1629,7 +1637,7 @@
       },
       onApply: function (value) {
         if (!value || value.lat == null || value.lon == null) {
-          if (typeof globalShowToast === 'function') globalShowToast('Verify the location first.', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.verifyFirst','Verify the location first.'), 'warning');
           return;
         }
         var rawCat = (container.querySelector('#fav-add-cat') || {}).value;
@@ -1653,7 +1661,7 @@
                 window.globalRightInspector.closeSubPanel();
               }
             } catch (_) { /* best-effort */ }
-            if (typeof globalShowToast === 'function') globalShowToast('⭐ Location saved.', 'success');
+            if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.saved','⭐ Location saved.'), 'success');
             _announce(_slotEl, 'Location saved.');
             if (_slotEl) mount(_slotEl, _props);
           });
@@ -1824,7 +1832,7 @@
         // — skip the RPC round-trip + keep step 2 revealed. Mirrors the
         // pre-existing "already validated" UX in active_trip_workspace_mockup.html.
         if (_validated) {
-          if (typeof globalShowToast === 'function') globalShowToast('\u2713 Already validated.', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.alreadyValidated','✓ Already validated.'), 'info');
           return;
         }
         // Coords are "typed and valid" only when both parse cleanly AND
@@ -1919,7 +1927,7 @@
           if (locPreview) locPreview.classList.add('fav-v2-loc-preview-validated');
           if (locBadge) locBadge.textContent = 'Validated';
           if (step2) step2.classList.add('revealed');
-          if (typeof globalShowToast === 'function') globalShowToast('\u2713 Location validated.', 'success');
+          if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.validated','✓ Location validated.'), 'success');
           if (validateBtn) {
             validateBtn.disabled = true;
             validateBtn.innerHTML = '\u2713 Validated';
@@ -2005,7 +2013,7 @@
               return;
             }
             if (typeof globalShowToast === 'function') {
-              globalShowToast('Couldn\'t reach the geocoding service. Try again or enter lat/lon manually.', 'warning');
+              globalShowToast(_ft('toast.fav.geocodeUnreachable','Couldn\'t reach the geocoding service. Try again or enter lat/lon manually.'), 'warning');
             }
           });
           return;
@@ -2071,7 +2079,7 @@
         // Case 3: nothing valid — single instructive toast.
         // ─────────────────────────────────────────────────────────────
         if (typeof globalShowToast === 'function') {
-          globalShowToast('Enter a location name or latitude/longitude to validate.', 'warning');
+          globalShowToast(_ft('toast.fav.nameOrCoords','Enter a location name or latitude/longitude to validate.'), 'warning');
         }
       });
     }
@@ -2079,13 +2087,13 @@
     if (saveBtn) {
       saveBtn.addEventListener('click', function () {
         if (!_validated) {
-          if (typeof globalShowToast === 'function') globalShowToast('Please validate the location first.', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.validateFirst','Please validate the location first.'), 'warning');
           return;
         }
         var name = (container.querySelector('#fav-field-name') || {}).value || '';
         name = name.trim();
         if (!name) {
-          if (typeof globalShowToast === 'function') globalShowToast('Name is required.', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.nameRequired','Name is required.'), 'warning');
           return;
         }
         var updated = {
@@ -2125,7 +2133,7 @@
                   if (success) {
                     try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
                     if (typeof globalShowToast === 'function') {
-                      globalShowToast(isNew ? '⭐ Location saved.' : '✅ Location updated.', 'success');
+                      globalShowToast(isNew ? _ft('toast.fav.saved','⭐ Location saved.') : _ft('toast.fav.updated','✅ Location updated.'), 'success');
                     }
                     if (_slotEl) mount(_slotEl, _props);
                     _refreshDetailSubpanel(updated);
@@ -2145,7 +2153,7 @@
           if (success) {
             try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
             if (typeof globalShowToast === 'function') {
-              globalShowToast(isNew ? '⭐ Location saved.' : '✅ Location updated.', 'success');
+              globalShowToast(isNew ? _ft('toast.fav.saved','⭐ Location saved.') : _ft('toast.fav.updated','✅ Location updated.'), 'success');
             }
             if (_slotEl) mount(_slotEl, _props);
           }
@@ -2201,7 +2209,7 @@
         _deletePlace(placeObj.id, function (success) {
           if (success) {
             try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
-            if (typeof globalShowToast === 'function') globalShowToast('🗑️ Location deleted.', 'info');
+            if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.deleted','🗑️ Location deleted.'), 'info');
             if (_slotEl) mount(_slotEl, _props);
           }
         });
@@ -2406,10 +2414,10 @@
               }
             }, { push: true });
             if (typeof globalShowToast === 'function') {
-              globalShowToast('🗺️ Starting new route from ' + name + '…', 'info');
+              globalShowToast(_ftf('toast.fav.startRoute','🗺️ Starting new route from {name}…',{name:name}), 'info');
             }
           } else if (typeof globalShowToast === 'function') {
-            globalShowToast('Map router is not available.', 'warning');
+            globalShowToast(_ft('toast.map.routerUnavailable','Map router is not available.'), 'warning');
           }
         });
       }
@@ -2437,7 +2445,7 @@
           })) {
             return;
           } else if (typeof globalShowToast === 'function') {
-            globalShowToast('🌍 Opening ' + (name || 'location') + ' on map…', 'info');
+            globalShowToast(_ftf('toast.map.opening','🌍 Opening {name} on map…',{name:(name||'location')}), 'info');
           }
         });
       }
@@ -2514,7 +2522,7 @@
             if (typeof window === 'undefined' || !window.globalShellMode ||
                 typeof window.globalShellMode.set !== 'function') {
               if (typeof globalShowToast === 'function') {
-                globalShowToast('Trip Designer is not available right now.', 'warning');
+                globalShowToast(_ft('toast.tripDesigner.unavailable','Trip Designer is not available right now.'), 'warning');
               }
               return;
             }
@@ -2525,7 +2533,7 @@
               var canvas = document.getElementById('shell-canvas');
               if (!canvas) {
                 if (typeof globalShowToast === 'function') {
-                  globalShowToast('Could not open Trip Designer.', 'warning');
+                  globalShowToast(_ft('toast.tripDesigner.openFailed','Could not open Trip Designer.'), 'warning');
                 }
                 return;
               }
@@ -2577,7 +2585,7 @@
           var lon = parseFloat(setHomeBtn.getAttribute('data-lon'));
           var name = setHomeBtn.getAttribute('data-name') || 'Home';
           if (isNaN(lat) || isNaN(lon)) {
-            if (typeof globalShowToast === 'function') globalShowToast('Cannot set home — invalid coordinates.', 'warning');
+            if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.cannotSetHomeCoords','Cannot set home — invalid coordinates.'), 'warning');
             return;
           }
           // Confirmation dialog before setting home
@@ -2624,9 +2632,9 @@
           } else {
             window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: lat, lon: lon }));
           }
-          if (typeof globalShowToast === 'function') globalShowToast('🏠 Home location set to "' + name + '".', 'success');
+          if (typeof globalShowToast === 'function') globalShowToast(_ftf('toast.fav.homeSet','🏠 Home location set to "{name}".',{name:name}), 'success');
         } catch (_) {
-          if (typeof globalShowToast === 'function') globalShowToast('Could not save home location.', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.homeSaveFailed','Could not save home location.'), 'warning');
         }
       }
 
@@ -2649,7 +2657,7 @@
               onConfirm: function () {
                 _deletePlace(id, function (success) {
                   if (success) {
-                    if (typeof globalShowToast === 'function') globalShowToast('🗑️ Location deleted.', 'info');
+                    if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.deleted','🗑️ Location deleted.'), 'info');
                     // Close the detail subpanel
                     if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
                       window.globalRightInspector.closeSubPanel();
@@ -2675,7 +2683,7 @@
 
   function _sharePlace(opts) {
     if (!opts || !opts.name) {
-      if (typeof globalShowToast === 'function') globalShowToast('Cannot share — location data missing.', 'warning');
+      if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.cannotShareMissing','Cannot share — location data missing.'), 'warning');
       return;
     }
     var name = opts.name;
@@ -2705,9 +2713,9 @@
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        if (typeof globalShowToast === 'function') globalShowToast('🔗 Location copied to clipboard!', 'info');
+        if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.copied','🔗 Location copied to clipboard!'), 'info');
       } catch (_) {
-        if (typeof globalShowToast === 'function') globalShowToast('Could not copy to clipboard.', 'warning');
+        if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.copyFailed','Could not copy to clipboard.'), 'warning');
       }
     }
 
@@ -2742,7 +2750,7 @@
   function _retrySync(silent) {
     var pending = _loadPendingFromLocal();
     if (!pending.length) {
-      if (typeof globalShowToast === 'function') globalShowToast('☁️ No pending changes to sync.', 'info');
+      if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.noPendingSync','☁️ No pending changes to sync.'), 'info');
       return;
     }
     var batch = pending.slice();
@@ -3067,7 +3075,7 @@
       mapAllBtn.addEventListener('click', function () {
         var places = _allPlaces || _loadFromLocal();
         if (!places.length) {
-          if (typeof globalShowToast === 'function') globalShowToast('No locations to show on map.', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.map.noLocations','No locations to show on map.'), 'info');
           return;
         }
         // Find the first place with valid coords to center the map.
@@ -3079,7 +3087,7 @@
           }
         }
         if (!center) {
-          if (typeof globalShowToast === 'function') globalShowToast('No locations with valid coordinates.', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.map.noValidCoords','No locations with valid coordinates.'), 'info');
           return;
         }
         var mapPoints = [];
@@ -3102,7 +3110,7 @@
           name: center.name || '',
           waypoints: mapPoints
         }) && typeof globalShowToast === 'function') {
-          globalShowToast('Map view is not available.', 'warning');
+          globalShowToast(_ft('toast.map.unavailableShort','Map view is not available.'), 'warning');
         }
       });
     }

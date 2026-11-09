@@ -405,7 +405,7 @@
           setVerifiedUI();
           update();
           if (onResolve) onResolve({ success: true, name: coordLabel, lat: coordParsed.lat, lon: coordParsed.lon });
-          if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
+          if (window.globalShowToast) window.globalShowToast((window.globalT&&window.globalT('toast.core.locationVerified','Location verified!'))||'Location verified!', "success");
           return;
         }
 
@@ -427,7 +427,7 @@
               setVerifiedUI();
               update();
               if (onResolve) onResolve(res);
-              if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
+              if (window.globalShowToast) window.globalShowToast((window.globalT&&window.globalT('toast.core.locationVerified','Location verified!'))||'Location verified!', "success");
             } else {
               validateBtnEl.innerText = 'VALIDATE';
               if (window.globalShowToast) window.globalShowToast((res && res.error) || "Lookup Failed", "error");
@@ -468,7 +468,7 @@
              // GPS Signal Lost. Show the toast directly — the IP
              // geolocation fallback has been removed, so the user is
              // never stranded waiting for a missing-key modal.
-             if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
+             if (window.globalShowToast) window.globalShowToast((window.globalT&&window.globalT('toast.core.gpsLost','GPS signal lost'))||'GPS signal lost', "error");
           },
           { timeout: 5000 }
         );
@@ -1179,7 +1179,7 @@
       /NetworkError|Failed to fetch|Load failed|fetch failed|net::ERR_|Network request failed/i.test(errMsg);
     if (isNet) {
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Network connection issue. Please check your connection and try again.', 'warning');
+        window.globalShowToast((window.globalT&&window.globalT('toast.core.networkIssue','Network connection issue. Please check your connection and try again.'))||'Network connection issue. Please check your connection and try again.', 'warning');
       }
       return;
     }
@@ -1451,7 +1451,7 @@
     if (code === 'NETWORK' || code === 'OFFLINE' || code === 'TIMEOUT' ||
         /NetworkError|Failed to fetch|Load failed|fetch failed|net::ERR_|Network request failed/i.test(msg)) {
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Network connection issue. Please check your connection and try again.', 'warning');
+        window.globalShowToast((window.globalT&&window.globalT('toast.core.networkIssue','Network connection issue. Please check your connection and try again.'))||'Network connection issue. Please check your connection and try again.', 'warning');
       }
       return;
     }
@@ -1475,7 +1475,7 @@
   function globalShowReportBugDialog(errorContext) {
     if (typeof window.globalShowSharedModal !== 'function') {
       console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Report Bug dialog unavailable. Please reload and try again.', 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.core.bugDialogUnavailable','Report Bug dialog unavailable. Please reload and try again.'))||'Report Bug dialog unavailable. Please reload and try again.', 'error');
       return;
     }
     const bodyHtml = `
@@ -1553,7 +1553,7 @@
     const textEl = document.querySelector('#smc-report-bug #report-bug-text');
     const text = textEl ? textEl.value.trim() : '';
     if (!text) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
+      if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.core.enterDescription','Please enter a description.'))||'Please enter a description.', "error");
       return;
     }
 

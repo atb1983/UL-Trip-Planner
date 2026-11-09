@@ -98,9 +98,9 @@ function globalInitLocationComponent(prefix, onResolve, onClear, options) {
     const name = input.dataset.resolvedName || input.value;
     if (isNaN(lat) || isNaN(lon)) {
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Validate the location first, then tap 🌍 to open the map.', 'error');
+        globalShowToast((window.globalT&&window.globalT('toast.location.validateFirst','Validate the location first, then tap 🌍 to open the map.'))||'Validate the location first, then tap 🌍 to open the map.', 'error');
       } else {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate the location first, then tap 🌍 to open the map.', 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.location.validateFirst','Validate the location first, then tap 🌍 to open the map.'))||'Validate the location first, then tap 🌍 to open the map.', 'error');
       }
       return;
     }

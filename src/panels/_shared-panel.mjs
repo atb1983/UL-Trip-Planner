@@ -1440,13 +1440,13 @@ function _tripDetailNum(trip, keys) {
       try {
         navigator.clipboard.writeText(text).catch(function () {});
         if (typeof window !== 'undefined' && window.globalShowToast) {
-          try { window.globalShowToast('Trip summary copied to clipboard'); } catch (_) {}
+          try { window.globalShowToast(t('toast.share.copied', 'Trip summary copied to clipboard')); } catch (_) {}
         }
         return;
       } catch (_) { /* no clipboard */ }
     }
     if (typeof window !== 'undefined' && window.globalShowToast) {
-      try { window.globalShowToast('Sharing not supported on this device'); } catch (_) {}
+      try { window.globalShowToast(t('toast.share.unsupported', 'Sharing not supported on this device')); } catch (_) {}
     }
   }
 

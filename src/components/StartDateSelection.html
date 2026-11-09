@@ -292,7 +292,7 @@ function globalSaveCustomWindowSettings() {
   globalCloseTopmostModal();
   globalThis._Logger?.info("> [CUSTOM_WINDOW] globalCloseTopmostModal() called.");
   if (window.globalShowToast) {
-    globalShowToast("Custom mission window updated!", "success");
+    globalShowToast((window.globalT&&window.globalT('toast.mission.windowUpdated','Custom mission window updated!'))||'Custom mission window updated!', "success");
     globalThis._Logger?.info("> [CUSTOM_WINDOW] Confirmation toast triggered.");
   }
 }

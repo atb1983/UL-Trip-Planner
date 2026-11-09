@@ -22,6 +22,8 @@
   'use strict';
 
   var S = window._sharedPanel;
+  function _dt(k,fb){ try{ return (S&&S.t&&S.t(k,fb))||(window.globalT&&window.globalT(k,fb))||fb||k; }catch(_){ return fb||k; } }
+  function _dtf(k,fb,vars){ var x=_dt(k,fb); if(vars){ for(var vk in vars){ if(Object.prototype.hasOwnProperty.call(vars,vk)) x=String(x).split('{'+vk+'}').join(String(vars[vk])); } } return x; }
   var CP = 'disc'; // CSS class prefix for canonical builders
 
   // ═════════════════════════════════════════════════════════════════════
@@ -204,7 +206,7 @@
 
   function _sharePlace(opts) {
     if (!opts || !opts.name) {
-      if (typeof globalShowToast === 'function') globalShowToast('Cannot share — location data missing.', 'warning');
+      if (typeof globalShowToast === 'function') globalShowToast(_dt('toast.fav.cannotShareMissing','Cannot share — location data missing.'), 'warning');
       return;
     }
     var name = opts.name;
@@ -234,7 +236,7 @@
         document.body.removeChild(ta);
         if (typeof globalShowToast === 'function') globalShowToast('\u{1F517} Location copied to clipboard!', 'info');
       } catch (_) {
-        if (typeof globalShowToast === 'function') globalShowToast('Could not copy to clipboard.', 'warning');
+        if (typeof globalShowToast === 'function') globalShowToast(_dt('toast.fav.copyFailed','Could not copy to clipboard.'), 'warning');
       }
     }
 
@@ -1192,7 +1194,7 @@
               globalShowToast('🗺️ Starting new route from ' + name + '…', 'info');
             }
           } else if (typeof globalShowToast === 'function') {
-            globalShowToast('Map router is not available.', 'warning');
+            globalShowToast(_dt('toast.map.routerUnavailable','Map router is not available.'), 'warning');
           }
         });
       }
@@ -1361,7 +1363,7 @@
             try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
           }
           if (isNaN(lat) || isNaN(lon)) {
-            if (typeof globalShowToast === 'function') globalShowToast('No valid coordinates for this location.', 'warning');
+            if (typeof globalShowToast === 'function') globalShowToast(_dt('toast.map.noCoordsForLocation','No valid coordinates for this location.'), 'warning');
             return;
           }
           var points = [{ lat: lat, lon: lon, name: name, type: 'origin' }];
@@ -1382,7 +1384,7 @@
             } catch (_) {}
           }
           if (!opened && typeof globalShowToast === 'function') {
-            globalShowToast('Map view is not available.', 'warning');
+            globalShowToast(_dt('toast.map.unavailableShort','Map view is not available.'), 'warning');
           }
         });
       }
@@ -2219,7 +2221,7 @@
           } catch (_) {}
         }
         if (!opened && typeof globalShowToast === 'function') {
-          globalShowToast('Map view is not available.', 'warning');
+          globalShowToast(_dt('toast.map.unavailableShort','Map view is not available.'), 'warning');
         }
       });
     }
@@ -2298,7 +2300,7 @@
             if (overlay._discProgressTimer) { clearInterval(overlay._discProgressTimer); overlay._discProgressTimer = null; }
             _hideSearchOverlay(overlay, slotEl);
             addBtn.disabled = false;
-            if (typeof globalShowToast === 'function') globalShowToast('Search cancelled.', 'info');
+            if (typeof globalShowToast === 'function') globalShowToast(_dt('toast.discovery.searchCancelled','Search cancelled.'), 'info');
           });
         }
 

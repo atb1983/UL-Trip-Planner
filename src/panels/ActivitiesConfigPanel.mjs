@@ -23,6 +23,15 @@
 
 var ACTIVITIES_CONFIG_PANEL_ID = 'activities-config';
 
+var _actT = (typeof window !== 'undefined' && window._sharedPanel && typeof window._sharedPanel.t === 'function')
+  ? window._sharedPanel.t.bind(window._sharedPanel)
+  : function (_k, fb) { try { return (window.globalT && window.globalT(_k, fb)) || fb || _k; } catch (_) { return fb || _k; } };
+function _actTf(key, fb, vars) {
+  var s = _actT(key, fb);
+  if (vars) { for (var k in vars) { if (Object.prototype.hasOwnProperty.call(vars, k)) s = String(s).split('{' + k + '}').join(String(vars[k])); } }
+  return s;
+}
+
 function _activitiesConfigBuildBodyHtml() {
   var activities = (typeof window !== 'undefined' && window.UNIFIED_ACTIVITIES) || [];
   // The saved definition, through the ONE owner (js/custom-activity.mjs) via its
@@ -154,7 +163,7 @@ function activitiesConfigPanelMount(slotEl) {
         ).length;
         if (stillOn === 0) {
           if (typeof globalShowToast === 'function') {
-            globalShowToast('At least one activity must remain enabled.', 'error');
+            globalShowToast(_actT('panel.activitiesConfig.needOne', 'At least one activity must remain enabled.'), 'error');
           }
           return;
         }
@@ -198,7 +207,7 @@ function activitiesConfigPanelMount(slotEl) {
           window.CustomActivity.save(null);
         }
         if (typeof globalShowToast === 'function') {
-          globalShowToast('Custom activity deleted.', 'success');
+          globalShowToast(_actT('panel.activitiesConfig.customDeleted', 'Custom activity deleted.'), 'success');
         }
         customPill.setAttribute('hidden', '');
         customForm.removeAttribute('hidden');
@@ -257,7 +266,7 @@ function activitiesConfigPanelMount(slotEl) {
     var intensity = activeOpt ? activeOpt.getAttribute('data-intensity') : 'mod';
     if (!name) {
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Enter a name for your custom activity before saving.', 'error');
+        globalShowToast(_actT('panel.activitiesConfig.customNameRequired', 'Enter a name for your custom activity before saving.'), 'error');
       }
       if (nameInput) nameInput.focus();
       return;
@@ -269,7 +278,7 @@ function activitiesConfigPanelMount(slotEl) {
       window.CustomActivity.save(name, intensity);
     }
     if (typeof globalShowToast === 'function') {
-      globalShowToast('✅ ' + name + ' saved as a custom activity.', 'success');
+      globalShowToast(_actTf('panel.activitiesConfig.customSaved', '✅ {n} saved as a custom activity.', { n: name }), 'success');
     }
     // After saving, collapse back to the pill view so the saved definition
     // is visible at a glance (edit stays one pencil-tap away).

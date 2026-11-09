@@ -62,17 +62,17 @@ window._downloadPdfFromBase64 = _downloadPdfFromBase64;
 function __decodePdfResponse(response) {
   if (response && typeof response === 'object') {
     if (response.skipped === true) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('PDF export is not yet implemented. Use the browser Print dialog (Ctrl/Cmd+P) for now.', 'info');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.pdf.notImplemented','PDF export is not yet implemented. Use the browser Print dialog (Ctrl/Cmd+P) for now.'))||'PDF export is not yet implemented. Use the browser Print dialog (Ctrl/Cmd+P) for now.', 'info');
       return false;
     }
     if (response.error) {
       console.error('PDF Generation Error:', response);
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('PDF Export failed: ' + response.error, 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.pdf.exportFailed','PDF Export failed: {msg}'))||'PDF Export failed: {msg}').replace('{msg}', response.error||''), 'error');
       return false;
     }
   }
   if (typeof response !== 'string' || response.length === 0) {
-    if (typeof window.globalShowToast === 'function') window.globalShowToast('PDF Export failed: unexpected response shape from server.', 'error');
+    if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.pdf.unexpectedResponse','PDF Export failed: unexpected response shape from server.'))||'PDF Export failed: unexpected response shape from server.', 'error');
     return false;
   }
   return response;
@@ -116,7 +116,7 @@ function globalDownloadJournalOnlyPdf(event, planData) {
     const logs = window.journalRepo.getAll();
     if (logs.length > 0) sourceResult = logs[0];
   }
-  if (!sourceResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast('No journal data found. Please generate a plan or select one from your history.', 'warning'); return; }
+  if (!sourceResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.pdf.noJournal','No journal data found. Please generate a plan or select one from your history.'))||'No journal data found. Please generate a plan or select one from your history.', 'warning'); return; }
 
   const btn = event.target;
   if (btn.disabled || btn.innerText.includes("⏳")) return;
@@ -139,7 +139,7 @@ function globalDownloadJournalOnlyPdf(event, planData) {
     opened = window.PrintExport.openTripReport(report);
   }
   if (!opened && typeof window.globalShowToast === 'function') {
-    window.globalShowToast('Could not open the report. Allow pop-ups for this site and retry.', 'warn');
+    window.globalShowToast((window.globalT&&window.globalT('toast.pdf.popupBlocked','Could not open the report. Allow pop-ups for this site and retry.'))||'Could not open the report. Allow pop-ups for this site and retry.', 'warn');
   }
   // restore after a beat so the print dialog doesn't race the re-enable;
   // only fire the toast when the underlying print window actually opened
@@ -189,7 +189,7 @@ function globalDownloadTripSummary(event, planData) {
     const logs = window.journalRepo.getAll();
     if (logs.length > 0) sourceResult = logs[0];
   }
-  if (!sourceResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast('No trip plan found. Please generate a plan or select one from your history.', 'warning'); return; }
+  if (!sourceResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.pdf.noPlan','No trip plan found. Please generate a plan or select one from your history.'))||'No trip plan found. Please generate a plan or select one from your history.', 'warning'); return; }
 
   const btn = (event && event.target) || document.querySelector('button[onclick*="globalDownloadTripSummary"]');
   if (btn && (btn.disabled || btn.innerText.includes("⏳"))) return;
@@ -216,7 +216,7 @@ function globalDownloadTripSummary(event, planData) {
       const logs = window.journalRepo.getAll();
       if (logs.length > 0) sourceResult = logs[0];
     }
-    if (!sourceResult) { if (typeof window.globalShowToast === 'function') globalShowToast('No trip plan found. Please generate a plan or select one from your history.', 'warning'); return; }
+    if (!sourceResult) { if (typeof window.globalShowToast === 'function') globalShowToast((window.globalT&&window.globalT('toast.pdf.noPlan','No trip plan found. Please generate a plan or select one from your history.'))||'No trip plan found. Please generate a plan or select one from your history.', 'warning'); return; }
     report = JSON.parse(JSON.stringify(sourceResult));
   }
   if (globalPreferenceManager && globalPreferenceManager.get) {
@@ -265,7 +265,7 @@ function globalDownloadTripSummary(event, planData) {
     opened = window.PrintExport.openTripReport(report);
   }
   if (!opened && typeof window.globalShowToast === 'function') {
-    window.globalShowToast('Could not open the report. Allow pop-ups for this site and retry.', 'warn');
+    window.globalShowToast((window.globalT&&window.globalT('toast.pdf.popupBlocked','Could not open the report. Allow pop-ups for this site and retry.'))||'Could not open the report. Allow pop-ups for this site and retry.', 'warn');
   }
   setTimeout(() => { if (btn) { btn.innerText = originalText; btn.disabled = false; } }, 200);
 }
@@ -304,7 +304,7 @@ function globalDownloadHistoryLogPdf(index, event) {
     opened = window.PrintExport.openTripReport(logEntry);
   }
   if (!opened && typeof window.globalShowToast === 'function') {
-    window.globalShowToast('Could not open the report. Allow pop-ups for this site and retry.', 'warn');
+    window.globalShowToast((window.globalT&&window.globalT('toast.pdf.popupBlocked','Could not open the report. Allow pop-ups for this site and retry.'))||'Could not open the report. Allow pop-ups for this site and retry.', 'warn');
   }
   setTimeout(() => { if (btn) { btn.innerHTML = originalContent; btn.disabled = false; } }, 200);
 }
