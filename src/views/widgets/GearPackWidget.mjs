@@ -9352,25 +9352,26 @@ function _gpRunPackAll(names, opts) {
       // and the visible gap would be 14px smaller than declared. An outer margin
       // is unaffected by anything the child does.
       '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0; margin:12px 0; background:none; border:0; } ' +
-      //  The strip SCROLLS, and a scroll container clips hit testing: the 44px tap
-      //  expander on `.cat-tab` was cut back to the ~34px scroll port, so the larger
-      //  target existed in the CSS and not in the browser. `overflow-x:auto` cannot be
-      //  paired with `overflow-y:visible` (a `visible` axis computes to `auto`), so the
-      //  port is grown with vertical padding plus an equal negative vertical margin: the
-      //  padding box (what clipping uses) becomes 52px while the border box stays
-      //  28 + 24 - 18 = 34px, in the same place. The rendered height is unchanged by
-      //  construction, and the rendered audit re-measures it every run.
-      // The backdrop is the designed pill (user request: "improve the bg"):
-      // a top-lit sheen over the same slate the active tab and --surface-2
-      // use, a hairline border + inset highlight, and a soft drop shadow —
-      // instead of the flat black wash. overflow-y is stated `hidden`:
-      // horizontal scrolling only, by contract (the asymmetric port padding
-      // above already keeps the 44px tap expander unclipped).
-      '.gp-category-tabs { display:flex; align-items:center; gap:3px; background:rgba(148,163,184,0.10); border:0; box-shadow:inset 0 1px 0 rgba(255,255,255,0.06); border-radius:12px; padding:10px 3px 8px; margin:-14px 0; overflow-x:auto; overflow-y:hidden; } ' +
-      '.cat-tab { background:transparent; border:1px solid transparent; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:7px 11px; border-radius:9px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:background .15s ease,border-color .15s ease,color .15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
-      '.cat-tab:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
-      '.cat-tab.active { background:rgba(56,189,248,0.16); color:#e0f2fe; border:1px solid rgba(56,189,248,0.50); box-shadow:none; } ' +
-      '.cat-tab .tab-count { font-size:9.5px; font-family:JetBrains Mono,monospace; opacity:0.8; background:rgba(255,255,255,0.1); padding:1px 5px; border-radius:4px; } ' +
+      //  The strip SCROLLS, and a scroll container clips hit testing. That used
+      //  to need a grown scroll port (vertical padding plus an equal negative
+      //  margin) because the chips were 34px tall and only their `::after`
+      //  expander reached 44px. The chips are now genuinely 44px tall, so the
+      //  expander sits INSIDE the port and the port-growth is gone.
+      // MINIMAL RESKIN (user request: "a bit more similar to .stats-cat-chip …
+      // so it is a bit more minimalistic"). The strip is layout only — no slab,
+      // no inset sheen — and each tab is its own bordered chip, the same recipe
+      // the achievement category chips use: 999px radius, hairline edge on a 3%
+      // wash, cyan edge + tint when active, and a plain faint count in
+      // parentheses instead of a filled mono badge. overflow-y is stated
+      // `hidden`: horizontal scrolling only, by contract.
+      '.gp-category-tabs { display:flex; align-items:center; gap:6px; background:none; border:0; box-shadow:none; border-radius:0; padding:0; margin:0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; } ' +
+      '.cat-tab { min-height:44px; padding:8px 14px; border:1px solid rgba(255,255,255,0.10); border-radius:999px; background:rgba(255,255,255,0.03); color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; transition:background .15s ease,border-color .15s ease,color .15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
+      '.cat-tab:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.07); } ' +
+      '.cat-tab:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.cat-tab.active { background:rgba(6,182,212,0.10); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.45); box-shadow:none; } ' +
+      '.cat-tab .tab-count { font-size:10px; font-family:inherit; opacity:0.9; background:none; padding:0; border-radius:0; } ' +
+      '.cat-tab .tab-count::before { content:"("; } ' +
+      '.cat-tab .tab-count::after { content:")"; } ' +
       // The actions row right-justifies (margin-left:auto absorbs the
       // header's free space). The SHARED .widget .w-h .wam-trigger rule also
       // sets margin-left:auto — neutralize it in this header scope, or the

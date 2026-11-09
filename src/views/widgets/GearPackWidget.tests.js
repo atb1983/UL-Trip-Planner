@@ -19732,8 +19732,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    border box minus the borders minus the ~20px horizontal scrollbar, so
     //    the padding is asymmetric and the negative margin is what keeps the
     //    strip exactly as tall on screen as it was before.
-    t.assert(/\.gp-category-tabs \{[^}]*padding:10px 3px 8px; margin:-14px 0; overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
-      'the tab strip gives its scroll port room for the expander');
+    t.assert(/\.gp-category-tabs \{[^}]*gap:6px;[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
+      'the chip row scrolls on x only, with the achievement-chip gap');
     t.assert(/\.gp-category-tabs \{[^}]*border:0;/.test(mjsSrc),
       'the tab strip has no border (user request: remove the border)');
 
@@ -19761,12 +19761,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a card\u2019s last row does not sit on its rounded bottom edge');
     t.assert(/\.gp-category-tabs \{[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
       'the tab strip scrolls on the x axis only');
-    // RESKIN (user request: "the bg and border is all wrong, can you redo,
-    // reskin and do it again"). The strip is the ONE surface now — no second
-    // gradient stacked inside the bar's own wash, no border around it — a flat
-    // slate tint with a single inset highlight instead.
-    t.assert(/\.gp-category-tabs \{[^}]*background:rgba\(148,163,184,0\.10\);/.test(mjsSrc),
-      'the tab strip carries the flat slate surface');
+    // MINIMAL RESKIN (user request: "a bit more similar to .stats-cat-chip …
+    // so it is a bit more minimalistic"). The strip paints nothing; each tab is
+    // its own bordered pill, the same recipe as the achievement category chips.
+    t.assert(/\.gp-category-tabs \{[^}]*background:none;/.test(mjsSrc),
+      'the strip paints nothing — the chips are the surfaces (stats-chip look)');
+    t.assert(/\.cat-tab \{[^}]*min-height:44px;[^}]*border-radius:999px;/.test(mjsSrc),
+      'each chip is a 44px tap target and a full-radius pill');
+    t.assert(/\.cat-tab\.active \{[^}]*background:rgba\(6,182,212,0\.10\);[^}]*border-color:rgba\(6,182,212,0\.45\);/.test(mjsSrc),
+      'the active chip uses the achievement chips\u2019 cyan tint and edge');
+    t.assert(!/\.cat-tab \.tab-count \{[^}]*background:rgba\(255,255,255,0\.1\)/.test(mjsSrc),
+      'the count is plain text, not a filled badge');
     t.assert(!/\.gp-category-tabs \{[^}]*background:rgba\(0,0,0,0\.35\)/.test(mjsSrc),
       'the flat black backdrop is gone');
 
