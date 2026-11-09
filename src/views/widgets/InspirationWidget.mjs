@@ -618,6 +618,15 @@
     var hero = slotEl.querySelector('#insp-hero-root');
     if (!hero) return;
 
+    // The loading shell owns the outer container class `insp-widget--loading`;
+    // _renderChoice replaces the inner hero only, so drop the stale loading
+    // class from the container once real content is being painted (prevents a
+    // stuck loading state/flash when the hero has already rendered).
+    var _loadingRoot = slotEl.querySelector('.insp-widget--loading');
+    if (_loadingRoot && _loadingRoot.classList && typeof _loadingRoot.classList.remove === 'function') {
+      _loadingRoot.classList.remove('insp-widget--loading');
+    }
+
     // `badge` is the stable English family keyword the category filter matches
     // on; `badgeLabel` is the display string, which is translated.
     var tag = choice.badgeLabel || choice.badge || _t('dashboard.widget.inspiration.badge.default', '💡 INSPIRATION');
