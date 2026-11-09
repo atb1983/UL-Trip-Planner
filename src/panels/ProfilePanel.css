@@ -57,7 +57,11 @@
 
 /* ── Full view: ambient canvas + Profile Header (hero card) ─────── */
 .prof-full {
-  padding: 18px 22px 28px;
+  /* Tightened (user report: "too much height for wasted gaps"). The sheet is
+     now a rhythm of 10–16px steps instead of 18–28px ones: header, grid and
+     section padding each gave back a few pixels, which together is roughly
+     one section's worth of height on a phone. */
+  padding: 14px 18px 22px;
   background:
     radial-gradient(circle at 12% 4%, rgba(167,139,250,0.14) 0%, transparent 45%),
     radial-gradient(circle at 88% 26%, rgba(6,182,212,0.12) 0%, transparent 45%),
@@ -70,12 +74,12 @@
   border: 1px solid rgba(255,255,255,0.12);
   border-top: 1px solid rgba(167,139,250,0.35);
   border-radius: var(--radius-xl,20px);
-  padding: 24px 26px;
+  padding: 16px 20px;
   box-shadow: 0 24px 60px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.1);
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
   position: relative; overflow: hidden;
-  display: flex; align-items: center; gap: 22px;
-  margin-bottom: 18px;
+  display: flex; align-items: center; gap: 16px;
+  margin-bottom: 12px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .prof-header-card::before {
@@ -90,11 +94,11 @@
 }
 .prof-avatar-wrap { position: relative; flex-shrink: 0; z-index: 1; }
 .prof-avatar-lg {
-  width: 88px; height: 88px; border-radius: 50%;
+  width: 72px; height: 72px; border-radius: 50%;
   background: linear-gradient(135deg, var(--accent,#06b6d4), rgba(167,139,250,0.95));
   display: flex; align-items: center; justify-content: center;
-  font-family: 'Sora',sans-serif; font-weight: 850; font-size: 32px; color: #fff;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.45), 0 0 0 6px rgba(6,182,212,0.12), inset 0 1px 1px rgba(255,255,255,0.2);
+  font-family: 'Sora',sans-serif; font-weight: 850; font-size: 26px; color: #fff;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.45), 0 0 0 5px rgba(6,182,212,0.12), inset 0 1px 1px rgba(255,255,255,0.2);
   border: 3px solid rgba(255,255,255,0.25);
   transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
@@ -112,17 +116,17 @@
 .prof-tier-badge-lg--pro { background: linear-gradient(135deg,var(--warning,#f59e0b),rgba(245,158,11,0.9)); color: #000; }
 .prof-tier-badge-lg--dev { background: linear-gradient(135deg,var(--accent-purple,#a78bfa),#7c3aed); color: #fff; }
 .prof-meta { flex: 1; min-width: 0; position: relative; z-index: 1; }
-.prof-name { font-family: 'Sora',sans-serif; font-weight: 850; font-size: 23px; color: var(--text-primary,#f8fafc); letter-spacing: -0.25px; }
+.prof-name { font-family: 'Sora',sans-serif; font-weight: 850; font-size: 21px; color: var(--text-primary,#f8fafc); letter-spacing: -0.25px; }
 .prof-bio {
   margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06);
   font-size: 12px; line-height: 1.5; color: var(--text-secondary,#94a3b8);
 }
 .prof-handle { font-size: 12px; color: var(--text-secondary,#94a3b8); margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.prof-stats-row { display: flex; gap: 24px; margin-top: 14px; flex-wrap: wrap; }
+.prof-stats-row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .prof-stat-item {
   background: rgba(255,255,255,0.03);
   border: 1px solid rgba(255,255,255,0.06);
-  padding: 8px 14px; border-radius: 12px;
+  padding: 6px 11px; border-radius: 12px;
   transition: all 0.2s ease;
 }
 .prof-stat-item:hover {
@@ -130,15 +134,15 @@
   border-color: rgba(6,182,212,0.25);
   transform: translateY(-1px);
 }
-.prof-stat-val { font-family: 'Sora',sans-serif; font-weight: 850; font-size: 17px; color: var(--accent,#06b6d4); display: block; line-height: 1; }
+.prof-stat-val { font-family: 'Sora',sans-serif; font-weight: 850; font-size: 16px; color: var(--accent,#06b6d4); display: block; line-height: 1; }
 .prof-stat-lbl { color: var(--text-tertiary,#64748b); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 4px; font-weight: 700; }
 .prof-actions {
-  display: flex; gap: 10px; align-items: center; flex-shrink: 0;
+  display: flex; gap: 8px; align-items: center; flex-shrink: 0;
   flex-wrap: wrap; justify-content: flex-start; position: relative; z-index: 1;
 }
 
 /* ── Full view: Sections ────────────────────────────────────────── */
-.prof-grid { display: grid; gap: 12px; min-width: 0; }
+.prof-grid { display: grid; gap: 10px; min-width: 0; }
 .prof-section {
   position: relative;
   min-width: 0;
@@ -146,7 +150,7 @@
     linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.015) 100%),
     rgba(15,23,42,0.45);
   border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 16px; padding: 18px;
+  border-radius: 16px; padding: 14px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.05);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -160,7 +164,7 @@
 /* Spacing is handled by .prof-grid's gap; no double margin here. */
 .prof-section-h {
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 12px; padding-bottom: 10px;
+  margin-bottom: 8px; padding-bottom: 8px;
   border-bottom: 1px solid rgba(255,255,255,0.05);
 }
 .prof-section-title { font-family: 'Sora',sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary,#f8fafc); display: flex; align-items: center; gap: 8px; }
@@ -189,7 +193,7 @@
 
 .prof-field {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 9px 10px; margin: 0 -10px; border-radius: 8px;
+  padding: 7px 10px; margin: 0 -10px; border-radius: 8px;
   border-top: 1px solid rgba(255,255,255,0.04); font-size: 12px;
   transition: background 0.15s ease;
 }
@@ -292,7 +296,7 @@ button.prof-pill,
 .prof-danger .prof-section-title { color: var(--critical,#ef4444); }
 .prof-link-row {
   display: flex; align-items: center; gap: 12px;
-  padding: 12px 10px; margin: 0 -10px; border-radius: 8px;
+  padding: 9px 10px; margin: 0 -10px; border-radius: 8px;
   border-top: 1px solid rgba(255,255,255,0.04);
   transition: background 0.15s ease;
   flex-wrap: nowrap;
