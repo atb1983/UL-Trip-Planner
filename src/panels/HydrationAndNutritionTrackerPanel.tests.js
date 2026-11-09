@@ -7983,27 +7983,33 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // Nothing picked: the chip keeps the plain target it has always printed.
     const cold = load({});
     const coldHtml = cold.api.getContent();
-    t.assert(coldHtml.includes('hnp-slot-target">≈700 kcal</span>'),
-      'nothing picked: the chip still prints just the target (got '
-        + (coldHtml.match(/hnp-slot-target[^>]*>[^<]*/) || ['none'])[0] + ')');
+    // User request 2026-11: the chip answers "how much do I add?", so the
+    // empty slot states the target as an ADD amount instead of a bare number.
+    t.assert(coldHtml.includes('hnp-slot-target" title="About 700 kcal to add for this meal time">Add ≈700 kcal</span>'),
+      'nothing picked: the chip says how much to add (got '
+        + (coldHtml.match(/hnp-slot-target[^>]*>([^<]*)/) || ['none', 'none'])[1] + ')');
 
     // Picks are measured per DAY (the chip's own basis): 3 servings over a
     // 3-day trip is one breakfast a day, not 300% of the target.
     const short = load({ bf1: 3 });
     const shortHtml = short.api.getContent();
-    t.assert(shortHtml.includes('450/700 kcal'),
-      'picks are added up and set against the target, per day (got '
+    t.assert(shortHtml.includes('Add ≈250 kcal'),
+      'the chip names what is STILL missing, not the ratio (got '
         + (shortHtml.match(/hnp-slot-target[^>]*>[^<]*/) || ['none'])[0] + ')');
-    t.assert(shortHtml.indexOf('title="450 of 700 kcal planned"') !== -1,
-      'and the chip says what the two numbers mean');
+    t.assert(shortHtml.indexOf('title="450 of 700 kcal planned · about 250 kcal to add"') !== -1,
+      'and the chip says what the two numbers mean and what to add (450 + 250)');
+    t.assert(shortHtml.indexOf('+200 over') !== -1,
+      'the 450 kcal row says it would overshoot the 250 kcal gap by 200');
     t.assert(shortHtml.indexOf('hnp-slot-target is-met') === -1,
       'a short meal time is not marked done');
 
     // Reaching (or passing) the target turns the chip green.
     const met = load({ bf1: 5 });
     const metHtml = met.api.getContent();
-    t.assert(metHtml.includes('hnp-slot-target is-met" title="750 of 700 kcal planned"'),
-      'reaching the target turns the chip green (750/700 kcal)');
+    t.assert(metHtml.includes('hnp-slot-target is-met" title="750 of 700 kcal planned · 50 kcal over"'),
+      'passing the target turns the chip green and states the 50 kcal overshoot');
+    t.assert(metHtml.indexOf('extra</span>') !== -1,
+      'and every row in a full meal time is marked extra, not "off target"');
     const liveCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
     t.assert(liveCss.includes('.hnp-slot-target.is-met{'),
       'and the met state is styled, not only classed');
@@ -8013,11 +8019,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const byDay = load({ bf1: 1 }, { td_hnp_group_plan: 'day' });
     byDay.win.MealLibrary.getDayPlan = () => ({ bf1: [1, 0, 0] });
     const dayHtml = byDay.api.getContent();
-    t.assert(dayHtml.includes('450/700 kcal'),
-      'day grouping: the day that holds a serving shows it (got '
+    t.assert(dayHtml.includes('Add ≈250 kcal'),
+      'day grouping: the day that holds a serving shows what it still needs (got '
         + (dayHtml.match(/hnp-slot-target[^>]*>[^<]*/g) || ['none']).join(' | ') + ')');
-    t.assert(dayHtml.includes('≈700 kcal'),
-      'and the empty day still prints the bare target — the pick did not leak across days');
+    t.assert(dayHtml.includes('Add ≈700 kcal'),
+      'and the empty day still prints a bare add-amount — the pick did not leak across days');
   });
 
   // == Cook along: the guided walkthrough ===================================
