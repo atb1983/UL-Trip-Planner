@@ -1068,6 +1068,32 @@ function _applyWidgetOrderToGrid(grid, order) {
 }
 
 /**
+ * Lead "Everything else" with the Inspiration card when it lives there.
+ *
+ * The scenario order only positions the slots it names; `slot-inspiration` is
+ * absent from `DW_SCENARIO_SECONDARY_ORDER` (it is a Focus card on the welcome
+ * and returning profiles), so whenever it DOES land in the secondary grid it
+ * kept whatever position the DOM/reconcile pass left it in. User request: it
+ * is the card that suggests where to go next, so it is important enough to
+ * lead that section rather than sit in taxonomy order.
+ *
+ * Runs AFTER both ordering branches (scenario order and a saved
+ * `td_widget_order`), because an explicit drag order would otherwise demote it
+ * again. No-op when the slot is absent or already first, so every other
+ * profile and every grid without the card are unaffected.
+ * @param {HTMLElement} grid — #dw-secondary-grid
+ */
+function _promoteSecondaryInspiration(grid) {
+  if (!grid || typeof grid.insertBefore !== 'function' || typeof grid.querySelector !== 'function') return;
+  var slot = null;
+  try { slot = grid.querySelector('#slot-inspiration'); } catch (_) { return; }
+  if (!slot || slot.parentNode !== grid) return;
+  var first = grid.firstElementChild || null;
+  if (first === slot) return;
+  try { grid.insertBefore(slot, first); } catch (_) { /* best-effort */ }
+}
+
+/**
  * B12 — Sync the "all widgets hidden" empty state into the widget zone.
  * Extracted from globalArrangeDashboardWidgets so it is unit-testable and
  * guarded: a missing DOM API (test sandboxes, odd hosts) can never break
@@ -1402,6 +1428,12 @@ function globalArrangeDashboardWidgets() {
       }
     }
   } catch (_) { /* best-effort — never block arrange */ }
+
+  // User request: Inspiration leads "Everything else" whenever it is available
+  // in that section. Applied after the ordering block (both branches) so the
+  // card outranks taxonomy order AND a saved drag order; a profile that keeps
+  // it in Focus, or a grid that does not contain it, is untouched.
+  _promoteSecondaryInspiration(secGrid);
 
   // Update counts (only count visible slots with a rendered widget card).
   var fCount = 0, sCount = 0;
@@ -1929,6 +1961,7 @@ if (typeof window !== 'undefined') {
   window._syncDashboardSectionEmptyStates = _syncDashboardSectionEmptyStates;
   // PR: custom widget order — test hook for the grid reorder helper.
   window._applyWidgetOrderToGrid = _applyWidgetOrderToGrid;
+  window._promoteSecondaryInspiration = _promoteSecondaryInspiration;
   // Exposed for tests: dashboard default widget state (Focus expanded,
   // Everything else mini, including Support) — user spec, see
   // _defaultWidgetState above.

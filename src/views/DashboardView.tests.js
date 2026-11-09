@@ -2903,6 +2903,63 @@ async function runTests() {
       'es: "DÍA 1 DE 6 días 14h" (got: ' + gEs.greeting + ')');
   });
 
+  // User request: the Inspiration card leads "Everything else" whenever it is
+  // available in that section. The scenario order arrays do not name it (it is
+  // a Focus card on the welcome/returning profiles), so when it landed in the
+  // secondary grid it kept whatever slot the reconcile pass left it in.
+  await tester.group('_promoteSecondaryInspiration leads Everything else with the Inspiration card', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const promote = sb.sandbox.window._promoteSecondaryInspiration;
+    t.assert(typeof promote === 'function', '_promoteSecondaryInspiration exposed on window');
+    t.assert(mjsSrc.indexOf('_promoteSecondaryInspiration(secGrid)') !== -1,
+      'the arrange pipeline promotes the card after ordering (both branches)');
+
+    function mkGrid(ids) {
+      const grid = {
+        children: [],
+        firstElementChild: null,
+        querySelector: function (sel) {
+          if (sel !== '#slot-inspiration') return null;
+          return this.children.find((el) => el.id === 'slot-inspiration') || null;
+        },
+        insertBefore: function (el, ref) {
+          const i = this.children.indexOf(el);
+          if (i !== -1) this.children.splice(i, 1);
+          const at = ref ? this.children.indexOf(ref) : this.children.length;
+          this.children.splice(at < 0 ? this.children.length : at, 0, el);
+          el.parentNode = this;
+          this.firstElementChild = this.children[0] || null;
+        },
+      };
+      ids.forEach((id) => {
+        grid.children.push({ id: id, parentNode: grid, getAttribute: () => null });
+      });
+      grid.firstElementChild = grid.children[0] || null;
+      return grid;
+    }
+
+    const g = mkGrid(['slot-notes', 'slot-map', 'slot-inspiration', 'slot-tips']);
+    promote(g);
+    t.assert(g.children[0] && g.children[0].id === 'slot-inspiration',
+      'Inspiration moves to the front (got ' + (g.children[0] && g.children[0].id) + ')');
+    t.assert(g.children.length === 4, 'and no slot is dropped by the move');
+
+    const already = mkGrid(['slot-inspiration', 'slot-notes']);
+    promote(already);
+    t.assert(already.children[0].id === 'slot-inspiration' && already.children[1].id === 'slot-notes',
+      'an already-first card is a stable no-op');
+
+    const without = mkGrid(['slot-notes', 'slot-map']);
+    promote(without);
+    t.assert(without.children[0].id === 'slot-notes',
+      'a grid without the card is untouched');
+
+    promote(null);
+    promote({});
+    t.assert(true, 'missing grids are safe no-ops (mock DOM / no section)');
+  });
+
   await tester.group('DashboardView source: the legacy hero chips are gone for good', (t) => {
     // Both the legacy "Active trip" chip and the legacy active-duration chip
     // were deleted from the hero when the canonical TripSummaryChips row took
