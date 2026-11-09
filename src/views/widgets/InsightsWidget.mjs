@@ -357,6 +357,12 @@ import {
       // (user report). The two numbers are recovered from the in-window slots
       // here so the advisory can name which is which.
       var windAtStart = null, gustAtStart = null, gustPeak = null;
+      // WHEN the window's worst rain lands (ms). The rain advisory quotes it so
+      // "High rain probability 84%" can never appear without saying when
+      // (user request 2026-11) — the hazards-review dialog reads it as `time`.
+      // Stays null when no slot time is resolvable: a wrong time is worse than
+      // none, and the dialog then simply omits the chip.
+      var rainPeakMs = null;
       var days = Array.isArray(wData.days) ? wData.days : [];
       var _whI = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
       var _tWinI = (_whI && typeof _whI.tripWindowFromDraft === 'function') ? _whI.tripWindowFromDraft(draft) : null;
@@ -396,7 +402,10 @@ import {
             if (typeof d.peak.temp === 'number' && (tempMax === null || d.peak.temp > tempMax)) tempMax = Math.round(d.peak.temp);
             if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = parseInt(d.peak.wind, 10);
             if (typeof d.peak.gust === 'number' && isFinite(d.peak.gust) && (gustPeak === null || d.peak.gust > gustPeak)) gustPeak = d.peak.gust;
-            if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = parseInt(d.peak.rain, 10);
+            if (typeof d.peak.rain === 'number' && d.peak.rain > rain) {
+              rain = parseInt(d.peak.rain, 10);
+              rainPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.peak, dKey) : null;
+            }
             if (typeof d.peak.precipMm === 'number' && d.peak.precipMm > precipMm) precipMm = d.peak.precipMm;
             if (typeof d.peak.snowMm === 'number' && d.peak.snowMm > snowMm) snowMm = d.peak.snowMm;
             if (typeof d.peak.visibility === 'number' && isFinite(d.peak.visibility) && (visibility == null || d.peak.visibility < visibility)) visibility = d.peak.visibility;
@@ -407,7 +416,10 @@ import {
           if (windAtStart === null && typeof d.start.wind === 'number' && isFinite(d.start.wind)) windAtStart = d.start.wind;
           if (gustAtStart === null && typeof d.start.gust === 'number' && isFinite(d.start.gust)) gustAtStart = d.start.gust;
           if (typeof d.start.wind === 'number' && d.start.wind > wind) wind = parseInt(d.start.wind, 10);
-          if (typeof d.start.rain === 'number' && d.start.rain > rain) rain = parseInt(d.start.rain, 10);
+          if (typeof d.start.rain === 'number' && d.start.rain > rain) {
+            rain = parseInt(d.start.rain, 10);
+            rainPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.start, dKey) : null;
+          }
           if (typeof d.start.uvi === 'number' && (uvi === null || d.start.uvi > uvi)) uvi = parseFloat(d.start.uvi);
         }
         // Out-of-window hazards collapse to ONE card per kind per day, naming
@@ -442,7 +454,10 @@ import {
             if (gustAtStart === null && typeof hs.gust === 'number' && isFinite(hs.gust)) gustAtStart = hs.gust;
             if (typeof hs.gust === 'number' && isFinite(hs.gust) && (gustPeak === null || hs.gust > gustPeak)) gustPeak = hs.gust;
             if (typeof hs.wind === 'number' && hs.wind > wind) wind = parseInt(hs.wind, 10);
-            if (typeof hs.rain === 'number' && hs.rain > rain) rain = parseInt(hs.rain, 10);
+            if (typeof hs.rain === 'number' && hs.rain > rain) {
+              rain = parseInt(hs.rain, 10);
+              rainPeakMs = (typeof hMs === 'number' && isFinite(hMs)) ? hMs : rainPeakMs;
+            }
             if (typeof hs.precipMm === 'number' && hs.precipMm > precipMm) precipMm = hs.precipMm;
             if (typeof hs.snowMm === 'number' && hs.snowMm > snowMm) snowMm = hs.snowMm;
             if (typeof hs.visibility === 'number' && isFinite(hs.visibility) && (visibility == null || hs.visibility < visibility)) visibility = hs.visibility;
@@ -536,9 +551,9 @@ import {
       // probability rows never mention, and 90% of 0.3 mm is a drizzle the
       // amount rows stay quiet about.
       if (rain >= 60) {
-        advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.highRain', 'High rain probability {n}%', { n: rain }), sub: _t('widget.insights.adv.highRainSub', 'Waterproof layers essential. Expect wet conditions and reduced visibility.') });
+        advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.highRain', 'High rain probability {n}%', { n: rain }), sub: _t('widget.insights.adv.highRainSub', 'Waterproof layers essential. Expect wet conditions and reduced visibility.'), whenMs: rainPeakMs });
       } else if (rain >= 30) {
-        advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.moderateRain', 'Moderate rain chance {n}%', { n: rain }), sub: _t('widget.insights.adv.moderateRainSub', 'Pack waterproof shell. Check for updates before departure.') });
+        advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.moderateRain', 'Moderate rain chance {n}%', { n: rain }), sub: _t('widget.insights.adv.moderateRainSub', 'Pack waterproof shell. Check for updates before departure.'), whenMs: rainPeakMs });
       }
       if (precipMm >= 5) {
         advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.heavyRain', 'Heavy rain — up to {n} mm per 3h', { n: Math.round(precipMm * 10) / 10 }), sub: _t('widget.insights.adv.heavyRainSub', 'That is more water than a shower: waterproof shell, pack liner and a dry layer.') });

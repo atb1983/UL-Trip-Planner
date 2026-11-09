@@ -715,6 +715,36 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
         if (a.windowLabel) {
           chips += '<span style="display:inline-block;font-size:9px;font-weight:700;letter-spacing:0.3px;padding:1px 6px;border-radius:4px;background:rgba(6,182,212,0.12);color:#22d3ee;border:1px solid rgba(6,182,212,0.30);white-space:nowrap;font-family:JetBrains Mono,monospace;">\uD83D\uDD57 ' + a.windowLabel + '</span> ';
         }
+        // WHEN it lands (user request 2026-11): the advisories that carry a
+        // moment (rain probability, out-of-window peaks) print it here too, in
+        // the same clock the hazards dialog quotes — an advisory that says
+        // "high rain" without saying when is only half an answer. Resolved
+        // through the WeatherHazards owner when loaded, else a local
+        // "Mon 14:00" label; skipped when the advisory states no moment.
+        if (a.whenMs != null && isFinite(Number(a.whenMs))) {
+          var whenLbl = '';
+          try {
+            if (typeof window !== 'undefined' && window.WeatherHazards && typeof window.WeatherHazards.hazardTimeLabel === 'function') {
+              whenLbl = String(window.WeatherHazards.hazardTimeLabel(a) || '');
+            }
+          } catch (_) { /* fall through to the local label */ }
+          if (!whenLbl) {
+            try {
+              var _wd = new Date(Number(a.whenMs));
+              if (!isNaN(_wd.getTime())) {
+                var _wdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                var _whh = String(_wd.getHours());
+                var _wmm = String(_wd.getMinutes());
+                whenLbl = _wdays[_wd.getDay()] + ' ' + (_whh.length < 2 ? '0' + _whh : _whh) + ':' + (_wmm.length < 2 ? '0' + _wmm : _wmm);
+              }
+            } catch (_) {}
+          }
+          if (whenLbl) {
+            chips += isOut
+              ? '<span style="display:inline-block;font-size:9px;font-weight:700;letter-spacing:0.3px;padding:1px 6px;border-radius:4px;background:rgba(148,163,184,0.12);color:#cbd5e1;border:1px solid rgba(148,163,184,0.30);white-space:nowrap;">\uD83D\uDD50 ' + whenLbl + '</span> '
+              : '<span style="display:inline-block;font-size:9px;font-weight:700;letter-spacing:0.3px;padding:1px 6px;border-radius:4px;background:rgba(6,182,212,0.12);color:#22d3ee;border:1px solid rgba(6,182,212,0.30);white-space:nowrap;">\uD83D\uDD50 ' + whenLbl + '</span> ';
+          }
+        }
         html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:6px;background:' + accentBg + ';border:1px solid ' + accentBorder + ';border-radius:10px;">' +
           '<span style="font-size:18px;line-height:1;flex-shrink:0;color:' + accentColor + ';" aria-hidden="true">' + (a.icon || '\u26A0\uFE0F') + '</span>' +
           '<div style="min-width:0;">' +
