@@ -2056,13 +2056,43 @@ async function runTests() {
       // and restore on mount; they clear when they fire.
       const mountSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
       t.assert(mountSrc.includes('td_footer_quick_timer')
-        && /_footerQuickTimerSave\(_footerQuickTimerEnd\)/.test(mountSrc)
+        && /_footerQuickTimerSave\(_footerQuickTimerEnd, mins\)/.test(mountSrc)
         && /_footerQuickTimerSave\(null\)/.test(mountSrc),
         'quick timer persists its end on set and clears on fire');
       t.assert(/_footerQuickTimerLoad\(\)/.test(mountSrc)
         && /_footerQuickTimerEnd = _restoredTimer/.test(mountSrc)
         || mountSrc.indexOf('_restoredTimer') !== -1,
         'persisted quick timer restores on footer mount');
+      // The RUNNING chip stays selected and pressing it again cancels (user
+      // report: "quick timers don't seem to remain selected when I have one
+      // active, also, how can the user cancel a timer?").
+      t.assert(mountSrc.includes('td_footer_quick_timer_min')
+        && /_footerQuickTimerSave\(_footerQuickTimerEnd, mins\)/.test(mountSrc),
+        'the running chip is remembered beside the timer end');
+      t.assert(/var same = running && mins === _footerQuickTimerMin/.test(mountSrc)
+        && /if \(same\) \{[\s\S]{0,240}_footerQuickTimerSave\(null\)/.test(mountSrc),
+        'pressing the running chip cancels the timer');
+      t.assert(/_footerFindAll\('\[data-timer-min\]'\)/.test(mountSrc)
+        && /btn\.setAttribute\('aria-pressed', on \? 'true' : 'false'\)/.test(mountSrc),
+        'the running chip is painted pressed, like the preset toggles');
+      {
+        const qContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+        const qSb = buildSandbox({
+          document: buildMockDocument(qContainers),
+          window: buildMockWindow({ search: '?shell=new', localStorageState: {
+            td_footer_quick_timer: String(Date.now() + 5 * 60000),
+            td_footer_quick_timer_min: '5',
+          } }),
+        });
+        vm.runInContext(combined, qSb);
+        qSb.globalMountFooter(qContainers['shell-footer']);
+        const activeTags = qContainers['shell-footer']._innerHTML.match(/<button[^>]*data-timer-min="5"[^>]*>/g) || [];
+        t.assert(activeTags.length > 0 && activeTags.every((tag) => /aria-pressed="true"/.test(tag)),
+          'a restored 5-minute timer renders its chip selected (got ' + (activeTags[0] || 'none') + ')');
+        const idleTags = qContainers['shell-footer']._innerHTML.match(/<button[^>]*data-timer-min="15"[^>]*>/g) || [];
+        t.assert(idleTags.length > 0 && idleTags.every((tag) => /aria-pressed="false"/.test(tag)),
+          'and the other chips stay unpressed');
+      }
     }
     {
       const endCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Footer.html'), 'utf8');
