@@ -21095,6 +21095,36 @@ async function runTests() {
     t.assert(digest.indexOf('Current') !== -1,
       'the row states the trip state in WORDS, not by the dot colour alone');
 
+    // An UNDATED trip is not "next up" (user report: "we don't have a next trip
+    // but it is still showing a row as if I have", under a card whose own
+    // stats read Upcoming 0). The digest lists what is actually coming up; a
+    // trip with no start date belongs to the full view's Undated section, so
+    // the row and the stat have to agree.
+    const undatedOnly = loadPanel('CalendarPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k === 'td_trips'
+          ? JSON.stringify([
+            { tripName: 'Last spring', startDate: iso(-40), durationDays: 2, activity: 'walk' },
+            { tripName: 'Trip', activity: 'hike' },
+          ])
+          : null),
+        setItem: () => {}, removeItem: () => {},
+      },
+      __renderPanelIcon: () => '<img class="panel-icon-img" alt="">',
+    }, [path.join('..', '..', 'js', 'trip-calendar.mjs')]);
+    const undatedHtml = String(undatedOnly.CalendarPanel.getContent({}));
+    const undatedDigest = undatedHtml.slice(0, undatedHtml.indexOf('class="sheet-full-only'));
+    t.assert(undatedDigest.indexOf('cp-cond-item') === -1,
+      'an undated trip is not a "Next up" row — it has no start to be next');
+    t.assert(undatedDigest.indexOf('No date set') === -1,
+      'and the digest never prints "No date set" beside a next-up it does not have');
+    t.assert(undatedDigest.indexOf('cp-cond-none') !== -1,
+      'the digest states the honest empty case instead of a row');
+    t.assert(/<div class="v">0<\/div><div class="l">Upcoming<\/div>/.test(undatedDigest),
+      'the stat and the list agree — Upcoming 0 with no next-up row');
+    t.assert(undatedDigest.indexOf('Last spring') === -1,
+      '…and a past trip is still not a digest row');
+
     // ONE CTA, in the digest only: the shell hides the digest in fullscreen, so
     // a CTA repeated in the full pane would enter a sheet that is already open.
     t.assert((html.match(/id="cp-open-full"/g) || []).length === 1
