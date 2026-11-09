@@ -4082,6 +4082,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.footer.sunsetIn': 'Sunset',
     'shell.footer.tripIn': 'Trip',
     'shell.footer.timerIn': 'Timer',
+    'shell.footer.timerChipStart': 'Start a {n}-minute timer',
+    'shell.footer.timerChipCancel': 'Cancel the {n}-minute timer',
     'shell.footer.now': 'now',
     // Command palette (PR-TF.25, src/shell/chrome/CommandPalette.mjs)
     'shell.cmd.title': 'Command palette',
@@ -13514,6 +13516,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.footer.sunsetIn': 'Atardecer',
     'shell.footer.tripIn': 'Viaje',
     'shell.footer.timerIn': 'Temporizador',
+    'shell.footer.timerChipStart': 'Iniciar un temporizador de {n} min',
+    'shell.footer.timerChipCancel': 'Cancelar el temporizador de {n} min',
     'shell.footer.now': 'ahora',
     // Shell offline gate — banner de modo sin conexión (src/shell/chrome/OfflineGate.mjs)
     'shell.offline.title': 'Sin conexión',

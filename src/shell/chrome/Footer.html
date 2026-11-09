@@ -196,6 +196,14 @@
     border-color: rgba(45, 212, 191, 0.6) !important;
     color: #5eead4 !important;
   }
+  /* The RUNNING quick timer's chip keeps its selected state (user report:
+     "quick timers don't seem to remain selected when I have one active").
+     Pressing it again cancels, so the chip is also the timer's off switch. */
+  .footer-alarms-chip[aria-pressed="true"] {
+    border-color: rgba(45, 212, 191, 0.6) !important;
+    background: rgba(45, 212, 191, 0.16) !important;
+    color: #5eead4 !important;
+  }
   .footer-alarms-sw-readout {
     font-family: var(--font-mono, monospace) !important;
     font-size: 13px !important;

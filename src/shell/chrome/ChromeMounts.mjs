@@ -2546,6 +2546,13 @@ function globalMountFooter(container) {
   // restart would report a false duration. ALL of it is best-effort: a
   // timer must never break the clock.
   var _footerQuickTimerEnd = null;
+  // WHICH chip is running, in minutes (user report: "quick timers don't seem
+  // to remain selected when I have one active, also, how can the user cancel a
+  // timer?"). The end alone cannot answer it — the remaining time drifts away
+  // from the chip's own value the moment the timer starts — so the choice is
+  // stored beside the end, under its own key. An absent value (older state)
+  // simply selects no chip; the countdown still runs.
+  var _footerQuickTimerMin = null;
   var _footerFired = {};
   var _footerSwElapsedMs = 0;
   var _footerSwStartedAt = null;
@@ -2579,11 +2586,18 @@ function globalMountFooter(container) {
       }
     } catch (_) {}
   };
-  const _footerQuickTimerSave = function (end) {
+  const _footerQuickTimerSave = function (end, mins) {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return;
-      if (end == null) window.localStorage.removeItem('td_footer_quick_timer');
-      else window.localStorage.setItem('td_footer_quick_timer', String(end));
+      if (end == null) {
+        window.localStorage.removeItem('td_footer_quick_timer');
+        window.localStorage.removeItem('td_footer_quick_timer_min');
+        return;
+      }
+      window.localStorage.setItem('td_footer_quick_timer', String(end));
+      var m = parseInt(mins, 10) || 0;
+      if (m > 0) window.localStorage.setItem('td_footer_quick_timer_min', String(m));
+      else window.localStorage.removeItem('td_footer_quick_timer_min');
     } catch (_) {}
   };
   const _footerQuickTimerLoad = function () {
@@ -2597,6 +2611,15 @@ function globalMountFooter(container) {
       // stale/corrupt — drop it rather than arming a phantom countdown.
       if (end > Date.now() + 2 * 3600000) return null;
       return end;
+    } catch (_) { return null; }
+  };
+  // The chip the running timer came from. Additive and independent of the end's
+  // own format: a stored end with no picked chip simply selects nothing.
+  const _footerQuickTimerLoadMin = function () {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return null;
+      var m = parseInt(window.localStorage.getItem('td_footer_quick_timer_min'), 10) || 0;
+      return m > 0 ? m : null;
     } catch (_) { return null; }
   };
   // Stopwatch persistence (user request 2026-11: "we need to persist it if
@@ -2743,6 +2766,7 @@ function globalMountFooter(container) {
           _footerFired[key] = true;
           _footerFire('Timer', _topbarT('shell.footer.timerIn', 'Timer') + ' — ' + _topbarT('shell.footer.now', 'now'));
           _footerQuickTimerEnd = null;
+          _footerQuickTimerMin = null;
           _footerQuickTimerSave(null);
         }
       }
@@ -2871,6 +2895,24 @@ function globalMountFooter(container) {
           var p = btn.getAttribute('data-alarm-preset');
           var on = p === 'sunsetWarn' ? al.sunsetWarn : al.tripStart;
           btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      } catch (_) {}
+      // The RUNNING quick timer's chip stays selected, and its name says the
+      // press CANCELS it — the chip is the timer's own off switch, so a user
+      // never has to guess how to stop one.
+      try {
+        var timerRunning = _footerQuickTimerEnd != null && _footerQuickTimerEnd > d.getTime();
+        var qChips = _footerFindAll('[data-timer-min]');
+        (qChips || []).forEach(function (btn) {
+          if (!btn || typeof btn.setAttribute !== 'function' || !btn.getAttribute) return;
+          var m = parseInt(btn.getAttribute('data-timer-min'), 10) || 0;
+          var on = timerRunning && m > 0 && m === _footerQuickTimerMin;
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          var label = on
+            ? _topbarT('shell.footer.timerChipCancel', 'Cancel the {n}-minute timer').replace('{n}', String(m))
+            : _topbarT('shell.footer.timerChipStart', 'Start a {n}-minute timer').replace('{n}', String(m));
+          btn.setAttribute('aria-label', label);
+          btn.setAttribute('title', label);
         });
       } catch (_) {}
       var swEl = _footerFind('#footer-sw-readout');
@@ -3090,6 +3132,20 @@ function globalMountFooter(container) {
       }
     } catch (_) { /* best-effort — Development is the honest fallback */ }
     var alarmState = _footerAlarmsGet();
+    // The quick-timer chips carry their state IN THE MARKUP, like the preset
+    // toggles above: the running one is pressed and named "cancel", so the
+    // first paint already says which timer is live and how to stop it.
+    var _qRun = _footerQuickTimerEnd != null && _footerQuickTimerEnd > Date.now();
+    var _qMin = _qRun ? _footerQuickTimerMin : null;
+    var _qChipAttrs = function (mins) {
+      var on = _qMin != null && mins === _qMin;
+      var label = on
+        ? _topbarT('shell.footer.timerChipCancel', 'Cancel the {n}-minute timer').replace('{n}', String(mins))
+        : _topbarT('shell.footer.timerChipStart', 'Start a {n}-minute timer').replace('{n}', String(mins));
+      var safe = String(label)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + safe + '" title="' + safe + '"';
+    };
     var _buildModeKey = _buildMode === 'production' ? 'shell.footer.buildProd' : 'shell.footer.buildDev';
     var _buildModeLabel = _buildMode === 'production' ? 'Production' : 'Development';
     var safeBuildModeLabel = String(_topbarT(_buildModeKey, _buildModeLabel))
@@ -3138,10 +3194,10 @@ function globalMountFooter(container) {
           <div class="footer-alarms-sec">
             <div class="footer-alarms-sec-label" data-i18n="shell.footer.timers">${_topbarT('shell.footer.timers', 'Quick timers')}</div>
             <div class="footer-alarms-row">
-              <button type="button" class="footer-alarms-chip" data-timer-min="5">5m</button>
-              <button type="button" class="footer-alarms-chip" data-timer-min="15">15m</button>
-              <button type="button" class="footer-alarms-chip" data-timer-min="30">30m</button>
-              <button type="button" class="footer-alarms-chip" data-timer-min="60">1h</button>
+              <button type="button" class="footer-alarms-chip" data-timer-min="5"${_qChipAttrs(5)}>5m</button>
+              <button type="button" class="footer-alarms-chip" data-timer-min="15"${_qChipAttrs(15)}>15m</button>
+              <button type="button" class="footer-alarms-chip" data-timer-min="30"${_qChipAttrs(30)}>30m</button>
+              <button type="button" class="footer-alarms-chip" data-timer-min="60"${_qChipAttrs(60)}>1h</button>
             </div>
           </div>
           <div class="footer-alarms-sec">
@@ -3383,13 +3439,37 @@ function globalMountFooter(container) {
       var timerChips = container.querySelectorAll('[data-timer-min]');
       (timerChips || []).forEach(function (btn) {
         if (!btn || typeof btn.addEventListener !== 'function') return;
+        // The RUNNING chip is selected from the first paint (the ticker keeps
+        // it current): the pressed state and the cancel name belong in the
+        // render, not only in a later clock tick.
+        var mins0 = parseInt(btn.getAttribute('data-timer-min'), 10) || 0;
+        var run0 = _footerQuickTimerEnd != null && _footerQuickTimerEnd > Date.now();
+        var on0 = run0 && mins0 > 0 && mins0 === _footerQuickTimerMin;
+        try {
+          btn.setAttribute('aria-pressed', on0 ? 'true' : 'false');
+          var label0 = on0
+            ? _topbarT('shell.footer.timerChipCancel', 'Cancel the {n}-minute timer').replace('{n}', String(mins0))
+            : _topbarT('shell.footer.timerChipStart', 'Start a {n}-minute timer').replace('{n}', String(mins0));
+          btn.setAttribute('aria-label', label0);
+          btn.setAttribute('title', label0);
+        } catch (_) {}
         btn.addEventListener('click', function (ev) {
           if (ev) ev.stopPropagation();
           try {
             var mins = parseInt(btn.getAttribute('data-timer-min'), 10) || 0;
             if (mins > 0) {
-              _footerQuickTimerEnd = Date.now() + mins * 60000;
-              _footerQuickTimerSave(_footerQuickTimerEnd);
+              var running = _footerQuickTimerEnd != null && _footerQuickTimerEnd > Date.now();
+              var same = running && mins === _footerQuickTimerMin;
+              if (same) {
+                // Same chip, already running → it is a TOGGLE: cancel.
+                _footerQuickTimerEnd = null;
+                _footerQuickTimerMin = null;
+                _footerQuickTimerSave(null);
+              } else {
+                _footerQuickTimerEnd = Date.now() + mins * 60000;
+                _footerQuickTimerMin = mins;
+                _footerQuickTimerSave(_footerQuickTimerEnd, mins);
+              }
               _footerPaintNextEvent(new Date());
               _footerPaintAlarms(new Date());
             }
@@ -3473,7 +3553,10 @@ function globalMountFooter(container) {
   // first clock tick via _footerCheckAlarms.
   try {
     var _restoredTimer = _footerQuickTimerLoad();
-    if (_restoredTimer != null) _footerQuickTimerEnd = _restoredTimer;
+    if (_restoredTimer != null) {
+      _footerQuickTimerEnd = _restoredTimer;
+      _footerQuickTimerMin = _footerQuickTimerLoadMin();
+    }
   } catch (_) {}
   // Restore the persisted stopwatch BEFORE render, so the first paint shows
   // the real value instead of a 00:00 flash — and a stopwatch that was
