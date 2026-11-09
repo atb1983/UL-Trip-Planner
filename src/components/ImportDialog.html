@@ -917,7 +917,7 @@
         // During a long server sync the feed can look static; add an occasional
         // heartbeat so there's visible activity.
         if (_shownPct >= 60 && _ticks % 14 === 0 && progressFeed) {
-          _pushFeed('Still syncing…');
+          _pushFeed(_dlgT('panel.gearCloset.defaultsStillSyncing', 'Still syncing…'));
         }
       }, 220);
     };
@@ -934,7 +934,7 @@
         return;
       }
       try {
-        updateProgress(0, _dlgT('panel.gearCloset.defaultsImporting', 'Loading starter gear…'), 'Preparing starter gear');
+        updateProgress(0, _dlgT('panel.gearCloset.defaultsImporting', 'Loading starter gear…'), _dlgT('panel.gearCloset.defaultsPreparingFeed', 'Preparing starter gear'));
         _startCreep();
         const count = Number(await window.globalImportDefaultGear({
           clearFirst: false,

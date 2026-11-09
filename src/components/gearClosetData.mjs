@@ -133,7 +133,8 @@ export async function globalImportDefaultGear(options = {}) {
     report(80, "Caching gear items locally...");
     await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
 
-    report(100, _seedOk ? "Gear Closet successfully imported!" : "Gear Closet saved locally.", _seedOk ? "success" : "warning");
+    var _gt = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT.bind(window) : function (_k, fb) { return fb; };
+    report(100, _seedOk ? _gt('panel.gearCloset.defaultsSuccess', 'Gear Closet successfully imported!') : _gt('panel.gearCloset.defaultsSavedLocally', 'Gear Closet saved locally.'), _seedOk ? "success" : "warning");
 
     if (typeof window.loadAllGearManager === 'function') {
       window.loadAllGearManager();
