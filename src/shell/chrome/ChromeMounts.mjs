@@ -2705,6 +2705,32 @@ function globalMountFooter(container) {
     var pad = function (n) { return (n < 10 ? '0' : '') + n; };
     return (h > 0 ? h + ':' : '') + pad(m) + ':' + pad(ss);
   };
+  // The alarms popover is MOVED to document.body when opened (footer is
+  // overflow:hidden), so painting only inside `container` misses it and
+  // freezes the stopwatch readout/status. Resolve #id nodes
+  // document-wide first, then the container (mock-DOM fallback).
+  const _footerFind = function (sel) {
+    try {
+      if (typeof document !== 'undefined' && typeof document.getElementById === 'function'
+        && typeof sel === 'string' && sel.charAt(0) === '#') {
+        var byId = document.getElementById(sel.slice(1));
+        if (byId) return byId;
+      }
+    } catch (_) {}
+    try { return container ? container.querySelector(sel) : null; } catch (_) { return null; }
+  };
+  const _footerFindAll = function (sel) {
+    try {
+      if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+        var docNodes = document.querySelectorAll(sel);
+        if (docNodes && docNodes.length) return Array.prototype.slice.call(docNodes);
+      }
+    } catch (_) {}
+    try {
+      var cNodes = container ? container.querySelectorAll(sel) : null;
+      return cNodes ? Array.prototype.slice.call(cNodes) : [];
+    } catch (_) { return []; }
+  };
   const _footerPaintAlarms = function (now) {
     try {
       var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
@@ -2715,7 +2741,7 @@ function globalMountFooter(container) {
         bell.setAttribute('aria-pressed', anyOn ? 'true' : 'false');
       }
       try {
-        var tgls = container ? container.querySelectorAll('[data-alarm-preset]') : null;
+        var tgls = _footerFindAll('[data-alarm-preset]');
         (tgls || []).forEach(function (btn) {
           if (!btn || typeof btn.setAttribute !== 'function' || !btn.getAttribute) return;
           var p = btn.getAttribute('data-alarm-preset');
@@ -2723,9 +2749,9 @@ function globalMountFooter(container) {
           btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
       } catch (_) {}
-      var swEl = container ? container.querySelector('#footer-sw-readout') : null;
+      var swEl = _footerFind('#footer-sw-readout');
       if (swEl) swEl.textContent = _footerSwText(_footerSwElapsed(d));
-      var swBtn = container ? container.querySelector('#footer-sw-toggle') : null;
+      var swBtn = _footerFind('#footer-sw-toggle');
       if (swBtn) {
         var running = _footerSwStartedAt != null;
         var swLabel = (typeof swBtn.querySelector === 'function') ? swBtn.querySelector('#footer-sw-label') : null;
@@ -2734,7 +2760,7 @@ function globalMountFooter(container) {
         if (swLabel) swLabel.textContent = running ? _topbarT('shell.footer.swPause', 'Pause') : _topbarT('shell.footer.swStart', 'Start');
         else if (swBtn.textContent !== undefined && !swBtn.querySelector) swBtn.textContent = running ? _topbarT('shell.footer.swPause', 'Pause') : _topbarT('shell.footer.swStart', 'Start');
       }
-      var status = container ? container.querySelector('#footer-alarms-status') : null;
+      var status = _footerFind('#footer-alarms-status');
       var ev = _footerNextEvent(d);
       var timerOn = _footerQuickTimerEnd != null && _footerQuickTimerEnd > d.getTime();
       if (status) {
