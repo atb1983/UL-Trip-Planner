@@ -1204,6 +1204,12 @@ globalThis.OFFLINE_READINESS_TEMPLATE = `
     </ul>
     <div class="td-off-foot">
       <span class="td-off-checked" data-bind="td-off-checked"></span>
+      <!-- ONE press for the whole card (user request 2026-11: "perhaps a single
+           button that is able to cache everything would be even more useful"):
+           stores a fresh forecast for EVERY location the trip needs, then hands
+           the map download to the tile cache's own Download control so no
+           second copy of that flow lives here. -->
+      <button type="button" class="td-off-cache-all" id="td-off-cache-all" data-i18n="designer.offline.cacheAll">Cache everything</button>
       <button type="button" class="td-off-recheck" id="td-off-recheck" data-i18n="designer.offline.recheck">Re-check</button>
     </div>
   </div>
