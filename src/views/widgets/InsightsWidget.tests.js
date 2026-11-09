@@ -1056,6 +1056,39 @@ async function runTests() {
       'the "Later today" claim is gone — it named no time and could name the wrong day');
   });
 
+  await tester.group('rain advisory states WHEN the peak lands', (t) => {
+    // User report: the hazards dialog listed "March 2026 · HIGH · High rain
+    // probability 84%" with no time — the row said what and how bad, never
+    // when. The advisory now carries the in-window peak's moment as `whenMs`
+    // (resolved through the hazards owner, same clock the dialog prints), so a
+    // row can never quote a rain peak without its hour.
+    const at = function (h) { return new Date(2026, 7, 20, h, 0, 0).getTime(); };
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","startDate":"2026-08-20T08:00","durationDays":0.5}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive(
+      { origin: 'Test', startDate: '2026-08-20T08:00', durationDays: 0.5 },
+      {
+        current: { wind: 8, temp: 20, rain: 5 },
+        days: [{
+          dt: at(0) / 1000,
+          start: { temp: 14, wind: 8, rain: 5 },
+          peak: { temp: 24, wind: 10, rain: 20 },
+          cold: { temp: 9, wind: 6, rain: 0 },
+          hourly: [
+            { dt: at(9) / 1000, slot: { temp: 18, wind: 8, rain: 10 } },
+            { dt: at(14) / 1000, slot: { temp: 24, wind: 10, rain: 88 } },
+            { dt: at(15) / 1000, slot: { temp: 23, wind: 9, rain: 30 } }
+          ]
+        }]
+      }
+    );
+    const rainAdv = adv.find ? adv.find(function (a) { return a.title && a.title.indexOf('High rain probability') === 0; }) : null;
+    t.assert(!!rainAdv, 'high-rain advisory derived (got ' + (adv && adv.map(function (a) { return a.title; }).join(' | ')) + ')');
+    t.assert(!!rainAdv && rainAdv.whenMs === at(14),
+      'advisory carries the 14:00 peak as whenMs (got ' + (rainAdv && rainAdv.whenMs) + ' vs ' + at(14) + ')');
+    t.assert(!!rainAdv && rainAdv.title.indexOf('88%') !== -1, 'the title still quotes the peak percentage');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

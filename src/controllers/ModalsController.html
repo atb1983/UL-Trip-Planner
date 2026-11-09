@@ -2659,7 +2659,7 @@
     // the dialog's theme color — e.g. "Gear Closet" in the remove confirm.
     '.gconfirm-message strong { color: var(--gconfirm-type, #fbbf24); font-weight: 800; }',
     '.gconfirm-items { margin: 0 0 18px 0; max-height: 130px; overflow-y: auto; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 8px 10px; }',
-    '.gconfirm-item { font-size: 12px; color: #fff; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }',
+    '.gconfirm-item { font-size: 12px; color: #fff; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); display: flex; align-items: baseline; column-gap: 6px; row-gap: 1px; flex-wrap: wrap; }',
     '.gconfirm-day { margin: 6px -10px 2px; padding: 5px 10px; background: rgba(255, 255, 255, 0.05); border-top: 1px solid rgba(255, 255, 255, 0.1); border-bottom: 1px solid rgba(255, 255, 255, 0.06); }',
     '.gconfirm-day:first-child { margin-top: 0; border-top: none; }',
     '.gconfirm-day-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--accent, #06b6d4); }',
@@ -2674,8 +2674,13 @@
     '.gconfirm-item-sev { font-size: 9px; font-weight: 800; letter-spacing: 0.5px; padding: 1px 5px; border-radius: 5px; flex-shrink: 0; }',
     '.gconfirm-item-sev.high { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }',
     '.gconfirm-item-sev.med { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }',
-    '.gconfirm-item-time { font-size: 10px; font-weight: 600; color: var(--text-secondary, #94a3b8); padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); flex-shrink: 0; white-space: nowrap; }',
-    '.gconfirm-item-sub { color: var(--text-tertiary, #94a3b8); font-size: 11px; margin-left: 4px; }',
+    /* The when-chip is right-aligned on the hazard's own line (user request:
+       each row answers "what" and "when" at the same glance). */
+    '.gconfirm-item-time { font-size: 10px; font-weight: 700; color: var(--text-secondary, #94a3b8); padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); flex-shrink: 0; white-space: nowrap; margin-left: auto; font-variant-numeric: tabular-nums; }',
+    /* Detail is a SECOND LINE under its own hazard: a wrapping sub used to run
+       on after the title (and after the time chip), so one long sentence turned
+       a hazard into an unreadable paragraph. Indented to sit under the title. */
+    '.gconfirm-item-sub { color: var(--text-tertiary, #94a3b8); font-size: 11px; flex: 1 1 100%; margin-left: 26px; line-height: 1.45; }',
     '.gconfirm-item-more { font-size: 11px; color: #aaa; padding: 6px 0 0; font-style: italic; text-align: center; }',
     // Time-change compare dialog (user request): the shared "Your X vs
     // Recommended" layout used by the designer's apply pills and Fix
@@ -2954,7 +2959,7 @@
             }
             return '<div class="gconfirm-item">' + esc(it.emoji || '📦') + ' ' + label + '</div>';
           }).join('') +
-          (more > 0 ? '<div class="gconfirm-item-more">+ ' + more + ' more item(s)</div>' : '') +
+          (more > 0 ? '<div class="gconfirm-item-more">+ ' + more + ' more item' + (more === 1 ? '' : 's') + '</div>' : '') +
           '</div>';
       }
 
