@@ -148,6 +148,11 @@
    consumption groups' count wears — the Meals tab had it as loose amber text,
    which was the one section header in the panel with no chip at all. */
 .hnp-slot-target{flex:0 0 auto;padding:2px 8px;border-radius:999px;border:1px solid rgba(251,191,36,.28);background:rgba(251,191,36,.12);color:#fcd34d;font:800 10px/1.5 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* The chip carries the picked figure once something is added ("87/105 kcal"),
+   so its colour is now a verdict on the meal time, not decoration: amber while
+   the picks are still short, green once they reach the target. The two figures
+   are in the text, so the state is never colour-only. */
+.hnp-slot-target.is-met{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.14);color:#6ee7b7}
 /* Every meal time measures itself against its own target, exactly like a
    consumption lane: same track, same fill, amber while short and green once the
    picks reach it (the accessible name carries the two figures, so the bar is
