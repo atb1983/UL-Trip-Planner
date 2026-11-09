@@ -369,6 +369,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // identical to its English counterpart string-wise — different
     // translation would confuse users who relocale mid-session).
     'common.close': 'Close',
+    'common.add': 'Add',
     'common.loading': 'Loading…',
     // Phase 54: locale.* keys for the floating language badge in the
     // .floating-support-cluster. Mirror the canonical strings in
@@ -2192,7 +2193,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.fieldReflections': 'Field Reflections / Highlights',
     'widget.journal.saveChanges': 'Save Changes',
     'widget.journal.saveLog': 'Save Log',
+    'widget.journal.addNote': 'Add note',
+    'widget.journal.addCustomTag': 'Add custom tag',
+    'widget.journal.addYourOwnTag': 'Add your own tag…',
     'widget.journal.exportJournal': 'Export journal',
+    'widget.gearpack.addItem': 'Add item',
+    'widget.gearpack.addGear': 'Add gear',
+    'widget.gearpack.addItemTo': 'Add item to {name}',
+    'widget.gearpack.addGearTo': 'Add gear to {name}',
     'widget.gearpack.ghostSaved': 'Saved',
     'widget.gearpack.dupe.title': 'You already have {name}',
     'widget.gearpack.dupe.body': 'Creating a second row with the same name makes the pack read the item oddly — packed and unpacked at once. Pack the one you own, or create a separate item.',
@@ -10353,6 +10361,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // the "?" button title and aria-label share an identical Spanish
     // string by design (see en comment).
     'common.close': 'Cerrar',
+    'common.add': 'Añadir',
     'common.loading': 'Cargando…',
     'common.minShort': 'min',
     'common.dayLower': 'día',
@@ -12241,7 +12250,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.fieldReflections': 'Reflexiones / Momentos destacados',
     'widget.journal.saveChanges': 'Guardar cambios',
     'widget.journal.saveLog': 'Guardar registro',
+    'widget.journal.addNote': 'Añadir nota',
+    'widget.journal.addCustomTag': 'Añadir etiqueta personalizada',
+    'widget.journal.addYourOwnTag': 'Añade tu propia etiqueta…',
     'widget.journal.exportJournal': 'Exportar diario',
+    'widget.gearpack.addItem': 'Añadir artículo',
+    'widget.gearpack.addGear': 'Añadir equipo',
+    'widget.gearpack.addItemTo': 'Añadir artículo a {name}',
+    'widget.gearpack.addGearTo': 'Añadir equipo a {name}',
     'widget.gearpack.ghostSaved': 'Guardado',
     'widget.gearpack.dupe.title': 'Ya tienes {name}',
     'widget.gearpack.dupe.body': 'Crear una segunda fila con el mismo nombre hace que la mochila lea el elemento de forma extraña — preparado y sin preparar a la vez. Prepara el que ya tienes o crea un elemento aparte.',
