@@ -358,9 +358,15 @@
       try {
         var store = _closetStore();
         if (store && typeof store.refresh === 'function') {
+          // A failed read is UNKNOWN, not zero (user report): the telemetry
+          // strip beside this card keeps reporting the last-known count, so
+          // leaving the mini preview at "0 items" after a network failure made
+          // the two surfaces contradict each other. Fall back to the store's
+          // count instead of claiming the closet is empty.
           Promise.resolve(store.refresh()).then(function (ok) {
             if (ok) _rerender(slotEl);
-          }).catch(function () { /* offline / unauthenticated — keep the empty state */ });
+            else _syncGearCount(slotEl);
+          }).catch(function () { _syncGearCount(slotEl); });
         }
       } catch (_) { /* best-effort */ }
     }
