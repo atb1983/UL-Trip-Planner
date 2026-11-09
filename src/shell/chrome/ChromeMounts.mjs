@@ -2632,19 +2632,38 @@ function globalMountFooter(container) {
       return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
     } catch (_) { return ''; }
   };
+  // Strip-sized countdown. The pill is 22px tall beside 9px chrome, so the
+  // full "10h 57m" was the widest text in the footer for an alarm eleven hours
+  // away; one unit is what a glance needs, and the exact value stays in the
+  // accessible name and the popover's status line.
+  const _footerCountdownShort = function (ms) {
+    try {
+      var s = Math.max(0, Math.floor(ms / 1000));
+      if (s < 60) return s + 's';
+      var m = Math.floor(s / 60);
+      if (m < 60) return m + 'm';
+      var h = Math.floor(m / 60);
+      if (h < 24) return h + 'h';
+      return Math.floor(h / 24) + 'd';
+    } catch (_) { return ''; }
+  };
   const _footerNextEvent = function (now) {
     try {
       var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
       var t = d.getTime();
       var cands = [];
       var ss = _footerSunsetDate(d);
-      if (ss) {
-        var al = _footerAlarmsGet();
-        if (al.sunsetWarn) cands.push({ id: 'sunset', at: new Date(ss.getTime() - 30 * 60000) });
-        cands.push({ id: 'sunset', at: ss });
+      // ONLY ARMED EVENTS COUNT (user report 2026-11: "right now it doesn't
+      // work so well"). The sunset used to be pushed unconditionally, so the
+      // button showed "10h 57m" all day even with every preset switched off —
+      // a countdown for an alarm nothing will fire. The strip is idle (⋯)
+      // until the user actually arms something.
+      var al = _footerAlarmsGet();
+      if (ss && al.sunsetWarn) {
+        cands.push({ id: 'sunset', at: new Date(ss.getTime() - 30 * 60000) });
       }
       var tp = _footerTripDate(d);
-      if (tp) cands.push({ id: 'trip', at: tp });
+      if (tp && al.tripStart) cands.push({ id: 'trip', at: tp });
       if (_footerQuickTimerEnd != null && _footerQuickTimerEnd > t) {
         cands.push({ id: 'timer', at: new Date(_footerQuickTimerEnd) });
       }
@@ -2710,6 +2729,7 @@ function globalMountFooter(container) {
       if (!ev) {
         if (countEl) countEl.textContent = '⋯';
         try { if (btn.classList) btn.classList.toggle('has-active', false); } catch (_) {}
+        try { if (btn.classList) btn.classList.toggle('is-soon', false); } catch (_) {}
         try { if (btn.classList) btn.classList.toggle('due', false); } catch (_) {}
         try { btn.setAttribute('aria-label', _topbarT('shell.footer.alarms', 'Alarms and timers')); } catch (_) {}
         return;
@@ -2717,8 +2737,11 @@ function globalMountFooter(container) {
       var left = ev.at.getTime() - d.getTime();
       var label = ev.id === 'sunset' ? _topbarT('shell.footer.sunsetIn', 'Sunset')
         : (ev.id === 'trip' ? _topbarT('shell.footer.tripIn', 'Trip') : _topbarT('shell.footer.timerIn', 'Timer'));
-      if (countEl) countEl.textContent = _footerCountdown(left);
+      if (countEl) countEl.textContent = _footerCountdownShort(left);
       try { if (btn.classList) btn.classList.toggle('has-active', true); } catch (_) {}
+      // Teal is EARNED: only the last two hours read as "this is imminent"; a
+      // sunset eleven hours out stays quiet chrome (see Footer.html).
+      try { if (btn.classList) btn.classList.toggle('is-soon', left <= 2 * 3600000); } catch (_) {}
       try { if (btn.classList) btn.classList.toggle('due', left <= 60000); } catch (_) {}
       try { btn.setAttribute('aria-label', label + ' in ' + _footerCountdown(left) + ' — ' + _topbarT('shell.footer.alarms', 'Alarms and timers')); } catch (_) {}
     } catch (_) {}
@@ -2767,12 +2790,12 @@ function globalMountFooter(container) {
   const _footerPaintAlarms = function (now) {
     try {
       var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
-      var bell = container ? container.querySelector('#footer-alarms-btn') : null;
       var al = _footerAlarmsGet();
-      var anyOn = al.sunsetWarn || al.tripStart;
-      if (bell && typeof bell.setAttribute === 'function') {
-        bell.setAttribute('aria-pressed', anyOn ? 'true' : 'false');
-      }
+      // The trigger is a POPOVER BUTTON, not a toggle: `aria-expanded` carries
+      // its state and the countdown carries the armed state. It used to also
+      // carry `aria-pressed`, which contradicted the visible "10h 57m" (false
+      // while a countdown ran) and announced a pressed state the control does
+      // not have. Only the preset toggles inside the popover are pressed.
       try {
         var tgls = _footerFindAll('[data-alarm-preset]');
         (tgls || []).forEach(function (btn) {
@@ -3022,10 +3045,14 @@ function globalMountFooter(container) {
           <span class="footer-datetime-time">--:--:--</span>
         </span>
         <button type="button" class="footer-night footer-alarms-btn" id="footer-alarms-btn"
-          aria-haspopup="true" aria-expanded="false" aria-controls="footer-alarms-popover" aria-pressed="${(alarmState.sunsetWarn || alarmState.tripStart) ? 'true' : 'false'}"
+          aria-haspopup="true" aria-expanded="false" aria-controls="footer-alarms-popover"
           title="${_topbarT('shell.footer.alarms', 'Alarms and timers')}" aria-label="${_topbarT('shell.footer.alarms', 'Alarms and timers')}"
           data-i18n-aria-label="shell.footer.alarms">
-          <span class="footer-night-ico" aria-hidden="true">🔔</span>
+          <!-- An alarm clock, NOT the topbar notifications bell (user report
+               2026-11: "the bell icon is the same as our topbar's bell icon"):
+               two different surfaces, two different meanings. Inline SVG so the
+               glyph matches the shell icon weight and takes currentColor. -->
+          <span class="footer-night-ico footer-alarms-ico" aria-hidden="true"><svg class="footer-alarms-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="6.5"></circle><path d="M12 10.5V13l1.8 1.4"></path><path d="M6 4.6 4 6.6"></path><path d="M18 4.6l2 2"></path></svg></span>
           <span class="footer-alarms-countdown" aria-hidden="true">⋯</span>
         </button>
         <div class="footer-alarms-popover" id="footer-alarms-popover" role="dialog" aria-label="${_topbarT('shell.footer.alarms.title', 'Alarms & timers')}" hidden="">

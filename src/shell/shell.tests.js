@@ -1992,6 +1992,13 @@ async function runTests() {
     t.assert(footerHtml.includes('id="footer-alarms-btn"') && footerHtml.includes('aria-controls="footer-alarms-popover"'),
       'footer renders the alarms bell wired to the popover');
     t.assert(footerHtml.includes('id="footer-alarms-popover"'), 'footer renders the alarms popover');
+    // The trigger is a POPOVER button (aria-expanded), not a toggle: it used to
+    // also carry aria-pressed, which contradicted the visible countdown. And
+    // its glyph must not be the topbar notifications bell (user report 2026-11).
+    t.assert(!/id="footer-alarms-btn"[^>]*aria-pressed/.test(footerHtml),
+      'alarms trigger carries aria-expanded only, no contradictory aria-pressed');
+    t.assert(footerHtml.includes('footer-alarms-svg'),
+      'alarms button uses its own alarm-clock glyph, not the topbar bell');
     t.assert(footerHtml.includes('data-alarm-preset="sunsetWarn"') && footerHtml.includes('data-alarm-preset="tripStart"'),
       'alarms popover has sunset + trip-start presets');
     t.assert(footerHtml.includes('data-timer-min="5"') && footerHtml.includes('data-timer-min="15"')
@@ -2048,6 +2055,15 @@ async function runTests() {
       t.assert(footerCss.includes('.footer-alarms-countdown') && footerCss.includes('.footer-alarms-popover')
         && footerCss.includes('.footer-alarms-btn.has-active'),
         'Footer.html styles the combined alarms button and popover');
+      t.assert(footerCss.includes('.footer-alarms-btn.is-soon') && footerCss.includes('.footer-alarms-ico svg'),
+        'armed, imminent and the clock glyph each have their own style');
+      // Structural: the countdown is driven by ARMED events only, and the strip
+      // prints one unit (the full value lives in the accessible name).
+      const alarmSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+      t.assert(/if \(ss && al\.sunsetWarn\)/.test(alarmSrc),
+        'an unarmed sunset does not drive the countdown (idle is really idle)');
+      t.assert(alarmSrc.includes('_footerCountdownShort(left)') && alarmSrc.includes("toggle('is-soon'"),
+        'the strip prints a compact countdown and a separate imminent state');
       t.assert(!footerCss.includes('.footer-next-event'), 'Footer.html has no next-event chip styles left');
     }
 
