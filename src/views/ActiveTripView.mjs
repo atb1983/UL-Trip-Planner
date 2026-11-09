@@ -1028,11 +1028,32 @@ function atWarmestWeatherTemp(wData, draft) {
 // See docs/weather-demo-widget-audit.md for the full consumer map.
 
 function atLoadConfirmState() {
+  var out = null;
   try {
     var raw = window.localStorage && window.localStorage.getItem(AT_CONFIRM_STATE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) out = JSON.parse(raw);
+  } catch (_) { out = null; }
+  if (!out) return { weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' };
+  // A confirmation graded ONE forecast. When the trip's own window has changed
+  // since (start date, duration, origin or intensity), the acknowledgment no
+  // longer describes what the user is about to walk into — so it is dropped
+  // here, in memory AND on disk, instead of being quietly carried across
+  // (user report 2026-11: "if the user has acknowledged the weather
+  // condition's warnings, perhaps the user should do it again if the
+  // conditions had changed due to for instance updating the start time, or
+  // date, duration etc"). A state written before this signature existed has
+  // none: it is left alone until its next confirmation stamps one, so the
+  // migration never revokes an acknowledgment it cannot judge.
+  try {
+    var sig = atWeatherAckSignature();
+    if (out.weatherConfirmed && out.weatherAckSig && sig && out.weatherAckSig !== sig) {
+      out.weatherConfirmed = false;
+      if (window.localStorage) {
+        window.localStorage.setItem(AT_CONFIRM_STATE_KEY, JSON.stringify(out));
+      }
+    }
   } catch (_) {}
-  return { weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' };
+  return out;
 }
 
 function atSaveConfirmState() {
@@ -15861,6 +15882,21 @@ function atHazardFingerprint() {
   } catch (_) { return ''; }
 }
 
+// The WINDOW a weather confirmation graded. Kept beside the fingerprint the
+// red-hazard acknowledgment already uses, and for the same reason: an
+// acknowledgment is a statement about a specific forecast, not a permanent
+// property of the trip.
+function atWeatherAckSignature() {
+  try {
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    if (!draft || !draft.startDate) return '';
+    return [String(draft.startDate),
+      String(draft.durationDays == null ? '' : draft.durationDays),
+      String(draft.origin || ''),
+      String(draft.intensity || '')].join('|');
+  } catch (_) { return ''; }
+}
+
 function atHazardsNeedAcknowledgement(cs) {
   var state = cs || tdTripConfirmState || atLoadConfirmState();
   if (!atHasRedHazards()) return false;
@@ -16006,6 +16042,7 @@ function atReviewHazards() {
     // The action deliberately names both commitments. This removes one click
     // from the RED departure path without silently inferring consent.
     cs.weatherConfirmed = true;
+    cs.weatherAckSig = atWeatherAckSignature();
     tdTripConfirmState = cs;
     atSaveConfirmState();
     var canvas = document.getElementById('shell-canvas');
@@ -16432,6 +16469,9 @@ function globalConfirmWeather() {
     return;
   }
   tdTripConfirmState.weatherConfirmed = true;
+  // Stamp the window this press is about, so a later edit to the start time,
+  // date or duration can tell that the acknowledgment no longer applies.
+  tdTripConfirmState.weatherAckSig = atWeatherAckSignature();
   atSaveConfirmState();
   // The confirm state advanced past the weather step — drop any session
   // stepper-click layout override so the Focus section follows the
@@ -16571,6 +16611,7 @@ function globalDeployMission(opts) {
   // confirmed so the confirm state stays coherent going forward.
   if (!tdTripConfirmState.weatherConfirmed) {
     tdTripConfirmState.weatherConfirmed = true;
+    tdTripConfirmState.weatherAckSig = atWeatherAckSignature();
     atSaveConfirmState();
   }
   var _deployActive = function () {
