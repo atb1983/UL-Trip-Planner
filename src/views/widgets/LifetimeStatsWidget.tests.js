@@ -202,32 +202,35 @@ async function runTests() {
       'widget title rendered');
     t.assert(slot._innerHTML.includes('ls-ring'),
       'visual level ring rendered');
-    t.assert(slot._innerHTML.includes('ls-pulse-bar'),
-      'animated telemetry pulse bars rendered');
+    // The old decorative pulse bars had hard-coded heights, so they read as a
+    // chart of data the widget never had (user request: no placeholders).
+    t.assert(!slot._innerHTML.includes('ls-pulse-bar'),
+      'no hard-coded pulse bars');
     t.assert(slot._innerHTML.includes('ls-metrics'),
       'visual metric grid rendered');
+    // The hero headline already prints total distance; the Key stats grid used
+    // to repeat it as a fourth tile (user request: do not duplicate data).
+    t.assert(slot._innerHTML.indexOf('dashboard.widget.stats.distance') === -1,
+      'Total distance is not repeated inside Key stats');
     t.assert(slot._innerHTML.includes('@keyframes lsRingDraw'),
       'ring draw animation is defined');
-    t.assert(slot.querySelector('[data-bind="lifetime-stats-dist"]').textContent === '287',
-      'totalDistance rendered as 287');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-mini-dist"]').textContent === '287',
+      'the mini preview shows the same totalDistance as the hero');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-elev"]').textContent === '18,420',
       'totalElevation rendered as 18,420 (locale-aware thousand separator)');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-long"]').textContent === '85',
       'longestTrip rendered as 85');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-bw"]').textContent === '5.8',
       'avgBaseWeight rendered as 5.8');
-    t.assert(slot.querySelector('[data-bind="lifetime-stats-level"]').textContent === 'Pathfinder',
-      'level rendered as Pathfinder');
-    // Trend indicators — populated data: +12% / +8% / +5% / −0.4kg with
-    // correct .up / .down classes. Typographic minus (U+2212) for negatives.
-    var trendDistEl = slot.querySelector('[data-bind="lifetime-stats-trend-dist"]');
-    t.assert(trendDistEl, 'trendDistance pill exists in slot');
-    t.assert(trendDistEl && trendDistEl.textContent === '+12%',
-      'trendDistance text is +12%');
-    t.assert(trendDistEl && trendDistEl.className.indexOf('up') !== -1,
-      'trendDistance has .up class');
-    t.assert(trendDistEl && trendDistEl.getAttribute('aria-label') === 'Increase +12%',
-      'trendDistance has a localized accessible label');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-ring-level"]').textContent === 'Pathfinder',
+      'the ring names the level (one copy, no header chip)');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-hero-dist"]').textContent === '287',
+      'the visible hero headline is populated (it no longer shares the hidden mini bind)');
+    t.assert(slot._innerHTML.indexOf('data-bind="lifetime-stats-level"') === -1,
+      'no header level chip duplicating the ring');
+    // Trend indicators — populated data: +8% / +5% / −0.4kg with correct
+    // .up / .down classes. Typographic minus (U+2212) for negatives. There is
+    // no distance trend: that tile was the duplicate the hero already covers.
     var trendElevEl = slot.querySelector('[data-bind="lifetime-stats-trend-elev"]');
     t.assert(trendElevEl, 'trendElevation pill exists in slot');
     t.assert(trendElevEl && trendElevEl.textContent === '+8%',
@@ -250,34 +253,37 @@ async function runTests() {
       'trendWeight has a localized accessible decrease label');
   });
 
-  await tester.group('mount with no data (defensive fallback) shows zeros + default level', (t) => {
+  await tester.group('no data: one honest empty state instead of placeholder zeros', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     // No data prop + no UserStatsRepository on window → zero fallback
     sb.sandbox.window.mountLifetimeStatsWidget(slot);
-    t.assert(slot.querySelector('[data-bind="lifetime-stats-dist"]').textContent === '0',
-      'no data: totalDistance shows 0');
-    t.assert(slot.querySelector('[data-bind="lifetime-stats-elev"]').textContent === '0',
-      'no data: totalElevation shows 0');
-    t.assert(slot.querySelector('[data-bind="lifetime-stats-long"]').textContent === '0',
-      'no data: longestTrip shows 0');
-    t.assert(slot.querySelector('[data-bind="lifetime-stats-bw"]').textContent === '0.0',
-      'no data: avgBaseWeight shows 0.0');
-    t.assert(slot.querySelector('[data-bind="lifetime-stats-level"]').textContent === 'Scout',
-      'no data: level defaults to Scout');
-    // Trend pills render empty when no trend data is supplied (graceful default).
-    var trendKeys = ['dist', 'elev', 'long', 'bw'];
-    trendKeys.forEach(function (k) {
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-empty"]')
+      && slot.querySelector('[data-bind="lifetime-stats-empty"]').getAttribute('hidden') === null,
+      'no data: the empty state is shown');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-ring-visual"]').getAttribute('hidden') === '',
+      'no data: the level ring (and its made-up minimum arc) is hidden');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-hero-total"]').getAttribute('hidden') === '',
+      'no data: the 0 km headline is hidden');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-hero-sub"]').getAttribute('hidden') === '',
+      'no data: the keep-moving nudge is hidden');
+    t.assert(slot.querySelector('[data-bind="ls-metrics-toggle"]').getAttribute('hidden') === '',
+      'no data: the Key stats disclosure is hidden');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-mini-empty"]').getAttribute('hidden') === null,
+      'no data: the mini preview states that there are no trips');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-mini-level"]').getAttribute('hidden') === '',
+      'no data: the mini preview does not print a placeholder level');
+    // Zero trends are hidden rather than labelled "No change" — with fewer than
+    // two periods there is nothing to compare.
+    ['elev', 'long', 'bw'].forEach(function (k) {
       var el = slot.querySelector('[data-bind="lifetime-stats-trend-' + k + '"]');
       t.assert(el, 'no data: trend pill trend-' + k + ' exists in slot');
-      t.assert(el && el.textContent === '',
-        'no data: trend pill trend-' + k + ' text is empty');
-        t.assert(el && el.className === 'trend',
-        'no data: trend pill trend-' + k + ' has base .trend class (no .up / .down)');
-      t.assert(el && el.getAttribute('aria-label') === 'No change',
-        'no data: trend pill trend-' + k + ' has a no-change accessible label');
+      t.assert(el && el.getAttribute('hidden') === '',
+        'no data: trend pill trend-' + k + ' is hidden');
+      t.assert(el && el.getAttribute('aria-label') === null,
+        'no data: trend pill trend-' + k + ' makes no placeholder claim');
     });
   });
 
@@ -289,8 +295,8 @@ async function runTests() {
     sb.sandbox.window.mountLifetimeStatsWidget(slot, { locale: 'es', data: { totalDistance: 287, totalElevation: 18420, longestTrip: 85, avgBaseWeight: 5.8, level: 'Pathfinder' } });
     t.assert(slot._innerHTML.includes('Telemetría de por vida'),
       'locale=es: widget.title renders Spanish');
-    t.assert(slot._innerHTML.includes('Distancia total'),
-      'locale=es: distance label renders Spanish');
+    t.assert(slot._innerHTML.includes('km registrados'),
+      'locale=es: the hero distance unit renders Spanish');
     t.assert(slot._innerHTML.includes('Telemetría de por vida'),
       'locale=es: telemetry title renders Spanish');
     t.assert(slot._innerHTML.indexOf('Lifetime Telemetry') === -1,
@@ -300,7 +306,7 @@ async function runTests() {
   await tester.group('compact visual motion has a reduced-motion escape hatch', (t) => {
     t.assert(/@media \(prefers-reduced-motion:reduce\)/.test(mjsSrc),
       'reduced-motion media query is present');
-    t.assert(/\.ls-pulse-bar,.ls-ring-fill,.ls-metric\{animation:none!important\}/.test(mjsSrc),
+    t.assert(/\.ls-ring-fill,\.ls-metric\{animation:none!important\}/.test(mjsSrc),
       'reduced motion disables compact telemetry animations');
   });
 
@@ -376,6 +382,17 @@ async function runTests() {
     sb.sandbox.window.mountLifetimeStatsWidget(slot3, { data: { totalDistance: 10 }, locale: 'es' });
     t.assert(slot3._innerHTML.indexOf('Datos clave') !== -1,
       'the disclosure label is localized');
+  });
+
+  // User request: a tap on the card lands on the FULL details, not on the
+  // sheet's condensed summary (which repeats what the card already said).
+  await tester.group('tapping the card opens the FULL stats view', (t) => {
+    t.assert(/window\.globalShowPanel\('stats'\)/.test(mjsSrc),
+      'the card opens the Stats panel');
+    t.assert(/classList\.add\('fullscreen'\)/.test(mjsSrc),
+      'and promotes the sheet to its full view');
+    t.assert(/setTimeout\(revealFull, 60\)/.test(mjsSrc) && /setTimeout\(revealFull, 400\)/.test(mjsSrc),
+      'the promotion retries while the sheet mounts');
   });
 
   return tester.report();

@@ -827,6 +827,7 @@ function _spDist(km) {
     var level = stats.level || 'Trailblazer';
     var prog = stats.levelProgress || _computeLevelProgress(stats.tripsCount);
     var toNext = (prog.nextLevel) ? (prog.tripsForLevel - prog.tripsInto) : 0;
+    var hasData = !!stats.hasData;
 
     // ── Condensed view ──
     var html = '<div class="sheet-condensed stats-container">'
@@ -838,21 +839,29 @@ function _spDist(km) {
       + '<div class="stats-condensed-top">'
       +   '<span class="stats-condensed-icon" aria-hidden="true">\u{1F30D}</span>'
       +   '<div class="stats-condensed-title">' + _t('panel.stats.title', 'Lifetime Stats') + '</div>'
-      +   '<span class="stats-condensed-level">' + _esc(_levelName(prog.level)) + '</span>'
+      // No level chip / progress track for an account with no trips: "Scout
+      // Level · 15 trips to Pathfinder" beside "No trips yet" is placeholder
+      // chrome, not a reading (user request: do not show placeholders).
+      +   (hasData ? '<span class="stats-condensed-level">' + _esc(_levelName(prog.level)) + '</span>' : '')
       + '</div>'
-      + '<div class="stats-condensed-sub">'
-      +   _t('panel.stats.levelLabel', '{level} Level').replace('{level}', _esc(_levelName(prog.level)))
-      +   (prog.nextLevel ? ' · ' + toNext + ' ' + _t('panel.stats.tripsTo', 'trips to') + ' ' + _esc(prog.nextLevel) : '')
-      + '</div>'
-      + '<div class="stats-cd-track" role="presentation"><span class="stats-cd-fill" style="width:' + prog.pct + '%;"></span></div>'
+      + (hasData
+        ? '<div class="stats-condensed-sub">'
+          + _t('panel.stats.levelLabel', '{level} Level').replace('{level}', _esc(_levelName(prog.level)))
+          + (prog.nextLevel ? ' · ' + toNext + ' ' + _t('panel.stats.tripsTo', 'trips to') + ' ' + _esc(prog.nextLevel) : '')
+          + '</div>'
+          + '<div class="stats-cd-track" role="presentation"><span class="stats-cd-fill" style="width:' + prog.pct + '%;"></span></div>'
+        : '')
       + '</div>';
 
-    // Mini metrics (3-across)
-    html += '<div class="stats-condensed-metrics">'
-      + '<div class="stats-condensed-metric stats-cm-cyan"><div class="stats-cm-val stats-cm-val-cyan">' + stats.tripsCount + '</div><div class="stats-cm-lbl">' + _t('panel.stats.trips', 'Trips') + '</div></div>'
-      + '<div class="stats-condensed-metric stats-cm-green"><div class="stats-cm-val stats-cm-val-green">' + stats.totalDistance + '</div><div class="stats-cm-lbl">' + _t('panel.stats.km', 'Km') + '</div></div>'
-      + '<div class="stats-condensed-metric stats-cm-amber"><div class="stats-cm-val stats-cm-val-amber">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="stats-cm-lbl">' + _t('panel.stats.baseWt', 'Base kg') + '</div></div>'
-      + '</div>';
+    // Mini metrics (3-across) — only when they are real readings. A row of
+    // 0 / 0 / 0.0 above the empty state read as data that had failed to load.
+    if (hasData) {
+      html += '<div class="stats-condensed-metrics">'
+        + '<div class="stats-condensed-metric stats-cm-cyan"><div class="stats-cm-val stats-cm-val-cyan">' + stats.tripsCount + '</div><div class="stats-cm-lbl">' + _t('panel.stats.trips', 'Trips') + '</div></div>'
+        + '<div class="stats-condensed-metric stats-cm-green"><div class="stats-cm-val stats-cm-val-green">' + stats.totalDistance + '</div><div class="stats-cm-lbl">' + _t('panel.stats.km', 'Km') + '</div></div>'
+        + '<div class="stats-condensed-metric stats-cm-amber"><div class="stats-cm-val stats-cm-val-amber">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="stats-cm-lbl">' + _t('panel.stats.baseWt', 'Base kg') + '</div></div>'
+        + '</div>';
+    }
 
     // Distance sparkline when there is real data
     if (stats.hasData) {
@@ -868,11 +877,17 @@ function _spDist(km) {
         + '</div>';
     }
 
-    // CTA — canonical open-full button (shared builder, ⛶ icon)
-    html += S.buildOpenFullBtn('stats-panel-open-full', _t('panel.stats.openFull', 'Open Full Stats'))
-      + '</div>'; // end condensed
+    // CTA — canonical open-full button (shared builder, ⛶ icon). Hidden when
+    // there is nothing to expand into.
+    if (hasData) {
+      html += S.buildOpenFullBtn('stats-panel-open-full', _t('panel.stats.openFull', 'Open Full Stats'));
+    }
+    html += '</div>'; // end condensed
 
-    // ── Full-only view ──
+    // ── Full-only view — only with data. With none, the condensed empty state
+    // above is the whole panel; painting a second "No trips yet" under a hero
+    // of zero pills was the duplication (user request).
+    if (hasData) {
     html += '<div class="sheet-full-only"><div class="stats-manager">';
 
     // ── MAIN ──
@@ -1066,6 +1081,7 @@ function _spDist(km) {
     html += '</div>'; // end trips view
 
     html += '</div></div>'; // end stats-manager / sheet-full-only
+    }
     return html;
   }
 
