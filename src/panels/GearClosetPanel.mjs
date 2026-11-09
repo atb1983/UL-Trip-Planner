@@ -3693,7 +3693,7 @@
                 ? '"' + refusedNames[0] + '"'
                 : refusedNames.length + ' items';
               if (typeof window.globalShowToast === 'function') {
-                window.globalShowToast('Could not delete ' + lbl + ' yet. They are still in your closet and the deletes are queued.', 'error');
+                window.globalShowToast(_t('panel.gearCloset.deleteQueued', 'Could not delete {lbl} yet. They are still in your closet and the deletes are queued.').replace('{lbl}', lbl), 'error');
               }
               if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
                 globalThis._Logger.warn('[GearCloset] bulk delete partially refused; items restored', { count: refusedNames.length });
@@ -4142,7 +4142,7 @@
             }
           } catch (_) { /* queueing must never break the panel */ }
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Could not save your change to "' + originalName + '" yet. It is queued and will sync when you are back online.', 'error');
+            window.globalShowToast(_t('panel.gearCloset.editQueued', 'Could not save your change to "{name}" yet. It is queued and will sync when you are back online.').replace('{name}', originalName), 'error');
           }
           if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
             globalThis._Logger.warn('[GearCloset] inline edit queued, not saved', { name: originalName, reason: (err && err.message) || err });
@@ -4787,7 +4787,7 @@
       // may offer the action, but it must not be the trip's writer.
       // Per PR-SEP-16: remove the write, keep the toast honest.
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Use the Gear Pack panel to manage trip gear', 'info');
+        window.globalShowToast(_t('panel.gearCloset.useGearPack', 'Use the Gear Pack panel to manage trip gear.'), 'info');
       }
     };
 
@@ -5395,7 +5395,7 @@
       if (slotEl) { slotEl._gearFetched = false; mount(slotEl); }
       var label = (item && (item.name || item.item || item.displayName)) || 'item';
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Could not delete "' + label + '" yet. It is still in your closet and the delete is queued.', 'error');
+        window.globalShowToast(_t('panel.gearCloset.deleteQueuedSingle', 'Could not delete "{name}" yet. It is still in your closet and the delete is queued.').replace('{name}', label), 'error');
       }
       if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
         globalThis._Logger.warn('[GearCloset] delete refused; item restored', { name: label, reason: reason });
@@ -5429,7 +5429,7 @@
       _notifyGearChanged();
       if (slotEl) { slotEl._gearFetched = false; mount(slotEl); }
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Could not duplicate "' + (dup.name || 'item') + '". It was not saved.', 'error');
+        window.globalShowToast(_t('panel.gearCloset.duplicateFailed', 'Could not duplicate "{name}". It was not saved.').replace('{name}', (dup.name || 'item')), 'error');
       }
       if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
         globalThis._Logger.warn('[GearCloset] duplicate copy not saved', { name: dup.name, reason: reason });
@@ -5536,7 +5536,7 @@
     } catch (_) { /* logging must never break the UI */ }
     try {
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Could not save "' + name + '". It will reset on the next sync.', 'error');
+        window.globalShowToast(_t('panel.gearCloset.saveFailedReset', 'Could not save "{name}". It will reset on the next sync.').replace('{name}', name), 'error');
       }
     } catch (_) { /* a toast must never break the UI */ }
   }
