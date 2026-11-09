@@ -4830,12 +4830,12 @@
     if (!f || f.coveragePct == null) return '';
     var covCls = f.coveragePct >= 90 ? 'gcr-finding--ok' : (f.coveragePct >= 50 ? 'gcr-finding--mid' : 'gcr-finding--warn');
     return '<div class="gcr-findings">'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + covCls + '" data-gcr-find="coverage" title="' + _esc(_t('panel.gearCloset.findCoverageTitle', 'Filter the closet to the Clothing items that score this coverage')) + '">🧥 <strong>' + f.coveragePct + '%</strong> coverage</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.gaps === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="gaps" title="' + _esc(_t('panel.gearCloset.findGapsTitle', 'Filter to Clothing in the bands that still have gaps')) + '">🩹 <strong>' + f.gaps + '</strong> ' + (f.gaps === 1
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + covCls + '" data-gcr-find="coverage" title="' + _esc(_t('panel.gearCloset.findCoverageTitle', 'Filter the closet to the Clothing items that score this coverage')) + '">🧥 <strong>' + f.coveragePct + '%</strong> ' + _esc(_t('panel.gearCloset.recoCoverage', 'coverage')) + '</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.gaps === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="gaps" title="' + _esc(_t('panel.gearCloset.findGapsTitle', 'Filter to Clothing in the bands that still have gaps')) + '">🩹 <strong>' + f.gaps + '</strong> ' + _esc(f.gaps === 1
         ? _t('panel.gearCloset.recoGap', 'gap area')
         : _t('panel.gearCloset.recoGaps', 'gap areas')) + '</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.duplicates === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="dup" title="' + _esc(_t('panel.gearCloset.findDupTitle', 'Filter to the duplicate items (same name & category)')) + '">♻️ <strong>' + f.duplicates + '</strong> dup' + (f.shed ? ' · shed <strong>' + _fmtWeight(f.shed) + '</strong>' : '') + '</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="redundant" title="' + _esc(_t('panel.gearCloset.findRedundantTitle', 'Filter to the redundant same-role items')) + '">🔁 <strong>' + f.redundant + '</strong> redundant</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.duplicates === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="dup" title="' + _esc(_t('panel.gearCloset.findDupTitle', 'Filter to the duplicate items (same name & category)')) + '">♻️ <strong>' + f.duplicates + '</strong> ' + _esc(_t('panel.gearCloset.recoDup', 'dup')) + (f.shed ? ' · ' + _esc(_t('panel.gearCloset.recoShed', 'shed')) + ' <strong>' + _fmtWeight(f.shed) + '</strong>' : '') + '</button>'
+      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="redundant" title="' + _esc(_t('panel.gearCloset.findRedundantTitle', 'Filter to the redundant same-role items')) + '">🔁 <strong>' + f.redundant + '</strong> ' + _esc(_t('panel.gearCloset.recoRedundant', 'redundant')) + '</button>'
       + '</div>';
   }
 
