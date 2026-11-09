@@ -31,6 +31,7 @@ function _actTf(key, fb, vars) {
   if (vars) { for (var k in vars) { if (Object.prototype.hasOwnProperty.call(vars, k)) s = String(s).split('{' + k + '}').join(String(vars[k])); } }
   return s;
 }
+function _actEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
 function _activitiesConfigBuildBodyHtml() {
   var activities = (typeof window !== 'undefined' && window.UNIFIED_ACTIVITIES) || [];
@@ -118,10 +119,10 @@ function _activitiesConfigBuildBodyHtml() {
       +   '<span class="act-cfg-custom-pill-ico" aria-hidden="true">' + customEmoji + '</span>'
       +   '<span class="act-cfg-custom-pill-name" id="actcfg-custom-pill-name">' + customName.replace(/"/g, '&quot;') + '</span>'
       +   '<span class="act-cfg-custom-pill-int act-cfg-custom-pill-int--' + intMeta.cls + '">' + intMeta.label + '</span>'
-      +   '<button type="button" class="act-cfg-custom-pill-edit" id="actcfg-custom-edit" aria-label="Edit custom activity" title="Edit custom activity">✏️</button>'
+      +   '<button type="button" class="act-cfg-custom-pill-edit" id="actcfg-custom-edit" aria-label="' + _actEsc(_actT('panel.activitiesConfig.editCustom', 'Edit custom activity')) + '" title="' + _actEsc(_actT('panel.activitiesConfig.editCustom', 'Edit custom activity')) + '">✏️</button>'
       // Chrome icon as inline SVG (UL_ICONS.svgTrash): an emoji bin is drawn by
       // whatever font the OS carries and shows as a box when it has none.
-      +   '<button type="button" class="act-cfg-custom-pill-del" id="actcfg-custom-del" aria-label="Delete custom activity" title="Delete custom activity">' + ((window.UL_ICONS || {}).svgTrash || '') + '</button>'
+      +   '<button type="button" class="act-cfg-custom-pill-del" id="actcfg-custom-del" aria-label="' + _actEsc(_actT('panel.activitiesConfig.deleteCustom', 'Delete custom activity')) + '" title="' + _actEsc(_actT('panel.activitiesConfig.deleteCustom', 'Delete custom activity')) + '">' + ((window.UL_ICONS || {}).svgTrash || '') + '</button>'
       + '</div>'
     : '';
   var customForm = ''
