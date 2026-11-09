@@ -7203,8 +7203,15 @@ tester.group('Group 24-C2 — zero hazards skip the weather confirm step', funct
     querySelectorAll: function () { return []; },
     ownerDocument: null,
   });
-  tester.assert(/Ready to start/.test(stateEls['rm-step-state-weather'] && stateEls['rm-step-state-weather']._text),
-    'zero hazards: Brief milestone reads Ready to start (no confirm pending)');
+  // The Brief node now states what is LEFT in the phase (atPredepCheckState),
+  // not just the conditions question: with zero hazards and an unconfirmed pack
+  // the one thing owed is the optional gear review, so the line says so instead
+  // of a flat "Ready to start" over a list that still holds a row.
+  tester.assert(stateEls['rm-step-state-weather'] && stateEls['rm-step-state-weather']._text === '1 optional left',
+    'zero hazards + unconfirmed pack: Brief milestone counts the optional review left (got "'
+      + (stateEls['rm-step-state-weather'] && stateEls['rm-step-state-weather']._text) + '")');
+  tester.assert(!/Confirm forecast/.test(stateEls['rm-step-state-weather'] && stateEls['rm-step-state-weather']._text),
+    'and never asks for a confirmation no hazard requires');
   tester.assert(!/warn-/.test(steps.weather._className),
     'zero hazards: Brief milestone carries no warning tint');
   tester.assert(steps.weather._badge && steps.weather._badge.hidden === true,
@@ -8729,12 +8736,13 @@ tester.group('Group 24-D5b — live-trip hint is plain text (no Add notes button
     'the orphaned at.hint.addNotes dict key is gone too');
 });
 
-tester.group('Group 24-D8 — Review Warnings button severity (MED-only yellow, HIGH hidden)', function () {
-  // User request (dedup): the Review Warnings button is an informational
-  // MED-only shortcut — always the orange/yellow pill. HIGH-severity
-  // advisories are owned by the hero warning teaser + the warn-red confirm
-  // CTA, so the button hides entirely for HIGH so the unconfirmed state
-  // never stacks two "review warnings" affordances for the same severity.
+tester.group('Group 24-D8 — Review Warnings row severity (MED-only optional yellow, HIGH required red)', function () {
+  // The conditions row is ONE subject at two severities. A MED-only caution is
+  // the informational amber row ("you can start anyway"); an unacknowledged
+  // HIGH advisory is the phase's blocking sub-step — the row appears, tagged
+  // Required, and opens the same review the red CTA opens. It used to hide
+  // entirely for HIGH, which left the one check that can stop the start as the
+  // only check with no entry in the phase's own list.
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
 
@@ -8788,11 +8796,15 @@ tester.group('Group 24-D8 — Review Warnings button severity (MED-only yellow, 
   tester.assert(medWarn.classList.contains('warn-amber'),
     'MED-only → warn-amber class applied (yellow pill)');
 
-  // HIGH-only advisory (intensity 'high' → 1 high): hidden — the hero
-  // warning teaser + warn-red confirm CTA own the high case (no stacking).
+  // HIGH-only advisory (intensity 'high' → 1 high): the REQUIRED row, in the
+  // row's default red chrome rather than the MED amber, and the kind tag is
+  // what says so.
   const highWarn = runWarn({ intensity: 'high' });
-  tester.assert(highWarn._hidden === true,
-    'HIGH-only advisory → Review Warnings button hidden (teaser + warn-red CTA own it)');
+  tester.assert(highWarn._hidden === false,
+    'HIGH-only advisory → the conditions row is shown as the required sub-step');
+  tester.assert(highWarn.classList.contains('is-required') && !highWarn.classList.contains('warn-amber'),
+    'and it carries the required treatment, not the MED caution tint (got "'
+      + highWarn._classes.join(' ') + '")');
 
   // No warnings: button hidden, no amber class.
   const noWarn = runWarn({ intensity: 'low' });
@@ -13626,17 +13638,17 @@ tester.group('Group 33-B2 — Brief step state line names caution advisories', f
   s = makeSandbox({ high: 0, med: 1 });
   tester.assert(run(s) === '1 caution advisory',
     'singular: 1 caution advisory (got "' + run(s) + '")');
-  // Forecast CONFIRMED + advisories → ready to start (reviewed already).
+  // Forecast CONFIRMED + advisories → nothing is owed on conditions any more,
+  // so the line counts what the list still holds: the unconfirmed pack.
   s = makeSandbox({ high: 0, med: 3 }, { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
-  tester.assert(run(s) === 'Ready to start',
-    'confirmed forecast + advisories → state line stays Ready to start (got "' + run(s) + '")');
-  // Red (serious) advisories keep the review call-to-action.
+  tester.assert(run(s) === '1 optional left',
+    'confirmed forecast + advisories → state line counts the optional review left (got "' + run(s) + '")');
+  // Red (serious) advisories are the phase's ONE required sub-step, and the
+  // line says so instead of the old call-to-action wording — the node counts
+  // what blocks while the CTA performs it.
   s = makeSandbox({ high: 1, med: 0 });
-  // "Review advisories", not "Review hazards": the step, the bell, the badge
-  // and the hint all name the same thing in the same words, so a user can tell
-  // the step and the button are one action (AGENTS: copy must not disagree).
-  tester.assert(run(s) === 'Review advisories',
-    'serious advisory → state line reads Review advisories (got "' + run(s) + '")');
+  tester.assert(run(s) === '1 required',
+    'serious advisory → state line names the required check (got "' + run(s) + '")');
 });
 
 // ─── Group 33-C: the AT right sidebar opens COLLAPSED for a new reader ──
