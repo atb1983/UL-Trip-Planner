@@ -600,7 +600,10 @@
   }
 
   #shell-topbar .topbar-user-avatar .user-avatar-pro-pill {
-    top: -4px !important;
+    /* Inside the avatar instead of hanging over its top edge (user report
+       2026-11: "the PRO top badge is still showing cutoff the screen") — the
+       topbar clips at its own top, so an overhanging pill lost its upper half. */
+    top: 0px !important;
     right: -4px !important;
     background: linear-gradient(135deg, #f1c40f, #e67e22) !important;
     color: #000 !important;
