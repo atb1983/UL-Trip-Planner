@@ -87,7 +87,17 @@
     letter-spacing: 0.6px !important;
     white-space: nowrap !important;
   }
+  /* ARMED IS NOT THE SAME AS IMMINENT (user report 2026-11). `has-active` only
+     says something is armed, so it is quiet chrome; `is-soon` (≤ 2h) is the
+     teal state, and `due` stays red. Before this, an 11-hour sunset countdown
+     wore the same teal as a 5-minute timer, which is why the strip read busy
+     without saying anything urgent. */
   #shell-footer .footer-alarms-btn.has-active {
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: rgba(248, 250, 252, 0.78) !important;
+  }
+  #shell-footer .footer-alarms-btn.is-soon {
     border-color: rgba(45, 212, 191, 0.5) !important;
     background: rgba(45, 212, 191, 0.12) !important;
     color: #5eead4 !important;
@@ -97,9 +107,13 @@
     background: rgba(239, 68, 68, 0.18) !important;
     border-color: rgba(239, 68, 68, 0.6) !important;
   }
-  #shell-footer .footer-alarms-btn[aria-pressed="true"] {
-    border-color: rgba(45, 212, 191, 0.6) !important;
-    color: #5eead4 !important;
+  /* The alarm-clock glyph takes the button's colour and the shell's stroke
+     weight, like the topbar's SVG icons. */
+  #shell-footer .footer-alarms-ico svg {
+    display: block !important;
+    width: 11px !important;
+    height: 11px !important;
+    flex-shrink: 0 !important;
   }
   /* Alarms popover: same surface as the network popover (moved to body
      with fixed positioning — footer is overflow:hidden). */
