@@ -5041,6 +5041,15 @@ async function runTests() {
       && railMountsSrc.includes('data-i18n="sidebar.tab.')
       && railMountsSrc.includes('data-i18n-aria-label="sidebar.cat.'),
       'labels mode renders localized labels and subtexts for every rail row');
+    // The shell's own doors (Preferences, Active, Map, Journal, …) are not
+    // plugin surfaces, so they have no catalogue description to borrow — they
+    // answered with a bare label while their neighbours carried two lines (user
+    // report: "some elements of the sidebars are missing the rail-tab-subtext").
+    t.assert(/_RAIL_SUBTEXT_LOCAL/.test(railMountsSrc)
+      && /sidebar\.tab\.map\.sub/.test(railMountsSrc)
+      && /sidebar\.tab\.trip-designer\.sub/.test(railMountsSrc)
+      && /const local = _RAIL_SUBTEXT_LOCAL\[tabId\]/.test(railMountsSrc),
+      'shell-owned tabs with no catalogue description still carry a subtext line');
     t.assert(railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips')
       && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-section-label\s*\{[\s\S]*display: block[\s\S]*height: 1px[\s\S]*overflow: hidden/.test(railHtml)
       && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-section-label-full,/.test(railHtml)
