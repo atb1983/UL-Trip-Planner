@@ -3683,6 +3683,17 @@
             }
             slotEl._gearFetched = true;
             mount(slotEl);
+            // A completed delete leaves no visible trace once the panel
+            // re-mounts, so the destructive action confirms itself with the
+            // count (user request: a toast after deleting). Partial failures
+            // returned above with the restore toast instead.
+            if (typeof window.globalShowToast === 'function') {
+              var deletedCount = targetItems.length;
+              window.globalShowToast(deletedCount === 1
+                ? _t('panel.gearCloset.bulkDeletedOne', '✅ Item deleted')
+                : _t('panel.gearCloset.bulkDeletedMany', '✅ {n} items deleted').replace('{n}', String(deletedCount)),
+                'success');
+            }
           });
         };
 

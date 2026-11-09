@@ -4998,6 +4998,24 @@ async function runTests() {
       `Bulk count shows unique item count 2 (got ${bulkCountEl ? bulkCountEl.textContent : 'null'}), NOT doubled grid+table count 4`);
   });
 
+  // ─── GearClosetPanel bulk delete confirms itself (user request) ─────
+  // A completed bulk delete re-mounts the closet and leaves no trace, so the
+  // only evidence it worked is the confirmation toast. It must fire on the
+  // SUCCESS path only — a partially refused delete restores the items and
+  // shows the error toast instead.
+  await tester.group('GearClosetPanel: a completed bulk delete confirms with a toast', (t) => {
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const successAt = src.indexOf('panel.gearCloset.bulkDeletedMany');
+    const partialAt = src.indexOf("'Could not delete '");
+    t.assert(successAt !== -1, 'the success toast uses the localized count copy');
+    t.assert(partialAt !== -1 && successAt > partialAt,
+      'the success toast sits after the partial-failure return (success path only)');
+    t.assert(/bulkDeletedOne['"], '✅ Item deleted'/.test(src),
+      'a one-item delete uses the singular copy (never "1 items")');
+    t.assert(/\.replace\('\{n\}', String\(deletedCount\)\)/.test(src),
+      'the count is interpolated (the shared _t does no interpolation)');
+  });
+
   // ─── GearClosetPanel single-delete name resolution (module scope) ──
   // Regression: the detail subpanel's confirm dialog runs the delete
   // through the module-level window.globalDeleteGearItemFromDetail seam,
