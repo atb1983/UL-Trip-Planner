@@ -3951,16 +3951,19 @@ async function runTests() {
       'precondition: the Conditions cell renders in prep');
     t.assert(html.indexOf('19°/9°') !== -1,
       'the cell states the trip\u2019s RANGE across its days (warmest 19°, coldest 9°)');
-    t.assert(html.indexOf('rain 80%') !== -1,
+    t.assert(html.indexOf('Strong rain 80%') !== -1,
       'and the worst rain chance in the window, not today\u2019s 10%');
-    t.assert(html.indexOf('wind 34 km/h') !== -1,
+    t.assert(html.indexOf('34 km/h') !== -1,
       'a peak wind above the 30 km/h gust threshold earns space in the cell');
-    // User report 2026-11: "are those conditions for NOW or for the trip?" —
-    // the sentence never said, and it read as a grey string. It now names the
-    // scope it used and carries a glyph per datum.
-    t.assert(html.indexOf('Trip · ☀️ Clear · 19°/9° · 🌧️ rain 80% · 💨 wind 34 km/h') !== -1,
-      'the value names its scope (Trip) and reads with a glyph per datum');
-    t.assert(/id="tp-metric-weather" title="[^"]*Trip · ☀️ Clear/.test(html),
+    // User request 2026-11: "just say rainy, windy, strong rain, sunny … do
+    // not show duplications". The row now names the sky ONCE ("Strong rain"
+    // from the 80% peak) and rides the percentage inside that word, instead of
+    // "🌧️ Rain … 🌧️ rain 80%" — one glyph, one hazard, one number.
+    t.assert(html.indexOf('Trip · 🌧️ Strong rain 80% · 19°/9° · 34 km/h') !== -1,
+      'the value names its scope and states the conditions once');
+    t.assert(html.indexOf('🌧️ rain') === -1 && html.indexOf('💨') === -1,
+      'no duplicated rain phrase and no second glyph column in the cell');
+    t.assert(/id="tp-metric-weather" title="[^"]*Trip · 🌧️ Strong rain 80%/.test(html),
       'the tooltip states the same scope, plus the peak wind the cell trims');
     t.assert(/class="tp-cell-val is-warn"[^>]*data-bind="tp-weather"/.test(html),
       'rain 80% / wind 34 marks the cell as a warning state');

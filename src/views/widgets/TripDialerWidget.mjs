@@ -1718,24 +1718,65 @@ function tripWeatherSummary(wData, draft, locale) {
     : (matchedTripWindow
       ? _t(locale, 'dashboard.widget.tripDialer.weatherScopeTrip', 'Trip')
       : _t(locale, 'dashboard.widget.tripDialer.weatherScopeToday', 'Today'));
-  var condGlyph = _wxCondEmoji(cond);
-  var condWithGlyph = (condGlyph ? condGlyph + ' ' : '') + (cond || '');
+  // ONE condition word, one glyph, no restatement (user request 2026-11:
+  // "just say rainy, windy, strong rain, sunny … do not show duplications").
+  // The planned copy named the sky TWICE — "🌧️ Rain · 19°/14° · 🌧️ rain 87%"
+  // — because the provider's text and the rain percentage each carried their
+  // own glyph and their own "rain". The word is chosen from the strongest
+  // evidence (rain amount, then storm, then snow, then wind, then the provider
+  // text) and the percentage rides INSIDE that word when the word already
+  // means rain, so "Strong rain 87%" replaces "Rain … rain 87%".
+  var rainPct = (rain !== null) ? Math.round(rain) : null;
+  var word = '';
+  var wordGlyph = '';
+  if (rainPct !== null && rainPct >= 70) {
+    word = _t(locale, 'dashboard.widget.tripDialer.wxWord.strongRain', 'Strong rain');
+    wordGlyph = '🌧️';
+  } else if (rainPct !== null && rainPct >= 30) {
+    word = _t(locale, 'dashboard.widget.tripDialer.wxWord.rainy', 'Rainy');
+    wordGlyph = '🌧️';
+  } else if (/thunder|storm/i.test(String(cond || ''))) {
+    word = _t(locale, 'dashboard.widget.tripDialer.wxWord.stormy', 'Stormy');
+    wordGlyph = '⛈️';
+  } else if (/snow|sleet|ice/i.test(String(cond || ''))) {
+    word = _t(locale, 'dashboard.widget.tripDialer.wxWord.snowy', 'Snowy');
+    wordGlyph = '🌨️';
+  } else if (wind !== null && wind >= 40) {
+    word = _t(locale, 'dashboard.widget.tripDialer.wxWord.windy', 'Windy');
+    wordGlyph = '💨';
+  } else if (/fog|mist|haze/i.test(String(cond || ''))) {
+    word = _t(locale, 'dashboard.widget.tripDialer.wxWord.foggy', 'Foggy');
+    wordGlyph = '🌫️';
+  } else if (/cloud|overcast/i.test(String(cond || ''))) {
+    word = _t(locale, 'dashboard.widget.tripDialer.wxWord.cloudy', 'Cloudy');
+    wordGlyph = '☁️';
+  } else if (/clear|sun/i.test(String(cond || ''))) {
+    word = _t(locale, 'dashboard.widget.tripDialer.wxWord.sunny', 'Sunny');
+    wordGlyph = '☀️';
+  } else {
+    word = cond || '';
+    wordGlyph = _wxCondEmoji(cond);
+  }
+  // The percentage is only spelled out beside the word when the word does not
+  // already say "rain" — otherwise the row repeats the hazard it just named.
+  var precipWord = (rainPct !== null && rainPct >= 30);
+  var condPhrase = (wordGlyph ? wordGlyph + ' ' : '') + word
+    + (precipWord ? ' ' + rainPct + '%' : '');
   var range;
   if (hi !== null && lo !== null) {
     range = scopeTxt + ' · ' + _t(locale, 'dashboard.widget.tripDialer.weatherRange', '{cond} · {hi}/{lo}',
-      { cond: condWithGlyph, hi: Math.round(hi) + '°', lo: Math.round(lo) + '°' });
+      { cond: condPhrase, hi: Math.round(hi) + '°', lo: Math.round(lo) + '°' });
   } else {
-    range = scopeTxt + ' · ' + (condWithGlyph || _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded'));
+    range = scopeTxt + ' · ' + (condPhrase || _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded'));
   }
-  var rainTxt = rain !== null
-    ? '🌧️ ' + _t(locale, 'dashboard.widget.tripDialer.weatherRainPct', 'rain {n}%', { n: Math.round(rain) })
-    : '';
-  var windTxt = wind !== null
-    ? '💨 ' + _t(locale, 'dashboard.widget.tripDialer.weatherWindKmh', 'wind {n} km/h', { n: Math.round(wind) })
-    : '';
+  // Secondary numbers keep their unit but drop the repeated glyph and label.
   // Wind earns space in the cell only when it is worth a decision (the same
   // 30 km/h gust threshold the Camp Wind cell colours on); the tooltip always
   // carries it.
+  var rainTxt = (!precipWord && rainPct !== null)
+    ? rainPct + '% ' + _t(locale, 'dashboard.widget.tripDialer.wxWord.rainSuffix', 'rain')
+    : '';
+  var windTxt = (wind !== null) ? Math.round(wind) + ' km/h' : '';
   var parts = [range];
   if (rainTxt) parts.push(rainTxt);
   if (windTxt && wind >= 30) parts.push(windTxt);
