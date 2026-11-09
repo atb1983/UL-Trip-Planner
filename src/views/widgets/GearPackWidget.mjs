@@ -5402,6 +5402,41 @@ function _gpRunPackAll(names, opts) {
     return removed;
   }
 
+  // ── "Start here" badge on the strategy chip ───────────────────────────
+  // Onboarding chrome, not a setting: it introduces the one control a new
+  // user has to touch first (which LIST the pack is built from) and then gets
+  // out of the way for good. Same contract as the dashboard CTA hint
+  // (src/views/DashboardView.mjs): two shows, counted in localStorage, checked
+  // BEFORE anything paints so a retired badge never flashes.
+  //
+  // The count is per PAGE LOAD, not per render: this widget re-mounts on every
+  // strategy switch and every gear edit, so counting renders would spend both
+  // shows before the user had read one.
+  var GP_STRAT_HINT_MAX_SHOWS = 2;
+  var GP_STRAT_HINT_KEY = 'td_gear_strategy_hint_shown';
+  var _gpStratHintAllowedThisPage = null;
+  function _gpStratHintAllowed() {
+    if (_gpStratHintAllowedThisPage === null) {
+      var n = GP_STRAT_HINT_MAX_SHOWS;
+      try { n = parseInt(window.localStorage.getItem(GP_STRAT_HINT_KEY) || '0', 10) || 0; } catch (_) { n = GP_STRAT_HINT_MAX_SHOWS; }
+      _gpStratHintAllowedThisPage = n < GP_STRAT_HINT_MAX_SHOWS;
+      if (_gpStratHintAllowedThisPage) {
+        try { window.localStorage.setItem(GP_STRAT_HINT_KEY, String(n + 1)); } catch (_) { /* best-effort */ }
+      }
+    }
+    return _gpStratHintAllowedThisPage;
+  }
+  function _gpStratHintHtml() {
+    if (!_gpStratHintAllowed()) return '';
+    return '<span class="gp-strat-hint">'
+      // The glyph is decoration — the words are the instruction, so the emoji
+      // is hidden from the accessibility tree instead of being announced as
+      // "backhand index pointing down".
+      + '<span class="gp-strat-hint-ico" aria-hidden="true">\uD83D\uDC47</span>'
+      + '<span>' + _esc(_tGp('widget.gearpack.strategy.startHere', 'Start here')) + '</span>'
+      + '</span>';
+  }
+
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -6786,6 +6821,7 @@ function _gpRunPackAll(names, opts) {
     body += '<div class="gp-pc-row1">' +
       '<div class="gp-pc-strat">' +
         '<span class="gp-pc-strat-lbl">Strategy</span>' +
+        _gpStratHintHtml() +
         // NO `aria-haspopup="dialog"`: this popover is not a dialog (see the
         // role note below), and the attribute was the only place the card still
         // advertised one.
@@ -9552,6 +9588,14 @@ function _gpRunPackAll(names, opts) {
       // which put it over the quick-add bar and the rows below.
       '.gp-pc-strat { position:relative; display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; } ' +
       '.gp-pc-strat-lbl { font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8); } ' +
+      // "Start here" badge (user request): onboarding chrome for a new user,
+      // pointing at the strategy chip. Amber, like the unset home-base badge
+      // and the dashboard CTA hint, so "act here" reads the same everywhere.
+      // The bob is the only motion and it is off under reduced motion.
+      '.gp-strat-hint { display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:999px; font-size:9px; font-weight:800; letter-spacing:0.3px; text-transform:uppercase; color:#fbbf24; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); white-space:nowrap; } ' +
+      '.gp-strat-hint-ico { display:inline-block; font-size:10px; line-height:1; animation:gp-strat-hint-bob 1.8s ease-in-out infinite; } ' +
+      '@keyframes gp-strat-hint-bob { 0%, 100% { transform:translateY(-1px); } 50% { transform:translateY(1px); } } ' +
+      '@media (prefers-reduced-motion: reduce) { .gp-strat-hint-ico { animation:none; } } ' +
       // A VERTICAL RULE to the right of the strategy chip: "which list" and
       // "what weather" are two claims, and the line says they are siblings
       // rather than one sentence. A pseudo-element keeps it glued to the chip
