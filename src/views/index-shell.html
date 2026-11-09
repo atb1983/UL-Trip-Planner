@@ -976,7 +976,7 @@
             if (typeof window.globalHandleGlobalError === 'function') {
               window.globalHandleGlobalError(res);
             } else {
-              if (typeof window.globalShowToast === 'function') window.globalShowToast('Refresh Error: ' + res.error, 'error');
+              if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.shell.refreshError','Refresh Error: {msg}'))||'Refresh Error: {msg}').replace('{msg}', res.error||''), 'error');
             }
             return;
           }
@@ -1045,12 +1045,12 @@
         })
         .catch(err => {
           if (err && (err.code === 'OFFLINE' || err.code === 'NETWORK' || err.code === 'TIMEOUT' || /NetworkError|Failed to fetch|Load failed|fetch failed/i.test(err.message || ''))) {
-            if (typeof window.globalShowToast === 'function') window.globalShowToast('Network error refreshing trip data. Please check your connection.', 'warning');
+            if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.shell.networkRefresh','Network error refreshing trip data. Please check your connection.'))||'Network error refreshing trip data. Please check your connection.', 'warning');
             if (typeof window.globalHideLoader === 'function') window.globalHideLoader({ skipMinDelay: true });
             return;
           }
           if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);
-          else if (typeof window.globalShowToast === 'function') window.globalShowToast('Trip Refresh Failed: ' + (err && err.message ? err.message : err), 'error');
+          else if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.shell.tripRefreshFailed','Trip Refresh Failed: {msg}'))||'Trip Refresh Failed: {msg}').replace('{msg}', (err&&err.message)?err.message:(err||'')), 'error');
         });
     }
 
@@ -1391,7 +1391,7 @@
         const data = await response.json();
         globalShowToast(data.message || 'Verification email sent!', 'success');
       } catch (err) {
-        globalShowToast('An error occurred. Please try again.', 'error');
+        globalShowToast((window.globalT&&window.globalT('toast.shell.genericError','An error occurred. Please try again.'))||'An error occurred. Please try again.', 'error');
       } finally {
         button.disabled = false;
         button.textContent = originalText;

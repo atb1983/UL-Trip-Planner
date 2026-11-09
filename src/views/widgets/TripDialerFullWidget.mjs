@@ -1810,7 +1810,7 @@ function _openLogicRules() {
   }
   console.warn('[TripDialer] Gear Optimizer could not be opened — no inspector or panel seam available.');
   if (typeof window.globalShowToast === 'function') {
-    window.globalShowToast('Gear Optimizer could not be opened. Please reload the page.', 'error');
+    window.globalShowToast((window.globalT&&window.globalT('toast.tripDialer.gearOptimizerUnavailable','Gear Optimizer could not be opened. Please reload the page.'))||'Gear Optimizer could not be opened. Please reload the page.', 'error');
   }
   return false;
 }
@@ -1887,7 +1887,7 @@ function _runDashboardAction(act) {
   if (!opened) {
     console.warn('[TripDialer] dashboard action "' + act + '" could not open its surface.');
     if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('That action is not available right now. Please try again.', 'error');
+      window.globalShowToast((window.globalT&&window.globalT('toast.tripDialer.actionUnavailable','That action is not available right now. Please try again.'))||'That action is not available right now. Please try again.', 'error');
     }
   }
 }

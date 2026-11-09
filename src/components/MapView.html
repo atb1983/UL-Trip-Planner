@@ -970,7 +970,7 @@
         if (_rotHintShown) return;
         _rotHintShown = true;
         if (typeof globalShowToast === 'function') {
-          globalShowToast('Right-click + drag to rotate · 🧭 to reset north', 'info');
+          globalShowToast(((window.globalT&&window.globalT('toast.map.rotateHint','Right-click + drag to rotate · 🧭 to reset north'))||'Right-click + drag to rotate · 🧭 to reset north'), 'info');
         }
       });
 
@@ -1053,7 +1053,7 @@
           if (measBtn) { measBtn.style.color = ''; measBtn.classList.remove('measuring'); }
           if (_measClickHandler && mapInstance) mapInstance.off('click', _measClickHandler);
           _measClickHandler = null;
-          if (typeof globalShowToast === 'function') globalShowToast('Measurement cancelled', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.measureCancelled','Measurement cancelled'))||'Measurement cancelled'), 'info');
           return;
         }
         if (measBtn) { measBtn.style.color = '#06b6d4'; measBtn.classList.add('measuring'); }
@@ -1070,7 +1070,7 @@
               radius: 6, fillColor: '#fbbf24', fillOpacity: 1,
               color: '#fff', weight: 2, opacity: 1
             }));
-            if (typeof globalShowToast === 'function') globalShowToast('Now click the second point…', 'info');
+            if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.clickSecondPoint','Now click the second point…'))||'Now click the second point…'), 'info');
           } else if (!_measPoint2) {
             // Second point — draw line + label
             _measPoint2 = { lat: e.latlng.lat, lng: e.latlng.lng };
@@ -1102,11 +1102,11 @@
               radius: 6, fillColor: '#fbbf24', fillOpacity: 1,
               color: '#fff', weight: 2, opacity: 1
             }));
-            if (typeof globalShowToast === 'function') globalShowToast('Now click the second point…', 'info');
+            if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.clickSecondPoint','Now click the second point…'))||'Now click the second point…'), 'info');
           }
         };
         mapInstance.on('click', _measClickHandler);
-        if (typeof globalShowToast === 'function') globalShowToast('Click the first point on the map…', 'info');
+        if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.clickFirstPoint','Click the first point on the map…'))||'Click the first point on the map…'), 'info');
       }
 
       function _fitAllWaypoints() {
@@ -1165,12 +1165,12 @@
         }
         if (pts.length >= 2) {
           mapInstance.fitBounds(pts, { padding: [40, 40], maxZoom: 14 });
-          if (typeof globalShowToast === 'function') globalShowToast('Zoomed to fit ' + pts.length + ' points.', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.zoomedFit','Zoomed to fit {n} points.'))||'Zoomed to fit {n} points.').replace('{n}', pts.length), 'info');
         } else if (pts.length === 1) {
           mapInstance.setView(pts[0], 14);
-          if (typeof globalShowToast === 'function') globalShowToast('Centered on single point.', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.centeredSingle','Centered on single point.'))||'Centered on single point.'), 'info');
         } else {
-          if (typeof globalShowToast === 'function') globalShowToast('Need at least 2 waypoints to fit.', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.needTwoWaypoints','Need at least 2 waypoints to fit.'))||'Need at least 2 waypoints to fit.'), 'info');
         }
       }
 
@@ -1634,7 +1634,7 @@
           }
         });
       } else if (typeof globalShowToast === 'function') {
-        globalShowToast('Showing straight-line preview. Add an OpenRouteService key in Preferences → API Keys for a real foot-hiking route.', 'info');
+        globalShowToast(((window.globalT&&window.globalT('toast.map.orsHint','Showing straight-line preview. Add an OpenRouteService key in Preferences → API Keys for a real foot-hiking route.'))||'Showing straight-line preview. Add an OpenRouteService key in Preferences → API Keys for a real foot-hiking route.'), 'info');
       }
       return;
     }
@@ -1686,7 +1686,7 @@
   // defensive re-entrance branch is needed.
   function locateUser() {
     if (!mapInstance) {
-      if (typeof globalShowToast === 'function') globalShowToast('Open a location first.', 'error');
+      if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.openLocationFirst','Open a location first.'))||'Open a location first.'), 'error');
       return;
     }
     if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
@@ -1768,7 +1768,7 @@
         }
         const currentZoom = (typeof mapInstance.getZoom === 'function') ? mapInstance.getZoom() : 10;
         if (typeof mapInstance.setView === 'function') mapInstance.setView([lat, lon], Math.max(currentZoom, 14));
-        if (typeof globalShowToast === 'function') globalShowToast('Centered on your location.', 'success');
+        if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.centeredOnYou','Centered on your location.'))||'Centered on your location.'), 'success');
       },
       (err) => {
         let msg = "Couldn't get your location.";
@@ -1851,14 +1851,14 @@
     } catch (e) { /* fall through to the missing-coords branch */ }
     if (!coords || typeof coords.lat !== 'number' || typeof coords.lon !== 'number') {
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Set a location first, then open the map from here.', 'error');
+        globalShowToast(((window.globalT&&window.globalT('toast.map.setLocationFirst','Set a location first, then open the map from here.'))||'Set a location first, then open the map from here.'), 'error');
       }
       return;
     }
     if (window.MapService && typeof window.MapService.open === 'function') {
       window.MapService.open(coords.lat, coords.lon, name);
     } else if (typeof globalShowToast === 'function') {
-      globalShowToast('Map feature is loading… please try again in a moment.', 'error');
+      globalShowToast((window.globalT&&window.globalT('toast.location.mapLoading','Map feature is loading… please try again in a moment.'))||'Map feature is loading… please try again in a moment.', 'error');
     }
   };
 })();

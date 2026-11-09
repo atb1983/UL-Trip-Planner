@@ -1658,7 +1658,7 @@
       // Special welcome toast for first-time users.
       if (typeof window.globalShowToast === 'function') {
         setTimeout(function () {
-          window.globalShowToast('Welcome to Trip Dialed, Scout! Your workspace is ready. 🎒', 'success', 5000);
+          window.globalShowToast((window.globalT&&window.globalT('toast.onboarding.welcome','Welcome to Trip Dialed, Scout! Your workspace is ready. 🎒'))||'Welcome to Trip Dialed, Scout! Your workspace is ready. 🎒', 'success', 5000);
         }, 600);
       }
     });

@@ -1150,7 +1150,7 @@
     if (window.globalUpdateActiveMissionBadgeVisibility) globalUpdateActiveMissionBadgeVisibility();
     // Phase 1 migration: see sibling call in globalExecuteMissionReady.
     window.API.rpc('setMissionLockState', false).catch(() => { });
-    if (window.globalShowToast) globalShowToast("Mission Unlocked");
+    if (window.globalShowToast) globalShowToast((window.globalT&&window.globalT('toast.app.missionUnlocked','Mission Unlocked'))||'Mission Unlocked');
   }
   window.globalExecuteMissionUnlock = globalExecuteMissionUnlock;
   window.globalSetForecastSource = globalSetForecastSource;

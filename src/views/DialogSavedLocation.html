@@ -1207,11 +1207,11 @@
         .map(p => ({ lat: parseFloat(p.lat), lon: parseFloat(p.lon), name: p.name }))
         .filter(p => p && !isNaN(p.lat) && !isNaN(p.lon));
       if (points.length === 0) {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('No favorites with valid coordinates to show on the map.', 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.saved.noFavCoordsMap','No favorites with valid coordinates to show on the map.'))||'No favorites with valid coordinates to show on the map.'), 'error');
         return;
       }
       if (typeof window.parent.MapService.open !== 'function') {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.insight.mapLoading','Map feature is loading…'))||'Map feature is loading…', 'error');
         return;
       }
       window.parent.MapService.open({ mode: 'multi', points: points, title: 'My favorites' });
@@ -1729,7 +1729,7 @@
           console.error(`Message: ${err.message || err}`);
         }
         console.groupEnd();
-        this.globalShowToast("System Link Error");
+        this.globalShowToast(((window.globalT&&window.globalT('toast.saved.systemLinkError','System Link Error'))||'System Link Error'));
       },
 
       async globalStartDiscoveryScan() {
@@ -1783,12 +1783,12 @@
 
                 this.globalBackgroundLandmarks(radiusVal, targetCoords, category);
               } else {
-                this.globalShowToast("Location not identified.");
+                this.globalShowToast(((window.globalT&&window.globalT('toast.saved.locationNotIdentified','Location not identified.'))||'Location not identified.'));
                 if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
                 if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ Location not identified.</div>`;
               }
             }).catch(e => {
-              this.globalShowToast("Lookup Failed");
+              this.globalShowToast(((window.globalT&&window.globalT('toast.saved.lookupFailed','Lookup Failed'))||'Lookup Failed'));
               if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
               if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ ${e.message || e}</div>`;
             });
@@ -1802,7 +1802,7 @@
         }
 
         if (!targetCoords) {
-          this.globalShowToast("Origin not defined.");
+          this.globalShowToast(((window.globalT&&window.globalT('toast.saved.originNotDefined','Origin not defined.'))||'Origin not defined.'));
           if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
           if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ Enter a location or use GPS first.</div>`;
           return;
@@ -2004,7 +2004,7 @@
             return this.state.pendingDiscovery[idx];
           });
 
-        if (selected.length === 0) return this.globalShowToast("Select at least one spot.");
+        if (selected.length === 0) return this.globalShowToast(((window.globalT&&window.globalT('toast.saved.selectSpot','Select at least one spot.'))||'Select at least one spot.'));
 
         const btn = document.getElementById('bucket-bulk-add') || document.getElementById('btnDiscoveryAdd');
         if (btn) {
@@ -2020,7 +2020,7 @@
           this.globalSwitchTab('saved'); // Return to saved collection
           this.globalInit(); // Refresh the list
         }).catch(err => {
-          this.globalShowToast("Batch save failed.");
+          this.globalShowToast(((window.globalT&&window.globalT('toast.saved.batchSaveFailed','Batch save failed.'))||'Batch save failed.'));
           if (btn) {
             btn.disabled = false;
             btn.innerText = "Add Selected";
@@ -2054,11 +2054,11 @@
           .map(p => ({ lat: parseFloat(p.lat), lon: parseFloat(p.lon), name: p.name }))
           .filter(p => p && !isNaN(p.lat) && !isNaN(p.lon));
         if (points.length === 0) {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast('No discovery results with valid coordinates.', 'error');
+          if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.saved.noDiscoveryCoords','No discovery results with valid coordinates.'))||'No discovery results with valid coordinates.'), 'error');
           return;
         }
         if (typeof window.parent.MapService.open !== 'function') {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
+          if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.insight.mapLoading','Map feature is loading…'))||'Map feature is loading…', 'error');
           return;
         }
         // Close the saved dialog first so the map modal — which
@@ -2528,7 +2528,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         const successful = document.execCommand('copy');
         document.body.removeChild(textArea);
         if (successful) this.globalShowToast(msg);
-        else this.globalShowToast("Copy command unsuccessful");
+        else this.globalShowToast(((window.globalT&&window.globalT('toast.saved.copyFailedCmd','Copy command unsuccessful'))||'Copy command unsuccessful'));
       },
 
       globalCopyCoords(lat, lon) {
@@ -2552,7 +2552,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         // check is relaxed to a plain null-guard.
         const srv = this.api;
         if (!srv) {
-          this.globalShowToast("System Link Error — please reload.", "error");
+          this.globalShowToast(((window.globalT&&window.globalT('toast.saved.systemLinkReload','System Link Error — please reload.'))||'System Link Error — please reload.'), "error");
           return;
         }
         const card = el ? el.closest('.place-card') : null;
@@ -2564,7 +2564,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         srv.rpc('updateFavoritePlace', name, { isFavorite: isFav }).then(success => {
           if (!success) {
             if (card) card.classList.remove('save-pulse');
-            this.globalShowToast("Sync Error: Persistence failed.", "error");
+            this.globalShowToast(((window.globalT&&window.globalT('toast.saved.syncPersistFailed','Sync Error: Persistence failed.'))||'Sync Error: Persistence failed.'), "error");
             return;
           }
           const item = this.state.items.find(i => i.name === name);
@@ -2609,7 +2609,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           }, 400);
         }).catch(() => {
           if (card) card.classList.remove('save-pulse');
-          this.globalShowToast("Failed to save note.");
+          this.globalShowToast(((window.globalT&&window.globalT('toast.saved.noteFailed','Failed to save note.'))||'Failed to save note.'));
         });
       },
 
@@ -3040,7 +3040,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           const isJson = /\.json$/i.test(file.name) || (text.trim().startsWith('[') || text.trim().startsWith('{'));
           let rows = isJson ? this._parseJsonImport(text) : this._parseCsvImport(text);
           if (rows.length === 0) {
-            this.globalShowToast('No valid rows found in the file.', 'error');
+            this.globalShowToast(((window.globalT&&window.globalT('toast.saved.noValidRows','No valid rows found in the file.'))||'No valid rows found in the file.'), 'error');
             return;
           }
           // Dedupe against existing favourites by case-insensitive name.
@@ -3068,7 +3068,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
                 this.globalRender();
                 this.globalShowToast(skipped > 0 ? ((window.globalT&&window.globalT('toast.saved.importedSkipped','✅ Imported {n} favourite(s). {skipped} skipped.'))||'✅ Imported {n} favourite(s). {skipped} skipped.').replace('{n}', rows.length).replace('{skipped}', skipped) : ((window.globalT&&window.globalT('toast.saved.imported','✅ Imported {n} favourite(s).'))||'✅ Imported {n} favourite(s).').replace('{n}', rows.length));
               } else {
-                this.globalShowToast('Import failed — server rejected the batch.', 'error');
+                this.globalShowToast(((window.globalT&&window.globalT('toast.saved.importRejected','Import failed — server rejected the batch.'))||'Import failed — server rejected the batch.'), 'error');
               }
             })
             .catch(err => {
@@ -3203,7 +3203,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         if (existing) { existing.remove(); return; }
         const items = this.state.items || [];
         if (items.length === 0) {
-          this.globalShowToast('No favourites to export.', 'warn');
+          this.globalShowToast(((window.globalT&&window.globalT('toast.saved.noExport','No favourites to export.'))||'No favourites to export.'), 'warn');
           return;
         }
         const menu = document.createElement('div');
