@@ -617,7 +617,57 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
   // Nothing to state (no triggers, no conditions) → an EMPTY container, so
   // #td-detail-conditions collapses through `.td-fc-strip:empty` instead of
   // rendering an empty box.
-  strip.innerHTML = html ? '<div class="td-fc-strip">' + html + '</div>' : '';
+  // Collapse like the gear pack's mini band (user request): a long pill row
+  // buries the weather pills under the triggers. Keep the first four and put
+  // the rest behind one "+N" toggle; the collapsed flag rides the strip so a
+  // repaint is the only thing that resets it.
+  var TD_FC_VISIBLE = 4;
+  var _fcSeen = 0;
+  var _fcMore = 0;
+  html = html.replace(/<div class="td-fc-pill/g, function (m) {
+    _fcSeen++;
+    if (_fcSeen <= TD_FC_VISIBLE) return m;
+    _fcMore++;
+    return '<div data-td-fc-extra="1" class="td-fc-pill';
+  });
+  var _fcT = function (key, fallback, n) {
+    var s = fallback;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') s = window.globalT(key, fallback) || fallback;
+    } catch (_) {}
+    return String(s).replace(/\{n\}/g, String(n));
+  };
+  var _fcToggle = _fcMore > 0
+    ? '<button type="button" class="td-fc-toggle" data-td-fc-toggle data-td-fc-more="' + _fcMore + '"'
+      + ' aria-expanded="false" title="' + esc(_fcT('designer.details.moreConditions', 'Show {n} more conditions', _fcMore)) + '"'
+      + ' aria-label="' + esc(_fcT('designer.details.moreConditions', 'Show {n} more conditions', _fcMore)) + '">'
+      + '<span class="td-fc-toggle-n">+' + _fcMore + '</span>'
+      + '<span class="td-fc-chev" aria-hidden="true">▾</span></button>'
+    : '';
+  strip.innerHTML = html
+    ? '<div class="td-fc-strip"' + (_fcMore > 0 ? ' data-td-fc-collapsed="1"' : '') + '>' + html + _fcToggle + '</div>'
+    : '';
+  // ONE delegated listener for every repaint's toggle (module-scoped, bound
+  // once): the strip is rebuilt on each refresh, so a per-node handler would
+  // be re-bound or lost.
+  if (_fcMore > 0 && !_tdDetailConditionsToggleBound
+    && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    _tdDetailConditionsToggleBound = true;
+    document.addEventListener('click', function (e) {
+      var btn = e && e.target && e.target.closest ? e.target.closest('[data-td-fc-toggle]') : null;
+      if (!btn || !btn.parentNode) return;
+      var wrap = btn.parentNode;
+      var nowCollapsed = wrap.getAttribute('data-td-fc-collapsed') === '1';
+      wrap.setAttribute('data-td-fc-collapsed', nowCollapsed ? '0' : '1');
+      btn.setAttribute('aria-expanded', nowCollapsed ? 'true' : 'false');
+      var num = btn.querySelector ? btn.querySelector('.td-fc-toggle-n') : null;
+      if (num) num.textContent = nowCollapsed ? '\u2212' : '+' + (btn.getAttribute('data-td-fc-more') || '');
+      btn.setAttribute('aria-label', nowCollapsed
+        ? _fcT('designer.details.fewerConditions', 'Show fewer conditions', 0)
+        : _fcT('designer.details.moreConditions', 'Show {n} more conditions', btn.getAttribute('data-td-fc-more') || ''));
+      btn.setAttribute('title', btn.getAttribute('aria-label'));
+    });
+  }
   // The strip's TITLE is part of the same statement, so it lives and dies with
   // it: the block that holds the label + the strip hides while the strip is
   // empty (user request: a title label over the strip). Toggled HERE because
@@ -640,8 +690,8 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
 // Repaint the strip when a weather source announces a change. One binding,
 // module-scoped (never a window global), and the handler resolves the strip at
 // EVENT time: a re-mount replaces the element, so a captured reference would
-// paint a detached node.
-var _tdDetailConditionsSyncBound = false;
+// paint a detached node.  var _tdDetailConditionsSyncBound = false;
+  var _tdDetailConditionsToggleBound = false;
 function _tdWireDetailConditionsSync() {
   if (_tdDetailConditionsSyncBound) return;
   if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;

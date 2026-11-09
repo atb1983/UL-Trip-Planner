@@ -8505,6 +8505,44 @@
       display: none;
     }
 
+    /* Long strips collapse like the gear pack's mini band: the first four pills
+       stay, the rest wait behind the +N toggle. */
+    .td-fc-strip[data-td-fc-collapsed="1"] .td-fc-pill[data-td-fc-extra] {
+      display: none;
+    }
+
+    .td-fc-toggle {
+      order: 99;
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 28px;
+      padding: 3px 9px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px dashed rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      color: var(--text-secondary, #94a3b8);
+      font: 750 9px/1.1 Inter, sans-serif;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .td-fc-toggle:hover {
+      border-color: rgba(6, 182, 212, 0.45);
+      color: var(--text-primary, #f8fafc);
+    }
+
+    .td-fc-toggle:focus-visible {
+      outline: 2px solid var(--accent, #06b6d4);
+      outline-offset: 2px;
+    }
+
+    .td-fc-toggle-n {
+      font-variant-numeric: tabular-nums;
+    }
+
     /* ── Triggers detail pills inside the Details section ───────────────── */
     /* Triggers detail pills inside the Details section: same pill language as the
        ✨ Triggers pop, but rendered as a second strip above the weather band so the
