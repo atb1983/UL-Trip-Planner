@@ -1303,15 +1303,20 @@ function globalArrangeDashboardWidgets() {
   // explicit choice always wins). Support the App joins them on every profile
   // (user request): it is a donation card, not a planning surface, and it was
   // sitting in the default dashboard. It stays available in Customize.
+  // Gear Closet joins them (user request: "hide by default for new users"):
+  // on a fresh dashboard it was one more card competing with the trip-dialer /
+  // forecast focus, and nothing in it is actionable before a pack exists. It
+  // is still listed in Customize, and the explicit override above wins — a
+  // reader who already turned it on keeps it.
   var DW_SCENARIO_HIDDEN_SLOTS = {
     'at-dashboard-welcome': [
-      'slot-history', 'slot-stats', 'slot-support'
+      'slot-history', 'slot-stats', 'slot-gear-closet', 'slot-support'
     ],
     'at-dashboard-active': [
-      'slot-history', 'slot-inspiration', 'slot-support'
+      'slot-history', 'slot-inspiration', 'slot-gear-closet', 'slot-support'
     ],
     'at-dashboard-returning': [
-      'slot-support'
+      'slot-gear-closet', 'slot-support'
     ]
   };
 
