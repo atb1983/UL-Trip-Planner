@@ -739,6 +739,12 @@
 
     _bindCta(slotEl, choice);
 
+    // This slot now holds a painted idea: later overlapping mounts must reuse
+    // it instead of replaying the loading shell.
+    slotEl.__inspPending = false;
+    slotEl.__inspRendered = true;
+    slotEl.__inspPaintedLocale = _detectLocale();
+
     // Keep the collapsed mini-preview in sync with the generated choice
     var miniEmojiEl = slotEl.querySelector('[data-bind="insp-mini-emoji"]');
     if (miniEmojiEl) miniEmojiEl.textContent = choice.emoji || (choice.place && choice.place.emoji) || '✨';
@@ -752,6 +758,22 @@
   function mountInspirationWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
+
+    // Boot reaches this mount from several overlapping arrange paths (plugin
+    // reconcile, widget restore, preferences). Each call used to wipe the card
+    // and repaint the loading shell, so the featured hero blinked repeatedly
+    // while the first request was still in flight (user report: "flashing
+    // multiple times while loading"). One slot owns one request and one paint:
+    // a mount is a no-op while its request is pending or while its idea is
+    // already on screen, unless something actionable changed — an explicit
+    // refresh (props.force / props.data) or the active locale.
+    var mountLocale = _detectLocale();
+    if (!props.force && !props.data &&
+        slotEl.__inspPaintedLocale === mountLocale &&
+        (slotEl.__inspPending === true || slotEl.__inspRendered === true) &&
+        !!slotEl.innerHTML) {
+      return;
+    }
 
     // Each mount owns one request generation. A late callback from an older
     // mount/refresh must never repaint this slot with stale or random content.
@@ -771,10 +793,14 @@
     // generator finished. The loading shell remains stable until onChoice.
     if (canGenerate) {
       slotEl.innerHTML = _buildLoadingMarkup();
+      slotEl.__inspPending = true;
+      slotEl.__inspPaintedLocale = mountLocale;
       slotEl.__inspLoadTimeout = setTimeout(function () {
         if (slotEl.__inspRequestId !== requestId) return;
         slotEl.__inspRequestId += 1;
         slotEl.__inspLoadTimeout = null;
+        slotEl.__inspPending = false;
+        slotEl.__inspRendered = false;
         slotEl.innerHTML = _buildErrorMarkup();
         _bindRetry(slotEl, props);
       }, 15000);
@@ -786,6 +812,8 @@
           slotEl.__inspLoadTimeout = null;
         }
         if (!choice) {
+          slotEl.__inspPending = false;
+          slotEl.__inspRendered = false;
           if (typeof window !== 'undefined') window.__tdInspirationErrorReason = reason || 'unknown';
           slotEl.innerHTML = _buildErrorMarkup();
           _bindRetry(slotEl, props);
@@ -850,6 +878,9 @@
 
     _bindCta(slotEl, data);
 
+    slotEl.__inspPending = false;
+    slotEl.__inspRendered = true;
+    slotEl.__inspPaintedLocale = mountLocale;
   }
 
   function unmountInspirationWidget(slotEl) {
@@ -860,12 +891,16 @@
       clearTimeout(slotEl.__inspLoadTimeout);
       slotEl.__inspLoadTimeout = null;
     }
+    slotEl.__inspPending = false;
+    slotEl.__inspRendered = false;
+    slotEl.__inspPaintedLocale = null;
     slotEl.innerHTML = '';
   }
 
   function refreshInspirationWidget(slotEl, data) {
     if (!slotEl) return;
-    var props = {};
+    // An explicit refresh is the one caller allowed to replace a painted idea.
+    var props = { force: true };
     if (data) props.data = data;
     mountInspirationWidget(slotEl, props);
   }
