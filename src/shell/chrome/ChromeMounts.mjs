@@ -2516,6 +2516,282 @@ function globalMountFooter(container) {
       });
     } catch (_) { /* best-effort */ }
   };
+  // ── Footer timers / alarms (user request): next-event countdown chip +
+  // preset alarms (warn 30m before sunset, alarm at trip start), quick
+  // timers (5/15/30/60m) and a stopwatch. Presets persist under
+  // td_footer_alarms; timers/stopwatch are session state. ALL of it is
+  // best-effort: a timer must never break the clock.
+  var _footerQuickTimerEnd = null;
+  var _footerFired = {};
+  var _footerSwElapsedMs = 0;
+  var _footerSwStartedAt = null;
+  const _footerAlarmsGet = function () {
+    var out = { sunsetWarn: true, tripStart: true };
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_footer_alarms');
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p && typeof p === 'object') {
+            if (p.sunsetWarn === false) out.sunsetWarn = false;
+            else if (p.sunsetWarn === true) out.sunsetWarn = true;
+            if (p.tripStart === false) out.tripStart = false;
+            else if (p.tripStart === true) out.tripStart = true;
+          }
+        }
+      }
+    } catch (_) {}
+    return out;
+  };
+  const _footerAlarmsSet = function (patch) {
+    try {
+      var cur = _footerAlarmsGet();
+      if (patch && typeof patch === 'object') {
+        if (patch.sunsetWarn === true || patch.sunsetWarn === false) cur.sunsetWarn = patch.sunsetWarn;
+        if (patch.tripStart === true || patch.tripStart === false) cur.tripStart = patch.tripStart;
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('td_footer_alarms', JSON.stringify(cur));
+      }
+    } catch (_) {}
+  };
+  const _footerSunsetDate = function (now) {
+    try {
+      var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
+      var home = _resolveHomeCoords();
+      if (!home || typeof home.lat !== 'number' || typeof home.lon !== 'number') return null;
+      var times = _computeSunTimes(home.lat, home.lon, d);
+      var mins = times ? _nightModeParseClock(times.sunset) : null;
+      if (mins == null) return null;
+      var at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(mins / 60), mins % 60, 0, 0);
+      if (at.getTime() <= d.getTime()) at.setDate(at.getDate() + 1);
+      return at;
+    } catch (_) { return null; }
+  };
+  const _footerTripDate = function (now) {
+    try {
+      var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
+      // Read the designer draft inline: the topbar's _getDesignerDraft lives
+      // inside globalMountTopbar, outside this function's scope.
+      var draft = null;
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          var draw = window.localStorage.getItem('td_shell_designer_draft');
+          if (draw) draft = JSON.parse(draw);
+        }
+      } catch (_) { draft = null; }
+      if (!draft || typeof draft !== 'object' || !(draft.origin || draft.activity)) return null;
+      var raw = draft.startDate || draft.start || draft.departure || null;
+      if (typeof raw !== 'string' || !raw) return null;
+      var at = new Date(raw);
+      if (isNaN(at.getTime())) return null;
+      if (at.getTime() <= d.getTime()) return null;
+      return at;
+    } catch (_) { return null; }
+  };
+  const _footerCountdown = function (ms) {
+    try {
+      var s = Math.max(0, Math.floor(ms / 1000));
+      if (s < 60) return s + 's';
+      var m = Math.floor(s / 60);
+      if (m < 60) return m + 'm ' + (s % 60) + 's';
+      var h = Math.floor(m / 60);
+      if (h < 24) return h + 'h ' + (m % 60) + 'm';
+      return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+    } catch (_) { return ''; }
+  };
+  const _footerNextEvent = function (now) {
+    try {
+      var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
+      var t = d.getTime();
+      var cands = [];
+      var ss = _footerSunsetDate(d);
+      if (ss) {
+        var al = _footerAlarmsGet();
+        if (al.sunsetWarn) cands.push({ id: 'sunset', at: new Date(ss.getTime() - 30 * 60000) });
+        cands.push({ id: 'sunset', at: ss });
+      }
+      var tp = _footerTripDate(d);
+      if (tp) cands.push({ id: 'trip', at: tp });
+      if (_footerQuickTimerEnd != null && _footerQuickTimerEnd > t) {
+        cands.push({ id: 'timer', at: new Date(_footerQuickTimerEnd) });
+      }
+      cands = cands.filter(function (c) { return c && c.at && c.at.getTime() > t; });
+      if (!cands.length) return null;
+      cands.sort(function (a, b) { return a.at.getTime() - b.at.getTime(); });
+      return cands[0];
+    } catch (_) { return null; }
+  };
+  const _footerFire = function (title, body) {
+    try {
+      var msg = (body || title || '').toString();
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast(msg, 'info');
+      }
+      try {
+        if (typeof window !== 'undefined' && window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
+          window.NotificationCenter.playSound('alarm');
+        }
+      } catch (_) {}
+    } catch (_) {}
+  };
+  const _footerCheckAlarms = function (now) {
+    try {
+      var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
+      var t = d.getTime();
+      if (_footerQuickTimerEnd != null && _footerQuickTimerEnd <= t) {
+        var key = 'timer:' + _footerQuickTimerEnd;
+        if (!_footerFired[key]) {
+          _footerFired[key] = true;
+          _footerFire('Timer', _topbarT('shell.footer.timerIn', 'Timer') + ' — ' + _topbarT('shell.footer.now', 'now'));
+          _footerQuickTimerEnd = null;
+        }
+      }
+      var al = _footerAlarmsGet();
+      var ss = _footerSunsetDate(d);
+      if (ss && al.sunsetWarn) {
+        var warnAt = ss.getTime() - 30 * 60000;
+        var wkey = 'sunset-warn:' + ss.toDateString();
+        if (!ss._warned && warnAt <= t && ss.getTime() > t && !_footerFired[wkey]) {
+          _footerFired[wkey] = true;
+          _footerFire('Sunset', _topbarT('shell.footer.alarm.sunset', 'Warn before sunset'));
+        }
+      }
+      var tp = _footerTripDate(d);
+      if (tp && al.tripStart) {
+        var tkey = 'trip:' + tp.toISOString();
+        if (tp.getTime() <= t && !_footerFired[tkey]) {
+          _footerFired[tkey] = true;
+          _footerFire('Trip', _topbarT('shell.footer.alarm.trip', 'Alarm at trip start'));
+        }
+      }
+    } catch (_) {}
+  };
+  const _footerPaintNextEvent = function (now) {
+    try {
+      const chip = container ? container.querySelector('#footer-next-event') : null;
+      if (!chip) return;
+      var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
+      var ev = _footerNextEvent(d);
+      var txtEl = chip.querySelector && chip.querySelector('.footer-next-event-text');
+      var labelEl = chip.querySelector && chip.querySelector('.footer-next-event-label');
+      if (!ev) {
+        try { chip.setAttribute('hidden', ''); } catch (_) {}
+        if (txtEl) txtEl.textContent = '—';
+        return;
+      }
+      try { chip.removeAttribute('hidden'); } catch (_) {}
+      var icon = ev.id === 'sunset' ? '🌇' : (ev.id === 'trip' ? '🥾' : '⏰');
+      var label = ev.id === 'sunset' ? _topbarT('shell.footer.sunsetIn', 'Sunset')
+        : (ev.id === 'trip' ? _topbarT('shell.footer.tripIn', 'Trip') : _topbarT('shell.footer.timerIn', 'Timer'));
+      if (labelEl) labelEl.textContent = label;
+      if (txtEl) {
+        var left = ev.at.getTime() - d.getTime();
+        txtEl.textContent = 'in ' + _footerCountdown(left) + (left <= 60000 ? ' · ' + _topbarT('shell.footer.now', 'now') : '');
+     ;
+        try { chip.classList.toggle('due', left <= 60000); } catch (_) {}
+      }
+      try { chip.setAttribute('aria-label', label + ' in ' + _footerCountdown(ev.at.getTime() - d.getTime())); } catch (_) {}
+    } catch (_) {}
+  };
+  const _footerSwElapsed = function (now) {
+    try {
+      if (_footerSwStartedAt == null) return _footerSwElapsedMs;
+      var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
+      return _footerSwElapsedMs + Math.max(0, d.getTime() - _footerSwStartedAt);
+    } catch (_) { return _footerSwElapsedMs; }
+  };
+  const _footerSwText = function (ms) {
+    var s = Math.floor(ms / 1000);
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var ss = s % 60;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (h > 0 ? h + ':' : '') + pad(m) + ':' + pad(ss);
+  };
+  const _footerPaintAlarms = function (now) {
+    try {
+      var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
+      var bell = container ? container.querySelector('#footer-alarms-btn') : null;
+      var al = _footerAlarmsGet();
+      var anyOn = al.sunsetWarn || al.tripStart;
+      if (bell && typeof bell.setAttribute === 'function') {
+        bell.setAttribute('aria-pressed', anyOn ? 'true' : 'false');
+      }
+      try {
+        var tgls = container ? container.querySelectorAll('[data-alarm-preset]') : null;
+        (tgls || []).forEach(function (btn) {
+          if (!btn || typeof btn.setAttribute !== 'function' || !btn.getAttribute) return;
+          var p = btn.getAttribute('data-alarm-preset');
+          var on = p === 'sunsetWarn' ? al.sunsetWarn : al.tripStart;
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      } catch (_) {}
+      var swEl = container ? container.querySelector('#footer-sw-readout') : null;
+      if (swEl) swEl.textContent = _footerSwText(_footerSwElapsed(d));
+      var swBtn = container ? container.querySelector('#footer-sw-toggle') : null;
+      if (swBtn) {
+        var running = _footerSwStartedAt != null;
+        var swLabel = (typeof swBtn.querySelector === 'function') ? swBtn.querySelector('#footer-sw-label') : null;
+        // The mock DOM's id-node textContent setter assumes </span> close,
+        // so the label lives in its own span, never on the <button> itself.
+        if (swLabel) swLabel.textContent = running ? _topbarT('shell.footer.swPause', 'Pause') : _topbarT('shell.footer.swStart', 'Start');
+        else if (swBtn.textContent !== undefined && !swBtn.querySelector) swBtn.textContent = running ? _topbarT('shell.footer.swPause', 'Pause') : _topbarT('shell.footer.swStart', 'Start');
+      }
+      var status = container ? container.querySelector('#footer-alarms-status') : null;
+      var ev = _footerNextEvent(d);
+      var timerOn = _footerQuickTimerEnd != null && _footerQuickTimerEnd > d.getTime();
+      if (status) {
+        if (timerOn && ev) {
+          var lbl = ev.id === 'timer' ? _topbarT('shell.footer.timerIn', 'Timer')
+            : (ev.id === 'sunset' ? _topbarT('shell.footer.sunsetIn', 'Sunset') : _topbarT('shell.footer.tripIn', 'Trip'));
+          status.textContent = lbl + ' in ' + _footerCountdown(ev.at.getTime() - d.getTime());
+        } else if (ev) {
+          var lbl2 = ev.id === 'sunset' ? _topbarT('shell.footer.sunsetIn', 'Sunset') : _topbarT('shell.footer.tripIn', 'Trip');
+          status.textContent = lbl2 + ' in ' + _footerCountdown(ev.at.getTime() - d.getTime());
+        } else {
+          status.textContent = _topbarT('shell.footer.alarmOff', 'No alarms set');
+        }
+      }
+    } catch (_) {}
+  };
+  const _footerCloseAlarmsPopover = function () {
+    try {
+      if (typeof document === 'undefined') return;
+      var pop = document.getElementById('footer-alarms-popover');
+      if (pop && typeof pop.setAttribute === 'function') {
+        try {
+          if (pop.hasAttribute && pop.hasAttribute('hidden')) return;
+        } catch (_) {}
+        pop.setAttribute('hidden', '');
+        try {
+          if (pop.parentNode === document.body && container && typeof container.appendChild === 'function') container.appendChild(pop);
+        } catch (_) {}
+      }
+      var btn = container ? container.querySelector('#footer-alarms-btn') : null;
+      if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
+    } catch (_) {}
+  };
+  const _footerOpenAlarmsPopover = function (btn) {
+    try {
+      if (typeof document === 'undefined' || !document.body || !btn) return;
+      var pop = document.getElementById('footer-alarms-popover');
+      if (!pop && container) pop = container.querySelector('#footer-alarms-popover');
+      if (!pop) return;
+      document.body.appendChild(pop);
+      var rect = btn.getBoundingClientRect();
+      if (rect) {
+        pop.style.position = 'fixed';
+        pop.style.top = 'auto';
+        pop.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
+        pop.style.left = Math.max(8, rect.left) + 'px';
+        pop.style.right = 'auto';
+      }
+      try { pop.removeAttribute('hidden'); } catch (_) {}
+      try { btn.setAttribute('aria-expanded', 'true'); } catch (_) {}
+      _footerPaintAlarms(new Date());
+    } catch (_) {}
+  };
   const _refreshFooterClock = function () {
     try {
       const pill = container ? container.querySelector('#footer-datetime') : null;
@@ -2526,6 +2802,9 @@ function globalMountFooter(container) {
       const timeEl = pill.querySelector('.footer-datetime-time');
       if (dayEl) dayEl.textContent = parts.day;
       if (timeEl) timeEl.textContent = parts.time;
+      _footerCheckAlarms(new Date());
+      _footerPaintNextEvent(new Date());
+      _footerPaintAlarms(new Date());
     } catch (_) { /* best-effort */ }
   };
   const _startFooterClock = function () {
@@ -2664,6 +2943,7 @@ function globalMountFooter(container) {
         _buildMode = 'production';
       }
     } catch (_) { /* best-effort — Development is the honest fallback */ }
+    var alarmState = _footerAlarmsGet();
     var _buildModeKey = _buildMode === 'production' ? 'shell.footer.buildProd' : 'shell.footer.buildDev';
     var _buildModeLabel = _buildMode === 'production' ? 'Production' : 'Development';
     var safeBuildModeLabel = String(_topbarT(_buildModeKey, _buildModeLabel))
@@ -2686,6 +2966,47 @@ function globalMountFooter(container) {
           <span class="footer-datetime-sep" aria-hidden="true">·</span>
           <span class="footer-datetime-time">--:--:--</span>
         </span>
+        <span id="footer-next-event" class="footer-next-event" aria-label="${_topbarT('shell.footer.nextEvent', 'Next event')}" hidden>
+          <span class="footer-datetime-ico" aria-hidden="true">⏱</span>
+          <span class="footer-next-event-label"></span>
+          <span class="footer-next-event-text">—</span>
+        </span>
+        <button type="button" class="footer-night footer-alarms-btn" id="footer-alarms-btn"
+          aria-haspopup="true" aria-expanded="false" aria-controls="footer-alarms-popover" aria-pressed="${(alarmState.sunsetWarn || alarmState.tripStart) ? 'true' : 'false'}"
+          title="${_topbarT('shell.footer.alarms', 'Alarms and timers')}" aria-label="${_topbarT('shell.footer.alarms', 'Alarms and timers')}"
+          data-i18n-aria-label="shell.footer.alarms">
+          <span class="footer-night-ico" aria-hidden="true">🔔</span>
+        </button>
+        <div class="footer-alarms-popover" id="footer-alarms-popover" role="dialog" aria-label="${_topbarT('shell.footer.alarms.title', 'Alarms & timers')}" hidden="">
+          <div class="footer-alarms-pop-head">
+            <span data-i18n="shell.footer.alarms.title">${_topbarT('shell.footer.alarms.title', 'Alarms & timers')}</span>
+            <span class="footer-alarms-status" id="footer-alarms-status"></span>
+          </div>
+          <div class="footer-alarms-sec">
+            <div class="footer-alarms-sec-label" data-i18n="shell.footer.alarms.presets">${_topbarT('shell.footer.alarms.presets', 'Presets')}</div>
+            <div class="footer-alarms-row">
+              <button type="button" class="footer-alarms-toggle" data-alarm-preset="sunsetWarn" aria-pressed="${alarmState.sunsetWarn ? 'true' : 'false'}">🌇 <span data-i18n="shell.footer.alarm.sunset">${_topbarT('shell.footer.alarm.sunset', 'Warn before sunset')}</span></button>
+              <button type="button" class="footer-alarms-toggle" data-alarm-preset="tripStart" aria-pressed="${alarmState.tripStart ? 'true' : 'false'}">🥾 <span data-i18n="shell.footer.alarm.trip">${_topbarT('shell.footer.alarm.trip', 'Alarm at trip start')}</span></button>
+            </div>
+          </div>
+          <div class="footer-alarms-sec">
+            <div class="footer-alarms-sec-label" data-i18n="shell.footer.timers">${_topbarT('shell.footer.timers', 'Quick timers')}</div>
+            <div class="footer-alarms-row">
+              <button type="button" class="footer-alarms-chip" data-timer-min="5">5m</button>
+              <button type="button" class="footer-alarms-chip" data-timer-min="15">15m</button>
+              <button type="button" class="footer-alarms-chip" data-timer-min="30">30m</button>
+              <button type="button" class="footer-alarms-chip" data-timer-min="60">1h</button>
+            </div>
+          </div>
+          <div class="footer-alarms-sec">
+            <div class="footer-alarms-sec-label" data-i18n="shell.footer.stopwatch">${_topbarT('shell.footer.stopwatch', 'Stopwatch')}</div>
+            <div class="footer-alarms-row">
+              <span class="footer-alarms-sw-readout" id="footer-sw-readout">00:00</span>
+              <button type="button" class="footer-alarms-chip" id="footer-sw-toggle"><span id="footer-sw-label">${_topbarT('shell.footer.swStart', 'Start')}</span></button>
+              <button type="button" class="footer-alarms-chip" id="footer-sw-reset">${_topbarT('shell.footer.swReset', 'Reset')}</button>
+            </div>
+          </div>
+        </div>
         <!-- Night-mode toggle (user request): flips the app into a dark +
              red low-glare theme (html[data-night-mode] token overrides in
              index-shell.html) so it is easier to see at night and saves
@@ -2864,6 +3185,84 @@ function globalMountFooter(container) {
         netDot.setAttribute('data-td-net-wired', 'true');
       }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
+    // Alarms bell + popover controls (timers/alarms). Each render replaces
+    // the nodes, so listeners are re-wired on every render; the popover
+    // itself is moved to body when opened (same clipping guard as net).
+    try {
+      _footerCloseAlarmsPopover();
+      var alarmsBtn = container.querySelector('#footer-alarms-btn');
+      if (alarmsBtn && typeof alarmsBtn.addEventListener === 'function' && alarmsBtn.getAttribute('data-td-alarms-wired') !== 'true') {
+        alarmsBtn.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          var open = alarmsBtn.getAttribute('aria-expanded') === 'true';
+          if (open) _footerCloseAlarmsPopover();
+          else _footerOpenAlarmsPopover(alarmsBtn);
+        });
+        alarmsBtn.setAttribute('data-td-alarms-wired', 'true');
+      }
+      var presetToggles = container.querySelectorAll('[data-alarm-preset]');
+      (presetToggles || []).forEach(function (btn) {
+        if (!btn || typeof btn.addEventListener !== 'function') return;
+        var preset = btn.getAttribute ? btn.getAttribute('data-alarm-preset') : null;
+        var cur = _footerAlarmsGet();
+        var on = preset === 'sunsetWarn' ? cur.sunsetWarn : cur.tripStart;
+        try { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); } catch (_) {}
+        btn.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          try {
+            var nowOn = !(btn.getAttribute('aria-pressed') === 'true');
+            var patch = preset === 'sunsetWarn' ? { sunsetWarn: nowOn } : { tripStart: nowOn };
+            _footerAlarmsSet(patch);
+            btn.setAttribute('aria-pressed', nowOn ? 'true' : 'false');
+            _footerPaintAlarms(new Date());
+            _footerPaintNextEvent(new Date());
+          } catch (_) {}
+        });
+      });
+      var timerChips = container.querySelectorAll('[data-timer-min]');
+      (timerChips || []).forEach(function (btn) {
+        if (!btn || typeof btn.addEventListener !== 'function') return;
+        btn.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          try {
+            var mins = parseInt(btn.getAttribute('data-timer-min'), 10) || 0;
+            if (mins > 0) {
+              _footerQuickTimerEnd = Date.now() + mins * 60000;
+              _footerPaintNextEvent(new Date());
+              _footerPaintAlarms(new Date());
+            }
+          } catch (_) {}
+        });
+      });
+      var swToggle = container.querySelector('#footer-sw-toggle');
+      if (swToggle && typeof swToggle.addEventListener === 'function') {
+        swToggle.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          try {
+            if (_footerSwStartedAt != null) {
+              _footerSwElapsedMs += Math.max(0, Date.now() - _footerSwStartedAt);
+              _footerSwStartedAt = null;
+            } else {
+              _footerSwStartedAt = Date.now();
+            }
+            _footerPaintAlarms(new Date());
+          } catch (_) {}
+        });
+      }
+      var swReset = container.querySelector('#footer-sw-reset');
+      if (swReset && typeof swReset.addEventListener === 'function') {
+        swReset.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          try {
+            _footerSwElapsedMs = 0;
+            _footerSwStartedAt = null;
+            _footerPaintAlarms(new Date());
+          } catch (_) {}
+        });
+      }
+      _footerPaintAlarms(new Date());
+      _footerPaintNextEvent(new Date());
+    } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
   }
 
   // Ensure the persisted night-mode preference is applied to the document:
@@ -2953,6 +3352,29 @@ function globalMountFooter(container) {
           const pop = document.getElementById('footer-net-popover');
           if (!pop || pop.hasAttribute('hidden')) return;
           _closeNetPopover();
+        } catch (_) { /* best-effort */ }
+      });
+      document.addEventListener('click', function (ev) {
+        try {
+          const btn = container ? container.querySelector('#footer-alarms-btn') : null;
+          const pop = document.getElementById('footer-alarms-popover');
+          var hidden = true;
+          try { hidden = !pop || (pop.hasAttribute && pop.hasAttribute('hidden')); } catch (_) { hidden = true; }
+          if (hidden) return;
+          const t = ev && ev.target;
+          if (btn && pop && t && (btn.contains && btn.contains(t))) return;
+          if (pop && t && pop.contains && pop.contains(t)) return;
+          _footerCloseAlarmsPopover();
+        } catch (_) { /* best-effort */ }
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (!ev || ev.key !== 'Escape') return;
+        try {
+          const pop = document.getElementById('footer-alarms-popover');
+          var h2 = true;
+          try { h2 = !pop || (pop.hasAttribute && pop.hasAttribute('hidden')); } catch (_) { h2 = true; }
+          if (h2) return;
+          _footerCloseAlarmsPopover();
         } catch (_) { /* best-effort */ }
       });
     }

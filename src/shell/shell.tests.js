@@ -1980,6 +1980,57 @@ async function runTests() {
       && footerHtml.indexOf('id="footer-datetime"') < footerHtml.indexOf('id="footer-night-toggle"');
     t.assert(nightOrderOk, 'night toggle is placed to the right of the datetime pill');
 
+    // Footer next-event chip + alarms popover (user request: stopwatch,
+    // timers, preset alarms — warn before sunset, alarm at trip start).
+    t.assert(footerHtml.includes('id="footer-next-event"'), 'footer renders the next-event countdown chip');
+    t.assert(footerHtml.includes('footer-next-event-label') && footerHtml.includes('footer-next-event-text'),
+      'next-event chip has label + countdown readouts');
+    t.assert(footerHtml.includes('id="footer-alarms-btn"') && footerHtml.includes('aria-controls="footer-alarms-popover"'),
+      'footer renders the alarms bell wired to the popover');
+    t.assert(footerHtml.includes('id="footer-alarms-popover"'), 'footer renders the alarms popover');
+    t.assert(footerHtml.includes('data-alarm-preset="sunsetWarn"') && footerHtml.includes('data-alarm-preset="tripStart"'),
+      'alarms popover has sunset + trip-start presets');
+    t.assert(footerHtml.includes('data-timer-min="5"') && footerHtml.includes('data-timer-min="15"')
+      && footerHtml.includes('data-timer-min="30"') && footerHtml.includes('data-timer-min="60"'),
+      'alarms popover has quick timers 5/15/30/60m');
+    t.assert(footerHtml.includes('id="footer-sw-readout"') && footerHtml.includes('id="footer-sw-toggle"') && footerHtml.includes('id="footer-sw-reset"'),
+      'alarms popover has stopwatch readout + start/pause + reset');
+    t.assert(footerHtml.indexOf('id="footer-next-event"') > -1
+      && footerHtml.indexOf('id="footer-next-event"') < footerHtml.indexOf('id="footer-night-toggle"'),
+      'next-event chip sits right of the clock pill, before the night toggle');
+    { // Persisted presets render as pressed; disabling one renders unpressed.
+      const alContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+      const alSb = buildSandbox({
+        document: buildMockDocument(alContainers),
+        window: buildMockWindow({ search: '?shell=new', localStorageState: {
+          td_footer_alarms: JSON.stringify({ sunsetWarn: false, tripStart: true }),
+        } }),
+      });
+      vm.runInContext(combined, alSb);
+      alSb.globalMountFooter(alContainers['shell-footer']);
+      t.assert(alContainers['shell-footer']._innerHTML.includes('data-alarm-preset="sunsetWarn" aria-pressed="false"'),
+        'persisted sunsetWarn=false renders the preset unpressed');
+    }
+    { // Trip-start date resolves from the designer draft startDate.
+      const tripContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+      const future = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+      const tripSb = buildSandbox({
+        document: buildMockDocument(tripContainers),
+        window: buildMockWindow({ search: '?shell=new', localStorageState: {
+          td_shell_designer_draft: JSON.stringify({ origin: 'Boulder', activity: 'hike', startDate: future }),
+        } }),
+      });
+      vm.runInContext(combined, tripSb);
+      tripSb.globalMountFooter(tripContainers['shell-footer']);
+      t.assert(tripContainers['shell-footer']._innerHTML.includes('id="footer-next-event"'),
+        'trip-start draft keeps the next-event chip mounted');
+    }
+    { // Footer.html ships the matching chip/popover styles.
+      const footerCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Footer.html'), 'utf8');
+      t.assert(footerCss.includes('.footer-next-event') && footerCss.includes('.footer-alarms-popover'),
+        'Footer.html styles the next-event chip and alarms popover');
+    }
+
     // Persisted td_night_mode='1' renders the button as pressed (on).
     {
       const nightContainers = { 'shell-footer': buildMockContainer('shell-footer') };
