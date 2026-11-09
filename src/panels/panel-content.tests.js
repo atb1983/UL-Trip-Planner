@@ -4735,6 +4735,94 @@ async function runTests() {
       'the orphaned pencil styles are removed with the pencils');
   });
 
+  // Regression (user report 2026-11): the Trip Designer's Add tile opens the
+  // shared crew editor WITHOUT this panel ever mounting, so `_allMembers` holds
+  // only the member that save just pushed. The callback used to persist that
+  // in-memory roster (`_saveLocal(_explorers(), _partners())`), which replaced
+  // the stored explorers list with the one new pet and erased the seeded self
+  // member — divisibly restored only when the Crew tab loaded from the server.
+  // The edit is an UPSERT into the persisted lists now, and the badge is
+  // announced from those lists when no load has run.
+  await tester.group('CrewPanel: a save from the designer cannot erase the stored roster', (t) => {
+    const src = readSrc(path.join(__dirname, 'CrewPanel.mjs'), 'utf8');
+    const extract = (name) => {
+      const i = src.indexOf('function ' + name + '(');
+      if (i < 0) throw new Error(name + ' not found in CrewPanel.mjs');
+      let depth = 0;
+      for (let k = src.indexOf('{', i); k < src.length; k++) {
+        if (src[k] === '{') depth += 1;
+        else if (src[k] === '}') { depth -= 1; if (!depth) return src.slice(i, k + 1); }
+      }
+      throw new Error('unbalanced braces in ' + name);
+    };
+    const KEYS = "var STORAGE_KEY_EXPLORERS = 'crew_explorers_list';\n"
+      + "var STORAGE_KEY_PARTNERS = 'crew_partners_list';";
+    const build = (extra, expose) => {
+      const store = {};
+      const win = {
+        localStorage: {
+          getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+          setItem: (k, v) => { store[k] = String(v); },
+          removeItem: (k) => { delete store[k]; },
+        },
+      };
+      const ctx = { window: win };
+      vm.createContext(ctx);
+      vm.runInContext([
+        KEYS,
+        ['_readLocalExplorers', '_readLocalPartners', '_saveLocal', '_saveToLocal', '_updateCrewBadge'].map(extract).join('\n'),
+        extra,
+        'globalThis.__x = ' + expose + ';',
+      ].join('\n'), ctx);
+      return { ctx, store, win };
+    };
+
+    // 1. A pet added from the designer keeps the stored self member.
+    const a = build('', '_saveToLocal');
+    a.store.crew_explorers_list = JSON.stringify([{ memberId: 'exp-self', name: 'Alex', weight: 75 }]);
+    a.ctx.__x({ memberId: 'prt-1', type: 'partner', name: 'Sora', weight: 10 });
+    const expA = JSON.parse(a.store.crew_explorers_list);
+    const prtA = JSON.parse(a.store.crew_partners_list);
+    t.assert(expA.length === 1 && expA[0].memberId === 'exp-self',
+      'the stored self member survives a pet added before the panel mounted');
+    t.assert(prtA.length === 1 && prtA[0].memberId === 'prt-1',
+      'and the new pet lands in the partner list');
+
+    // 2. Human → pet switch MOVES the row instead of copying it.
+    a.ctx.__x({ memberId: 'exp-self', type: 'partner', name: 'Alex', weight: 75 });
+    const expB = JSON.parse(a.store.crew_explorers_list);
+    const prtB = JSON.parse(a.store.crew_partners_list);
+    t.assert(expB.length === 0 && prtB.length === 2,
+      'an edited member moves between the two lists (no duplicate row)');
+
+    // 3. The badge answers from the persisted roster before the first load.
+    const b = build('var _allMembers = []; var _initialLoadDone = false;', '_updateCrewBadge');
+    const events = [];
+    const pushed = [];
+    b.win.globalAppEventBus = { emit: (name, payload) => { if (name === 'crew:changed') events.push(payload); } };
+    b.win.appDataStore = { setCrewMembers: (m) => pushed.push(m), notify: () => {} };
+    b.store.crew_explorers_list = JSON.stringify([{ memberId: 'exp-self', name: 'Alex' }, { memberId: 'exp-2', name: 'Sam' }]);
+    b.ctx.__x();
+    t.assert(events.length === 1 && events[0].tabId === 'crew' && events[0].count === 2,
+      'the rail is told the stored roster size (2), not the unloaded in-memory one (0)');
+    t.assert(pushed.length === 1 && pushed[0].length === 2,
+      'and the store receives that roster rather than an empty partial list');
+
+    // 4. The save callback uses the upsert; no whole-list write from memory.
+    //    Scoped to the callback: the OTHER writers (toggle/delete/reorder) run
+    //    after a load and legitimately persist the full in-memory roster.
+    const cbAt = src.indexOf('_persistMember(saved, function (outcome) {');
+    const cb = cbAt === -1 ? '' : src.slice(cbAt, cbAt + 1400);
+    t.assert(cb.indexOf('_saveToLocal(saved);') !== -1,
+      'the save callback persists the member through the upsert');
+    t.assert(cb.indexOf('_saveLocal(_explorers(), _partners())') === -1,
+      'that callback never rebuilds the stored lists from the in-memory roster');
+    t.assert(!/_saveLocal\(_explorers\(\), _partners\(\)\)/.test(
+      src.slice(src.indexOf('_persistMember(saved, function (outcome) {'),
+        src.indexOf('_persistMember(saved, function (outcome) {') + 300)),
+      'and not before the comments either');
+  });
+
   await tester.group('ProfilePanel: weight field uses the canonical weight picker + persists', (t) => {
     const src = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
 

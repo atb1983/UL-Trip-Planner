@@ -627,10 +627,18 @@
   function _saveToLocal(member) {
     var explorers = _readLocalExplorers();
     var partners = _readLocalPartners();
-    var list = member.type === 'partner' ? partners : explorers;
-    var idx = -1;
-    for (var i = 0; i < list.length; i++) { if (list[i].memberId === member.memberId) { idx = i; break; } }
-    if (idx >= 0) { list[idx] = member; } else { list.push(member); }
+    var id = member && member.memberId;
+    // Drop any previous copy from BOTH lists first: the editor can switch a
+    // member between human and pet, and an upsert into only the new list would
+    // leave the old row behind (the same person rendered twice). Filtering by
+    // id is also what makes this safe when the panel was never mounted — it
+    // edits the persisted lists rather than rebuilding them from `_allMembers`,
+    // which is empty or partial in that case.
+    var keep = function (m) { return !m || m.memberId !== id; };
+    explorers = explorers.filter(keep);
+    partners = partners.filter(keep);
+    if (member.type === 'partner') partners.push(member);
+    else explorers.push(member);
     _saveLocal(explorers, partners);
   }
 
@@ -1796,7 +1804,16 @@
         }
 
         _persistMember(saved, function (outcome) {
-          _saveLocal(_explorers(), _partners());
+          // Upsert this ONE member into the persisted lists (never rebuild them
+          // from `_allMembers`): the editor can be opened from the Trip
+          // Designer before this panel has ever mounted, and a whole-list write
+          // from the empty in-memory roster erased the seeded self member —
+          // only the new pet survived (user report: "only the pet is left",
+          // and the rail badge stayed at 1 until the Crew tab was opened).
+          _saveToLocal(saved);
+          // The rail badge is announced from here too, so a save made through
+          // the designer's Add tile updates it without opening this panel.
+          _updateCrewBadge();
           var _notSaved = !!(outcome && outcome.ok === false);
           if (window.globalShowToast) {
             // A write the server refused must never be announced as saved
@@ -1887,12 +1904,19 @@
   // ═══ Event binding ═════════════════════════════════════════════════════
 
   function _updateCrewBadge() {
+    // The shared editor is reachable WITHOUT this panel ever mounting (the Trip
+    // Designer's Add tile opens it directly), so on a save from there
+    // `_allMembers` holds only what that one save pushed. Announcing that list
+    // would tell the rail there is nobody but a pet. Until the first load has
+    // run, answer from the persisted lists instead — the same roster every
+    // other reader would get — and never swap a partial list into the store.
+    var roster = _initialLoadDone ? _allMembers : _readLocalExplorers().concat(_readLocalPartners());
     // Phase 1 (reactive badge system): announce on the app event bus —
     // the rail subscribes to crew:changed and re-syncs its badge.
     if (typeof window !== 'undefined' && window.globalAppEventBus &&
         typeof window.globalAppEventBus.emit === 'function') {
       try {
-        window.globalAppEventBus.emit('crew:changed', { tabId: 'crew', count: _allMembers.length });
+        window.globalAppEventBus.emit('crew:changed', { tabId: 'crew', count: roster.length });
       } catch (_) { /* best-effort */ }
     }
     // Phase 3 (reactive badge system): also announce the keyed store
@@ -1903,7 +1927,7 @@
     // subscriber re-reading getCrewMembers() never sees a stale cache.
     if (typeof window !== 'undefined' && window.appDataStore &&
         typeof window.appDataStore.setCrewMembers === 'function') {
-      try { window.appDataStore.setCrewMembers(_allMembers); } catch (_) { /* best-effort */ }
+      try { window.appDataStore.setCrewMembers(roster); } catch (_) { /* best-effort */ }
     }
     if (typeof window !== 'undefined' && window.appDataStore &&
         typeof window.appDataStore.notify === 'function') {
