@@ -193,9 +193,7 @@
         var nextPhases = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
         var nextPhase = nextPhases[nextPhaseIdx];
         var nextDate = new Date(now + 7.3825 * 86400000);
-        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        var nextStr = nextPhase + ' · ' + months[nextDate.getMonth()] + ' ' + nextDate.getDate();
-        return { phase: phase, illumination: illum, nextPhase: nextPhase, nextDate: nextStr };
+        return { phase: phase, illumination: illum, nextPhase: nextPhase, nextDateRaw: nextDate.getTime() };
       }
     } catch (_) {}
     return null;
@@ -260,7 +258,25 @@
     var phaseLabel = _t('lunar.phase.' + phaseKey.replace(/\s+/g, '-'), phaseKey.replace(/\b\w/g, function (c) { return c.toUpperCase(); }));
     setText('lunar-phase', phaseLabel);
     setText('lunar-illumination', data.illumination + '%');
-    setText('lunar-next', data.nextDate || data.nextPhase || '—');
+    var nextDisplay = '—';
+    if (data && data.nextPhase) {
+      var nextKey = String(data.nextPhase || '').toLowerCase().replace(/\s+/g, '-');
+      var nextLabel = _t('lunar.phase.' + nextKey, data.nextPhase);
+      if (data.nextDateRaw) {
+        try {
+          var nextD = new Date(data.nextDateRaw);
+          var dateStr = nextD.toLocaleDateString(locale === 'es' ? 'es-ES' : 'en-US', { month: 'short', day: 'numeric' });
+          nextDisplay = nextLabel + ' · ' + dateStr;
+        } catch (_) { nextDisplay = nextLabel; }
+      } else if (data.nextDate) {
+        nextDisplay = data.nextDate;
+      } else {
+        nextDisplay = nextLabel;
+      }
+    } else if (data && data.nextDate) {
+      nextDisplay = data.nextDate;
+    }
+    setText('lunar-next', nextDisplay);
     setText('lunar-stargazing', _stargazingLabel(Number(data.illumination) || 0));
 
     var bar = slotEl.querySelector('[data-bind="lunar-illum-bar"]');
