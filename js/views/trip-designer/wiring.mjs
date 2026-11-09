@@ -453,6 +453,19 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
       // trip" phrasing primes the user for the view swap so the transition
       // doesn't read as "the form vanished".
     }
+    // Deploy fanfare (user request): a trip that clears readiness and hands the
+    // user over to the Active Trip says so out loud, with the celebratory
+    // 'fanfare' rather than the generic chime — this is a distinct milestone,
+    // not another save. `NotificationCenter.playSound` IS the sound preference
+    // (it owns `td_sound_enabled` and returns false for a muted user), so a
+    // second check of that key here would be a second owner of the same answer.
+    // Audio must never break the handoff, hence the guard.
+    try {
+      if (typeof window !== 'undefined' && window.NotificationCenter &&
+          typeof window.NotificationCenter.playSound === 'function') {
+        window.NotificationCenter.playSound('fanfare');
+      }
+    } catch (_) { /* silent when audio is unavailable */ }
     // Flip to deployed mode (cyan).
     if (typeof window !== 'undefined' && window.globalShellMode &&
         typeof window.globalShellMode.set === 'function') {
