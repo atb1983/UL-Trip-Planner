@@ -1256,10 +1256,18 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-gf-badge{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:16px;padding:0 5px;border-radius:999px;background:rgba(0,0,0,.32);color:inherit;font:800 9.5px/1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums}
 /* The close-out sits at the FAR end of the action row: `margin-left:auto` keeps
    it there however many controls precede it and whether or not the row wraps. */
-.hnp-gf-confirm{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0 0 0 auto;padding:9px 12px;border-radius:10px;border:1px solid rgba(52,211,153,.45);background:rgba(52,211,153,.16);color:#d1fae5;font:800 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
-.hnp-gf-confirm:hover{border-color:rgba(52,211,153,.7);background:rgba(52,211,153,.24)}
+/* The review CTA wears the app's canonical green confirm gradient with white
+   text — the same paint every other positive action uses (Gear Pack, Gear
+   Optimizer, the confirm dialog's success theme). A translucent mint tint with
+   mint text read as a secondary chip, so the one action that finishes the tab
+   looked quieter than the controls beside it (user request 2026-11). */
+.hnp-gf-confirm{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0 0 0 auto;padding:9px 12px;border-radius:10px;border:1px solid rgba(16,185,129,.55);background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;font:800 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.35)}
+.hnp-gf-confirm:hover{border-color:#34d399;box-shadow:0 6px 20px rgba(16,185,129,.5);filter:brightness(1.06)}
 .hnp-gf-confirm:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.hnp-gf-confirm.is-done{background:rgba(52,211,153,.26);border-color:rgba(52,211,153,.75)}
+/* Confirmed is still the same action, one step darker: the green stays the
+   colour of "done here" instead of switching palettes. */
+.hnp-gf-confirm.is-done{background:linear-gradient(135deg,#059669 0%,#047857 100%);border-color:rgba(52,211,153,.75);color:#fff}
+@media (prefers-reduced-motion:reduce){.hnp-gf-confirm:hover{filter:none}}
 /* The door came from the cards with a card's margins; inside the row it is one
    more item, on the same 44px floor as the ticks beside it. */
 .hnp-gear-foot .hnp-pack-open{margin:0;min-height:44px}
