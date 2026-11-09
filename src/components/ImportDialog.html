@@ -897,16 +897,29 @@
       // The dialog is also evaluated by a bare test sandbox with no timers;
       // without one the bar simply keeps the real milestones (as before).
       if (typeof setInterval !== 'function') return;
+      var _ticks = 0;
       _creepTimer = setInterval(function () {
         // A hidden block means the flow finished or failed: stop on its own so
         // an abandoned run can never leave a timer behind.
         if (!progressContainer || progressContainer.style.display === 'none') { _stopCreep(); return; }
-        if (_shownPct >= 92) return;
-        // Ease, not a constant tick: the closer it gets to the ceiling the
-        // smaller the step, so it cannot sprint to 92 and then sit there.
-        _shownPct = Math.min(92, _shownPct + Math.max(0.8, (92 - _shownPct) * 0.08));
-        _paintPct(_shownPct);
-      }, 150);
+        _ticks++;
+        // Creep toward 98% (never 100 — that’s reserved for real completion)
+        // so a slow server sync (10-20s) keeps the bar visibly moving instead
+        // of freezing at a fixed ceiling.
+        if (_shownPct < 98) {
+          var ceiling = 98;
+          // Ease toward the ceiling; crawl very slowly in the high range so it
+          // keeps moving during long waits without looking stuck.
+          var step = Math.max(0.12, (ceiling - _shownPct) * (_shownPct > 90 ? 0.02 : 0.07));
+          _shownPct = Math.min(ceiling, _shownPct + step);
+          _paintPct(_shownPct);
+        }
+        // During a long server sync the feed can look static; add an occasional
+        // heartbeat so there's visible activity.
+        if (_shownPct >= 60 && _ticks % 14 === 0 && progressFeed) {
+          _pushFeed('Still syncing…');
+        }
+      }, 220);
     };
 
     if (activeOptions.defaults) {
