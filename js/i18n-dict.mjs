@@ -4063,6 +4063,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.topbar.notifications': 'Notifications',
     'shell.topbar.userProfile': 'User profile',
     'shell.topbar.homeBaseTitle': "Home base: {loc}. Change home base",
+    // The badge's own label: it names the pill ("Home base"), so the place
+    // name reads as an answer to it instead of a bare city.
+    'shell.topbar.homeBasePrefix': 'Home base',
     'shell.topbar.noHomeBase': 'No home base set. Set your location',
     // Shell footer — keyboard shortcut hints + status labels (ChromeMounts.mjs,
     // desktop-only shortcuts row).
@@ -13542,6 +13545,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.topbar.notifications': 'Notificaciones',
     'shell.topbar.userProfile': 'Perfil de usuario',
     'shell.topbar.homeBaseTitle': 'Base: {loc}. Cambiar base',
+    'shell.topbar.homeBasePrefix': 'Base',
     'shell.topbar.noHomeBase': 'No hay base establecida. Establece tu ubicación',
     // Paleta de comandos (PR-TF.25, src/shell/chrome/CommandPalette.mjs)
     'shell.cmd.title': 'Paleta de comandos',

@@ -454,11 +454,63 @@
     flex-shrink: 0 !important;
   }
 
-  #shell-topbar .topbar-loc-badge>span:last-child {
+  #shell-topbar .topbar-loc-badge .topbar-loc-name {
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
     min-width: 0 !important;
+  }
+
+  /* "Home base" prefix — the badge used to show a bare place name, so the
+     pill answered "where" but never "what is this?" (user request: "add the
+     prefix Home Base"). Muted, small-caps, and only rendered once a home
+     base exists: in the amber .loc-unset CTA there is nothing to name yet. */
+  #shell-topbar .topbar-loc-badge .topbar-loc-prefix {
+    display: none !important;
+    flex-shrink: 0 !important;
+    color: rgba(248, 250, 252, 0.45) !important;
+    font-size: 8px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+  }
+
+  #shell-topbar .topbar-loc-badge[data-td-loc-set="true"] .topbar-loc-prefix {
+    display: inline !important;
+  }
+
+  #shell-topbar .topbar-loc-badge[data-td-loc-set="true"] .topbar-loc-prefix::after {
+    content: '·';
+    margin: 0 0 0 4px;
+    opacity: 0.7;
+  }
+
+  /* Pencil affordance — the badge is an editable control (it opens the
+     set-location panel), but nothing in a static pill says so. It stays in the
+     DOM at opacity 0 and appears on hover AND keyboard focus, and is absent in
+     the unset CTA where the label already reads as an action. */
+  #shell-topbar .topbar-loc-badge .topbar-loc-edit {
+    display: inline-flex !important;
+    align-items: center !important;
+    flex-shrink: 0 !important;
+    opacity: 0 !important;
+    color: rgba(248, 250, 252, 0.6) !important;
+    transition: opacity 0.15s ease !important;
+  }
+
+  #shell-topbar .topbar-loc-badge:hover .topbar-loc-edit,
+  #shell-topbar .topbar-loc-badge:focus-visible .topbar-loc-edit {
+    opacity: 1 !important;
+  }
+
+  #shell-topbar .topbar-loc-badge[data-td-loc-set="false"] .topbar-loc-edit {
+    display: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #shell-topbar .topbar-loc-badge .topbar-loc-edit {
+      transition: none !important;
+    }
   }
 
   #shell-topbar .topbar-loc-badge:hover,
