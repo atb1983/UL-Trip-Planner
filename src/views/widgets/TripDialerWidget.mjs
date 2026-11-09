@@ -425,6 +425,7 @@ var TP_CSS = ''
   // RIGHT, with is-warn / is-succ state coloring on the value.
   + '.tp-metrics-grid .tp-metric-item{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;padding:5px 8px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.07);border-radius:6px;min-width:0}'
   + '.tp-cell-lbl{display:flex;align-items:center;gap:5px;min-width:0;color:var(--text-secondary,#94a3b8);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tp-cell-lbl>span[aria-hidden="true"]{filter:grayscale(.85);opacity:.6}'
   + '.tp-cell-val{font-family:var(--font-display,"Sora",sans-serif);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap}'
   + '.tp-cell-val.is-warn{color:var(--text-warning,#fbbf24)}'
   + '.tp-cell-val.is-succ{color:var(--text-success,#34d399)}'
