@@ -16,6 +16,16 @@ import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
 import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
 
+var _gprT = function (k, fb) {
+  try {
+    if (typeof window !== 'undefined' && window.globalT) {
+      var v = window.globalT(k, fb);
+      if (v != null && v !== k) return v;
+    }
+  } catch (_) {}
+  return fb != null ? fb : k;
+};
+
 // The engine's two tier words. The render is the THIRD surface that held its
 // own 'must' / 'auto' comparisons, and it is where they were user-visible: the
 // tag column printed the literal words MUST and AUTO. It now asks the engine
@@ -869,7 +879,7 @@ function _tierWord(which) {
     // already computed.
     return '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">' +
       '<div class="summary-modal-header"><div class="summary-modal-title"><span>🎒 ' + _esc(title) + '</span>' + strategy + '</div>' +
-      '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="' + _esc((typeof window !== 'undefined' && window.globalT && window.globalT('common.close', 'Close')) || 'Close') + '">✕</button></div>' +
+      '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="' + _esc(_gprT('common.close', 'Close')) + '">✕</button></div>' +
       metrics + '<div class="summary-modal-body">' + body + '</div>' +
       // Footer actions. An export is NOT optional chrome here — a pack summary you
       // cannot take off the device is half a feature, and this modal is the one a
@@ -1401,11 +1411,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         act +
       '</li>';
     }).join('');
-    var _gpT = function (k, fb) { try { return (typeof window !== 'undefined' && window.globalT && window.globalT(k, fb)) || fb; } catch (_) { return fb; } };
     return '<div class="gw-ghost-modal" role="dialog" aria-modal="true" aria-labelledby="gp-ghost-title">' +
-      '<div class="gw-ghost-head"><strong id="gp-ghost-title">' + _esc(_gpT('widget.gearpack.ghost.title', 'Not in your gear closet')) + '</strong>' +
-        '<button type="button" class="gw-ghost-close" data-gp-ghost-close aria-label="' + _esc(_gpT('common.close', 'Close')) + '">&#10005;</button></div>' +
-      '<p class="gw-ghost-sub">' + _esc(_gpT('widget.gearpack.ghost.sub', 'These items were packed for speed and exist only in this pack — add them to your gear closet when you get a chance.')) + '</p>' +
+      '<div class="gw-ghost-head"><strong id="gp-ghost-title">' + _esc(_gprT('widget.gearpack.ghost.title', 'Not in your gear closet')) + '</strong>' +
+        '<button type="button" class="gw-ghost-close" data-gp-ghost-close aria-label="' + _esc(_gprT('common.close', 'Close')) + '">&#10005;</button></div>' +
+      '<p class="gw-ghost-sub">' + _esc(_gprT('widget.gearpack.ghost.sub', 'These items were packed for speed and exist only in this pack — add them to your gear closet when you get a chance.')) + '</p>' +
       '<ul class="gw-ghost-list">' + rows + '</ul>' +
     '</div>';
   }
@@ -1748,10 +1757,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       var planRowsN = 0;
       html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '"' + (isCatVisible ? '' : ' style="display:none;"') + '>' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
-            '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.packedLeft','{packed} packed · {left} left'))||'{packed} packed · {left} left')).replace('{packed}', String(catPacked)).replace('{left}', String(leftCount)) : totalDisplayCount + ' ' + ((typeof window !== 'undefined' && window.globalT && window.globalT(totalDisplayCount === 1 ? 'widget.gearpack.item' : 'widget.gearpack.items', totalDisplayCount === 1 ? 'item' : 'items')) || (totalDisplayCount === 1 ? 'item' : 'items'))) + '</span></span>' +
+            '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? _gprT('widget.gearpack.packedLeft','{packed} packed · {left} left').replace('{packed}', String(catPacked)).replace('{left}', String(leftCount)) : totalDisplayCount + ' ' + _gprT(totalDisplayCount === 1 ? 'widget.gearpack.item' : 'widget.gearpack.items', totalDisplayCount === 1 ? 'item' : 'items')) + '</span></span>' +
           '<div class="gp-gright">' +
-            (totalDisplayCount > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">&#128230; ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT(allDone ? 'widget.gearpack.unpackAll' : 'widget.gearpack.packAll', allDone ? 'Unpack all' : 'Pack all')) || (allDone ? 'Unpack all' : 'Pack all'))) + '</span>' : '') +
-            '<span class="gp-add-icon" data-gp-focus-qa title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addItem','Add item'))||'Add item')) + '" role="button" aria-label="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addItemTo','Add item to {name}'))||'Add item to {name}')).replace('{name}', catLabel)) + '">&#10010;</span>' +
+            (totalDisplayCount > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">&#128230; ' + _esc(_gprT(allDone ? 'widget.gearpack.unpackAll' : 'widget.gearpack.packAll', allDone ? 'Unpack all' : 'Pack all')) + '</span>' : '') +
+            '<span class="gp-add-icon" data-gp-focus-qa title="' + _esc(_gprT('widget.gearpack.addItem','Add item')) + '" role="button" aria-label="' + _esc(_gprT('widget.gearpack.addItemTo','Add item to {name}').replace('{name}', catLabel)) + '">&#10010;</span>' +
             '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
           '</div>' +
         '</div>' +
@@ -2340,7 +2349,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             // Only empty subcategories need an add chip. Populated ones are
             // already visible above, so listing them again makes the row
             // look like a duplicate category index.
-            addChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGearTo','Add gear to {name}'))||'Add gear to {name}')).replace('{name}', sLabel)) + '" aria-label="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGearTo','Add gear to {name}'))||'Add gear to {name}')).replace('{name}', sLabel)) + '">&#10010; ' + _esc(sLabel) + '</button>';
+            addChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="' + _esc(_gprT('widget.gearpack.addGearTo','Add gear to {name}').replace('{name}', sLabel)) + '" aria-label="' + _esc(_gprT('widget.gearpack.addGearTo','Add gear to {name}').replace('{name}', sLabel)) + '">&#10010; ' + _esc(sLabel) + '</button>';
           }
         }
         // The row is ALSO a jump-to-quick-add target (user: tapping the
@@ -2375,8 +2384,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // nothing, which is how an add affordance becomes a dead control.
         flatRows += '<div class="gp-sub-empty-row" data-gp-qa-jump>' +
           '<button type="button" class="gp-sub-chip" data-gp-add-cat="' + _esc(cn) + '"' +
-          ' title="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGearTo','Add gear to {name}'))||'Add gear to {name}')).replace('{name}', catLabel)) + '"' +
-          ' aria-label="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGearTo','Add gear to {name}'))||'Add gear to {name}')).replace('{name}', catLabel)) + '">&#10010; ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGear','Add gear'))||'Add gear')) + '</button>' +
+          ' title="' + _esc(_gprT('widget.gearpack.addGearTo','Add gear to {name}').replace('{name}', catLabel)) + '"' +
+          ' aria-label="' + _esc(_gprT('widget.gearpack.addGearTo','Add gear to {name}').replace('{name}', catLabel)) + '">&#10010; ' + _esc(_gprT('widget.gearpack.addGear','Add gear')) + '</button>' +
         '</div>';
       }
       html += flatRows;

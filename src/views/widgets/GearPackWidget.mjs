@@ -1236,7 +1236,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       if (selVal) { selVal.textContent = picked.name || ''; selVal.className = 'gp-cc-val'; }
       var selMeta = ov.querySelector('[data-gp-sel-meta]');
       if (selMeta) {
-        var warn = _gpTempWarn(picked) ? ' <span class="gp-temp-warn" title="Not rated for the trip\u2019s low temp">\u26A0\uFE0F ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
+        var warn = _gpTempWarn(picked) ? ' <span class="gp-temp-warn" title="' + _esc(_tGp('widget.gearpack.tempWarn', 'Not rated for the trip’s low temp')) + '">\u26A0\uFE0F ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
         selMeta.innerHTML = (picked.brand ? _esc(picked.brand) + ' \u00B7 ' : '') + _fmtWt(_gpGrams(picked.weight)) + ' \u00B7 ' + _gpTempInfo(picked).label + warn;
       }
       var selIco = ov.querySelector('[data-gp-sel-ico]');
@@ -1274,7 +1274,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var dCls = d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral');
       var dArrow = d < 0 ? '\u25BC' : (d > 0 ? '\u25B2' : '\u2022');
       var tInfo = _gpTempInfo(it);
-      var warnPill = _gpTempWarn(it) ? '<span class="gp-temp-warn" title="Not rated for the trip\u2019s low temp">\u26A0\uFE0F ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
+      var warnPill = _gpTempWarn(it) ? '<span class="gp-temp-warn" title="' + _esc(_tGp('widget.gearpack.tempWarn', 'Not rated for the trip’s low temp')) + '">\u26A0\uFE0F ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
       var micros = '';
       var inPack = false;
       try { inPack = _packedKeyHas(_packedKeySet(_getPackedState()), it.name); } catch (_) {}
@@ -1964,14 +1964,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // contract, wired through data-gp-weight-* selectors.
     return '<div class="gwp-display"><span class="gwp-value" data-gp-weight-val>0 g</span></div>' +
       '<div class="gwp-row">' +
-        '<button type="button" class="gwp-step" data-gp-weight-step="-10" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.weight.decrease10', 'Decrease 10 grams')) || 'Decrease 10 grams')) + '">-10</button>' +
-        '<input type="range" class="gwp-slider" data-gp-weight-slider min="0" max="3000" step="10" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.weight.itemWeight', 'Item weight')) || 'Item weight')) + '">' +
-        '<button type="button" class="gwp-step" data-gp-weight-step="10" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.weight.increase10', 'Increase 10 grams')) || 'Increase 10 grams')) + '">+10</button>' +
+        '<button type="button" class="gwp-step" data-gp-weight-step="-10" aria-label="' + _esc(_tGp('widget.gearpack.weight.decrease10', 'Decrease 10 grams')) + '">-10</button>' +
+        '<input type="range" class="gwp-slider" data-gp-weight-slider min="0" max="3000" step="10" aria-label="' + _esc(_tGp('widget.gearpack.weight.itemWeight', 'Item weight')) + '">' +
+        '<button type="button" class="gwp-step" data-gp-weight-step="10" aria-label="' + _esc(_tGp('widget.gearpack.weight.increase10', 'Increase 10 grams')) + '">+10</button>' +
       '</div>' +
-      '<div class="gwp-num-wrap"><input type="number" class="gwp-num" data-gp-weight-num min="0" max="50000" step="1" inputmode="numeric" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.weight.itemWeightGrams', 'Item weight in grams')) || 'Item weight in grams')) + '"><span class="gwp-num-unit">g</span></div>' +
+      '<div class="gwp-num-wrap"><input type="number" class="gwp-num" data-gp-weight-num min="0" max="50000" step="1" inputmode="numeric" aria-label="' + _esc(_tGp('widget.gearpack.weight.itemWeightGrams', 'Item weight in grams')) + '"><span class="gwp-num-unit">g</span></div>' +
       '<div class="gwp-footer">' +
-        '<button type="button" class="gwp-btn gwp-cancel" data-gp-weight-cancel>' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
-        '<button type="button" class="gwp-btn gwp-confirm" data-gp-weight-confirm>' + ((typeof window !== 'undefined' && window.globalT && window.globalT('panel.common.confirm', 'Confirm')) || 'Confirm') + '</button>' +
+        '<button type="button" class="gwp-btn gwp-cancel" data-gp-weight-cancel>' + _esc(_tGp('common.cancel', 'Cancel')) + '</button>' +
+        '<button type="button" class="gwp-btn gwp-confirm" data-gp-weight-confirm>' + _esc(_tGp('panel.common.confirm', 'Confirm')) + '</button>' +
       '</div>';
   }
 
@@ -7066,7 +7066,7 @@ function _gpRunPackAll(names, opts) {
       // whether or not anything is ticked; the pair is stated only when there
       // IS a checklist, so an empty one avoids a vacant "(0/0)".
       body += '<div class="gp-confirm-wrap">' +
-        '<button type="button" class="gp-confirm-btn" data-gp-confirm="1" title="Confirm gear packing">' +
+        '<button type="button" class="gp-confirm-btn" data-gp-confirm="1" title="' + _esc(_tGp('widget.gearpack.confirmPacking', 'Confirm gear packing')) + '">' +
           '&#10003; Confirm Gear Packed' +
           (progress.total > 0 ? ' (' + progress.packed + '/' + progress.total + ')' : '') +
         '</button>' +
@@ -7122,7 +7122,7 @@ function _gpRunPackAll(names, opts) {
       // The popover body is the canonical TripWeightPicker when loaded
       // (per-instance prefix), else the bespoke slider+stepper fallback.
       '<div class="gp-weight-overlay" hidden data-gp-weight-overlay>' +
-        '<div class="gp-weight-popover" role="dialog" aria-modal="true" aria-label="Edit item weight">' +
+        '<div class="gp-weight-popover" role="dialog" aria-modal="true" aria-label="' + _esc(_tGp('widget.gearpack.editItemWeight', 'Edit item weight')) + '">' +
           '<div class="gwp-head"><span class="gwp-title">&#9878;&#65039; Item Weight</span>' +
             '<button type="button" class="gwp-close" data-gp-weight-cancel aria-label="' + _esc(_tGp('common.close', 'Close')) + '">&#10005;</button></div>' +
           _weightPickerBodyHtml(slotEl) +
@@ -7140,7 +7140,7 @@ function _gpRunPackAll(names, opts) {
       // separate toasts). Teleports to <body> while open (true viewport
       // modal, same as the swap/summary dialogs).
       '<div class="gp-drift-overlay" hidden data-gp-drift-overlay>' +
-        '<div class="gp-drift-modal" role="dialog" aria-modal="true" aria-label="Review pack vs. closet">' +
+        '<div class="gp-drift-modal" role="dialog" aria-modal="true" aria-label="' + _esc(_tGp('widget.gearpack.reviewPackCloset', 'Review pack vs. closet')) + '">' +
           '<div class="gp-drift-head"><h3>&#128270; Pack vs. Closet</h3>' +
             '<button type="button" class="gp-sd-close" data-gp-drift-close aria-label="' + _esc(_tGp('common.close', 'Close')) + '">&#10005;</button></div>' +
           '<div class="gp-drift-body" data-gp-drift-body></div>' +
