@@ -1166,7 +1166,11 @@
 
   {
     id: 'network',
-    tier: 'pro',
+    // Basic since 2026-11 (user request: "make network plugin enabled by
+    // default for new users"). As a Pro plugin the tier gate overrode the
+    // default, so every new Basic account landed with Network off — wrong for a
+    // control that gates data fetches. Same tier move Gear Manager made.
+    tier: 'basic',
     offlineCapability: 'connection-required',
     category: 'Settings',
     label: 'Network Control',

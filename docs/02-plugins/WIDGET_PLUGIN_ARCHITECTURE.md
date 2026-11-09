@@ -118,6 +118,15 @@ the plugin off itself has `'false'` on the server, so the seed never overrides a
 real choice (and Pro accounts are untouched; `onboarding` already seeds `'true'`
 for both presets). Covered by `src/components/PluginsManager.migration.tests.js`.
 
+**Network Control — Basic since 2026-11.** The plugin moved from `pro` to
+`basic` (user request: "enabled by default for new users"). As a Pro plugin the
+tier gate overrode the default, so every new Basic account landed with Network
+off — the wrong default for a control that gates data fetches. It keeps its
+toggle and its stored `plugin_network` flag; `_seedNetworkBasicDefault()` clears
+the Pro-era `'false'` once (marker `plugin_network_tier_seed`) and mirrors
+`'true'` to the server, the same one-time migration Gear Manager used. Onboarding
+writes `plugin_network: 'true'` for both presets; a later explicit OFF is kept.
+
 **Tier model**
 
 | Tier | Visible in Preferences? | Gate |
