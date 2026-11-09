@@ -327,6 +327,11 @@ var TP_CSS = ''
   // be neutralized so the free space lands between the title and the dial,
   // not between the dial and the ⋯.
   + '.td-readiness-dial{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.4);border:1px solid var(--border-medium,rgba(255,255,255,0.14));padding:4px 10px;border-radius:99px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;width:auto;margin:0 0 0 auto;box-sizing:border-box;flex-shrink:0;font-family:inherit}'
+  // Hidden (user request 2026-11: "hide this"): the dial button stays in
+  // the DOM but never renders — readiness still shows in the radar cells
+  // and the card tap still opens the full breakdown. display:none keeps it
+  // out of the tab order and the accessibility tree.
+  + '.td-readiness-dial{display:none !important}'
   + '.td-readiness-dial:hover{background:rgba(255,255,255,0.08);border-color:rgba(6,182,212,0.4)}'
   + '.td-readiness-dial:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
   + '.arc-pips{display:flex;gap:5px}'
