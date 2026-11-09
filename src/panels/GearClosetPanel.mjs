@@ -1943,6 +1943,25 @@
     return out;
   }
 
+  /* The signature a paint was built from. A resolve that CONFIRMS what is
+     already on screen must not churn the panel: the mount fetch repainted the
+     whole panel a few milliseconds after it first painted, so a row being
+     edited, an open menu, the scroll position — and, reported by the user, a
+     DOM change made in devtools — came back as if the panel had been reloaded.
+     Fields are the ones the cards/rows render; order is kept because display
+     order is data order. */
+  function _paintSignature(items) {
+    var list = Array.isArray(items) ? items : [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i] || {};
+      out.push(String(it.id == null ? it.name : it.id) + '|' + (it.weight == null ? '' : it.weight)
+        + '|' + (it.bestForActivity == null ? '' : it.bestForActivity)
+        + '|' + (it.category == null ? '' : it.category) + '|' + (it.name == null ? '' : it.name));
+    }
+    return out.join(';');
+  }
+
   /* ── HTML builder ─────────────────────────────────────────────── */
   function _buildHtml(activityFilter) {
     var groupFilter = activityFilter || 'all';
@@ -2717,6 +2736,7 @@
     slotEl.innerHTML = _buildHtml(_fs.activity);
     _restoreFilters(slotEl, _fs);
     _recoApplyFindFilter(slotEl);
+    slotEl._gcPaintSig = _paintSignature(_readItems());
 
     // Fetch data in background. Apply ANY successful resolve — including an
     // empty array — so a closet emptied on the server is reflected here
@@ -2730,11 +2750,16 @@
       // tombstones out BEFORE anything is painted or persisted, so no boot
       // fetch can repaint what is still owed to be deleted.
       items = _applyDeleteTombstones(items);
+      var paintSig = _paintSignature(items);
       window.cachedGearItems = items;
       // BOTH keys, via the one writer - a single-key write here is what let a
       // background resolve undo a confirmed delete on the next boot.
       _persistCloset(items);
-      if (slotEl.isConnected) {
+      // Repaint only when the answer differs from what is on screen. The
+      // resolve usually CONFIRMS the paint the mount just made; repainting
+      // anyway threw away focus, scroll, an open row, and any DOM change the
+      // user had made (user report: a removed bulk bar came back).
+      if (slotEl.isConnected && slotEl._gcPaintSig !== paintSig) {
         // Re-capture at resolution time so whatever the user has selected
         // right now (not the pre-mount state) survives the data refresh.
         var fsNow = _snapshotFilters(slotEl);
@@ -2742,6 +2767,7 @@
         _restoreFilters(slotEl, fsNow);
         _recoApplyFindFilter(slotEl);
         _bindEvents(slotEl);
+        slotEl._gcPaintSig = paintSig;
       }
       _notifyGearChanged();
     };
