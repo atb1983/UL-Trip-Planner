@@ -7650,7 +7650,7 @@
       '<div class="gop-swap-drawer" role="dialog" aria-modal="true" aria-label="' + _t('panel.gearOptimizer.gearPicker', 'Gear picker') + '">' +
         '<div class="gop-swap-head">' +
           '<span class="gop-swap-title" data-gop-swap-title=""><span class="gop-swap-ico" aria-hidden="true">➕</span>Gear Picker</span>' +
-          '<button type="button" class="gop-swap-close" data-gop-swap-close="" aria-label="Close" title="Close">✕</button>' +
+          '<button type="button" class="gop-swap-close" data-gop-swap-close="" aria-label="' + _t('common.close', 'Close') + '" title="' + _t('common.close', 'Close') + '">✕</button>' +
         '</div>' +
         // Source line is rebuilt per open (assign vs swap) — one container
         // the mode functions fill with textContent / escaped innerHTML.

@@ -211,7 +211,7 @@ var WIDGET_PANEL_ID = 'widgets';
       modal.className = 'wg-inspect-modal';
       modal.innerHTML = '<div class="wg-inspect-modal-inner">'
         + detailHtml
-        + '<button type="button" id="wg-modal-close-btn" class="wg-inspect-modal-close" aria-label="Close">✕</button>'
+        + '<button type="button" id="wg-modal-close-btn" class="wg-inspect-modal-close" aria-label="' + _esc(_t('common.close', 'Close')) + '">✕</button>'
         + '</div>';
       document.body.appendChild(modal);
 

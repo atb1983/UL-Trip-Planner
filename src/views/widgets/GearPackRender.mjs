@@ -869,7 +869,7 @@ function _tierWord(which) {
     // already computed.
     return '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">' +
       '<div class="summary-modal-header"><div class="summary-modal-title"><span>🎒 ' + _esc(title) + '</span>' + strategy + '</div>' +
-      '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="Close">✕</button></div>' +
+      '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="' + _esc((typeof window !== 'undefined' && window.globalT && window.globalT('common.close', 'Close')) || 'Close') + '">✕</button></div>' +
       metrics + '<div class="summary-modal-body">' + body + '</div>' +
       // Footer actions. An export is NOT optional chrome here — a pack summary you
       // cannot take off the device is half a feature, and this modal is the one a
@@ -1403,7 +1403,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     }).join('');
     return '<div class="gw-ghost-modal" role="dialog" aria-modal="true" aria-labelledby="gp-ghost-title">' +
       '<div class="gw-ghost-head"><strong id="gp-ghost-title">Not in your gear closet</strong>' +
-        '<button type="button" class="gw-ghost-close" data-gp-ghost-close aria-label="Close">&#10005;</button></div>' +
+        '<button type="button" class="gw-ghost-close" data-gp-ghost-close aria-label="' + _esc((typeof window !== 'undefined' && window.globalT && window.globalT('common.close', 'Close')) || 'Close') + '">&#10005;</button></div>' +
       '<p class="gw-ghost-sub">These items were packed for speed and exist only in this pack — add them to your gear closet when you get a chance.</p>' +
       '<ul class="gw-ghost-list">' + rows + '</ul>' +
     '</div>';
