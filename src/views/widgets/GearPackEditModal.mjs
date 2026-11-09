@@ -19,16 +19,21 @@ var _stylesInjected = false;
  * collapsible/expandable like the Active Trip sidebar). LOCAL-ONLY and per
  * reader, so it is wiped at account boundaries with the other collapse keys
  * (`js/trip-dialed-storage.mjs` + the sign-out wipe in `src/auth/Login.html`).
- * Absent means EXPANDED: unlike the Active Trip column, the breakdown is the
- * context for the checklist the user just opened, so collapsing it is an
- * explicit choice, never a default. Only a manual press writes the key. */
+ *
+ * ABSENT MEANS COLLAPSED (user request: "collapsed by default for new users"):
+ * the breakdown is reference material beside the checklist the reader came for,
+ * so it starts folded and one press (or the edge tab) opens it, matching the
+ * Active Trip sidebar. Only a press writes the key ('true' collapsed /
+ * 'false' expanded), so an explicit choice always wins on the next open and a
+ * fresh account never starts with the tall column.
+ */
 var GP_EM_SIDE_COLLAPSE_KEY = 'td_gp_em_side_collapsed';
 
 function _gpEmSideCollapsed() {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
-    return window.localStorage.getItem(GP_EM_SIDE_COLLAPSE_KEY) === 'true';
-  } catch (_) { return false; }
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    return window.localStorage.getItem(GP_EM_SIDE_COLLAPSE_KEY) !== 'false';
+  } catch (_) { return true; }
 }
 
 function _gpEmSetSideCollapsed(collapsed) {
