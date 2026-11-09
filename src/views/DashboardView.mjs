@@ -1749,6 +1749,13 @@ var PANEL_MAP = {
   // saved places. The card exists to configure WHICH sources feed it, so its
   // full view is the insp-cfg panel (user request).
   'Inspiration': 'inspiration-config',
+  // The Calendar card's ⛶ resolved through step 2 to `CalendarFull`, the
+  // widget's expanded CARD — a list of trips — while the calendar itself (the
+  // month grid, week view and agenda that ARE the full view) lives in this
+  // panel. The dashboards's ✕-to-close reader pressed ⛶ and got a bigger copy
+  // of the card beside it instead of the calendar (user report: the maximised
+  // panel should show the calendar).
+  'Calendar': 'calendar',
 };
 
 /**
@@ -1846,7 +1853,10 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
       typeof window.globalRightInspector.mountPanel === 'function') {
     var registered = window.globalRightInspector.getPanel(panelId);
     if (registered) {
-      return window.globalRightInspector.mountPanel(panelId, Object.assign({ surface: surfaceProp }, extraProps));
+      // `expand` states what the request IS: a full view. A panel whose sheet
+      // opens on a condensed digest (Calendar) reveals its full sheet with it;
+      // panels without such a mode ignore the prop and are unchanged.
+      return window.globalRightInspector.mountPanel(panelId, Object.assign({ surface: surfaceProp, expand: true }, extraProps));
     }
   }
 
