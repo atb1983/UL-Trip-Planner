@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "5dfd9a7c2d854b44",
+      "dest": "7e5cc5210ded8e02",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -189,7 +189,7 @@
         "src/stores/pendingDeletes.mjs": "521ebefd2695494a",
         "src/stores/userPreferencesStore.js": "7da7ce32f09149ce",
         "src/styles/JournalWidget.css": "d1fadaa7221af0b0",
-        "src/styles/Styles.html": "3ec7950eba7b871c",
+        "src/styles/Styles.html": "86cdb6e9cda513f3",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
         "src/styles/styles/_animations.css": "da2efc01adf6729a",
         "src/styles/styles/_base.css": "ccb553f8e732410a",
@@ -215,7 +215,7 @@
         "src/styles/styles/_skytimeline-card.css": "7582847655149e9e",
         "src/styles/styles/_skytimeline.css": "7d94f45efcecacb7",
         "src/styles/styles/_stepper.css": "466ac4b32c350c26",
-        "src/styles/styles/_toast.css": "b29864f661e04bef",
+        "src/styles/styles/_toast.css": "dcfb741cd1789dc4",
         "src/styles/styles/_tokens.css": "c1965396fa41adda",
         "src/styles/styles/_tooltips.css": "b2ae4d1a80e843af",
         "src/styles/styles/_utilities.css": "bac798a7c35784cb",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "3035c1312516c5f2",
+        "src/utils/ver.html": "d2a255e2f340b99c",
         "src/views/ActiveTripView.html": "b34899729de478ea",
         "src/views/ActiveTripView.mjs": "f5346355ffce4d44",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "72c4fed54f3207d7",
+      "dest": "2c3da83645afe692",
       "inputs": {
         "src/views/Landing.html": "9bed5d5cadacd0a3"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "0879198b849be5f0",
+      "dest": "503910f05ada33a8",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
@@ -337,7 +337,7 @@
     "src/styles/Styles.html": {
       "kind": "generated",
       "fix": "npm run sync:styles",
-      "dest": "3ec7950eba7b871c",
+      "dest": "86cdb6e9cda513f3",
       "inputs": {
         "scripts/rebuild-styles.mjs": "27539ca4c3d90fdf",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
@@ -365,7 +365,7 @@
         "src/styles/styles/_skytimeline-card.css": "7582847655149e9e",
         "src/styles/styles/_skytimeline.css": "7d94f45efcecacb7",
         "src/styles/styles/_stepper.css": "466ac4b32c350c26",
-        "src/styles/styles/_toast.css": "b29864f661e04bef",
+        "src/styles/styles/_toast.css": "dcfb741cd1789dc4",
         "src/styles/styles/_tokens.css": "c1965396fa41adda",
         "src/styles/styles/_tooltips.css": "b2ae4d1a80e843af",
         "src/styles/styles/_utilities.css": "bac798a7c35784cb",

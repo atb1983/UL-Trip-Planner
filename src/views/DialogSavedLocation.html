@@ -669,51 +669,11 @@
       animation: toastIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
 
-    /* Global Toast Compatibility for isolated dialogs */
-    .toast-notification {
-      position: fixed;
-      bottom: 30px;
-      left: 50%;
-      transform: translateX(-50%) translateY(30px);
-      background: #27ae60;
-      color: white;
-      padding: 14px 28px;
-      border-radius: 50px;
-      font-weight: 800;
-      font-size: 14px;
-      letter-spacing: 1px;
-      /* Phase 24 PR-N13: bumped from 10002 → 200000 to match src/styles/Styles.html
-         and render ABOVE the shared-modal stack (100040-100057) + the
-         legacy #webapp-modal-overlay (10002). The Copied! toast now
-         shows in front of any open dialog, including the smc-server-
-         error overlay (where the user can't dismiss the dialog but
-         needs visible confirmation that the clipboard write worked). */
-      z-index: 200000;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
-      opacity: 0;
-      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-      pointer-events: none;
-      text-transform: uppercase;
-    }
-
-    .toast-notification.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    .toast-success {
-      background-color: #2ecc71;
-    }
-
-    .toast-error {
-      background-color: #e74c3c;
-    }
-
-    .toast-ready {
-      background: linear-gradient(135deg, #2ecc71, #27ae60);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-    }
-
+    /* Toast styling lives in the canonical stylesheet (_toast.css →
+       Styles.html). This dialog used to carry its own `.toast-notification`
+       clone — a green uppercase pill at z-index 200000 — which overrode the
+       shared card whenever the dialog markup was in the document. Only the
+       keyframes stay: `.dialog-toast` above animates with them. */
     @keyframes toastIn {
       from {
         opacity: 0;
