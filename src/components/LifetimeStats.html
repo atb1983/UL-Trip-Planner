@@ -203,15 +203,18 @@ if (!window.__componentLifetimeStatsLoaded) {
     }
 
     // ── Build the modal body HTML ──
+    // value/label escape: activity names, location names and trip titles
+    // are user data that flowed raw into bodyHtml (innerHTML) before.
+    const _esc = window.escapeHtml || (function (v) { return String(v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); });
     const card = (value, label, icon, color) => `<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:16px 14px; text-align:center;">
       <div style="font-size:18px; margin-bottom:4px;">${icon}</div>
-      <div style="font-size:20px; font-weight:800; color:${color || '#e2e8f0'}; letter-spacing:-0.3px;">${value}</div>
-      <div style="font-size:10px; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;">${label}</div>
+      <div style="font-size:20px; font-weight:800; color:${color || '#e2e8f0'}; letter-spacing:-0.3px;">${_esc(value)}</div>
+      <div style="font-size:10px; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;">${_esc(label)}</div>
     </div>`;
 
     const sectionHead = (title, icon) => `<div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px; color:#3b82f6; margin:24px 0 12px 0; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; gap:6px;"><span>${icon}</span> ${title}</div>`;
 
-    const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:12px;"><span style="color:#94a3b8;">${icon || ''} ${label}</span><b style="color:#e2e8f0;">${value}</b></div>`;
+    const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:12px;"><span style="color:#94a3b8;">${icon || ''} ${_esc(label)}</span><b style="color:#e2e8f0;">${_esc(value)}</b></div>`;
 
     let html = '';
 
@@ -249,7 +252,7 @@ if (!window.__componentLifetimeStatsLoaded) {
       s.topActivities.forEach(([act, count]) => {
         const pct = Math.round((count / maxAct) * 100);
         html += `<div style="margin-bottom:6px;">
-          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;"><span style="color:#cbd5e1;">${act}</span><span style="color:#64748b;">${count} trip${count > 1 ? 's' : ''}</span></div>
+          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;"><span style="color:#cbd5e1;">${_esc(act)}</span><span style="color:#64748b;">${count} trip${count > 1 ? 's' : ''}</span></div>
           <div style="height:4px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:linear-gradient(90deg,#3b82f6,#60a5fa); border-radius:2px;"></div></div>
         </div>`;
       });
@@ -261,7 +264,7 @@ if (!window.__componentLifetimeStatsLoaded) {
       const vibeBar = (label, count, emoji, color) => {
         const pct = s.totalVibes > 0 ? Math.round((count / s.totalVibes) * 100) : 0;
         return `<div style="margin-bottom:6px;">
-          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;"><span style="color:#cbd5e1;">${emoji} ${label}</span><span style="color:#64748b;">${count} (${pct}%)</span></div>
+          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;"><span style="color:#cbd5e1;">${emoji} ${_esc(label)}</span><span style="color:#64748b;">${count} (${pct}%)</span></div>
           <div style="height:4px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px;"></div></div>
         </div>`;
       };

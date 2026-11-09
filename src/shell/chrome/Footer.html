@@ -32,6 +32,29 @@
     gap: 12px !important;
     width: 100% !important;
     height: 100% !important;
+    /* Anchoring context for the centred night toggle (below) — the
+       toggle leaves the flex flow so space-between keeps the remaining
+       items pinned to their rails. */
+    position: relative !important;
+  }
+  /* Night toggle centred on the footer (user request): pulled out of
+     the flex flow and anchored to the bar's own middle, so it stays
+     centred however wide the sibling clusters are. ID-scoped — the
+     alarms button wears .footer-night too and must not move. */
+  #shell-footer #footer-night-toggle {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    /* The footer is overflow:hidden; on a narrow strip a centred toggle
+       can collide with the clock pill or the right cluster, so yield to
+       them instead of overlapping. */
+  }
+  @media (max-width: 560px) {
+    #shell-footer #footer-night-toggle {
+      position: static !important;
+      transform: none !important;
+    }
   }
 
   /* Live current date + time pill (user request): the active-trip hero's
