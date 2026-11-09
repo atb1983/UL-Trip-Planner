@@ -451,6 +451,23 @@ export const DASHBOARD_ADVISOR_RULES = {
   plugins_discover: {
     tag: 'PLUGINS', heading: 'Plugins Switched Off',
     open: function () {
+      // Basic users cannot enable plugins at all, so "Manage Plugins" would
+      // land them on a list of locked toggles. Their card says "upgrade" (see
+      // the widget's copy), and this is the canonical in-app upsell action the
+      // Profile panel's button uses — not a second purchase flow.
+      var proTier = true;
+      try {
+        if (typeof _win().globalIsProUser === 'function') proTier = !!_win().globalIsProUser();
+        else if (typeof _win().globalGetUserTier === 'function') proTier = _win().globalGetUserTier() === 'pro';
+      } catch (_) { proTier = true; }
+      if (!proTier) {
+        var upsold = _mountFirst([function () {
+          if (typeof _win().__phase141DoUpsell !== 'function') return false;
+          _win().__phase141DoUpsell('plugins');
+          return true;
+        }]);
+        if (upsold) return;
+      }
       _mountFirst([
         function () { return _win().globalOpenPreferencesModal && _win().globalOpenPreferencesModal('plugins'); },
         function () {
