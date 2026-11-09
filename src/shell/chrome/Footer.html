@@ -155,7 +155,17 @@
     text-transform: uppercase !important;
     color: rgba(148, 163, 184, 0.9) !important;
   }
-  .footer-alarms-row { display: flex !important; gap: 6px !important; flex-wrap: wrap !important; }
+  /* align-items: center is load-bearing: the row defaults to `stretch`, so the
+     taller chip buttons stretched the stopwatch readout's <span> to chip
+     height and its 13px text sat at the TOP of that box — the readout looked
+     lifted against the Start/Reset chips (user report 2026-11). Centring the
+     flex line keeps the readout, chips and preset toggles on one baseline. */
+  .footer-alarms-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-wrap: wrap !important;
+  }
   .footer-alarms-chip,
   .footer-alarms-toggle {
     display: inline-flex !important;

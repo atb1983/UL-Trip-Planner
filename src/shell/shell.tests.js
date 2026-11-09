@@ -2077,6 +2077,12 @@ async function runTests() {
       t.assert(alarmSrc.includes('_footerCountdownShort(left)') && alarmSrc.includes("toggle('is-soon'"),
         'the strip prints a compact countdown and a separate imminent state');
       t.assert(!footerCss.includes('.footer-next-event'), 'Footer.html has no next-event chip styles left');
+      // The alarm/timer rows must centre their items: without align-items the
+      // flex line defaults to `stretch`, which stretched the stopwatch readout
+      // span to chip height and pinned its text to the top (user report
+      // 2026-11: "this is not vertically centered").
+      t.assert(/\.footer-alarms-row\s*\{[^}]*align-items:\s*center/.test(footerCss),
+        'alarm/timer rows centre the readout against the chips');
     }
 
     // Persisted td_night_mode='1' renders the button as pressed (on).
