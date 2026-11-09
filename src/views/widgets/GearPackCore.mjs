@@ -3531,7 +3531,10 @@ function _scanTripTemps(dayArr, draft) {
       // used-state audit, the other two statements of packed-ness).
       // Re-writing the SAME mode is excluded by the guard above: a re-render
       // that re-states the current mode must not wipe the user's ticks.
-      try { gearPackChecklistMutation('unpackAll'); } catch (_) {}
+      // `keepPlanRows`: a strategy switch unpacks the bag, it does not delete
+      // the meals the Hydration & Nutrition plan put on the list (user report:
+      // the cheese meal vanished on switching to Ultralight).
+      try { gearPackChecklistMutation('unpackAll', { keepPlanRows: true }); } catch (_) {}
       _emitPackListChanged('mode');
     }
     return m;
@@ -8337,7 +8340,23 @@ function _scanTripTemps(dayArr, draft) {
       // the same press as the user's own gear (user request: "we allow to pack
       // and unpack hydration & nutrition items as normal items"). `clear` is the
       // nuclear path (a fresh trip / a reset) and has always emptied everything.
-      state = {};
+      // A MODE SWITCH IS NOT THE USER UNPACKING THE PLAN (user report 2026-11:
+      // "I have the cheese meal … if I switch to ultralight mode, that meal
+      // disappears"). The switch empty the BAG, but a plan row has no closet
+      // item and, when unpacked, no ghost either — the checklist entry IS its
+      // presence — so wiping the map deleted the meal from "From your meal
+      // plan" while the planner still listed it. With `keepPlanRows` those
+      // entries stay at `false`, which is exactly the unpack a switch means.
+      // The user's own Unpack All button keeps its documented rule (plan rows
+      // unpack like any other row); `clear` stays the nuclear path.
+      var _keptState = {};
+      if (action === 'unpackAll' && opts.keepPlanRows) {
+        for (var psk in state) {
+          if (!Object.prototype.hasOwnProperty.call(state, psk)) continue;
+          if (gearPackIsPlanRow(psk)) _keptState[psk] = false;
+        }
+      }
+      state = _keptState;
       result.checklist = state;
       result.changed = true;
       // The GHOST map is a SECOND statement of packed-ness, so emptying the
