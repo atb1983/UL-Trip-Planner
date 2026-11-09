@@ -113,7 +113,7 @@ function page(rows) {
     pro.map(line).join('\n'),
     '        </ul>',
     '      </details>',
-    '  <h2 data-i18n="features.title">Engineered for the Trail</h2>',
+    '  <h2 data-i18n="features.title">Built for the Trail</h2>',
     '  <p data-i18n="features.crew.desc">Keep the roster honest.</p>',
     '  <p data-i18n="features.gear.desc">Import a CSV.</p>',
     '  <p data-i18n="features.map.desc">No API key required.</p>',
@@ -374,8 +374,8 @@ test('a dict entry no key uses is a finding, in the locale that owns it', () => 
 
 test('a literal unicode escape in MARKUP is a finding (it is an escape only inside the dict)', () => {
   const t = truth();
-  const landing = t.landing.replace('<h2 data-i18n="features.title">Engineered for the Trail</h2>',
-    '<h2 data-i18n="features.title">Engineered \\u2014 for the Trail</h2>');
+  const landing = t.landing.replace('<h2 data-i18n="features.title">Built for the Trail</h2>',
+    '<h2 data-i18n="features.title">Built \\u2014 for the Trail</h2>');
   const r = audit({ ...t, landing });
   const hits = kinds(r, 'escaped-markup');
   assert.equal(hits.length, 1);
@@ -396,7 +396,7 @@ test('a `<script>` mentioned in prose does not blind the escape scan (measured)'
   // escapes on a file that had four.
   const landing = t.landing.replace('<body>', '<!-- the delegated listener lives in the inline <script> below -->')
     + '\n<!-- and again in a comment -->\n';
-  const r = audit({ ...t, landing: landing.replace('features.title">Engineered for the Trail', 'features.title">Engineered \\u2014 for the Trail') });
+  const r = audit({ ...t, landing: landing.replace('features.title">Built for the Trail', 'features.title">Built \\u2014 for the Trail') });
   assert.equal(kinds(r, 'escaped-markup').length, 1);
 });
 
