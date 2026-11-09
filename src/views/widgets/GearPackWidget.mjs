@@ -9133,7 +9133,7 @@ function _gpRunPackAll(names, opts) {
       // switch up against the title. The toggle owns the edge in its own right,
       // so the header keeps its shape whether or not there is a caption.
       '.gpa-head .br-card-toggle { margin-left:auto; } ' +
-      '.gpa-body { margin-top:10px; display:flex; flex-direction:column; gap:9px; } ' +
+      '.gpa-body { margin-top:9px; display:flex; flex-direction:column; gap:8px; } ' +
       '.gpa-block { display:flex; flex-direction:column; gap:8px; } ' +
       // The starters block is walled off by a hairline on each edge (user
       // request 2026-11: "add a top and bottom horizontal separator line") —
@@ -9142,7 +9142,12 @@ function _gpRunPackAll(names, opts) {
       '.gpa-headline { font-family:Sora,Inter,sans-serif; font-weight:800; font-size:12.5px; line-height:1.35; color:var(--text-primary,#f8fafc); } ' +
       '.gpa-note { margin:0; font-size:11px; line-height:1.45; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-rows { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; } ' +
-      '.gpa-row { display:flex; align-items:center; gap:8px; padding:3px 0; font-size:11.5px; border-top:1px solid rgba(255,255,255,0.05); } ' +
+      // CONDENSED (user request: "in this case we could save some height can
+      // you make it more condensed?"). A row's tall element is its 44px press,
+      // so the row's own padding and typography were pure overhead on top of
+      // it: the row is now exactly as tall as the control it must contain
+      // (44px instead of 50px), with the same touch target and hairline.
+      '.gpa-row { display:flex; align-items:center; gap:6px; padding:0; font-size:11px; border-top:1px solid rgba(255,255,255,0.05); } ' +
       '.gpa-row:first-child { border-top:0; } ' +
       // The per-row ADD press, for a trade the block will not write as a list.
       // Same icon-only 44px target as the swap press, and the weight keeps its
@@ -9153,7 +9158,7 @@ function _gpRunPackAll(names, opts) {
       // shrinks like the name does rather than pushing the weight off the row.
       '.gpa-to { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-wt { margin-left:auto; flex:none; font-variant-numeric:tabular-nums; color:var(--text-tertiary,#94a3b8); } ' +
-      '.gpa-tag { flex:none; font-size:9px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:2px 7px; border-radius:99px; } ' +
+      '.gpa-tag { flex:none; font-size:8.5px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:1px 6px; border-radius:99px; } ' +
       '.gpa-tag--drop { color:#fca5a5; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.30); } ' +
       '.gpa-tag--add { color:#6ee7b7; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.30); } ' +
       // A SWAP is neither half: one slot trading its row for a lighter one. Its
