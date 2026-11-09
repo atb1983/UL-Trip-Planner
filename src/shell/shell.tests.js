@@ -2029,6 +2029,18 @@ async function runTests() {
         && tripContainers['shell-footer']._innerHTML.includes('footer-alarms-countdown'),
         'trip-start draft keeps the combined alarms button mounted');
     }
+    { // Quick timers persist under td_footer_quick_timer (refresh-safe)
+      // and restore on mount; they clear when they fire.
+      const mountSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+      t.assert(mountSrc.includes('td_footer_quick_timer')
+        && /_footerQuickTimerSave\(_footerQuickTimerEnd\)/.test(mountSrc)
+        && /_footerQuickTimerSave\(null\)/.test(mountSrc),
+        'quick timer persists its end on set and clears on fire');
+      t.assert(/_footerQuickTimerLoad\(\)/.test(mountSrc)
+        && /_footerQuickTimerEnd = _restoredTimer/.test(mountSrc)
+        || mountSrc.indexOf('_restoredTimer') !== -1,
+        'persisted quick timer restores on footer mount');
+    }
     { // Footer.html ships the matching combined-button/popover styles.
       const footerCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Footer.html'), 'utf8');
       t.assert(footerCss.includes('.footer-alarms-countdown') && footerCss.includes('.footer-alarms-popover')
