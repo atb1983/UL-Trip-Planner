@@ -508,18 +508,21 @@
 
   /**
    * Record a mount attempt against a slot. When the slot is already marked
-   * mounted for the SAME widget name, count it as a duplicate re-mount
-   * (the mount will wipe + re-render live content).
+   * mounted for the SAME widget name, count it as a duplicate re-mount.
+   * When opts.willSkip is true the caller is suppressing the actual re-mount
+   * (no DOM wipe), so the scary warning is suppressed.
    * @param {HTMLElement} slot
    * @param {string} name
+   * @param {{willSkip?: boolean}} [opts]
    */
-  WidgetRegistry.prototype._noteMountAttempt = function (slot, name) {
+  WidgetRegistry.prototype._noteMountAttempt = function (slot, name, opts) {
     if (!slot || typeof slot.getAttribute !== 'function') return;
     try {
       if (slot.getAttribute('data-widget-mounted') === name) {
         this._churn.total += 1;
         this._churn.byName[name] = (this._churn.byName[name] || 0) + 1;
-        if (_churnAuditEnabled() && !this._churn.warned[name]) {
+        var _willSkip = !!(opts && opts.willSkip);
+        if (!_willSkip && _churnAuditEnabled() && !this._churn.warned[name]) {
           this._churn.warned[name] = true;
           if (typeof console !== 'undefined' && console.warn) {
             console.warn('[widget-churn] "' + name + '" mounted while already mounted — the mount wipes + re-renders live content. Skip the redundant mount or unmount first (count: ' + this._churn.byName[name] + ').');
@@ -622,7 +625,13 @@
       }
 
       try {
-        this._noteMountAttempt(slot, name);
+        var _alreadyMounted = slot.getAttribute && slot.getAttribute('data-widget-mounted') === name;
+        var _willSkip = !!(opts.skipMounted && _alreadyMounted);
+        this._noteMountAttempt(slot, name, { willSkip: _willSkip });
+        if (_willSkip) {
+          mounted.push(name);
+          continue;
+        }
         mountFn(slot, slotProps);
         mounted.push(name);
         this._markMounted(slot, name);
@@ -1055,8 +1064,9 @@
 
       try {
         var _alreadyMounted = slot.getAttribute && slot.getAttribute('data-widget-mounted') === name;
-        this._noteMountAttempt(slot, name);
-        if (opts.skipMounted && _alreadyMounted) {
+        var _willSkip = !!(opts.skipMounted && _alreadyMounted);
+        this._noteMountAttempt(slot, name, { willSkip: _willSkip });
+        if (_willSkip) {
           mounted.push(name);
           continue;
         }
