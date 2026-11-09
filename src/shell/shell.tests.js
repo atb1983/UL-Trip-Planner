@@ -1891,6 +1891,17 @@ async function runTests() {
       're-enabling geolocation restores the location badge accessibility state');
     t.assert(/\.topbar-loc-badge\.geolocation-plugin-disabled\s*\{[\s\S]*display:\s*none\s*!important;/.test(topbarCss),
       'Topbar CSS has an authoritative hidden rule for the disabled geolocation state');
+    // The badge names itself and signals that it is editable (user request:
+    // "add the prefix Home Base and if hovering over a pencil should be shown").
+    t.assert(topbarHtml.includes('topbar-loc-prefix') && topbarHtml.includes('topbar-loc-edit'),
+      'location badge carries a Home base prefix and a pencil affordance');
+    t.assert(topbarHtml.includes('data-bind="topbar-loc-name"'),
+      'the place name has its own span — the badge is no longer two spans total');
+    t.assert(/\.topbar-loc-badge\[data-td-loc-set="true"\]\s+\.topbar-loc-prefix\s*\{[^}]*display:\s*inline/.test(topbarCss),
+      'the Home base prefix only renders once a home base is set');
+    t.assert(/\.topbar-loc-badge:hover\s+\.topbar-loc-edit[\s\S]{0,160}opacity:\s*1/.test(topbarCss)
+      && /\.topbar-loc-badge:focus-visible\s+\.topbar-loc-edit/.test(topbarCss),
+      'the pencil appears on hover and on keyboard focus');
 
     // Runtime regression: execute the actual visibility helper for both
     // states so source assertions cannot mask a broken DOM transition.
