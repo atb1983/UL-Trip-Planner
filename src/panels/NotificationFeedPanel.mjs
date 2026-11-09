@@ -331,19 +331,23 @@ function _buildBodyHtml() {
   var total = undismissed.length;
   var unread = _unreadCount();
 
-  // Header bar
+  // Header: title + unread badge, then the two actions people reach for.
+  // Clear-all lives in the footer only — three clear affordances (header,
+  // footer, dismiss-all) read as a bug, not a choice.
   var headerActions = '';
   if (unread > 0) {
-    headerActions += '<button type="button" class="notif-feed-btn notif-feed-mark-all" title="Mark all as read">✓ Mark read</button>';
+    headerActions += '<button type="button" class="notif-feed-btn notif-feed-mark-all" title="' + _nfEscHtml(_nfT('notif.feed.markAllRead', 'Mark all read')) + '" aria-label="' + _nfEscHtml(_nfT('notif.feed.markAllRead', 'Mark all read')) + '">'
+      + _nfSvg('check') + '<span class="notif-feed-btn-lbl">' + _nfEscHtml(_nfT('notif.feed.markAllRead', 'Mark all read')) + '</span></button>';
   }
-  if (total > 0) {
-    headerActions += '<button type="button" class="notif-feed-btn notif-feed-dismiss-all notif-feed-clear-all" title="Clear all notifications">🗑️ Clear all</button>';
-  }
-  headerActions += '<button type="button" class="notif-feed-btn notif-feed-settings" title="Notification settings" aria-label="Notification settings">⚙️</button>';
+  headerActions += '<button type="button" class="notif-feed-btn notif-feed-settings" title="' + _nfEscHtml(_nfT('notif.feed.settings', 'Notification settings')) + '" aria-label="' + _nfEscHtml(_nfT('notif.feed.settings', 'Notification settings')) + '">' + _nfSvg('gear') + '</button>';
 
   var headerHtml = ''
     + '<div class="notif-feed-header">'
-    +   '<div class="notif-feed-title">🔔 Notification Feed</div>'
+    +   '<div class="notif-feed-title">'
+    +     '<span aria-hidden="true">🔔</span>'
+    +     '<span>' + _nfEscHtml(_nfT('notif.feed.title', 'Notifications')) + '</span>'
+    +     (unread > 0 ? '<span class="notif-feed-count">' + _nfEscHtml(_nfT('notif.feed.unreadBadge', unread + ' unread', { n: unread })) + '</span>' : '')
+    +   '</div>'
     +   '<div class="notif-feed-header-actions">'
     +     headerActions
     +   '</div>'
@@ -355,20 +359,21 @@ function _buildBodyHtml() {
     var uItems = [];
     for (var u = 0; u < upcoming.length; u++) {
       var ev = upcoming[u];
+      var cancelLabel = _nfT('notif.feed.cancelReminder', 'Cancel reminder');
       uItems.push(''
         + '<div class="notif-feed-upcoming-item">'
-        +   '<div class="notif-feed-upcoming-ico">' + (ev.icon || '⏰') + '</div>'
+        +   '<span class="notif-feed-upcoming-ico" aria-hidden="true">' + (ev.icon || '⏰') + '</span>'
         +   '<div class="notif-feed-upcoming-body">'
         +     '<div class="notif-feed-upcoming-title">' + _nfEscHtml(ev.title || 'Reminder') + '</div>'
-        +     '<div class="notif-feed-upcoming-time">⏱ ' + _fireTimeLabel(ev.atMs) + '</div>'
+        +     '<div class="notif-feed-upcoming-time">' + _fireTimeLabel(ev.atMs) + '</div>'
         +   '</div>'
-        +   '<button type="button" class="notif-feed-upcoming-cancel" data-cancel-event="' + _nfEscHtml(ev.id) + '" title="Cancel reminder" aria-label="Cancel reminder: ' + _nfEscHtml(ev.title || '') + '">✕</button>'
+        +   '<button type="button" class="notif-feed-upcoming-cancel" data-cancel-event="' + _nfEscHtml(ev.id) + '" title="' + _nfEscHtml(cancelLabel) + '" aria-label="' + _nfEscHtml(cancelLabel) + ': ' + _nfEscHtml(ev.title || '') + '">' + _nfEscHtml(_nfT('notif.feed.cancel', 'Cancel')) + '</button>'
         + '</div>'
       );
     }
     upcomingHtml = ''
       + '<div class="notif-feed-upcoming">'
-      +   '<div class="notif-feed-upcoming-label">⏰ Upcoming Reminders</div>'
+      +   '<div class="notif-feed-upcoming-label">' + _nfEscHtml(_nfT('notif.feed.upcoming', 'Upcoming reminders')) + '</div>'
       +   uItems.join('')
       + '</div>';
   }
@@ -380,9 +385,9 @@ function _buildBodyHtml() {
     if (upcoming.length === 0) {
       bodyHtml = ''
         + '<div class="notif-feed-empty">'
-        +   '<div class="notif-feed-empty-icon">🔔</div>'
-        +   '<div class="notif-feed-empty-title">All caught up!</div>'
-        +   '<div class="notif-feed-empty-sub">You\'ll see notifications here when weather alerts, celestial events, or trip reminders arrive.</div>'
+        +   '<span class="notif-feed-empty-icon" aria-hidden="true">🔔</span>'
+        +   '<div class="notif-feed-empty-title">' + _nfEscHtml(_nfT('notif.feed.emptyTitle', 'All caught up')) + '</div>'
+        +   '<div class="notif-feed-empty-sub">' + _nfEscHtml(_nfT('notif.feed.emptyBody', 'Weather alerts, celestial events, and trip reminders land here.')) + '</div>'
         + '</div>';
     }
   } else {
@@ -392,28 +397,42 @@ function _buildBodyHtml() {
       // Reminder confirmations carry data-event-id so dismissing them cancels
       // the underlying schedule (user request).
       var eventIdAttr = e.eventId ? ' data-event-id="' + _nfEscHtml(e.eventId) + '"' : '';
+      // Weather entries repeat the title verbatim in the body. Repeating it
+      // doubles the card for no information, so the body only renders when it
+      // adds something.
+      var bodyText = String(e.body || '').trim();
+      if (bodyText && bodyText === String(e.title || '').trim()) bodyText = '';
+      var dismissLabel = e.eventId
+        ? _nfT('notif.feed.cancelReminder', 'Cancel reminder')
+        : _nfT('notif.feed.dismiss', 'Dismiss');
       items.push(''
-        + '<div class="notif-feed-item" data-notif-id="' + e.id + '" data-notif-read="' + (e.read ? 'true' : 'false') + '"' + eventIdAttr + '>'
-        +   '<div class="notif-feed-item-icon">' + (e.icon || _TYPE_ICONS[e.type] || '🔔') + '</div>'
+        + '<div class="notif-feed-item" data-notif-id="' + _nfEscHtml(e.id) + '" data-notif-read="' + (e.read ? 'true' : 'false') + '"' + eventIdAttr + '>'
+        +   '<span class="notif-feed-item-icon" aria-hidden="true">' + (e.icon || _TYPE_ICONS[e.type] || '🔔') + '</span>'
         +   '<div class="notif-feed-item-body">'
-        +     '<div class="notif-feed-item-title">' + _nfEscHtml(e.title || _TYPE_LABELS[e.type] || 'Notification') + '</div>'
-        +     '<div class="notif-feed-item-text">' + _nfEscHtml(e.body || '') + '</div>'
+        +     '<div class="notif-feed-item-top">'
+        +       '<span class="notif-feed-item-dot" aria-hidden="true"></span>'
+        +       '<div class="notif-feed-item-title">' + _nfEscHtml(e.title || _TYPE_LABELS[e.type] || 'Notification') + '</div>'
+        +     '</div>'
+        +     (bodyText ? '<div class="notif-feed-item-text">' + _nfEscHtml(bodyText) + '</div>' : '')
         +     '<div class="notif-feed-item-meta">'
         // The source chip names the TRANSPORT, not "the browser". Every
       // 'browser' entry is page-initiated — `registration.showNotification`
       // called by the open tab — so it needs a live tab, and calling it
       // "Browser" reads as Web Push, which this app does not do.
       +       '<span class="notif-feed-item-type">' + (e.source === 'browser' ? _nfSourceChip('notif.feed.source.onDevice', '🔔 On this device') : _nfSourceChip('notif.feed.source.inApp', '📱 In-app only')) + '</span>'
+        +       (e.eventId ? '<span class="notif-feed-item-type notif-feed-item-reminder">⏰ ' + _nfEscHtml(_nfT('notif.feed.reminderChip', 'Reminder')) + '</span>' : '')
         +       '<span class="notif-feed-item-time">' + _relTime(e.timestamp) + '</span>'
         +     '</div>'
         +   '</div>'
-        +   '<button type="button" class="notif-feed-item-dismiss" title="' + (e.eventId ? 'Cancel reminder' : 'Dismiss') + '" aria-label="' + (e.eventId ? 'Cancel reminder' : 'Dismiss notification') + '">✕</button>'
+        +   '<button type="button" class="notif-feed-item-dismiss" title="' + _nfEscHtml(dismissLabel) + '" aria-label="' + _nfEscHtml(dismissLabel) + '">' + _nfSvg('x') + '</button>'
         + '</div>'
       );
     }
     bodyHtml = items.join('');
   }
 
+  var footerText = _nfT('notif.feed.footer', total + ' total · ' + unread + ' unread', { total: total, unread: unread });
+  var clearAllLabel = _nfT('notif.feed.clearAll', 'Clear all');
   return ''
     + '<div class="notif-feed">'
     +   headerHtml
@@ -421,11 +440,44 @@ function _buildBodyHtml() {
     +   '<div class="notif-feed-list">' + bodyHtml + '</div>'
     +   (total > 0
         ? '<div class="notif-feed-footer">'
-          + '<span>' + total + ' total · ' + unread + ' unread</span>'
-          + '<button type="button" class="notif-feed-footer-clear notif-feed-clear-all" title="Clear all notifications">Clear feed</button>'
+          + '<span>' + _nfEscHtml(footerText) + '</span>'
+          + '<button type="button" class="notif-feed-footer-clear notif-feed-clear-all" title="' + _nfEscHtml(clearAllLabel) + '">' + _nfEscHtml(clearAllLabel) + '</button>'
           + '</div>'
         : '')
     + '</div>';
+}
+
+// Panel copy through the dict when the bridge is present (EN+ES entries in
+// js/i18n-dict.mjs). `{name}` placeholders are substituted after lookup so a
+// translated template can move them around. Returns PLAIN TEXT — callers
+// escape it at the attribute/text boundary.
+function _nfT(key, fallback, vars) {
+  var out = fallback;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (typeof v === 'string' && v && v !== key) out = v;
+    }
+  } catch (_) { /* keep the literal */ }
+  if (vars) {
+    for (var k in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, k)) {
+        out = out.split('{' + k + '}').join(String(vars[k]));
+      }
+    }
+  }
+  return out;
+}
+
+// 1em stroke icons (currentColor) for the header + dismiss controls, so the
+// actions read as icon buttons instead of emoji with different baselines.
+function _nfSvg(name) {
+  var paths = {
+    check: '<path d="m5 12 4 4L19 6"/>',
+    x: '<path d="m6 6 12 12"/><path d="m18 6-12 12"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03z"/>'
+  };
+  return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || '') + '</svg>';
 }
 
 // Source-chip copy through the dict when the bridge is present, so it is
@@ -534,14 +586,23 @@ function _wireEvents(slotEl) {
       if (id) {
         _markRead(id);
         item.setAttribute('data-notif-read', 'true');
+        var unreadCount = _unreadCount();
+        var totalCount = _undismissedEntries().length;
         var unreadSpan = slotEl.querySelector('.notif-feed-footer span');
         if (unreadSpan) {
-          var unreadCount = _unreadCount();
-          var totalCount = _undismissedEntries().length;
-          unreadSpan.textContent = totalCount + ' total · ' + unreadCount + ' unread';
+          unreadSpan.textContent = _nfT('notif.feed.footer', totalCount + ' total · ' + unreadCount + ' unread', { total: totalCount, unread: unreadCount });
+        }
+        // Keep the header badge honest immediately, without a re-mount.
+        var badge = slotEl.querySelector('.notif-feed-count');
+        if (badge) {
+          if (unreadCount > 0) {
+            badge.textContent = _nfT('notif.feed.unreadBadge', unreadCount + ' unread', { n: unreadCount });
+          } else {
+            badge.remove();
+          }
         }
         var markBtn = slotEl.querySelector('.notif-feed-mark-all');
-        if (markBtn && _unreadCount() === 0) {
+        if (markBtn && unreadCount === 0) {
           markBtn.style.display = 'none';
         }
       }

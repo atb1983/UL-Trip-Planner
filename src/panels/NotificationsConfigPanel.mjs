@@ -345,13 +345,13 @@ function _notificationsConfigBuildBodyHtml(prefix, quietHours) {
     +     '<span class="notif-cfg-summary-dot" aria-hidden="true"></span>'
     +     '<span class="notif-cfg-summary-text">' + summaryText + '</span>'
     +   '</div>'
-    +   '<div class="notif-cfg-intro">Choose which alerts reach you. The master switch turns every notification off at once. Notifications are grouped by the plugin that owns them — disabling a plugin also disables its notifications.</div>'
+    +   '<div class="notif-cfg-intro">' + _t('notif.cfg.intro', 'Choose which alerts reach you. Grouped by plugin — turning a plugin off turns its alerts off too.') + '</div>'
     +   _notificationsConfigSearchBox()
     +   '<div class="notif-cfg-row notif-cfg-master">'
     +     '<span class="notif-cfg-row-icon" aria-hidden="true">🛎️</span>'
     +     '<div class="notif-cfg-body">'
     +       '<div class="notif-cfg-title">Enable notifications</div>'
-    +       '<div class="notif-cfg-desc">Master switch for all alerts. In-app feed and toast notifications work without browser permission.</div>'
+    +       '<div class="notif-cfg-desc">' + _t('notif.cfg.masterDesc', 'In-app feed and toasts work without browser permission.') + '</div>'
     +     '</div>'
     +     '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '" aria-label="Enable notifications"></button>'
     +   '</div>'
@@ -391,16 +391,22 @@ function notificationsConfigPanelMount(slotEl) {
   // Both blocks render INSIDE the .notif-cfg padded wrapper so the whole
   // panel shares the same gutter: the category status sits at the top,
   // quiet hours directly below the panel head (user request).
+  // Quiet hours is a compact card, not a second form: label + hint share a
+  // line with the switch, and the two times only become editable when the
+  // toggle is on (a disabled-looking input that still accepts a value is a
+  // trap).
   var quietHoursHtml = '<div class="notif-quiet-hours" aria-labelledby="notif-quiet-hours-title">'
     + '<div class="notif-quiet-hours-head">'
     +   '<span class="notif-quiet-hours-icon" aria-hidden="true">🌙</span>'
-    +   '<label id="notif-quiet-hours-title">Quiet hours</label>'
+    +   '<div class="notif-quiet-hours-copy">'
+    +     '<label id="notif-quiet-hours-title">' + _t('notif.quiet.title', 'Quiet hours') + '</label>'
+    +     '<p class="notif-quiet-hours-hint">' + _t('notif.quiet.hint', 'No alerts are delivered between these hours.') + '</p>'
+    +   '</div>'
+    +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch notif-quiet-switch" id="notif-quiet-hours-enabled" aria-checked="false" aria-label="' + _t('notif.quiet.enable', 'Enable quiet hours') + '"></button>'
     + '</div>'
     + '<div class="notif-quiet-hours-controls">'
-    +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch notif-quiet-switch" id="notif-quiet-hours-enabled" aria-checked="false" aria-label="Enable quiet hours"></button>'
-    +   '<span class="notif-quiet-hours-times"><input type="time" id="notif-quiet-start" value="22:00" aria-label="Quiet hours start"> <span class="notif-quiet-hours-sep">to</span> <input type="time" id="notif-quiet-end" value="07:00" aria-label="Quiet hours end"></span>'
+    +   '<span class="notif-quiet-hours-times"><input type="time" id="notif-quiet-start" value="22:00" aria-label="' + _t('notif.quiet.start', 'Quiet hours start') + '"> <span class="notif-quiet-hours-sep">' + _t('notif.quiet.to', 'to') + '</span> <input type="time" id="notif-quiet-end" value="07:00" aria-label="' + _t('notif.quiet.end', 'Quiet hours end') + '"></span>'
     + '</div>'
-    + '<p class="notif-quiet-hours-hint">No alerts are delivered between these hours.</p>'
     + '</div>';
   slotEl.innerHTML = _notificationsConfigBuildBodyHtml(categoryStatus, quietHoursHtml);
   try {
@@ -413,6 +419,14 @@ function notificationsConfigPanelMount(slotEl) {
     if (quietEnabled) quietEnabled.setAttribute('aria-checked', quiet.enabled === true ? 'true' : 'false');
     if (quietStart && quiet.start) quietStart.value = quiet.start;
     if (quietEnd && quiet.end) quietEnd.value = quiet.end;
+    // Times are only editable while quiet hours are on.
+    var syncQuietTimes = function () {
+      var on = !!quietEnabled && quietEnabled.getAttribute('aria-checked') === 'true';
+      [quietStart, quietEnd].forEach(function (el) { if (el) el.disabled = !on; });
+      var times = slotEl.querySelector('.notif-quiet-hours-times');
+      if (times) times.classList.toggle('is-off', !on);
+    };
+    syncQuietTimes();
     var quietPersist = function () {
       try {
         localStorage.setItem(_QUIET_HOURS_KEY, JSON.stringify({
@@ -425,6 +439,7 @@ function notificationsConfigPanelMount(slotEl) {
     if (quietEnabled) quietEnabled.addEventListener('click', function () {
       var nowOn = quietEnabled.getAttribute('aria-checked') === 'true';
       quietEnabled.setAttribute('aria-checked', nowOn ? 'false' : 'true');
+      syncQuietTimes();
       quietPersist();
       _notificationsConfigFlashSave(slotEl);
     });
