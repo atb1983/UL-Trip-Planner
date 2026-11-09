@@ -5605,6 +5605,9 @@
     .ha-row2 .trip-chip-pair { flex-shrink: 0; }
   }
 
+  /* Tone down hero chip emojis/icons (less colorful/distracting). */
+  .ha-row2 .trip-chip-ico { filter: grayscale(.85); opacity: .6; }
+
   /* ── Row 1-end / roadmap / timer chrome: hover-reveal of secondary chrome ──
      User request: hide the not-so-important elements while the hero is at
      rest. Two nodes join the existing chip-row / weather-detail reveal:
