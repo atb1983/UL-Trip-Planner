@@ -666,10 +666,17 @@ async function runTests() {
     // has ONE name field, and autocomplete="name" stops browsers from
     // autofilling the email prefix into it (the mechanism that stored
     // username == email prefix for the reported account).
-    t.assert(html.indexOf('id="register-username"') !== -1
-      && html.indexOf('autocomplete="name"') !== -1
-      && html.indexOf('autocomplete="username"') === -1,
+    // Scoped to the register input ON PURPOSE: `autocomplete="username"` is the
+    // CORRECT token on the sign-in email field — it is what password managers
+    // fill — so a file-wide ban failed this suite for a right attribute. The
+    // defect being pinned is the register field borrowing that token.
+    const regNameInput = (html.match(/<input[^>]*id="register-username"[^>]*>/) || [''])[0];
+    const loginEmailInput = (html.match(/<input[^>]*id="login-email"[^>]*>/) || [''])[0];
+    t.assert(regNameInput.indexOf('autocomplete="name"') !== -1
+      && regNameInput.indexOf('autocomplete="username"') === -1,
       'register name input uses autocomplete="name" (never autofills the email prefix)');
+    t.assert(loginEmailInput.indexOf('autocomplete="username"') !== -1,
+      'sign-in email keeps autocomplete="username" so password managers fill it');
     t.assert(html.indexOf('data-i18n="auth.name.label"') !== -1 && html.indexOf('>Name<') !== -1,
       'register field is labeled Name (not Username)');
     t.assert(html.indexOf('auth.username.label') === -1 && html.indexOf('auth.username.placeholder') === -1,
