@@ -8514,7 +8514,21 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.footer.checkGearName': 'Gear pack',
     'at.footer.checksOpenOne': '{n} open',
     'at.footer.checksOpen': '{n} open',
-    'at.footer.checksNote': 'Optional reviews — they never block your start.',
+    // The list's caption. It used to say "they never block your start" while a
+    // serious hazard in the very same list DOES block it (the row is tagged
+    // Required), so the caption now draws the line where the app does: the meal
+    // plan and the pack are optional, a serious hazard is not.
+    'at.footer.checksNote': 'Meals and gear are optional. Serious hazards must be reviewed before you start.',
+    // The phase's counts (Brief node + the list's header), and the per-row tags
+    // that say which half of the count a row belongs to. EN keeps the mockup's
+    // count-first shape; ES names the two halves so no adjective has to agree
+    // with a number.
+    'at.footer.checksCount': '{r} required · {o} optional',
+    'at.footer.checksRequiredOnly': '{n} required',
+    'at.footer.checksOptionalLeft': '{n} optional left',
+    'at.footer.checkTagRequired': 'Required',
+    'at.footer.checkTagOptional': 'Optional',
+    'at.footer.checksAriaRequired': 'Pre-departure checks — {r} required, {o} optional: {what}',
     'at.footer.checkWarnSub': 'See what the forecast flags on this route',
     // The pre-departure rows: LABEL is the subject (+count), the second line is
     // the STATE, and the word "optional" lives once in the list's caption and
@@ -17297,7 +17311,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.footer.checkGearName': 'Equipo',
     'at.footer.checksOpenOne': '{n} pendiente',
     'at.footer.checksOpen': '{n} pendientes',
-    'at.footer.checksNote': 'Revisiones opcionales — nunca bloquean tu salida.',
+    'at.footer.checksNote': 'Las comidas y el equipo son opcionales. Los avisos graves deben revisarse antes de salir.',
+    'at.footer.checksCount': 'Obligatorio: {r} · Opcional: {o}',
+    'at.footer.checksRequiredOnly': 'Obligatorio: {n}',
+    'at.footer.checksOptionalLeft': 'Opcional: {n}',
+    'at.footer.checkTagRequired': 'Obligatorio',
+    'at.footer.checkTagOptional': 'Opcional',
+    'at.footer.checksAriaRequired': 'Comprobaciones antes de salir — obligatorio: {r}, opcional: {o}: {what}',
     'at.footer.checkWarnSub': 'Mira qué señala el pronóstico en esta ruta',
     'at.footer.warnRowLabel': '{n} advertencia{s}',
     'at.footer.warnAriaOpen': 'Revisar {n} advertencia{s}',

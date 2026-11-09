@@ -6711,11 +6711,67 @@
      blocks" contract ONCE, so the three rows can spend their second line on
      what a press does instead of repeating the disclaimer in every label. */
   .predep-checks-note {
-    margin: 0 2px 1px;
+    margin: 0 2px 7px;
     font-size: 10.5px;
     font-weight: 650;
     line-height: 1.35;
     color: var(--text-tertiary, #64748b);
+  }
+  /* The list's header: the phase name on the left, what is LEFT on the right.
+     The count is the same string the Brief node shows, so the node and the open
+     list cannot disagree about how much of Brief is still owed. */
+  .predep-checks-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 2px 4px;
+  }
+  .predep-checks-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .predep-checks-count {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+    color: var(--text-tertiary, #64748b);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .predep-checks-count:empty { display: none; }
+  /* A row's Required/Optional tag. The tags are what let this list hold a row
+     that BLOCKS the start beside rows that do not, without three alert-coloured
+     slabs: the tone stays in the left bar, the tag says which half it is. */
+  .predep-checks-row-tag {
+    flex: 0 0 auto;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-tertiary, #64748b);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .predep-checks-row-tag:empty { display: none; }
+  .predep-checks-row-tag.is-required {
+    border-color: rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+  }
+  .predep-checks-panel .hint-warn-btn.is-required {
+    border-left-color: rgba(239, 68, 68, 0.95);
+    background: rgba(239, 68, 68, 0.07);
+  }
+  .predep-checks-panel .hint-warn-btn.is-required:hover {
+    background: rgba(239, 68, 68, 0.12);
   }
   /* A ROW, not a pill: full width, sentence case, 44px tall, left aligned, and
      built on a grid of its own — ICON TILE | label + what the press does | ›.

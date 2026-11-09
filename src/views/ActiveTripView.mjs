@@ -1987,7 +1987,18 @@ var AT_HERO_TEMPLATE = `
            emoji-presentation audit already lists for an eventual SVG swap —
            the tile behind them is what makes them a deliberate icon slot rather
            than a glyph floating in a sentence. -->
-      <div class="predep-checks-note" data-i18n="at.footer.checksNote">Optional reviews — they never block your start.</div>
+      <!-- The list's header: the phase's name and what is LEFT inside it. The
+           count is written by atHydrateDeployBtn from atPredepChecksCountText,
+           the SAME string the Brief node shows — a node that says "1 required"
+           over a header with no count (or a different one) would be two claims
+           about one phase. The caption below draws the required/optional line
+           where the app draws it: the caption used to promise that nothing in
+           this list blocks the start, which the required row contradicts. -->
+      <div class="predep-checks-head">
+        <span class="predep-checks-title" data-i18n="at.footer.checks">Pre-departure checks</span>
+        <span class="predep-checks-count" data-bind="at-predep-checks-count"></span>
+      </div>
+      <div class="predep-checks-note" data-i18n="at.footer.checksNote">Meals and gear are optional. Serious hazards must be reviewed before you start.</div>
       <!-- Warning action: shown only while unconfirmed weather advisories
            exist — the hint text carries the red/yellow (HIGH/MED) breakdown,
            and this button opens the hazards review (atReviewHazards). -->
@@ -1997,6 +2008,10 @@ var AT_HERO_TEMPLATE = `
           <span class="warn-btn-label predep-checks-row-label">Warnings</span>
           <span class="predep-checks-row-sub">See what the forecast flags on this route</span>
         </span>
+        <!-- Required while a serious advisory is unacknowledged; Optional for a
+             MED-only caution. Written by atHydrateDeployBtn from the same
+             reading that chose the row's severity, never a static label. -->
+        <span class="predep-checks-row-tag" data-bind="at-predep-checks-tag-warn"></span>
         <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
       <!-- Hydration & nutrition: BETWEEN the weather and gear rows, because
@@ -2014,6 +2029,7 @@ var AT_HERO_TEMPLATE = `
           <span class="hydration-btn-label predep-checks-row-label">Meals &amp; water</span>
           <span class="predep-checks-row-sub">Nothing planned yet</span>
         </span>
+        <span class="predep-checks-row-tag" data-i18n="at.footer.checkTagOptional">Optional</span>
         <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
       <!-- Gear pack: shown while the trip is pre-deploy and the pack has not
@@ -2026,6 +2042,7 @@ var AT_HERO_TEMPLATE = `
           <span class="gear-btn-label predep-checks-row-label">Gear pack</span>
           <span class="predep-checks-row-sub">Nothing packed yet</span>
         </span>
+        <span class="predep-checks-row-tag" data-i18n="at.footer.checkTagOptional">Optional</span>
         <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
     </div>
@@ -8766,6 +8783,24 @@ function atHydrateStepper(canvas) {
   var cautionLabel = warnCounts.med === 1
     ? _atT('at.roadmap.cautionOne', '1 caution advisory')
     : _atT('at.roadmap.cautionMany', '{n} caution advisories', { n: warnCounts.med || 0 });
+  // The Brief node's line while planning says what is LEFT in the phase, from
+  // the same reading the checks list uses (atPredepCheckState): a blocking
+  // hazard first, then the optional reviews still owed. Only when nothing is
+  // owed does it fall back to the conditions question it used to ask outright —
+  // and a MED-only caution keeps its own wording, because "1 optional left"
+  // would not say that a warning is on the route.
+  var briefSub = atPredepCheckState('pre-deploy', cs);
+  var briefStepState = state !== 'pre-deploy'
+    ? _atT('at.roadmap.briefComplete', 'Brief complete ✓')
+    : ((briefSub.required > 0 || (wxSatisfied && briefSub.optional > 0))
+      ? atPredepChecksCountText(briefSub)
+      : (redPending
+        ? _atT('at.roadmap.reviewAdvisories', 'Review advisories')
+        : (forecastPending
+          ? (yellowOnly ? cautionLabel : _atT('at.roadmap.confirmForecast', 'Confirm forecast'))
+          : (gearStepActive
+            ? _atT('at.roadmap.reviewGear', 'Review gear pack')
+            : _atT('at.roadmap.readyToStart', 'Ready to start')))));
   // Wrap node (user request 2026-09): name the finish line. The roadmap's last
   // node is where the trip ENDS, so when the draft carries a destination the
   // node reads "Ends at <place>" instead of the bare "Locked" placeholder — the
@@ -8815,7 +8850,7 @@ function atHydrateStepper(canvas) {
   var wrapName = stageLabel('wrap', 'Wrap');
   var phaseDefs = [
     { key: 'weather', label: briefName.label, i18nKey: briefName.i18nKey, icon: '🌤️', title: _atT('at.roadmap.briefTitle', 'Brief — review the weather advisories'),
-      state: state === 'pre-deploy' ? (redPending ? _atT('at.roadmap.reviewAdvisories', 'Review advisories') : (forecastPending ? (yellowOnly ? cautionLabel : _atT('at.roadmap.confirmForecast', 'Confirm forecast')) : (gearStepActive ? _atT('at.roadmap.reviewGear', 'Review gear pack') : _atT('at.roadmap.readyToStart', 'Ready to start')))) : _atT('at.roadmap.briefComplete', 'Brief complete ✓'),
+      state: briefStepState,
       cls: state === 'pre-deploy' ? 'active' : 'done' },
     { key: 'ontrail', label: ontrailName.label, i18nKey: ontrailName.i18nKey, icon: '🥾', title: _atT('at.roadmap.onTrailTitle', 'On Trail — monitor the live trip and record notes'),
       state: state === 'active' ? _atT('at.roadmap.inProgress', 'In progress') : (state === 'complete' ? _atT('at.roadmap.tripComplete', 'Trip complete ✓') : _atT('at.roadmap.locked', 'Locked')),
@@ -9429,6 +9464,60 @@ function atFooterReviewPending(state, cs) {
   return false;
 }
 
+// ── The Brief phase's sub-steps, read ONCE ──────────────────────────
+// ONE reading of "what is still owed inside Brief", shared by the checks list
+// (which rows render, what each is tagged), the list's header count, the chip's
+// count/name, and the Brief node's own state line. It used to be asked
+// separately by each consumer — the rows, then `openChecks`, then the node's
+// own if-chain — and three readings of one question is how a node could say
+// "Ready to start" over a list that still held two reviews.
+//
+// `required` is the ONE blocking sub-step: an unacknowledged serious (HIGH)
+// advisory, which the Brief cannot skip and the red CTA performs. Everything
+// else the list can hold is optional by contract — the meal plan, the pack,
+// and a MED-only caution the walker may start over. The optional rows reuse
+// their own visibility predicates verbatim (atFooterMealPlanPillShown /
+// atFooterGearPillShown), so a tag cannot outlive the row that owns it.
+function atPredepCheckState(state, cs) {
+  state = state || atDeriveTripState();
+  cs = cs || tdTripConfirmState || atLoadConfirmState();
+  if (state !== 'pre-deploy') {
+    return { warn: false, warnRequired: false, meals: false, gear: false, required: 0, optional: 0 };
+  }
+  var redPending = atHazardsNeedAcknowledgement(cs);
+  var counts = atWeatherWarningCounts();
+  var wxConfirmed = !!(cs && cs.weatherConfirmed);
+  // ONE row, two severities: a serious advisory that is not acknowledged is the
+  // required check; a MED-only caution is the same subject as an optional one
+  // (the row's amber "you can start anyway" case). The conditions row used to
+  // exist only for the MED half — the HIGH half was the red CTA alone, which
+  // left the phase's blocking sub-step out of the phase's own list.
+  var warn = !!redPending || (!wxConfirmed && counts.high === 0 && counts.med > 0);
+  var meals = atFooterMealPlanPillShown(state, cs);
+  var gear = atFooterGearPillShown(state, cs);
+  return {
+    warn: warn,
+    warnRequired: !!redPending,
+    meals: meals,
+    gear: gear,
+    required: redPending ? 1 : 0,
+    optional: ((warn && !redPending) ? 1 : 0) + (meals ? 1 : 0) + (gear ? 1 : 0),
+  };
+}
+
+// The count line the Brief node and the list's header both show: what is LEFT,
+// split by whether it can stop the start. Never "0 required" — an empty half is
+// simply not said.
+function atPredepChecksCountText(sub) {
+  if (sub && sub.required > 0) {
+    return sub.optional > 0
+      ? _atT('at.footer.checksCount', '{r} required · {o} optional', { r: sub.required, o: sub.optional })
+      : _atT('at.footer.checksRequiredOnly', '{n} required', { n: sub.required });
+  }
+  var n = (sub && sub.optional) || 0;
+  return _atT('at.footer.checksOptionalLeft', '{n} optional left', { n: n });
+}
+
 // How many servings this trip's meal plan holds — 0 when the surface has no
 // meal store at all.
 //
@@ -9990,19 +10079,38 @@ function atHydrateDeployBtn(canvas) {
     }
   }
   if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : (gearHintActive ? '🎒' : ((state === 'active' && liveWx) ? (liveWx.kind === 'rain' ? '🌧️' : '💨') : ((state !== 'active' && wxConfirmed && ackSummary) ? '✅' : '👉'))));
+  // The phase's sub-steps, read ONCE (see atPredepCheckState). The row
+  // displays, the chip's count and the list's own count line all come from
+  // this — a second reading is how the list and its caption drifted apart.
+  var checksSub = atPredepCheckState(state, cs);
   var warnBtn = canvas.querySelector('#at-footer-warn-btn');
-  var showWarn = state === 'pre-deploy' && !wxConfirmed && !redPending && warnCounts.high === 0 && warnCounts.med > 0;
+  var showWarn = checksSub.warn;
   if (warnBtn) {
     if (warnBtn.style) warnBtn.style.display = showWarn ? '' : 'none';
     if (showWarn) {
       if (typeof warnBtn.removeAttribute === 'function') warnBtn.removeAttribute('hidden');
-      if (warnBtn.classList && typeof warnBtn.classList.add === 'function') {
-        warnBtn.classList.add('warn-amber');
+      // SEVERITY, not a second rule: a MED-only caution is the amber "you can
+      // start anyway" row; an unacknowledged serious advisory is the ONE
+      // required check in this list and keeps the row's default red chrome.
+      // Both are the same element — the row was written for the MED case and
+      // used to hide entirely for HIGH, which left the phase's blocking
+      // sub-step with no entry in the phase's own list.
+      if (warnBtn.classList) {
+        if (checksSub.warnRequired) {
+          if (typeof warnBtn.classList.remove === 'function') warnBtn.classList.remove('warn-amber');
+          if (typeof warnBtn.classList.add === 'function') warnBtn.classList.add('is-required');
+        } else {
+          if (typeof warnBtn.classList.add === 'function') warnBtn.classList.add('warn-amber');
+          if (typeof warnBtn.classList.remove === 'function') warnBtn.classList.remove('is-required');
+        }
       }
       // LABEL = the subject and its count; SECOND LINE = the state (user
       // request: "remove duplicated info"). "(optional)" is not repeated here —
-      // the list's caption and the chip's accessible name say it once.
-      var warnCount = warnCounts.med;
+      // the tags on the rows and the list's caption say it once.
+      // A required row counts EVERY severity it is asking about: with a HIGH
+      // advisory and no MED, `warnCounts.med` alone printed "0 warnings" over
+      // the row that blocks the start.
+      var warnCount = checksSub.warnRequired ? (warnCounts.high + warnCounts.med) : warnCounts.med;
       var _wS = warnCount !== 1 ? 's' : '';
       var warnLabel = (typeof warnBtn.querySelector === 'function' ? warnBtn.querySelector('.warn-btn-label') : null) || warnBtn;
       if (typeof warnLabel.textContent !== 'undefined') {
@@ -10019,9 +10127,26 @@ function atHydrateDeployBtn(canvas) {
         ? warnBtn.querySelector('.predep-checks-row-sub')
         : null;
       if (warnSub && typeof warnSub.textContent !== 'undefined') warnSub.textContent = warnSubText;
+      // The row's tag, written from the SAME reading that chose its severity.
+      var warnTag = (typeof warnBtn.querySelector === 'function')
+        ? warnBtn.querySelector('.predep-checks-row-tag')
+        : null;
+      var warnTagText = checksSub.warnRequired
+        ? _atT('at.footer.checkTagRequired', 'Required')
+        : _atT('at.footer.checkTagOptional', 'Optional');
+      if (warnTag && typeof warnTag.textContent !== 'undefined') {
+        warnTag.textContent = warnTagText;
+        if (warnTag.classList && typeof warnTag.classList.toggle === 'function') {
+          warnTag.classList.toggle('is-required', checksSub.warnRequired);
+        }
+      }
       if (typeof warnBtn.setAttribute === 'function') {
-        var warnAria = _atT('at.footer.warnAriaOpen', 'Review {n} warning{s}', { n: warnCount, s: _wS }) +
-          ' \u2014 ' + warnSubText;
+        // The tag is visible text inside a button whose accessible name is its
+        // own aria-label, so the name has to carry it or the distinction is
+        // colour-only for a screen reader.
+        var warnAria = warnTagText + ' \u2014 '
+          + _atT('at.footer.warnAriaOpen', 'Review {n} warning{s}', { n: warnCount, s: warnCount !== 1 ? 's' : '' })
+          + ' \u2014 ' + warnSubText;
         warnBtn.setAttribute('aria-label', warnAria);
         warnBtn.setAttribute('title', warnAria);
       }
@@ -10029,6 +10154,7 @@ function atHydrateDeployBtn(canvas) {
       warnBtn.setAttribute('hidden', '');
       if (warnBtn.classList && typeof warnBtn.classList.remove === 'function') {
         warnBtn.classList.remove('warn-amber');
+        warnBtn.classList.remove('is-required');
       }
     }
   }
@@ -10045,7 +10171,7 @@ function atHydrateDeployBtn(canvas) {
   // hint, the pill's own label/aria/title, and the weather CTA's "gear also
   // pending" note.
   var gearBtn = canvas.querySelector('#at-footer-gear-btn');
-  var showGearBtn = atFooterGearPillShown(state, cs);
+  var showGearBtn = checksSub.gear;
   if (gearBtn) {
     if (gearBtn.style) gearBtn.style.display = showGearBtn ? '' : 'none';
     if (showGearBtn) {
@@ -10086,7 +10212,7 @@ function atHydrateDeployBtn(canvas) {
   // stand-down rule (see atFooterMealPlanPillShown) — it is a nudge, not a
   // gate: the green START stays up and nothing waits on the plan.
   var mealBtn = canvas.querySelector('#at-footer-hydration-btn');
-  var showMealBtn = atFooterMealPlanPillShown(state, cs);
+  var showMealBtn = checksSub.meals;
   if (mealBtn) {
     if (mealBtn.style) mealBtn.style.display = showMealBtn ? '' : 'none';
     if (showMealBtn) {
@@ -10142,8 +10268,14 @@ function atHydrateDeployBtn(canvas) {
   if (showGearBtn) owedNames.push(_atT('at.footer.checkGearName', 'Gear pack'));
   var owedWhat = owedNames.join(' \u00B7 ');
   var checksChip = canvas.querySelector('#at-predep-checks-chip');
+  // The list's own header count: the same string the Brief node shows, so the
+  // node and the open list can never state two different remains.
+  var checksCountEl = canvas.querySelector('[data-bind="at-predep-checks-count"]');
   if (checksChip) {
     var showChecks = state === 'pre-deploy' && openChecks > 0;
+    if (checksCountEl && typeof checksCountEl.textContent !== 'undefined') {
+      checksCountEl.textContent = showChecks ? atPredepChecksCountText(checksSub) : '';
+    }
     if (checksChip.style) checksChip.style.display = showChecks ? '' : 'none';
     var checksWhat = (typeof checksChip.querySelector === 'function')
       ? checksChip.querySelector('[data-bind="at-predep-checks-what"]')
@@ -10164,21 +10296,37 @@ function atHydrateDeployBtn(canvas) {
       if (typeof checksChip.setAttribute === 'function') {
         // The count AND the names: an icon-only chip (≤900px) still announces
         // which reviews are open, so nothing is hidden behind the press.
-        checksChip.setAttribute('aria-label', owedWhat
-          ? _atT('at.footer.checksAriaNamed',
-              'Pre-departure checks \u2014 {n} optional reviews open: {what}',
-              { n: openChecks, what: owedWhat })
-          : _atT('at.footer.checksAriaOpen',
-              'Pre-departure checks \u2014 {n} optional reviews open', { n: openChecks }));
+        //
+        // A REQUIRED check is not an optional review, and the name must not call
+        // it one: checksAriaOpen/Named say "optional reviews open", which is
+        // true of the meal plan and the pack and false of a serious advisory the
+        // app will not start past. One name per state.
+        if (checksSub.required > 0) {
+          checksChip.setAttribute('aria-label', _atT('at.footer.checksAriaRequired',
+            'Pre-departure checks \u2014 {r} required, {o} optional: {what}',
+            { r: checksSub.required, o: checksSub.optional, what: owedWhat }));
+        } else {
+          checksChip.setAttribute('aria-label', owedWhat
+            ? _atT('at.footer.checksAriaNamed',
+                'Pre-departure checks \u2014 {n} optional reviews open: {what}',
+                { n: openChecks, what: owedWhat })
+            : _atT('at.footer.checksAriaOpen',
+                'Pre-departure checks \u2014 {n} optional reviews open', { n: openChecks }));
+        }
       }
-      // First reveal of this mount: apply the persisted expansion (an absent
-      // record opens the list). Later repaints leave the user's own toggle be.
-      if (!atPredepChecksShown) atPredepChecksSetOpen(canvas, atPredepChecksPrefOpen(), false);
+      // The list mounts OPEN while a check can BLOCK the start: the required
+      // sub-step is the phase's whole answer, and leaving it behind a closed
+      // chip made the node's "1 required" point at nothing. Otherwise the
+      // first reveal applies the persisted expansion (an absent record opens
+      // the list) and later repaints leave the user's own toggle be.
+      if (checksSub.required > 0) atPredepChecksSetOpen(canvas, true, false);
+      else if (!atPredepChecksShown) atPredepChecksSetOpen(canvas, atPredepChecksPrefOpen(), false);
     } else {
       if (typeof checksChip.setAttribute === 'function') checksChip.setAttribute('hidden', '');
       // Nothing is owed: the list must not stay open over an empty footer. The
       // preference is NOT rewritten — this is the state, not the user's choice.
       atPredepChecksSetOpen(canvas, false, false);
+      if (checksCountEl && typeof checksCountEl.textContent !== 'undefined') checksCountEl.textContent = '';
     }
     atPredepChecksShown = showChecks;
   }
