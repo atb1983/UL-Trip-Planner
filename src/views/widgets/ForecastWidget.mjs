@@ -666,8 +666,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         '<span class="fc-loc-pill">' +
           '<span>📍</span> <b data-bind="fc-meta-loc">--</b>' +
         '</span>' +
-        '<select class="fc-loc-select" id="fc-loc-select" aria-label="Select location or waypoint">' +
-          '<option value="base" selected>📍 Base Location</option>' +
+        '<select class="fc-loc-select" id="fc-loc-select" aria-label="' + _esc(_t('widget.forecast.loc.ariaTrip', 'Select location or waypoint')) + '">' +
+          '<option value="base" selected>📍 ' + _esc(_t('widget.forecast.loc.base', 'Base Location')) + '</option>' +
         '</select>' +
         '<span class="fc-loc-arrow" aria-hidden="true">▾</span>' +
         '<button type="button" class="fc-loc-info" id="fc-loc-info" hidden aria-haspopup="dialog" aria-label="' + _esc(_t('shell.sheet.title.place-details', 'Location Details')) + '"></button>' +
@@ -1403,7 +1403,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
 
       var isToday = di === 0;
-      var dayLabel = isToday ? 'Today' : _esc(day.weekday || '');
+      var dayLabel = isToday ? _t('widget.common.today', 'Today') : _esc(day.weekday || '');
       var grade2 = _tempGradeClass(high);
 
       // Trip range highlight (user request).
@@ -1441,11 +1441,12 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // keeps the visible label and the amount travels in the title, which is
       // where a narrow card can state it without wrapping the strip.
       var dayMm = precipMmText(maxMm);
-      setText('fc-rain-' + di, maxRain > 0 ? Math.round(maxRain) + '% rain' : '');
+      setText('fc-rain-' + di, maxRain > 0 ? _t('widget.forecast.rainShort', '{pct}% rain').replace('{pct}', String(Math.round(maxRain))) : '');
       var rainEl = slotEl.querySelector('[data-bind="fc-rain-' + di + '"]');
       if (rainEl) {
         if (dayMm && maxRain > 0) {
-          var rainTip = Math.round(maxRain) + '% rain chance · ' + dayMm;
+          var rainChance = _t('widget.forecast.rainChanceShort', '{pct}% rain chance').replace('{pct}', String(Math.round(maxRain)));
+          var rainTip = rainChance + ' · ' + dayMm;
           rainEl.setAttribute('title', rainTip);
           rainEl.setAttribute('aria-label', rainTip);
         } else if (rainEl.removeAttribute) {

@@ -2394,7 +2394,7 @@ var AT_CANVAS_TEMPLATE =
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" data-i18n-aria-label="at.nav.backDashboardAria" aria-label="Back to Dashboard" data-i18n="at.nav.backDashboard">← Dashboard</button>' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">← Trip Designer</button>' +
     '<div class="at-canvas-title-group">' +
-      '<h2 class="at-canvas-title">Current Trip</h2>' +
+      '<h2 class="at-canvas-title" data-i18n="at.canvas.title">Current Trip</h2>' +
     '</div>' +
   '</div>' +
   AT_HERO_TEMPLATE +
