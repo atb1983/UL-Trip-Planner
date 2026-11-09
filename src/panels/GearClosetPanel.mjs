@@ -1965,9 +1965,27 @@
         actBuckets[_toks[_at]] = (actBuckets[_toks[_at]] || 0) + 1;
       }
     }
+    // CANONICAL activity order, not item count (user report: a closet with 37
+    // walks and 37 hikes listed Walk before Hiking). The vocabulary's order is
+    // GearKit's `ACT_BASE_COLORS` key order — the same order the optimizer's
+    // ribbon and the fixture vocabulary use (hiking, walk, running, cycling).
+    // Activities the map does not name fall in alphabetically after them, and
+    // the 'any' pseudo-bucket stays last.
+    var _actRank = {};
+    try {
+      var _gkActs = (typeof window !== 'undefined' && window.GearKit && window.GearKit.ACT_BASE_COLORS) || null;
+      if (_gkActs) {
+        var _gkIds = Object.keys(_gkActs);
+        for (var _gr = 0; _gr < _gkIds.length; _gr++) _actRank[_gkIds[_gr]] = _gr;
+      }
+    } catch (_) {}
     var actKeys = Object.keys(actBuckets).sort(function (a, b) {
       if (a === 'any') return 1; if (b === 'any') return -1;
-      return (actBuckets[b] || 0) - (actBuckets[a] || 0);
+      var ra = _actRank[a], rb = _actRank[b];
+      if (ra != null && rb != null) return ra - rb;
+      if (ra != null) return -1;
+      if (rb != null) return 1;
+      return a < b ? -1 : (a > b ? 1 : 0);
     });
     var actSelectable = actKeys.filter(function (k) { return k !== 'any'; });
 
