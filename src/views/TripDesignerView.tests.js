@@ -21770,6 +21770,14 @@ async function runTests() {
       'the presets gate keeps the first row (preset-first flow is unchanged)');
     t.assert(!/\.td-canvas-side \{[^}]*grid-row: auto;/.test(block),
       'the rail is no longer stacked wholesale BELOW the form');
+    // The desktop rail sits in row 2 ONLY. Spanning `1 / 3` made a tall rail
+    // distribute its extra height across the banner's row too, opening a dead
+    // band between the presets banner and the first form section whenever the
+    // sections were collapsed (user report 2026-11).
+    const sideBase = htmlSrc.slice(htmlSrc.indexOf('  .td-canvas-side {'), htmlSrc.indexOf('  .td-canvas-side {') + 900);
+    t.assert(/grid-row: 2;/.test(sideBase)
+      && !/grid-row: 1 \/ 3;/.test(sideBase),
+      'the desktop rail starts at row 2, so the banner row sizes to the banner alone');
 
     // The counter a phone user needs is already in the sticky bar (audit §1
     // option 3): the bar states the count + the missing field names.

@@ -2594,7 +2594,17 @@
     gap: 12px;
     min-width: 0;
     grid-column: 2;
-    grid-row: 1 / 3;
+    /* ROW 2 ONLY — it used to be `1 / 3`, which spanned the banner's row and
+       the forms' row. A spanning item taller than the rows it covers makes the
+       grid distribute its extra height across BOTH spanned tracks, so a tall
+       side column inflated row 1 and left a huge dead band between the presets
+       banner and the first form section (user report 2026-11, and "sometimes"
+       because it only happened while the sections were collapsed — an expanded
+       form row was already taller than the rail, so there was no extra space to
+       distribute). Starting at row 2 sizes row 1 to the banner alone; the rail
+       now begins level with the first form section, which is the content it
+       describes. */
+    grid-row: 2;
     position: relative;
   }
   /* ── Sidebar collapse toggle ─────────────────────────────── */
