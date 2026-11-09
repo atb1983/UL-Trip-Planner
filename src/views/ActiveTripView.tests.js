@@ -8350,6 +8350,88 @@ tester.group('Group 24-D5d — the gear hint opens the gear checklist directly',
 // atRehydrateWeatherHeroes() now re-runs the deploy hydration for the
 // deployed AT canvas; this pins that the footer hint picks up warnings
 // that appear after the initial render.
+// ── Group 24-D5e: a weather acknowledgment expires with the forecast it graded
+// User report 2026-11: after acknowledging the conditions, editing the trip's
+// start time, date or duration kept the acknowledgment, so the pre-departure
+// step stayed "done" for a forecast nobody had looked at. The press now stamps
+// the WINDOW it graded, and loading a state whose stamp no longer matches
+// revokes the confirmation — in memory and on disk — so every surface agrees.
+tester.group('Group 24-D5e — a weather acknowledgment expires with its trip window', function () {
+  var KEY = 'td_active_trip_confirm_state';
+  var DRAFT_KEY = 'td_shell_designer_draft';
+  var fresh = function () { return runOrchestratorInSandbox(makeDefaultSandboxWindow()); };
+  var seedDraft = function (sb, patch) {
+    var draft = { origin: 'Mock City', activity: 'hike', startDate: '2026-12-01T08:00', durationDays: 2, intensity: 'mod' };
+    for (var k in (patch || {})) draft[k] = patch[k];
+    sb.window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  };
+  var state = function (patch) {
+    var cs = { weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', weatherAckSig: '', tripState: 'pre-deploy' };
+    for (var k in (patch || {})) cs[k] = patch[k];
+    return JSON.stringify(cs);
+  };
+  var sigOf = function (sb) {
+    var fn = sb.window.atWeatherAckSignature || (typeof sb.atWeatherAckSignature === 'function' ? sb.atWeatherAckSignature : null);
+    return (typeof fn === 'function') ? fn() : '';
+  };
+
+  // The real signature is derived from the draft — never a test stub.
+  var sb = fresh();
+  seedDraft(sb, {});
+  var sig = sigOf(sb);
+  tester.assert(typeof sig === 'string' && sig.length > 0,
+    'the acknowledgment signature is derived from the trip draft (got ' + JSON.stringify(sig) + ')');
+
+  // A different start date is a different forecast → the acknowledgment goes.
+  sb.window.localStorage.setItem(KEY, state({ weatherConfirmed: true, packedComplete: true, weatherAckSig: sig }));
+  seedDraft(sb, { startDate: '2026-12-09T06:00' });
+  var stale = sb.window.atLoadConfirmState();
+  tester.assert(stale.weatherConfirmed === false,
+    'an acknowledgment stamped for another window no longer counts');
+  tester.assert(stale.packedComplete === true,
+    'and nothing else in the confirm state is disturbed');
+  var onDisk = null;
+  try { onDisk = JSON.parse(sb.window.localStorage.getItem(KEY) || 'null'); } catch (_) { onDisk = null; }
+  tester.assert(!!onDisk && onDisk.weatherConfirmed === false,
+    'the revocation is persisted, so every other surface reads the same answer (got ' + JSON.stringify(onDisk) + ')');
+
+  // Same window → the acknowledgment stands.
+  sb = fresh();
+  seedDraft(sb, {});
+  sb.window.localStorage.setItem(KEY, state({ weatherConfirmed: true, weatherAckSig: sigOf(sb) }));
+  tester.assert(sb.window.atLoadConfirmState().weatherConfirmed === true,
+    'an acknowledgment for the SAME window is kept');
+
+  // A duration edit is also a different forecast.
+  seedDraft(sb, { durationDays: 4 });
+  tester.assert(sb.window.atLoadConfirmState().weatherConfirmed === false,
+    'a duration change revokes it too — the window it graded is gone');
+
+  // A state written before the signature existed is never revoked by the
+  // migration — there is nothing to compare it against.
+  sb = fresh();
+  seedDraft(sb, {});
+  sb.window.localStorage.setItem(KEY, state({ weatherConfirmed: true }));
+  tester.assert(sb.window.atLoadConfirmState().weatherConfirmed === true,
+    'a state written before the signature existed is left alone');
+
+  // No draft to compare against → nothing revoked either.
+  sb = fresh();
+  sb.window.localStorage.setItem(KEY, state({ weatherConfirmed: true, weatherAckSig: 'window:old' }));
+  tester.assert(sb.window.atLoadConfirmState().weatherConfirmed === true,
+    'an unknown window cannot revoke an acknowledgment');
+
+  // The confirmation path stamps the window it graded. (The press itself is
+  // gated on the hazard review, which needs a rendered canvas this sandbox
+  // does not have — so the stamp is asserted on the function that owns it.)
+  sb = fresh();
+  seedDraft(sb, {});
+  var confirmFn = sb.window.globalConfirmWeather || sb.globalConfirmWeather || null;
+  var confirmSrc = (typeof confirmFn === 'function') ? String(confirmFn) : '';
+  tester.assert(/weatherAckSig\s*=\s*atWeatherAckSignature\(\)/.test(confirmSrc),
+    'confirming the conditions stamps the window it graded (got ' + confirmSrc.slice(0, 140) + ')');
+});
+
 tester.group('Group 24-D5c — weather update re-hydrates the deploy footer (no stale "No major concerns")', function () {
   // Instrumented shell-canvas: captures the footer-hint text while
   // returning benign stubs for everything else the hero/deploy hydrators
