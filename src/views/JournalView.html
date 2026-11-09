@@ -177,7 +177,7 @@
    */
   window.globalQuickVibeLog = function (vibe) {
     window.globalSetJournalOption('trip', vibe);
-    globalShowToast(`Mission marked as ${vibe.toUpperCase()}!`);
+    globalShowToast(((window.globalT&&window.globalT('toast.journal.marked','Mission marked as {vibe}!'))||'Mission marked as {vibe}!').replace('{vibe}', String(vibe||'').toUpperCase()));
 
     // If it's a simple mission, jump straight to the summary
     if (window.journalWizardConfig?.isSimpleMission) {
@@ -444,7 +444,7 @@
    */
   window.globalSearchUnsplashForTrip = async function () {
     const loc = lastApiResult?.weather?.location || lastApiResult?.cityInput || "mountain";
-    globalShowToast(`📡 Searching Unsplash for "${loc}"...`);
+    globalShowToast(((window.globalT&&window.globalT('toast.journal.searchingUnsplash','📡 Searching Unsplash for \"{loc}\"...'))||'📡 Searching Unsplash for \"{loc}\"...').replace('{loc}', loc||''));
 
     try {
       const url = await window.cachedRpc('searchUnsplash', loc);

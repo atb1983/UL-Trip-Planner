@@ -2013,7 +2013,7 @@
         }
 
         this.api.rpc('saveMultipleFavoritePlaces', selected).then(() => {
-          this.globalShowToast(`✅ Successfully saved ${selected.length} spots.`);
+          this.globalShowToast(((window.globalT&&window.globalT('toast.saved.savedSpots','✅ Successfully saved {n} spot(s).'))||'✅ Successfully saved {n} spot(s).').replace('{n}', selected.length));
           this.globalCloseDiscoveryPicker();
           this.state.items = [...selected, ...this.state.items];
           this._saveToStorage(this.state.items);
@@ -2450,7 +2450,7 @@
 // value in `{ name: val }` matches the server-side consumer's expected shape.
 this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           if (!res || !res.success) {
-            this.globalShowToast(`❌ ${res?.error || "Location not found"}`, "error");
+            this.globalShowToast(((window.globalT&&window.globalT('toast.saved.notFound','❌ {msg}'))||'❌ {msg}').replace('{msg}', (res&&res.error)||((window.globalT&&window.globalT('toast.insight.setBaseShort','Location not found'))||'Location not found')), "error");
 
             // Visual cue for error
             input.style.borderColor = '#ff7675';
@@ -2474,7 +2474,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           // whichever element the user is about to click next.
           input.value = '';
           this._syncAddFavClearBtn();
-          this.globalShowToast(`✅ Saved: ${res.name}`);
+          this.globalShowToast(((window.globalT&&window.globalT('toast.saved.savedName','✅ Saved: {name}'))||'✅ Saved: {name}').replace('{name}', res.name));
 
           // Optimistic rendering: push to state and render without a server round-trip
           this.state.items.unshift(res.place);
@@ -2715,7 +2715,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
               this._saveToStorage(this.state.items);
               this.globalResetRenderedCount();
               this.globalRender();
-              this.globalShowToast(`🗑️ Removed: ${name}`);
+              this.globalShowToast(((window.globalT&&window.globalT('toast.saved.removedName','🗑️ Removed: {name}'))||'🗑️ Removed: {name}').replace('{name}', name));
             }, 400);
           })
           .catch(err => {
@@ -2957,7 +2957,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         if (this.state.selectedItems) names.forEach(n => this.state.selectedItems.delete(n));
         this.globalResetRenderedCount();
         this.globalRender();
-        this.globalShowToast(`🗑️ Deleting ${names.length} favourite${names.length === 1 ? '' : 's'}…`);
+        this.globalShowToast(((window.globalT&&window.globalT('toast.saved.deleting','🗑️ Deleting {n} favourite(s)…'))||'🗑️ Deleting {n} favourite(s)…').replace('{n}', names.length));
 
         // Fire each delete sequentially to avoid hammering the server.
         // (Parallel would be faster but on a shared GAS quota it's
@@ -2982,9 +2982,9 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
                 this._saveToStorage(this.state.items);
                 this.globalRender();
               }
-              this.globalShowToast(`⚠️ ${failed.length} of ${names.length} deletes failed — those favourites were restored.`, 'error');
+              this.globalShowToast(((window.globalT&&window.globalT('toast.saved.deletePartial','⚠️ {failed} of {n} delete(s) failed — those favourites were restored.'))||'⚠️ {failed} of {n} delete(s) failed — those favourites were restored.').replace('{failed}', failed.length).replace('{n}', names.length), 'error');
             } else {
-              this.globalShowToast(`✅ Removed ${names.length} favourite${names.length === 1 ? '' : 's'}.`);
+              this.globalShowToast(((window.globalT&&window.globalT('toast.saved.deleteDone','✅ Removed {n} favourite(s).'))||'✅ Removed {n} favourite(s).').replace('{n}', names.length));
             }
             return;
           }
@@ -3055,10 +3055,10 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           });
           const skipped = originalCount - rows.length;
           if (rows.length === 0) {
-            this.globalShowToast(`All ${originalCount} rows already exist in your collection.`, 'warn');
+            this.globalShowToast(((window.globalT&&window.globalT('toast.saved.allExist','All {n} rows already exist in your collection.'))||'All {n} rows already exist in your collection.').replace('{n}', originalCount), 'warn');
             return;
           }
-          this.globalShowToast(`Importing ${rows.length} favourite${rows.length === 1 ? '' : 's'}…${skipped > 0 ? ` (skipped ${skipped} duplicates)` : ''}`);
+          this.globalShowToast(skipped > 0 ? ((window.globalT&&window.globalT('toast.saved.importingSkipped','Importing {n} favourite(s)… (skipped {skipped} duplicates)'))||'Importing {n} favourite(s)… (skipped {skipped} duplicates)').replace('{n}', rows.length).replace('{skipped}', skipped) : ((window.globalT&&window.globalT('toast.saved.importing','Importing {n} favourite(s)…'))||'Importing {n} favourite(s)…').replace('{n}', rows.length));
           this.api.rpc('saveMultipleFavoritePlaces', rows)
             .then(ok => {
               if (ok) {
@@ -3066,7 +3066,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
                 this._saveToStorage(this.state.items);
                 this.globalResetRenderedCount();
                 this.globalRender();
-                this.globalShowToast(`✅ Imported ${rows.length} favourite${rows.length === 1 ? '' : 's'}${skipped > 0 ? `. ${skipped} skipped.` : '.'}`);
+                this.globalShowToast(skipped > 0 ? ((window.globalT&&window.globalT('toast.saved.importedSkipped','✅ Imported {n} favourite(s). {skipped} skipped.'))||'✅ Imported {n} favourite(s). {skipped} skipped.').replace('{n}', rows.length).replace('{skipped}', skipped) : ((window.globalT&&window.globalT('toast.saved.imported','✅ Imported {n} favourite(s).'))||'✅ Imported {n} favourite(s).').replace('{n}', rows.length));
               } else {
                 this.globalShowToast('Import failed — server rejected the batch.', 'error');
               }
@@ -3076,7 +3076,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
               this.globalHandleRpcFailure(err, 'Import');
             });
         } catch (e) {
-          this.globalShowToast(`Import error: ${e.message || e}`, 'error');
+          this.globalShowToast(((window.globalT&&window.globalT('toast.saved.importError','Import error: {msg}'))||'Import error: {msg}').replace('{msg}', (e&&e.message)||e||''), 'error');
         }
       },
 
@@ -3246,7 +3246,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         }));
         const payload = { version: 1, exportedAt: new Date().toISOString(), places: items };
         this._downloadBlob(JSON.stringify(payload, null, 2), 'application/json', 'favourite-locations.json');
-        this.globalShowToast(`✅ Exported ${items.length} favourite${items.length === 1 ? '' : 's'} as JSON.`);
+        this.globalShowToast(((window.globalT&&window.globalT('toast.saved.exportedJson','✅ Exported {n} favourite(s) as JSON.'))||'✅ Exported {n} favourite(s) as JSON.').replace('{n}', items.length));
       },
 
       globalExportCSV() {
@@ -3273,7 +3273,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           ].join(','));
         });
         this._downloadBlob(lines.join('\n'), 'text/csv', 'favourite-locations.csv');
-        this.globalShowToast(`✅ Exported ${items.length} favourite${items.length === 1 ? '' : 's'} as CSV.`);
+        this.globalShowToast(((window.globalT&&window.globalT('toast.saved.exportedCsv','✅ Exported {n} favourite(s) as CSV.'))||'✅ Exported {n} favourite(s) as CSV.').replace('{n}', items.length));
       },
 
       /** Trigger a browser download for a string payload. */
@@ -3291,7 +3291,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
             try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) { }
           }, 200);
         } catch (e) {
-          this.globalShowToast(`Download failed: ${e.message || e}`, 'error');
+          this.globalShowToast(((window.globalT&&window.globalT('toast.saved.downloadFailed','Download failed: {msg}'))||'Download failed: {msg}').replace('{msg}', (e&&e.message)||e||''), 'error');
         }
       },
 
