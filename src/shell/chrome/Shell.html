@@ -810,6 +810,18 @@
   #shell.shell-mode-designing.active-new-shell {
     grid-template-columns: 0 1fr auto;
   }
+  /* The sidebar is not part of the designer (user request: "do not show this
+     sidebar in the trip designer"). Declared here as well as by the mount-time
+     inline hide because an inline `display:none` loses to any `!important`
+     rule — and the ≤480px "on a phone the rail IS the bottom bar" rule below is
+     exactly that, so a phone with the sidebar switched off resurrected a rail
+     inside the designer. The edge tabs go too: they are hover/click
+     affordances for a rail this view must not expose. Leaving the mode drops
+     both rules, so the rail comes back on every other view. */
+  #shell.shell-mode-designing #shell-rail,
+  #shell.shell-mode-designing .sidebar-edge-tab {
+    display: none !important;
+  }
 
   /* Dashboard right-panel overlay (user request + canvas-stretch fix):
      In dashboard mode the right inspector is always a fixed overlay
@@ -1110,7 +1122,10 @@
       box-shadow: none !important;
       transition: none !important;
     }
-    #shell.sidebar-disabled #shell-rail {
+    /* The bottom bar is for the workspace, not the designer: mounting the
+       designer hides the rail, and a disabled-sidebar phone must not get a
+       stray bottom bar back on top of the canvas. */
+    #shell.sidebar-disabled:not(.shell-mode-designing) #shell-rail {
       display: flex !important;
     }
     /* Desktop hover/focus reveal strips are useless on touch — hide them. */

@@ -1101,6 +1101,15 @@ async function runTests() {
       'dashboard mode always collapses the inspector column (canvas keeps full width on open + close)');
     t.assert(/shell-mode-designing\.active-new-shell\s*\{[\s\S]*?grid-template-columns:\s*0\s+1fr\s+auto;/.test(shellHtml),
       'designing mode keeps the inspector on auto (side-by-side, no overlay collapse)');
+    // The rail is not part of the designer (user request: "do not show this
+    // sidebar in the trip designer"). It must be a CSS rule, not only the
+    // mount-time inline hide: `!important` beats an inline style, and the
+    // ≤480px bottom-bar rule below is exactly that — with the sidebar switched
+    // off, a phone used to get the rail back inside the designer.
+    t.assert(/#shell\.shell-mode-designing #shell-rail,\s*\n\s*#shell\.shell-mode-designing \.sidebar-edge-tab \{\s*\n\s*display: none !important;/.test(shellHtml),
+      'designing mode hides the rail and its edge tabs declaratively');
+    t.assert(/#shell\.sidebar-disabled:not\(\.shell-mode-designing\) #shell-rail \{\s*\n\s*display: flex !important;/.test(shellHtml),
+      'the phone bottom-bar rule does not resurrect the rail inside the designer');
     // The canvas scroller must disable CSS scroll anchoring: without
     // overflow-anchor: none on #shell-canvas itself, collapsing a section
     // (e.g. Trip Designer Details) makes the browser anchor to content
@@ -6682,8 +6691,8 @@ async function runTests() {
       'mobile grid places the rail on the bottom row (bottom tab bar)');
 
     // Desktop sidebar preferences must not be able to hide phone navigation.
-    t.assert(/@media \(max-width: 480px\)[\s\S]*#shell\.sidebar-disabled #shell-rail\s*\{[\s\S]*display: flex !important/.test(shellHtml),
-      'disabled sidebar is overridden to render as the bottom bar on phones');
+    t.assert(/@media \(max-width: 480px\)[\s\S]*#shell\.sidebar-disabled:not\(\.shell-mode-designing\) #shell-rail\s*\{[\s\S]*display: flex !important/.test(shellHtml),
+      'disabled sidebar renders as the bottom bar on phones, but not inside the designer');
 
     // Rail re-lays horizontally inside the bar; plugin tabs scroll.
     t.assert(/@media \(max-width: 480px\)[\s\S]*#shell\.active-new-shell #shell-rail\s*\{[\s\S]*flex-direction: row !important/.test(railHtml),
