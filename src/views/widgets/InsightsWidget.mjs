@@ -135,9 +135,6 @@ import {
     var high = 0, med = 0, opportunities = 0;
     advisories = advisories || [];
     for (var i = 0; i < advisories.length; i++) {
-      // Out-of-window items are informational only — they never move the
-      // trip's valuation (or the HIGH/MED/LOW counts).
-      if (advisories[i].outsideTrip) continue;
       if (advisories[i].isOpportunity) opportunities++;
       var sev = advisories[i].severity || advisorySeverity(advisories[i].icon);
       if (sev === 'high') high++;
