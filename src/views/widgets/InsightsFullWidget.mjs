@@ -212,6 +212,9 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
     var high = 0, med = 0, opportunities = 0;
     advisories = advisories || [];
     for (var i = 0; i < advisories.length; i++) {
+      // Out-of-window items are informational only — never in the valuation
+      // or the HIGH/MED/LOW counts (counts match derive's contract).
+      if (advisories[i].outsideTrip) continue;
       if (advisories[i].isOpportunity) opportunities++;
       var sev = advisories[i].severity || advisorySeverity(advisories[i].icon);
       if (sev === 'high') high++;
@@ -628,11 +631,18 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
     // Classify severity — prefer the canonical severity tag, fall back to
     // the icon classifier (advisorySeverity) for legacy payloads. The low
     // (green) count shows too (user request: match the widget card).
+    // Out-of-window items are excluded from the counts: they are shown
+    // below a separator as informational, not as trip warnings.
+    var inWindow = [];
+    var outWindow = [];
+    for (var ci = 0; ci < advisories.length; ci++) {
+      (advisories[ci].outsideTrip ? outWindow : inWindow).push(advisories[ci]);
+    }
     var highCount = 0;
     var medCount = 0;
     var lowCount = 0;
-    for (var i = 0; i < advisories.length; i++) {
-      var sevI = advisories[i].severity || advisorySeverity(advisories[i].icon);
+    for (var i = 0; i < inWindow.length; i++) {
+      var sevI = inWindow[i].severity || advisorySeverity(inWindow[i].icon);
       if (sevI === 'high') highCount++;
       else if (sevI === 'med') medCount++;
       else lowCount++;
@@ -641,7 +651,7 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
     setBind(slotEl, 'at-insp-high-count', highCount + ' HIGH');
     setBind(slotEl, 'at-insp-med-count', medCount + ' MED');
     setBind(slotEl, 'at-insp-low-count', lowCount + ' LOW');
-    setBind(slotEl, 'at-insp-insights-sub', advisories.length + ' advisories found for your trip window');
+    setBind(slotEl, 'at-insp-insights-sub', inWindow.length + ' advisories found for your trip window' + (outWindow.length ? ' · ' + outWindow.length + ' more outside your window' : ''));
 
     // Localize the panel title (same flat key the compact card header uses).
     var titleEl = slotEl.querySelector('#at-insp-insights-title');
@@ -651,18 +661,20 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
 
     // Populate advice list — show ALL advisories (full panel), same visual
     // language as the compact card: opportunity badges + best-window chips.
+    // Out-of-window advisories render after a separator, muted, and are
+    // excluded from the HIGH/MED/LOW counts + valuation above.
     var listEl = slotEl.querySelector('#at-insp-insights-list');
     if (listEl && typeof listEl.innerHTML !== 'undefined') {
       var html = '';
-      for (var j = 0; j < advisories.length; j++) {
-        var a = advisories[j];
+      var renderAdvRow = function (a) {
         var sev = a.severity || 'med';
         var isOpp = a.isOpportunity;
-        var isHigh = sev === 'high';
-        var isLow = sev === 'low';
-        var accentColor = isOpp ? '#10b981' : (isHigh ? '#ef4444' : (isLow ? '#10b981' : '#f59e0b'));
-        var accentBg = isOpp ? 'rgba(16,185,129,0.08)' : (isHigh ? 'rgba(239,68,68,0.08)' : (isLow ? 'rgba(16,185,129,0.08)' : 'rgba(245,158,11,0.08)'));
-        var accentBorder = isOpp ? 'rgba(16,185,129,0.18)' : (isHigh ? 'rgba(239,68,68,0.18)' : (isLow ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)'));
+        var isOut = !!a.outsideTrip;
+        var isHigh = !isOut && sev === 'high';
+        var isLow = !isOut && sev === 'low';
+        var accentColor = isOut ? '#94a3b8' : (isOpp ? '#10b981' : (isHigh ? '#ef4444' : (isLow ? '#10b981' : '#f59e0b')));
+        var accentBg = isOut ? 'rgba(148,163,184,0.05)' : (isOpp ? 'rgba(16,185,129,0.08)' : (isHigh ? 'rgba(239,68,68,0.08)' : (isLow ? 'rgba(16,185,129,0.08)' : 'rgba(245,158,11,0.08)')));
+        var accentBorder = isOut ? 'rgba(148,163,184,0.12)' : (isOpp ? 'rgba(16,185,129,0.18)' : (isHigh ? 'rgba(239,68,68,0.18)' : (isLow ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)')));
         // Opportunity badge + best-window chip (same chips the compact card
         // renders next to its badge).
         var chips = '';
@@ -675,13 +687,26 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
         if (a.windowLabel) {
           chips += '<span style="display:inline-block;font-size:9px;font-weight:700;letter-spacing:0.3px;padding:1px 6px;border-radius:4px;background:rgba(6,182,212,0.12);color:#22d3ee;border:1px solid rgba(6,182,212,0.30);white-space:nowrap;font-family:JetBrains Mono,monospace;">\uD83D\uDD57 ' + a.windowLabel + '</span> ';
         }
-        html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:6px;background:' + accentBg + ';border:1px solid ' + accentBorder + ';border-radius:10px;">' +
+        return '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:6px;background:' + accentBg + ';border:1px solid ' + accentBorder + ';border-radius:10px;">' +
           '<span style="font-size:18px;line-height:1;flex-shrink:0;color:' + accentColor + ';" aria-hidden="true">' + (a.icon || '\u26A0\uFE0F') + '</span>' +
           '<div style="min-width:0;">' +
             '<div style="font-family:\'Sora\',sans-serif;font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.3;">' + chips + (a.title || '') + '</div>' +
             '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px;line-height:1.5;">' + (a.sub || '') + '</div>' +
           '</div>' +
         '</div>';
+      };
+      for (var j = 0; j < inWindow.length; j++) html += renderAdvRow(inWindow[j]);
+      if (outWindow.length && inWindow.length) {
+        // Separator: everything below the line is outside the trip window
+        // (informational; not part of the HIGH/MED/LOW trip warnings).
+        // Only rendered when both sides exist — an all-outside list would
+        // otherwise open with an orphaned divider.
+        html += '<div class="at-insp-out-window-sep" role="separator" style="display:flex;align-items:center;gap:10px;margin:14px 0 10px;">' +
+          '<span style="flex:1;height:1px;background:rgba(148,163,184,0.25);"></span>' +
+          '<span style="font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#94a3b8;white-space:nowrap;">' + _t('widget.insights.outWindowSep', 'Outside your trip window · informational only') + '</span>' +
+          '<span style="flex:1;height:1px;background:rgba(148,163,184,0.25);"></span>' +
+        '</div>';
+        for (var oj = 0; oj < outWindow.length; oj++) html += renderAdvRow(outWindow[oj]);
       }
       listEl.innerHTML = html;
     }

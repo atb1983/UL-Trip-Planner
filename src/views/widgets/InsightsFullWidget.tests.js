@@ -455,6 +455,62 @@ async function runTests() {
       'advisory lists the driving factors');
   });
 
+  await tester.group('out-of-window advisories: separator + excluded from HIGH/MED/LOW counts', (t) => {
+    // User report: advisories fired BEFORE/AFTER the trip window appeared
+    // as equal partners (5 × "Heavy rain … informational" cards pushing
+    // MED to 8) and inflated the trip's warning counts. They now render
+    // below a separator, muted, and count as zero trip warnings.
+    const draft = { origin: 'Yosemite', lat: 37.8, lon: -119.5 };
+    const sb = buildSandbox({
+      weatherService: {
+        getWeatherData: function() {
+          return {
+            current: { wind: 25, temp: 10, rain: 65 },
+            days: [{
+              hourly: [
+                { dt: 0, slot: { temp: 10, wind: 30, rain: 65 } },
+                { dt: 0, slot: { temp: 10, wind: 30, rain: 90 } },
+              ],
+            }],
+          };
+        },
+      },
+    });
+    // The canonical seam carries the out-of-window items (derive flags
+    // them outsideTrip). The compact widget is not loaded in this sandbox,
+    // so pin the seam ourselves — same shape derive emits.
+    sb.sandbox.window.InsightsWidgetAdvisories = {
+      derive: function () {
+        return [
+          { icon: '🌧️', title: 'High rain probability 90%', sub: 'Waterproof layers essential.', severity: 'high' },
+          { icon: '🌬️', title: 'Strong winds 38 km/h', sub: 'Wind-blocking layers recommended.', severity: 'med' },
+          { icon: '🌧️', title: 'Heavy rain up to 90% at Mon Nov 9 13:00', sub: 'Precipitation peaks after your trip window — informational.', severity: 'med', outsideTrip: true },
+          { icon: '🌧️', title: 'Heavy rain up to 100% at Tue Nov 10 16:00', sub: 'Precipitation peaks after your trip window — informational.', severity: 'med', outsideTrip: true },
+        ];
+      },
+      valuation: null,
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsFull(slot, { draft: draft });
+    const high = slot._textByFingerprint['data-bind="at-insp-high-count"'] || '';
+    const med = slot._textByFingerprint['data-bind="at-insp-med-count"'] || '';
+    const sub = slot._textByFingerprint['data-bind="at-insp-insights-sub"'] || '';
+    const listHtml = slot._textByFingerprint['#at-insp-insights-list'] || '';
+    t.assert(/\b1 HIGH\b/.test(high), 'in-window HIGH counts once (got "' + high + '")');
+    t.assert(/\b1 MED\b/.test(med), 'out-of-window meds are NOT in the MED count (got "' + med + '")');
+    t.assert(/2 advisories found/.test(sub) && /2 more outside/.test(sub),
+      'summary names the in-window total and the outside tail separately (got "' + sub + '")');
+    t.assert(listHtml.indexOf('at-insp-out-window-sep') !== -1, 'outside items render below a separator row');
+    const sepIdx = listHtml.indexOf('at-insp-out-window-sep');
+    t.assert(listHtml.indexOf('High rain probability') < sepIdx
+      && listHtml.indexOf('Strong winds') < sepIdx
+      && listHtml.indexOf('Heavy rain up to 90%') > sepIdx
+      && listHtml.indexOf('Heavy rain up to 100%') > sepIdx,
+      'in-window rows sit above the separator, outside-window rows below');
+    t.assert(listHtml.indexOf('Outside your trip window') !== -1, 'separator is labelled');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
