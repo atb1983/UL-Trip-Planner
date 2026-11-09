@@ -20333,8 +20333,12 @@ async function runTests() {
       t.assert(aiBody.indexOf('A relaxing weekend') === -1 && aiBody.indexOf('Relaxing Getaway') === -1
         && aiBody.indexOf('Generate Trip') === -1,
         'no English mood/CTA string survives in the Spanish body');
-      t.assert((aiBody.match(/aria-pressed="false"/g) || []).length === 4,
+      t.assert((aiBody.match(/aria-pressed="(true|false)"/g) || []).length === 4,
         'each mood option carries aria-pressed (single-select state is not colour-only)');
+      // One mood starts selected, so the modal opens with a usable primary
+      // action instead of a disabled Generate the user has to unlock.
+      t.assert((aiBody.match(/aria-pressed="true"/g) || []).length === 1,
+        'and exactly one mood is selected on open');
     }
 
     // ── (3) The dead presets-banner toggle must not come back: the live owner
