@@ -2097,6 +2097,8 @@ async function runTests() {
         'the persisted stopwatch is restored on mount (a running one resumes)');
       t.assert(/font-variant-numeric:\s*tabular-nums/.test(footerCss),
         'the shared readout uses fixed-width digits so it does not jitter');
+      t.assert(/#shell-footer \.footer-night-ico \{[^}]*display: inline-flex[^}]*justify-content: center/.test(footerCss),
+        'the night-mode glyph is centred in its own flex box, not just in the pill');
     }
 
     { // Persisted stopwatch, end to end through the mock DOM: a running
