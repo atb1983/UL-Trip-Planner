@@ -915,6 +915,7 @@ var _dwCollapsed = {};
 // the bus + storage listeners exactly once — the bus accumulates).
 var _dashPluginRefreshWired = false;
 var _dashPluginToggledUnsub = null;
+var _dashReapplyQueued = false;
 (function _loadDwCollapse() {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -4077,8 +4078,18 @@ if (typeof window !== 'undefined') {
   if (!_dashPluginRefreshWired) {
     _dashPluginRefreshWired = true;
     var _dashReapplyPluginLayout = function () {
-      try { globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
-      try { globalUpdateCanvasTools(); } catch (_) { /* best-effort */ }
+      // Coalesce rapid triggers (boot plugin hydration, burst toggles,
+      // data:updated storms) into a single arrange pass — avoids the
+      // visible multi-flash caused by redundant DOM moves/WAM reattach.
+      if (_dashReapplyQueued) return;
+      _dashReapplyQueued = true;
+      var _run = function () {
+        _dashReapplyQueued = false;
+        try { globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
+        try { globalUpdateCanvasTools(); } catch (_) { /* best-effort */ }
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(_run);
+      else setTimeout(_run, 16);
     };
     if (typeof window !== 'undefined' && window.globalAppEventBus &&
         typeof window.globalAppEventBus.on === 'function') {
