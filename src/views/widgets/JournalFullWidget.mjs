@@ -479,7 +479,7 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
         '</div>' +
         '<div class="jfe-actions">' +
           '<button type="submit" class="jf-btn jf-btn-primary" data-jfe-action="save">💾 Save Changes</button>' +
-          '<button type="button" class="jf-btn jf-btn-secondary" data-jfe-action="cancel">Cancel</button>' +
+          '<button type="button" class="jf-btn jf-btn-secondary" data-jfe-action="cancel">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
           '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 Export journal</button>' +
         '</div>' +
       '</form>' +

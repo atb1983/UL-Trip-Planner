@@ -167,7 +167,7 @@
       + '<div class="trng-divider" aria-hidden="true" hidden></div>'
       + '<div class="trng-presets-duration" id="' + id('presets-duration') + '" hidden>' + rowHtml(durPresets) + '</div>'
       + '<div class="trng-footer">'
-        + '<button type="button" class="trng-cancel" id="' + id('cancel') + '">Cancel</button>'
+        + '<button type="button" class="trng-cancel" id="' + id('cancel') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>'
         + '<button type="button" class="trng-confirm" id="' + id('confirm') + '">Confirm</button>'
       + '</div>'
     + '</div>';
