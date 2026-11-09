@@ -9135,6 +9135,10 @@ function _gpRunPackAll(names, opts) {
       '.gpa-head .br-card-toggle { margin-left:auto; } ' +
       '.gpa-body { margin-top:10px; display:flex; flex-direction:column; gap:9px; } ' +
       '.gpa-block { display:flex; flex-direction:column; gap:8px; } ' +
+      // The starters block is walled off by a hairline on each edge (user
+      // request 2026-11: "add a top and bottom horizontal separator line") —
+      // it is the one block that asks for an ACTION, not a report.
+      '.gpa-block.gpa-starters { padding:8px 0; border-top:1px solid rgba(255,255,255,0.07); border-bottom:1px solid rgba(255,255,255,0.07); } ' +
       '.gpa-headline { font-family:Sora,Inter,sans-serif; font-weight:800; font-size:12.5px; line-height:1.35; color:var(--text-primary,#f8fafc); } ' +
       '.gpa-note { margin:0; font-size:11px; line-height:1.45; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-rows { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; } ' +
