@@ -130,7 +130,7 @@ function globalInitLocationComponent(prefix, onResolve, onClear, options) {
       }
       mapFn(lat, lon, name);
     } else if (typeof globalShowToast === 'function') {
-      globalShowToast('Map feature is loading… please try again in a moment.', 'error');
+      globalShowToast((window.globalT&&window.globalT('toast.location.mapLoading','Map feature is loading… please try again in a moment.'))||'Map feature is loading… please try again in a moment.', 'error');
     }
   };
   if (mapBtn) {

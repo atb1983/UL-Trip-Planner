@@ -12,6 +12,15 @@
  * sets each function on `window` for onclick-handler access.
  */
 
+function _gcT(key, fallback) {
+  try { return (window.globalT && window.globalT(key, fallback)) || fallback || key; } catch (_) { return fallback || key; }
+}
+function _gcTf(key, fallback, vars) {
+  var s = _gcT(key, fallback);
+  if (vars) { for (var k in vars) { if (Object.prototype.hasOwnProperty.call(vars, k)) s = String(s).split('{' + k + '}').join(String(vars[k])); } }
+  return s;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. globalClickSelectFile — trigger the file selection dialog
 // ═══════════════════════════════════════════════════════════════════════════
@@ -124,9 +133,9 @@ export async function globalImportDefaultGear(options = {}) {
       _seedOk = false;
       // Dialog mode: surface the failure through the host dialog's error
       // path instead of degrading to a local-only toast + success summary.
-      if (onProgress) throw new Error('Server sync failed — gear saved locally only. Refresh to retry.');
+      if (onProgress) throw new Error(_gcT('toast.gear.syncFailedLocal','Server sync failed — gear saved locally only. Refresh to retry.'));
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Server sync failed — gear saved locally only. Refresh to retry.', 'warning');
+        globalShowToast(_gcT('toast.gear.syncFailedLocal','Server sync failed — gear saved locally only. Refresh to retry.'), 'warning');
       }
     }
 
@@ -149,7 +158,7 @@ export async function globalImportDefaultGear(options = {}) {
     return safeMasterData.length;
   } catch (err) {
     console.error(err);
-    if (typeof globalShowToast === 'function') globalShowToast("Failed to import default gear: " + err.message, "error");
+    if (typeof globalShowToast === 'function') globalShowToast(_gcTf('panel.gearCloset.defaultsFailed','Failed to import default gear: {msg}',{msg:err&&err.message||err}), "error");
     if (onProgress) throw err;
     return 0;
   }
@@ -253,7 +262,7 @@ export function globalHandlePackWizardFile(input) {
   const isCSV = file.name.endsWith('.csv');
 
   if (!isJSON && !isCSV) {
-    if (typeof window.globalShowToast === 'function') window.globalShowToast('Error: Only CSV and JSON files are supported.', 'error');
+    if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcT('toast.gear.onlyCsvJson','Error: Only CSV and JSON files are supported.'), 'error');
     input.value = '';
     if (status) status.innerText = "No file selected";
     if (syncBtn) syncBtn.disabled = true;
@@ -336,7 +345,7 @@ export function globalHandlePackWizardFile(input) {
         // Open the Import Dialog immediately with duplicate count information
         window.globalShowImportDialog(file.name, uniqueRows.length, true, dbDupCount, fileDupCount);
       } catch (err) {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('Verification failed: ' + err.message, 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcTf('toast.gear.verifyFailed','Verification failed: {msg}',{msg:err&&err.message||''}), 'error');
         input.value = '';
         if (status) status.innerText = "No file selected";
         if (syncBtn) syncBtn.disabled = true;
@@ -383,11 +392,11 @@ export function globalHandlePackWizardFile(input) {
 export function globalRunPackWizardSync() {
   if (window._isCSVMode) {
     const rows = window._parsedCSVRows;
-    if (!rows || rows.length === 0) { if (typeof window.globalShowToast === 'function') window.globalShowToast('Please select a valid CSV file first.', 'error'); return; }
+    if (!rows || rows.length === 0) { if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcT('toast.gear.selectValidCsv','Please select a valid CSV file first.'), 'error'); return; }
     window.globalShowImportDialog(window._pwFileName, rows.length, true, window._dbDupCount || 0, window._fileDupCount || 0);
   } else {
     const inputData = (window._packWizardFileData || '').trim();
-    if (!inputData) { if (typeof window.globalShowToast === 'function') window.globalShowToast('Please select a file first.', 'error'); return; }
+    if (!inputData) { if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcT('toast.gear.selectFile','Please select a file first.'), 'error'); return; }
     let count = 0;
     try {
       const parsedJson = JSON.parse(inputData);
@@ -419,7 +428,7 @@ export function globalExportGearLibraryToCsv(itemsOverride) {
     .then(items => {
       if (spinner) spinner.classList.add('hidden');
       if (!items || items.length === 0) {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('No gear items found to export.', 'warning');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcT('toast.gear.noItemsExport','No gear items found to export.'), 'warning');
         return;
       }
 
@@ -477,7 +486,7 @@ export function globalExportGearLibraryToCsv(itemsOverride) {
     })
     .catch(function (err) {
       if (spinner) spinner.classList.add('hidden');
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to retrieve Gear Closet: ' + ((err && err.message) || err), 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcTf('toast.gear.retrieveFailed','Failed to retrieve Gear Closet: {msg}',{msg:(err&&err.message)||err||''}), 'error');
     });
 }
 
@@ -514,7 +523,7 @@ export function globalSetGearWeightType(itemName, weightType, btnEl, event) {
     .catch(function (err) {
       console.error('Failed to update weight type for ' + itemName + ': ' + ((err && err.message) || err));
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Failed to update weight type — server sync error.', 'error');
+        window.globalShowToast(_gcT('toast.gear.weightTypeSyncFailed','Failed to update weight type — server sync error.'), 'error');
       }
       if (controlEl) {
         controlEl.querySelectorAll('.agm-segment-btn').forEach(function (btn) { btn.classList.remove('active'); });
@@ -552,7 +561,7 @@ export function globalSetGearWeightTypeInline(itemName, selectEl, event) {
     .catch(function (err) {
       console.error('Failed to update weight type for ' + itemName + ': ' + ((err && err.message) || err));
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Failed to update weight type — server sync error.', 'error');
+        window.globalShowToast(_gcT('toast.gear.weightTypeSyncFailed','Failed to update weight type — server sync error.'), 'error');
       }
       selectEl.value = originalVal;
     });
@@ -588,7 +597,7 @@ export function globalBulkWeightTypeAction(weightType) {
       if (typeof FloatingBulkActionsBar !== 'undefined') {
         FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
       }
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Bulk action failed: ' + ((err && err.message) || err), 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcTf('toast.gear.bulkFailed','Bulk action failed: {msg}',{msg:(err&&err.message)||err||''}), 'error');
     });
 }
 

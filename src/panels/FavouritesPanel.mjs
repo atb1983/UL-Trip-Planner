@@ -504,13 +504,13 @@
         if (failedAny) {
           if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.someDeletesNotSynced','⚠️ Some deletes not synced to cloud.'), 'warning');
         } else {
-          if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(_ftf('toast.fav.deletedMany','🗑️ {n} location(s) deleted.',{n:ids.length}), 'info');
           _announce(_slotEl, ids.length + (ids.length === 1 ? ' location deleted.' : ' locations deleted.'));
         }
         if (callback) callback(true);
       });
     } else {
-      if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
+      if (typeof globalShowToast === 'function') globalShowToast(_ftf('toast.fav.deletedMany','🗑️ {n} location(s) deleted.',{n:ids.length}), 'info');
       if (callback) callback(true);
     }
   }
@@ -1684,7 +1684,7 @@
             return;
           }
           if (typeof globalShowToast === 'function') {
-            globalShowToast('⚠️ "' + updated.name + '" already exists. Saving anyway.', 'warning');
+            globalShowToast(_ftf('toast.fav.existsSaving','⚠️ "{name}" already exists. Saving anyway.',{name:updated.name}), 'warning');
           }
         }
         _finish();
@@ -1988,7 +1988,7 @@
             // error and leave the form dirty for retry.
             if (coordsTyped) {
               if (typeof globalShowToast === 'function') {
-                globalShowToast('\u26a0\ufe0f Could not geocode "' + name + '" — using typed coordinates.', 'warning');
+                globalShowToast(_ftf('toast.fav.geocodeFailedTyped','⚠️ Could not geocode "{name}" — using typed coordinates.',{name:name}), 'warning');
               }
               _commitValidated(name, lat, lon, '', '', '');
               return;
@@ -2007,7 +2007,7 @@
             if (_validatedAtClick && !_validated) { return; }
             if (coordsTyped) {
               if (typeof globalShowToast === 'function') {
-                globalShowToast('\u26a0\ufe0f Geocoding service unavailable — using typed coordinates.', 'warning');
+                globalShowToast(_ft('toast.fav.geocodeUnavailableTyped','⚠️ Geocoding service unavailable — using typed coordinates.'), 'warning');
               }
               _commitValidated(name, lat, lon, '', '');
               return;
@@ -2063,7 +2063,7 @@
             } else {
               _commitValidated(coordEcho, lat, lon, '', '', '');
               if (typeof globalShowToast === 'function') {
-                globalShowToast('\u2713 Coordinates accepted. Add a friendly name in step 2 if you like.', 'success');
+                globalShowToast(_ft('toast.fav.coordsAccepted','✓ Coordinates accepted. Add a friendly name in step 2 if you like.'), 'success');
               }
             }
           }).catch(function () {
@@ -2145,7 +2145,7 @@
           }
           // Fallback: prompt via toast but still allow save
           if (typeof globalShowToast === 'function') {
-            globalShowToast('⚠️ "' + updated.name + '" already exists. Saving anyway.', 'warning');
+            globalShowToast(_ftf('toast.fav.existsSaving','⚠️ "{name}" already exists. Saving anyway.',{name:updated.name}), 'warning');
           }
         }
 
@@ -2758,7 +2758,7 @@
     _pendingChanges = [];
     _savePendingToLocal();
 
-    if (!silent && typeof globalShowToast === 'function') globalShowToast('☁️ Syncing ' + count + ' change' + (count > 1 ? 's' : '') + '…', 'info');
+    if (!silent && typeof globalShowToast === 'function') globalShowToast(_ftf('toast.fav.syncing','☁️ Syncing {n} change(s)…',{n:count}), 'info');
 
     var chain = Promise.resolve();
     var retryFailed = [];
@@ -2783,13 +2783,13 @@
         _pendingChanges = retryFailed;
         _savePendingToLocal();
         if (typeof globalShowToast === 'function') {
-          globalShowToast('⚠️ ' + retryFailed.length + ' of ' + count + ' change' + (count > 1 ? 's' : '') + ' still not synced.', 'warning');
+          globalShowToast(_ftf('toast.fav.syncPartial','⚠️ {failed} of {n} change(s) still not synced.',{failed:retryFailed.length,n:count}), 'warning');
         }
       } else {
         _pendingChanges = [];
         _savePendingToLocal();
         if (typeof globalShowToast === 'function') {
-          globalShowToast('✅ ' + count + ' change' + (count > 1 ? 's' : '') + ' synced to cloud.', 'success');
+          globalShowToast(_ftf('toast.fav.synced','✅ {n} change(s) synced to cloud.',{n:count}), 'success');
         }
       }
     });
@@ -3142,7 +3142,7 @@
             }
           }
           if (typeof globalShowToast === 'function') {
-            globalShowToast('📁 Category updated for ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + '.', 'success');
+            globalShowToast(_ftf('toast.fav.categoryUpdated','📁 Category updated for {n} location(s).',{n:ids.length}), 'success');
           }
           _deselectAll();
           // Re-render only the lists in place (no full-panel flash).
