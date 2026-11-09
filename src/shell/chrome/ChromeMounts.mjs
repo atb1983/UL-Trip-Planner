@@ -159,22 +159,17 @@ function _isWeatherPluginEnabled() {
 
 /**
  * Whether the topbar weather pill may paint at all.
- * The pill is opt-IN, not opt-out (user request: "hide [it] by default"):
- * the weather plugin itself defaults ON so forecasts and the dashboard widget
- * keep working, but the sunrise/sunset/temp/sync readout is topbar chrome the
- * user never asked for. One EXPLICIT stored `plugin_weather === 'true'` —
- * written by the Weather toggle in Preferences — turns it back on. An absent
- * key (every fresh account) means off; a disabled plugin means off regardless.
+ *
+ * RETIRED (user request: the sunrise/sunset/temp/sync readout "is too
+ * distracting" — hide it). It was opt-in before, keyed on an explicit stored
+ * `plugin_weather === 'true'`, but that key is ALSO what enabling the Weather
+ * plugin writes, so every reader who turned the plugin on got the pill back.
+ * It now never paints; the markup stays in the topbar with `hidden` so the
+ * element and its sync span remain addressable, and the weather plugin itself
+ * is untouched — forecasts and the dashboard widget keep working.
  */
 function _isTopbarWeatherOptedIn() {
-  try {
-    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
-      try { if (!window.globalIsPluginEnabled('weather')) return false; } catch (_) { /* storage decides */ }
-    }
-    var stored = null;
-    try { stored = window.localStorage.getItem('plugin_weather'); } catch (_) { return false; }
-    return stored === 'true';
-  } catch (_) { return false; }
+  return false;
 }
 
 /**

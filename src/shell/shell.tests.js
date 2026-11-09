@@ -2392,12 +2392,13 @@ async function runTests() {
     }
   });
 
-  // ─── 18a. Topbar weather pill: opt-in, hidden by default ─────────────────
+  // ─── 18a. Topbar weather readout: parked for every reader ────────────────
   // The sunrise/sunset/temp/sync pill is chrome the user did not ask for
-  // (user request: "hide [it] by default"). It is gated on an EXPLICIT stored
-  // plugin_weather=true — the Weather toggle in Preferences — so the default
-  // account keeps its forecasts without the topbar readout.
-  await tester.group('Topbar weather pill is opt-in — hidden until the weather plugin is explicitly enabled', (t) => {
+  // (user request: hide it — "it is too distracting"). It was opt-in keyed on
+  // an explicit stored plugin_weather=true, but that is the same key enabling
+  // the Weather plugin writes, so the pill came back for every weather user.
+  // It now never paints, regardless of the plugin state.
+  await tester.group('Topbar weather pill is parked — hidden even when the weather plugin is on', (t) => {
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
     const topbarCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Topbar.html'), 'utf8');
 
@@ -2415,8 +2416,8 @@ async function runTests() {
     t.assert(sb._isTopbarWeatherOptedIn() === false,
       'plugin on but nothing stored → the pill stays off (weather data still works)');
     sb.window.localStorage.setItem('plugin_weather', 'true');
-    t.assert(sb._isTopbarWeatherOptedIn() === true,
-      'an explicit plugin_weather=true — the Preferences Weather toggle — opts the pill back in');
+    t.assert(sb._isTopbarWeatherOptedIn() === false,
+      'an explicit plugin_weather=true no longer brings the readout back (user request: hide it)');
     sb.window.globalIsPluginEnabled = function () { return false; };
     t.assert(sb._isTopbarWeatherOptedIn() === false,
       'a disabled weather plugin keeps the pill hidden even with a stored opt-in');
