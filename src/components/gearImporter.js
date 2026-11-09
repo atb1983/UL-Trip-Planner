@@ -128,6 +128,22 @@
             window.gearClosetStore.write(safeMasterData);
           }
         } catch (_) { /* no store on this host — the seed below still lands */ }
+        // An import WRITES these names back on purpose, so it is the statement
+        // that they are not deleted: release any tombstone still owed for one
+        // of them. Without this a user who deleted the closet and then loaded
+        // the defaults would be shown an empty closet for the tombstone's
+        // 7-day TTL — the paint filter (and every count) drops owed names.
+        try {
+          var nk = window.GearNameKey;
+          var closetStore = window.gearClosetStore;
+          if (nk && typeof nk.normGearName === 'function'
+              && closetStore && typeof closetStore.clearTombstones === 'function') {
+            var importedKeys = safeMasterData.map(function (it) {
+              return nk.normGearName((it && (it.name || it.item || it.displayName)) || '');
+            }).filter(Boolean);
+            if (importedKeys.length) closetStore.clearTombstones(importedKeys);
+          }
+        } catch (_) { /* bookkeeping must never fail the import */ }
 
         var seedErr = null;
         report(80, 'Syncing gear items to your workspace...', 'info');

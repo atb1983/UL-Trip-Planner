@@ -65,8 +65,15 @@
     try {
       var store = _closetStore();
       if (store && typeof store.read === 'function') {
-        var owned = store.read();
+        // `readVisible` is the store's own answer to "what may be shown": it
+        // omits names whose delete is still owed. Falling back to raw storage
+        // after a filtered-EMPTY answer would paint exactly the rows the panel
+        // has just stopped showing (the tele cell said "104 Items" beside an
+        // empty closet — user report).
+        var visible = typeof store.readVisible === 'function';
+        var owned = visible ? store.readVisible() : store.read();
         if (Array.isArray(owned) && owned.length) return owned;
+        if (visible && Array.isArray(owned)) return owned;
       }
     } catch (_) {}
     try {

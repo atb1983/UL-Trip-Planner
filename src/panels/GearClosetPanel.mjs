@@ -182,38 +182,53 @@
   }
 
   /**
-   * Filter a SERVER-derived list through the tombstones — the whole point of
-   * the record. A tombstoned name that is ALSO in the local closet is not
-   * deleted any more: whichever writer put it back (an add, an edit to that
-   * name, an import, or the refusal restore that shows a refused item again) has
-   * said so, and its tombstone is void. That is what keeps a missed clear site
-   * from becoming an item the user can never see again, so it is applied here
-   * rather than depending on every writer remembering this record exists.
+   * Filter a list through the tombstones — the whole point of the record.
+   *
+   * STRICT: a tombstoned name is dropped, full stop. It used to be KEPT when it
+   * was also present in the local closet ("back on screen = not deleted"), and
+   * that release rule is exactly what let a stale cache defeat the record: a
+   * boot read (the pack widget, the optimizer, a hydrated localStorage pair)
+   * writes the server's rows back into the closet, so the deleted name is
+   * suddenly "present locally", the next fetch clears its tombstone instead of
+   * hiding it, and the rows are on screen for good. The user saw the inverse
+   * half of the same defect: 104 rows painted on open, then removed ~500ms
+   * later when the fetch finally filtered them.
+   *
+   * A name genuinely written back by the user is released EXPLICITLY at the
+   * write-back site — `_clearDeleteTombstones` in the refusal restore below, the
+   * Gear Edit dialog's own clear, and the default-gear import — so the "no name
+   * is hidden forever" guarantee still holds (those clears, plus the TTL)
+   * without letting a cache speak for the user.
    */
   function _applyDeleteTombstones(items) {
     if (!Array.isArray(items) || !items.length) return items;
     var tomb = _readDeleteTombstones();
     if (!Object.keys(tomb).length) return items;
-    var localKeys = {};
-    var local = _readItems();
-    for (var li = 0; li < local.length; li++) {
-      var lk = _normItemName(_getItemName(local[li]));
-      if (lk) localKeys[lk] = true;
-    }
     var kept = [];
-    var voided = [];
-    var dropped = 0;
     for (var i = 0; i < items.length; i++) {
       var key = _normItemName(_getItemName(items[i]));
-      if (!key || !tomb[key]) { kept.push(items[i]); continue; }
-      if (localKeys[key]) { voided.push(key); kept.push(items[i]); continue; }
-      dropped += 1;
+      if (!key || !tomb[key]) kept.push(items[i]);
     }
-    if (voided.length) _clearDeleteTombstones(voided);
+    var dropped = items.length - kept.length;
     if (dropped && globalThis._Logger && typeof globalThis._Logger.debug === 'function') {
-      globalThis._Logger.debug('[GearCloset] kept ' + dropped + ' tombstoned item(s) out of a fetch');
+      globalThis._Logger.debug('[GearCloset] hid ' + dropped + ' item(s) whose delete is still owed');
     }
     return kept;
+  }
+
+  /**
+   * The closet as the panel may PAINT it: the local list minus names whose
+   * delete is still owed.
+   *
+   * The mount paint used to read the raw cache, so a stale copy — a boot fetch's
+   * answer, a hydrated localStorage pair, the previous session's rows — put
+   * deleted items on screen until the fetch resolved and repainted them out.
+   * That is the "104 items, then empty half a second later" report. Paint and
+   * fetch now answer from the same rule, so the FIRST frame is already correct:
+   * the closet reads empty the moment its items are owed a delete.
+   */
+  function _paintableItems() {
+    return _applyDeleteTombstones(_readItems());
   }
 
   // One-time heal on load (user request): legacy cached items that still
@@ -1965,7 +1980,11 @@
   /* ── HTML builder ─────────────────────────────────────────────── */
   function _buildHtml(activityFilter) {
     var groupFilter = activityFilter || 'all';
-    var items = _readItems();
+    // Paint through the delete record, not the raw cache: an owed delete must
+    // not be drawn at all (see `_paintableItems`). Every total, chip, group
+    // count and the empty state below is derived from this list, so they all
+    // agree with the rows that are actually shown.
+    var items = _paintableItems();
     var totalItems = items.length;
 
     // Activity vocabulary, derived from CONTENT (computed once here so both
@@ -3638,6 +3657,11 @@
                 var n = String((it && (it.name || it.item || it.displayName)) || '').trim().toLowerCase();
                 return !byName[n];
               });
+              // The server REFUSED these, so the delete is void: release the
+              // record that hides them. Without this the strict paint filter
+              // would keep the items we are about to restore off screen — and
+              // re-restoring them on every fetch.
+              _clearDeleteTombstones(refusedNames);
               window.cachedGearItems = restore;
               // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
               // of this pair is a second owner of two keys that must stay in lockstep —

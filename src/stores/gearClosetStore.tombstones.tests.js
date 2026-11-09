@@ -100,7 +100,7 @@ function loadStore(storage) {
   // throw rather than forget if that bridge is absent.
   vm.runInContext(stripEsm(PENDING_DELETES_SRC), sandbox, { filename: 'pendingDeletes.mjs' });
   vm.runInContext(stripEsm(CLOSET_STORE_SRC), sandbox, { filename: 'gearClosetStore.mjs' });
-  return { store: sandbox.window.gearClosetStore, backing };
+  return { store: sandbox.window.gearClosetStore, backing, sandbox };
 }
 
 /** A storage mock whose every operation throws — the guarded-path check. */
@@ -216,6 +216,34 @@ const DAY = 24 * 60 * 60 * 1000;
       'the TTL changed — it is a documented bound (long enough for a queued delete to land on a ' +
       'device that was offline, short enough that a name cannot hide indefinitely); update the ' +
       'doc comment in gearClosetStore.mjs with it');
+  });
+
+  await tester.group('readVisible(): the closet minus the names whose delete is still owed', (t) => {
+    // The panel paints it, the dashboard card counts it, the rail badge counts
+    // it. One answer — otherwise the rail says `99+` beside a closet the panel
+    // has just drawn as empty (user report).
+    const seed = {
+      td_gear_closet: JSON.stringify([{ name: 'Rain Shell' }, { name: 'Puffy Jacket' }]),
+      td_gear_closet_tombstones: JSON.stringify({ rainshell: Date.now() }),
+    };
+    const { store, sandbox } = loadStore(seed);
+    sandbox.GearNameKey = {
+      normGearName: (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''),
+    };
+    t.assert(store.read().length === 2, 'precondition: both rows are stored');
+    t.assert(store.readVisible().length === 1, 'the owed name must not be visible');
+    t.assert(store.readVisible()[0].name === 'Puffy Jacket', 'and the other row must still be');
+    t.assert(store.count() === 1,
+      'count() must answer the VISIBLE list — it is what the rail badge prints');
+    store.clearTombstones(['rainshell']);
+    t.assert(store.count() === 2,
+      'the release restores the row: the record decides, not whatever the cache happens to hold');
+    // Fail OPEN without the canonical key: a missing dependency must never hide
+    // a real item (the tombstone keys are normalized, so guessing would hide the
+    // wrong rows or none).
+    const bare = loadStore(seed);
+    t.assert(bare.store.readVisible().length === 2,
+      'without GearNameKey the filtered read must return the closet untouched');
   });
 
   await tester.group('malformed, absent and hostile storage all read as "nothing owed"', (t) => {
