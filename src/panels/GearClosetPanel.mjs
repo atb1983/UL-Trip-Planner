@@ -2402,16 +2402,6 @@
         html += '</div>';
       }
 
-      // Bulk bar (hidden until items selected) - positioned above the grid/table views
-      html += '<div class="gc-bulk-bar" id="gc-bulk-bar" hidden>'
-        + '<label class="gc-bulk-select-all-lbl"><input type="checkbox" id="gc-bulk-select-all" /> ' + _t('panel.gearCloset.selectAll', 'Select all') + '</label>'
-        + '<span class="gc-bulk-bar-divider">·</span>'
-        + '<span class="bulk-count" id="gc-bulk-count">0</span> ' + _t('panel.gearCloset.selected', 'selected')
-        + '<span class="bulk-wt" id="gc-bulk-wt"></span>'
-        + '<button type="button" class="btn-can gc-bulk-delete">' + _t('panel.gearCloset.delete', '🗑️ Delete') + '</button>'
-        + '<button type="button" class="btn-can gc-bulk-export">' + _t('panel.gearCloset.exportSelected', '📤 Export Selected') + '</button>'
-        + '</div>';
-
       // Grid + table + visual carousels are grouped by the active _groupBy
       // mode (category by default; subcategory or activity when chosen in the
       // overflow "Group by" control). Cards/rows keep their global data-idx so
@@ -2519,6 +2509,23 @@
     }
 
     html += '</div>'; // close gc-v2-scroll (content scrolls above the footer)
+
+    // Bulk selection bar — PINNED to the panel bottom (user request: "pin this
+    // bar at the bottom of the panel"). It is rendered OUTSIDE the scrolling
+    // container, between it and the shortcuts footer, so the full sheet's flex
+    // column keeps it on screen while the rows scroll under it. The handlers
+    // query it by id, so moving it out of the scroll content changes nothing
+    // about the selection contract. Hidden until something is selected.
+    if (items.length) {
+      html += '<div class="gc-bulk-bar" id="gc-bulk-bar" hidden>'
+        + '<label class="gc-bulk-select-all-lbl"><input type="checkbox" id="gc-bulk-select-all" /> ' + _t('panel.gearCloset.selectAll', 'Select all') + '</label>'
+        + '<span class="gc-bulk-bar-divider">·</span>'
+        + '<span class="bulk-count" id="gc-bulk-count">0</span> ' + _t('panel.gearCloset.selected', 'selected')
+        + '<span class="bulk-wt" id="gc-bulk-wt"></span>'
+        + '<button type="button" class="btn-can gc-bulk-delete">' + _t('panel.gearCloset.delete', '🗑️ Delete') + '</button>'
+        + '<button type="button" class="btn-can gc-bulk-export">' + _t('panel.gearCloset.exportSelected', '📤 Export Selected') + '</button>'
+        + '</div>';
+    }
 
     // Keyboard shortcuts — pinned footer bar. The full sheet is a flex
     // column, so this sits at the flex end: always visible at the bottom
