@@ -190,7 +190,7 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
     // place turns the chosen mood into a trip and returns the facts the result
     // panel states, so the user sees what was picked (the modal used to close
     // with no explanation of the draw).
-    function generateTrip() {
+    function generateTrip(avoid) {
         if (!selectedPreset) return null;
         // Fetch the canvas fresh on each click (not from closure) so
         // re-mounts don't operate on a stale DOM reference.
@@ -206,7 +206,10 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         // the mood's archetype wins. `activityGrade` is the membership test
         // for a REAL built-in activity (it is empty for anything the app does
         // not know).
-        var pickWeightedActivity = function (archetype, hist) {
+        // `avoidActivity` is the previous draw, handed in by "Try another":
+        // when a second candidate exists, drop the last one so the re-roll is
+        // a visible change instead of the same card again.
+        var pickWeightedActivity = function (archetype, hist, avoidActivity) {
           var counts = (hist && hist.activityCounts) ? hist.activityCounts : null;
           var pool = ['walk', 'hike', 'cycle', 'run'];
           if (tdActivityAvailable('custom')) pool.push('custom');
@@ -218,6 +221,14 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
             var weight = counts ? (Number(counts[candidate]) || 0) : 0;
             if (candidate === archetype) weight += 1;
             if (weight > 0) candidates.push({ activity: candidate, weight: weight });
+          }
+          if (avoidActivity) {
+            var alts = [];
+            for (var ai = 0; ai < candidates.length; ai++) {
+              if (candidates[ai].activity !== avoidActivity) alts.push(candidates[ai]);
+            }
+            // A one-activity pool still has to draw something.
+            if (alts.length) candidates = alts;
           }
           if (!candidates.length) return archetype;
           var total = 0;
@@ -249,7 +260,7 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         };
         presetData.origin = homeOrigin;
 
-        presetData.activity = pickWeightedActivity(presetData.activity, history);
+        presetData.activity = pickWeightedActivity(presetData.activity, history, avoid && avoid.activity);
         // Belt and braces (user request): a Surprise Me trip can never land on
         // an activity the user has disabled — the mood's archetype is remapped
         // to the first one the app can actually express.
@@ -265,6 +276,15 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         // placeholders — 'Trailhead Vista', 'Summit Base Camp', … — are gone).
         var destPool = (typeof tdReadSuggestionDestinationPool === 'function')
           ? tdReadSuggestionDestinationPool() : [];
+        // Same rule as the activity: never hand the re-roll the place it just
+        // showed when there is another saved place to show instead.
+        if (avoid && avoid.destination && destPool.length > 1) {
+          var otherPlaces = [];
+          for (var dpi = 0; dpi < destPool.length; dpi++) {
+            if (destPool[dpi].name !== avoid.destination) otherPlaces.push(destPool[dpi]);
+          }
+          if (otherPlaces.length) destPool = otherPlaces;
+        }
         var destPick = destPool.length ? destPool[Math.floor(Math.random() * destPool.length)] : null;
         presetData.dest = destPick ? destPick.name : '';
         presetData.destDistance = destPick ? destPick.distance : 0;
@@ -382,11 +402,21 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         };
     }
 
+    // ONE draw path for the first Generate and for every "Try another". It
+    // remembers the last facts so a re-roll can avoid repeating them, and so
+    // the result can say when nothing else is available instead of looking
+    // dead (user report: "Try another doesn't work"). `draw(true)` is the
+    // re-roll; the first Generate passes false and never shows that note.
+    var lastFacts = null;
+    function draw(avoidPrevious) {
+      var previous = avoidPrevious ? lastFacts : null;
+      var facts = generateTrip(previous);
+      if (!facts) return;
+      lastFacts = facts;
+      renderResult(facts, previous);
+    }
     if (genBtn) {
-      genBtn.addEventListener('click', function () {
-        var facts = generateTrip();
-        if (facts) renderResult(facts);
-      });
+      genBtn.addEventListener('click', function () { draw(false); });
     }
 
     function startLabel(iso) {
@@ -403,7 +433,7 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
     // The review step: what the draw produced, a re-roll with the same mood,
     // and a way out. Replaces the body, so the mood grid cannot be used to
     // re-select while the result is on screen.
-    function renderResult(facts) {
+    function renderResult(facts, previous) {
       var body = (overlay && overlay.querySelector) ? overlay.querySelector('.ai-smc-body') : null;
       if (!body) return;
       var row = function (label, value) {
@@ -439,6 +469,13 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
             + tt('designer.ai.noHome', 'No home location saved — you will pick the start point on the map.') + '</div>') +
           (facts.destination ? '' : '<div class="ai-smc-note" role="note">🧭 '
             + tt('designer.ai.noSavedPlaces', 'No saved places yet — you will set the destination on the map after generating.') + '</div>') +
+          // A re-roll with nothing else to offer used to repaint the same facts
+          // silently, so the button read as broken. State it instead.
+          (previous && previous.activity === facts.activity
+            && (previous.destination || '') === (facts.destination || '')
+            ? '<div class="ai-smc-note" role="note">🔄 '
+              + tt('designer.ai.sameDraw', 'Nothing else to draw from your saved places yet — try another mood, or add a place to your favourites.') + '</div>'
+            : '') +
           '<div class="ai-smc-actions">' +
             '<button type="button" class="ai-smc-retry">' + tt('designer.ai.tryAnother', 'Try another') + '</button>' +
             '<button type="button" class="ai-smc-generate ai-smc-done">' + tt('designer.ai.done', 'Done') + '</button>' +
@@ -446,10 +483,7 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         '</div>';
       var retry = body.querySelector('.ai-smc-retry');
       if (retry) {
-        retry.addEventListener('click', function () {
-          var again = generateTrip();
-          if (again) renderResult(again);
-        });
+        retry.addEventListener('click', function () { draw(true); });
       }
       var done = body.querySelector('.ai-smc-done');
       if (done) {
