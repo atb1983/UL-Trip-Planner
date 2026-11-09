@@ -281,6 +281,26 @@
     align-items: center !important;
     justify-content: center !important;
     line-height: 1 !important;
+    /* Stroked SVG instead of an emoji (user request 2026-11): the pill's own
+       type weight/colour, identical for sunrise, sunset and the thermometer. */
+    color: currentColor !important;
+  }
+
+  #shell-topbar .topbar-weather-pill .tw-ico-svg {
+    display: block !important;
+    width: 11px !important;
+    height: 11px !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Sunrise is the warm half of the day, sunset the cool end — the one
+     difference the two otherwise-identical glyphs need. */
+  #shell-topbar .topbar-weather-pill #tw-sunrise .tw-ico {
+    color: var(--warning, #fbbf24) !important;
+  }
+
+  #shell-topbar .topbar-weather-pill #tw-sunset .tw-ico {
+    color: var(--accent-blue, #60a5fa) !important;
   }
 
   #shell-topbar .topbar-weather-pill .tw-time {

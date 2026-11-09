@@ -675,6 +675,16 @@ function _formatSunDisplay(raw) {
 
 // Fill the pill's sunrise/sunset readouts (icon + time + tooltip). Runs on
 // every state render and when the footer clock toggles 12h/24h.
+// Sunrise / sunset / thermometer glyphs for the weather pill. Inline SVG, not
+// emoji (user request 2026-11: improve the sunrise and sunset icons): an emoji
+// sun is drawn by whichever font the OS carries, so the two ends of the day
+// arrived at different sizes, weights and colours from each other and from the
+// pill's own type — and one of them could not draw at all. These strokes take
+// the pill's currentColor and match the rest of the shell's icon set.
+var TOPBAR_SUNRISE_SVG = '<svg class="tw-ico-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 8V3"></path><path d="M9.5 5.5 12 3l2.5 2.5"></path></svg>';
+var TOPBAR_SUNSET_SVG = '<svg class="tw-ico-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 3v5"></path><path d="M9.5 5.5 12 8l2.5-2.5"></path></svg>';
+var TOPBAR_TEMP_SVG = '<svg class="tw-ico-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0z"></path></svg>';
+
 function _fillTopbarSunTimes(weatherPill) {
   if (!weatherPill || typeof weatherPill.querySelector !== 'function') return;
   var home = _resolveHomeCoords();
@@ -838,11 +848,11 @@ function _renderTopbarWeatherState(container) {
     // (Sora, larger). The old leading ☀️ sun glyph is gone — it
     // duplicated the sunrise/sunset icons beside it.
     weatherPill.innerHTML = '<span class="tw-live-dot" aria-hidden="true"><span class="tw-live-dot-core"></span></span>' +
-      '<span id="tw-sunrise" title="' + _esc(_topbarT('panel.sky.sunrise', 'Sunrise')) + '"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunrise) || '') + '</span><span class="tw-time">--:--</span></span>' +
+      '<span id="tw-sunrise" title="' + _esc(_topbarT('panel.sky.sunrise', 'Sunrise')) + '"><span class="tw-ico" aria-hidden="true">' + TOPBAR_SUNRISE_SVG + '</span><span class="tw-time">--:--</span></span>' +
       '<span class="tw-sep" aria-hidden="true"></span>' +
-      '<span id="tw-sunset" title="' + _esc(_topbarT('panel.sky.sunset', 'Sunset')) + '"><span class="tw-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sunset) || '🌇') + '</span><span class="tw-time">--:--</span></span>' +
+      '<span id="tw-sunset" title="' + _esc(_topbarT('panel.sky.sunset', 'Sunset')) + '"><span class="tw-ico" aria-hidden="true">' + TOPBAR_SUNSET_SVG + '</span><span class="tw-time">--:--</span></span>' +
       '<span class="tw-sep-dot" aria-hidden="true">·</span>' +
-      '<span class="tw-temp-ico" aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.temp) || '🌡️') + '</span>' +
+      '<span class="tw-temp-ico" aria-hidden="true">' + TOPBAR_TEMP_SVG + '</span>' +
       '<span id="tw-temp">—°</span><span class="tw-sep-dot" aria-hidden="true">·</span>' +
       '<span id="tw-sync">---</span>';
   }
@@ -1448,11 +1458,11 @@ function globalMountTopbar(container) {
       <div class="topbar-right">
          <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" style="display:none">
            <span class="tw-live-dot" aria-hidden="true"><span class="tw-live-dot-core"></span></span>
-           <span id="tw-sunrise" title="${_topbarT('panel.sky.sunrise', 'Sunrise')}"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunrise}</span><span class="tw-time">--:--</span></span>
+           <span id="tw-sunrise" title="${_topbarT('panel.sky.sunrise', 'Sunrise')}"><span class="tw-ico" aria-hidden="true">${TOPBAR_SUNRISE_SVG}</span><span class="tw-time">--:--</span></span>
            <span class="tw-sep" aria-hidden="true"></span>
-           <span id="tw-sunset" title="${_topbarT('panel.sky.sunset', 'Sunset')}"><span class="tw-ico" aria-hidden="true">${window.UL_ICONS.sunset}</span><span class="tw-time">--:--</span></span>
+           <span id="tw-sunset" title="${_topbarT('panel.sky.sunset', 'Sunset')}"><span class="tw-ico" aria-hidden="true">${TOPBAR_SUNSET_SVG}</span><span class="tw-time">--:--</span></span>
            <span class="tw-sep-dot" aria-hidden="true">·</span>
-           <span class="tw-temp-ico" aria-hidden="true">${window.UL_ICONS.temp}</span>
+           <span class="tw-temp-ico" aria-hidden="true">${TOPBAR_TEMP_SVG}</span>
            <span id="tw-temp">—°</span>
            <span class="tw-sep-dot" aria-hidden="true">·</span>
            <span id="tw-sync">---</span>
