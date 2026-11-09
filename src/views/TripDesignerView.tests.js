@@ -15437,6 +15437,14 @@ async function runTests() {
       'completion refresh toggles .td-sec-missing for required sections without data');
     t.assert(/\.td-form-section\.td-sec-missing::before \{[^}]*?width: 4px[^}]*?var\(--td-critical/.test(htmlSrc),
       'missing sections get the red left accent bar as a ::before marker (CSS)');
+    // A mandatory-but-empty section turns its WHOLE border red (user
+    // request). The ring is a ::after overlay so the per-section
+    // #td-sec-*:hover/:focus-within ID rules cannot wipe it the way they
+    // wipe the card's own border-color/box-shadow.
+    t.assert(/\.td-form-section\.td-sec-missing::after \{[^}]*?inset: -1px[^}]*?border: 1px solid var\(--td-critical[^}]*?pointer-events: none/.test(htmlSrc),
+      'missing sections get a full-card red border ring as a ::after overlay (CSS)');
+    t.assert(!/\.td-form-section\.td-sec-missing \{[^}]*?border-color/.test(htmlSrc),
+      'the red border lives on ::after, not the card rule the ID hover states replace');
 
     // Runtime: missing origin → no marker; filled → marker lands; cleared → gone.
     const where = sb.canvas.querySelector('#td-sec-where');
