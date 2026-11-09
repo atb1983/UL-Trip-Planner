@@ -1067,7 +1067,7 @@ function _pitchMarkup(dayData, dict) {
     html += '</div></div>';
   }
   html += '</div></div>' +
-    '<button type="button" class="note-toggle-btn" data-note="n10" title="Add note" aria-label="Add note">+</button>' +
+    '<button type="button" class="note-toggle-btn" data-note="n10" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
     '<div class="note-drawer" id="n10"><textarea id="jw-pitch-notes" placeholder="' + _esc(_tt('Camp comfort notes…', 'Notas de confort del campamento…')) + '">' + _esc(dayData.pitchNotes || '') + '</textarea></div>' +
     '</article>';
   return html;
@@ -2043,7 +2043,7 @@ function mountJournalWidget(slotEl, props) {
               '<button type="button" id="custom-moment-add-btn" class="jw-custom-moment-btn">' + _esc(dict.add) + '</button>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n3" title="Add note" aria-label="Add note">+</button>' +
+          '<button type="button" class="note-toggle-btn" data-note="n3" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n3">' +
             '<textarea placeholder="Moment reflections…"></textarea>' +
           '</div>' +
@@ -2093,7 +2093,7 @@ function mountJournalWidget(slotEl, props) {
               '</div>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n1" title="Add note" aria-label="Add note">+</button>' +
+          '<button type="button" class="note-toggle-btn" data-note="n1" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n1">' +
             '<textarea id="jw-entry-title" placeholder="Mood / trail reflections…">' + _esc(dayData.title || '') + '</textarea>' +
           '</div>' +
@@ -2127,7 +2127,7 @@ function mountJournalWidget(slotEl, props) {
               '<span class="slider-val">' + _esc(_formatTime(dayData.movingTime, dict.notSet)) + '</span>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n2" title="Add note" aria-label="Add note">+</button>' +
+          '<button type="button" class="note-toggle-btn" data-note="n2" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n2">' +
             '<textarea placeholder="Terrain / route condition notes…">' + _esc(dayData.notes || '') + '</textarea>' +
           '</div>' +
@@ -2150,7 +2150,7 @@ function mountJournalWidget(slotEl, props) {
               '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Fatigued' ? 'active' : '') + '" data-crew-morale="Fatigued"><span class="pill-emo">😴</span>Fatigued</button>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n4" title="Add note" aria-label="Add note">+</button>' +
+          '<button type="button" class="note-toggle-btn" data-note="n4" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n4">' +
             '<textarea id="jw-crew-notes" placeholder="Companion & pet hydration / pacing notes…">' + _esc(dayData.crewNotes || '') + '</textarea>' +
           '</div>' +
@@ -2198,7 +2198,7 @@ function mountJournalWidget(slotEl, props) {
               '<button type="button" class="link-add-cta" id="link-add-btn">' + _esc(dict.addLink) + '</button>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n5" title="Add note" aria-label="Add note">+</button>' +
+          '<button type="button" class="note-toggle-btn" data-note="n5" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n5">' +
             '<textarea placeholder="Photo album or cloud notes…"></textarea>' +
           '</div>' +
@@ -2217,11 +2217,11 @@ function mountJournalWidget(slotEl, props) {
             '<textarea class="jw-story-textarea" id="jw-notes-input" placeholder="Field reflections, route insights, camp story…">' + _esc(dayData.notes || '') + '</textarea>' +
                     '<div class="jw-tags-box" id="jw-tags-box">' + _renderJournalTags(tags, _journalTagSuggestions(dayData, _readJournalTripDraft())) + '</div>' +
             '<div class="jw-tag-custom-bar">' +
-              '<input type="text" class="jw-tag-custom-input" id="jw-tag-custom-input" placeholder="Add your own tag…" aria-label="Add custom tag" />' +
-              '<button type="button" class="jw-tag-custom-add" id="jw-tag-custom-add" aria-label="Add custom tag">Add</button>' +
+              '<input type="text" class="jw-tag-custom-input" id="jw-tag-custom-input" placeholder="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addYourOwnTag', 'Add your own tag…')) || 'Add your own tag…') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addCustomTag', 'Add custom tag')) || 'Add custom tag') + '" />' +
+              '<button type="button" class="jw-tag-custom-add" id="jw-tag-custom-add" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addCustomTag', 'Add custom tag')) || 'Add custom tag') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.add', 'Add')) || 'Add') + '</button>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n6" title="Add note" aria-label="Add note">+</button>' +
+          '<button type="button" class="note-toggle-btn" data-note="n6" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n6">' +
             '<textarea placeholder="Hashtags (#whitney, #pct)…"></textarea>' +
           '</div>' +
@@ -2258,7 +2258,7 @@ function mountJournalWidget(slotEl, props) {
               '<span class="jw-gear-delta-val" id="jw-weather-delta-badge">' + _esc(weatherPlanActual.val) + '</span>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n7" title="Add note" aria-label="Add note">+</button>' +
+          '<button type="button" class="note-toggle-btn" data-note="n7" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n7">' +
             '<textarea id="jw-weather-notes" placeholder="Sky clarity / wind observations…">' + _esc(dayData.weatherNotes || '') + '</textarea>' +
           '</div>' +
@@ -2291,7 +2291,7 @@ function mountJournalWidget(slotEl, props) {
               '<span class="jw-gear-delta-val" id="jw-gear-delta-badge">' + _esc(gearPlanActual.val) + '</span>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n8" title="Add note" aria-label="Add note">+</button>' +
+          '<button type="button" class="note-toggle-btn" data-note="n8" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n8">' +
             '<textarea id="jw-gear-notes" placeholder="Gear MVP & dead weight lessons…">' + _esc(dayData.gearNotes || '') + '</textarea>' +
           '</div>' +
@@ -2349,7 +2349,7 @@ function mountJournalWidget(slotEl, props) {
               '<span class="jw-gear-delta-val" id="jw-cal-delta-badge">' + _esc(kcalDelta.val) + '</span>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n9" title="Add note" aria-label="Add note">+</button>' +
+          '<button type="button" class="note-toggle-btn" data-note="n9" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n9">' +
             '<textarea id="jw-hydration-notes" placeholder="Water source flow reliability notes…">' + _esc(dayData.hydrationNotes || '') + '</textarea>' +
           '</div>' +

@@ -1751,7 +1751,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? catPacked + ' packed \u00b7 ' + leftCount + ' left' : totalDisplayCount + (totalDisplayCount === 1 ? ' item' : ' items')) + '</span></span>' +
           '<div class="gp-gright">' +
             (totalDisplayCount > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + (allDone ? '&#128230; Unpack all' : '&#128230; Pack all') + '</span>' : '') +
-            '<span class="gp-add-icon" data-gp-focus-qa title="Add item" role="button" aria-label="Add item to ' + _esc(catLabel) + '">&#10010;</span>' +
+            '<span class="gp-add-icon" data-gp-focus-qa title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addItem','Add item'))||'Add item')) + '" role="button" aria-label="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addItemTo','Add item to {name}'))||'Add item to {name}')).replace('{name}', catLabel)) + '">&#10010;</span>' +
             '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
           '</div>' +
         '</div>' +
@@ -2340,7 +2340,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             // Only empty subcategories need an add chip. Populated ones are
             // already visible above, so listing them again makes the row
             // look like a duplicate category index.
-            addChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="Add gear to ' + _esc(sLabel) + '" aria-label="Add gear to ' + _esc(sLabel) + '">&#10010; ' + _esc(sLabel) + '</button>';
+            addChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGearTo','Add gear to {name}'))||'Add gear to {name}')).replace('{name}', sLabel)) + '" aria-label="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGearTo','Add gear to {name}'))||'Add gear to {name}')).replace('{name}', sLabel)) + '">&#10010; ' + _esc(sLabel) + '</button>';
           }
         }
         // The row is ALSO a jump-to-quick-add target (user: tapping the
@@ -2375,8 +2375,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // nothing, which is how an add affordance becomes a dead control.
         flatRows += '<div class="gp-sub-empty-row" data-gp-qa-jump>' +
           '<button type="button" class="gp-sub-chip" data-gp-add-cat="' + _esc(cn) + '"' +
-          ' title="Add gear to ' + _esc(catLabel) + '"' +
-          ' aria-label="Add gear to ' + _esc(catLabel) + '">&#10010; Add gear</button>' +
+          ' title="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGearTo','Add gear to {name}'))||'Add gear to {name}')).replace('{name}', catLabel)) + '"' +
+          ' aria-label="' + _esc((((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGearTo','Add gear to {name}'))||'Add gear to {name}')).replace('{name}', catLabel)) + '">&#10010; ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.addGear','Add gear'))||'Add gear')) + '</button>' +
         '</div>';
       }
       html += flatRows;
