@@ -8223,6 +8223,125 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   tester.assert(h.warnBtn._hidden === true, 'completed → Review Warnings button hidden');
 });
 
+// ─── Group 24-D5d: the gear sentence is a door to the checklist ────────
+// User request (2026-11): "make this tappable so it shows the gear check
+// list full panel directly". The hint already names the pack as the one
+// review still owed, so it now renders a real <button> that routes to the
+// AT's own gear-checklist panel — the rail tab's press, not a second
+// destination (a tool open, so the roadmap does not re-point).
+tester.group('Group 24-D5d — the gear hint opens the gear checklist directly', function () {
+  function run(opts) {
+    opts = opts || {};
+    const sandboxWindow = makeDefaultSandboxWindow();
+    const sandbox = runOrchestratorInSandbox(sandboxWindow);
+    const st = { html: '', clicks: [], routed: [], shown: [] };
+    const gearBtn = {
+      _text: '', _attrs: {},
+      set textContent(v) { this._text = String(v); },
+      get textContent() { return this._text; },
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      getAttribute(k) { return this._attrs[k]; },
+      addEventListener(type, fn) { if (type === 'click') st.clicks.push(fn); },
+    };
+    const hintTxt = {
+      _text: '',
+      set innerHTML(v) { st.html = String(v); },
+      get innerHTML() { return st.html; },
+      set textContent(v) { this._text = String(v); },
+      get textContent() { return this._text; },
+    };
+    // The code sets .innerHTML on the [data-bind] SPAN and queries the button
+    // from the ROW — the mock models both halves, like the live-hint harness.
+    const row = {
+      classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+      set innerHTML(v) { st.html = String(v); },
+      get innerHTML() { return st.html; },
+      querySelector: function (sel) {
+        if (sel === '#at-hint-open-gear') return gearBtn;
+        if (sel === '[data-bind="at-footer-hint"]') return hintTxt;
+        return null;
+      },
+    };
+    const deployBtn = {
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+      setAttribute: function () {}, removeAttribute: function () {}, style: {},
+      querySelector: function () { return null; },
+    };
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-deploy-btn') return deployBtn;
+        if (sel === '#at-footer-hint' || sel === '[data-bind="at-footer-hint"]') return row;
+        if (sel === '[data-bind="at-footer-hint-ico"]') return { textContent: '' };
+        return null;
+      },
+    };
+    // Pre-deploy, weather step satisfied, no hazards, no meal review owed and
+    // the pack still owed — the ONE state whose hint names the pack.
+    sandbox.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
+    sandbox.atDeriveTripState = function () { return 'pre-deploy'; };
+    sandbox.atLoadConfirmState = function () { return sandbox.tdTripConfirmState; };
+    sandbox.atWeatherStepSatisfied = function () { return true; };
+    sandbox.atHazardsNeedAcknowledgement = function () { return false; };
+    sandbox.atFooterMealPlanPillShown = function () { return false; };
+    sandbox.atFooterReviewPending = function () { return true; };
+    sandbox.atWeatherWarningCounts = function () { return { high: 0, med: 0 }; };
+    sandbox.atDeriveAdvisories = function () { return []; };
+    sandbox.atGearPackCautionText = function () {
+      return { text: 'No gear packed yet — optional', detail: 'No gear packed yet — optional', packed: 0, total: 0 };
+    };
+    sandbox.atRoutePanelToSideInspector = function (id, o) {
+      st.routed.push({ id: id, opts: o });
+      return !opts.routerFails;
+    };
+    sandbox.window.globalShowPanel = function (id, o) { st.shown.push({ id: id, opts: o }); return true; };
+    sandbox.window.atHydrateDeployBtn(canvas);
+    st.gearBtn = gearBtn;
+    st.hydrate = function () { sandbox.window.atHydrateDeployBtn(canvas); };
+    return st;
+  }
+
+  const st = run();
+  tester.assert(st.html.indexOf('id="at-hint-open-gear"') !== -1,
+    'the gear hint renders a real button, not plain status text (got "' + st.html + '")');
+  tester.assert(st.html.indexOf('hint-gear-btn') !== -1 && st.html.indexOf('hint-ack-btn') !== -1,
+    'the button uses the shared hint control classes (touch target + focus ring)');
+  tester.assert(st.gearBtn._text === 'No gear packed yet — optional.',
+    'the button keeps the gear sentence as its visible label (got "' + st.gearBtn._text + '")');
+  tester.assert(/^Open the gear checklist/.test(st.gearBtn._attrs['aria-label'] || ''),
+    'the accessible name says what the press does (got "' + (st.gearBtn._attrs['aria-label'] || '') + '")');
+  tester.assert((st.gearBtn._attrs['aria-label'] || '').indexOf('No gear packed yet') !== -1
+    && st.gearBtn._attrs.title === st.gearBtn._attrs['aria-label'],
+    'the accessible name and tooltip still carry the hint text');
+  tester.assert(st.clicks.length === 1, 'exactly one click handler is wired');
+  st.clicks[0]({ preventDefault: function () {}, stopPropagation: function () {} });
+  tester.assert(st.routed.length === 1 && st.routed[0].id === 'gear-checklist',
+    'the press opens the gear-checklist panel (got "' + (st.routed[0] && st.routed[0].id) + '")');
+  tester.assert(st.routed[0] && st.routed[0].opts && st.routed[0].opts.tool === true,
+    '…as a TOOL open, so the roadmap does not re-point at a step');
+  tester.assert(st.shown.length === 0,
+    'a router that succeeded is the only destination (no second open after it)');
+  st.hydrate();
+  tester.assert(st.clicks.length === 1, 'a re-hydrate does not stack a second click handler');
+
+  // Fallback ladder: a mount whose router declines still reaches the shell's
+  // panel seam, so the press is never a dead end.
+  const fb = run({ routerFails: true });
+  fb.clicks[0]({ preventDefault: function () {}, stopPropagation: function () {} });
+  tester.assert(fb.routed.length === 1 && fb.shown.length === 1 && fb.shown[0].id === 'gear-checklist'
+    && fb.shown[0].opts && fb.shown[0].opts.tool === true,
+    'a declined router falls through to globalShowPanel with the same panel id');
+
+  // The shipped CSS is the control: sentence case, amber, 44px, wrap.
+  const atHtmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.hf-hint \.hint-gear-btn \{[^}]*min-height: 44px/.test(atHtmlSrc),
+    'the gear hint button ships a 44px touch target');
+  tester.assert(/\.hf-hint \.hint-gear-btn \{[^}]*white-space: normal/.test(atHtmlSrc),
+    'the whole sentence wraps instead of ellipsizing (it is the button\'s name)');
+  const atMjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(atMjsSrc.indexOf("_atT('at.hint.gearAria'") !== -1,
+    'the accessible name comes from the dictionary (at.hint.gearAria)');
+});
+
 // User request (2026-09): fresh weather data can introduce NEW advisories
 // (e.g. a heatwave that arrives after the forecast was confirmed) — the
 // hero bell re-hydrates on the canonical weather data:updated event, but

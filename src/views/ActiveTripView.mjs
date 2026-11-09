@@ -9767,6 +9767,56 @@ function atHydrateDeployBtn(canvas) {
             });
           }
         }
+      } else if (gearHintActive) {
+        // THE GEAR SENTENCE IS A DOOR, not a status line (user request 2026-11:
+        // "make this tappable so it shows the gear checklist full panel
+        // directly"). It already names the pack as the one review still owed,
+        // and the pack's own panel is the only place to settle it — a reader
+        // had to find the 🎒 rail tab themselves. A REAL <button>: keyboard
+        // access, a 44px target from `.hint-ack-btn`, and the same sentence as
+        // its own name so nothing is lost to a screen reader.
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn hint-gear-btn" id="at-hint-open-gear"></button>';
+        var gearHintBtn = (typeof hint.querySelector === 'function')
+          ? hint.querySelector('#at-hint-open-gear')
+          : null;
+        if (!gearHintBtn) {
+          // A bare/mock mount that cannot resolve the injected button still gets
+          // the sentence — a hint that renders nothing is worse than plain text.
+          hintTarget.textContent = hintText;
+        }
+        if (gearHintBtn) {
+          gearHintBtn.textContent = hintText;
+          var gearHintAria = _atT('at.hint.gearAria', 'Open the gear checklist — {hint}', { hint: hintText });
+          if (typeof gearHintBtn.setAttribute === 'function') {
+            gearHintBtn.setAttribute('aria-label', gearHintAria);
+            gearHintBtn.setAttribute('title', gearHintAria);
+          }
+          if (gearHintBtn.getAttribute && gearHintBtn.getAttribute('data-hint-wired') !== '1') {
+            gearHintBtn.setAttribute('data-hint-wired', '1');
+            gearHintBtn.addEventListener('click', function (ev) {
+              if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+              if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+              // The AT's own router owns this panel (it mounts the checklist
+              // widget, the weight card and the patch header), so this press is
+              // the rail tab's press, not a second destination. `tool: true` =
+              // a tool open, not step navigation: the roadmap stays where it is.
+              try {
+                if (typeof atRoutePanelToSideInspector === 'function'
+                    && atRoutePanelToSideInspector('gear-checklist', { tool: true })) return;
+              } catch (_) {}
+              try {
+                if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function'
+                    && window.globalShowPanel('gear-checklist', { tool: true })) return;
+              } catch (_) {}
+              try {
+                if (typeof window !== 'undefined' && window.globalRightInspector
+                    && typeof window.globalRightInspector.mountPanel === 'function') {
+                  window.globalRightInspector.mountPanel('gear-checklist');
+                }
+              } catch (_) {}
+            });
+          }
+        }
       } else {
         // Every other state (including a live trip) is plain text. The live
         // hint used to splice an "Add notes" <button> into the sentence with
