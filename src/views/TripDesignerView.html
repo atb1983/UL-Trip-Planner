@@ -10574,7 +10574,7 @@
     // mood grid + CTA were English literals). Resolved through tdI18nText by
     // ai-modal.mjs, which rebuilds the body per open so a language switch
     // before opening is respected.
-    'designer.ai.desc': { en: 'Pick a mood and we will set up a trip suited to it.', es: 'Elige un estilo y prepararemos un viaje a tu medida.' },
+    'designer.ai.desc': { en: 'Pick a mood — we will draft the trip from your saved routes, favourite places, and trip history.', es: 'Elige un ambiente: crearemos el viaje a partir de tus rutas guardadas, lugares favoritos e historial.' },
     'designer.ai.opt.weekendRelax': { en: 'A relaxing weekend', es: 'Un fin de semana relajado' },
     'designer.ai.opt.peakChallenge': { en: 'A challenging peak', es: 'Un pico desafiante' },
     'designer.ai.opt.scenicViews': { en: 'Something with great views', es: 'Algo con grandes vistas' },
@@ -10796,7 +10796,7 @@
     'designer.preset.info.crew': { en: 'Crew: ', es: 'Equipo: ' },
     'designer.preset.info.pack': { en: 'Pack: ', es: 'Mochila: ' },
     'designer.preset.info.custom': { en: 'your choice', es: 'tu elección' },
-    'designer.preset.info.surprise': { en: 'Surprise Me', es: 'Sorpréndeme' },
+    'designer.preset.info.surprise': { en: 'Trip idea', es: 'Idea de viaje' },
     'designer.preset.info.smartPick': { en: 'smart pick', es: 'elección inteligente' },
     'designer.preset.info.title': { en: 'Preset', es: 'Ajuste' },
     'designer.route.untitled': { en: 'Untitled Route', es: 'Ruta sin título' },
@@ -10854,6 +10854,11 @@
     'designer.ai.factStart': { en: 'Start', es: 'Inicio' },
     'designer.ai.pickOnMap': { en: 'Pick one on the map', es: 'Elige uno en el mapa' },
     'designer.ai.noHome': { en: 'No home location saved — you will pick the start point on the map.', es: 'No hay ubicación de casa guardada: elegirás el punto de inicio en el mapa.' },
+    // The draft is derived from the user's own places, never invented; the
+    // modal says where the destination comes from and what happens when there
+    // is nothing saved yet (user report: "Surprise Me" produced no route and
+    // the user could not tell why).
+    'designer.ai.noSavedPlaces': { en: 'No saved places yet — you will set the destination on the map after generating.', es: 'Aún no hay lugares guardados: fijarás el destino en el mapa después de generar.' },
     'designer.preset.custom': { en: 'Custom', es: 'Personalizado' },
     // The Custom chip opens every section for manual control and writes no
     // form data, so its sub-label states the MODE. "Build from scratch"
@@ -10861,8 +10866,8 @@
     // already picked a suggested trip kept those values) — Reset is the
     // confirmed action that clears.
     'designer.preset.custom.d': { en: 'Set it all yourself', es: 'Configúralo todo tú mismo' },
-    'designer.preset.surprise': { en: 'Surprise Me', es: 'Sorpréndeme' },
-    'designer.preset.surprise.d': { en: 'Smart trip idea', es: 'Idea inteligente' },
+    'designer.preset.surprise': { en: 'Trip idea', es: 'Idea de viaje' },
+    'designer.preset.surprise.d': { en: 'From your saved places', es: 'Desde tus lugares guardados' },
     'designer.surprise.modal.title': { en: 'What kind of trip are you in the mood for?', es: '¿Qué tipo de viaje te apetece?' },
 
     // ── Section 1: Where ──────────────────────────────────────────

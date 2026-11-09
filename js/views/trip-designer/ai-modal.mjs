@@ -92,11 +92,22 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
   function buildBodyHtml() {
     return '' +
 '<div class="ai-smc-body">' +
-  '<div class="ai-smc-body-desc">' + tt('designer.ai.desc', 'Pick a mood and we will set up a trip suited to it.') + '</div>' +
+  '<div class="ai-smc-body-desc">' + tt('designer.ai.desc', 'Pick a mood — we will draft the trip from your saved routes, favourite places, and trip history.') + '</div>' +
   (readHomeOrigin() ? '' :
     '<div class="ai-smc-note" role="note">⚠️ ' +
       tt('designer.ai.noHome', 'No home location saved — you will pick the start point on the map.') +
     '</div>') +
+  // The destination comes from saved routes → favourite places → discovered
+  // places, never from a generated name. With an empty pool there is no route
+  // to show, so say that BEFORE the user presses Generate (user report: "I
+  // generated a trip, where is the route?").
+  (function () {
+    var pool = [];
+    try { pool = (typeof tdReadSuggestionDestinationPool === 'function') ? tdReadSuggestionDestinationPool() : []; } catch (_) {}
+    return pool.length ? '' : '<div class="ai-smc-note" role="note">🧭 ' +
+      tt('designer.ai.noSavedPlaces', 'No saved places yet — you will set the destination on the map after generating.') +
+    '</div>';
+  })() +
   '<div class="ai-smc-opt-grid">' +
     MOODS.map(function (moodId) {
       var arch = moodArchetype(moodId);
@@ -326,7 +337,7 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         tdSetPresetsBanner(el, true);
         // Inline picked-preset label (replaces the toast that floated over
         // the sticky CREATE TRIP bar).
-        tdShowPickedPreset(el, tdResolveBadgeText('designer.preset.surprise', 'Surprise Me'));
+        tdShowPickedPreset(el, tdResolveBadgeText('designer.preset.surprise', 'Trip idea'));
 
         var applied = tdGetState();
         return {
@@ -387,6 +398,8 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
           '</dl>' +
           (facts.origin ? '' : '<div class="ai-smc-note" role="note">⚠️ '
             + tt('designer.ai.noHome', 'No home location saved — you will pick the start point on the map.') + '</div>') +
+          (facts.destination ? '' : '<div class="ai-smc-note" role="note">🧭 '
+            + tt('designer.ai.noSavedPlaces', 'No saved places yet — you will set the destination on the map after generating.') + '</div>') +
           '<div class="ai-smc-actions">' +
             '<button type="button" class="ai-smc-retry">' + tt('designer.ai.tryAnother', 'Try another') + '</button>' +
             '<button type="button" class="ai-smc-generate ai-smc-done">' + tt('designer.ai.done', 'Done') + '</button>' +

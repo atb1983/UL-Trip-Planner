@@ -234,7 +234,7 @@
     shortLabel: 'Trip Dialer',
     color: 'slate-light',
     icon: '🤖',
-    desc: 'Adaptive mission control, proactive trail suggestions, and departure readiness radar.',
+    desc: 'Pre-trip checklist, trail suggestions, and departure readiness radar.',
     isCard: true,
     location: 'plugin',
     surfaces: {
