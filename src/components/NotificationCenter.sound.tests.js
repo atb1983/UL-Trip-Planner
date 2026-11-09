@@ -136,7 +136,7 @@ async function run() {
     const types = NC.soundTypes();
     // 'create' / 'discard' are the trip-lifecycle pair (user request: a few
     // more sounds, e.g. creating, deleting or discarding a trip).
-    ['chime', 'fanfare', 'click', 'success', 'warning', 'create', 'discard'].forEach((name) => {
+    ['chime', 'fanfare', 'click', 'success', 'warning', 'create', 'discard', 'alarm'].forEach((name) => {
       assert(types.indexOf(name) !== -1, 'sound type "' + name + '" exists (got ' + JSON.stringify(types) + ')');
     });
     assert(NC.soundEnabled() === true,
@@ -189,11 +189,19 @@ async function run() {
     assert(ctx.oscillators.length === before, '…and schedules nothing');
 
     // Every named sound is playable, not just the chime.
-    ['fanfare', 'click', 'success', 'warning', 'create', 'discard'].forEach((name) => {
+    ['fanfare', 'click', 'success', 'warning', 'create', 'discard', 'alarm'].forEach((name) => {
       const n = ctx.oscillators.length;
       assert(NC.playSound(name) === true && ctx.oscillators.length > n,
         'sound "' + name + '" schedules its own tones');
     });
+    // The footer alarm asked for 'alarm' before that recipe existed, so
+    // playSound answered false and the timer was silent (user report 2026-11:
+    // "this doesn't trigger any alarms or sounds"). Pin the pulse pattern so
+    // the name can never go missing again.
+    const alarmBefore = ctx.oscillators.length;
+    assert(NC.playSound('alarm') === true, 'the footer alarm sound is playable');
+    assert(ctx.oscillators.length - alarmBefore === 5,
+      'the alarm is five pulses (got ' + (ctx.oscillators.length - alarmBefore) + ')');
     clearInterval(NC._scheduledHandle);
   }
 
