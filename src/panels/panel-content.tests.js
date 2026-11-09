@@ -1940,8 +1940,17 @@ async function runTests() {
       'chart labels come from the localized _monthLabels() source (single 12-bucket source)');
 
     const statsCss = readSrc(path.join(__dirname, 'StatsPanel.css'), 'utf8');
-    t.assert(/radial-gradient\(900px 520px at 90% -12%/.test(statsCss),
-      'Stats main has an ambient color-glow background');
+    // User request: the panel rendered TWO outer containers — the tinted hero
+    // and a second framed card (`.stats-main`: gradient wash, border, shadow,
+    // 24px padding) around it. The outer card is gone from both stats panels,
+    // so the hero is the one painted surface and the wrapper only insets.
+    t.assert(statsSrc.indexOf('stats-main') === -1
+      && readSrc(path.join(__dirname, 'AchievementsPanel.mjs'), 'utf8').indexOf('stats-main') === -1,
+      'neither stats panel nests a framed .stats-main card in its full view');
+    t.assert(!/\.stats-main\s*\{/.test(statsCss),
+      'and the outer card\u2019s gradient/border/shadow rule went with it');
+    t.assert(/\.stats-manager \{ width: 100%; padding: 4px 8px 12px; \}/.test(statsCss),
+      'the remaining wrapper is layout plus the full-view inset only');
     t.assert(/stats-summary-strip\{/.test(statsCss) && /stats-ss-lbl/.test(statsCss),
       'Stats highlights strip has layout + label styles');
     t.assert(/statsHeroGlow/.test(statsCss) && /prefers-reduced-motion: reduce/.test(statsCss),

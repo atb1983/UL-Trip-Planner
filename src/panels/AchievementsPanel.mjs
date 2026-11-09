@@ -389,7 +389,6 @@ function _apTripKm(rec, fallback) {
 
     // ── Full-only view ──
     html += '<div class="sheet-full-only"><div class="stats-manager">';
-    html += '<div class="stats-main stats-main-content">';
 
     var nPct = 0;
     var nLabel = '';
@@ -548,7 +547,6 @@ function _apTripKm(rec, fallback) {
       + '<div class="stats-empty-desc">' + _t('panel.stats.noMatchDesc', 'Clear the search or pick another category.') + '</div>'
       + '</div>';
 
-    html += '</div>'; // end stats-main
     html += '</div></div>'; // end stats-manager / sheet-full-only
     return html;
   }
