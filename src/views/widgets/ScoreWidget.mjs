@@ -73,17 +73,8 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
           '<div class="ov-scorecard-sub ov-scorecard-worst" id="ov-score-worst" data-bind="ov-score-worst" hidden></div>' +
         '</div>' +
       '</div>' +
-      // Breakdown section head — the deductions section's OWN collapsible
-      // toggle (user request): the round header switch is gone; this
-      // label + chevron row above the rows collapses/expands the section.
-      // aria-controls the body; state persisted under
-      // td_sc_breakdown_visible (missing key = collapsed, new users).
-      '<div class="ov-score-breakdown-head" id="ov-score-breakdown-head" role="button" tabindex="0" aria-expanded="false" aria-controls="ov-score-breakdown">' +
-        '<span class="ov-score-breakdown-head-lbl">' + _t('widget.score.breakdown.title', 'Score breakdown') + '</span>' +
-        '<span class="ov-score-breakdown-chev" aria-hidden="true">▾</span>' +
-      '</div>' +
-      '<div class="ov-score-breakdown" id="ov-score-breakdown">' +
-        '<!-- Populated by mount -->' +
+      '<div class="ov-score-breakdown" id="ov-score-breakdown" hidden>' +
+        '<!-- Populated by mount; hidden in the normal widget (breakdown toggle lives in the full view) -->' +
       '</div>' +
       '<div class="ov-score-base" id="ov-score-base">' +
         '<span>' + _t('widget.score.base', 'Base score') + ' <b>100</b></span>' +
@@ -194,11 +185,17 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
   function _applyBdVisibility(slotEl) {
     try {
       if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-      var vis = _scBdVisible();
       var head = slotEl.querySelector('#ov-score-breakdown-head');
       var sec = slotEl.querySelector('#ov-score-breakdown');
-      if (head) head.setAttribute('aria-expanded', vis ? 'true' : 'false');
-      if (sec) sec.hidden = !vis;
+      // Normal widget: breakdown toggle is hidden (lives in the full view),
+      // so keep the breakdown section collapsed/hidden here.
+      if (head) {
+        var vis = _scBdVisible();
+        head.setAttribute('aria-expanded', vis ? 'true' : 'false');
+        if (sec) sec.hidden = !vis;
+      } else if (sec) {
+        sec.hidden = true;
+      }
     } catch (_) { /* non-DOM slot (test mock) — skip */ }
   }
   function _wireBdToggle(slotEl) {

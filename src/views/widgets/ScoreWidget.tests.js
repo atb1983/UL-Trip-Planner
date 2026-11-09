@@ -687,11 +687,10 @@ async function runTests() {
     const chip2 = slot2.querySelector('#ov-score-range');
     t.assert(chip2 && chip2.hidden === true, 'range badge hidden when the draft has no start date');
   });
-  await tester.group('breakdown collapse toggle: own section head collapses + persists the section', (t) => {
-    // User request: the deductions section can be collapsed to save height.
-    // The round header switch is GONE — the section's own head
-    // (#ov-score-breakdown-head, label + chevron) is the toggle, persisted
-    // under td_sc_breakdown_visible (missing key = collapsed, new users).
+  await tester.group('score breakdown toggle hidden in the normal widget (full view owns it)', (t) => {
+    // User request: hide the "Score breakdown" collapsible head from the
+    // normal widget only. The toggle lives in the full view; the normal
+    // widget keeps the breakdown section hidden.
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}' } });
     sb.sandbox.window.atComputeTripScore = function () {
       return {
@@ -708,35 +707,17 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     const head = slot.querySelector('#ov-score-breakdown-head');
-    t.assert(!!head, 'breakdown section head rendered');
-    t.assert(slot._innerHTML.indexOf('ov-score-breakdown-head') !== -1, 'breakdown head markup in the template');
+    t.assert(!head, 'breakdown section head is not rendered in the normal widget');
+    t.assert(slot._innerHTML.indexOf('ov-score-breakdown-head') === -1, 'breakdown head markup absent from the normal widget template');
     t.assert(slot._innerHTML.indexOf('sc-bd-toggle') === -1, 'old round header switch (📋) removed from the template');
-    t.assert(head.getAttribute('aria-expanded') === 'false',
-      'head defaults to aria-expanded=false (missing key = collapsed, new users)');
     const sec = slot.querySelector('#ov-score-breakdown');
-    t.assert(!!sec && sec.hidden === true, 'breakdown section collapsed by default');
-    // Click → shows the section, persists '1', flips aria-expanded.
-    const writes = [];
-    const store = sb.sandbox.window.localStorage;
-    // Record + actually persist so _scBdVisible() observes the new state.
-    sb.sandbox.window.localStorage.setItem = function (k, v) { writes.push([k, v]); store[k] = v; };
-    sb.sandbox.window.localStorage.getItem = function (k) { return store[k] != null ? store[k] : null; };
-    head._listeners.click({ stopPropagation: function () {} });
-    t.assert(head.getAttribute('aria-expanded') === 'true', 'aria-expanded flips to true when shown');
-    t.assert(sec.hidden === false, 'breakdown section visible after click');
-    t.assert(writes.some(function (w) { return w[0] === 'td_sc_breakdown_visible' && w[1] === '1'; }),
-      'expand state persisted as 1');
-    // Click again → hides + persists '0'.
-    head._listeners.click({ stopPropagation: function () {} });
-    t.assert(head.getAttribute('aria-expanded') === 'false', 'aria-expanded flips back to false');
-    t.assert(sec.hidden === true, 'breakdown section hidden again');
-    t.assert(writes.some(function (w) { return w[0] === 'td_sc_breakdown_visible' && w[1] === '0'; }),
-      'collapse state persisted as 0');
-    // Remount with persisted hidden → starts collapsed.
+    t.assert(!!sec && sec.hidden === true, 'breakdown section hidden in the normal widget by default');
+    // Even a persisted "expanded" state must not expose the breakdown in the
+    // normal widget (no toggle to control it).
     const sb2 = buildSandbox({
       storage: {
         'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}',
-        td_sc_breakdown_visible: '0'
+        td_sc_breakdown_visible: '1'
       }
     });
     sb2.sandbox.window.atComputeTripScore = function () {
@@ -746,30 +727,9 @@ async function runTests() {
     loadWidget(sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountScoreWidget(slot2);
-    const head2 = slot2.querySelector('#ov-score-breakdown-head');
+    t.assert(!slot2.querySelector('#ov-score-breakdown-head'), 'head absent on remount in the normal widget');
     const sec2 = slot2.querySelector('#ov-score-breakdown');
-    t.assert(head2.getAttribute('aria-expanded') === 'false',
-      'remount with persisted hidden applies aria-expanded=false');
-    t.assert(sec2.hidden === true, 'remount with persisted hidden starts collapsed');
-    // Remount with persisted shown ('1', existing users who expanded it) → expanded.
-    const sb3 = buildSandbox({
-      storage: {
-        'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}',
-        td_sc_breakdown_visible: '1'
-      }
-    });
-    sb3.sandbox.window.atComputeTripScore = function () {
-      return { score: 77, hasLiveWeather: true, deductions: [{ icon: '💨', label: 'Wind impact', val: 18, pct: 100 }] };
-    };
-    vm.runInContext(stripEsm(baseWidgetSrc), sb3.sandbox);
-    loadWidget(sb3.sandbox);
-    const slot3 = buildMockSlot();
-    sb3.sandbox.window.mountScoreWidget(slot3);
-    const head3 = slot3.querySelector('#ov-score-breakdown-head');
-    const sec3 = slot3.querySelector('#ov-score-breakdown');
-    t.assert(head3.getAttribute('aria-expanded') === 'true',
-      'remount with persisted shown applies aria-expanded=true');
-    t.assert(sec3.hidden === false, 'remount with persisted shown starts expanded');
+    t.assert(!!sec2 && sec2.hidden === true, 'breakdown stays hidden in the normal widget even when persisted expanded');
   });
 
   await tester.group('demo/API-key strategy: live weather keeps the numeric score chip', (t) => {
