@@ -829,7 +829,7 @@ async function runTests() {
     t.assert(!mjsSrc.includes("'logic','advisor','actions'"), 'the logic tab no longer lists the removed view');
     // The seam itself is still there for its two remaining callers.
     t.assert(mjsSrc.includes("function _runDashboardAction(act)"), '_runDashboardAction still exists');
-    t.assert(slot._innerHTML.includes('data-tp-rules-open'), 'the Logic Rules box still opens the configurator');
+    t.assert(!slot._innerHTML.includes('data-tp-rules-open'), 'rules configurator box is removed from the dashboard widget');
   });
 
   await tester.group('dashboard plugin-aware surfaces hide when their owning plugin is off (user request)', (t) => {
@@ -870,14 +870,14 @@ async function runTests() {
     t.assert(!slotC._innerHTML.includes('Knowledge &amp; Achievements'), 'achievements off → Knowledge & Achievements box is omitted');
     t.assert(!slotC._innerHTML.includes('class="tp-full-ach-list"'), 'achievements off → no achievement rows render');
 
-    // (d) all plugins on → Logic Rules tab + all four action buttons render.
+    // (d) all plugins on → Logic Rules tab/box removed from the dashboard UI.
     const sbD = buildSandbox({ overrides: { i18nDict: {} } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
     sbD.sandbox.window.mountTripDialerFull(slotD, { surface: 'dashboard' });
-    t.assert(slotD._innerHTML.includes('data-dashboard-tab="rules"'), 'plugins on → Logic Rules tab renders');
-    t.assert(slotD._innerHTML.includes('data-tp-rules-open'),
-      'plugins on → the Logic Rules box still opens the configurator');
+    t.assert(!slotD._innerHTML.includes('data-dashboard-tab="rules"'), 'Logic Rules tab is removed from the dashboard widget');
+    t.assert(!slotD._innerHTML.includes('data-tp-rules-open'),
+      'Logic Rules configurator box is removed from the dashboard widget');
   });
 
   await tester.group('readiness rows follow their OWNING plugin and HNP plans a row (user report 2026-11)', (t) => {
@@ -1028,20 +1028,15 @@ async function runTests() {
       return m ? m[1] : '(no badge)';
     };
 
-    // (a) First paint, before the owner's answer lands: the count is UNKNOWN,
-    //     and the box says so instead of asserting zero.
+    // (a) Rules tab/box removed from the dashboard widget UI.
     const pending = sandboxWithApi(() => new Promise(() => {}));
     vm.runInContext(stripEsm(mjsSrc), pending.sandbox);
     const slotPending = buildMockSlot();
     pending.sandbox.window.mountTripDialerFull(slotPending, { surface: 'dashboard' });
-    t.assert(slotPending._innerHTML.includes('data-dashboard-view="rules"'), 'rules box renders in the dashboard widget');
-    t.assert(slotPending._innerHTML.includes('Reading your saved rules'),
-      'pending read → the box says it is reading, not "0 Active"');
-    t.assert(!slotPending._innerHTML.includes('>0 Active<'),
-      'a count that has not been read is never rendered as zero');
+    t.assert(!slotPending._innerHTML.includes('data-dashboard-view="rules"'), 'rules box is removed from the dashboard widget');
+    t.assert(!slotPending._innerHTML.includes('data-dashboard-tab="rules"'), 'rules tab is removed from the dashboard widget');
 
-    // (b) The owner's answer: real clothing + sleep rules → real cards, the
-    //     real count, and the RPC is the method actually called.
+    // (b) The owner's answer is still read (RPC), but the rules UI is removed.
     let called = null;
     const okApi = sandboxWithApi((method) => {
       called = method;
@@ -1059,50 +1054,26 @@ async function runTests() {
     await settle();
     t.assert(called === 'getUserLogicRules',
       'the count is read from the owner RPC (called: ' + called + ')');
-    t.assert(slotOk._innerHTML.includes('>3 Active<'),
-      'the user\'s real rule count is stated once it is read (3 = 2 clothing + 1 sleep)');
-    t.assert(slotOk._innerHTML.includes('Hiking · 0–5°C')
-      && slotOk._innerHTML.includes('IF 0–5°C AND Hiking → Comfort loadout'),
-      'clothing rule renders from the DTO, in the same shape the cache path used');
-    t.assert(slotOk._innerHTML.includes('Sleep · -5 to -10°C')
-      && slotOk._innerHTML.includes('IF -5 to -10°C → Comfort sleep system'),
-      'sleep rule renders from the DTO');
-    t.assert(!slotOk._innerHTML.includes('Reading your saved rules'),
-      'the loading line is gone once the answer lands');
-    t.assert(slotOk._innerHTML.includes('data-dashboard-tab="rules"')
-      && tabBadge(slotOk._innerHTML, 'rules') === '3 Active',
-      'the tab badge states the same count as the box head (got: '
-      + tabBadge(slotOk._innerHTML, 'rules') + ')');
+    t.assert(!slotOk._innerHTML.includes('data-dashboard-view="rules"'), 'rules box remains removed after owner answer');
+    t.assert(!slotOk._innerHTML.includes('data-dashboard-tab="rules"'), 'rules tab remains removed after owner answer');
 
-    // (c) A read that could not happen is NOT zero either.
+    // (c)-(e) Rules box UI removed from the dashboard widget; read states no
+    // longer render in-box content or a rules tab badge.
     const failApi = sandboxWithApi(() => Promise.reject(new Error('offline')));
     vm.runInContext(stripEsm(mjsSrc), failApi.sandbox);
     const slotFail = buildMockSlot();
     failApi.sandbox.window.mountTripDialerFull(slotFail, { surface: 'dashboard' });
     await settle();
-    t.assert(slotFail._innerHTML.includes("Couldn't read your saved rules"),
-      'a failed read is reported as unreadable, not as zero rules');
-    t.assert(!slotFail._innerHTML.includes('>0 Active<'),
-      'a failed read never renders "0 Active"');
-    t.assert(slotFail._innerHTML.includes('>—<'), 'the badge shows an em dash, not a number');
-    t.assert(tabBadge(slotFail._innerHTML, 'rules') === '—',
-      'the tab badge states the same unreadable as the box head, not "…" beside "—" (got: '
-      + tabBadge(slotFail._innerHTML, 'rules') + ')');
+    t.assert(!slotFail._innerHTML.includes('data-dashboard-view="rules"'), 'failed read does not render a rules box');
+    t.assert(!slotFail._innerHTML.includes('data-dashboard-tab="rules"'), 'failed read does not render a rules tab');
 
-    // (d) A successful read that finds nothing IS zero — that is now a real
-    //     statement about the user's rules, not a default.
     const emptyApi = sandboxWithApi(() => Promise.resolve({ clothing: [], sleep: [] }));
     vm.runInContext(stripEsm(mjsSrc), emptyApi.sandbox);
     const slotEmpty = buildMockSlot();
     emptyApi.sandbox.window.mountTripDialerFull(slotEmpty, { surface: 'dashboard' });
     await settle();
-    t.assert(slotEmpty._innerHTML.includes('>0 Active<'),
-      'an empty answer from the owner is the only thing that may say 0 Active');
-    t.assert(slotEmpty._innerHTML.includes('Open the Logic Rules configurator to load'),
-      'zero rules keeps the configurator empty state');
+    t.assert(!slotEmpty._innerHTML.includes('data-dashboard-view="rules"'), 'empty rules answer does not render a rules box');
 
-    // (e) A rule the user switched off is listed but not counted as active —
-    //     the box's head says "Active Automations & Triggers".
     const offApi = sandboxWithApi(() => Promise.resolve({
       clothing: [
         { id: 'r1', activity: 'Hiking', temp: '0–5°C', loadout: 'Comfort', active: true },
@@ -1114,28 +1085,18 @@ async function runTests() {
     const slotOff = buildMockSlot();
     offApi.sandbox.window.mountTripDialerFull(slotOff, { surface: 'dashboard' });
     await settle();
-    t.assert(slotOff._innerHTML.includes('>1 Active<'),
-      'a disabled rule is not counted as active (1 of 2)');
-    t.assert(slotOff._innerHTML.includes('INACTIVE'),
-      'a disabled rule is still listed, with an INACTIVE chip');
-    t.assert(slotOff._innerHTML.includes('tp-full-rule-card'),
-      'the disabled rule still renders a card (it exists, it is off)');
+    t.assert(!slotOff._innerHTML.includes('data-dashboard-view="rules"'), 'rules UI remains removed even with mixed active/disabled rules');
   });
 
   await tester.group('dashboard Logic Rules renders live rule cards from the tuner caches (mockup §Logic Rules)', (t) => {
-    // (a) No tuner cache → honest empty state + configurator button, and the
-    //     old placeholder text is gone. (The badge is NOT asserted here: with
-    //     no owner answer it reads "…", which the group above owns.)
+    // (a) Rules tab/box removed from the dashboard widget UI.
     const sbA = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
     sbA.sandbox.window.mountTripDialerFull(slotA, { surface: 'dashboard' });
-    t.assert(slotA._innerHTML.includes('data-dashboard-view="rules"'), 'rules tab renders in the dashboard widget');
-    t.assert(slotA._innerHTML.includes('Active Automations & Triggers'), 'rules box head renders');
-    t.assert(slotA._innerHTML.includes('data-tp-rules-open') && slotA._innerHTML.includes('Open Full Logic Rules Configurator'),
-      'configurator drill-down button always renders');
-    t.assert(!slotA._innerHTML.includes('Weather, gear, route, and safety rules adapt to the current dashboard state'),
-      'static placeholder text replaced by the live rules feed');
+    t.assert(!slotA._innerHTML.includes('data-dashboard-view="rules"'), 'rules box is removed from the dashboard widget');
+    t.assert(!slotA._innerHTML.includes('data-dashboard-tab="rules"'), 'rules tab is removed from the dashboard widget');
+    t.assert(!slotA._innerHTML.includes('data-tp-rules-open'), 'rules configurator button is removed with the rules box');
 
     // (a2) EVERY Direct Actions tile must reach a surface that exists. The
     //      grid is a promise of four one-tap seams, and two of them were dead:
@@ -1183,21 +1144,8 @@ async function runTests() {
         t.assert(!slot._innerHTML.includes('data-tp-dash-act'),
           'no ' + act + ' tile renders any more — the grid was removed, not re-homed');
       }
-      // The seam is still exercised by the Logic Rules box, which is the one
-      // caller that survived. Click it and assert it reaches a LIVE surface
-      // and none of the dead ones — the tripwires above stay meaningful.
-      {
-        const rr = build();
-        const sr = buildMockSlot();
-        rr.sb.sandbox.window.mountTripDialerFull(sr, { surface: 'dashboard' });
-        for (const fn of ((sr._handlersByFingerprint['data-tp-rules-open'] || {}).click || [])) {
-          fn({ stopPropagation() {}, preventDefault() {} });
-        }
-        t.assert(rr.calls.length > 0,
-          'the Logic Rules button still reaches a surface (called: ' + (rr.calls.join(', ') || 'NOTHING') + ')');
-        t.assert(!rr.calls.some((c) => c.indexOf('DEAD:') === 0),
-          'the Logic Rules button does not reach a dead seam (called: ' + rr.calls.join(', ') + ')');
-      }
+      // Logic Rules box/button removed from the dashboard widget UI; the seam
+      // is no longer exercised from this surface.
     }
 
     // (a3) The configurator button must actually OPEN something. It rendered
@@ -1237,39 +1185,17 @@ async function runTests() {
         return { sb, opens, dead };
       };
 
-      // Seam 1 — the "Open Full Logic Rules Configurator" button itself.
+      // Seam 1 — Logic Rules configurator button removed with the rules box.
       {
         const r1 = build();
         const slot1 = buildMockSlot();
         r1.sb.sandbox.window.mountTripDialerFull(slot1, { surface: 'dashboard' });
-        const btn = slot1.querySelector('[data-tp-rules-open]');
-        t.assert(!!btn, 'the configurator button is reachable in the mounted slot');
-        if (btn && typeof btn.click === 'function') btn.click();
-        t.assert(r1.opens.length === 1 && r1.opens[0] === 'mountPanel:gear-optimizer',
-          'the configurator button opens the Gear Optimizer panel exactly once (got: ' + (r1.opens.join(', ') || 'nothing') + ')');
-        t.assert(r1.dead.length === 0,
-          '...and never reaches the retired Pack List Optimizer modal (it called: ' + (r1.dead.join(', ') || 'nothing') + ')');
-      }
-      // Seam 2 — the readiness checklist's Logic Rules row. (The Direct Actions
-      // grid was the third seam and is GONE; two callers remain, and both
-      // must still route to the same live panel.)
-      {
-        const r3 = build();
-        const slot3 = buildMockSlot();
-        r3.sb.sandbox.window.mountTripDialerFull(slot3, { surface: 'dashboard' });
-        const fired = (slot3._handlersByFingerprint['data-tp-readiness-act="rules"'] || {}).click || [];
-        for (const fn of fired) fn({ stopPropagation() {}, preventDefault() {} });
-        t.assert(r3.opens.every((o) => o === 'mountPanel:gear-optimizer'),
-          'the readiness Logic Rules row routes to the same panel when it is rendered ('
-            + fired.length + ' listener(s), ' + r3.opens.join(', ') + ')');
-        t.assert(r3.opens.length === (fired.length ? 1 : 0),
-          '...exactly once per listener (' + fired.length + ' listener(s), ' + r3.opens.length + ' open(s))');
-        t.assert(r3.dead.length === 0, '...and never the retired modal');
+        t.assert(!slot1.querySelector('[data-tp-rules-open]'), 'rules configurator button is removed from the dashboard widget');
+        t.assert(!slot1._innerHTML.includes('data-dashboard-view="rules"'), 'rules box is removed from the dashboard widget');
       }
     }
 
-    // (b) Cached clothing + sleep rules → real rule cards with IF → triggers,
-    //     ACTIVE/TRIGGERED status chips (override = triggered), live count.
+    // (b)/(c) Rules box UI removed — cached rules do not render rule cards in the dashboard widget.
     const sbB = buildSandbox({ overrides: { window: {
       cachedLogicRules: [
         { activity: 'Hiking', temp: '0–5°C', loadout: 'Comfort', override: null },
@@ -1282,26 +1208,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountTripDialerFull(slotB, { surface: 'dashboard' });
-    t.assert(slotB._innerHTML.includes('tp-full-rule-card'), 'rule cards render from the tuner caches');
-    t.assert(slotB._innerHTML.includes('>3 Active<'), 'badge reflects the real cached rule count (2 clothing + 1 sleep)');
-    t.assert(slotB._innerHTML.includes('Hiking · 0–5°C') && slotB._innerHTML.includes('IF 0–5°C AND Hiking → Comfort loadout'),
-      'clothing rule name + IF → trigger render');
-    t.assert(slotB._innerHTML.includes('Sleep · -5 to -10°C') && slotB._innerHTML.includes('IF -5 to -10°C → Comfort sleep system'),
-      'sleep rule name + IF → trigger render');
-    t.assert(slotB._innerHTML.includes('tp-full-rule-status triggered') && slotB._innerHTML.includes('TRIGGERED'),
-      'overridden rule carries the TRIGGERED chip');
-    t.assert(slotB._innerHTML.includes('tp-full-rule-status">ACTIVE'), 'plain rule carries the ACTIVE chip');
-    t.assert(!slotB._innerHTML.includes('Open the Logic Rules configurator to load'), 'cached rules → no empty state');
-
-    // (c) Long caches are bounded (≤ 6 cards) so the tab never floods.
-    const many = [];
-    for (let i = 0; i < 12; i++) many.push({ activity: 'Act ' + i, temp: '0°C', loadout: 'Comfort' });
-    const sbC = buildSandbox({ overrides: { window: { cachedLogicRules: many, cachedSleepRules: [] } } });
-    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
-    const slotC = buildMockSlot();
-    sbC.sandbox.window.mountTripDialerFull(slotC, { surface: 'dashboard' });
-    const cardCount = (slotC._innerHTML.match(/class="tp-full-rule-card"/g) || []).length;
-    t.assert(cardCount === 6, 'rule list is bounded to 6 visible cards (' + cardCount + ' found)');
+    t.assert(!slotB._innerHTML.includes('data-dashboard-view="rules"'), 'rules box removed even with cached rules');
+    t.assert(!slotB._innerHTML.includes('class="tp-full-rule-card"'), 'rule cards are not rendered in the dashboard widget');
   });
 
   await tester.group('dashboard header renders the surface pill + health badge with warn tint (mockup §Header)', (t) => {
