@@ -2969,6 +2969,20 @@ function buildDashboardSuggestions(locale, draft, opts) {
   if (!isDashboardSuggestionDismissed('plugins_discover')) {
     var off = readDisabledToggleablePlugins();
     if (off.length > 0) {
+      // Plugins are a PRO surface: every plugin toggle is Pro-gated, so a Basic
+      // user cannot act on "Manage Plugins" at all — the card invited them to
+      // discover something they are not able to switch on (user report: "more
+      // for pro user … if basic user show some suggestion about upgrading to
+      // PRO"). For them the same card names the real next step. The tier is a
+      // resolved fact, not a guess: with neither tier seam present the
+      // historical Pro copy stands.
+      var proTier = true;
+      try {
+        if (typeof window !== 'undefined') {
+          if (typeof window.globalIsProUser === 'function') proTier = !!window.globalIsProUser();
+          else if (typeof window.globalGetUserTier === 'function') proTier = window.globalGetUserTier() === 'pro';
+        }
+      } catch (_) { proTier = true; }
       // Cap the label list at 3 names (the count stays accurate via {n});
       // a long tail never wraps the card. Singular copy when exactly one
       // plugin is off ("1 plugin is off", not "1 plugins are off").
@@ -2978,15 +2992,24 @@ function buildDashboardSuggestions(locale, draft, opts) {
       if (off.length > 3) listTxt += ', …';
       var plugKey = off.length === 1 ? 'disabledPluginsOne' : 'disabledPlugins';
       push({
-        cls: 'tp-tint-slate', icon: '🔌', id: 'tp-dash-sug-plugins',
-        html: _t(locale, 'dashboard.widget.tripDialerDash.' + plugKey,
-          off.length === 1
-            ? '1 plugin is off — discover what it unlocks: {list}.'
-            : '{n} plugins are off — discover what they unlock: {list}.',
-          { n: off.length, list: listTxt }),
-        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actManagePlugins', '⚙️ Manage Plugins'), actionId: 'tp-dash-act-plugins',
+        cls: 'tp-tint-slate', icon: proTier ? '🔌' : '👑', id: 'tp-dash-sug-plugins',
+        html: proTier
+          ? _t(locale, 'dashboard.widget.tripDialerDash.' + plugKey,
+              off.length === 1
+                ? '1 plugin is off — discover what it unlocks: {list}.'
+                : '{n} plugins are off — discover what they unlock: {list}.',
+              { n: off.length, list: listTxt })
+          : _t(locale, 'dashboard.widget.tripDialerDash.disabledPluginsPro',
+              '{n} plugins are off. Plugins are a Pro feature — upgrade to switch them on.',
+              { n: off.length, list: listTxt }),
+        actionCls: 'tp-btn-action tp-btn-sec',
+        actionLabel: proTier
+          ? _t(locale, 'dashboard.widget.tripDialerDash.actManagePlugins', '⚙️ Manage Plugins')
+          : _t(locale, 'dashboard.widget.tripDialerDash.actUpgradePro', '👑 Upgrade to Pro'),
+        actionId: 'tp-dash-act-plugins',
         dismissId: 'tp-dash-dsm-plugins', rule: 'plugins_discover',
-        weight: 30, dashRule: true, pluginId: 'system', action: 'Manage Plugins'
+        weight: 30, dashRule: true, pluginId: 'system',
+        action: proTier ? 'Manage Plugins' : 'Upgrade to Pro'
       });
     }
   }

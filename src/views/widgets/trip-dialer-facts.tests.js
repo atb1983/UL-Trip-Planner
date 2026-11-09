@@ -163,6 +163,30 @@ check('the API-key CTA lands on the weather key input, like the topbar pill', fu
     'the Preferences API-keys section is the fallback, and it stops once handled');
 });
 
+check('the plugins card upsells Basic and still opens Preferences for Pro', function () {
+  // Every plugin toggle is Pro-gated, so "Manage Plugins" is a dead end for a
+  // Basic user — the card promises an upgrade for them, and the click must
+  // reach the canonical in-app upsell (Profile's own button), before the
+  // Preferences fallbacks.
+  const basic = buildSandbox();
+  const upsells = [];
+  const basicPanels = [];
+  basic.win.globalIsProUser = function () { return false; };
+  basic.win.__phase141DoUpsell = function (key) { upsells.push(key); };
+  basic.win.globalShowPanel = function (id) { basicPanels.push(id); return true; };
+  assert.strictEqual(basic.sandbox.runDashboardAdvisorAction('plugins_discover'), true, 'the click is routed');
+  assert.deepStrictEqual(upsells, ['plugins'], 'Basic users get the canonical upsell');
+  assert.deepStrictEqual(basicPanels, [], 'and never the locked plugins list');
+
+  const pro = buildSandbox();
+  const proPanels = [];
+  pro.win.globalIsProUser = function () { return true; };
+  pro.win.__phase141DoUpsell = function () { throw new Error('Pro must not be upsold'); };
+  pro.win.globalShowPanel = function (id) { proPanels.push(id); return true; };
+  pro.sandbox.runDashboardAdvisorAction('plugins_discover');
+  assert.deepStrictEqual(proPanels, ['preferences'], 'Pro keeps the Manage Plugins destination');
+});
+
 check('the radar cells and the Inspiration card resolve to registered panels', function () {
   // Both open BY WIDGET NAME through DashboardView's PANEL_MAP. Favourites had
   // no entry, so the radar cell fell through to a `FavouritesFull` widget that
