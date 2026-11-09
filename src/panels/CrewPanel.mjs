@@ -666,6 +666,37 @@
 
   function _isSelf(member) { return member && member.memberId === USER_MEMBER_ID; }
 
+  /**
+   * ONE person, ONE card.
+   *
+   * ModalsController seeds the account as an ordinary explorer while this
+   * panel inserts the same person as the '__self__' Trip Leader placeholder,
+   * so a brand-new account rendered the user TWICE (user report 2026-11): the
+   * leader card with the crown and "(You)", and a second bare "Explorer"
+   * card with the same name. The placeholder is the canonical self card, so
+   * when it exists any other explorer carrying the same normalized name is
+   * the seed and is dropped here — the same rule appDataStore._dedupeCrewSelf
+   * already applies to counts, now applied to the panel that renders them.
+   */
+  function _dedupeSelfMembers(explorers) {
+    var list = Array.isArray(explorers) ? explorers : [];
+    var self = null;
+    for (var i = 0; i < list.length; i++) {
+      if (_isSelf(list[i])) { self = list[i]; break; }
+    }
+    if (!self) return list;
+    var selfName = String(self.name || '').trim().toLowerCase();
+    if (!selfName) return list;
+    var out = [];
+    for (var j = 0; j < list.length; j++) {
+      var m = list[j];
+      if (m !== self && !_isSelf(m) &&
+          String(m.name || '').trim().toLowerCase() === selfName) continue;
+      out.push(m);
+    }
+    return out;
+  }
+
   function _buildCardHtml(member, explorerIdx) {
     var isPet = member.type === 'partner';
     // BUGFIX: use explorer sub-array index so leader badge survives reordering
@@ -818,7 +849,7 @@
     // Sort within each group first, then keep explorers before partners.
     // Sorting globally by sortOrder can interleave explorers with partners
     // if their sortOrders overlap (e.g., a pet added before an explorer).
-    var _ex = _explorers().sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+    var _ex = _dedupeSelfMembers(_explorers().sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); }));
     var _pt = _partners().sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
     _allMembers = _ex.concat(_pt);
     var activeCount = _activeCount();
