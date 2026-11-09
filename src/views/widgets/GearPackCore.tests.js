@@ -931,6 +931,28 @@ async function runTests() {
       "but the weight the CALLER declared on the row still applies");
   });
 
+  await tester.group('a mode switch unpacks the pack but keeps the meal plan rows', (t) => {
+    // User report 2026-11: "I have the cheese meal … but if I switch to
+    // ultralight mode, that meal disappears." The switch unpacks the pack (its
+    // own request), but a plan row is not the mode's to delete: it has no closet
+    // item and, when unpacked, no ghost either — the checklist entry IS its
+    // presence, so emptying the map removed the meal from the meal plan band.
+    const sb = buildCore({ storage: { td_gear_pack_strategy: 'recommended' } });
+    sb.api.gearPackChecklistMutation('add', {
+      name: 'Cheese, crackers & olives', category: 'Cook & Hydration',
+      weight: 150, src: 'plan', unpacked: true,
+    });
+    sb.api.gearPackChecklistMutation('add', { name: 'Puffy Jacket', category: 'Clothing', weight: 450 });
+    t.assert(sb.api._getPackedState()['Cheese, crackers & olives'] === false,
+      'precondition: the plan row starts present and unpacked');
+    sb.api._setGearMode('ultralight');
+    const after = sb.api._getPackedState();
+    t.assert(after['Cheese, crackers & olives'] === false,
+      'the plan row survives the switch, still unpacked (got ' + JSON.stringify(after) + ')');
+    t.assert(after['Puffy Jacket'] === undefined,
+      'the user\u2019s own row is unpacked away as before');
+  });
+
   await tester.group('_getPackedState: live checklist beats plan snapshot; legacy arrays heal', (t) => {
     // 1. No checklist, plan snapshot present → plan wins.
     const sbA = buildCore({ lastApiResult: { packedItems: { 'Plan Item': true } } });
