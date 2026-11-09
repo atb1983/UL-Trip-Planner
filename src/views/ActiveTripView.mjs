@@ -2359,6 +2359,17 @@ var AT_CANVAS_TEMPLATE =
         '<div id="at-canvas-inspector"></div>' +
         '<div class="at-side-briefing-copy" id="at-side-briefing-content"></div>' +
       '</div>' +
+      // Offline & freshness (user request: the Designer's card "in the active
+      // trip as well"). ONE template and ONE owner: window.OFFLINE_READINESS_TEMPLATE
+      // plus the offline.mjs seams (tdWireOfflineReadiness /
+      // tdRestoreOfflineCardState / tdRefreshOfflineReadiness) are mounted
+      // against THIS canvas, so the collapse key (td_offline_collapsed), the
+      // rows and the cache actions keep a single implementation. Its CSS
+      // (.td-insp-card / .td-off-*) lives in TripDesignerView.html, which
+      // index-shell always includes — the same cross-host arrangement
+      // TripMapPreviewCard already uses on this surface.
+      ((typeof window !== 'undefined' && window.OFFLINE_READINESS_TEMPLATE)
+        ? window.OFFLINE_READINESS_TEMPLATE : '') +
       // Active Trip side panel — mounts the mockup-matched ActiveTripFullWidget
       '<div class="at-side-panel at-side-activetrip" id="at-side-activetrip-panel" style="display:none;">' +
         '<div id="at-canvas-inspector-activetrip"></div>' +
@@ -15555,6 +15566,34 @@ function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute) {
   return false;
 }
 
+// Mount the Designer's Offline & freshness card on the ACTIVE TRIP canvas.
+// Reuse, not a port: the template and every seam belong to offline.mjs, and
+// the id-scoped helpers take the canvas to search, so the same card (and the
+// same persisted collapse state) serves both hosts. Idempotent — wiring is
+// guarded per element inside offline.mjs, and the cache read runs once per
+// canvas instance rather than on every UI update.
+function atHydrateOfflineCard(canvas) {
+  try {
+    if (!canvas || typeof canvas.querySelector !== 'function') return;
+    var card = canvas.querySelector('#td-canvas-offline');
+    if (!card) return;
+    if (typeof window !== 'undefined' && typeof window.tdWireOfflineReadiness === 'function') {
+      try { window.tdWireOfflineReadiness(canvas); } catch (_) { /* best-effort */ }
+    }
+    if (typeof window !== 'undefined' && typeof window.tdRestoreOfflineCardState === 'function') {
+      try { window.tdRestoreOfflineCardState(canvas); } catch (_) { /* best-effort */ }
+    }
+    var done = false;
+    try { done = !!card.getAttribute && card.getAttribute('data-at-offline-read') === '1'; } catch (_) { done = false; }
+    if (!done) {
+      try { if (card.setAttribute) card.setAttribute('data-at-offline-read', '1'); } catch (_) {}
+      if (typeof window !== 'undefined' && typeof window.tdRefreshOfflineReadiness === 'function') {
+        try { window.tdRefreshOfflineReadiness(canvas); } catch (_) { /* best-effort */ }
+      }
+    }
+  } catch (_) { /* the card never breaks the view */ }
+}
+
 function atRefreshTripMapPreview(canvas) {
   if (!canvas || typeof window === 'undefined') return;
   // User request: with the In-App Map plugin disabled the Trip Map Preview
@@ -17776,6 +17815,10 @@ function globalArchiveTrip() {
 // - Overview hero sub text
 // - Timer / debrief card visibility
 function globalUpdateTripUI(canvas) {
+  // The Offline & freshness card is mounted once in the canvas string and
+  // re-hydrated here: a collapsed card stays collapsed across updates, and a
+  // stale read does not survive a state change (offline.mjs owns the copy).
+  try { atHydrateOfflineCard(canvas); } catch (_) {}
   if (!canvas) return;
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   var cs = tdTripConfirmState;
