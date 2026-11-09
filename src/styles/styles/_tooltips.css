@@ -109,6 +109,12 @@
     display: block;
     box-sizing: border-box;
   }
+  /* Countdown chips (dashboard mission card) carry a wider tooltip — the
+     old inline `style="width: 200px"` lived on the injected div; class
+     keeps it in the cascade. */
+  .custom-tooltip.custom-tooltip--countdown {
+    width: 200px;
+  }
   .has-tooltip:hover .custom-tooltip,
   .has-tooltip.tooltip-open .custom-tooltip {
     visibility: visible;
