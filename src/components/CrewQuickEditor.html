@@ -992,7 +992,7 @@ window._onCrewDrop = function(e, type, targetIdx) {
 
   if (type === 'explorer' && list[0] && list[0].isActive === false) {
     list[0].isActive = true;
-    if (window.globalShowToast) window.globalShowToast(`${list[0].name.toUpperCase()} promoted to LEAD`, "info");
+    if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('toast.crew.promotedLead','{name} promoted to LEAD'))||'{name} promoted to LEAD').replace('{name}', (list[0]&&list[0].name||'').toUpperCase()), "info");
   }
 
   window._activeEditIdx = -1; 
@@ -1001,7 +1001,7 @@ window._onCrewDrop = function(e, type, targetIdx) {
 
 window._addExplorerModal = function() {
   if (window._crewExplorers.length >= 4) {
-    if (typeof window.globalShowToast === 'function') window.globalShowToast("Max 4 explorers supported", "info");
+    if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.crew.maxExplorers','Max 4 explorers supported'))||'Max 4 explorers supported', "info");
     return;
   }
   const icons = ['👤', '🧗', '🚵', '🏃', '🚶', '🧑‍🚀', '🏕️', '📸'];
@@ -1018,14 +1018,14 @@ window._removeExplorerModal = function(idx) {
   const name = window._crewExplorers[idx]?.name || "this explorer";
   const activeExplorersCount = window._crewExplorers.filter(e => e.isActive !== false).length;
   if (window._crewExplorers[idx].isActive !== false && activeExplorersCount <= 1) {
-    if (window.globalShowToast) window.globalShowToast("Cannot remove the only active explorer.", "error");
+    if (window.globalShowToast) window.globalShowToast((window.globalT&&window.globalT('toast.crew.cannotRemoveOnly','Cannot remove the only active explorer.'))||'Cannot remove the only active explorer.', "error");
     return;
   }
   var _removeExplorer = function() {
     window._crewExplorers.splice(idx, 1);
     window._activeEditIdx = -1;
     window._renderCrewModalContent();
-    if (window.globalShowToast) window.globalShowToast("Explorer removed", "info");
+    if (window.globalShowToast) window.globalShowToast((window.globalT&&window.globalT('toast.crew.explorerRemoved','Explorer removed'))||'Explorer removed', "info");
   };
   if (typeof window.globalShowDeleteConfirmModal === 'function') {
     window.globalShowDeleteConfirmModal({
@@ -1036,13 +1036,13 @@ window._removeExplorerModal = function(idx) {
     });
   } else if (window.globalShowToast) {
     // Fail closed: never delete without a confirmation dialog.
-    window.globalShowToast('Delete confirmation unavailable.', 'error');
+    window.globalShowToast((window.globalT&&window.globalT('toast.crew.deleteUnavailable','Delete confirmation unavailable.'))||'Delete confirmation unavailable.', 'error');
   }
 };
 
 window._addPartnerModal = function() {
   if (window._crewPartners.length >= 3) {
-    if (typeof window.globalShowToast === 'function') window.globalShowToast("Max 3 pets supported", "info");
+    if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.crew.maxPets','Max 3 pets supported'))||'Max 3 pets supported', "info");
     return;
   }
   const icons = ['🐾', '🐕', '🐱', '🦜', '🦊', '🦄', '🦖']; 
@@ -1060,7 +1060,7 @@ window._removePartnerModal = function(idx) {
     window._crewPartners.splice(idx, 1);
     window._activeEditIdx = -1;
     window._renderCrewModalContent();
-    if (window.globalShowToast) window.globalShowToast("Partner removed", "info");
+    if (window.globalShowToast) window.globalShowToast((window.globalT&&window.globalT('toast.crew.partnerRemoved','Partner removed'))||'Partner removed', "info");
   };
   if (typeof window.globalShowDeleteConfirmModal === 'function') {
     window.globalShowDeleteConfirmModal({
@@ -1071,7 +1071,7 @@ window._removePartnerModal = function(idx) {
     });
   } else if (window.globalShowToast) {
     // Fail closed: never delete without a confirmation dialog.
-    window.globalShowToast('Delete confirmation unavailable.', 'error');
+    window.globalShowToast((window.globalT&&window.globalT('toast.crew.deleteUnavailable','Delete confirmation unavailable.'))||'Delete confirmation unavailable.', 'error');
   }
 };
 
@@ -1090,7 +1090,7 @@ function globalSaveCrewQuickEditor() {
 
   if (typeof globalSetDogComing === 'function') globalSetDogComing(dC);
 
-  window.globalShowToast("Updating team details...", "info");
+  window.globalShowToast((window.globalT&&window.globalT('toast.crew.updating','Updating team details...'))||'Updating team details...', "info");
   window.globalCloseTopmostModal();
 }
 window.globalSaveCrewQuickEditor = globalSaveCrewQuickEditor;
@@ -1103,7 +1103,7 @@ window._toggleMemberActive = function(event, type, idx) {
   if (type === 'explorer') {
     const activeExplorersCount = explorers.filter(e => e.isActive !== false).length;
     if (explorers[idx].isActive !== false && activeExplorersCount <= 1) {
-      if (window.globalShowToast) window.globalShowToast("Mission requires at least one active person.", "error");
+      if (window.globalShowToast) window.globalShowToast((window.globalT&&window.globalT('toast.crew.needActivePerson','Mission requires at least one active person.'))||'Mission requires at least one active person.', "error");
       return;
     }
 
@@ -1116,7 +1116,7 @@ window._toggleMemberActive = function(event, type, idx) {
         const [promoted] = explorers.splice(nextActiveIdx, 1);
         explorers.unshift(promoted);
         window._activeEditIdx = -1;
-        if (window.globalShowToast) window.globalShowToast(`${promoted.name.toUpperCase()} promoted to LEAD`, "info");
+        if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('toast.crew.promotedLead','{name} promoted to LEAD'))||'{name} promoted to LEAD').replace('{name}', (promoted&&promoted.name||'').toUpperCase()), "info");
       }
     }
   } else {
@@ -1138,7 +1138,7 @@ window._promoteToLead = function(event, idx) {
   window._activeEditIdx = 0;
   window._renderCrewModalContent();
 
-  if (window.globalShowToast) window.globalShowToast(`${promoted.name.toUpperCase()} promoted to LEAD`, "info");
+  if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('toast.crew.promotedLead','{name} promoted to LEAD'))||'{name} promoted to LEAD').replace('{name}', (promoted&&promoted.name||'').toUpperCase()), "info");
 };
 
 window._moveMember = function(event, type, idx, direction) {
@@ -1155,13 +1155,13 @@ window._moveMember = function(event, type, idx, direction) {
   if (type === 'explorer' && newIdx === 0) {
     if (list[0].isActive === false) {
       list[0].isActive = true;
-      if (window.globalShowToast) window.globalShowToast(`${list[0].name.toUpperCase()} promoted to LEAD`, "info");
+      if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('toast.crew.promotedLead','{name} promoted to LEAD'))||'{name} promoted to LEAD').replace('{name}', (list[0]&&list[0].name||'').toUpperCase()), "info");
     }
   }
 
   window._activeEditIdx = (type === 'explorer') ? newIdx : `p_${newIdx}`;
   window._renderCrewModalContent();
-  if (window.globalShowToast) window.globalShowToast(`${movedItem.name.toUpperCase()} moved.`, "info");
+  if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('toast.crew.moved','{name} moved.'))||'{name} moved.').replace('{name}', (movedItem&&movedItem.name||'').toUpperCase()), "info");
 };
 
 window._toggleCrewIconPicker = function(event) {

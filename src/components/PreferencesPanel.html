@@ -3177,7 +3177,7 @@
     } else {
       // Fallback: show a toast if the right inspector isn't available
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Right panel unavailable — try reopening Preferences.', 'error');
+        window.globalShowToast((window.globalT&&window.globalT('toast.prefs.rightPanelUnavailable','Right panel unavailable — try reopening Preferences.'))||'Right panel unavailable — try reopening Preferences.', 'error');
       } else if (typeof console !== 'undefined') {
         console.warn('[prefs] globalRightInspector not available for plugin detail');
       }
@@ -7842,7 +7842,7 @@
       var retry = content.querySelector('[data-pref-retry]');
       if (retry) retry.addEventListener('click', function () { window.globalLoadPreferencesContent(root, section); });
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Failed to load preferences. See console for details.', 'error');
+        globalShowToast((window.globalT&&window.globalT('toast.prefs.loadFailed','Failed to load preferences. See console for details.'))||'Failed to load preferences. See console for details.', 'error');
       }
     };
 

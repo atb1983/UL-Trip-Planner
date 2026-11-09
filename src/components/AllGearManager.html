@@ -388,16 +388,16 @@
           break;
         case 'bulk-duplicate': {
           const n = (doc.querySelectorAll('.agm-row-select:checked')).length;
-          if (!n) { if (typeof W.globalShowToast === 'function') W.globalShowToast('Select at least one item first.', 'warn'); return; }
+          if (!n) { if (typeof W.globalShowToast === 'function') W.globalShowToast((window.globalT&&window.globalT('toast.gear.selectFirst','Select at least one item first.'))||'Select at least one item first.', 'warn'); return; }
           if (typeof W.globalBulkAction === 'function') W.globalBulkAction('duplicate');
-          else if (typeof W.globalShowToast === 'function') W.globalShowToast('Duplicate selected: ' + n + ' items (handler not wired yet).', 'info');
+          else if (typeof W.globalShowToast === 'function') W.globalShowToast(((window.globalT&&window.globalT('toast.gear.duplicateNotWired','Duplicate selected: {n} items (handler not wired yet).'))||'Duplicate selected: {n} items (handler not wired yet).').replace('{n}', n), 'info');
           break;
         }
         case 'bulk-favorite': {
           const n = (doc.querySelectorAll('.agm-row-select:checked')).length;
-          if (!n) { if (typeof W.globalShowToast === 'function') W.globalShowToast('Select at least one item first.', 'warn'); return; }
+          if (!n) { if (typeof W.globalShowToast === 'function') W.globalShowToast((window.globalT&&window.globalT('toast.gear.selectFirst','Select at least one item first.'))||'Select at least one item first.', 'warn'); return; }
           if (typeof W.globalBulkAction === 'function') W.globalBulkAction('favorite');
-          else if (typeof W.globalShowToast === 'function') W.globalShowToast('Favorited: ' + n + ' items (handler not wired yet).', 'success');
+          else if (typeof W.globalShowToast === 'function') W.globalShowToast(((window.globalT&&window.globalT('toast.gear.favoriteNotWired','Favorited: {n} items (handler not wired yet).'))||'Favorited: {n} items (handler not wired yet).').replace('{n}', n), 'success');
           break;
         }
         case 'bulk-delete':
@@ -1501,7 +1501,7 @@
     if (descInput) desc = descInput.value.trim();
 
     if (nameInput && !name) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Item Name is required.', 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.gear.itemNameRequired','Item Name is required.'))||'Item Name is required.', 'error');
       return;
     }
 
@@ -1611,7 +1611,7 @@
         cell.classList.add('agm-editing-cell');
         inputs.forEach(i => i.disabled = false);
         cell.style.opacity = '1';
-        globalShowToast(`Failed to save changes: ${(err && err.message) || err}`, 'error');
+        globalShowToast(((window.globalT&&window.globalT('toast.gear.saveFailed','Failed to save changes: {msg}'))||'Failed to save changes: {msg}').replace('{msg}', (err && err.message) || err || ''), 'error');
       });
   };
 </script>

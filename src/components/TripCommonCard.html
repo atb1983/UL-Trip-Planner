@@ -429,7 +429,7 @@ function globalShuffleAdventurePhoto(isDashboard = true) {
   const debriefPanel = document.querySelector('[data-panel-name="debrief"]');
   if (debriefPanel) debriefPanel.style.backgroundImage = darkBg;
 
-  globalShowToast("Photo shuffled! 📸");
+  globalShowToast((window.globalT&&window.globalT('toast.misc.photoShuffled','Photo shuffled! 📸'))||'Photo shuffled! 📸');
 }
 window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
 </script>

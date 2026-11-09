@@ -27,7 +27,7 @@
       }
     } else {
       console.error('[fav-v2] globalChangeStep missing — cannot open the panel.');
-      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Navigation unavailable — please refresh.', 'error'); } catch (_) {}
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.fav.navUnavailable','Navigation unavailable — please refresh.'))||'Navigation unavailable — please refresh.', 'error'); } catch (_) {}
       return;
     }
 
@@ -51,7 +51,7 @@
       }
     } catch (err) {
       console.error('[fav-v2] body inject failed:', err);
-      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to render favourites panel.', 'error'); } catch (_) {}
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.fav.renderFailed','Failed to render favourites panel.'))||'Failed to render favourites panel.', 'error'); } catch (_) {}
     }
   }
   window.globalOpenFavouritesPanelInline = globalOpenFavouritesPanelInline;
