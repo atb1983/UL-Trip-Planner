@@ -4998,6 +4998,23 @@ async function runTests() {
       `Bulk count shows unique item count 2 (got ${bulkCountEl ? bulkCountEl.textContent : 'null'}), NOT doubled grid+table count 4`);
   });
 
+  // ─── GearClosetPanel bulk bar is pinned to the panel bottom ─────────
+  await tester.group('GearClosetPanel: the bulk bar is a pinned panel footer, not a scrolled header', (t) => {
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const css = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    const scrollClose = src.indexOf("html += '</div>'; // close gc-v2-scroll");
+    const barAt = src.indexOf('id="gc-bulk-bar"');
+    t.assert(scrollClose !== -1 && barAt > scrollClose,
+      'the bar is emitted OUTSIDE the scrolling container (after it closes)');
+    t.assert(barAt !== -1 && barAt < src.indexOf('gc-kbd-footer'),
+      'it sits above the shortcuts footer in the sheet flex column');
+    const rule = css.slice(css.indexOf('.gc-bulk-bar {'), css.indexOf('.gc-bulk-bar > *'));
+    t.assert(/flex:\s*0 0 auto/.test(rule),
+      'the bar is a non-shrinking flex footer');
+    t.assert(!/position:\s*sticky/.test(rule),
+      'no sticky offset is needed (or effective) outside the scrollport');
+  });
+
   // ─── GearClosetPanel bulk delete confirms itself (user request) ─────
   // A completed bulk delete re-mounts the closet and leaves no trace, so the
   // only evidence it worked is the confirmation toast. It must fire on the

@@ -1372,29 +1372,27 @@
 
 /* ── BULK BAR ───────────────────────────────────────────────────── */
 .gc-bulk-bar[hidden] { display: none !important; }
-/* PINNED (user request: "we need this bar to be pinned so I can see it
-   always"). The bar is rendered above the grid/table views inside the ONE
-   scrolling element (`.gc-v2-scroll`), so `position: sticky` keeps it at the
-   scrollport's top edge while the rows scroll UNDER it — no JS, no second
-   scroll container, and no copy of the bar to keep in sync.
+/* PINNED TO THE PANEL BOTTOM (user request: "pin this bar at the bottom of
+   the panel"). The bar is rendered OUTSIDE `.gc-v2-scroll`, as a flex child of
+   the full sheet between the scrollport and the shortcuts footer, so it stays
+   on screen while the closet scrolls. A sticky header inside the scrollport
+   could not do this: `bottom` on an element sitting at the top of its scroll
+   content never pulls it down.
 
-   Two details are load-bearing:
-   - the background is split into colour + image. `background:` with only a
-     gradient leaves background-color transparent, so rows would ghost through
-     the bar's own translucent edge while it is stuck; the solid colour sits
-     underneath the gradient and the 16px backdrop blur finishes the job.
-   - `top` reads a variable. The scrollport's top edge is 0 today, and a sticky
-     header added later can raise it (`--gc-bulk-sticky-top`) without editing
-     this rule. */
+   The background is split into colour + image: `background:` with only a
+   gradient leaves background-color transparent, so rows would ghost through
+   the bar's translucent edge. The solid colour sits underneath the gradient
+   and the 16px backdrop blur finishes the job. */
 .gc-bulk-bar {
   display: flex; align-items: center; gap: 10px;
+  flex: 0 0 auto;
   padding: 10px 16px 14px; /* small bottom padding (user request) */
   background-color: rgba(15, 23, 42, 0.98);
   background-image: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent) 0%, rgba(15,23,42,0.96) 100%);
   border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent); border-radius: 12px;
-  margin: 0 20px 14px; font-size: 12px; color: var(--text-secondary, #cbd5e1);
+  margin: 0 20px 12px; font-size: 12px; color: var(--text-secondary, #cbd5e1);
   box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 20px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent);
-  position: sticky; top: var(--gc-bulk-sticky-top, 0px); z-index: 90;
+  position: relative; z-index: 90;
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
 }
 .gc-bulk-bar > * { margin-top: 0; margin-bottom: 0; }
