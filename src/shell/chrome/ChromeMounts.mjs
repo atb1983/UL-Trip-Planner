@@ -3070,10 +3070,15 @@ function globalMountFooter(container) {
         ${shortcutsHtml(mode)}
         <span class="footer-right">
           <span class="footer-build-info footer-build-chip" id="footer-build" role="button" tabindex="0"
-            title="Build ${safeBuildVersion} · ${safeBuildModeLabel}"
+            title="${_topbarT('shell.footer.buildCopyHint', 'Build {version} · {mode} — click to copy the version').replace('{version}', safeBuildVersion).replace('{mode}', safeBuildModeLabel)}"
             aria-label="Build ${safeBuildVersion}, ${safeBuildModeLabel}"
             data-build-version="${safeBuildVersion}">
             <span class="footer-build-dot" aria-hidden="true">●</span>
+            <!-- "Build" names what the word after it IS (user report 2026-11:
+                 a bare "Production" told a reader nothing). The version stays
+                 in the tooltip and on the clipboard. -->
+            <span class="footer-build-label" data-i18n="shell.footer.buildLabel">${_topbarT('shell.footer.buildLabel', 'Build')}</span>
+            <span class="footer-build-sep" aria-hidden="true">·</span>
             <span class="footer-build-mode" data-build-mode="${_buildMode}" data-i18n="${_buildModeKey}">${safeBuildModeLabel}</span>
           </span>
           <button type="button" class="footer-report" id="footer-report"

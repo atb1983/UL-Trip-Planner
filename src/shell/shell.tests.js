@@ -1923,8 +1923,10 @@ async function runTests() {
     const footerHtml = containers['shell-footer']._innerHTML;
     t.assert(!footerHtml.includes('footer-mode-pulse'), 'footer no longer renders the mode-pulse element');
     t.assert(footerHtml.includes('footer-build-info'), 'footer has build info');
-    t.assert(!footerHtml.includes('footer-build-version') && !footerHtml.includes('footer-build-label'),
-      'build digits/label left the strip (quiet chip, version in tooltip only)');
+    t.assert(!footerHtml.includes('footer-build-version'),
+      'build digits stay out of the strip (version in the tooltip only)');
+    t.assert(footerHtml.includes('footer-build-label') && footerHtml.includes('shell.footer.buildLabel'),
+      'the chip says WHAT the mode word is ("Build · Production"), not a bare "Production"');
     t.assert(footerHtml.includes('id="footer-build"') && footerHtml.includes('data-build-version='),
       'build chip is a focusable copy control carrying the version');
     t.assert(footerHtml.includes('footer-build-mode'), 'footer shows the production/development mode chip');
