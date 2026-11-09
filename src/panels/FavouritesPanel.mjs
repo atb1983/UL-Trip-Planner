@@ -705,12 +705,12 @@
       return '<div class="fav-v2-toolbar">' +
         '<label class="panel-select-all-wrap" for="fav-select-all-cb">' +
           '<input type="checkbox" id="fav-select-all-cb">' +
-          '<span id="fav-select-all-label">Select all</span>' +
+          '<span id="fav-select-all-label">' + _esc(_ft('panel.fav.selectAll', 'Select all')) + '</span>' +
         '</label>' +
         '<div class="fav-v2-search-wrap">' +
           '<span class="fav-v2-search-ico" aria-hidden="true">🔍</span>' +
-          '<input class="search-input-canonical" type="text" id="fav-panel-search" placeholder="Search saved locations…" aria-label="Search saved locations">' +
-          '<button type="button" class="fav-search-clear" id="fav-search-clear" aria-label="Clear search" style="display:none">✕</button>' +
+          '<input class="search-input-canonical" type="text" id="fav-panel-search" placeholder="' + _esc(_ft('panel.fav.searchPlaceholder', 'Search saved locations…')) + '" aria-label="' + _esc(_ft('panel.fav.searchAria', 'Search saved locations')) + '">' +
+          '<button type="button" class="fav-search-clear" id="fav-search-clear" aria-label="' + _esc(_ft('panel.fav.clearSearch', 'Clear search')) + '" style="display:none">✕</button>' +
         '</div>' +
       '</div>';
     }
@@ -878,11 +878,11 @@
         '</div>' +
         '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-description">Wikipedia Description</label>' +
-          '<textarea class="panel-field-input panel-field-textarea fav-v2-desc-input" id="fav-field-description" placeholder="Auto-filled from Wikipedia on validation…" rows="3">' + _esc(place.description || '') + '</textarea>' +
+          '<textarea class="panel-field-input panel-field-textarea fav-v2-desc-input" id="fav-field-description" placeholder="' + _esc(_ft('panel.fav.descAutoWiki', 'Auto-filled from Wikipedia on validation…')) + '" rows="3">' + _esc(place.description || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-notes">Notes</label>' +
-          '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="Access notes, best season, water sources…">' + _esc(place.notes || '') + '</textarea>' +
+          '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="' + _esc(_ft('panel.fav.notesPlaceholder', 'Access notes, best season, water sources…')) + '">' + _esc(place.notes || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-edit-actions">' +
           '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 Save</button>' +
@@ -1562,11 +1562,11 @@
       '</div>' +
       '<div class="panel-field">' +
         '<label class="panel-field-label" for="fav-add-desc">Description</label>' +
-        '<textarea class="panel-field-input panel-field-textarea" id="fav-add-desc" rows="3" placeholder="Short description of the spot…"></textarea>' +
+        '<textarea class="panel-field-input panel-field-textarea" id="fav-add-desc" rows="3" placeholder="' + _esc(_ft('panel.fav.descShort', 'Short description of the spot…')) + '"></textarea>' +
       '</div>' +
       '<div class="panel-field">' +
         '<label class="panel-field-label" for="fav-add-notes">Notes</label>' +
-        '<textarea class="panel-field-input panel-field-textarea" id="fav-add-notes" rows="3" placeholder="Access notes, best season, water sources…"></textarea>' +
+        '<textarea class="panel-field-input panel-field-textarea" id="fav-add-notes" rows="3" placeholder="' + _esc(_ft('panel.fav.notesPlaceholder', 'Access notes, best season, water sources…')) + '"></textarea>' +
       '</div>';
 
     if (typeof window === 'undefined' || typeof window.globalGetSetLocationPickerHtml !== 'function') {
