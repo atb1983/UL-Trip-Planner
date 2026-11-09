@@ -30,6 +30,13 @@
     return fallback || key;
   }
 
+  // Fallback mutation epoch — works even when window.gearClosetStore is
+  // unavailable (e.g. old/broken session), so in-flight getGearLibraryFull
+  // fetches can be discarded after a local mutation instead of resurrecting
+  // deleted items.
+  var _gcMutationEpoch = 0;
+  function _bumpGcEpoch() { _gcMutationEpoch++; }
+
   /** Phase 3 (reactive badge system): announce a gear change to keyed
    *  store subscribers (dashboard GearCloset widget re-syncs its counts,
    *  rail 'gear' badges refresh). Called at every gear mutation site. */
@@ -71,6 +78,7 @@
   // before it must still persist rather than silently drop the user's edit.
   function _persistCloset(items) {
     if (!Array.isArray(items)) return;
+    _bumpGcEpoch();
     var store = _closetStore();
     if (store && typeof store.write === 'function') { store.write(items); return; }
     var json = JSON.stringify(items);
@@ -155,6 +163,7 @@
   function _addDeleteTombstones(names) {
     var keys = _tombstoneKeys(names);
     if (!keys.length) return;
+    _bumpGcEpoch();
     var store = _closetStore();
     if (store && typeof store.addTombstones === 'function') {
       try { store.addTombstones(keys); return; } catch (_) { /* fall through */ }
@@ -178,7 +187,7 @@
     for (var i = 0; i < keys.length; i++) {
       if (Object.prototype.hasOwnProperty.call(map, keys[i])) { delete map[keys[i]]; changed = true; }
     }
-    if (changed) _writeDeleteTombstonesRaw(map);
+    if (changed) { _bumpGcEpoch(); _writeDeleteTombstonesRaw(map); }
   }
 
   /**
@@ -2817,11 +2826,14 @@
         var fetchToken = (window.gearClosetStore && typeof window.gearClosetStore.mutationToken === 'function')
           ? window.gearClosetStore.mutationToken()
           : null;
+        var fetchEpoch = _gcMutationEpoch;
         window.API.rpc('getGearLibraryFull')
           .then(function (items) {
-            if (fetchToken !== null && window.gearClosetStore &&
+            var storeStale = fetchToken !== null && window.gearClosetStore &&
                 typeof window.gearClosetStore.isTokenCurrent === 'function' &&
-                !window.gearClosetStore.isTokenCurrent(fetchToken)) {
+                !window.gearClosetStore.isTokenCurrent(fetchToken);
+            var epochStale = fetchEpoch !== _gcMutationEpoch;
+            if (storeStale || epochStale) {
               // Something was written while this was in flight, so the closet
               // on screen is NEWER than this answer. Applying it would undo a
               // confirmed mutation. Drop it and leave the current state alone.
