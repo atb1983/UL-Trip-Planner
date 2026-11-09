@@ -2516,7 +2516,14 @@
     var today = _todayMs();
     var up = [];
     for (var i = 0; i < _events.length; i++) {
-      if (_classify(_events[i], today) === 'past') continue;
+      var st = _classify(_events[i], today);
+      if (st === 'past') continue;
+      // An UNDATED trip has no start to be "next" (user report: "we don't
+      // have a next trip but it is still showing a row as if I have", beside
+      // a card whose own stats read Upcoming 0). The digest answers "what is
+      // coming up", so a trip with no date is not a row here — the full
+      // view's Undated section is where it is listed and edited.
+      if (st === 'undated') continue;
       up.push(_events[i]);
     }
     up.sort(function (a, b) {
