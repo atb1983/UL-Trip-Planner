@@ -75,8 +75,122 @@
     color: rgba(196, 181, 253, 0.5);
   }
 
+  /* Next-event countdown chip (user request: timers/alarms): sits right of
+     the clock pill showing the nearest of sunset / trip start / quick timer
+     as a countdown. Teal to read as a live status sibling, not a button.
+     Hidden when there is nothing to count down to. */
+  #shell-footer .footer-next-event {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 3px 10px !important;
+    border-radius: 12px !important;
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.6px !important;
+    color: #5eead4 !important;
+    background: rgba(45, 212, 191, 0.12) !important;
+    border: 1px solid rgba(45, 212, 191, 0.4) !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    font-family: var(--font-mono, monospace) !important;
+  }
+  #shell-footer .footer-next-event[hidden] { display: none !important; }
+  #shell-footer .footer-next-event.due {
+    color: #fca5a5 !important;
+    background: rgba(239, 68, 68, 0.18) !important;
+    border-color: rgba(239, 68, 68, 0.6) !important;
+  }
+  /* Alarms bell: same chrome-button footprint as the night toggle so the
+     footer strip keeps one rhythm. Pressed = at least one preset on. */
+  #shell-footer .footer-alarms-btn[aria-pressed="true"] {
+    border-color: rgba(45, 212, 191, 0.6) !important;
+    color: #5eead4 !important;
+  }
+  /* Alarms popover: same surface as the network popover (moved to body
+     with fixed positioning — footer is overflow:hidden). */
+  .footer-alarms-popover {
+    width: 280px !important;
+    padding: 12px 14px !important;
+    border-radius: 10px !important;
+    background: #0f172a !important;
+    background: color-mix(in srgb, var(--bg, #0b0f19) 97%, transparent) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+    color: rgba(248, 250, 252, 0.85) !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 11px !important;
+    text-align: left !important;
+    z-index: 1000 !important;
+  }
+  .footer-alarms-popover[hidden] { display: none !important; }
+  .footer-alarms-pop-head {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.4px !important;
+  }
+  .footer-alarms-sec {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    margin-bottom: 10px !important;
+  }
+  .footer-alarms-sec:last-child { margin-bottom: 0 !important; }
+  .footer-alarms-sec-label {
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.8px !important;
+    text-transform: uppercase !important;
+    color: rgba(148, 163, 184, 0.9) !important;
+  }
+  .footer-alarms-row { display: flex !important; gap: 6px !important; flex-wrap: wrap !important; }
+  .footer-alarms-chip,
+  .footer-alarms-toggle {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 5px 9px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: rgba(248, 250, 252, 0.85) !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+  }
+  .footer-alarms-chip:hover,
+  .footer-alarms-toggle:hover { background: rgba(255, 255, 255, 0.1) !important; }
+  .footer-alarms-chip:focus-visible,
+  .footer-alarms-toggle:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4) !important;
+    outline-offset: 2px !important;
+  }
+  .footer-alarms-toggle[aria-pressed="true"] {
+    border-color: rgba(45, 212, 191, 0.6) !important;
+    color: #5eead4 !important;
+  }
+  .footer-alarms-sw-readout {
+    font-family: var(--font-mono, monospace) !important;
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+  }
+  .footer-alarms-status { color: rgba(148, 163, 184, 0.95) !important; font-size: 10px !important; }
+
   @media (max-width: 760px) {
     #shell-footer .footer-datetime {
+      display: none !important;
+    }
+    #shell-footer .footer-next-event {
+      display: none !important;
+    }
+  }
+  @media (max-width: 1050px) {
+    #shell-footer .footer-next-event .footer-next-event-label {
       display: none !important;
     }
   }
