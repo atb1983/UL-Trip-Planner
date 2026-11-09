@@ -2412,6 +2412,11 @@
     _subscribePlanned(slot);
     _syncPlanned();
     _wireOpenFull(slot);
+    // The widget's ⛶ asks for this widget's FULL view, and for the calendar
+    // that is the month grid, not the digest — the opener says so with
+    // `expand`. The rail tab and the dashboard CTA pass no such prop and keep
+    // the condensed default, which is what fits a narrow sheet.
+    if (props && props.expand) _revealFull(slot);
     if (props && props.openAdd) {
       // The dashboard CTA says "Add Trip" on the CALENDAR, so it must land on
       // the calendar's own creation path: open this panel, then the future-trip
@@ -2626,6 +2631,13 @@
    *  shared open-full CTA performs. */
   function _revealFull(slot) {
     var wrapper = slot && slot.closest ? slot.closest('.rail-sheet-wrapper') : null;
+    // Fallback: a panel mounted outside `.rail-sheet-body` (a pre-rendered or
+    // modal context) has no wrapper above its slot, and the reveal would then
+    // silently do nothing. The shared `wireOpenFullBtn` answers the same miss
+    // the same way — the one active sheet on the page.
+    if (!wrapper && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      wrapper = document.querySelector('.rail-sheet-wrapper');
+    }
     if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
   }
 

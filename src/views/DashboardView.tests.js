@@ -3123,8 +3123,30 @@ async function runTests() {
     // cannot drift apart — which is exactly how two cards lost their button.
     t.assert(/CelestialOutlook'\s*:\s*'celestial'/.test(panelMapSrc),
       "PANEL_MAP names the Celestial Outlook card's own panel");
+    t.assert(/Calendar'\s*:\s*'calendar'/.test(panelMapSrc) && withPanel('calendar')('Calendar') === true,
+      'step 1: the Calendar card opens the calendar panel (the month grid), not the CalendarFull card');
     t.assert(panelMapSrc.indexOf("'Forecast'") === -1,
       'Forecast stays unmapped, so its click opens the ForecastFull variant (step 2)');
+
+    // The opener must SAY the request is a full view, so a panel with a
+    // condensed digest (Calendar) can reveal its full sheet instead of landing
+    // the user on a second copy of the card they just maximised.
+    const openFnSrc = extract(mjsSrc, 'globalOpenWidgetFullPanel');
+    let opened = null;
+    const openCtx = {
+      window: {
+        globalRightInspector: {
+          getPanel: (id) => (id === 'calendar' ? {} : null),
+          mountPanel: (id, props) => { opened = { id: id, props: props }; return true; },
+        },
+      },
+    };
+    vm.createContext(openCtx);
+    vm.runInContext(panelMapSrc + '\n' + openFnSrc + '\nglobalThis.__open = globalOpenWidgetFullPanel;', openCtx);
+    t.assert(openCtx.__open('Calendar') === true && opened && opened.id === 'calendar',
+      'the opener mounts the calendar panel for the Calendar card');
+    t.assert(opened && opened.props && opened.props.expand === true,
+      'and it marks the mount as a FULL-VIEW request (expand), which is what reveals the sheet');
 
     // Defensive inputs.
     const empty = runWith({});

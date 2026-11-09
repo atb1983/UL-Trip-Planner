@@ -1646,6 +1646,58 @@ async function runNumericFieldTests(t) {
     'and the query is written after the base rule, so the tie goes to 44px');
 }
 
+/**
+ * The widget's ⛶ ("open full view") asks for the FULL view, and the calendar's
+ * full view is the month grid — the condensed digest is what a narrow rail tab
+ * shows by default. The shared opener states that with `expand`, so the
+ * maximised panel lands on the calendar instead of a second copy of the card's
+ * trip list (user report 2026-11).
+ */
+async function runOpenExpandedTests(t) {
+  const wrapper = () => ({
+    cls: [],
+    classList: {
+      add(c) { if (this._c.indexOf(c) === -1) this._c.push(c); },
+      _c: [],
+      contains(c) { return this._c.indexOf(c) !== -1; },
+    },
+  });
+
+  // 1. `expand` reveals the sheet.
+  const { win, sandbox } = buildSandbox({ storage: {}, tripCalendar: {} });
+  win.CalendarPanel.readEvents();
+  const w1 = wrapper();
+  const slot1 = buildSlot();
+  slot1.closest = (sel) => (sel === '.rail-sheet-wrapper' ? w1 : null);
+  win.CalendarPanel.mount(slot1, { expand: true });
+  t.assert(w1.classList.contains('fullscreen'),
+    'a full-view request reveals the enclosing sheet on mount (the month grid, not the digest)');
+
+  // 2. No prop → the rail tab keeps the condensed default.
+  const w2 = wrapper();
+  const slot2 = buildSlot();
+  slot2.closest = (sel) => (sel === '.rail-sheet-wrapper' ? w2 : null);
+  win.CalendarPanel.mount(slot2, { surface: 'dashboard' });
+  t.assert(!w2.classList.contains('fullscreen'),
+    'the rail tab and the dashboard CTA still land on the condensed digest');
+
+  // 3. A slot with no wrapper above it (pre-rendered / modal) still reveals —
+  //    the same fallback the shared open-full CTA uses.
+  const w3 = wrapper();
+  const slot3 = buildSlot();
+  slot3.closest = () => null;
+  win.document.querySelector = (sel) => (sel === '.rail-sheet-wrapper' ? w3 : null);
+  // The panel reads the bare `document` global, which the harness only exposed
+  // inside `window` — in a browser those are the same object.
+  sandbox.document = win.document;
+  win.CalendarPanel.mount(slot3, { expand: true });
+  t.assert(w3.classList.contains('fullscreen'),
+    'a panel mounted outside .rail-sheet-body reveals the one active sheet');
+
+  // 4. Structural: both call sites are in place (the opener states the request).
+  t.assert(/\.add\('fullscreen'\)/.test(MJS_SRC), 'the reveal goes through the shell\u2019s .fullscreen swap');
+}
+
 async function runNoEsmTests(t) {
   // CalendarPanel.mjs is a classic include (no ESM) whose public API is
   // window.CalendarPanel. Test that contract against a REAL evaluation.
@@ -1692,6 +1744,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: empty state and offline notice', runEmptyStateTests);
   await tester.group('CalendarPanel.mjs: dual-locale parity', runLocaleTests);
   await tester.group('CalendarPanel.mjs: guest widget contract', runGuestWidgetTests);
+  await tester.group('CalendarPanel.mjs: a full-view request opens the calendar, not the digest', runOpenExpandedTests);
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
   await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
   await tester.group('CalendarPanel: the nav is three targets and a 44px thumb', runNavTests);
