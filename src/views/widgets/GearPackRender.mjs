@@ -1401,10 +1401,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         act +
       '</li>';
     }).join('');
+    var _gpT = function (k, fb) { try { return (typeof window !== 'undefined' && window.globalT && window.globalT(k, fb)) || fb; } catch (_) { return fb; } };
     return '<div class="gw-ghost-modal" role="dialog" aria-modal="true" aria-labelledby="gp-ghost-title">' +
-      '<div class="gw-ghost-head"><strong id="gp-ghost-title">Not in your gear closet</strong>' +
-        '<button type="button" class="gw-ghost-close" data-gp-ghost-close aria-label="' + _esc((typeof window !== 'undefined' && window.globalT && window.globalT('common.close', 'Close')) || 'Close') + '">&#10005;</button></div>' +
-      '<p class="gw-ghost-sub">These items were packed for speed and exist only in this pack — add them to your gear closet when you get a chance.</p>' +
+      '<div class="gw-ghost-head"><strong id="gp-ghost-title">' + _esc(_gpT('widget.gearpack.ghost.title', 'Not in your gear closet')) + '</strong>' +
+        '<button type="button" class="gw-ghost-close" data-gp-ghost-close aria-label="' + _esc(_gpT('common.close', 'Close')) + '">&#10005;</button></div>' +
+      '<p class="gw-ghost-sub">' + _esc(_gpT('widget.gearpack.ghost.sub', 'These items were packed for speed and exist only in this pack — add them to your gear closet when you get a chance.')) + '</p>' +
       '<ul class="gw-ghost-list">' + rows + '</ul>' +
     '</div>';
   }
