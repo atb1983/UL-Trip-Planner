@@ -445,6 +445,39 @@
   }
 
   /**
+   * One-time seed (2026-11): Notifications moved from the Pro tier to Basic
+   * (user request: "make the notification plugin enabled by default for basic
+   * users").
+   *
+   * Same Pro-era pin as Network Control: as a Pro plugin the tier gate pinned
+   * every never-toggled Pro plugin to 'false' on a basic account
+   * (`globalSetUserTierPersist`), so a stored `plugin_notifications = 'false'`
+   * may be the TIER gate speaking rather than a decision about notifications.
+   * Clear it ONCE (marker key) and mirror 'true' to the server, so a later
+   * explicit OFF is kept and `globalSyncUserPreferences` cannot re-pin it. A
+   * plain local function, not a `window.*` bridge — the migration test
+   * extracts it by name.
+   */
+  function _seedNotificationsBasicDefault() {
+    try {
+      if (localStorage.getItem('plugin_notifications_tier_seed') === '1') return false;
+      localStorage.setItem('plugin_notifications_tier_seed', '1');
+      if (localStorage.getItem('plugin_notifications') !== 'false') return false;
+      localStorage.removeItem('plugin_notifications');
+      try {
+        fetch('/api/auth/preferences', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preferences: { plugin_notifications: 'true' } })
+        }).catch(function () { /* server unreachable — the local clear is the floor */ });
+      } catch (_) { /* fetch may not exist in test envs */ }
+      return true;
+    } catch (_) {
+      return false; /* best-effort — storage may be unavailable */
+    }
+  }
+
+  /**
    * One-time seed migration (Hydration & Nutrition plugin split, 2026-10):
    * the planner's surfaces (rail tab, both widget slots, the inspector panel)
    * moved out of `weather` into their own `hydrationNutrition` plugin. Two
@@ -538,6 +571,8 @@
     _seedGearManagerBasicDefault();
     // Network Control is a BASIC plugin now too; drop the same kind of pin.
     _seedNetworkBasicDefault();
+    // Notifications is a BASIC plugin now as well; drop the Pro-era pin.
+    _seedNotificationsBasicDefault();
 
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';

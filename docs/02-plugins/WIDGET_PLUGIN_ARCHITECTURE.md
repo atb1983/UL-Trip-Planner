@@ -127,6 +127,16 @@ the Pro-era `'false'` once (marker `plugin_network_tier_seed`) and mirrors
 `'true'` to the server, the same one-time migration Gear Manager used. Onboarding
 writes `plugin_network: 'true'` for both presets; a later explicit OFF is kept.
 
+**Notifications — Basic since 2026-11.** The plugin moved from `pro` to
+`basic` (user request: "make the notification plugin enabled by default for
+basic users"). Same Pro-era pin as Network Control:
+`_seedNotificationsBasicDefault()` clears a stored `plugin_notifications =
+'false'` once (marker `plugin_notifications_tier_seed`) and mirrors `'true'` to
+the server, while onboarding writes `plugin_notifications: 'true'` for both
+presets and a later explicit OFF is kept. The plugin switch alone no longer
+keeps the feed and its badge behind Pro — the individual notification TYPES
+keep their own `tier` gate in the catalogue.
+
 **Tier model**
 
 | Tier | Visible in Preferences? | Gate |

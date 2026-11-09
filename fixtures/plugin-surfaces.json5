@@ -1198,7 +1198,11 @@
 
   {
     id: 'notifications',
-    tier: 'pro',
+    // Basic since 2026-11 (user request: enabled by default for basic users).
+    // The plugin switch used to be Pro-gated, which hid the feed and its badge
+    // from every basic account even though the safety alerts are basic. The
+    // individual notification TYPES below keep their own tier gate.
+    tier: 'basic',
     offlineCapability: 'offline-ready',
     category: 'Settings',
     label: 'Notifications',
