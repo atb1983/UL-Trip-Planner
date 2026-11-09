@@ -3142,14 +3142,21 @@ function globalMountFooter(container) {
     // first paint already says which timer is live and how to stop it.
     var _qRun = _footerQuickTimerEnd != null && _footerQuickTimerEnd > Date.now();
     var _qMin = _qRun ? _footerQuickTimerMin : null;
+    // Escape AT the attribute boundary, through a call the attr-escaping gate
+    // can see. Assigning the escaped text to a local first (`safe`) is
+    // invisible to that gate: it reads a bare identifier in the attribute and
+    // files it in the migration queue, so this chip added two entries for
+    // values that were already escaped.
+    var _escAttr = function (v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    };
     var _qChipAttrs = function (mins) {
       var on = _qMin != null && mins === _qMin;
       var label = on
         ? _topbarT('shell.footer.timerChipCancel', 'Cancel the {n}-minute timer').replace('{n}', String(mins))
         : _topbarT('shell.footer.timerChipStart', 'Start a {n}-minute timer').replace('{n}', String(mins));
-      var safe = String(label)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-      return ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + safe + '" title="' + safe + '"';
+      return ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + _escAttr(label) + '" title="' + _escAttr(label) + '"';
     };
     var _buildModeKey = _buildMode === 'production' ? 'shell.footer.buildProd' : 'shell.footer.buildDev';
     var _buildModeLabel = _buildMode === 'production' ? 'Production' : 'Development';
