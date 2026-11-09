@@ -2184,6 +2184,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.note': 'Toggles save to your pack instantly.',
     'widget.gearpack.modal.close': 'Close edit pack',
     'widget.gearpack.modal.breakdown': 'Pack breakdown',
+    // The breakdown column's collapse/expand controls (the tab keeps the short
+    // noun; the buttons say what pressing them does).
+    'widget.gearpack.modal.collapseBreakdown': 'Collapse pack breakdown',
+    'widget.gearpack.modal.expandBreakdown': 'Expand pack breakdown',
+    'widget.gearpack.modal.breakdownTab': 'Breakdown',
     'widget.gearpack.modal.loadError': 'The gear checklist could not be loaded. Close this dialog and try again.',
     'widget.gearpack.modal.progress': '{packed} of {total} Packed ({pct}%)',
     // The gear CARD's CTA in its already-confirmed state is an ACTION: the pack
@@ -11940,6 +11945,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.note': 'Los cambios se guardan al instante en tu mochila.',
     'widget.gearpack.modal.close': 'Cerrar edición de mochila',
     'widget.gearpack.modal.breakdown': 'Desglose de la mochila',
+    'widget.gearpack.modal.collapseBreakdown': 'Ocultar el desglose de la mochila',
+    'widget.gearpack.modal.expandBreakdown': 'Mostrar el desglose de la mochila',
+    'widget.gearpack.modal.breakdownTab': 'Desglose',
     'widget.gearpack.modal.loadError': 'No se pudo cargar la lista de equipo. Cierra este diálogo e inténtalo de nuevo.',
     'widget.gearpack.modal.progress': '{packed} de {total} preparados ({pct}%)',
     'widget.gearpack.modal.confirmed': 'Actualizar equipo',

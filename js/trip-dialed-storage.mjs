@@ -179,6 +179,10 @@
     // a leftover 'false' would walk the next account straight into the previous
     // reader's expanded column.
     'td_at_side_collapsed',
+    // The Gear Pack edit dialog's breakdown column (GearPackEditModal.mjs):
+    // LOCAL-ONLY and per reader like the collapse keys above, so a fresh
+    // signup never inherits the previous reader's collapsed breakdown.
+    'td_gp_em_side_collapsed',
     // widget catalogue view / sort / group / collapse (LOCAL-ONLY gallery
     // prefs) + dashboard widget visibility/order (server-synced per user,
     // but the local copy must be wiped at account boundaries so a fresh

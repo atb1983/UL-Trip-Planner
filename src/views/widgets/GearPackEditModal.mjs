@@ -15,6 +15,29 @@
 
 var _stylesInjected = false;
 
+/* The breakdown column's collapse choice (user request: make `.gp-em-side`
+ * collapsible/expandable like the Active Trip sidebar). LOCAL-ONLY and per
+ * reader, so it is wiped at account boundaries with the other collapse keys
+ * (`js/trip-dialed-storage.mjs` + the sign-out wipe in `src/auth/Login.html`).
+ * Absent means EXPANDED: unlike the Active Trip column, the breakdown is the
+ * context for the checklist the user just opened, so collapsing it is an
+ * explicit choice, never a default. Only a manual press writes the key. */
+var GP_EM_SIDE_COLLAPSE_KEY = 'td_gp_em_side_collapsed';
+
+function _gpEmSideCollapsed() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    return window.localStorage.getItem(GP_EM_SIDE_COLLAPSE_KEY) === 'true';
+  } catch (_) { return false; }
+}
+
+function _gpEmSetSideCollapsed(collapsed) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(GP_EM_SIDE_COLLAPSE_KEY, collapsed ? 'true' : 'false');
+  } catch (_) { /* best-effort — the visible state already changed */ }
+}
+
 /* THE open-row marker for a Gear Pack detail row — one class, one owner.
  *
  * A row is open when, and only when, it carries this class. The Dead Weight list
@@ -216,7 +239,30 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-main .pack-summary-modal{position:static;width:auto;max-width:none;height:auto;max-height:none;overflow:visible;border:0;border-radius:0;box-shadow:none;background:transparent;animation:none;} ' +
     '.gp-em-main .pack-summary-modal .summary-modal-body{overflow:visible;max-height:none;flex:0 1 auto;padding:12px 4px;} ' +
     '.gp-em-load-error{margin:12px;padding:14px;border:1px solid rgba(248,113,113,0.45);border-radius:10px;background:rgba(239,68,68,0.10);color:#fecaca;font-size:12px;line-height:1.5;} ' +
-    '.gp-em-side{display:flex;flex-direction:column;gap:14px;} ' +
+    '.gp-em-side{position:relative;display:flex;flex-direction:column;gap:14px;} ' +
+    // ── Sidebar collapse (user request: make `.gp-em-side` collapsible,
+    // mirroring the Active Trip sidebar). The chevron sits in the column's own
+    // flow above the cards — absolute placement over them would cover a card
+    // header — and the transparent `::after` gives it the 44px target without
+    // taking layout space. Collapsed: the side leaves the grid, the main stage
+    // takes the full width, and a right-edge tab (the same shape as
+    // `.at-side-expand-tab`) brings it back.
+    '.gp-em-side-collapse{align-self:flex-end;position:relative;width:28px;height:28px;min-width:28px;min-height:28px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.12);border-radius:8px;background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:14px;font-weight:700;line-height:1;cursor:pointer;} ' +
+    '.gp-em-side-collapse::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%);} ' +
+    '.gp-em-side-collapse-arrow,.gp-em-side-expand-arrow{display:inline-block;line-height:1;} ' +
+    '.gp-em-side-collapse:hover{background:rgba(255,255,255,0.12);color:var(--text-primary,#f8fafc);} ' +
+    '.gp-em-side-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    '.gp-em--side-collapsed .gp-em-body{grid-template-columns:minmax(0,1fr);} ' +
+    '.gp-em--side-collapsed .gp-em-side{display:none;} ' +
+    '.gp-em-side-expand{position:fixed;top:calc(50% - 22px);right:0;display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;margin:0;min-height:44px;padding:0 12px;border:1px solid rgba(255,255,255,0.12);border-right:0;border-radius:8px 0 0 8px;background:rgba(15,23,42,0.95);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:11px;font-weight:700;letter-spacing:0.5px;cursor:pointer;z-index:5;white-space:nowrap;} ' +
+    '.gp-em-side-expand:hover{background:rgba(30,41,59,0.98);color:var(--text-primary,#f8fafc);} ' +
+    '.gp-em-side-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    // The button sets its own display, so the JS-driven `hidden` needs an
+    // equally authoritative rule (same trap as the AT tab).
+    '.gp-em-side-expand[hidden]{display:none;} ' +
+    // How to Pack and Summary do not show a side column at all, so their
+    // expand tab must not appear either — it would open nothing.
+    '.gp-em[data-gp-em-mode="packmap"] .gp-em-side-expand,.gp-em[data-gp-em-mode="summary"] .gp-em-side-expand{display:none;} ' +
     // How to Pack and Summary are REPORTS, not the writer: the load map is the
     // whole answer to "where does this go", and the summary already states the
     // pack's weights, so the weight/advisory column beside them described the
@@ -2194,6 +2240,12 @@ function createGearPackEditModalController(adapter) {
     var _mt = function (k, f) { try { return (window.globalT && window.globalT(k, f)) || f; } catch (_) { return f; } };
     var element = document.createElement('div');
     element.className = 'gp-em';
+    // Sidebar collapse labels. Localized through `_mt` so the two buttons and
+    // the tab read in the user's language; each is used as BOTH the accessible
+    // name and the tooltip, so the two can never disagree.
+    var sideCollapseLabel = _mt('widget.gearpack.modal.collapseBreakdown', 'Collapse pack breakdown');
+    var sideExpandLabel = _mt('widget.gearpack.modal.expandBreakdown', 'Expand pack breakdown');
+    var sideTabLabel = _mt('widget.gearpack.modal.breakdownTab', 'Breakdown');
     element.setAttribute('role', 'dialog');
     element.setAttribute('aria-modal', 'true');
     element.setAttribute('aria-label', copy.title || 'Gear Checklist');
@@ -2210,13 +2262,67 @@ function createGearPackEditModalController(adapter) {
       '</div>' +
       '<div class="gp-em-body">' +
         '<div class="gp-em-main" data-gp-em-main></div>' +
-        '<aside class="gp-em-side" aria-label="' + escapeHtml(copy.breakdownLabel || _mt('widget.gearpack.modal.breakdown', 'Pack breakdown')) + '">' +
+        '<aside class="gp-em-side" id="gp-em-side" aria-label="' + escapeHtml(copy.breakdownLabel || _mt('widget.gearpack.modal.breakdown', 'Pack breakdown')) + '">' +
+          '<button type="button" class="gp-em-side-collapse" data-gp-em-side-collapse aria-expanded="true"'
+            + ' aria-controls="gp-em-side" aria-label="' + escapeHtml(sideCollapseLabel) + '"'
+            + ' title="' + escapeHtml(sideCollapseLabel) + '">'
+            + '<span class="gp-em-side-collapse-arrow" aria-hidden="true">\u203A</span>'
+          + '</button>' +
           '<div data-gp-em-weight></div><div data-gp-em-dwc></div><div data-gp-em-advisory></div><div data-gp-em-advice></div>' +
         '</aside>' +
+        '<button type="button" class="gp-em-side-expand" data-gp-em-side-expand aria-controls="gp-em-side"'
+          + ' aria-label="' + escapeHtml(sideExpandLabel) + '" title="' + escapeHtml(sideExpandLabel) + '" hidden>'
+          + '<span class="gp-em-side-expand-arrow" aria-hidden="true">\u2039</span>'
+          + ' <span>' + escapeHtml(sideTabLabel) + '</span>'
+        + '</button>' +
       '</div>' +
       '<footer class="gp-em-foot"></footer>';
     try { document.body.appendChild(element); } catch (_) { return false; }
     host = element;
+    // ── Breakdown column collapse ────────────────────────────────────────
+    // State lives on the dialog ROOT, so switching stages (which only rewrites
+    // `data-gp-em-mode`) cannot lose it. The chevron and the edge tab are the
+    // only controls: native buttons, so Enter/Space work without a key handler,
+    // and both name the region they control. Writes happen only on a press,
+    // which is what keeps "absent" meaning "expanded" for the next reader.
+    var applySideCollapsed = function (collapsed) {
+      try {
+        if (element.classList) {
+          if (collapsed) element.classList.add('gp-em--side-collapsed');
+          else element.classList.remove('gp-em--side-collapsed');
+        }
+        var collapseBtn = element.querySelector ? element.querySelector('[data-gp-em-side-collapse]') : null;
+        var expandBtn = element.querySelector ? element.querySelector('[data-gp-em-side-expand]') : null;
+        if (collapseBtn) collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        if (expandBtn) expandBtn.hidden = !collapsed;
+      } catch (_) { /* best-effort — chrome must not break the modal */ }
+    };
+    var wireSideCollapse = function () {
+      try {
+        var collapseBtn = element.querySelector ? element.querySelector('[data-gp-em-side-collapse]') : null;
+        var expandBtn = element.querySelector ? element.querySelector('[data-gp-em-side-expand]') : null;
+        if (collapseBtn && typeof collapseBtn.addEventListener === 'function'
+          && collapseBtn.getAttribute('data-gp-em-side-wired') !== 'true') {
+          collapseBtn.addEventListener('click', function (e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            applySideCollapsed(true);
+            _gpEmSetSideCollapsed(true);
+          });
+          collapseBtn.setAttribute('data-gp-em-side-wired', 'true');
+        }
+        if (expandBtn && typeof expandBtn.addEventListener === 'function'
+          && expandBtn.getAttribute('data-gp-em-side-wired') !== 'true') {
+          expandBtn.addEventListener('click', function (e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            applySideCollapsed(false);
+            _gpEmSetSideCollapsed(false);
+          });
+          expandBtn.setAttribute('data-gp-em-side-wired', 'true');
+        }
+      } catch (_) { /* best-effort */ }
+    };
+    applySideCollapsed(_gpEmSideCollapsed());
+    wireSideCollapse();
     // The mode is read ONCE here, before the body renders, so every consumer
     // (header, companions, footer) is asked with the same answer.
     var isSummary = !!(session && session.summary);
