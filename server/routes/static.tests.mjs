@@ -1,0 +1,91 @@
+'use strict';
+
+// Regression: "Cannot GET /landing.html" (user report).
+//
+// `/` rendered the marketing page for unauthenticated visitors, but every link
+// to it points at /landing.html — the page's canonical tag, the auth pages'
+// sponsor pills, and any shared link. The route table had no entry, so those
+// answered 404. These assertions keep the route registered and pinned to the
+// built page (or the template in dev), and keep it public in both auth states.
+
+import assert from 'node:assert/strict';
+import { registerStaticRoutes } from './static.mjs';
+
+function register() {
+  const routes = [];
+  const app = { get(path, handler) { routes.push({ path: String(path), handler }); } };
+  registerStaticRoutes(app, {
+    ensureAuthenticated: (_req, _res, next) => next(),
+    runtimeConfig: {},
+    renderTemplate: () => '<!doctype html><html><body>Landing</body></html>',
+    bootLog: () => {},
+  });
+  return routes;
+}
+
+function fileRes() {
+  const served = [];
+  const res = {
+    headersSent: false,
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    set() { return this; },
+    end() { return this; },
+    send() { return this; },
+    sendFile(filePath, cb) {
+      served.push(filePath);
+      if (typeof cb === 'function') cb(null);
+      return this;
+    },
+  };
+  return { res, served };
+}
+
+// The route the report is about.
+const routes = register();
+const landing = routes.find((route) => route.path === '/landing.html');
+assert.ok(landing, 'registerStaticRoutes registers GET /landing.html');
+assert.equal(typeof landing.handler, 'function', '/landing.html has a handler');
+
+// Built app (no Vite dev server): serve public/landing.html — the same file the
+// build pipeline produces from src/views/Landing.html.
+const previousVite = global.__viteDevServer;
+delete global.__viteDevServer;
+{
+  const { res, served } = fileRes();
+  await landing.handler({ originalUrl: '/landing.html', isAuthenticated: () => false }, res);
+  assert.equal(served.length, 1, 'serves exactly one file');
+  assert.match(served[0], /public[/\\]landing\.html$/, 'serves the BUILT landing page');
+
+  // Public in both auth states: a signed-in user following the link must not be
+  // bounced to another page.
+  const signedIn = fileRes();
+  await landing.handler({ originalUrl: '/landing.html', isAuthenticated: () => true }, signedIn.res);
+  assert.equal(signedIn.served.length, 1, 'the page is public for signed-in visitors too');
+}
+
+// Dev server: render the Landing template through Vite exactly like `/` does,
+// so the two URLs cannot diverge while developing.
+global.__viteDevServer = { transformIndexHtml: async (_url, html) => html + '<!--vite-->' };
+try {
+  const body = { html: '' };
+  const res = {
+    status() { return this; },
+    set() { return this; },
+    end(html) { body.html = html; return this; },
+  };
+  await landing.handler({ originalUrl: '/landing.html' }, res);
+  assert.match(body.html, /Landing/, 'dev path renders the Landing template');
+  assert.match(body.html, /<!--vite-->/, 'dev path goes through Vite like / does');
+} finally {
+  if (previousVite === undefined) delete global.__viteDevServer;
+  else global.__viteDevServer = previousVite;
+}
+
+// The auth pages must still be registered alongside it — this file owns those
+// routes, and a refactor that drops one is the same class of defect.
+for (const path of ['/login.html', '/forgot-password.html', '/reset-password.html', '/terms.html']) {
+  assert.ok(routes.some((route) => route.path === path), `${path} is still registered`);
+}
+
+console.log('✓ server/routes/static.tests.mjs — landing route serves the built page');

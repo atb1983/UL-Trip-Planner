@@ -106,6 +106,32 @@ export function registerStaticRoutes(app, { ensureAuthenticated, runtimeConfig, 
     }
   });
 
+  // Serve the marketing page at its own URL.
+  //
+  // `/` rendered it for unauthenticated visitors, but every link to it points
+  // at /landing.html: the page's canonical tag, the auth pages' sponsor pills
+  // and shared links. The route table had no entry for it, so those links
+  // answered "Cannot GET /landing.html" (user report). Public in BOTH auth
+  // states — it is the page someone shares, not an app surface — and served
+  // from the build so it matches what `/` renders.
+  app.get('/landing.html', async (req, res) => {
+    try {
+      if (global.__viteDevServer) {
+        let html = renderTemplate('src/views/Landing');
+        html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+        return res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+      }
+      const builtPath = join(__dirname, '..', '..', 'public', 'landing.html');
+      res.sendFile(builtPath, (err) => {
+        if (err && !res.headersSent) {
+          res.status(500).send('Landing page is not built. Run `npm run build` first.');
+        }
+      });
+    } catch (err) {
+      res.status(500).send('Failed to render landing page: ' + err.message);
+    }
+  });
+
   // Serve terms page
   app.get('/terms.html', async (req, res) => {
     try {
