@@ -84,8 +84,8 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
     </button>
     <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" data-preset-info="Activity: smart pick\nDuration: 1-5d\nDistance: 8-50km\nCrew: solo\nPack: 5-15kg">
       <span class="pi" aria-hidden="true">🪄</span>
-      <span class="pn" data-i18n="designer.preset.surprise">Surprise Me</span>
-      <span class="pd" data-i18n="designer.preset.surprise.d">Smart trip idea</span>
+      <span class="pn" data-i18n="designer.preset.surprise">Trip idea</span>
+      <span class="pd" data-i18n="designer.preset.surprise.d">From your saved places</span>
     </button>
     <span class="td-presets-sep" aria-hidden="true" id="td-suggested-sep"></span>
     <div class="td-suggested" id="td-suggested-presets"></div>

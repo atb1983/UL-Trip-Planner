@@ -72,7 +72,7 @@
     // (user report).
     label: 'Trip Dialer', icon: '🚀', accent: '#6366f1',
     category: 'activity', type: 'grid',
-    desc: 'Adaptive mission control, proactive trail suggestions, and readiness radar.',
+    desc: 'Pre-trip checklist, trail suggestions, and readiness radar.',
     pluginId: 'tripDialer',
     // Dependency-refresh rule: readiness + suggestions read live weather and
     // the gear checklist — re-render when those plugins refresh or toggle.

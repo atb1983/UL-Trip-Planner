@@ -180,11 +180,11 @@ globalThis.tdLocalizePresetInfoLine = function tdLocalizePresetInfoLine(line) {
       break;
     }
   }
-  // Value tokens used by the static chips (Custom / Surprise Me).
+  // Value tokens used by the static chips (Custom / Trip idea).
   return line
     .split('your choice').join(tdResolveBadgeText('designer.preset.info.custom', 'your choice'))
     .split('smart pick').join(tdResolveBadgeText('designer.preset.info.smartPick', 'smart pick'))
-    .split('Surprise Me').join(tdResolveBadgeText('designer.preset.info.surprise', 'Surprise Me'));
+    .split('Trip idea').join(tdResolveBadgeText('designer.preset.info.surprise', 'Trip idea'));
 };
 
 globalThis.tdWirePresetPopovers = function tdWirePresetPopovers(canvasEl) {
