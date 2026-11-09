@@ -4533,7 +4533,7 @@ function _gpRunPackAll(names, opts) {
   // ONE "Strategy: <mode>" label, so the summary dialog and the Summary stage
   // of the checklist cannot name different modes in the same view.
   function _gpSummaryStrategyLabel(strategy) {
-    var strat = strategy || 'manual';
+    var strat = strategy || 'recommended';
     return _tGp('widget.gearpack.strategyUsed', 'Strategy: {mode}')
       .replace('{mode}', _tGp('widget.gearpack.strategy' + strat.charAt(0).toUpperCase() + strat.slice(1), strat));
   }
@@ -4566,9 +4566,9 @@ function _gpRunPackAll(names, opts) {
     try { rows = _gpPackRows() || []; } catch (_) { rows = []; }
     try { packed = _getPackedState() || {}; } catch (_) { packed = {}; }
     try {
-      var raw = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || 'manual';
+      var raw = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || 'recommended';
       strategy = raw === 'balanced' ? 'recommended' : raw;
-    } catch (_) { strategy = 'manual'; }
+    } catch (_) { strategy = 'recommended'; }
     var html = '';
     try {
       // `embedded: true` drops the summary dialog's own header (title, strategy
@@ -5693,9 +5693,12 @@ function _gpRunPackAll(names, opts) {
     // Core one is the owner, so a HALF-flipped pair is the failure this change is
     // exposed to; the new test group asserts the two against each other in one
     // assertion rather than trusting either alone.
-    var currentStrategy = 'manual';
+    // ABSENT falls back to RECOMMENDED (user request: show recommendations by
+    // default), matching GearPackCore._gearMode — the owner's read. A no-forecast
+    // card still drops to manual below, because suggestions need weather.
+    var currentStrategy = 'recommended';
     try {
-      var rawStrat = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || 'manual';
+      var rawStrat = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || 'recommended';
       currentStrategy = rawStrat === 'balanced' ? 'recommended' : rawStrat;
     } catch (_) {}
     if (!hasWeather) {
