@@ -117,7 +117,17 @@ function buildSandbox(opts) {
     },
     i18nDict: i18n,
     navigator: { language: locale + '-XX' },
-    addEventListener() {},
+    // Real listener registry: the card listens for the closet store's own
+    // `td:gear-closet-changed` event, so a no-op stub would hide that path.
+    _listeners: {},
+    addEventListener(type, fn) {
+      (this._listeners[type] = this._listeners[type] || []).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = this._listeners[type] || [];
+      const i = list.indexOf(fn);
+      if (i !== -1) list.splice(i, 1);
+    },
     console: console,
   };
   const sb = {
@@ -362,6 +372,35 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.mountGearClosetWidget(buildMockSlot());
     t.assert(refreshes === 0, 'a populated closet needs no server round-trip on mount');
+  });
+
+  await tester.group('the closet store\'s own DOM event repaints the card', (t) => {
+    const i18n = minimalI18nDict();
+    const storage = { td_gear_closet: '[]' };
+    let gearCount = 0;
+    const store = { subscribe: () => () => {}, getGearCount: () => gearCount };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n }, storage: storage, appDataStore: store });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearClosetWidget(slot);
+    t.assert(slot._innerHTML.includes('Gear closet is empty'), 'precondition: the empty branch painted first');
+
+    // A background server resolve lands through the store, which announces
+    // `td:gear-closet-changed` on the DOM as well as on the plugin bus. The
+    // card used to listen only to the bus, so it kept the count it painted at
+    // mount while the telemetry strip already read the new one.
+    gearCount = 2;
+    storage.td_gear_closet = JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]);
+    const listeners = (sb.sandbox.window._listeners['td:gear-closet-changed'] || []).slice();
+    t.assert(listeners.length === 1, 'mount listens for the store\'s own change event (got ' + listeners.length + ')');
+    listeners.forEach((fn) => fn({}));
+    t.assert(slot._innerHTML.includes('2 items'), 'the count follows the arriving closet (0 -> 2)');
+    t.assert(slot._innerHTML.indexOf('gc-open-closet-btn') === -1,
+      'and the empty state gives way to the populated branch');
+
+    sb.sandbox.window.unmountGearClosetWidget(slot);
+    t.assert((sb.sandbox.window._listeners['td:gear-closet-changed'] || []).length === 0,
+      'unmount detaches the DOM listener');
   });
 
   await tester.group('unmountGearClosetWidget clears the slot', (t) => {

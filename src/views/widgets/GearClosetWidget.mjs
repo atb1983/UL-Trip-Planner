@@ -250,13 +250,42 @@
         count = readItems().length;
       }
     } catch (_) {}
-    var countText = count + ' item' + (count !== 1 ? 's' : '');
+    // Compiled from the catalog, like the builder: gluing an English 's' on
+    // made a Spanish card read "104 items" between translated labels.
+    var countText = count + ' ' + (count === 1
+      ? _t('common.item', 'item')
+      : _t('common.items', 'items').toLowerCase());
     var mini = slotEl.querySelector('.widget-mini-preview');
     if (mini && mini.children && mini.children.length >= 2) {
       mini.children[1].textContent = countText;
     }
     var statVal = slotEl.querySelector('.gc-stat-tile .gc-stat-val');
     if (statVal) statVal.textContent = String(count);
+  }
+
+  /** One reaction to "the closet changed", whatever announced it. The plugin
+   *  bus and the store's own DOM event both land here, so the card cannot
+   *  answer one announcement and ignore the other — which is how its mini
+   *  preview sat at "0 items" beside a telemetry strip reading "104 Items"
+   *  (user report): a background server resolve writes through the store,
+   *  which announces on the DOM, and this card only listened to the bus. */
+  function _applyClosetChange(slotEl) {
+    if (!slotEl || !slotEl._gcMounted) return;
+    var count = 0;
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getGearCount === 'function') {
+        count = window.appDataStore.getGearCount();
+      } else {
+        count = readItems().length;
+      }
+    } catch (_) {}
+    var emptyShown = typeof slotEl.querySelector === 'function' && !!slotEl.querySelector('#gc-open-closet-btn');
+    if ((count === 0) !== emptyShown) {
+      _rerender(slotEl);
+      return;
+    }
+    _syncGearCount(slotEl);
   }
 
   /** Re-render this slot in place, preserving its mini/expanded state. The
@@ -294,27 +323,25 @@
         slotEl._storeUnsub = window.appDataStore.subscribe('gear', function () {
           // The empty (0 items) and populated (>0 items) branches render
           // structurally different bodies — a targeted text sync cannot
-          // cross that boundary. If the branch the DOM currently shows no
-          // longer matches the fresh count, re-mount (re-render + re-wire
-          // buttons). The !slotEl._storeUnsub guard above means this does
-          // not stack a second subscription; mini state is re-applied below
-          // because a re-render wipes the registry's hidden-children attrs.
-          var count = 0;
-          try {
-            if (typeof window !== 'undefined' && window.appDataStore &&
-                typeof window.appDataStore.getGearCount === 'function') {
-              count = window.appDataStore.getGearCount();
-            } else {
-              count = readItems().length;
-            }
-          } catch (_) {}
-          var emptyShown = typeof slotEl.querySelector === 'function' && !!slotEl.querySelector('#gc-open-closet-btn');
-          if ((count === 0) !== emptyShown) {
-            _rerender(slotEl);
-            return;
-          }
-          _syncGearCount(slotEl);
+          // cross that boundary, so the shared handler re-mounts when the
+          // branch it shows no longer matches the fresh count.
+          _applyClosetChange(slotEl);
         });
+      } catch (_) { /* best-effort */ }
+    }
+
+    // The closet's OWN announcement. `gearClosetStore.write()` fires
+    // `td:gear-closet-changed` on the DOM as well as on the plugin bus, and a
+    // background server resolve reaches the card only through the store — so
+    // without this listener the card kept the count it painted at mount.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function'
+        && !slotEl._closetEvtUnsub) {
+      try {
+        var onClosetChange = function () { _applyClosetChange(slotEl); };
+        window.addEventListener('td:gear-closet-changed', onClosetChange);
+        slotEl._closetEvtUnsub = function () {
+          try { window.removeEventListener('td:gear-closet-changed', onClosetChange); } catch (_) {}
+        };
       } catch (_) { /* best-effort */ }
     }
 
@@ -357,6 +384,10 @@
       if (slotEl._storeUnsub && typeof slotEl._storeUnsub === 'function') {
         try { slotEl._storeUnsub(); } catch (_) { /* best-effort */ }
         slotEl._storeUnsub = null;
+      }
+      if (slotEl._closetEvtUnsub && typeof slotEl._closetEvtUnsub === 'function') {
+        try { slotEl._closetEvtUnsub(); } catch (_) { /* best-effort */ }
+        slotEl._closetEvtUnsub = null;
       }
       slotEl.innerHTML = '';
     }
