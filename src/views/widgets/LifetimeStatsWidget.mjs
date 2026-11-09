@@ -54,16 +54,6 @@
     + '[data-widget-state="mini"] .ls-mini-preview{display:flex!important}'
     + '.ls-metrics{margin-top:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}'
     + '.ls-metrics[hidden]{display:none!important}'
-    // Key stats disclosure (user request: the four metric tiles collapse, the
-    // choice persists, and a first visit starts closed). A real <button> so
-    // Enter/Space work; the chevron is the only decoration it needs.
-    + '.ls-metrics-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:10px 0 0;padding:8px 10px;min-height:44px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;cursor:pointer}'
-    + '.ls-metrics-toggle:hover{border-color:rgba(6,182,212,.28);background:rgba(6,182,212,.07);color:var(--text-primary,#f8fafc)}'
-    + '.ls-metrics-toggle:focus-visible{outline:2px solid #06b6d4;outline-offset:2px}'
-    + '.ls-metrics-toggle .ls-metrics-chev{font-size:9px;opacity:.6;transition:transform .18s ease}'
-    + '.ls-metrics-toggle[aria-expanded="true"] .ls-metrics-chev{transform:rotate(180deg)}'
-    + '.ls-metrics-toggle[hidden]{display:none!important}'
-    + '[data-widget-state="mini"] .ls-metrics-toggle{display:none!important}'
     + '.ls-metric{position:relative;min-width:0;padding:9px 10px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));overflow:hidden;animation:lsMetricIn .5s ease both}'
     + '.ls-metric:nth-child(2){animation-delay:.08s}.ls-metric:nth-child(3){animation-delay:.16s}'
     + '.ls-metric::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ls-metric-accent,#06b6d4);transform:scaleX(.28);transform-origin:left;transition:transform .35s ease}'
@@ -78,8 +68,7 @@
     + '@keyframes lsRingDraw{to{stroke-dashoffset:var(--ls-ring-offset,108)}}'
     + '@keyframes lsMetricIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}'
     + '@media (max-width:360px){.ls-hero{gap:9px}.ls-ring{width:78px;height:78px;flex-basis:78px}.ls-hero-total strong{font-size:22px}.ls-metric{padding:8px}.ls-metrics{grid-template-columns:1fr}}'
-    + '@media (prefers-reduced-motion:reduce){.ls-ring-fill,.ls-metric{animation:none!important}.ls-ring-fill{stroke-dashoffset:var(--ls-ring-offset,108)}.ls-metric,.ls-metric::after{transition:none!important}}'
-    + '@media (prefers-reduced-motion:reduce){.ls-metrics-toggle .ls-metrics-chev{transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.ls-ring-fill,.ls-metric{animation:none!important}.ls-ring-fill{stroke-dashoffset:var(--ls-ring-offset,108)}.ls-metric,.ls-metric::after{transition:none!important}}';
 
   var ZERO_STATS = {
     totalDistance: 0,
@@ -143,28 +132,6 @@
     return kg.toFixed(1);
   }
 
-  // Persisted expansion of the Key stats tiles. Key `td_ls_metrics_open`,
-  // shape { expanded: boolean }, owner: this widget (nobody else reads or
-  // writes it). An ABSENT or unreadable record answers false — the tiles ship
-  // COLLAPSED, so a first visit shows the widget's headline and level ring, not
-  // four more numbers (user request). Removal: drop the key with the toggle.
-  var METRICS_KEY = 'td_ls_metrics_open';
-  function readMetricsOpen() {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return false;
-      var raw = window.localStorage.getItem(METRICS_KEY);
-      if (!raw) return false;
-      var parsed = JSON.parse(raw);
-      return !!(parsed && typeof parsed === 'object' && parsed.expanded === true);
-    } catch (_) { return false; }
-  }
-  function writeMetricsOpen(open) {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return;
-      window.localStorage.setItem(METRICS_KEY, JSON.stringify({ expanded: !!open }));
-    } catch (_) { /* private mode / quota — the in-DOM state still holds */ }
-  }
-
   function renderTrend(root, sel, val, unit, locale) {
     var el = root && typeof root.querySelector === 'function'
       ? root.querySelector('[data-bind="' + sel + '"]')
@@ -222,11 +189,7 @@
         '<div class="ls-hero-copy"><div class="ls-hero-kicker" data-i18n="dashboard.widget.stats.pulseKicker">Lifetime expedition pulse</div><div class="ls-hero-total" data-bind="lifetime-stats-hero-total"><strong data-bind="lifetime-stats-hero-dist">0</strong><span data-i18n="dashboard.widget.stats.unit.kmLogged">km logged</span></div><div class="ls-hero-sub" data-bind="lifetime-stats-hero-sub" data-i18n="dashboard.widget.stats.pulseSub">Keep moving — every trip adds to your trail record.</div></div>' +
       '</div>' +
       '<div class="ls-empty" data-bind="lifetime-stats-empty" hidden><div class="ls-empty-title" data-i18n="panel.stats.noTrips">No trips yet</div><div class="ls-empty-desc" data-i18n="panel.stats.noTripsDesc">Log your first trip to see lifetime stats.</div></div>' +
-      '<button type="button" class="ls-metrics-toggle" data-bind="ls-metrics-toggle" aria-expanded="false" aria-controls="ls-metrics-body">' +
-        '<span data-i18n="dashboard.widget.stats.keyStats">Key stats</span>' +
-        '<span class="ls-metrics-chev" aria-hidden="true">▾</span>' +
-      '</button>' +
-      '<div class="ls-metrics" id="ls-metrics-body" data-bind="ls-metrics-body" hidden>' +
+      '<div class="ls-metrics" id="ls-metrics-body" data-bind="ls-metrics-body">' +
         '<div class="ls-metric" style="--ls-metric-accent:#06b6d4"><div class="ls-metric-label" data-i18n="dashboard.widget.stats.elevation">Elevation Gain</div><div class="ls-metric-value"><strong data-bind="lifetime-stats-elev">0</strong><span class="u" data-i18n="dashboard.widget.stats.unit.m">m</span><span class="trend" role="img" data-bind="lifetime-stats-trend-elev"></span></div></div>' +
         '<div class="ls-metric" style="--ls-metric-accent:#f59e0b"><div class="ls-metric-label" data-i18n="dashboard.widget.stats.longest">Longest Trek</div><div class="ls-metric-value"><strong data-bind="lifetime-stats-long">0</strong><span class="u" data-i18n="dashboard.widget.stats.unit.km">km</span><span class="trend" role="img" data-bind="lifetime-stats-trend-long"></span></div></div>' +
         '<div class="ls-metric" style="--ls-metric-accent:#10b981"><div class="ls-metric-label" data-i18n="dashboard.widget.stats.weight">Avg Base Weight</div><div class="ls-metric-value"><strong data-bind="lifetime-stats-bw">0.0</strong><span class="u" data-i18n="dashboard.widget.stats.unit.kg">kg</span><span class="trend" role="img" data-bind="lifetime-stats-trend-bw"></span></div></div>' +
@@ -270,37 +233,6 @@
         // (same 350ms allowance the shared Open-Full wiring uses).
         setTimeout(revealFull, 60);
         setTimeout(revealFull, 400);
-      });
-    }
-
-    // Key stats disclosure: the stored choice is applied on mount, and a press
-    // toggles + persists it. The card itself opens the Stats panel on click, so
-    // the toggle consumes its own press — otherwise expanding the numbers
-    // would also navigate away from them.
-    var metricsBtn = slotEl.querySelector('[data-bind="ls-metrics-toggle"]');
-    var metricsBody = slotEl.querySelector('[data-bind="ls-metrics-body"]');
-    var metricsOpen = readMetricsOpen();
-    var applyMetricsOpen = function (open) {
-      if (metricsBtn && typeof metricsBtn.setAttribute === 'function') {
-        metricsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      }
-      if (!metricsBody) return;
-      if (open) {
-        if (typeof metricsBody.removeAttribute === 'function') metricsBody.removeAttribute('hidden');
-        else metricsBody.hidden = false;
-      } else if (typeof metricsBody.setAttribute === 'function') {
-        metricsBody.setAttribute('hidden', '');
-      } else {
-        metricsBody.hidden = true;
-      }
-    };
-    applyMetricsOpen(metricsOpen);
-    if (metricsBtn && typeof metricsBtn.addEventListener === 'function') {
-      metricsBtn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        metricsOpen = !metricsOpen;
-        applyMetricsOpen(metricsOpen);
-        writeMetricsOpen(metricsOpen);
       });
     }
 
@@ -350,15 +282,10 @@
     setShown('lifetime-stats-hero-total', hasData);
     setShown('lifetime-stats-hero-sub', hasData);
     setShown('lifetime-stats-empty', !hasData);
-    setShown('ls-metrics-toggle', hasData);
+    setShown('ls-metrics-body', hasData);
     setShown('lifetime-stats-mini-level', hasData);
     setShown('lifetime-stats-mini-dist', hasData);
     setShown('lifetime-stats-mini-empty', !hasData);
-    if (!hasData && metricsBody && typeof metricsBody.setAttribute === 'function') {
-      // The stored disclosure choice is irrelevant when there is nothing to
-      // disclose — keep the grid shut.
-      metricsBody.setAttribute('hidden', '');
-    }
 
     var ring = slotEl.querySelector('[data-bind="lifetime-stats-ring"]');
     if (ring && ring.style && typeof ring.style.setProperty === 'function' && hasData) {

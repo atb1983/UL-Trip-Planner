@@ -154,7 +154,6 @@ function minimalI18nDict() {
     'dashboard.widget.stats.pulseKicker':     { en: 'Lifetime expedition pulse',        es: 'Pulso de expediciones' },
     'dashboard.widget.stats.pulseSub':       { en: 'Keep moving — every trip adds to your trail record.', es: 'Sigue avanzando: cada viaje se suma a tu historial.' },
     'dashboard.widget.stats.unit.kmLogged':  { en: 'km logged',                         es: 'km registrados' },
-    'dashboard.widget.stats.keyStats':       { en: 'Key stats',                          es: 'Datos clave' },
     'dashboard.widget.stats.trend.increase': { en: 'Increase {value}',                   es: 'Aumento {value}' },
     'dashboard.widget.stats.trend.decrease': { en: 'Decrease {value}',                  es: 'Disminución {value}' },
     'dashboard.widget.stats.trend.noChange': { en: 'No change',                         es: 'Sin cambios' },
@@ -269,8 +268,8 @@ async function runTests() {
       'no data: the 0 km headline is hidden');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-hero-sub"]').getAttribute('hidden') === '',
       'no data: the keep-moving nudge is hidden');
-    t.assert(slot.querySelector('[data-bind="ls-metrics-toggle"]').getAttribute('hidden') === '',
-      'no data: the Key stats disclosure is hidden');
+    t.assert(slot.querySelector('[data-bind="ls-metrics-body"]').getAttribute('hidden') === '',
+      'no data: the Key stats grid is hidden');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-mini-empty"]').getAttribute('hidden') === null,
       'no data: the mini preview states that there are no trips');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-mini-level"]').getAttribute('hidden') === '',
@@ -321,67 +320,39 @@ async function runTests() {
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
   });
 
-  // User request: the four metric tiles are a disclosure — collapsed by
-  // default, remembered across mounts, and never a second way into the Stats
-  // panel (the card's own click is the first).
-  await tester.group('key stats disclosure: collapsed by default and persisted', (t) => {
-    const store = {
-      _raw: {},
-      getItem(k) { return Object.prototype.hasOwnProperty.call(this._raw, k) ? this._raw[k] : null; },
-      setItem(k, v) { this._raw[k] = String(v); },
-      removeItem(k) { delete this._raw[k]; },
-    };
+  // User request: the "Key stats" disclosure is gone. The metric tiles are
+  // part of the card again and visible whenever there is data to show.
+  await tester.group('key stats grid is always visible; the toggle is removed', (t) => {
     const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: store } });
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountLifetimeStatsWidget(slot, {
       data: { totalDistance: 10, totalElevation: 100, longestTrip: 5, avgBaseWeight: 4 },
     });
 
-    const btn = slot.querySelector('[data-bind="ls-metrics-toggle"]');
+    t.assert(!/ls-metrics-toggle|ls-metrics-chev/.test(mjsSrc),
+      'the toggle markup, CSS and state are removed from the source');
+    t.assert(slot._innerHTML.indexOf('ls-metrics-toggle') === -1,
+      'nothing renders a disclosure button');
+    t.assert(slot._innerHTML.indexOf('aria-expanded') === -1,
+      'no collapsed/expanded state remains');
+    t.assert(!/td_ls_metrics_open/.test(mjsSrc),
+      'the persistence key is retired with the toggle');
     const body = slot.querySelector('[data-bind="ls-metrics-body"]');
-    t.assert(slot._innerHTML.indexOf('ls-metrics-toggle') !== -1
-      && slot._innerHTML.indexOf('data-bind="ls-metrics-body" hidden') !== -1,
-      'the Key stats disclosure renders with its grid collapsed');
-    t.assert(btn && btn.getAttribute('aria-expanded') === 'false',
-      'a first visit is collapsed (got "' + (btn && btn.getAttribute('aria-expanded')) + '")');
-    // Static attributes live in the template string, not the mock's attribute
-    // map (only values the widget WRITES at mount are recorded there).
-    t.assert(slot._innerHTML.indexOf('aria-controls="ls-metrics-body"') !== -1,
-      'the button names the panel it controls');
-    t.assert(body && body.getAttribute('hidden') === '',
-      'the metric grid starts hidden');
-
-    // Only the disclosure is wired on this slot (the card-level handler needs
-    // the .lifetime-stats-widget root, which the mock does not resolve).
+    t.assert(body && body.getAttribute('hidden') === null,
+      'the metric grid is visible whenever there is data');
+    t.assert(slot._innerHTML.indexOf('lifetime-stats-elev') !== -1,
+      'the three metric tiles render');
     const handlers = slot._clickHandlers.click || [];
-    t.assert(handlers.length === 1,
-      'the disclosure is the slot\u2019s only click handler here (got ' + handlers.length + ')');
-    let stopped = false;
-    handlers[0]({ stopPropagation() { stopped = true; } });
-    t.assert(stopped,
-      'the press stops propagation so it does not also open the Stats panel');
-    t.assert(btn.getAttribute('aria-expanded') === 'true',
-      'the same press expands the grid');
-    const bodyAfter = slot.querySelector('[data-bind="ls-metrics-body"]');
-    t.assert(bodyAfter && bodyAfter.getAttribute('hidden') === null,
-      'and the panel is no longer hidden');
-    t.assert(store._raw.td_ls_metrics_open === '{"expanded":true}',
-      'and the choice persists under td_ls_metrics_open (got ' + store._raw.td_ls_metrics_open + ')');
+    t.assert(handlers.length === 0,
+      'the grid adds no click handler of its own');
 
-    const slot2 = buildMockSlot();
-    sb.sandbox.window.mountLifetimeStatsWidget(slot2, { data: { totalDistance: 10 } });
-    const btn2 = slot2.querySelector('[data-bind="ls-metrics-toggle"]');
-    const body2 = slot2.querySelector('[data-bind="ls-metrics-body"]');
-    t.assert(btn2 && btn2.getAttribute('aria-expanded') === 'true'
-      && body2 && body2.getAttribute('hidden') === null,
-      'a later mount restores the expanded choice');
-
-    const slot3 = buildMockSlot();
-    sb.sandbox.window.mountLifetimeStatsWidget(slot3, { data: { totalDistance: 10 }, locale: 'es' });
-    t.assert(slot3._innerHTML.indexOf('Datos clave') !== -1,
-      'the disclosure label is localized');
+    const empty = buildMockSlot();
+    sb.sandbox.window.mountLifetimeStatsWidget(empty);
+    const bodyEmpty = empty.querySelector('[data-bind="ls-metrics-body"]');
+    t.assert(bodyEmpty && bodyEmpty.getAttribute('hidden') === '',
+      'and the grid stays hidden when there is no data');
   });
 
   // User request: a tap on the card lands on the FULL details, not on the
