@@ -2382,7 +2382,29 @@ function refreshDeployedToolStatuses() {
   }
 }
 
+// Store-backed badges hydrate ASYNCHRONOUSLY. `appDataStore.getFavourites()`
+// returns [] while its preload is in flight and kicks that preload off itself,
+// so the first badge paint is always zero — and nothing bridged the load's
+// completion back to the rail, so the badge stayed 0 until the panel that owns
+// the data was opened (user report 2026-11: "favourites shows 0 badge until the
+// user opens the favourites panel", same for discovery-type counters). The
+// store announces each domain as it lands; the rail listens once and re-reads.
+var _storeBadgeWired = false;
+function _wireStoreBadgeRefresh() {
+  if (_storeBadgeWired || typeof window === 'undefined') return;
+  var store = window.appDataStore;
+  if (!store || typeof store.subscribe !== 'function') return;
+  _storeBadgeWired = true;
+  var keys = ['favourites', 'gear'];
+  for (var i = 0; i < keys.length; i++) {
+    try {
+      store.subscribe(keys[i], function () { refreshAllBadges(); });
+    } catch (_) { /* a store without keyed subscribe keeps its old behaviour */ }
+  }
+}
+
 function refreshAllBadges() {
+  _wireStoreBadgeRefresh();
   for (var tabId in BADGE_SOURCES) {
     if (Object.prototype.hasOwnProperty.call(BADGE_SOURCES, tabId)) {
       var count = BADGE_SOURCES[tabId]();
