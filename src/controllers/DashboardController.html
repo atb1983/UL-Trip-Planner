@@ -1661,7 +1661,9 @@ function globalRefreshDashboardExtras() {
   const s = computeLifetimeStats(logs);
   const streakText = s.recentTrips > 0 ? ` • ${s.recentTrips} this month 🔥` : '';
 
-  statsLabel.innerHTML = `${s.totalKm.toFixed(0)}km • ${s.totalMissions} trips${streakText}`;
+  // textContent, not innerHTML: the label is numeric today, but this is a
+  // DOM node a future value could put user text in — keep the write safe.
+  statsLabel.textContent = `${s.totalKm.toFixed(0)}km • ${s.totalMissions} trips${streakText}`;
 
   const statsTooltip = document.getElementById('mgmt-stats-tooltip');
   const statsTooltipInner = document.getElementById('mgmt-stats-tooltip-inner');
@@ -1670,9 +1672,12 @@ function globalRefreshDashboardExtras() {
     if (s.totalMissions === 0) {
       tooltipTarget.innerHTML = `<div style="text-align:center; padding: 8px 0; color: var(--db-text-muted); font-size: 12px;">📊 No trips logged yet.<br>Complete your first adventure to start building lifetime stats!</div>`;
     } else {
-      // Helper for stat rows
-      const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:3px 0; font-size:11px;"><span style="color:var(--db-text-secondary);">${icon || ''} ${label}</span><b style="color:var(--db-text);">${value}</b></div>`;
-      const sectionHeader = (title) => `<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:var(--db-accent); margin:10px 0 4px 0; padding-bottom:3px; border-bottom:1px solid rgba(255,255,255,0.08);">${title}</div>`;
+      // Helper for stat rows. label/value are escaped at the boundary:
+      // activity names and location names are user data (user-typed trip
+      // title/location) that used to flow raw into innerHTML.
+      const _esc = window.escapeHtml || (function (v) { return String(v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); });
+      const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:3px 0; font-size:11px;"><span style="color:var(--db-text-secondary);">${icon || ''} ${_esc(label)}</span><b style="color:var(--db-text);">${_esc(value)}</b></div>`;
+      const sectionHeader = (title) => `<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:var(--db-accent); margin:10px 0 4px 0; padding-bottom:3px; border-bottom:1px solid rgba(255,255,255,0.08);">${_esc(title)}</div>`;
 
       let html = `<div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px; color:var(--db-accent); margin-bottom:6px;">📈 Lifetime Performance</div>`;
 
@@ -1705,7 +1710,7 @@ function globalRefreshDashboardExtras() {
         html += sectionHeader('Trip Vibes');
         const vibeBar = (label, count, emoji, color) => {
           const pct = s.totalVibes > 0 ? Math.round((count / s.totalVibes) * 100) : 0;
-          return `<div style="margin-bottom:3px;"><div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:1px;"><span style="color:var(--db-text-secondary);">${emoji} ${label}</span><span style="color:var(--db-text-muted);">${count} (${pct}%)</span></div><div style="height:3px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px; transition:width 0.4s ease;"></div></div></div>`;
+          return `<div style="margin-bottom:3px;"><div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:1px;"><span style="color:var(--db-text-secondary);">${emoji} ${_esc(label)}</span><span style="color:var(--db-text-muted);">${count} (${pct}%)</span></div><div style="height:3px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px; transition:width 0.4s ease;"></div></div></div>`;
         };
         html += vibeBar('Epic', s.vibeCounts.epic, '🤩', '#2ecc71');
         html += vibeBar('Good', s.vibeCounts.good, '🙂', '#3498db');
