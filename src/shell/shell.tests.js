@@ -1481,6 +1481,16 @@ async function runTests() {
       'status dot click toggles the network popover closed');
     t.assert(/pop\.parentNode === document\.body/.test(chromeSrc),
       'closing only removes a popover that was moved to document.body');
+    // User report: tapping the brand opened the popover OFF-SCREEN. The trigger
+    // is the topbar brand at the LEFT edge, yet the panel was right-anchored to
+    // it (`right = innerWidth - rect.right` → ~1150px on a 1280 viewport, so a
+    // 260px card started at -130px). It anchors on its left edge and clamps.
+    t.assert(!/innerWidth - rect\.right/.test(chromeSrc),
+      'the popover is not right-anchored to a left-edge trigger any more');
+    t.assert(/const maxLeft = Math\.max\(8, \(window\.innerWidth \|\| 0\) - popW - 8\)/.test(chromeSrc),
+      'the popover measures itself so it can clamp inside the viewport');
+    t.assert(/pop\.style\.left = Math\.max\(8, Math\.min\(rect\.left, maxLeft\)\)/.test(chromeSrc),
+      'the popover left edge follows the trigger and never leaves the viewport');
     t.assert(/function _isNetworkPluginEnabled\s*\(/.test(chromeSrc)
       && /function _setFooterNetworkVisibility\s*\(/.test(chromeSrc),
       'footer network visibility uses dedicated plugin-gate helpers');

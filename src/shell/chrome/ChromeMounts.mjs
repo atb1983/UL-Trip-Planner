@@ -3180,8 +3180,17 @@ function globalMountFooter(container) {
       pop.style.position = 'fixed';
       pop.style.top = (rect.bottom + 8) + 'px';
       pop.style.bottom = 'auto';
-      pop.style.left = 'auto';
-      pop.style.right = Math.max(8, (window.innerWidth - rect.right)) + 'px';
+      // The trigger lives in the topbar BRAND, hard against the LEFT edge. The
+      // old rule anchored the panel's RIGHT edge to the trigger, so on a 1280px
+      // viewport its right edge landed ~130px from the left and the 260px card
+      // opened ~130px off-screen (user report: "this shows offscreen"). Anchor
+      // the LEFT edge to the trigger instead, then clamp: the measured width
+      // keeps it inside the right edge on narrow viewports where the trigger
+      // itself is near the middle.
+      const popW = (pop.getBoundingClientRect && pop.getBoundingClientRect().width) || 260;
+      const maxLeft = Math.max(8, (window.innerWidth || 0) - popW - 8);
+      pop.style.right = 'auto';
+      pop.style.left = Math.max(8, Math.min(rect.left, maxLeft)) + 'px';
       dot.setAttribute('aria-expanded', 'true');
       _updateNet();
       _checkNetDb(true); // fresh DB probe each time the popover opens
