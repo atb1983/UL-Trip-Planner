@@ -12,7 +12,7 @@
     try {
       const url = await window.API.rpc('getSheetUrl');
       if (url) window.open(url, '_blank');
-      else globalShowToast("Could not open gear sheet.", "error");
+      else globalShowToast((window.globalT&&window.globalT('toast.gear.sheetOpenFailed','Could not open gear sheet.'))||'Could not open gear sheet.', "error");
     } catch (err) {
       window.globalHandleGlobalError && window.globalHandleGlobalError(err);
     }
@@ -58,7 +58,7 @@
       /NetworkError|Failed to fetch|Load failed|fetch failed|net::ERR_|Network request failed/i.test(errMsg);
     if (isNet) {
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Network connection issue. Please check your connection and try again.', 'warning');
+        window.globalShowToast((window.globalT&&window.globalT('toast.core.networkIssue','Network connection issue. Please check your connection and try again.'))||'Network connection issue. Please check your connection and try again.', 'warning');
       }
       return;
     }
@@ -258,7 +258,7 @@
   function globalShowReportBugDialog(errorContext) {
     if (typeof window.globalShowSharedModal !== 'function') {
       console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Report Bug dialog unavailable. Please reload and try again.', 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.core.bugDialogUnavailable','Report Bug dialog unavailable. Please reload and try again.'))||'Report Bug dialog unavailable. Please reload and try again.', 'error');
       return;
     }
     const bodyHtml = `    
@@ -356,7 +356,7 @@
     const textEl = document.querySelector('#smc-report-bug #report-bug-text');
     const text = textEl ? textEl.value.trim() : '';
     if (!text) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
+      if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.core.enterDescription','Please enter a description.'))||'Please enter a description.', "error");
       return;
     }
 

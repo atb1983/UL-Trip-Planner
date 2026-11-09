@@ -1275,7 +1275,7 @@ function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayD
 
       if (typeof window !== 'undefined') {
         if (typeof window.globalShowToast === 'function') {
-          try { window.globalShowToast('Trip log saved ✓'); } catch (_) {}
+          try { window.globalShowToast((window.globalT&&window.globalT('toast.journal.saved','Trip log saved ✓'))||'Trip log saved ✓'); } catch (_) {}
         }
         if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
           try { window.dispatchEvent(new CustomEvent('journal:saved', { detail: { day: activeDayKey, data: dayData } })); } catch (_) {}

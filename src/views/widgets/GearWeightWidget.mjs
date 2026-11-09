@@ -395,7 +395,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   function _gwCelebrate(m) {
     if (!(m && m.celebrate)) return;
     if (window.globalShowToast) {
-      window.globalShowToast('BPW under ' + m.targetKg + ' kg — Dialed!', { message: 'Base Pack Weight ' + _fmtKg(m.carryWt) + ' is now under the UL target.', variant: 'success' });
+      var _bpwT = ((window.globalT&&window.globalT('toast.gear.bpwDialed','BPW under {target} kg — Dialed!'))||'BPW under {target} kg — Dialed!').replace('{target}', m.targetKg);
+      var _bpwM = ((window.globalT&&window.globalT('toast.gear.bpwDialedMsg','Base Pack Weight {carry} is now under the UL target.'))||'Base Pack Weight {carry} is now under the UL target.').replace('{carry}', _fmtKg(m.carryWt));
+      window.globalShowToast(_bpwT, { message: _bpwM, variant: 'success' });
     }
   }
 

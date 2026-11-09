@@ -31,7 +31,7 @@ window.globalOpenTitleEditor = globalOpenTitleEditor;
 
 function globalSaveMissionTitle() {
   const newTitle = document.getElementById('edit-mission-title-input').value.trim();
-  if (!newTitle) return globalShowToast("Mission title cannot be empty.", "error");
+  if (!newTitle) return globalShowToast((window.globalT&&window.globalT('toast.mission.titleEmpty','Mission title cannot be empty.'))||'Mission title cannot be empty.', "error");
 
   const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
   draft.title = newTitle;
@@ -51,7 +51,7 @@ function globalSaveMissionTitle() {
   if (window.globalUpdateAdventureNarrativePreview) window.globalUpdateAdventureNarrativePreview();
 
   globalCloseTopmostModal();
-  globalShowToast("Mission title updated!");
+  globalShowToast((window.globalT&&window.globalT('toast.mission.titleUpdated','Mission title updated!'))||'Mission title updated!');
 }
 window.globalSaveMissionTitle = globalSaveMissionTitle;
 

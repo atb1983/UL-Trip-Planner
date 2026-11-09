@@ -468,7 +468,7 @@
    */
   async function globalShareAdventureNarrative() {
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-    if (!lastApiResult) return globalShowToast("No trip data available to share.");
+    if (!lastApiResult) return globalShowToast(((window.globalT&&window.globalT('toast.journal.noTripShare','No trip data available to share.'))||'No trip data available to share.'));
 
     try {
       const text = await window.API.rpc('getShortAdventureNarrative', draft, lastApiResult);
@@ -501,7 +501,7 @@
   window.globalShareAdventureNarrative = globalShareAdventureNarrative;
 
   function globalShareAdventure(event) {
-    if (!lastApiResult) return globalShowToast("No mission data available.");
+    if (!lastApiResult) return globalShowToast(((window.globalT&&window.globalT('toast.journal.noMission','No mission data available.'))||'No mission data available.'));
 
     const btn = (event && event.currentTarget) || (event && event.target) || null;
     if (btn && (btn.disabled || btn.innerText.includes("⏳"))) return;
@@ -1592,7 +1592,7 @@
   window.globalDownloadTripReport = globalDownloadTripReport;
 
   function globalSaveCurrentTripLog(event) {
-    if (!lastApiResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast('No trip data to save.', 'warning'); return; }
+    if (!lastApiResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.journal.noTripSave','No trip data to save.'))||'No trip data to save.'), 'warning'); return; }
     globalThis._Logger?.info('> [TRIP] Saving completed trip to local storage...', { activity: lastApiResult.activity, location: lastApiResult.locationName });
 
     const btn = (event && event.target) || document.getElementById('btn-journal-next');
@@ -1606,7 +1606,7 @@
 
     const activityLink = document.getElementById('activity-link').value.trim();
     if (activityLink && !window.globalIsValidUrl(activityLink)) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Please enter a valid URL for the activity link (including http:// or https://).', 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.journal.invalidActivityUrl','Please enter a valid URL for the activity link (including http:// or https://).'))||'Please enter a valid URL for the activity link (including http:// or https://).'), 'error');
       return;
     }
 

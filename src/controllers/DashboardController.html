@@ -279,7 +279,7 @@ window.addEventListener('load', function() {
     localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
 
     if (typeof globalShowToast === 'function') {
-      globalShowToast("NEW UPDATE AVAILABLE: Clearing stale cache & reloading...", "ready", 5000);
+      globalShowToast((window.globalT&&window.globalT('toast.app.updateReloading','NEW UPDATE AVAILABLE: Clearing stale cache & reloading...'))||'NEW UPDATE AVAILABLE: Clearing stale cache & reloading...', "ready", 5000);
     }
 
     // Delegate to globalHardReset() (SystemController.html) — shared cache-

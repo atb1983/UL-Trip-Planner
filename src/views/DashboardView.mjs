@@ -2534,7 +2534,7 @@ function globalUpdateCanvasTools() {
           }
         }
         if (!opened && typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Widgets', 'Widget panel is not available right now.', { variant: 'warning', duration: 3000 });
+          window.globalShowToast('Widgets', (window.globalT&&window.globalT('toast.widget.panelUnavailable','Widget panel is not available right now.'))||'Widget panel is not available right now.', { variant: 'warning', duration: 3000 });
         }
       } catch (_) { /* best-effort */ }
     });
@@ -3653,7 +3653,7 @@ function globalMountDashboardView(canvasEl, props) {
       if (typeof window.globalClickSelectFile === 'function') {
         try { window.globalClickSelectFile(); } catch (_) { /* best-effort */ }
         if (typeof window.globalShowToast === 'function') {
-          try { window.globalShowToast('Pick a CSV file to import', 'info'); } catch (_) {}
+          try { window.globalShowToast((window.globalT&&window.globalT('toast.import.pickCsv','Pick a CSV file to import'))||'Pick a CSV file to import', 'info'); } catch (_) {}
         }
       } else if (typeof window !== 'undefined' && !window.__dashboardImportWarnEmitted) {
         // Defensive: in tests / minimal envs globalClickSelectFile may not
