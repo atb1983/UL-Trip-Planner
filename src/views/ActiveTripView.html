@@ -1692,6 +1692,23 @@
     filter: saturate(0.85);
   }
 
+  /* 3-column Focus/Everything canvas when the AT right sidebar is collapsed
+     (matches dashboard widget-grid density; viewport breakpoints mirror
+     DashboardView.html). */
+  .at-canvas-grid.side-collapsed .ov-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  @media (max-width: 1340px) {
+    .at-canvas-grid.side-collapsed .ov-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 1180px) {
+    .at-canvas-grid.side-collapsed .ov-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 767px) {
+    .at-canvas-grid.side-collapsed .ov-grid { grid-template-columns: 1fr; }
+    .at-canvas-grid.side-collapsed .ov-grid .span-2 { grid-column: 1; }
+  }
+
   .ov-section-head {
     display: flex;
     align-items: center;
