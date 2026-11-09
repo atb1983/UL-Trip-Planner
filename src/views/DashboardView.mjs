@@ -1334,15 +1334,19 @@ function globalArrangeDashboardWidgets() {
   // forecast focus, and nothing in it is actionable before a pack exists. It
   // is still listed in Customize, and the explicit override above wins — a
   // reader who already turned it on keeps it.
+  // Today's Tips joins them too (user request: "hide widget by default"): the
+  // tip rotation is onboarding copy, not a planning surface, and a fresh
+  // dashboard should not spend a card on it. Still listed in Customize, and an
+  // explicit override wins for a reader who already turned it on.
   var DW_SCENARIO_HIDDEN_SLOTS = {
     'at-dashboard-welcome': [
-      'slot-history', 'slot-stats', 'slot-gear-closet', 'slot-support'
+      'slot-history', 'slot-stats', 'slot-gear-closet', 'slot-tips', 'slot-support'
     ],
     'at-dashboard-active': [
-      'slot-history', 'slot-inspiration', 'slot-gear-closet', 'slot-support'
+      'slot-history', 'slot-inspiration', 'slot-gear-closet', 'slot-tips', 'slot-support'
     ],
     'at-dashboard-returning': [
-      'slot-gear-closet', 'slot-support'
+      'slot-gear-closet', 'slot-tips', 'slot-support'
     ]
   };
 
