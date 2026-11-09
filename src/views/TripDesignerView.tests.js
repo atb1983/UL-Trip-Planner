@@ -3418,6 +3418,7 @@ async function runTests() {
     i18n['designer.preset.suggest.relax'] = { en: 'Relaxing Getaway', es: 'Escapada relajante' };
     i18n['designer.ai.resultTitle'] = { en: 'Your trip is ready', es: 'Tu viaje está listo' };
     i18n['designer.ai.tryAnother'] = { en: 'Try another', es: 'Probar otra' };
+    i18n['designer.ai.sameDraw'] = { en: 'Nothing else to draw', es: 'No hay más combinaciones' };
     i18n['designer.ai.done'] = { en: 'Done', es: 'Hecho' };
     i18n['designer.ai.pickOnMap'] = { en: 'Pick one on the map', es: 'Elige uno en el mapa' };
     i18n['designer.ai.noHome'] = { en: 'No home location saved', es: 'No hay ubicación de casa guardada' };
@@ -3518,6 +3519,17 @@ async function runTests() {
     t.assert(bodyInner !== null && bodyInner.indexOf('Tu viaje está listo') !== -1,
       'Try another re-renders the result (got: ' + String(beforeRetry).slice(0, 40) + '…)');
     t.assert(closed === 0, 'Try another keeps the modal open');
+    // A re-roll used to silently repaint the same facts when the saved-place /
+    // activity pool held one option, so the button read as broken. It now goes
+    // through one draw path that avoids repeating the last pick and can state
+    // when nothing else is available.
+    t.assert(mjsSrc.indexOf('function draw(avoidPrevious)') !== -1
+      && mjsSrc.indexOf('draw(true)') !== -1,
+      'Try another and Generate share the one draw path (re-roll marked as such)');
+    t.assert(/avoid && avoid\.activity/.test(mjsSrc) && /avoid\.destination/.test(mjsSrc),
+      'the re-roll avoids the previous activity and destination when alternatives exist');
+    t.assert(mjsSrc.indexOf('designer.ai.sameDraw') !== -1,
+      'an unchanged draw is stated instead of looking dead');
     (doneBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     // The mock reuses one button object across re-renders (the real DOM
     // replaces the node), so a re-render can stack listeners — >= 1 is the
