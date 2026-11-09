@@ -2110,7 +2110,8 @@ function mountTripDialerDashboard(slotEl, props) {
   var rulesLoaded = rulesOn && (rulesFromOwner !== null || rulesList.length > 0);
   var rulesState = rulesFailed ? 'unavailable'
     : (rulesLoaded ? undefined : 'loading');
-  var rulesHtml = rulesOn ? _dashboardRulesHtml(locale, rulesList, rulesState) : '';
+  // Rules tab/box removed from the dashboard widget UI.
+  var rulesHtml = '';
   // The tab badge and the box head must state the SAME thing about the same
   // count, so both read one `rulesState`. (Checking `loaded` before `failed`
   // made the failed branch unreachable: a failed read leaves the list empty,
@@ -2122,7 +2123,7 @@ function mountTripDialerDashboard(slotEl, props) {
     var n = _activeRuleCount(list);
     return n ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: n }) : _t(locale, 'dashboard.widget.tripDialerFull.rulesNoneActive', '0 Active');
   };
-  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + (rulesOn ? _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', rulesBadge(rulesList, rulesState), false) : '');
+  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false);
   // The Active Mission tab is a DEPLOYED-phase surface. This is the dashboard
   // mount, where there is no mission to show, so the tab is not offered (user
   // report 2026-11: "don't show the active mission tab if we are in dashboard
@@ -2171,7 +2172,6 @@ function mountTripDialerDashboard(slotEl, props) {
   showDashboard('logic');
   _wireDashboardAdvisor(slotEl, props);
   _wireDashboardReadiness(slotEl);
-  _wireDashboardRules(slotEl);
   // The telemetry grid is part of THIS host too — without this the Home Base /
   // Gear Closet cards showed a hand and did nothing.
   _wireTelemetryCards(slotEl);
