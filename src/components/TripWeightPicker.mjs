@@ -269,7 +269,7 @@
       + (showTicks ? _tickRulerHtml(prefix, r, displayMin, displayMax) : '')
       + presets
       + (hideFooter ? '' : '<div class="twt-footer">'
-        + '<button type="button" class="twt-cancel" id="' + id('cancel') + '">Cancel</button>'
+        + '<button type="button" class="twt-cancel" id="' + id('cancel') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>'
         + '<button type="button" class="twt-confirm" id="' + id('confirm') + '">Confirm</button>'
       + '</div>')
     + '</div>';

@@ -138,7 +138,7 @@
       + '<input type="range" class="tdist-slider" id="' + id('range') + '" min="' + minKm + '" max="' + DEFAULT_MAX_KM + '" step="1" value="' + Math.max(minKm, Math.round(displayVal)) + '" aria-label="Distance slider">'
       + '<div class="tdist-presets" role="group" aria-label="Quick distance">' + presets + '</div>'
       + (hideFooter ? '' : '<div class="tdist-footer">'
-        + '<button type="button" class="tdist-cancel" id="' + id('cancel') + '">Cancel</button>'
+        + '<button type="button" class="tdist-cancel" id="' + id('cancel') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>'
         + '<button type="button" class="tdist-confirm" id="' + id('confirm') + '">Confirm</button>'
       + '</div>')
     + '</div>';

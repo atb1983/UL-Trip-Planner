@@ -53,7 +53,7 @@
         + '<div class="tdc-host" id="' + id('time-host') + '"></div>'
       + '</div>'
       + '<div class="tdc-footer">'
-        + '<button type="button" class="tdc-cancel" id="' + id('cancel') + '">Cancel</button>'
+        + '<button type="button" class="tdc-cancel" id="' + id('cancel') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>'
         + '<button type="button" class="tdc-confirm" id="' + id('confirm') + '">✓ Apply</button>'
       + '</div>'
     + '</div>';

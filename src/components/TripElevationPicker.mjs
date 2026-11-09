@@ -142,7 +142,7 @@
       + '<input type="range" class="telev-slider" id="' + id('range') + '" min="' + b.min + '" max="' + b.max + '" step="' + STEP_M + '" value="' + cur + '" aria-label="Elevation gain slider">'
       + '<div class="telev-presets" role="group" aria-label="Quick elevation gain">' + presets + '</div>'
       + (hideFooter ? '' : '<div class="telev-footer">'
-        + '<button type="button" class="telev-cancel" id="' + id('cancel') + '">Cancel</button>'
+        + '<button type="button" class="telev-cancel" id="' + id('cancel') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>'
         + '<button type="button" class="telev-confirm" id="' + id('confirm') + '">Confirm</button>'
       + '</div>')
     + '</div>';

@@ -123,7 +123,7 @@
           '<div class="gp-foot">' +
             '<div class="gp-foot-hint">\uD83E\uDEB6 = lightest option \u00B7 \u25BC = lighter \u00B7 \u25B2 = heavier than current</div>' +
             '<div>' +
-              '<button type="button" class="gp-btn cancel" data-gp-cancel="">Cancel</button>' +
+              '<button type="button" class="gp-btn cancel" data-gp-cancel="">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
               '<button type="button" class="gp-btn primary" data-gp-apply="" disabled>&#9889; Replace Item</button>' +
             '</div>' +
           '</div>' +

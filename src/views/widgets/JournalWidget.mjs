@@ -1228,7 +1228,7 @@ function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayD
       '</div>' +
       '<div style="display:flex; gap:8px; margin-top:4px;">' +
         '<button type="submit" class="jf-btn jf-btn-primary" style="flex:1; padding:8px; background:#10b981; border-color:#10b981; color:#fff; font-weight:700; font-size:11.5px;">💾 Save Log</button>' +
-        '<button type="button" class="jf-btn jf-btn-secondary" data-jse-action="cancel" style="padding:8px 12px; font-size:11.5px;">Cancel</button>' +
+        '<button type="button" class="jf-btn jf-btn-secondary" data-jse-action="cancel" style="padding:8px 12px; font-size:11.5px;">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
       '</div>' +
       '<div class="jf-actions" style="margin-top:6px; border-top:1px solid rgba(255,255,255,0.1); padding-top:6px;">' +
         '<button type="button" class="jf-btn jf-btn-ghost" id="jsc-export-log-btn" style="padding:6px 10px; font-size:11px;">📤 ' + _esc(_tt('Export log', 'Exportar registro')) + '</button>' +

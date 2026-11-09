@@ -1970,8 +1970,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       '</div>' +
       '<div class="gwp-num-wrap"><input type="number" class="gwp-num" data-gp-weight-num min="0" max="50000" step="1" inputmode="numeric" aria-label="Item weight in grams"><span class="gwp-num-unit">g</span></div>' +
       '<div class="gwp-footer">' +
-        '<button type="button" class="gwp-btn gwp-cancel" data-gp-weight-cancel>Cancel</button>' +
-        '<button type="button" class="gwp-btn gwp-confirm" data-gp-weight-confirm>Confirm</button>' +
+        '<button type="button" class="gwp-btn gwp-cancel" data-gp-weight-cancel>' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
+        '<button type="button" class="gwp-btn gwp-confirm" data-gp-weight-confirm>' + ((typeof window !== 'undefined' && window.globalT && window.globalT('panel.common.confirm', 'Confirm')) || 'Confirm') + '</button>' +
       '</div>';
   }
 

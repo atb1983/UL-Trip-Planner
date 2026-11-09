@@ -111,7 +111,7 @@
       + '</div>'
       + '<div class="tdur-note">Up to 365 days via custom input</div>'
       + '<div class="tdur-footer">'
-        + '<button type="button" class="tdur-cancel" id="' + id('cancel') + '">Cancel</button>'
+        + '<button type="button" class="tdur-cancel" id="' + id('cancel') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>'
         + '<button type="button" class="tdur-confirm" id="' + id('confirm') + '">Confirm</button>'
       + '</div>'
     + '</div>';
