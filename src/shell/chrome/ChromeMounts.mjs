@@ -2669,29 +2669,25 @@ function globalMountFooter(container) {
   };
   const _footerPaintNextEvent = function (now) {
     try {
-      const chip = container ? container.querySelector('#footer-next-event') : null;
-      if (!chip) return;
+      const btn = container ? container.querySelector('#footer-alarms-btn') : null;
+      if (!btn) return;
       var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
       var ev = _footerNextEvent(d);
-      var txtEl = chip.querySelector && chip.querySelector('.footer-next-event-text');
-      var labelEl = chip.querySelector && chip.querySelector('.footer-next-event-label');
+      var countEl = btn.querySelector && btn.querySelector('.footer-alarms-countdown');
       if (!ev) {
-        try { chip.setAttribute('hidden', ''); } catch (_) {}
-        if (txtEl) txtEl.textContent = '—';
+        if (countEl) countEl.textContent = '⋯';
+        try { if (btn.classList) btn.classList.toggle('has-active', false); } catch (_) {}
+        try { if (btn.classList) btn.classList.toggle('due', false); } catch (_) {}
+        try { btn.setAttribute('aria-label', _topbarT('shell.footer.alarms', 'Alarms and timers')); } catch (_) {}
         return;
       }
-      try { chip.removeAttribute('hidden'); } catch (_) {}
-      var icon = ev.id === 'sunset' ? '🌇' : (ev.id === 'trip' ? '🥾' : '⏰');
+      var left = ev.at.getTime() - d.getTime();
       var label = ev.id === 'sunset' ? _topbarT('shell.footer.sunsetIn', 'Sunset')
         : (ev.id === 'trip' ? _topbarT('shell.footer.tripIn', 'Trip') : _topbarT('shell.footer.timerIn', 'Timer'));
-      if (labelEl) labelEl.textContent = label;
-      if (txtEl) {
-        var left = ev.at.getTime() - d.getTime();
-        txtEl.textContent = 'in ' + _footerCountdown(left) + (left <= 60000 ? ' · ' + _topbarT('shell.footer.now', 'now') : '');
-     ;
-        try { chip.classList.toggle('due', left <= 60000); } catch (_) {}
-      }
-      try { chip.setAttribute('aria-label', label + ' in ' + _footerCountdown(ev.at.getTime() - d.getTime())); } catch (_) {}
+      if (countEl) countEl.textContent = _footerCountdown(left);
+      try { if (btn.classList) btn.classList.toggle('has-active', true); } catch (_) {}
+      try { if (btn.classList) btn.classList.toggle('due', left <= 60000); } catch (_) {}
+      try { btn.setAttribute('aria-label', label + ' in ' + _footerCountdown(left) + ' — ' + _topbarT('shell.footer.alarms', 'Alarms and timers')); } catch (_) {}
     } catch (_) {}
   };
   const _footerSwElapsed = function (now) {
@@ -2966,16 +2962,12 @@ function globalMountFooter(container) {
           <span class="footer-datetime-sep" aria-hidden="true">·</span>
           <span class="footer-datetime-time">--:--:--</span>
         </span>
-        <span id="footer-next-event" class="footer-next-event" aria-label="${_topbarT('shell.footer.nextEvent', 'Next event')}" hidden>
-          <span class="footer-datetime-ico" aria-hidden="true">⏱</span>
-          <span class="footer-next-event-label"></span>
-          <span class="footer-next-event-text">—</span>
-        </span>
         <button type="button" class="footer-night footer-alarms-btn" id="footer-alarms-btn"
           aria-haspopup="true" aria-expanded="false" aria-controls="footer-alarms-popover" aria-pressed="${(alarmState.sunsetWarn || alarmState.tripStart) ? 'true' : 'false'}"
           title="${_topbarT('shell.footer.alarms', 'Alarms and timers')}" aria-label="${_topbarT('shell.footer.alarms', 'Alarms and timers')}"
           data-i18n-aria-label="shell.footer.alarms">
           <span class="footer-night-ico" aria-hidden="true">🔔</span>
+          <span class="footer-alarms-countdown" aria-hidden="true">⋯</span>
         </button>
         <div class="footer-alarms-popover" id="footer-alarms-popover" role="dialog" aria-label="${_topbarT('shell.footer.alarms.title', 'Alarms & timers')}" hidden="">
           <div class="footer-alarms-pop-head">
