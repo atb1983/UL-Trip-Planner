@@ -3246,18 +3246,25 @@ function _wireRadarCellClick(slotEl) {
     var t = ev && ev.target;
     var cell = t && t.closest ? t.closest('[data-tp-radar],[data-tp-profile-section],[data-tp-loc-info]') : null;
     if (!cell) return;
-    // The Home Base cell shows a PLACE, so it opens the canonical read-only
-    // place-details sheet for that place when anything is set (user request:
-    // tapping the location should say what we know about it). The name is the
-    // value the cell already printed — no second lookup that could disagree
-    // with it — and an unset base stays inert (nothing to describe).
+    // The Home Base cell does the SAME THING as the topbar location badge
+    // (user request 2026-11: "should do the same as tapping [the topbar
+    // badge]"). Both are the home-base entry point, so both open the
+    // set-location editor through the ONE seam the topbar uses —
+    // `globalRightInspector.mountPanel('set-location')` — with the same
+    // globalShowPanel fallback. Two entries to the same fact must not open
+    // two different surfaces (the cell used to open the read-only place
+    // sheet, which is a dead end when the user wanted to CHANGE the base).
     if (cell.hasAttribute && cell.hasAttribute('data-tp-loc-info')) {
-      var valEl = cell.querySelector ? cell.querySelector('.tele-cell-val') : null;
-      var placeName = valEl && valEl.textContent ? String(valEl.textContent).trim() : '';
       try {
-        if (placeName && typeof window !== 'undefined'
-            && typeof window.globalOpenPlaceDetails === 'function') {
-          window.globalOpenPlaceDetails({ name: placeName });
+        if (typeof window !== 'undefined' && window.globalRightInspector
+            && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('set-location');
+          return;
+        }
+      } catch (_) { /* fall through to the panel seam */ }
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('set-location');
         }
       } catch (_) { /* best-effort, like every other cell action */ }
       return;
@@ -3301,8 +3308,9 @@ function _wireRadarCellClick(slotEl) {
 // `target` is the name of the WIDGET whose panel this cell opens, and it is
 // optional on purpose: a cell becomes a real <button> if and only if a panel
 // genuinely exists behind it. Home Base has no widget panel of its own, but it
-// is a PLACE, so it opens the read-only place details (user request) instead of
-// staying inert; a fact with neither still renders a plain <div>. Emergency Contact is the exception: it has no WIDGET
+// is the home-base entry point, so it opens the set-location editor — the SAME
+// seam as the topbar location badge (user request 2026-11) — instead of staying
+// inert; a fact with neither still renders a plain <div>. Emergency Contact is the exception: it has no WIDGET
 // panel, but it has an editor (the profile's emergency section), so it is a
 // button with a `profileSection` instead of a `target` (user request 2026-11).
 //

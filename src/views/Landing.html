@@ -153,6 +153,15 @@
       position: relative;
       z-index: 1;
     }
+    /* The header is FIXED (80px, 64px once scrolled), so an in-page anchor
+       would land with its heading underneath it. Every landing section is
+       reached by hash (`/landing.html#h-sponsors` from the auth pages' sponsor
+       pill) and the target is the heading itself, so give each `h-*` target
+       room to clear the bar. Scoped by the anchor-id prefix this page owns —
+       not a bare element rule. */
+    [id^="h-"] {
+      scroll-margin-top: 96px;
+    }
     /* Navigation Bar */
     header {
       position: fixed;

@@ -6081,11 +6081,11 @@ async function runTests() {
       t.assert(isButton(html, n), n + ': rendered as a native <button type="button">');
     }
     // Home Base leads the pool and IS on screen here. It has no widget panel,
-    // but it is a PLACE with details, so the cell is a control that opens the
-    // canonical read-only place sheet (user request: tapping the location says
-    // what we know about it) — not an inert div.
+    // but it is the home-base entry point, so the cell is a control that opens
+    // the set-location editor — the SAME seam as the topbar location badge
+    // (user request 2026-11) — not an inert div.
     t.assert(html.indexOf('<button type="button" class="tele-cell tele-cell-btn" data-tp-loc-info="" aria-haspopup="dialog">') !== -1,
-      'Home Base opens the place details instead of staying inert');
+      'Home Base opens the home-base editor instead of staying inert');
     t.assert(html.indexOf('data-tp-radar="HomeBase"') === -1,
       'and it is NOT dressed up as a widget-panel button');
 
@@ -6170,15 +6170,18 @@ async function runTests() {
         },
       },
     });
-    // The Home Base cell opens the place details for the place it PRINTS — no
-    // second lookup that could disagree with the label on screen.
-    const detailsCalls = [];
-    m.win.globalOpenPlaceDetails = function (opts) { detailsCalls.push(opts); return true; };
+    // The Home Base cell does what the topbar location badge does: opens the
+    // set-location editor through the same inspector seam (user request
+    // 2026-11: "should do the same as tapping [the topbar badge]"). Two
+    // entries to the same fact must not open two different surfaces.
+    const homeMounts = [];
+    m.win.globalRightInspector = {
+      mountPanel: function (panel, opts) { homeMounts.push([panel, opts]); return true; },
+    };
     const openedBeforeHome = openedOf(m.win).length;
     const homeCell = {
       hasAttribute: function (a) { return a === 'data-tp-loc-info'; },
       getAttribute: function () { return null; },
-      querySelector: function (sel) { return sel === '.tele-cell-val' ? { textContent: 'London' } : null; },
     };
     m.slot.__tpRadarClick({
       target: {
@@ -6187,10 +6190,24 @@ async function runTests() {
         },
       },
     });
-    t.assert(detailsCalls.length === 1 && detailsCalls[0].name === 'London',
-      'tapping the Home Base cell opens the place details for the place it shows (got ' + JSON.stringify(detailsCalls) + ')');
+    t.assert(homeMounts.length === 1 && homeMounts[0][0] === 'set-location',
+      'tapping the Home Base cell opens the set-location editor, like the topbar badge (got ' + JSON.stringify(homeMounts) + ')');
     t.assert(openedOf(m.win).length === openedBeforeHome,
-      'and it opens no widget panel — the place sheet is the only thing it asks for');
+      'and it opens no widget panel — the editor is the only thing it asks for');
+    // Without an inspector the cell still reaches the editor through the panel
+    // seam rather than doing nothing.
+    delete m.win.globalRightInspector;
+    const panelsBeforeHome = m.win._openedPanels.length;
+    m.slot.__tpRadarClick({
+      target: {
+        closest: function (sel) {
+          return sel.indexOf('[data-tp-loc-info]') !== -1 ? homeCell : null;
+        },
+      },
+    });
+    t.assert(m.win._openedPanels.indexOf('set-location') !== -1
+      && m.win._openedPanels.length === panelsBeforeHome + 1,
+      'the panel seam is the fallback when the inspector is unavailable (got ' + JSON.stringify(m.win._openedPanels) + ')');
 
     t.assert(emergencyCalls === 1,
       'tapping the emergency cell opens the emergency contact editor (got ' + emergencyCalls + ' calls)');
