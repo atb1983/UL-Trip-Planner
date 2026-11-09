@@ -317,12 +317,13 @@
           <!-- Progress Block (Hidden initially) -->
           <div id="onboarding-progress-container" style="display:none; margin-top:24px; margin-bottom:24px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <span id="onboarding-progress-status" style="font-size:12px; font-weight:600; color:#3498db;">Parsing file...</span>
+              <span id="onboarding-progress-status" style="font-size:12px; font-weight:600; color:#3498db;">Starting…</span>
               <span id="onboarding-progress-percent" style="font-size:12px; font-weight:700; color:#2ecc71;">0%</span>
             </div>
             <div style="background:rgba(255,255,255,0.06); border-radius:8px; height:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.04);">
               <div id="onboarding-progress-bar" style="width:0%; height:100%; background:linear-gradient(90deg, #3498db, #2ecc71); transition:width 0.2s ease;"></div>
             </div>
+            <div id="onboarding-progress-feed" aria-live="polite" style="margin-top:10px; max-height:96px; overflow:hidden; font-size:11px; line-height:1.45; color:#8aa4c8; font-family:ui-monospace, SFMono-Regular, Menlo, monospace;"></div>
           </div>
 
           <!-- Results View (Hidden initially) -->
@@ -854,14 +855,14 @@
     _dlgShow('onboarding-import-preview-view', 'none');
     if (progressContainer) progressContainer.style.display = 'block';
 
-    // Progress between milestones. The import reports a few coarse numbers and
-    // a server round-trip sits between them, so the bar used to freeze on one
-    // number for seconds and then jump (user report: "stuck at 80% and then it
-    // works after a few seconds"). A REAL report sets the floor and is never
-    // walked back; between reports a timer eases toward 92%, so the bar keeps
-    // moving. 100% is still only ever painted by a real finish.
+    // Progress between milestones. A REAL report sets the floor (never walked
+    // back); between reports a timer eases toward 92% so the bar keeps moving
+    // during slow server work. 100% only on real finish. An item feed shows
+    // per-item activity so the user sees it isn't stuck.
     let _shownPct = 0;
     let _creepTimer = null;
+    const progressFeed = document.getElementById('onboarding-progress-feed');
+    if (progressFeed) progressFeed.innerHTML = '';
     const _stopCreep = () => {
       if (_creepTimer && typeof clearInterval === 'function') clearInterval(_creepTimer);
       _creepTimer = null;
@@ -870,11 +871,25 @@
       if (progressBar) progressBar.style.width = pct + '%';
       if (progressPercent) progressPercent.innerText = Math.round(pct) + '%';
     };
-    const updateProgress = (percent, status) => {
+    const _pushFeed = (itemName) => {
+      if (!itemName || !progressFeed) return;
+      const line = document.createElement('div');
+      line.style.whiteSpace = 'nowrap';
+      line.style.overflow = 'hidden';
+      line.style.textOverflow = 'ellipsis';
+      line.textContent = '• ' + String(itemName);
+      progressFeed.appendChild(line);
+      // Keep the feed short (last ~6 lines) so it stays readable.
+      while (progressFeed.childNodes && progressFeed.childNodes.length > 6) {
+        progressFeed.removeChild(progressFeed.firstChild);
+      }
+    };
+    const updateProgress = (percent, status, itemName) => {
       const real = Math.max(0, Math.min(100, Number(percent) || 0));
       _shownPct = Math.max(_shownPct, real);
       _paintPct(_shownPct);
       if (status && progressStatus) progressStatus.innerText = status;
+      if (itemName) _pushFeed(itemName);
       if (_shownPct >= 100) _stopCreep();
     };
     const _startCreep = () => {
@@ -906,11 +921,11 @@
         return;
       }
       try {
-        updateProgress(8, _dlgT('panel.gearCloset.defaultsImporting', 'Loading starter gear...'));
+        updateProgress(0, _dlgT('panel.gearCloset.defaultsImporting', 'Loading starter gear…'), 'Preparing starter gear');
         _startCreep();
         const count = Number(await window.globalImportDefaultGear({
           clearFirst: false,
-          onProgress: (percent, message) => updateProgress(percent, message)
+          onProgress: (percent, message, itemName) => updateProgress(percent, message, itemName)
         })) || 0;
         defaultsCompleted = true;
         updateProgress(100, _dlgT('panel.gearCloset.defaultsLoaded', 'Starter gear loaded.'));
