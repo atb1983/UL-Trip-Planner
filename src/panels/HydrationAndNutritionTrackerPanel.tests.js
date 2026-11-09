@@ -7313,6 +7313,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and both meta lines start at the same left edge instead of floating right');
     t.assert(/\.hnp-gf-confirm\{[^}]*margin:0 0 0 auto/.test(cssSrc),
       'the green close-out is pushed to the far end of the action row');
+    // Consistency (user request 2026-11): the close-out wears the app's
+    // canonical green confirm gradient with WHITE text — the same paint Gear
+    // Pack, Gear Optimizer and the confirm dialog's success theme use — instead
+    // of a translucent mint tint that read as a secondary chip.
+    t.assert(/\.hnp-gf-confirm\{[^}]*background:linear-gradient\(135deg,#10b981 0%,#059669 100%\)/.test(cssSrc)
+      && /\.hnp-gf-confirm\{[^}]*color:#fff/.test(cssSrc),
+      'the close-out uses the app green CTA gradient with white text');
     // On the sheet, where the foot actually renders, the strip is the frame: the
     // foot drops its own chrome and keeps the two lines and their rule.
     const stripRow = (/\.rail-sheet-foot \.hnp-gear-foot\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
