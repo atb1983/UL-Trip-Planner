@@ -133,6 +133,25 @@ const _RAIL_SUBTEXT_ONBOARDING_KEY = {
   'pitch': 'onboarding.presetInfo.w.pitch.desc',
 };
 
+// Tabs that are NOT plugin surfaces (the shell's own doors) have no catalogue
+// description to borrow, so their rail button collapsed to a bare label while
+// its neighbours carried a two-line copy (user report: "some elements of the
+// sidebars are missing the rail-tab-subtext"). Each entry is [dict key, EN
+// default]; the dictionary carries the Spanish line.
+const _RAIL_SUBTEXT_LOCAL = {
+  'preferences': ['sidebar.tab.preferences.sub', 'Plugins, units, appearance and data.'],
+  'active': ['sidebar.tab.active.sub', 'The trip you are on \u2014 briefing, gear and journal.'],
+  'map': ['sidebar.tab.map.sub', 'Routes, maps and saved places for this trip.'],
+  'calendar': ['sidebar.tab.calendar.sub', 'Past, current and upcoming trips.'],
+  'gear-checklist': ['sidebar.tab.gear-checklist.sub', 'What this trip asks you to carry, item by item.'],
+  'journal': ['sidebar.tab.journal.sub', 'Notes and log entries from the trail.'],
+  'briefing': ['sidebar.tab.briefing.sub', 'Weather, hazards and the plan in one place.'],
+  'summary': ['sidebar.tab.summary.sub', 'How the trip is shaping up, in numbers.'],
+  'tips': ['sidebar.tab.tips.sub', 'Field tips matched to this trip.'],
+  'trips': ['sidebar.tab.trips.sub', 'Every trip you have planned or finished.'],
+  'trip-designer': ['sidebar.tab.trip-designer.sub', 'Plan where, when and who \u2014 then dial it in.'],
+};
+
 /** Localized subtext for a rail tab (reuses the onboarding desc keys). */
 function _railSubtext(tabId, fallbackDesc) {
   const key = _RAIL_SUBTEXT_ONBOARDING_KEY[tabId];
@@ -149,6 +168,10 @@ function _railSubtext(tabId, fallbackDesc) {
   if (tabId === 'hydration-and-nutrition') {
     return _railT('sidebar.tab.hydration-and-nutrition.sub', fallbackDesc || '');
   }
+  // A shell-owned tab with no catalogue description answers from the rail's own
+  // dictionary rather than rendering a label with no second line.
+  const local = _RAIL_SUBTEXT_LOCAL[tabId];
+  if (local) return _railT(local[0], fallbackDesc || local[1]);
   return fallbackDesc || '';
 }
 
