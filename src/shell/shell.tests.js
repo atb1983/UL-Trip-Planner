@@ -1980,11 +1980,10 @@ async function runTests() {
       && footerHtml.indexOf('id="footer-datetime"') < footerHtml.indexOf('id="footer-night-toggle"');
     t.assert(nightOrderOk, 'night toggle is placed to the right of the datetime pill');
 
-    // Footer next-event chip + alarms popover (user request: stopwatch,
-    // timers, preset alarms — warn before sunset, alarm at trip start).
-    t.assert(footerHtml.includes('id="footer-next-event"'), 'footer renders the next-event countdown chip');
-    t.assert(footerHtml.includes('footer-next-event-label') && footerHtml.includes('footer-next-event-text'),
-      'next-event chip has label + countdown readouts');
+    // Combined alarms button + popover (user request: one control — idle
+    // bell + dots, live countdown inside the same button when armed).
+    t.assert(!footerHtml.includes('footer-next-event'), 'standalone next-event chip is gone (combined into the alarms button)');
+    t.assert(footerHtml.includes('footer-alarms-countdown'), 'alarms button carries the countdown readout');
     t.assert(footerHtml.includes('id="footer-alarms-btn"') && footerHtml.includes('aria-controls="footer-alarms-popover"'),
       'footer renders the alarms bell wired to the popover');
     t.assert(footerHtml.includes('id="footer-alarms-popover"'), 'footer renders the alarms popover');
@@ -1995,9 +1994,10 @@ async function runTests() {
       'alarms popover has quick timers 5/15/30/60m');
     t.assert(footerHtml.includes('id="footer-sw-readout"') && footerHtml.includes('id="footer-sw-toggle"') && footerHtml.includes('id="footer-sw-reset"'),
       'alarms popover has stopwatch readout + start/pause + reset');
-    t.assert(footerHtml.indexOf('id="footer-next-event"') > -1
-      && footerHtml.indexOf('id="footer-next-event"') < footerHtml.indexOf('id="footer-night-toggle"'),
-      'next-event chip sits right of the clock pill, before the night toggle');
+    t.assert(footerHtml.indexOf('id="footer-alarms-btn"') > -1
+      && footerHtml.indexOf('id="footer-alarms-btn"') > footerHtml.indexOf('id="footer-datetime"')
+      && footerHtml.indexOf('id="footer-alarms-btn"') < footerHtml.indexOf('id="footer-night-toggle"'),
+      'alarms button sits right of the clock pill, before the night toggle');
     { // Persisted presets render as pressed; disabling one renders unpressed.
       const alContainers = { 'shell-footer': buildMockContainer('shell-footer') };
       const alSb = buildSandbox({
@@ -2022,13 +2022,16 @@ async function runTests() {
       });
       vm.runInContext(combined, tripSb);
       tripSb.globalMountFooter(tripContainers['shell-footer']);
-      t.assert(tripContainers['shell-footer']._innerHTML.includes('id="footer-next-event"'),
-        'trip-start draft keeps the next-event chip mounted');
+      t.assert(tripContainers['shell-footer']._innerHTML.includes('id="footer-alarms-btn"')
+        && tripContainers['shell-footer']._innerHTML.includes('footer-alarms-countdown'),
+        'trip-start draft keeps the combined alarms button mounted');
     }
-    { // Footer.html ships the matching chip/popover styles.
+    { // Footer.html ships the matching combined-button/popover styles.
       const footerCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Footer.html'), 'utf8');
-      t.assert(footerCss.includes('.footer-next-event') && footerCss.includes('.footer-alarms-popover'),
-        'Footer.html styles the next-event chip and alarms popover');
+      t.assert(footerCss.includes('.footer-alarms-countdown') && footerCss.includes('.footer-alarms-popover')
+        && footerCss.includes('.footer-alarms-btn.has-active'),
+        'Footer.html styles the combined alarms button and popover');
+      t.assert(!footerCss.includes('.footer-next-event'), 'Footer.html has no next-event chip styles left');
     }
 
     // Persisted td_night_mode='1' renders the button as pressed (on).

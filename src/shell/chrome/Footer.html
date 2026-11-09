@@ -75,34 +75,28 @@
     color: rgba(196, 181, 253, 0.5);
   }
 
-  /* Next-event countdown chip (user request: timers/alarms): sits right of
-     the clock pill showing the nearest of sunset / trip start / quick timer
-     as a countdown. Teal to read as a live status sibling, not a button.
-     Hidden when there is nothing to count down to. */
-  #shell-footer .footer-next-event {
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 5px !important;
-    padding: 3px 10px !important;
-    border-radius: 12px !important;
+  /* Alarms button (combined control, user request): one button right of
+     the clock pill — idle it reads bell + ⋯; while a sunset/trip/quick
+     timer is armed it carries the live countdown inside the same button
+     (no separate chip). Teal when a countdown is active, red in the
+     final minute. Pressed = at least one preset on. */
+  #shell-footer .footer-alarms-countdown {
+    font-family: var(--font-mono, monospace) !important;
     font-size: 9px !important;
     font-weight: 800 !important;
     letter-spacing: 0.6px !important;
-    color: #5eead4 !important;
-    background: rgba(45, 212, 191, 0.12) !important;
-    border: 1px solid rgba(45, 212, 191, 0.4) !important;
-    flex-shrink: 0 !important;
     white-space: nowrap !important;
-    font-family: var(--font-mono, monospace) !important;
   }
-  #shell-footer .footer-next-event[hidden] { display: none !important; }
-  #shell-footer .footer-next-event.due {
+  #shell-footer .footer-alarms-btn.has-active {
+    border-color: rgba(45, 212, 191, 0.5) !important;
+    background: rgba(45, 212, 191, 0.12) !important;
+    color: #5eead4 !important;
+  }
+  #shell-footer .footer-alarms-btn.due {
     color: #fca5a5 !important;
     background: rgba(239, 68, 68, 0.18) !important;
     border-color: rgba(239, 68, 68, 0.6) !important;
   }
-  /* Alarms bell: same chrome-button footprint as the night toggle so the
-     footer strip keeps one rhythm. Pressed = at least one preset on. */
   #shell-footer .footer-alarms-btn[aria-pressed="true"] {
     border-color: rgba(45, 212, 191, 0.6) !important;
     color: #5eead4 !important;
@@ -185,12 +179,7 @@
     #shell-footer .footer-datetime {
       display: none !important;
     }
-    #shell-footer .footer-next-event {
-      display: none !important;
-    }
-  }
-  @media (max-width: 1050px) {
-    #shell-footer .footer-next-event .footer-next-event-label {
+    #shell-footer .footer-alarms-countdown {
       display: none !important;
     }
   }
