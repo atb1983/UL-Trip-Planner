@@ -876,7 +876,6 @@ function _spDist(km) {
     html += '<div class="sheet-full-only"><div class="stats-manager">';
 
     // ── MAIN ──
-    html += '<div class="stats-main stats-main-content">';
 
     // ── Canonical tinted hero: level ring + title/sub + stat pills, with
     // the ⋯ overflow menu in the hero zone (matches other panels). The
@@ -1065,8 +1064,6 @@ function _spDist(km) {
         + '</div>';
     }
     html += '</div>'; // end trips view
-
-    html += '</div>'; // end stats-main
 
     html += '</div></div>'; // end stats-manager / sheet-full-only
     return html;
