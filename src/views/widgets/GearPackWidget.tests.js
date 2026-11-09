@@ -19732,8 +19732,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    border box minus the borders minus the ~20px horizontal scrollbar, so
     //    the padding is asymmetric and the negative margin is what keeps the
     //    strip exactly as tall on screen as it was before.
-    t.assert(/\.gp-category-tabs \{[^}]*gap:6px;[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
-      'the chip row scrolls on x only, with the achievement-chip gap');
+    t.assert(/\.gp-category-tabs \{[^}]*gap:6px;[^}]*padding:7px 0; margin:-7px 0;[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
+      'the chip row scrolls on x only and grows its port around the tap expander');
     t.assert(/\.gp-category-tabs \{[^}]*border:0;/.test(mjsSrc),
       'the tab strip has no border (user request: remove the border)');
 
@@ -19750,7 +19750,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //       top and bottom gap"). Asserted as the BAR's margin because the
     //       strip's -14px port-growth margin would swallow padding on the bar —
     //       the gap has to be outside the thing that overhangs.
-    t.assert(/\.gp-filter-bar \{[^}]*margin:12px 0;/.test(mjsSrc),
+    t.assert(/\.gp-filter-bar \{[^}]*margin:8px 0;/.test(mjsSrc),
       'the filter bar is spaced above and below (margin, not padding — the strip overhangs it)');
     // 3b-iii. ONE vertical unit for the whole column: the bar pads 12, every
     //         card is 12 above and 0 below (the next card supplies the gap), and
@@ -19766,8 +19766,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // its own bordered pill, the same recipe as the achievement category chips.
     t.assert(/\.gp-category-tabs \{[^}]*background:none;/.test(mjsSrc),
       'the strip paints nothing — the chips are the surfaces (stats-chip look)');
-    t.assert(/\.cat-tab \{[^}]*min-height:44px;[^}]*border-radius:999px;/.test(mjsSrc),
-      'each chip is a 44px tap target and a full-radius pill');
+    t.assert(/\.cat-tab \{[^}]*min-height:30px;[^}]*border-radius:999px;/.test(mjsSrc),
+      'each chip is a condensed 30px pill (the 44px target rides the ::after expander)');
+    t.assert(/\.cat-tab \{[^}]*position:relative;/.test(mjsSrc),
+      'the chip anchors its own 44px tap expander');
     t.assert(/\.cat-tab\.active \{[^}]*background:rgba\(6,182,212,0\.10\);[^}]*border-color:rgba\(6,182,212,0\.45\);/.test(mjsSrc),
       'the active chip uses the achievement chips\u2019 cyan tint and edge');
     t.assert(!/\.cat-tab \.tab-count \{[^}]*background:rgba\(255,255,255,0\.1\)/.test(mjsSrc),

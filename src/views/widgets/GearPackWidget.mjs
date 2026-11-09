@@ -9351,25 +9351,26 @@ function _gpRunPackAll(names, opts) {
       // would be eaten by that overhang — the strip would paint straight over it
       // and the visible gap would be 14px smaller than declared. An outer margin
       // is unaffected by anything the child does.
-      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0; margin:12px 0; background:none; border:0; } ' +
-      //  The strip SCROLLS, and a scroll container clips hit testing. That used
-      //  to need a grown scroll port (vertical padding plus an equal negative
-      //  margin) because the chips were 34px tall and only their `::after`
-      //  expander reached 44px. The chips are now genuinely 44px tall, so the
-      //  expander sits INSIDE the port and the port-growth is gone.
+      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0; margin:8px 0; background:none; border:0; } ' +
+      //  The strip SCROLLS, and a scroll container clips hit testing, so the
+      //  tap target and the visible row have to be reconciled. CONDENSED (user
+      //  request: "make this more condensed (less height)"): the chip is a
+      //  30px pill again, and the 44px target comes from the transparent
+      //  `::after` expander plus a grown scroll port — 7px of vertical padding
+      //  cancelled by an equal negative margin, so the port is 44px while the
+      //  strip still measures 30px on screen and clips nothing.
       // MINIMAL RESKIN (user request: "a bit more similar to .stats-cat-chip …
       // so it is a bit more minimalistic"). The strip is layout only — no slab,
-      // no inset sheen — and each tab is its own bordered chip, the same recipe
-      // the achievement category chips use: 999px radius, hairline edge on a 3%
-      // wash, cyan edge + tint when active, and a plain faint count in
-      // parentheses instead of a filled mono badge. overflow-y is stated
-      // `hidden`: horizontal scrolling only, by contract.
-      '.gp-category-tabs { display:flex; align-items:center; gap:6px; background:none; border:0; box-shadow:none; border-radius:0; padding:0; margin:0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; } ' +
-      '.cat-tab { min-height:44px; padding:8px 14px; border:1px solid rgba(255,255,255,0.10); border-radius:999px; background:rgba(255,255,255,0.03); color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; transition:background .15s ease,border-color .15s ease,color .15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
+      // no inset sheen — and each tab is its own bordered chip: 999px radius,
+      // hairline edge on a 3% wash, cyan edge + tint when active, and a plain
+      // faint count in parentheses instead of a filled mono badge. overflow-y
+      // is stated `hidden`: horizontal scrolling only, by contract.
+      '.gp-category-tabs { display:flex; align-items:center; gap:6px; background:none; border:0; box-shadow:none; border-radius:0; padding:7px 0; margin:-7px 0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; } ' +
+      '.cat-tab { position:relative; min-height:30px; padding:4px 10px; border:1px solid rgba(255,255,255,0.10); border-radius:999px; background:rgba(255,255,255,0.03); color:var(--text-secondary,#94a3b8); font-size:10.5px; font-weight:700; font-family:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; transition:background .15s ease,border-color .15s ease,color .15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
       '.cat-tab:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.07); } ' +
       '.cat-tab:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.cat-tab.active { background:rgba(6,182,212,0.10); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.45); box-shadow:none; } ' +
-      '.cat-tab .tab-count { font-size:10px; font-family:inherit; opacity:0.9; background:none; padding:0; border-radius:0; } ' +
+      '.cat-tab .tab-count { font-size:9.5px; font-family:inherit; opacity:0.9; background:none; padding:0; border-radius:0; } ' +
       '.cat-tab .tab-count::before { content:"("; } ' +
       '.cat-tab .tab-count::after { content:")"; } ' +
       // The actions row right-justifies (margin-left:auto absorbs the
