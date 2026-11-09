@@ -1852,7 +1852,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // host-level tap delegation, so hero/background taps silently did
   // nothing there — user report), the widget gallery preview, etc.
   // Interactive chrome (buttons, form controls, the ⋯ WAM menu, the demo
-  // badge [role=button], *-btn/*-cta styled controls) owns its own tap and
+  // badge [role=button], *-btn or *-cta styled controls) owns its own tap and
   // is skipped. Re-bound idempotently on every render path.
   function _bindCardTapToFull(slotEl) {
     if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
