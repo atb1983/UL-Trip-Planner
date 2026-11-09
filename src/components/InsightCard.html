@@ -25,17 +25,17 @@
           const dest = (r && r.weather && r.weather.coord) ? r.weather.coord : null;
           const destName = (r && r.weather && r.weather.location) || (r && r.cityInput) || 'Destination';
           if (!base || typeof base.lat !== 'number') {
-            if (typeof window.globalShowToast === 'function') window.globalShowToast('Set a base location first (the search field at the top of the app).', 'error');
-            else if (typeof window.globalShowToast === 'function') window.globalShowToast('Set a base location first.', 'warning');
+            if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.insight.setBase','Set a base location first (the search field at the top of the app).'))||'Set a base location first (the search field at the top of the app).', 'error');
+            else if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.insight.setBaseShort','Set a base location first.'))||'Set a base location first.', 'warning');
             return;
           }
           if (!dest || typeof dest.lat !== 'number') {
-            if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate a trip destination to see a route.', 'error');
-            else if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate a trip destination first.', 'warning');
+            if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.insight.validateDest','Validate a trip destination to see a route.'))||'Validate a trip destination to see a route.', 'error');
+            else if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.insight.validateDestShort','Validate a trip destination first.'))||'Validate a trip destination first.', 'warning');
             return;
           }
           if (typeof window.MapService !== 'object' || typeof window.MapService.open !== 'function') {
-            if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
+            if (typeof window.globalShowToast === 'function') window.globalShowToast((window.globalT&&window.globalT('toast.insight.mapLoading','Map feature is loading…'))||'Map feature is loading…', 'error');
             return;
           }
           // PR-A7: the named map module owns the entrypoint (deep interface).

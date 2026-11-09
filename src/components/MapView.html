@@ -541,7 +541,7 @@
     if (!mEl) {
       console.warn('[MapView] #map-view-modal missing after remount attempt');
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Map is unavailable right now — please try again.', 'error');
+        globalShowToast((window.globalT&&window.globalT('toast.map.unavailableNow','Map is unavailable right now — please try again.'))||'Map is unavailable right now — please try again.', 'error');
       }
       return;
     }
