@@ -284,7 +284,27 @@
   }
   #shell-footer .footer-build-dot {
     font-size: 6px !important;
-    opacity: 0.55 !important;
+    opacity: 0.35 !important;
+  }
+
+  /* "Build" names the mode word beside it (user report 2026-11: a bare
+     "Production" was jargon the reader could not place). Same 9px strip type,
+     one step quieter than the mode so the pair reads as label · value. */
+  #shell-footer .footer-build-label {
+    font-weight: 700 !important;
+    letter-spacing: 0.6px !important;
+    color: rgba(248, 250, 252, 0.45) !important;
+  }
+
+  #shell-footer .footer-build-sep {
+    opacity: 0.3 !important;
+  }
+
+  /* Hover is the only state that lifts the chip: it is meta information, not
+     a call to action, so it must not compete with Report / status. */
+  #shell-footer .footer-build-info:hover {
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: rgba(248, 250, 252, 0.8) !important;
   }
 
   /* Right-side footer group — keeps build info + the Report button as a
@@ -359,10 +379,18 @@
     white-space: nowrap !important;
   }
 
+  /* PRODUCTION IS THE QUIET CASE (user request 2026-11: "the production badge
+     is green but it is not really that useful for the user ... a less bright
+     color"). Green here announced a state that is normal 100% of the time, so
+     it competed with the footer's real signals (alarms, network) for no
+     information. Production is now neutral meta text; a NON-production build is
+     the thing worth flagging, so only that one keeps a colour. */
   #shell-footer .footer-build-mode[data-build-mode="production"] {
-    color: var(--palette-success, #2ecc71) !important;
-    border-color: color-mix(in srgb, var(--palette-success, #2ecc71) 45%, transparent) !important;
-    background: color-mix(in srgb, var(--palette-success, #2ecc71) 12%, transparent) !important;
+    color: rgba(248, 250, 252, 0.62) !important;
+    border-color: transparent !important;
+    background: transparent !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
   }
 
   #shell-footer .footer-build-mode[data-build-mode="development"] {
