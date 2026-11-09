@@ -158,6 +158,26 @@ function _isWeatherPluginEnabled() {
 }
 
 /**
+ * Whether the topbar weather pill may paint at all.
+ * The pill is opt-IN, not opt-out (user request: "hide [it] by default"):
+ * the weather plugin itself defaults ON so forecasts and the dashboard widget
+ * keep working, but the sunrise/sunset/temp/sync readout is topbar chrome the
+ * user never asked for. One EXPLICIT stored `plugin_weather === 'true'` —
+ * written by the Weather toggle in Preferences — turns it back on. An absent
+ * key (every fresh account) means off; a disabled plugin means off regardless.
+ */
+function _isTopbarWeatherOptedIn() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      try { if (!window.globalIsPluginEnabled('weather')) return false; } catch (_) { /* storage decides */ }
+    }
+    var stored = null;
+    try { stored = window.localStorage.getItem('plugin_weather'); } catch (_) { return false; }
+    return stored === 'true';
+  } catch (_) { return false; }
+}
+
+/**
  * Resolve whether a progressive-setup task's owning plugin is available.
  * All setup tasks declare their pluginId and pass through this one gate so
  * disabled extensions never produce reminders, regardless of whether the
@@ -779,6 +799,20 @@ function _renderTopbarWeatherState(container) {
   var mockSelect = container.querySelector('#topbar-mock-select');
   if (!_isWeatherPluginEnabled()) {
     weatherPill.classList.add('weather-plugin-disabled');
+    weatherPill.hidden = true;
+    weatherPill.setAttribute('aria-hidden', 'true');
+    weatherPill.setAttribute('tabindex', '-1');
+    if (mockSelect) {
+      mockSelect.classList.add('weather-plugin-disabled');
+      mockSelect.hidden = true;
+      mockSelect.setAttribute('aria-hidden', 'true');
+    }
+    return;
+  }
+  // Opt-in gate — applied BEFORE any state paints so a hidden pill never
+  // flashes its previous CTA/live content on a location or plugin refresh.
+  if (!_isTopbarWeatherOptedIn()) {
+    weatherPill.classList.remove('weather-plugin-disabled');
     weatherPill.hidden = true;
     weatherPill.setAttribute('aria-hidden', 'true');
     weatherPill.setAttribute('tabindex', '-1');
@@ -1456,7 +1490,7 @@ function globalMountTopbar(container) {
         </span>
       </div>
       <div class="topbar-right">
-         <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" style="display:none">
+         <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" hidden>
            <span class="tw-live-dot" aria-hidden="true"><span class="tw-live-dot-core"></span></span>
            <span id="tw-sunrise" title="${_topbarT('panel.sky.sunrise', 'Sunrise')}"><span class="tw-ico" aria-hidden="true">${TOPBAR_SUNRISE_SVG}</span><span class="tw-time">--:--</span></span>
            <span class="tw-sep" aria-hidden="true"></span>

@@ -168,6 +168,14 @@
     display: none !important;
   }
 
+  /* The weather readout is opt-in (see _isTopbarWeatherOptedIn in
+     ChromeMounts.mjs): the pill ships with `hidden`, and this guard makes that
+     attribute beat the `display: inline-flex !important` base rule. Without
+     it the attribute alone would be ignored — same trap as the mock selector. */
+  #shell-topbar .topbar-weather-pill[hidden] {
+    display: none !important;
+  }
+
   #shell-topbar .topbar-weather-pill:hover,
   #shell-topbar .topbar-weather-pill:focus-visible {
     color: #f8fafc !important;

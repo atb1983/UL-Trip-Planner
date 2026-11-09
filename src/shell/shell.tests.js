@@ -112,6 +112,7 @@ const combined =
   ';globalThis.globalRightInspector = globalRightInspector;\n' +
   ';globalThis.globalMountShell = globalMountShell;\n' +
   ';globalThis._renderTopbarWeatherState = _renderTopbarWeatherState;\n' +
+  ';globalThis._isTopbarWeatherOptedIn = _isTopbarWeatherOptedIn;\n' +
   ';globalThis._setTopbarLocationVisibility = _setTopbarLocationVisibility;\n' +
   ';globalThis._isNotificationsPluginEnabled = _isNotificationsPluginEnabled;\n' +
   ';globalThis._setTopbarNotificationVisibility = _setTopbarNotificationVisibility;\n' +
@@ -2347,6 +2348,62 @@ async function runTests() {
         && /\d{1,2}:\d{2}:\d{2} (AM|PM)/.test(twelvePill.querySelector('.footer-datetime-time').textContent),
         'persisted td_clock_24h=0 renders the 12h AM/PM format');
     }
+  });
+
+  // ─── 18a. Topbar weather pill: opt-in, hidden by default ─────────────────
+  // The sunrise/sunset/temp/sync pill is chrome the user did not ask for
+  // (user request: "hide [it] by default"). It is gated on an EXPLICIT stored
+  // plugin_weather=true — the Weather toggle in Preferences — so the default
+  // account keeps its forecasts without the topbar readout.
+  await tester.group('Topbar weather pill is opt-in — hidden until the weather plugin is explicitly enabled', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    const topbarCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Topbar.html'), 'utf8');
+
+    t.assert(/class="topbar-weather-pill"[^>]*\shidden(\s|>)/.test(chromeSrc),
+      'the pill ships hidden in the topbar template');
+    t.assert(/#shell-topbar\s+\.topbar-weather-pill\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(topbarCss),
+      'CSS lets the hidden attribute beat the pill display rule');
+
+    const sb = buildSandbox({
+      window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
+    });
+    vm.runInContext(combined, sb);
+    sb.window.globalIsPluginEnabled = function () { return true; };
+
+    t.assert(sb._isTopbarWeatherOptedIn() === false,
+      'plugin on but nothing stored → the pill stays off (weather data still works)');
+    sb.window.localStorage.setItem('plugin_weather', 'true');
+    t.assert(sb._isTopbarWeatherOptedIn() === true,
+      'an explicit plugin_weather=true — the Preferences Weather toggle — opts the pill back in');
+    sb.window.globalIsPluginEnabled = function () { return false; };
+    t.assert(sb._isTopbarWeatherOptedIn() === false,
+      'a disabled weather plugin keeps the pill hidden even with a stored opt-in');
+
+    // The gate must apply BEFORE any state paints, so a hidden pill never
+    // flashes its previous CTA/live content on a location or plugin refresh.
+    const sb2 = buildSandbox({
+      window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
+    });
+    vm.runInContext(combined, sb2);
+    sb2.window.globalIsPluginEnabled = function () { return true; };
+    const pill = {
+      hidden: false,
+      _attrs: {},
+      _classes: new Set(),
+      style: {},
+      classList: {
+        add: (...names) => names.forEach((name) => pill._classes.add(name)),
+        remove: (...names) => names.forEach((name) => pill._classes.delete(name)),
+        contains: (name) => pill._classes.has(name),
+      },
+      setAttribute: (name, value) => { pill._attrs[name] = String(value); },
+      getAttribute: (name) => (Object.prototype.hasOwnProperty.call(pill._attrs, name) ? pill._attrs[name] : null),
+      removeAttribute: (name) => { delete pill._attrs[name]; },
+    };
+    sb2._renderTopbarWeatherState({ querySelector: (sel) => (sel === '#topbar-weather' ? pill : null) });
+    t.assert(pill.hidden === true && pill.getAttribute('aria-hidden') === 'true'
+      && pill.getAttribute('tabindex') === '-1',
+      'the renderer hides a non-opted-in pill and removes it from the accessibility tree');
   });
 
   // ─── 18b. Topbar location badge: coordinate-only home base reads
