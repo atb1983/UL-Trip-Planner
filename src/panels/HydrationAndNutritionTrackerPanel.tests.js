@@ -7952,6 +7952,74 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the target still wears the chip shape the consumption count wears');
   });
 
+  // == The target chip is LIVE: what the meal time asks for vs what it holds ==
+  tester.group('a meal time\u2019s target chip counts what was added to it', (t) => {
+    // User report: "it should be updated when we add elements to the meals so we
+    // know how much kcal we still need to add". The chip used to print the
+    // target alone — a number no pick could ever move — so the one thing the
+    // Meals tab could not answer was "am I done with breakfast?".
+    const BFAST = { id: 'bf1', name: 'Porridge', icon: '🥤', slot: 'breakfast', kind: 'cold', grams: 120, kcal: 450 };
+    const plan = {
+      days: 3,
+      kcalPerDay: 2200,
+      chosen: { count: 0, kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [
+        { key: 'breakfast', kcalTarget: 700, ideas: [
+          { meal: BFAST, fit: 'spot', servings: 1, kcalTotal: 450, needsFuel: false }] },
+      ],
+    };
+    const load = (selection, storage) => loadPanel({
+      storage: Object.assign(withTrip(), storage || {}),
+      bridges: {
+        MealLibrary: mkMealLibrary({
+          listLibrary() { return [BFAST]; },
+          getSelection() { return selection; },
+        }),
+        MealPlanner: mkMealPlanner(() => plan),
+        HydrationScenarioCalculator: scenarioBridge(),
+      },
+    });
+
+    // Nothing picked: the chip keeps the plain target it has always printed.
+    const cold = load({});
+    const coldHtml = cold.api.getContent();
+    t.assert(coldHtml.includes('hnp-slot-target">≈700 kcal</span>'),
+      'nothing picked: the chip still prints just the target (got '
+        + (coldHtml.match(/hnp-slot-target[^>]*>[^<]*/) || ['none'])[0] + ')');
+
+    // Picks are measured per DAY (the chip's own basis): 3 servings over a
+    // 3-day trip is one breakfast a day, not 300% of the target.
+    const short = load({ bf1: 3 });
+    const shortHtml = short.api.getContent();
+    t.assert(shortHtml.includes('450/700 kcal'),
+      'picks are added up and set against the target, per day (got '
+        + (shortHtml.match(/hnp-slot-target[^>]*>[^<]*/) || ['none'])[0] + ')');
+    t.assert(shortHtml.indexOf('title="450 of 700 kcal planned"') !== -1,
+      'and the chip says what the two numbers mean');
+    t.assert(shortHtml.indexOf('hnp-slot-target is-met') === -1,
+      'a short meal time is not marked done');
+
+    // Reaching (or passing) the target turns the chip green.
+    const met = load({ bf1: 5 });
+    const metHtml = met.api.getContent();
+    t.assert(metHtml.includes('hnp-slot-target is-met" title="750 of 700 kcal planned"'),
+      'reaching the target turns the chip green (750/700 kcal)');
+    const liveCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    t.assert(liveCss.includes('.hnp-slot-target.is-met{'),
+      'and the met state is styled, not only classed');
+
+    // The DAY view measures THAT day, from the store's day plan — a pick on day
+    // 1 must not make day 2 look fed.
+    const byDay = load({ bf1: 1 }, { td_hnp_group_plan: 'day' });
+    byDay.win.MealLibrary.getDayPlan = () => ({ bf1: [1, 0, 0] });
+    const dayHtml = byDay.api.getContent();
+    t.assert(dayHtml.includes('450/700 kcal'),
+      'day grouping: the day that holds a serving shows it (got '
+        + (dayHtml.match(/hnp-slot-target[^>]*>[^<]*/g) || ['none']).join(' | ') + ')');
+    t.assert(dayHtml.includes('≈700 kcal'),
+      'and the empty day still prints the bare target — the pick did not leak across days');
+  });
+
   // == Cook along: the guided walkthrough ===================================
 
   /**

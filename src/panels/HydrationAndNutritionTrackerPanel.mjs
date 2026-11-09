@@ -4954,6 +4954,50 @@
     }
   }
 
+  /**
+   * How many kcal the user has ALREADY put in one meal time.
+   *
+   * The chip beside the meal time states the target; this is the other half of
+   * that sentence, so "≈105 kcal" becomes "87/105 kcal" the moment a meal is
+   * added and keeps up as servings are stepped (the add/step handlers call
+   * `refresh()`, which rebuilds these lists through `_slotsHtml`).
+   *
+   * TWO scopes, because the Meals tab has two groupings:
+   *   • the DAY grouping counts THAT day's servings from the store's day plan;
+   *   • the slot grouping has no day, so the trip's picks are measured on the
+   *     per-day basis the chip prints (a 3-day trip holding three breakfasts is
+   *     1 serving a day, not 300% of the target).
+   * Read-only: the store owns the counts, this only sums them.
+   */
+  function _slotPickedKcal(slot, chosen, dayIndex, days) {
+    var key = slot && slot.key;
+    if (!key) return 0;
+    var counts = chosen || {};
+    if (dayIndex !== null && dayIndex !== undefined) {
+      counts = {};
+      var M = _meals();
+      try {
+        var dayPlan = (M && typeof M.getDayPlan === 'function') ? (M.getDayPlan(_tripKey(), days) || {}) : {};
+        var planIds = Object.keys(dayPlan);
+        for (var i = 0; i < planIds.length; i++) {
+          counts[planIds[i]] = Number((dayPlan[planIds[i]] || [])[dayIndex]) || 0;
+        }
+      } catch (_) { counts = {}; }
+    }
+    var kcal = 0;
+    var ids = Object.keys(counts);
+    for (var j = 0; j < ids.length; j++) {
+      var n = Number(counts[ids[j]]) || 0;
+      if (n <= 0) continue;
+      var meal = _mealById(ids[j]);
+      if (!meal || meal.slot !== key) continue;
+      kcal += (Number(meal.kcal) || 0) * n;
+    }
+    var perDay = Math.max(1, Number(days) || 1);
+    if ((dayIndex === null || dayIndex === undefined) && perDay > 1) kcal = kcal / perDay;
+    return Math.round(kcal);
+  }
+
   function _slotListHtml(plan, rotate, dayIndex, hidden, pantry, chosen) {
     var off = hidden || {};
     var slotNames = {
@@ -5024,13 +5068,33 @@
           return (Number(a.meal && a.meal.grams) || 0) - (Number(c.meal && c.meal.grams) || 0);
         });
       }
+      // The target chip carries TWO numbers once something is picked — what the
+      // meal time asks for, and what the trip already gives it — so the reader
+      // can see what is still missing without opening another card. Nothing
+      // picked keeps the plain target it has always printed; reaching (or
+      // passing) it turns the chip green.
+      var slotTarget = Number(slot.kcalTarget) || 0;
+      var slotPicked = _slotPickedKcal(slot, chosen, dayTag, plan.days);
+      var chipTxt = '', chipCls = '', chipTitle = '';
+      if (slotTarget > 0) {
+        if (slotPicked > 0) {
+          chipCls = slotPicked >= slotTarget ? ' is-met' : '';
+          chipTxt = _t('panel.hydrationNutrition.slotPicked', '{picked}/{target} kcal')
+            .replace('{picked}', String(slotPicked)).replace('{target}', String(slotTarget));
+          chipTitle = _t('panel.hydrationNutrition.slotPickedAria', '{picked} of {target} kcal planned')
+            .replace('{picked}', String(slotPicked)).replace('{target}', String(slotTarget));
+        } else {
+          chipTxt = _t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slotTarget));
+        }
+      }
       h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
         '<span class="hnp-slot-ico" aria-hidden="true">' + _esc(slotIcons[slot.key] || '🍽️') + '</span>' +
         '<span class="hnp-slot-name">' + _esc(slotNames[slot.key] || slot.key) + '</span>' +
         // No target to print when nothing computed one (the fallback list for a
         // planner that failed): "≈0 kcal" would be a target, and a wrong one.
-        (slot.kcalTarget > 0
-          ? '<span class="hnp-slot-target">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slot.kcalTarget))) + '</span>'
+        (chipTxt
+          ? '<span class="hnp-slot-target' + chipCls + '"' +
+              (chipTitle ? ' title="' + _esc(chipTitle) + '"' : '') + '>' + _esc(chipTxt) + '</span>'
           : '') +
         '</div>';
       if (!ideas.length) {
