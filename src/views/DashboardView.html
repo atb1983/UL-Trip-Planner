@@ -590,22 +590,21 @@
 
   /* The always-on stat row is a set of FACTS, not actions (user request
      2026-11: "tone down" the stat chips). Slightly smaller type, tighter
-     padding and the secondary text colour keep the pills from competing with
-     the hero headline; the number keeps the primary colour so the reading
-     stays legible at a glance. */
+     padding and muted grey tones keep the pills from competing with the hero
+     headline while staying legible. */
   .dashboard-stat-chips .trip-chip {
     padding: 2px 6px;
     font-size: 9.5px;
     font-weight: 500;
-    color: var(--text-secondary, #94a3b8);
-    background: rgba(255, 255, 255, 0.02);
-    border-color: rgba(148, 163, 184, 0.14);
+    color: var(--text-tertiary, #64748b);
+    background: rgba(255, 255, 255, 0.015);
+    border-color: rgba(148, 163, 184, 0.10);
     box-shadow: none;
   }
   .dashboard-stat-chips .trip-chip .num {
     font-size: 10px;
     font-weight: 650;
-    color: var(--text-secondary, #94a3b8);
+    color: var(--text-tertiary, #64748b);
   }
 
   /* B10 — [hidden] override: .trip-chip sets display:inline-flex, which
