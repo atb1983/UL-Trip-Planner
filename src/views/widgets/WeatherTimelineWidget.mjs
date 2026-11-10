@@ -52,37 +52,7 @@ var WT_CSS = ''
   + '.mn-stage:hover .mn-scrub{opacity:0.9;}'
   + '.mn-readout{position:absolute;top:5px;right:6px;font-family:var(--font-mono,monospace);font-size:9px;font-weight:700;color:var(--text-primary,#f8fafc);background:rgba(0,0,0,0.72);padding:2px 7px;border-radius:99px;z-index:5;pointer-events:none;}'
   + '.mn-readout[hidden]{display:none;}'
-  // Stats row — the widget's own `wt-` namespace (it is not part of the mini
-  // chart's `mn-` vocabulary: the class name said "mini" for a row that is a
-  // full-width strip of trip figures, and it was the only `mn-stats` in the
-  // app). The visibility switch below is its partner.
-  + '.wt-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}'
-  + '.wt-stats[hidden]{display:none!important;}'
-  // Stats-row visibility switch (header action, persisted) — the canonical
-  // round .widget-action-btn, drawn smaller so it does not out-size this
-  // dense mini header (user request: "a bit less height or smaller"). The
-  // compound is load-bearing: the base rule is `.widget .widget-action-btn`
-  // (0-2-0), so a bare `.wt-stats-toggle` (0-1-0) can never shrink it — the
-  // 24px circle below only exists because the selector carries the base
-  // compound. Its ::before widens the hit area out to the 44x44 the base rule
-  // documents, so a smaller glyph never shrinks the touch target: the button's
-  // BORDER box is 24px, so the pseudo-element's containing block is the 22px
-  // padding box, and 22 + 11 + 11 = 44 (measured in the served app — inset
-  // -10px came out at 42px, because the base rule's own `inset:-7px` on a
-  // 30px circle is 42 too, not the 44 its comment claims).
-  + '.widget .widget-action-btn.wt-stats-toggle{margin:0;padding:0;box-sizing:border-box;min-width:24px;min-height:24px;width:24px;height:24px;font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}'
-  + '.widget .widget-action-btn.wt-stats-toggle::before{inset:-11px;}'
-  + '.widget .widget-action-btn.wt-stats-toggle[aria-checked="false"]{opacity:0.5;border-color:rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-tertiary,#64748b);box-shadow:none;}'
-  + '.wt-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:7px;background:rgba(255,255,255,0.02);min-width:0;}'
-  + '.wt-stat i{font-style:normal;font-size:12px;line-height:1;}'
-  + '.wt-stat b{font-family:var(--font-mono,monospace);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);}'
-  // Labels can be two words ("RECOMMENDED DEPART") so they may wrap
-  // across two short lines instead of overflowing the stat cell.
-  + '.wt-stat em{font-style:normal;font-size:7.5px;font-weight:750;text-transform:uppercase;letter-spacing:0.2px;line-height:1.25;text-align:center;white-space:normal;color:var(--text-tertiary,#64748b);}'
-  + '.wt-stat.wt-camp em{color:var(--purple,#a855f7);}'
-  + '.wt-stat.wt-return em{color:var(--success,#10b981);}'
-  + '.wt-stat.wt-cold em{color:var(--ice,#38bdf8);}'
-  + '.wt-stat.wt-hot em{color:var(--warning,#f59e0b);}'
+
   // ── Next-events pager (user request) — compact rows between the stats
   // and the widget edge, with ▲/▼ arrows to scroll through the day's
   // timeline events. Legacy `button` reset keeps the arrows content-sized.
@@ -143,7 +113,6 @@ var WT_CSS = ''
   + '.wt-haz-chip.show{display:inline-flex;}'
   + '.wt-haz-chip.yellow{color:var(--warning,#f59e0b);background:var(--warning-soft,rgba(245,158,11,0.12));border-color:var(--warning-border,rgba(245,158,11,0.35));}'
   + '.wt-haz-chip.red{color:var(--critical,#ef4444);background:var(--critical-soft,rgba(239,68,68,0.12));border-color:var(--critical-border,rgba(239,68,68,0.35));box-shadow:0 0 12px rgba(239,68,68,0.25);}'
-  + '@media (max-width:480px){.wt-stats{grid-template-columns:repeat(2,1fr);}}'
   + '@media (prefers-reduced-motion:reduce){.mn-scrub,.mn-band{transition:none!important;}}';
 
 /**
@@ -1844,21 +1813,15 @@ function _renderHeader(isDemo, hazInfo) {
       }
     }
   }
-  // Right-aligned header action: show/hide the stats row (canonical round
-  // .widget-action-btn switch, persisted under td_wt_stats_visible — same
-  // pattern as the Forecast trend toggle). aria-checked reflects the live
-  // state and is hydrated on mount.
-  var toggleHtml = '<button type="button" class="widget-action-btn wt-stats-toggle" role="switch" aria-checked="true" aria-label="' + _esc(_t('widget.weatherTimeline.stats.toggle', 'Show or hide the temperature stats row')) + '" title="' + _esc(_t('widget.weatherTimeline.stats.toggle', 'Show or hide the temperature stats row')) + '">📊</button>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
     return window.BaseWidget.header('📊', _t('widget.title.weatherTimeline', 'Timeline'), '', {
       titleId: 'weather-timeline-title',
       i18nKey: 'widget.title.weatherTimeline',
-      metaHtml: metaHtml,
-      actionsHtml: toggleHtml
+      metaHtml: metaHtml
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">' + _t('widget.title.weatherTimeline', 'Timeline') + '</span>' + metaHtml + '<span class="widget-actions">' + toggleHtml + '</span></div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">' + _t('widget.title.weatherTimeline', 'Timeline') + '</span>' + metaHtml + '</div>';
 }
 
 function _renderMiniBody(d, tabsHtml) {
@@ -1889,14 +1852,7 @@ function _renderMiniBody(d, tabsHtml) {
     +   '<div class="mn-scrub" id="wt-mn-scrub"></div>'
     +   '<div class="mn-readout" id="wt-mn-readout" hidden></div>'
     + '</div>'
-    + '<div class="wt-stats">'
-    +   '<span class="wt-stat"' + (startCell.title ? ' title="' + _esc(startCell.title) + '"' : '') + '><i aria-hidden="true">🚀</i><b>' + _esc(startCell.time) + '</b><em>' + _esc(startCell.label) + '</em></span>'
-    +   '<span class="wt-stat ' + (d.quickTrip ? 'wt-return' : 'wt-camp') + '"' + (endCell.title ? ' title="' + _esc(endCell.title) + '"' : '') + '><i aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</i><b>' + _esc(endCell.time) + '</b><em>' + _esc(endCell.label) + '</em></span>'
-    +   '<span class="wt-stat wt-cold"><i aria-hidden="true">🥶</i><b>' + _esc(d.coldest.temp) + '</b><em>Coldest</em></span>'
-    +   '<span class="wt-stat wt-hot"><i aria-hidden="true">☀️</i><b>' + _esc(d.hottest.temp) + '</b><em>Hottest</em></span>'
-    + '</div>'
-    // Day tabs (multi-day trips only) sit BELOW the stats row, centered
-    // (user request): D1 · Fri / D2 · Sat switch the mini between trip days.
+    // Day tabs (multi-day trips only), centered.
     + (tabsHtml || '')
     // Next-events pager (user request): the 2-3 upcoming timeline events
     // with ▲/▼ arrows to page through the day's event list.
@@ -1908,52 +1864,7 @@ function _renderMiniBody(d, tabsHtml) {
     + '</div>';
 }
 
-// ── Stats-row visibility toggle (persisted) ──────────────────────────
-// `td_wt_stats_visible` — owned by WeatherTimelineWidget. Shape: '1'
-// (show, the default when the key is absent) or '0' (hide). No migration
-// needed: missing key = visible. Mirrors the Forecast trend toggle pattern.
-var WT_STATS_KEY = 'td_wt_stats_visible';
-function _wtStatsVisible() {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return true;
-    var raw = window.localStorage.getItem(WT_STATS_KEY);
-    return raw === null ? true : raw !== '0';
-  } catch (_) { return true; }
-}
-function _applyStatsVisibility(slotEl) {
-  try {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var vis = _wtStatsVisible();
-    var btn = slotEl.querySelector('.wt-stats-toggle');
-    var row = slotEl.querySelector('.wt-stats');
-    if (btn) btn.setAttribute('aria-checked', vis ? 'true' : 'false');
-    if (row) row.hidden = !vis;
-    // Page size follows the stats visibility: repaint the next-events pager
-    // so it shows 6 rows when the stats row is hidden, 3 when visible.
-    if (slotEl.__wtRepaintNext) {
-      slotEl.__wtRepaintNext();
-    }
-  } catch (_) { /* non-DOM slot (test mock) — skip */ }
-}
-function _wireStatsToggle(slotEl) {
-  try {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    _applyStatsVisibility(slotEl);
-    var btn = slotEl.querySelector('.wt-stats-toggle');
-    if (btn && typeof btn.addEventListener === 'function') {
-      btn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        var next = !_wtStatsVisible();
-        try {
-          if (typeof window !== 'undefined' && window.localStorage) {
-            window.localStorage.setItem(WT_STATS_KEY, next ? '1' : '0');
-          }
-        } catch (_) { /* storage unavailable — state still applies in-memory */ }
-        _applyStatsVisibility(slotEl);
-      });
-    }
-  } catch (_) { /* best-effort */ }
-}
+
 
 // Condensed day label ("Day 1 · Fri, Aug 21" → "D1 · Fri") — same format
 // as the full widget's day tabs.
@@ -2069,7 +1980,6 @@ function mountWeatherTimelineWidget(slotEl, props) {
 
     slotEl.innerHTML = fullHtml;
     if (isDemo) _wireDemoBadge(slotEl);
-    _wireStatsToggle(slotEl);
     _wireMiniScrub(slotEl, d);
     _wireMiniNext(slotEl, multiDayData, currentDay);
     _wireFullPanelTap(slotEl);
@@ -2080,12 +1990,9 @@ function mountWeatherTimelineWidget(slotEl, props) {
 }
 
 // ── Pager page size ──────────────────────────────────────────────────
-// The next-events pager shows 3 rows by default; when the .wt-stats row is
-// hidden (header toggle), the freed space shows 6 rows instead (user
-// request). Reads the same persisted td_wt_stats_visible key the stats
-// toggle writes, so the page size stays in sync with the hidden row.
+// The next-events pager page size.
 function _wtPageSize() {
-  return _wtStatsVisible() ? 3 : 6;
+  return 6;
 }
 
 // Trip start/return times are only adjustable while PLANNING (user

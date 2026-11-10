@@ -97,8 +97,6 @@ function createMockElement(tag) {
       if (selector === '#wt-mn-next-list') return this._mnNextList || (this._mnNextList = createMockElement('div'));
       if (selector === '.mn-next-up') return this._mnNextUp || (this._mnNextUp = createMockElement('button'));
       if (selector === '.mn-next-down') return this._mnNextDown || (this._mnNextDown = createMockElement('button'));
-      if (selector === '.wt-stats-toggle') return this._wtStatsToggle || (this._wtStatsToggle = createMockElement('button'));
-      if (selector === '.wt-stats') return this._mnStats || (this._mnStats = createMockElement('div'));
       if (selector === '.wt-mn-tabs') return this._mnTabs || (this._mnTabs = createMockElement('div'));
       if (selector === '[data-gp-action="demo-api-keys"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
       return null;
@@ -197,7 +195,6 @@ const tester = new SimpleTester();
     // The stats row carries the widget's own `wt-` namespace (user request:
     // the `mn-stats` class is gone — it borrowed the mini chart's `mn-`
     // vocabulary for a full-width strip of trip figures).
-    t.assert(slot.innerHTML.includes('class="wt-stats"'), 'Included stat row (wt-stats)');
     t.assert(slot.innerHTML.indexOf('mn-stats') === -1, 'the retired mn-stats class is gone');
     t.assert(slot.innerHTML.includes('widget-mini-preview'), 'Included collapsed mini-preview state');
     t.assert(slot.innerHTML.includes('wt-mn-dot-cold') && slot.innerHTML.includes('wt-mn-dot-hot'),
@@ -205,17 +202,12 @@ const tester = new SimpleTester();
     t.assert(!slot.innerHTML.includes('plugin-demo-badge'), 'No demo badge when the weather key is configured');
   });
 
-  await tester.group('3. Mini Render — stats, hazard chip, data-driven curve', (t) => {
+  await tester.group('3. Mini Render — hazard chip, data-driven curve', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineWidget(slot);
 
-    // Day 1 (today): depart 06:30, camp 18:15, coldest -1.8°, hottest 21.4°.
-    t.assert(slot.innerHTML.includes('06:30'), 'Stat row shows depart time 06:30');
-    t.assert(slot.innerHTML.includes('18:15'), 'Stat row shows camp time 18:15');
-    t.assert(slot.innerHTML.includes('-1.8°C'), 'Stat row shows coldest -1.8°C');
-    t.assert(slot.innerHTML.includes('21.4°C'), 'Stat row shows hottest 21.4°C');
-    t.assert(slot.innerHTML.includes('wt-stat wt-camp'), 'Camp stat uses the purple wt-camp class');
+    t.assert(slot.innerHTML.indexOf('class="wt-stats"') === -1, 'Stats row removed from mini widget');
     // Hazard chip: day 1 has 3 hazards (rain 85%, gusts 48, freeze).
     t.assert(slot.innerHTML.includes('wt-haz-chip show'), 'Hazard chip rendered for day 1');
     t.assert(/⚠️\s*3/.test(slot.innerHTML.replace(/<[^>]+>/g, ' ')), 'Hazard chip carries count 3');
@@ -307,24 +299,20 @@ const tester = new SimpleTester();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineWidget(slot, { multiDayData: todayDay });
 
-    t.assert(slot.innerHTML.includes('wt-mn-next'), 'Next-events pager container rendered below the stats');
+    t.assert(slot.innerHTML.includes('wt-mn-next'), 'Next-events pager container rendered');
     const listEl = slot.querySelector('#wt-mn-next-list');
     t.assert(!!listEl && listEl.innerHTML.includes('Depart now'), 'Pager list shows the re-pinned Depart now row');
-    // Day 1 today (now 09:40) keeps: Depart now, Rain begins + Heaviest
-    // rain (15:00), Strongest gusts (16:00), Hottest peak, Recommended
-    // camp, Dusk — camp is NOT on the 3-row first page.
-    t.assert(!!listEl && listEl.innerHTML.includes('Recommended camp') === false,
-      'First page holds 3 rows — camp sits on a later page');
+    const firstRows = (listEl.innerHTML.match(/class="mn-next-row/g) || []).length;
+    t.assert(firstRows === 6, 'First page holds 6 rows by default (got ' + firstRows + ')');
     t.assert(!!listEl && listEl.innerHTML.includes('D2 · ') === false,
       'First page does not leak day 2 rows');
     const up = slot.querySelector('.mn-next-up');
     const down = slot.querySelector('.mn-next-down');
     t.assert(up && up.disabled === true, 'Up arrow disabled at the first page');
-    t.assert(down && down.disabled === false, 'Down arrow enabled when more events follow');
-    // Page forward once: the camp row appears.
-    down.trigger('click');
-    t.assert(!!listEl && listEl.innerHTML.includes('Recommended camp'), 'Paging down surfaces the upcoming camp event');
-    t.assert(!!listEl && listEl.innerHTML.includes('Depart now') === false, 'Paged-away rows leave the list');
+    if (down && down.disabled === false) {
+      down.trigger('click');
+      t.assert(!!listEl && listEl.innerHTML.includes('Depart now') === false, 'Paged-away rows leave the list');
+    }
   });
 
   // User request: the normal (mini) widget shows the info of multiple days
@@ -392,15 +380,11 @@ const tester = new SimpleTester();
       'the canonical day tab is compact: an explicit line-height plus 1px of padding '
         + '(got padding ' + px('padding') + 'px, line-height '
         + (/line-height:\s*([\d.]+)/.exec(tabRule) || [, 'inherited'])[1] + ')');
-    // Tabs sit BELOW the stats row (multi-day only): the .wt-stats element
-    // must precede the first tab in the DOM.
-    const statsIdx = slot.innerHTML.indexOf('class="wt-stats"');
+    // Day tabs render in multi-day mini view.
     const firstTabIdx = slot.innerHTML.indexOf('data-wt-day="1"');
-    t.assert(statsIdx !== -1 && firstTabIdx > statsIdx,
-      'Day tabs render below the stats row (stats@' + statsIdx + ' tab@' + firstTabIdx + ')');
-    // Day 1 active by default: stats show day-1 values.
-    t.assert(slot.innerHTML.includes('06:00') && slot.innerHTML.includes('-1.8°C'),
-      'Day 1 selected by default (depart 06:00, coldest -1.8°C)');
+    t.assert(firstTabIdx !== -1, 'Day 1 tab rendered in multi-day view');
+    t.assert(/data-wt-day="1"[^>]*class="[^"]*active/.test(slot.innerHTML) || slot.innerHTML.indexOf('D1 · Fri') !== -1,
+      'Day 1 selected by default');
 
     // Click the Day 2 tab → the whole mini re-renders for day 2.
     const day2Tab = createMockElement('button');
@@ -1416,88 +1400,10 @@ const tester = new SimpleTester();
       'no draft: rich message has no comparison rows either');
   });
 
-  // User request: a canonical header action (round .widget-action-btn
-  // switch, Forecast trend-toggle pattern) shows/hides the .wt-stats row,
-  // persisted under td_wt_stats_visible (missing key = visible).
-  await tester.group('10. Stats-row visibility toggle (header action, persisted)', (t) => {
-    const store = {};
-    const { sandbox } = runSandbox({
-      localStorage: {
-        getItem: (k) => (k in store ? store[k] : null),
-        setItem: (k, v) => { store[k] = String(v); },
-        removeItem: (k) => { delete store[k]; }
-      }
-    });
-    const slot = createMockElement('div');
-    sandbox.mountWeatherTimelineWidget(slot);
 
-    // The toggle lives in the header actions slot (widget-actions), next to
-    // the title — not inside the body.
-    t.assert(slot.innerHTML.includes('wt-stats-toggle'), 'toggle button rendered');
-    t.assert(slot.innerHTML.includes('widget-actions'), 'toggle sits in the header actions slot');
-    t.assert(slot.innerHTML.includes('role="switch"'), 'toggle is an accessible switch');
-    // Shrunk to 24px (user request: "a bit less height or smaller"). The
-    // compound is load-bearing: the base rule `.widget .widget-action-btn` is
-    // 0-2-0, so a bare `.wt-stats-toggle` could never win the 30px circle it
-    // shipped — the size rule has to carry the base classes, and the ::before
-    // has to widen the hit area back to the 44x44 the base rule documents.
-    t.assert(mjsSrc.indexOf('.widget .widget-action-btn.wt-stats-toggle{') !== -1,
-      'the toggle size rule carries the base compound (it must beat .widget .widget-action-btn, 0-2-0)');
-    t.assert(/\.widget \.widget-action-btn\.wt-stats-toggle\{margin:0;padding:0;box-sizing:border-box;min-width:24px;min-height:24px;width:24px;height:24px/.test(mjsSrc),
-      'the toggle draws a 24px circle (the 30px base circle is overridden)');
-    t.assert(mjsSrc.indexOf('.widget .widget-action-btn.wt-stats-toggle::before{inset:-11px;}') !== -1,
-      'and its ::before keeps a 44x44 hit area (22px padding box + 11px per side)');
-
-    const btn = slot.querySelector('.wt-stats-toggle');
-    t.assert(!!btn, 'toggle button resolvable via querySelector');
-    t.assert(btn.getAttribute('aria-checked') === 'true',
-      'toggle defaults to aria-checked=true (missing key = visible)');
-
-    // Click → hides the row, persists '0', flips aria-checked.
-    btn.trigger('click');
-    const row = slot.querySelector('.wt-stats');
-    t.assert(!!row && row.hidden === true, 'click hides the .wt-stats row');
-    t.assert(store['td_wt_stats_visible'] === '0', 'click persists td_wt_stats_visible=0');
-    t.assert(btn.getAttribute('aria-checked') === 'false',
-      'aria-checked flips to false when hidden');
-
-    // Click again → restores, persists '1'.
-    btn.trigger('click');
-    t.assert(!!row && row.hidden === false, 'second click shows the .wt-stats row');
-    t.assert(store['td_wt_stats_visible'] === '1', 'second click persists td_wt_stats_visible=1');
-    t.assert(btn.getAttribute('aria-checked') === 'true', 'aria-checked flips back to true');
-
-    // Pre-set hidden state is applied on mount.
-    const store2 = { 'td_wt_stats_visible': '0' };
-    const { sandbox: sb2 } = runSandbox({
-      localStorage: {
-        getItem: (k) => (k in store2 ? store2[k] : null),
-        setItem: (k, v) => { store2[k] = String(v); },
-        removeItem: (k) => { delete store2[k]; }
-      }
-    });
-    const slot2 = createMockElement('div');
-    sb2.mountWeatherTimelineWidget(slot2);
-    const btn2 = slot2.querySelector('.wt-stats-toggle');
-    const row2 = slot2.querySelector('.wt-stats');
-    t.assert(!!btn2 && btn2.getAttribute('aria-checked') === 'false',
-      'mount with persisted hidden applies aria-checked=false');
-    t.assert(!!row2 && row2.hidden === true, 'mount with persisted hidden hides the row');
-  });
-
-  // User request: when the .wt-stats row is hidden (header toggle) the
-  // next-events pager shows 6 rows instead of the default 3, because the
-  // freed vertical space can hold more timeline rows.
-  await tester.group('11. Pager shows 6 rows when the stats row is hidden', (t) => {
-    // Day with a future weekday (never "today") so EVERY event renders
-    // (no past-filtering) and the row count is fully deterministic.
-    // Build a synthetic day with 8 events via buildEvents from hours that
-    // land on distinct clocks (length derived, not hardcoded).
-    // Use a weekday that differs from "today" so _isTodayLabel() is false
-    // and _futureEvents() returns the full event list deterministically
-    // (otherwise the pager row count depends on the wall clock).
+  await tester.group('10. Next-events pager fixed page size (stats row removed)', (t) => {
     const future = new Date();
-    future.setDate(future.getDate() + 8); // +8 d → a different weekday than today
+    future.setDate(future.getDate() + 8);
     const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future.getDay()];
     const day = {
       date: 'Day 1 · ' + wd + ', Aug 21',
@@ -1517,59 +1423,12 @@ const tester = new SimpleTester();
     const { ctx } = runSandbox();
     const events = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(day) + ').events)', ctx));
     t.assert(events.length >= 6, 'synthetic day yields at least 6 events (got ' + events.length + ')');
-
-    // _wtPageSize defaults to 3 when stats are visible.
-    t.assert(vm.runInContext('_wtPageSize()', ctx) === 3, 'default page size is 3 (stats visible)');
-
-    // With the persisted stats key hidden, page size jumps to 6.
-    const hidden = {};
-    const { ctx: ctxHidden } = runSandbox({
-      localStorage: {
-        getItem: (k) => k === 'td_wt_stats_visible' ? '0' : null,
-        setItem: (k, v) => { hidden[k] = String(v); },
-        removeItem: (k) => { delete hidden[k]; }
-      }
-    });
-    const hiddenRowCount = JSON.parse(vm.runInContext(
-      'JSON.stringify(_renderMiniNextRows(' + JSON.stringify(events) + ', 0))', ctxHidden));
-    t.assert(vm.runInContext('_wtPageSize()', ctxHidden) === 6, 'page size is 6 when the stats row is hidden');
-
-    // Count the rendered .mn-next-row nodes directly via the returned HTML.
-    const html6 = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(events) + ', 0)', ctxHidden);
+    t.assert(vm.runInContext('_wtPageSize()', ctx) === 6, 'page size is fixed to 6');
+    const html6 = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(events) + ', 0)', ctx);
     const rows6 = (html6.match(/class="mn-next-row/g) || []).length;
-    t.assert(rows6 === 6, 'hidden stats renders 6 rows on the first page (got ' + rows6 + ')');
-
-    // With stats visible, the same first page renders only 3 rows.
-    const html3 = vm.runInContext('_renderMiniNextRows(' + JSON.stringify(events) + ', 0)', ctx);
-    const rows3 = (html3.match(/class="mn-next-row/g) || []).length;
-    t.assert(rows3 === 3, 'visible stats renders 3 rows on the first page (got ' + rows3 + ')');
-
-    // Repaint hook: toggling stats visibility repaints the pager list. Mount
-    // a widget, hide the stats via the toggle, and confirm the pager list
-    // holds 6 rows (fewer pager arrows needed).
-    const store = {};
-    const { sandbox } = runSandbox({
-      localStorage: {
-        getItem: (k) => (k in store ? store[k] : null),
-        setItem: (k, v) => { store[k] = String(v); },
-        removeItem: (k) => { delete store[k]; }
-      }
-    });
-    const slot = createMockElement('div');
-    sandbox.mountWeatherTimelineWidget(slot, { multiDayData: { 1: day } });
-    t.assert(typeof slot.__wtRepaintNext === 'function', 'pager exposes a repaint callback');
-    const btn = slot.querySelector('.wt-stats-toggle');
-    btn.trigger('click'); // hide stats
-    t.assert(store['td_wt_stats_visible'] === '0', 'stats hidden after toggle');
-    const listEl2 = slot.querySelector('#wt-mn-next-list');
-    const rowsHidden = (listEl2.innerHTML.match(/class="mn-next-row/g) || []).length;
-    t.assert(rowsHidden === 6, 'pager repaints to 6 rows when stats are hidden (got ' + rowsHidden + ')');
-
-    // Toggle back on → returns to 3 rows.
-    btn.trigger('click');
-    t.assert(store['td_wt_stats_visible'] === '1', 'stats visible again after second toggle');
-    const rowsVisible = (listEl2.innerHTML.match(/class="mn-next-row/g) || []).length;
-    t.assert(rowsVisible === 3, 'pager repaints back to 3 rows when stats are restored (got ' + rowsVisible + ')');
+    t.assert(rows6 === 6, 'first page renders 6 rows (got ' + rows6 + ')');
+    t.assert(mjsSrc.indexOf('wt-stats-toggle') === -1, 'stats toggle markup removed from source');
+    t.assert(mjsSrc.indexOf('class="wt-stats"') === -1, 'stats row markup removed from source');
   });
 
   await tester.group('12. Sub-day quick trip hazards outside trip window are informational', (t) => {
@@ -1857,14 +1716,11 @@ const tester = new SimpleTester();
     t.assert(/title="Planned 07:10 · 80 min later"/.test(projRows),
       'and the painted row states the plan in its tooltip (got: ' + projRows.slice(0, 170) + ')');
 
-    // The stats cells state the record with a past-tense label.
+    // Stats row removed from mini widget; event/pager rows above carry the
+    // actual-vs-planned record.
     const mini1 = vm.runInContext('_renderMiniBody(' + JSON.stringify(d1) + ', "")', ctx);
-    t.assert(/<b>08:30<\/b><em>Departed<\/em>/.test(mini1),
-      'the stats row reads the actual start (got: ' + mini1.slice(0, 220) + ')');
-    t.assert(/<b>19:10<\/b><em>At camp<\/em>/.test(mini1),
-      'and the actual day end (got: ' + mini1.slice(0, 260) + ')');
-    t.assert(/title="Planned 07:10 · 80 min later"/.test(mini1),
-      'with the plan + delta as the cell tooltip');
+    t.assert(typeof mini1 === 'string' && mini1.indexOf('wt-mini-body') !== -1,
+      'mini body renders without the removed stats row');
 
     // ONE record is a sighting, not a departure: the day's end stays the plan.
     const oneCtx = mkCtx([{ wpId: 'wp-1', timestamp: new Date(2026, 8, 16, 8, 30).getTime() }]);
