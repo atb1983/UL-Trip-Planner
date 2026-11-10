@@ -573,9 +573,26 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     // Wire the presets banner collapse/expand toggle.
     var presetToggle = canvasEl.querySelector('#td-presets-toggle');
     if (presetToggle) {
-      presetToggle.addEventListener('click', function () { tdTogglePresetsBanner(canvasEl); });
+      presetToggle.addEventListener('click', function (e) {
+        if (e && e.target && e.target.closest && e.target.closest('#td-presets-config')) return;
+        tdTogglePresetsBanner(canvasEl);
+      });
       presetToggle.addEventListener('keydown', function (e) {
+        if (e && e.target && e.target.closest && e.target.closest('#td-presets-config')) return;
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tdTogglePresetsBanner(canvasEl); }
+      });
+    }
+    var presetConfigBtn = canvasEl.querySelector('#td-presets-config');
+    if (presetConfigBtn && !presetConfigBtn.__tdWired) {
+      presetConfigBtn.__tdWired = true;
+      presetConfigBtn.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
+      });
+      presetConfigBtn.addEventListener('keydown', function (e) {
+        if (e && (e.key === 'Enter' || e.key === ' ')) {
+          if (e.stopPropagation) e.stopPropagation();
+        }
       });
     }
     // User request: info popover on quick preset chips. Hover/focus any chip

@@ -451,66 +451,43 @@ function _tdAppendIdeasNote(container, key, fallback) {
   container.appendChild(note);
 }
 
-// The row's TWO verbs in ONE group, pinned to its right edge:
-//   🔄 asks the row for OTHER ideas (it re-deals the shapes AND the places);
-//   ⚙ opens the Inspiration engine, which owns the ideas themselves.
-//
-// The ⚙ is an ICON and has no "More ideas" label: the control is a
-// configuration door, and the old label promised a second idea generator the
-// app deliberately does not have (user request 2026-11-10). The two live in
-// one sticky group because the strip scrolls horizontally — a verb at the far
-// end of the scroller is a verb the reader cannot see, which is exactly why
-// "New ideas" seemed not to work.
+// Row actions pinned to its right edge:
+//   🔄 asks the row for OTHER ideas (re-deals shapes and places) when there
+//      is another place to deal. The ⚙ idea-settings control lives in the
+//      presets banner header (left of the chevron), not in this row.
 function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
+  if (!withRefresh) return;
   var group = document.createElement('div');
   group.className = 'td-suggested-actions';
-  if (withRefresh) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'td-suggested-refresh';
-    var aria = (typeof tdI18nText === 'function')
-      ? tdI18nText('designer.presets.refreshIdeasAria', 'Show other trip ideas')
-      : 'Show other trip ideas';
-    btn.setAttribute('aria-label', aria);
-    btn.setAttribute('title', aria);
-    var ico = document.createElement('span');
-    ico.className = 'td-suggested-refresh-ico';
-    ico.setAttribute('aria-hidden', 'true');
-    // A typographic arrow, not an emoji: the colour emoji rendered at a
-    // different weight from every other control in the row (user report).
-    ico.textContent = '↻';
-    btn.appendChild(ico);
-    var label = document.createElement('span');
-    label.className = 'td-suggested-refresh-label';
-    label.textContent = (typeof tdI18nText === 'function')
-      ? tdI18nText('designer.presets.refreshIdeas', 'New ideas') : 'New ideas';
-    btn.appendChild(label);
-    btn.addEventListener('click', function () {
-      _tdIdeasDeal++;
-      if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
-      // Show the re-dealt row from its first chip: the reader may have
-      // scrolled to this control, and the new leading chip is the answer.
-      var strip = canvasEl.querySelector('.presets-banner .td-presets');
-      if (strip) { try { strip.scrollLeft = 0; } catch (_) { /* not scrollable */ } }
-    });
-    group.appendChild(btn);
-  }
-  var config = document.createElement('button');
-  config.type = 'button';
-  config.className = 'td-suggested-config';
-  var configAria = (typeof tdI18nText === 'function')
-    ? tdI18nText('designer.presets.configAria', 'Idea settings') : 'Idea settings';
-  config.setAttribute('aria-label', configAria);
-  config.setAttribute('title', configAria);
-  var configIco = document.createElement('span');
-  configIco.className = 'td-suggested-config-ico';
-  configIco.setAttribute('aria-hidden', 'true');
-  configIco.textContent = '⚙️';
-  config.appendChild(configIco);
-  config.addEventListener('click', function () {
-    if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'td-suggested-refresh';
+  var aria = (typeof tdI18nText === 'function')
+    ? tdI18nText('designer.presets.refreshIdeasAria', 'Show other trip ideas')
+    : 'Show other trip ideas';
+  btn.setAttribute('aria-label', aria);
+  btn.setAttribute('title', aria);
+  var ico = document.createElement('span');
+  ico.className = 'td-suggested-refresh-ico';
+  ico.setAttribute('aria-hidden', 'true');
+  // A typographic arrow, not an emoji: the colour emoji rendered at a
+  // different weight from every other control in the row (user report).
+  ico.textContent = '↻';
+  btn.appendChild(ico);
+  var label = document.createElement('span');
+  label.className = 'td-suggested-refresh-label';
+  label.textContent = (typeof tdI18nText === 'function')
+    ? tdI18nText('designer.presets.refreshIdeas', 'New ideas') : 'New ideas';
+  btn.appendChild(label);
+  btn.addEventListener('click', function () {
+    _tdIdeasDeal++;
+    if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
+    // Show the re-dealt row from its first chip: the reader may have
+    // scrolled to this control, and the new leading chip is the answer.
+    var strip = canvasEl.querySelector('.presets-banner .td-presets');
+    if (strip) { try { strip.scrollLeft = 0; } catch (_) { /* not scrollable */ } }
   });
-  group.appendChild(config);
+  group.appendChild(btn);
   container.appendChild(group);
 }
 
