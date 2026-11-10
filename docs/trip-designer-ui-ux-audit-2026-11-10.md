@@ -191,7 +191,7 @@ The goal is **progressive clarity, not feature removal**: show what users need t
 
 **Companion artifacts (static HTML mockups):**
 - `proposal/trip-designer-conditions-surface-mockup.html` — wide/layout exploration of the same hierarchy.
-- `proposal/trip-designer-conditions-surface-sidebar-mockup.html` — **primary reference for implementation**: optimized for the right preview rail (~320–420px, e.g. ~360px) with single-column layout, stacked actions, compact scope controls, and touch-friendly targets. The Conditions surface lives in a sidebar, so width is constrained and multi-column panels must be avoided.
+- `proposal/trip-designer-conditions-surface-sidebar-mockup.html` — **primary reference for implementation**: optimized for the right preview rail (420px column max in 2-col layout, but content must remain usable narrower, ~280–320px) with single-column layout, stacked/full-width actions, compact/wrap-safe scope controls, and touch-friendly targets. The Conditions surface lives in a sidebar, so width is constrained and multi-column panels must be avoided.
 
 ### 1) Apply a strict information hierarchy (what is essential?)
 
