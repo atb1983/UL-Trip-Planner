@@ -1489,9 +1489,13 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
   var risks = card.querySelector('#td-env-risks');
   var list = card.querySelector('#td-env-risks-list');
   if (!risks || !list) return;
-  if (!state.startDate) { risks.hidden = true; return; }
-  var items = tdEnvDeriveRisks(state, wxRaw);
-  risks.hidden = !items.length;
+  // ONE plan card: the nowcast lives INSIDE this card (user request
+  // 2026-11-10), so the card is shown by whichever of the two has something
+  // to say — an empty risk list must not hide "rain likely in ~12 min".
+  // The count is kept on the card so the shared visibility rule does not have
+  // to re-derive it from the list's markup.
+  var items = state.startDate ? tdEnvDeriveRisks(state, wxRaw) : [];
+  risks._tdRiskCount = items.length;
   // Collapse/expand toggle — canonical chevron + .collapsed pattern
   // (user request: wrap the risks in a card with a toggle).
   var toggleHdr = card.querySelector('#td-env-risks-toggle');
@@ -1543,6 +1547,18 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
       countEl.hidden = true;
     }
   }
+  tdEnvSyncPlanCard(card);
+};
+
+// The plan card's ONE visibility rule: it is on screen while it has either a
+// hazard row or something to say about the next hour. Both renderers call it
+// after writing, so whichever runs last cannot hide the other's content.
+globalThis.tdEnvSyncPlanCard = function tdEnvSyncPlanCard(card) {
+  var risks = card.querySelector('#td-env-risks');
+  if (!risks) return;
+  var nowcast = card.querySelector('#td-nowcast');
+  var hasRisks = (risks._tdRiskCount || 0) > 0;
+  risks.hidden = !(hasRisks || (nowcast && !nowcast.hidden));
 };
 
 // Shared score-draft resolver (user request 2026-09): normalizes a trip into
@@ -1922,6 +1938,7 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
   var wx = wxRaw || (typeof window !== 'undefined' ? window.__tdLastWeatherData : null);
   if (!wx || !wx.days || !wx.days[0] || !wx.days[0].hourly) {
     nowcastEl.hidden = true;
+    tdEnvSyncPlanCard(card);
     return;
   }
 
@@ -1946,6 +1963,7 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
   var current = hourly[currentIdx] && hourly[currentIdx].slot;
   if (!current) {
     nowcastEl.hidden = true;
+    tdEnvSyncPlanCard(card);
     return;
   }
 
@@ -2012,6 +2030,7 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
     if (icoEl) icoEl.textContent = '✅';
     if (msgEl) msgEl.textContent = tdI18nText('designer.env.nowcast.calm', 'No significant changes expected in the next hour');
     if (detailEl) detailEl.textContent = '';
+    tdEnvSyncPlanCard(card);
   } else {
     // Show most severe alert
     var alert = alerts.sort(function (a, b) {
@@ -2026,6 +2045,7 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
     if (icoEl) icoEl.textContent = alert.icon;
     if (msgEl) msgEl.textContent = alert.msg;
     if (detailEl) detailEl.textContent = alert.detail;
+    tdEnvSyncPlanCard(card);
   }
 };
 

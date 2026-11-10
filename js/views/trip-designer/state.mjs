@@ -1053,30 +1053,31 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
     </div>
 
-    <div class="td-env-band td-env-band--plan" data-env-band="plan" data-env-band-needs="td-nowcast td-env-risks">
+    <div class="td-env-band td-env-band--plan" data-env-band="plan" data-env-band-needs="td-env-risks">
       <div class="td-env-band-cap">
         <span class="td-env-band-lbl" data-i18n="designer.env.band.plan">Plan</span>
       </div>
       <div class="td-env-band-body">
     <!-- The recommended start/return now sit on the trip-range line they
-         describe (audit 2026-11-10); this band keeps the nowcast and the
-         risks. -->
-    <div class="td-nowcast td-nowcast--inline" id="td-nowcast" hidden>
-      <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">${(window.UL_ICONS || {}).svgCloudSun || ''}</div>
-      <div class="td-nowcast-copy">
-        <!-- No detail line: it re-quoted the rain chance and condition the
-             Conditions band above already states (audit 2026-11-10). The
-             sentence carries what the banner cannot — when it changes. -->
-        <span class="td-nowcast-msg" data-bind="nowcast-msg">No significant changes expected in the next hour</span>
-      </div>
-    </div>
-    <!-- Quick Risks (v2) — card component with canonical chevron +
-         .collapsed toggle (same pattern as the form sections / env card). -->
+         describe (audit 2026-11-10); this band keeps the plan in ONE card:
+         the next-hour nowcast above the hazard rows (user request
+         2026-11-10 — two stacked boxes stated one subject twice). The
+         nowcast stays OUT of the collapsible body, so collapsing the risks
+         never hides an imminent change. -->
     <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>
       <div class="td-risk-card-h" id="td-env-risks-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-risks-body">
         <span class="td-risk-card-title"><span class="br-chip" aria-hidden="true">🚩</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
         <span class="td-risks-count-badge" id="td-env-risks-count" hidden></span>
         <span class="td-sec-chevron" aria-hidden="true">▾</span>
+      </div>
+      <div class="td-nowcast td-nowcast--inline" id="td-nowcast" hidden>
+        <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">${(window.UL_ICONS || {}).svgCloudSun || ''}</div>
+        <div class="td-nowcast-copy">
+          <!-- No detail line: it re-quoted the rain chance and condition the
+               Conditions band above already states (audit 2026-11-10). The
+               sentence carries what the banner cannot — when it changes. -->
+          <span class="td-nowcast-msg" data-bind="nowcast-msg">No significant changes expected in the next hour</span>
+        </div>
       </div>
       <div class="td-risk-card-body" id="td-env-risks-body">
         <div class="br-risks-list" id="td-env-risks-list"></div>

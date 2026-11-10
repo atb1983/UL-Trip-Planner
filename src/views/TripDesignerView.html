@@ -1664,6 +1664,16 @@
   .td-risk-card-body {
     margin-top: 8px;
   }
+  /* The nowcast is a ROW of the plan card, not a second card (user request
+     2026-11-10: combine the nowcast and the Quick Risks block). It keeps its
+     severity tint — that colour is the reading — but gives up its own frame
+     and outer margin. */
+  .td-risk-card #td-nowcast {
+    margin: 8px 0 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+  }
   .br-risks-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3180,16 +3190,12 @@
      2026-11-10). Sticky because the strip scrolls horizontally — the old
      refresh sat past the visible chips, so pressing it looked impossible. */
   .td-suggested-actions {
-    position: sticky;
-    right: 0;
     display: inline-flex;
     flex: 0 0 auto;
     align-items: center;
     gap: 4px;
     margin-left: 4px;
-    padding-left: 8px;
     align-self: stretch;
-    background: color-mix(in srgb, var(--td-surface, #0d1524) 92%, transparent);
   }
   .td-suggested-refresh,
   .td-suggested-config {
@@ -10606,6 +10612,7 @@
     'designer.presets.refreshIdeas': { en: 'New ideas', es: 'Nuevas ideas' },
     'designer.presets.refreshIdeasAria': { en: 'Show other trip ideas', es: 'Mostrar otras ideas de viaje' },
     'designer.presets.pickPlace': { en: 'pick a place', es: 'elige un lugar' },
+    'designer.preset.idea.photo': { en: 'Photography', es: 'Fotografía' },
     'designer.preset.info.trip': { en: 'Trip: ', es: 'Viaje: ' },
     'designer.preset.info.dest': { en: 'Destination: ', es: 'Destino: ' },
     'designer.preset.info.destPick': { en: 'Destination: (pick on map)', es: 'Destino: (elige en el mapa)' },
