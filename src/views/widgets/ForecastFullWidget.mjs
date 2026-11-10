@@ -457,8 +457,35 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   // ── Day helpers ───────────────────────────────────────────────
+  function _fcfUiLocale() {
+    try {
+      var l = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
+      return l === 'es' ? 'es-ES' : 'en-US';
+    } catch (_) { return 'en-US'; }
+  }
+  function _fcfLocalizedWeekday(day) {
+    try {
+      var d = null;
+      if (day && typeof day.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(day.date)) {
+        d = new Date(day.date + 'T12:00:00');
+      } else if (day && Array.isArray(day.hourly) && day.hourly[0] && typeof day.hourly[0].dt === 'number') {
+        d = new Date(day.hourly[0].dt * 1000);
+      } else if (day && day.start && typeof day.start.dt === 'number') {
+        d = new Date(day.start.dt * 1000);
+      }
+      if (d && !isNaN(d.getTime())) {
+        return d.toLocaleDateString(_fcfUiLocale(), { weekday: 'short' });
+      }
+    } catch (_) {}
+    var w = day && day.weekday ? String(day.weekday) : '';
+    if (_fcfUiLocale().indexOf('es') === 0) {
+      var map = { Sun: 'Dom', Mon: 'Lun', Tue: 'Mar', Wed: 'Mié', Thu: 'Jue', Fri: 'Vie', Sat: 'Sáb' };
+      if (map[w]) return map[w];
+    }
+    return w;
+  }
   function _dayName(day, index) {
-    return index === 0 ? _t('widget.forecast.today', 'Today') : ((day && day.weekday) || _t('widget.forecastFull.day', 'Day ' + (index + 1)));
+    return index === 0 ? _t('widget.forecast.today', 'Today') : (_fcfLocalizedWeekday(day) || _t('widget.forecastFull.day', 'Day ' + (index + 1)));
   }
 
   function _dayDate(day, index) {

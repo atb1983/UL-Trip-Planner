@@ -95,7 +95,7 @@
           '<div class="gp-search">' +
             '<div class="gp-search-wrap">' +
               '<span class="gp-search-ico">&#128269;</span>' +
-              '<input type="text" class="gp-search-input" data-gp-search="" placeholder="Search gear closet by name, brand, or tag\u2026" autocomplete="off" aria-label="Search your gear closet" />' +
+              '<input type="text" class="gp-search-input" data-gp-search="" placeholder="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearSwap.searchPlaceholder', 'Search gear closet by name, brand, or tag\u2026')) || 'Search gear closet by name, brand, or tag\u2026') + '" autocomplete="off" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearSwap.searchAria', 'Search your gear closet')) || 'Search your gear closet') + '" />' +
               '<button type="button" class="gp-clear" data-gp-clear="" hidden>&#10005; Clear</button>' +
             '</div>' +
             // NO "Auto-Pick Lightest" press (user request: "remove this button
