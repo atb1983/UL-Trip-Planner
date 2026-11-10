@@ -373,6 +373,11 @@ globalThis.tdOpenIdeas = function tdOpenIdeas(canvasEl) {
   }
 };
 
+// How many times the reader has asked for other ideas. The row re-deals the
+// saved-place pool from this offset — state, not randomness, so the same
+// presses always produce the same row and the change can be asserted.
+var _tdIdeasDeal = 0;
+
 // Two statements the row can make about itself — a note and the one link to
 // the real ideas surface. Local functions, not globals: they exist only while
 // the row is being built.
@@ -403,6 +408,38 @@ function _tdAppendMoreIdeas(container, canvasEl) {
   btn.appendChild(label);
   btn.addEventListener('click', function () {
     if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
+  });
+  container.appendChild(btn);
+}
+
+// The row's second verb: ask for OTHER ideas. It re-deals the same saved
+// places across the same shapes — a different pairing of place and trip, not
+// a second generator and never a change to the form the user is building.
+// Only rendered when there is more than one place to deal (see the tail of
+// tdRenderSuggestedPresets): a control that cannot change anything is worse
+// than no control.
+function _tdAppendRefreshIdeas(container, canvasEl) {
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'td-suggested-refresh';
+  var aria = (typeof tdI18nText === 'function')
+    ? tdI18nText('designer.presets.refreshIdeasAria', 'Show other trip ideas')
+    : 'Show other trip ideas';
+  btn.setAttribute('aria-label', aria);
+  btn.setAttribute('title', aria);
+  var ico = document.createElement('span');
+  ico.className = 'td-suggested-refresh-ico';
+  ico.setAttribute('aria-hidden', 'true');
+  ico.textContent = '🔄';
+  btn.appendChild(ico);
+  var label = document.createElement('span');
+  label.className = 'td-suggested-refresh-label';
+  label.textContent = (typeof tdI18nText === 'function')
+    ? tdI18nText('designer.presets.refreshIdeas', 'New ideas') : 'New ideas';
+  btn.appendChild(label);
+  btn.addEventListener('click', function () {
+    _tdIdeasDeal++;
+    if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
   });
   container.appendChild(btn);
 }
@@ -480,9 +517,9 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     var emptySep = canvasEl.querySelector('#td-suggested-sep');
     if (emptySep) emptySep.style.display = '';
     container.style.display = '';
-    _tdAppendMoreIdeas(container, canvasEl);
     _tdAppendIdeasNote(container, 'designer.presets.noneAvailable',
       'No ideas for your active activities');
+    _tdAppendMoreIdeas(container, canvasEl);
     return;
   }
 
@@ -542,6 +579,13 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // history, routes, favourites or discoveries every chip renders exactly as
   // before — the pool simply has nothing to offer.
   var destPool = tdReadSuggestionDestinationPool();
+  // A re-deal (the row's 🔄) rotates the place pool, so the SAME shapes are
+  // dressed with the NEXT places: a different idea, not a different
+  // generator. One press moves every chip, so the row always visibly changes.
+  if (_tdIdeasDeal && destPool.length > 1) {
+    var _dealRot = _tdIdeasDeal % destPool.length;
+    destPool = destPool.slice(_dealRot).concat(destPool.slice(0, _dealRot));
+  }
   var personalCrew = (history && history.topCrew && history.topCrew !== 'solo') ? history.topCrew : null;
   for (var si = 0; si < suggestions.length; si++) {
     var sug = suggestions[si];
@@ -588,9 +632,9 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     homeOrigin = userLoc.locationName || userLoc.name || 'My Location';
   }
 
-  // The entry point leads the row (user request): More ideas is the first
-  // thing a reader sees, ahead of the shapes.
-  _tdAppendMoreIdeas(container, canvasEl);
+  // The row's verbs TRAIL the ideas (user request 2026-11-10: "place the More
+  // ideas to the right"): chips first, then 🔄 New ideas, then 💡 More ideas.
+  // They are appended after the chip loop, at the tail of this function.
 
   // Build and append each suggestion chip.
   for (var i = 0; i < suggestions.length; i++) {
@@ -825,8 +869,14 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   if (destPool.length === 0) {
     _tdAppendIdeasNote(container, 'designer.presets.noPlaces',
       'Ideas start from a place you save');
-    _tdAppendMoreIdeas(container, canvasEl);
   }
+
+  // The verbs come last, and in this order: a re-deal of the ideas already on
+  // screen, then the way out to the ideas engine. The re-deal is offered only
+  // when the pool holds another place to deal (one place would redraw the
+  // identical row).
+  if (destPool.length > 1) _tdAppendRefreshIdeas(container, canvasEl);
+  _tdAppendMoreIdeas(container, canvasEl);
 
   // Show the suggested separator. THIS function is its one owner: the empty
   // branch above hides it and this line shows it, so the rule always follows
