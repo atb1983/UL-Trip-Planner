@@ -16218,8 +16218,21 @@ async function runTests() {
       'apply: the route-distance strip renders a total for the loaded route (got: '
         + (distTotal && distTotal.textContent) + ')');
     t.assert(distLegs && (String(distLegs.textContent).match(/\+/g) || []).length === 2,
-      'apply: the strip reports every leg (origin → 2 stops → end), got: '
+      'apply: the distance reports every leg (origin → 2 stops → end), got: '
         + (distLegs && distLegs.textContent));
+
+    // The distance is a property of the CONNECTOR, not a row of its own
+    // (user request: "integrate the distance better with the ui ux"). It sits
+    // in the pills row between the two pills it measures, and no strip below
+    // the stops states it a second time.
+    const connAt = mjsSrc.indexOf('class="td-route-conn"');
+    const distAt = mjsSrc.indexOf('id="td-route-dist"');
+    const destAt = mjsSrc.indexOf('id="td-pill-dest"');
+    t.assert(connAt > -1 && connAt < distAt && distAt < destAt,
+      'distance: the km caption rides the connector between the pills (got positions '
+        + connAt + '/' + distAt + '/' + destAt + ')');
+    t.assert(/td-route-dist-legs td-sr-only/.test(mjsSrc),
+      'distance: the leg breakdown is the screen-reader line, not a second visible row');
 
     // Removing a stop renumbers the slot-keyed coords WITH it: stop 2's coords
     // must never be read as stop 1's (wrong legs for the wrong places).

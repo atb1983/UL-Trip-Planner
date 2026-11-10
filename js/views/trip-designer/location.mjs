@@ -708,14 +708,21 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   for (var li = 0; li < legs.length; li++) total += legs[li];
 
   strip.hidden = false;
-  totalEl.textContent = tdResolveBadgeText('designer.where.distTotal', '≈ {km} km total')
+  var totalText = tdResolveBadgeText('designer.where.distTotal', '≈ {km} km total')
     .replace('{km}', _tdDistFmt(total));
-  if (legsEl) {
-    legsEl.textContent = legs.length > 1
-      ? legs.map(_tdDistFmt).join(' + ') + ' km'
-      : '';
+  totalEl.textContent = totalText;
+  // The connector caption states the TOTAL; the leg breakdown is the sr-only
+  // line inside it (and the tooltip), so extra stops widen the fact without
+  // turning the connector into a wall of numbers.
+  var legsText = legs.length > 1 ? legs.map(_tdDistFmt).join(' + ') + ' km' : '';
+  if (legsEl) legsEl.textContent = legsText;
+  var hint = tdResolveBadgeText('designer.where.distHint',
+    'Straight-line distance between your selected points');
+  strip.title = hint;
+  if (strip.setAttribute) {
+    strip.setAttribute('aria-label', hint + ' — ' + totalText
+      + (legsText ? ' (' + legsText + ')' : ''));
   }
-  strip.title = tdResolveBadgeText('designer.where.distHint', 'Straight-line distance between your selected points');
 };
 
 globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {

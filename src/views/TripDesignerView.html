@@ -5955,14 +5955,24 @@
     min-width: 0;
   }
 
-  .td-route-arrow {
-    font-size: 18px;
-    color: #67e8f9;
+  /* The connector between the two pills: the arrow AND the straight-line
+     distance it measures (user request 2026-11-10: "integrate the distance
+     better with the ui ux"). One row states the route and how long it is; the
+     old full-width strip below Add stop is gone. */
+  .td-route-conn {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 0 2px;
+    gap: 1px;
     flex-shrink: 0;
+    min-width: 52px;
+  }
+
+  .td-route-arrow {
+    font-size: 15px;
+    line-height: 1;
+    color: #67e8f9;
     filter: drop-shadow(0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent));
   }
 
@@ -9136,41 +9146,30 @@
     font-size: 13px;
   }
 
-  /* Straight-line route-distance strip under the extra stops + Add stop
-     (user request: segment + total distance between selected points,
-     computed locally with haversine — no geocoding API needed). */
+  /* The measured straight-line distance, as the connector's caption. Compact
+     by design: it is a property of the connector, not a card of its own. The
+     per-leg breakdown is the sr-only line beside it (and the tooltip). */
   .td-route-dist {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    margin-top: 10px;
-    padding: 7px 12px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 6%, transparent);
-    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
     font-family: 'Inter', system-ui, sans-serif;
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 1.4;
-    color: var(--td-text-secondary, #94a3b8);
+    font-size: 9.5px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    color: var(--td-accent, #06b6d4);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .td-route-dist[hidden] {
     display: none;
   }
-  .td-route-dist-ico {
-    font-size: 11px;
-    flex-shrink: 0;
-  }
+  /* No width cap: a long total must not ellipsize the unit. The connector
+     sizes to its caption and the pills keep flex: 1 / min-width: 0, so a
+     four-digit km count widens the gap rather than truncating the number. */
   .td-route-dist-total {
-    font-weight: 800;
-    color: var(--td-accent, #06b6d4);
-    font-variant-numeric: tabular-nums;
-  }
-  .td-route-dist-legs {
-    color: var(--td-text-tertiary, #64748b);
-    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   /* WAYPOINT #N kicker inside each extra-stop pill (user request): a
