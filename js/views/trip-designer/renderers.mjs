@@ -86,6 +86,51 @@ globalThis._tdClearPersistedCrew = function _tdClearPersistedCrew() {
   } catch (_) {}
 };
 
+// What the crew should be when a surface PREFILLS a trip — a quick preset or a
+// suggested idea chip (user report: after a preset, Who showed nobody
+// selected). A preset names an activity, a length and a distance; it does not
+// name the people, and every preset's `crew` is 'solo', which is a trip MODE
+// (adventure team off), not a member id — the render's leader invariant
+// deliberately exempts it. Writing 'solo' over the row therefore left zero
+// avatars pressed while state claimed a crew.
+//
+// The crew for a prefill is the one the user took on the previous trip
+// (persisted, filtered to members that still exist), else the leader. A
+// `preferred` CSV (a suggestion's personal crew from trip history) wins when
+// it resolves to live members. Rendered by tdRenderCrewMembers, which also
+// re-asserts the leader, so this and the invariant cannot disagree.
+globalThis.tdResolveCrewForPrefill = function tdResolveCrewForPrefill(preferredCsv) {
+  var teamOn = (typeof tdIsPluginEnabled !== 'function') || tdIsPluginEnabled('adventureTeam');
+  var members = (typeof tdReadCrewMembers === 'function') ? (tdReadCrewMembers() || []) : [];
+  // No roster (or the adventure team is off) → the mode, exactly as before:
+  // there is no member to select, and inventing one is the retired fallback.
+  if (!teamOn || !members.length) return 'solo';
+  var live = {};
+  var order = [];
+  for (var mi = 0; mi < members.length; mi++) {
+    var mid = _tdMemberId(members[mi]);
+    if (!mid) continue;
+    live[mid] = true;
+    order.push(mid);
+  }
+  var pick = function (csv) {
+    var out = [];
+    String(csv == null ? '' : csv).split(',').forEach(function (id) {
+      id = id.trim();
+      if (id && live[id] && out.indexOf(id) === -1) out.push(id);
+    });
+    return out;
+  };
+  var ids = pick(preferredCsv);
+  if (!ids.length) ids = pick((_tdReadPersistedCrew() || []).join(','));
+  if (!ids.length) ids = [order[0]];
+  var csv = ids.join(',');
+  // Persist the seed too: the next trip starts from this crew instead of
+  // re-deriving it, and a Reset-cleared selection stays cleared.
+  if (csv) _tdPersistCrew(csv);
+  return csv;
+};
+
 globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
   const container = canvasEl.querySelector('#td-crew-members-list');
   if (!container) return;
