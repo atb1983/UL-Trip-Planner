@@ -4178,14 +4178,16 @@ async function runTests() {
     t.assert(st2 && !st2.destination,
       'suggested click: no fake destination without saved routes/favourites (got: ' + (st2 && st2.destination) + ')');
     // The preset did NOT fill origin (no home location in the sandbox) →
-    // the Where section expands + gets the amber attention highlight (A1).
-    // Filled sections (When: startDate + durationDays seeded) stay collapsed.
+    // the Where section gets the amber attention highlight (A1). EVERY form
+    // section is expanded by the pick (user request: picking a trip idea
+    // opens Where / What / Who / When, it does not leave a collapsed
+    // roadmap), including the ones the preset already filled.
     t.assert(where2 && !where2.classList.contains('collapsed'),
       'suggested click: Where EXPANDS (missing required origin → A1 reveal)');
     t.assert(where2 && where2.classList.contains('td-sec-needs-attention'),
       'suggested click: Where gets the required attention highlight');
-    t.assert(when2 && when2.classList.contains('collapsed'),
-      'suggested click: When STAYS collapsed (dates already filled)');
+    t.assert(when2 && !when2.classList.contains('collapsed'),
+      'suggested click: When EXPANDS too (filled sections still open — user request)');
     // The presets banner steps aside (collapses) after the pick.
     const banner2 = sb2.canvas.querySelector('#td-presets-banner');
     t.assert(banner2 && banner2.classList.contains('collapsed'),
@@ -4287,10 +4289,11 @@ async function runTests() {
           'relax chip Mon–Fri: startDate is a Saturday (got ' + st2.startDate + ')');
       }
     }
-    // The When section stays collapsed (dates already filled) — A1 reveal.
+    // Every form section opens with the pick (user request) — a filled When
+    // is still revealed so the seeded dates are visible for review.
     const when2 = sb2.canvas.querySelector('#td-sec-when');
-    t.assert(when2 && when2.classList.contains('collapsed'),
-      'relax chip: When stays collapsed (smart start date filled)');
+    t.assert(when2 && !when2.classList.contains('collapsed'),
+      'relax chip: When EXPANDS (all sections open after a trip-idea pick)');
   });
 
   // Preset trips carry a REAL effort grade (user report: the hero's ⚡ badge
@@ -15023,9 +15026,9 @@ async function runTests() {
     t.assert(formsHost && !formsHost.classList.contains('td-start-chosen'),
       'reset → .td-start-chosen removed (banner attention re-armed)');
     // The REAL scenario the gate protects: a suggested pick fills the form
-    // but leaves the filled sections COLLAPSED — the class still lands so
+    // and expands EVERY section (user request) — the class still lands so
     // the banner attention releases. Re-expand the banner, pick the relax
-    // chip, and assert the gate lands while the sections stay collapsed.
+    // chip, and assert the gate lands alongside the opened sections.
     sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const chip = container && container._children && container._children.filter(function (c) {
@@ -15036,8 +15039,8 @@ async function runTests() {
     t.assert(formsHost && formsHost.classList.contains('td-start-chosen'),
       'suggested pick → .td-start-chosen lands (banner attention released)');
     const whenSec = sb.canvas.querySelector('#td-sec-when');
-    t.assert(whenSec && whenSec.classList.contains('collapsed'),
-      'filled When stays collapsed after the suggested pick');
+    t.assert(whenSec && !whenSec.classList.contains('collapsed'),
+      'filled When EXPANDS after the suggested pick (user request)');
   });
 
   // Group — Roadmap spine measurement (user request: a nice vertical rail
