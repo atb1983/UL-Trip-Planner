@@ -4221,6 +4221,81 @@ function mountActiveTripFull(slotEl, props) {
     }
   }
 
+  function _atfOfflineReadinessHtml() {
+    return '' +
+      '<div class="td-insp-card td-canvas-off-card collapsed" id="td-canvas-offline" data-at-offline-read="1">' +
+        '<div class="td-insp-head td-off-head-toggle" id="td-off-head-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="td-off-body" data-wired="">' +
+          '<div class="h">' +
+            '<span class="emoji" aria-hidden="true">📶</span>' +
+            '<span class="title" data-i18n="designer.offline.title">Offline &amp; freshness</span>' +
+          '</div>' +
+          '<span class="td-off-verdict" id="td-off-verdict" data-bind="td-off-verdict" data-level="empty">No trip set</span>' +
+          '<span class="td-sec-chevron" aria-hidden="true">▾</span>' +
+          '<span class="td-off-summary" id="td-off-summary" data-bind="td-off-summary">Forecast: Needs signal · Map: No location</span>' +
+        '</div>' +
+        '<div class="td-off-body" id="td-off-body">' +
+          '<p class="td-off-lead" id="td-off-lead" data-bind="td-off-lead" role="status" aria-live="polite">Add a start point and destination to check offline readiness.</p>' +
+          '<ul class="td-off-rows" id="td-off-rows">' +
+            '<li class="td-off-row" data-off-row="forecast">' +
+              '<span class="td-off-ico" aria-hidden="true">📡</span>' +
+              '<span class="td-off-col">' +
+                '<span class="td-off-name" data-i18n="designer.offline.row.forecast">Weather forecast</span>' +
+                '<span class="td-off-sub" data-bind="td-off-forecast-sub">Not saved yet — needs a connection</span>' +
+              '</span>' +
+              '<span class="td-off-state" data-bind="td-off-forecast-state" data-state="none">Needs signal</span>' +
+            '</li>' +
+            '<li class="td-off-row" data-off-row="map" hidden="">' +
+              '<span class="td-off-ico td-off-ico-svg" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg></span>' +
+              '<span class="td-off-col">' +
+                '<span class="td-off-name" data-i18n="designer.offline.row.map">Map area</span>' +
+                '<span class="td-off-sub" data-bind="td-off-map-sub">Map plugin is off</span>' +
+              '</span>' +
+              '<span class="td-off-state" data-bind="td-off-map-state" data-state="off">Unavailable</span>' +
+              '<div class="td-cache-readiness" id="td-cache-readiness" hidden="">' +
+                '<div class="td-cache-readiness-inner">' +
+                  '<span class="td-cache-readiness-ico" data-bind="td-cache-readiness-ico" aria-hidden="true">⚠️</span>' +
+                  '<span class="td-cache-readiness-msg">' +
+                    '<span class="td-cache-readiness-text" data-bind="td-cache-readiness-text">Map not available offline — </span>' +
+                    '<strong class="td-cache-readiness-est" data-bind="td-cache-readiness-est">—</strong>' +
+                    '<span class="td-cache-readiness-suffix" data-bind="td-cache-readiness-suffix"></span>' +
+                  '</span>' +
+                  '<button type="button" class="td-cache-readiness-action" id="td-cache-readiness-action" data-i18n="designer.where.cacheDownload">Download map</button>' +
+                  '<button type="button" class="td-cache-readiness-close" id="td-cache-readiness-close" data-i18n-aria-label="designer.where.cacheDismiss" aria-label="Dismiss map cache notice">✕</button>' +
+                '</div>' +
+              '</div>' +
+            '</li>' +
+          '</ul>' +
+          '<div class="td-off-foot">' +
+            '<span class="td-off-checked" data-bind="td-off-checked">Checked 22:05</span>' +
+            '<button type="button" class="td-off-cache-all" id="td-off-cache-all" data-i18n="designer.offline.cacheAll">Cache everything</button>' +
+            '<button type="button" class="td-off-recheck" id="td-off-recheck" data-i18n="designer.offline.recheck" data-wired="">Re-check</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function _atfHydrateOfflineCard(rootEl) {
+    try {
+      if (!rootEl || typeof rootEl.querySelector !== 'function') return;
+      var card = rootEl.querySelector('#td-canvas-offline');
+      if (!card) return;
+      if (typeof window !== 'undefined' && typeof window.tdWireOfflineReadiness === 'function') {
+        try { window.tdWireOfflineReadiness(rootEl); } catch (_) { /* best-effort */ }
+      }
+      if (typeof window !== 'undefined' && typeof window.tdRestoreOfflineCardState === 'function') {
+        try { window.tdRestoreOfflineCardState(rootEl); } catch (_) { /* best-effort */ }
+      }
+      var done = false;
+      try { done = !!card.getAttribute && card.getAttribute('data-at-offline-read') === '1'; } catch (_) { done = false; }
+      if (!done) {
+        try { if (card.setAttribute) card.setAttribute('data-at-offline-read', '1'); } catch (_) {}
+      }
+      if (typeof window !== 'undefined' && typeof window.tdRefreshOfflineReadiness === 'function') {
+        try { window.tdRefreshOfflineReadiness(rootEl); } catch (_) { /* best-effort */ }
+      }
+    } catch (_) { /* the card never breaks the view */ }
+  }
+
   // Compact card mode (Focus-grid slot on the depart/start step, user
   // request): head + Go/No-Go pillars + launch CTA, reusing the full
   // widget's classes/styles. The full tabbed panel is reserved for the
@@ -4253,6 +4328,7 @@ function mountActiveTripFull(slotEl, props) {
               '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title" data-i18n="widget.activeTrip.pillar.prep">' + _esc(_t('widget.activeTrip.pillar.prep', 'Prep')) + '</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
             '</div>' +
           '</div>' : '') +
+          _atfOfflineReadinessHtml() +
         '</div>' +
         '<div class="atf-footer">' +
           '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
@@ -4293,6 +4369,7 @@ function mountActiveTripFull(slotEl, props) {
         });
       }
     } catch (_) { /* best-effort */ }
+    try { _atfHydrateOfflineCard(slotEl); } catch (_) {}
     return;
   }
 
@@ -4689,6 +4766,8 @@ function mountActiveTripFull(slotEl, props) {
 
         '</div>' + // close atf-card wrapper
 
+        _atfOfflineReadinessHtml() +
+
       '</div>' +
 
             // Footer CTA (state-aware, user request): pre-deploy → START TRIP
@@ -4720,6 +4799,7 @@ function mountActiveTripFull(slotEl, props) {
 
 
   slotEl.innerHTML = html;
+  try { _atfHydrateOfflineCard(slotEl); } catch (_) {}
   _wireAtfPlaceDoors(slotEl);
 
   // Trip Dialer companion card: collapse toggle + open-the-dialer tap.

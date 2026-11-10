@@ -1222,7 +1222,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       && html.indexOf('elevation gain') !== -1,
       'a routed trip reads its stop heights from the route PROFILE, not a missing waypoint field (gauge: '
         + (html.match(/atf-status-next-elev-val[^>]*>([^<]*)</) || ['', 'none'])[1] + ')');
-    t.assert(html.indexOf('>—<') === -1,
+    const nextElev = (html.match(/<[^>]*id="atf-status-next"[\s\S]*?(?:<\/div>\s*<\/div>|$)/) || [''])[0] || html;
+    t.assert(nextElev.indexOf('>—<') === -1,
       'and the empty-dash gauge is gone from the card entirely');
     t.assert(html.indexOf('All Stops (2)') === -1 && html.indexOf('All Stops →') !== -1
       && html.indexOf('📍 2 stops') !== -1,
@@ -1239,9 +1240,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       ],
     };
     const flatHtml = mountWithRoute(flat);
+    const flatNext = (flatHtml.match(/<[^>]*id="atf-status-next"[\s\S]*?(?:<\/div>\s*<\/div>|$)/) || [''])[0] || flatHtml;
     t.assert(flatHtml.indexOf('id="atf-status-next"') !== -1
       && flatHtml.indexOf('atf-status-next-elev') === -1
-      && flatHtml.indexOf('>—<') === -1,
+      && flatNext.indexOf('>—<') === -1,
       'no elevation on the route: the gauge is withheld, never a dash');
     t.assert(flatHtml.indexOf('6.0 km to point') !== -1 || flatHtml.indexOf('to point') !== -1,
       'and the distance still renders when the route carries one');
@@ -1560,7 +1562,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     sb.sandbox.window.mountActiveTripFull(slot, { compact: true });
     t.assert(slot._innerHTML.indexOf('atf-launch-btn--review') === -1,
       'compact: one confirm done → no review class (ready-green)');
-    t.assert(slot._innerHTML.indexOf('🚀 START TRIP') !== -1 && slot._innerHTML.indexOf('⚠️') === -1,
+    const compactLaunch = slot._innerHTML.slice(slot._innerHTML.indexOf('atf-launch-btn'));
+    t.assert(compactLaunch.indexOf('🚀 START TRIP') !== -1 && compactLaunch.indexOf('⚠️') === -1,
       'compact: ready state keeps the green 🚀 START TRIP');
 
     // Both confirmed → also ready (no review).
