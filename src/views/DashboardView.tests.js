@@ -1041,13 +1041,14 @@ async function runTests() {
       'an active trip hides the stat row outright, so the teaser has nothing to reveal '
       + '(got ' + activeStatRow + ')');
 
-    // And when the teaser IS revealed it must never still be showing the
-    // placeholder it ships with.
+    // User request (2026-11): the stat chips are always on, so the teaser has
+    // nothing to stand in for — it stays hidden even when stats exist, which is
+    // exactly the case it used to be revealed for.
     const withStatsHint = runHintMount({ draft: null, stats: { tripsCount: 7, totalKm: 142 } });
-    t.assert(withStatsHint.hidden === false, 'stats present → hint is revealed as a teaser');
-    t.assert((withStatsHint.textContent || '').indexOf('Loading') === -1,
-      'the revealed teaser is real content, never the "Loading…" placeholder (got '
-        + JSON.stringify((withStatsHint.textContent || '').trim()) + ')');
+    t.assert(withStatsHint.hidden === true,
+      'stats present → the stat chips carry the facts, so the teaser stays hidden');
+    t.assert(htmlSrc.indexOf('.dashboard-hero-card:hover .dashboard-stat-chips') === -1,
+      'the stat chip row is no longer hover-gated (user request: show it always)');
 
     // Active trip → hint revealed (its placeholder was replaced with content).
     const activeTripHint = runHintMount({ draft: { origin: 'PCT', activity: 'Hike', startDate: startAt(0, '06:00') } });

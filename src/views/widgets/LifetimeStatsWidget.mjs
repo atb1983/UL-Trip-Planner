@@ -27,7 +27,12 @@
     + '.ls-ring svg{width:100%;height:100%;display:block;transform:rotate(-90deg)}'
     + '.ls-ring-track,.ls-ring-fill{fill:none;stroke-width:8}'
     + '.ls-ring-track{stroke:rgba(255,255,255,.08)}'
-    + '.ls-ring-fill{stroke:#06b6d4;stroke-linecap:round;stroke-dasharray:251.2;stroke-dashoffset:251.2;animation:lsRingDraw 1.1s cubic-bezier(.22,1,.36,1) .15s forwards}'
+    // Entrance animations are declared ONLY under `.is-armed`, which the mount
+    // adds once the boot flood of re-renders has stopped (user report 2026-11:
+    // the metric row "flashed a few times while booting"). An unconditional
+    // animation replays on every re-render, because every render is new nodes.
+    + '.ls-ring-fill{stroke:#06b6d4;stroke-linecap:round;stroke-dasharray:251.2;stroke-dashoffset:251.2}'
+    + '.lifetime-stats-widget.is-armed .ls-ring-fill{animation:lsRingDraw 1.1s cubic-bezier(.22,1,.36,1) .15s forwards}'
     + '.ls-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}'
     + '.ls-ring-level{font-family:Sora,sans-serif;font-size:11px;font-weight:850;color:var(--text-primary,#f8fafc);max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.ls-ring-caption{font-size:8px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-top:4px}'
@@ -54,8 +59,9 @@
     + '[data-widget-state="mini"] .ls-mini-preview{display:flex!important}'
     + '.ls-metrics{margin-top:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}'
     + '.ls-metrics[hidden]{display:none!important}'
-    + '.ls-metric{position:relative;min-width:0;padding:9px 10px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));overflow:hidden;animation:lsMetricIn .5s ease both}'
-    + '.ls-metric:nth-child(2){animation-delay:.08s}.ls-metric:nth-child(3){animation-delay:.16s}'
+    + '.ls-metric{position:relative;min-width:0;padding:9px 10px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));overflow:hidden}'
+    + '.lifetime-stats-widget.is-armed .ls-metric{animation:lsMetricIn .5s ease both}'
+    + '.lifetime-stats-widget.is-armed .ls-metric:nth-child(2){animation-delay:.08s}.lifetime-stats-widget.is-armed .ls-metric:nth-child(3){animation-delay:.16s}'
     + '.ls-metric::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ls-metric-accent,#06b6d4);transform:scaleX(.28);transform-origin:left;transition:transform .35s ease}'
     + '.ls-metric:hover{border-color:rgba(6,182,212,.28);background:rgba(6,182,212,.07)}.ls-metric:hover::after{transform:scaleX(1)}'
     + '.ls-metric-label{font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
@@ -199,6 +205,43 @@
     );
   })();
 
+  // The entrance animations run at most ONCE per page, after the boot pass has
+  // settled. The dashboard mounts this card several times while it boots (profile
+  // swap, stats RPC resolve), and each render is fresh DOM, so a declared-at-rest
+  // animation replayed every time — the row visibly flashed. Nothing is animated
+  // until `is-armed` lands on a root that survived the flood; a re-render after
+  // that never re-arms, so the entrance cannot play twice.
+  var _armed = false;
+  var ARM_SETTLE_MS = 450;
+
+  function _armAnimations(slotEl) {
+    if (_armed || !slotEl) return;
+    // A new render restarts the settle window: the timer only survives if the
+    // card stops being replaced.
+    if (slotEl._lsArmTimer) { clearTimeout(slotEl._lsArmTimer); slotEl._lsArmTimer = null; }
+    var arm = function () {
+      if (_armed || !slotEl || slotEl._lsArmTimer) return;
+      slotEl._lsArmTimer = setTimeout(function () {
+        slotEl._lsArmTimer = null;
+        if (_armed) return;
+        var node = null;
+        try { node = slotEl.querySelector('.lifetime-stats-widget'); } catch (_) { node = null; }
+        if (!node || !node.classList) return;
+        try { node.classList.add('is-armed'); } catch (_) { return; }
+        _armed = true;
+      }, ARM_SETTLE_MS);
+    };
+    // The app's own load event is the "after the app is loaded" mark the report
+    // asked for; before it, boot is still swapping views, so keep the window open.
+    var doc = (typeof document !== 'undefined') ? document : null;
+    if (!doc || doc.readyState === 'complete' || typeof window === 'undefined' ||
+        typeof window.addEventListener !== 'function') {
+      arm();
+      return;
+    }
+    window.addEventListener('load', function () { arm(); }, { once: true });
+  }
+
   function mountLifetimeStatsWidget(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
@@ -207,6 +250,7 @@
 
     var localized = applyI18n(TEMPLATE, locale);
     slotEl.innerHTML = localized;
+    _armAnimations(slotEl);
 
     // Open the FULL Stats view on tap — wired here instead of an inline
     // onclick attribute (no inline handlers, AGENTS.md §3.6 / audit 4.1).

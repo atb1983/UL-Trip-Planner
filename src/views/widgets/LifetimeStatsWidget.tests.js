@@ -213,6 +213,17 @@ async function runTests() {
       'Total distance is not repeated inside Key stats');
     t.assert(slot._innerHTML.includes('@keyframes lsRingDraw'),
       'ring draw animation is defined');
+    // User report 2026-11: the metric row flashed while booting, because the
+    // entrance animation was declared at rest and every boot re-render is fresh
+    // nodes. The animations now run only under `.is-armed`, which the mount adds
+    // once the render flood settles — never twice in a page's lifetime.
+    t.assert(/\.is-armed \.ls-metric\{animation:lsMetricIn/.test(mjsSrc),
+      'the metric entrance runs only once the card is armed');
+    t.assert(!/\+ '\.ls-metric\{[^}]*animation:lsMetricIn/.test(mjsSrc),
+      'the metric cells declare no animation at rest (no boot replay)');
+    t.assert(/\.is-armed \.ls-ring-fill\{animation:lsRingDraw/.test(mjsSrc)
+      && !/\+ '\.ls-ring-fill\{[^}]*animation:lsRingDraw/.test(mjsSrc),
+      'the ring draw is armed, not declared at rest');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-mini-dist"]').textContent === '287',
       'the mini preview shows the same totalDistance as the hero');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-elev"]').textContent === '18,420',
