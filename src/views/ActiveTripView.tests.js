@@ -5118,7 +5118,7 @@ tester.group('Group 17-B — overview sections use the canonical hide/show toggl
   // Canonical chrome: .ov-section wrapper + aria-expanded, chevron, button role.
   tester.assertContains(ct, 'id="ov-focus-head" role="button" tabindex="0" aria-controls="ov-focus-section" aria-expanded="true"', 'focus head is the aria-expanded button control');
   tester.assertContains(ct, 'class="ov-chevron"', 'focus head has chevron affordance');
-  tester.assertContains(sg, 'id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="false"', 'secondary head defaults to aria-expanded=false (collapsed by default — user request)');
+  tester.assertContains(sg, 'id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true"', 'secondary head defaults to aria-expanded=true (expanded by default for new users)');
   tester.assertContains(sg, 'class="ov-chevron"', 'secondary head has chevron affordance');
   tester.assertContains(sg, 'class="ov-section"', 'secondary section has wrapper class');
   tester.assertContains(ct, 'class="ov-section"', 'focus section has wrapper class');
@@ -5178,18 +5178,22 @@ tester.group('Group 17-C — atWireOverviewToggles toggles, persists, and restor
   };
 
   sandbox.window.atWireOverviewToggles(fakeCanvas);
-  // Default: focus expanded, secondary collapsed (no persisted state).
+  // Default: focus expanded, secondary expanded (no persisted state).
   tester.assertEq(heads.focus._aria, 'true', 'focus starts expanded');
-  tester.assertEq(heads.secondary._aria, 'false', 'secondary starts collapsed by default (no persisted state) — Everything Else mounts collapsed so the AT canvas opens to the primary widgets first');
-  tester.assert(sections.secondary.classList.contains('collapsed'), 'secondary gets the .collapsed class on first mount (new default)');
+  tester.assertEq(heads.secondary._aria, 'true', 'secondary starts expanded by default (no persisted state)');
+  tester.assert(!sections.secondary.classList.contains('collapsed'), 'secondary is not collapsed on first mount (new default)');
 
-  // Secondary starts collapsed → first click expands it (so we can later test the
-  // collapse path the original test was asserting on).
+  // Click the secondary head → collapse + aria-expanded=false + persisted.
   listeners['secondary:click']();
-  tester.assert(!sections.secondary.classList.contains('collapsed'), 'first click on secondary expands it (was collapsed by default)');
-  tester.assertEq(heads.secondary._aria, 'true', 'secondary aria-expanded synced to true on expand click');
+  tester.assert(sections.secondary.classList.contains('collapsed'), 'click collapses secondary section');
+  tester.assertEq(heads.secondary._aria, 'false', 'secondary aria-expanded synced to false on collapse click');
   const persisted0 = JSON.parse(sandboxWindow.localStorage.getItem('td_at_ov_section_collapse'));
-  tester.assert(persisted0 && persisted0.secondary === false && persisted0.focus === false, 'secondary expand persisted (focus stays at default)');
+  tester.assert(persisted0 && persisted0.secondary === true && persisted0.focus === false, 'secondary collapse persisted (focus stays at default)');
+
+  // Click again → re-expand.
+  listeners['secondary:click']();
+  tester.assert(!sections.secondary.classList.contains('collapsed'), 'second click re-expands secondary');
+  tester.assertEq(heads.secondary._aria, 'true', 'secondary aria-expanded synced to true on expand click');
 
   // Click the focus head → collapse + aria-expanded=false + persisted.
   listeners['focus:click']();
@@ -5198,7 +5202,7 @@ tester.group('Group 17-C — atWireOverviewToggles toggles, persists, and restor
   // 6 slots, 2 visible → 2 hidden reported.
   tester.assertContains(heads.focus.title, '2 widget', 'title counts live visible slots (2 of 6 visible)');
   const persisted1 = JSON.parse(sandboxWindow.localStorage.getItem('td_at_ov_section_collapse'));
-  tester.assert(persisted1 && persisted1.focus === true && persisted1.secondary === false, 'focus collapse persisted per-section (secondary unchanged)');
+  tester.assert(persisted1 && persisted1.focus === true && persisted1.secondary === false, 'focus collapse persisted per-section (secondary re-expanded)');
 
   // Click again → re-expand.
   listeners['focus:click']();

@@ -2264,7 +2264,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
 // that don't fit in the Focus grid.
 var AT_SECONDARY_GRID_TEMPLATE = `
   <div class="ov-section" id="ov-secondary-section">
-    <div class="ov-section-head" id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="false">
+    <div class="ov-section-head" id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true">
       <span class="lbl"><span class="ic" aria-hidden="true">📋</span>Everything Else</span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">0</span>
@@ -12749,12 +12749,11 @@ function atWireScoreRing(canvas) {
 function atWireOverviewToggles(canvas) {
   if (!canvas || typeof window === 'undefined') return;
   // Default state — focus mounts EXPANDED (the trip's primary surface);
-  // the "Everything Else" secondary section mounts COLLAPSED so the AT
-  // canvas opens to the primary widgets first (user request). Returning
-  // users who explicitly expanded/collapsed a section keep their choice
-  // via localStorage['td_at_ov_section_collapse']; only explicit boolean
-  // overrides the default.
-  var collapsed = { focus: false, secondary: true };
+  // the "Everything Else" secondary section mounts EXPANDED by default for
+  // new users. Returning users who explicitly expanded/collapsed a section
+  // keep their choice via localStorage['td_at_ov_section_collapse']; only
+  // explicit boolean overrides the default.
+  var collapsed = { focus: false, secondary: false };
   try {
     if (window.localStorage) {
       var raw = window.localStorage.getItem(AT_OV_COLLAPSE_KEY);
