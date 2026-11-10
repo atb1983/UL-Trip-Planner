@@ -709,7 +709,26 @@ function _formatSunDisplay(raw) {
 // the pill's currentColor and match the rest of the shell's icon set.
 var TOPBAR_SUNRISE_SVG = '<svg class="tw-ico-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 8V3"></path><path d="M9.5 5.5 12 3l2.5 2.5"></path></svg>';
 var TOPBAR_SUNSET_SVG = '<svg class="tw-ico-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 3v5"></path><path d="M9.5 5.5 12 8l2.5-2.5"></path></svg>';
-var TOPBAR_TEMP_SVG = '<svg class="tw-ico-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0z"></path></svg>';
+// The pill's leading glyph is the REAL condition emoji (user request 2026-11),
+// not a thermometer: the degrees print right beside it, so the icon's job is
+// "what is the sky doing". It resolves through the same seam every other
+// weather surface uses (globalGetWeatherEmoji), so the topbar can never draw a
+// different sky from the hero or the forecast widget; the fallback only covers
+// a shell that has not registered the bridge yet.
+var TOPBAR_WEATHER_EMOJI_DEFAULT = '⛅';
+function _topbarWeatherEmoji(condition, isNight, temp) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalGetWeatherEmoji === 'function') {
+      var glyph = window.globalGetWeatherEmoji(
+        condition,
+        !!isNight,
+        (typeof temp === 'number' && isFinite(temp)) ? temp : null
+      );
+      if (glyph) return glyph;
+    }
+  } catch (_) { /* fall through to the default sky */ }
+  return TOPBAR_WEATHER_EMOJI_DEFAULT;
+}
 
 function _fillTopbarSunTimes(weatherPill) {
   if (!weatherPill || typeof weatherPill.querySelector !== 'function') return;
@@ -759,6 +778,11 @@ function _fetchTopbarCurrentTemp(weatherPill) {
         if (!tempEl) return;
         var tempTxt = Math.round(data.temp) + '°';
         tempEl.textContent = tempTxt;
+        // The glyph states the same reading the number does: the condition
+        // emoji for THIS observation, so a rainy 15° and a clear 15° never
+        // wear the same icon.
+        var icoEl = weatherPill.querySelector('.tw-temp-ico');
+        if (icoEl) icoEl.textContent = _topbarWeatherEmoji(data.condition, data.isNight, data.temp);
         // The pill ships hidden and only paints once it holds a reading, so a
         // first paint never flashes the '—°' placeholder.
         weatherPill.hidden = false;
@@ -876,7 +900,7 @@ function _renderTopbarWeatherState(container) {
   weatherPill.classList.add('w-live');
   if (weatherPill.getAttribute('data-w-state') !== 'live') {
     weatherPill.setAttribute('data-w-state', 'live');
-    weatherPill.innerHTML = '<span class="tw-temp-ico" aria-hidden="true">' + TOPBAR_TEMP_SVG + '</span>' +
+    weatherPill.innerHTML = '<span class="tw-temp-ico" aria-hidden="true">' + TOPBAR_WEATHER_EMOJI_DEFAULT + '</span>' +
       '<span id="tw-temp">—°</span>';
   }
   // Keep the pill out of sight until it holds a real reading; the fetch below
@@ -1593,7 +1617,7 @@ function globalMountTopbar(container) {
       </div>
       <div class="topbar-right">
          <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" aria-label="${_topbarT('shell.topbar.weatherNow', 'Current weather')}" hidden>
-           <span class="tw-temp-ico" aria-hidden="true">${TOPBAR_TEMP_SVG}</span>
+           <span class="tw-temp-ico" aria-hidden="true">${TOPBAR_WEATHER_EMOJI_DEFAULT}</span>
            <span id="tw-temp">—°</span>
          </button>
          <select class="topbar-mock-select" id="topbar-mock-select" aria-label="${_topbarT('shell.topbar.weatherSource', 'Weather data source')}" style="display:none">
