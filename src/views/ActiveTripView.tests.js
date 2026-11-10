@@ -1421,312 +1421,36 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
 // AND that live data from __tdWeatherService drives temp/lo/desc/bell +
 // the color-graded temp.
 
-tester.group('Group 4-B — hero weather block hydrates live data + warning bell', function () {
+tester.group('Group 4-B — hero telemetry capsule removed (hydration remains safe)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.globalT = function (k) { return k; };
   sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
     origin: 'Mt. Whitney, CA',
     intensity: 'mod',
     forecastSource: 'live',
   }));
-  // Canonical temp-grade stub (mirrors ForecastWidget._tempGradeClass) so
-  // the hero's shared-grade class application is pinned.
-  sandboxWindow.forecastTempGrade = function (t) {
-    if (typeof t !== 'number' || !isFinite(t)) return 'mild';
-    if (t <= 0) return 'freezing';
-    if (t <= 10) return 'cold';
-    if (t <= 20) return 'mild';
-    if (t <= 30) return 'warm';
-    return 'hot';
-  };
-  // GearKit mock for color grading — returns a deterministic color per temp.
-  sandboxWindow.GearKit = {
-    tempColorForDisplay: function (t) {
-      if (typeof t !== 'number' || !isFinite(t)) return '#fff';
-      if (t <= 0) return '#60a5fa';
-      if (t <= 15) return '#38bdf8';
-      return '#fff';
-    },
-  };
-  // Live weather seam — same shape __tdWeatherService.getWeatherData
-  // returns (current.temp / feel / wind / uvi / rain / condition + daily low).
-  // Current wind 42 km/h sits at/above the canonical 40 km/h hazard
-  // threshold so the Wind warning chip is exercised.
-  // The current slot ALSO carries OpenWeather's "at the moment" tempMin/Max
-  // (15/17 here, a 2° band) — the hero must ignore it: the hi/lo capsule and
-  // the focus card state TODAY's range, from the daily entry (user report:
-  // "this should show the max and min of today's weather" — the capsule was
-  // printing the current-conditions band instead).
   sandboxWindow.__tdWeatherService = {
     getWeatherData: function () {
-      return {
-        current: { temp: 18, feel: '14°C', wind: 42, uvi: 9, rain: 5, condition: 'Clouds', tempMin: 15, tempMax: 17 },
-        daily: [{ tempMin: -2, tempMax: 9 }],
-      };
+      return { current: { temp: 18, feel: '14°C', wind: 42, uvi: 9, rain: 5, condition: 'Clouds' }, daily: [{ tempMin: -2, tempMax: 9 }] };
     },
   };
-  const writesByBinding = {};
-  const bySel = {};
-  const elementById = {};
-  // Cached selector stub so the #at-hero-wx-warn innerHTML write can be
-  // asserted (Group 4 returns a fresh stub per query, losing the write).
-  function makeSelectorStub(sel) {
-    if (!bySel[sel]) {
-      bySel[sel] = {
-        _sel: sel,
-        set textContent(v) { writesByBinding[sel] = v; },
-        get textContent() { return writesByBinding[sel] || ''; },
-        innerHTML: '', value: '', disabled: false,
-        style: {},
-        classList: {
-          _set: [],
-          add: function (c) { if (this._set.indexOf(c) === -1) this._set.push(c); },
-          remove: function (c) { var i = this._set.indexOf(c); if (i !== -1) this._set.splice(i, 1); },
-          toggle: function () {},
-          contains: function (c) { return this._set.indexOf(c) !== -1; },
-        },
-        addEventListener: function () {},
-        querySelectorAll: function () { return []; },
-      };
-    }
-    return bySel[sel];
-  }
-  function getElementById(id) {
-    if (!elementById[id]) {
-      elementById[id] = {
-        id: id, innerHTML: '', value: '', disabled: false, textContent: '',
-        classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
-        addEventListener: function () {},
-        querySelector: makeSelectorStub,
-        querySelectorAll: function () { return []; },
-      };
-    }
-    return elementById[id];
-  }
-  sandboxWindow.__document__ = { getElementById: getElementById, addEventListener: function () {}, body: {}, head: {} };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  const canvas = sandbox.document.getElementById('shell-canvas-fake');
-
-  // Template structure: the hero weather element is the rich block.
   const hero = sandbox.window.AT_HERO_TEMPLATE;
-  tester.assertContains(hero, 'wx-ico', 'hero weather block has the condition icon slot');
-  tester.assertContains(hero, 'wx-temp', 'hero weather block has the big temp line');
-  // ONE row, no range (user request): the cell states the current reading and
-  // nothing else. The hi/lo bindings were never hydrated on this surface, so
-  // the cell printed a permanent `--° --°` in production; the line is gone
-  // rather than half-wired.
-  tester.assert(!/at-header-wx-hi|at-header-wx-lo|wx-hilo/.test(hero),
-    'hero weather block carries no hi/lo line (it was never hydrated)');
-  tester.assertContains(hero, '.ha-wx-row', 'hero weather block keeps the reading + bell on one row');
-  // The one-line summary ("Clear · feels 29°C · wind 9 km/h") was removed from
-  // the hero capsule at the user's request — the icon, big temp and advisory
-  // bell carry the block. Guard against it being reintroduced.
-  tester.assert(!/at-header-wx-desc|wx-desc/.test(hero), 'hero weather block omits the summary line');
-  tester.assertContains(hero, 'id="at-hero-wx-warn"', 'hero weather block has the warning-chip container');
+  tester.assert(hero.indexOf('ha-telemetry-capsule') === -1, 'hero template omits telemetry capsule');
+  tester.assert(hero.indexOf('id="at-hero-weather"') === -1, 'hero template omits hero weather block');
+  tester.assert(hero.indexOf('id="at-hero-moon"') === -1, 'hero template omits hero moon indicator');
+  tester.assert(hero.indexOf('id="at-hero-wx-demo"') === -1, 'hero template omits hero weather demo badge container');
 
-  sandbox.window.atHydrateHeaderFromDraft(canvas);
-  // New structure: temp is written to .wx-temp-val span via querySelector('.wx-temp-now .wx-temp-val')
-  const wxTempValText = bySel['.wx-temp-now .wx-temp-val'] ? bySel['.wx-temp-now .wx-temp-val'].textContent : '';
-  tester.assertContains(wxTempValText, '18', 'live high temp hydrated');
-  // No range is published to the hero — neither the day's pair (9/-2) nor the
-  // current slot's own band (15/17): the bindings do not exist any more.
-  tester.assert(!writesByBinding['[data-bind="at-header-wx-hi"]']
-    && !writesByBinding['[data-bind="at-header-wx-lo"]'],
-    'nothing is written to a hi/lo binding (the line is gone)');
-  tester.assert(!writesByBinding['[data-bind="at-header-wx-desc"]'], 'nothing is written to the removed weather summary binding');
-  tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'icon derived from Clouds condition');
-  tester.assertContains(writesByBinding['[data-bind="rm-step-icon-weather"]'] || '', '⛅', 'roadmap weather step mirrors the live-condition icon');
-  const warnHtml = bySel['#at-hero-wx-warn'] ? bySel['#at-hero-wx-warn'].innerHTML : '';
-  // Bell-only contract (user request 2026-09): the compact 🚨/⚠️ bell +
-  // count conveys the advisories — the per-advisory chip spans are dropped
-  // from the hero capsule (the bell tooltip names them all).
-  tester.assertContains(warnHtml, 'at-wx-warn-bell high', 'warning icon badge shows the high-severity bell');
-  // The bell is a REAL button now, and a SIBLING of the weather cell: it was a
-  // role=button span INSIDE the cell's own role=button — a control inside a
-  // control, in 22px, with no handler of its own, offering a DIFFERENT
-  // destination (advisories) than the cell (forecast). One affordance, one
-  // destination.
-  tester.assert(/<button[^>]*class="at-wx-warn-bell high"/.test(warnHtml),
-    'the advisory bell is a real <button>, not a span with a synthetic role');
-  tester.assert(!/role="button"/.test(warnHtml) && !/tabindex="0"/.test(warnHtml),
-    'and carries no synthetic role/tabindex shim — a real button needs neither');
-  // The numeric statement of "how many advisories" has ONE owner: the Brief
-  // step's own badge. The bell said "2" in the same banner while the step said
-  // "🚩 1 · ⚠️ 1" — one fact, two counts, two vocabularies.
-  tester.assert(!/at-wx-warn-count/.test(warnHtml),
-    'the bell no longer counts — the Brief step badge owns the number');
-  // The fixture is one severe (wind) + one caution (UV), so the name states the
-  // SPLIT — the same words the step badge and the footer hint use. Removing the
-  // visible count must not remove the information from the accessibility tree.
-  tester.assert(/aria-label="1 severe and 1 caution weather advisories\./.test(warnHtml)
-    && /Review Trip Insights/.test(warnHtml),
-    'and its accessible name states the severity split + names the destination, so a screen reader loses nothing ('
-      + ((warnHtml.match(/aria-label="([^"]*)"/) || [])[1] || '') + ')');
-  tester.assertContains(warnHtml, 'title="High winds — gusts to 42 km/h · High UV at altitude — use SPF 50+"',
-    'warning icon tooltip names the advisories with the real km/h value');
-  tester.assert(!/at-trip-wx-chip/.test(warnHtml), 'hero shows the bell only — no per-advisory chip spans');
-  tester.assert(!/data-wx-chip/.test(warnHtml), 'no data-wx-chip spans in the hero warning block');
-  tester.assert(!/Rain/.test(warnHtml), 'no rain chip when live rain is below threshold');
-  // Hero temp color grading: inline color set on .wx-temp-val via GearKit.tempColorForDisplay.
-  const wxTempValEl = bySel['.wx-temp-now .wx-temp-val'];
-  const hasColor = wxTempValEl && wxTempValEl.style && wxTempValEl.style.color;
-  tester.assert(!!hasColor,
-    'hero temp value is color-graded via inline style (GearKit.tempColorForDisplay)');
-});
-
-// ─── Group 4-Bb: reviewed weather clears the hero warning icon (item 21) ─
-
-// ─── Group 4-Bc: the hero bell names only events INSIDE the trip window ────
-// User request 2026-11: "do not show the header warning if the warning is
-// related to an event that won't happen during the trip's window (active trip
-// only, on the dashboard mode we don't change the behaviour)". The capsule's
-// chips read the CURRENT reading at the origin, so a live trip whose window
-// does not contain now (deployed ahead of its start, or kept open past its end)
-// carried a bell about a day the trip never sees.
-tester.group('Group 4-Bc — the hero bell drops events outside the trip window (Active Trip only)', function () {
-  const futureStart = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
-
-  const bellHtml = function (opts) {
-    opts = opts || {};
-    const sandboxWindow = makeDefaultSandboxWindow();
-    const draft = Object.assign({
-      origin: 'Mt. Whitney, CA',
-      intensity: 'mod',
-      forecastSource: 'live',
-      startDate: futureStart,
-      durationDays: 1,
-    }, opts.draft || {});
-    sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
-    sandboxWindow.__tdWeatherService = {
-      getWeatherData: function () {
-        return {
-          location: 'Mt. Whitney, CA',
-          current: { temp: 18, wind: 52, rain: 80, uvi: 9, condition: 'Rain' },
-        };
-      },
-    };
-    const bySel = {};
-    const selStub = function (sel) {
-      if (!bySel[sel]) {
-        bySel[sel] = {
-          _sel: sel, innerHTML: '', textContent: '', value: '', style: {},
-          classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
-          addEventListener: function () {}, setAttribute: function () {}, removeAttribute: function () {},
-          querySelector: function () { return null; },
-          querySelectorAll: function () { return []; },
-        };
-      }
-      return bySel[sel];
-    };
-    sandboxWindow.__document__ = {
-      getElementById: function (id) {
-        return {
-          id: id, innerHTML: '', textContent: '', value: '', style: {},
-          classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
-          addEventListener: function () {}, setAttribute: function () {}, removeAttribute: function () {},
-          querySelector: selStub,
-          querySelectorAll: function () { return []; },
-        };
-      },
-      addEventListener: function () {}, body: {}, head: {},
-    };
-    const sb = runOrchestratorInSandbox(sandboxWindow);
-    // Module-scope functions are called BARE, so the sandbox global is what they
-    // resolve against (same seam Group 4-Ba uses for atDeriveTripState).
-    sb.atDeriveTripState = function () { return opts.tripState || 'active'; };
-    sb.window.atDeriveTripState = sb.atDeriveTripState;
-    const advisories = opts.advisories || [];
-    sb.atDeriveAdvisories = function () { return advisories; };
-    sb.window.atDeriveAdvisories = sb.atDeriveAdvisories;
-    sb.window.atHydrateHeroWeather(sb.document.getElementById('canvas'), draft);
-    return bySel['#at-hero-wx-warn'] ? bySel['#at-hero-wx-warn'].innerHTML : '';
+  const canvas = {
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
   };
-
-  // (a) The trip starts in three days: today's rain at the trailhead is not an
-  // event this trip will ever see, so the header says nothing.
-  const outside = bellHtml({ advisories: [] });
-  tester.assert(outside.indexOf('at-wx-warn-bell') === -1,
-    'a live trip whose window excludes now carries no hero warning (got "' + outside + '")');
-
-  // (b) An IN-window advisory still raises it: the filter must never silence a
-  // hazard the trip actually meets, and must name the same list the review
-  // dialog reads.
-  const inside = bellHtml({ advisories: [{ icon: '🚩', title: 'High winds — gusts to 52 km/h', severity: 'high' }] });
-  tester.assert(/at-wx-warn-bell high/.test(inside) && inside.indexOf('High winds') !== -1,
-    'an in-window advisory still raises the bell, named from the shared advisory list (got "' + inside + '")');
-  tester.assert(inside.indexOf('Rain likely') === -1,
-    'and the out-of-window current reading is not named beside it');
-
-  // (c) An out-of-window advisory is dropped even when the derivation returns it
-  // (the same `outsideTrip` flag the review dialog and the counts honour).
-  const onlyOutside = bellHtml({ advisories: [{ icon: '🌧️', title: 'Heavy rain — up to 100%', severity: 'high', outsideTrip: true }] });
-  tester.assert(onlyOutside.indexOf('at-wx-warn-bell') === -1,
-    'an outsideTrip row raises no bell');
-
-  // (d) The DASHBOARD capsule keeps its behaviour: its hero mirrors the weather
-  // it is showing, window or not (user request: dashboard unchanged).
-  const dash = bellHtml({ tripState: 'pre-deploy', advisories: [] });
-  tester.assert(dash.indexOf('at-wx-warn-bell') !== -1,
-    'a non-active surface still states the current reading (the dashboard path is unchanged)');
-});
-
-tester.group('Group 4-Bb — confirming the weather step removes the hero warning icon + chips', function () {
-  const sandboxWindow = makeDefaultSandboxWindow();
-  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-    origin: 'Mt. Whitney, CA',
-    intensity: 'mod',
-    forecastSource: 'live',
-  }));
-  sandboxWindow.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
-    weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy',
-  }));
-  sandboxWindow.__tdWeatherService = {
-    getWeatherData: function () {
-      return {
-        current: { temp: 18, feel: '14°C', wind: 32, uvi: 9, rain: 5, condition: 'Clouds' },
-        daily: [{ tempMin: -2 }],
-      };
-    },
-  };
-  const bySel = {};
-  const elementById = {};
-  function makeSelectorStub(sel) {
-    if (!bySel[sel]) {
-      bySel[sel] = {
-        _sel: sel,
-        innerHTML: '', value: '', disabled: false,
-        textContent: '',
-        set style(v) { this._style = v; },
-        get style() { if (!this._style) this._style = {}; return this._style; },
-        classList: { add: function () {}, remove: function () {}, toggle: function () {} },
-        addEventListener: function () {},
-        querySelectorAll: function () { return []; },
-      };
-    }
-    return bySel[sel];
-  }
-  function getElementById(id) {
-    if (!elementById[id]) {
-      elementById[id] = {
-        id: id, innerHTML: '', value: '', disabled: false, textContent: '',
-        style: {},
-        classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
-        addEventListener: function () {},
-        querySelector: makeSelectorStub,
-        querySelectorAll: function () { return []; },
-      };
-    }
-    return elementById[id];
-  }
-  sandboxWindow.__document__ = { getElementById: getElementById, addEventListener: function () {}, body: {}, head: {} };
-  const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  const canvas = sandbox.document.getElementById('shell-canvas-fake');
-
-  sandbox.window.atHydrateHeaderFromDraft(canvas);
-  const warnEl = bySel['#at-hero-wx-warn'];
-  tester.assert(warnEl && warnEl.innerHTML === '',
-    'reviewed weather: hero warning container is emptied (no icon, no chips)');
-  tester.assert(warnEl && warnEl.style && warnEl.style.display === 'none',
-    'reviewed weather: hero warning container is hidden');
+  let threw = null;
+  try {
+    sandbox.window.atHydrateHeaderFromDraft(canvas);
+    sandbox.window.atHydrateHeroWeather(canvas, { origin: 'Mt. Whitney, CA', intensity: 'mod', forecastSource: 'live' });
+  } catch (e) { threw = e && e.message ? e.message : String(e); }
+  tester.assert(!threw, 'hero hydration tolerates removed telemetry capsule' + (threw ? ' (' + threw + ')' : ''));
 });
 
 // ─── Group 4-C: hero weather block CSS contract (mockup .trip-weather port) ──
@@ -2130,32 +1854,12 @@ tester.group('Group 4-C2 — current-location pill holds its content width', fun
 // clickable straight into the API-key configuration.
 tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the weather key is missing', function () {
   const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  tester.assert(/id="at-hero-wx-demo"/.test(mjsSrc),
-    'hero template carries the wx-demo badge container');
   tester.assert(/function atWeatherDemoBadge/.test(mjsSrc)
     && /PluginKeyAvailability/.test(mjsSrc) && /computeStatus\('weather'\)/.test(mjsSrc)
-    // Unified demo badge (2026-08): canonical widget-style markup — the
-    // badge is role=button + data-gp-action and its click opens the shared
-    // DemoDataDialog (whose "Add API key" button deep-links to the
-    // OpenWeather key config via DemoDataDialog.openApiKeyConfig).
     && /data-gp-action=\"demo-api-keys\"/.test(mjsSrc)
     && /role=\"button\"/.test(mjsSrc) && /tabindex=\"0\"/.test(mjsSrc)
     && /DemoDataDialog\.open/.test(mjsSrc),
     'atWeatherDemoBadge detects the missing key via the canonical PKA seam + renders the canonical button badge');
-  // User request: the demo badge is an OVERLAY pinned to the top-right
-  // corner of the telemetry capsule (floats above the capsule chrome like a
-  // corner badge) — it must be absolutely positioned within the capsule and
-  // the capsule itself must be the positioning context.
-  const atCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
-  tester.assert(/\.ha-telemetry-capsule \{[^}]*?position: relative;/.test(atCss),
-    'telemetry capsule is the positioning context for the overlay badge');
-  tester.assert(/\.ha-telemetry-capsule #at-hero-wx-demo \{[^}]*?position: absolute;[^}]*?top: -1[0-9]px;[^}]*?right: -?\d+px;/.test(atCss),
-    'hero wx-demo badge overlays the capsule TOP-RIGHT corner (absolute, pinned top+right)');
-  // User request: the overlay badge must sit clearly above the capsule
-  // (top nudged further up than the original -9px) and use a SOLID fill —
-  // the shared translucent gold wash reads as muddy over the capsule.
-  tester.assert(/\.ha-telemetry-capsule #at-hero-wx-demo \.plugin-demo-badge \{[^}]*?background: #[0-9a-fA-F]{6};/.test(atCss),
-    'hero wx-demo badge is solid (hex fill, not a translucent rgba wash)');
 
   // 1) Key missing (plugin ON) → gold Demo data badge + key-config deep-link.
   const w1 = makeDefaultSandboxWindow();
@@ -3000,9 +2704,6 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   const hooks = [
     ['data-i18n-aria-label="at.hero.overview"', 'section aria-label'],
     ['data-i18n-aria-label="at.hero.more.label"', 'overflow-menu button aria-label'],
-    ['data-i18n-aria-label="at.hero.wx.aria"', 'weather cell aria-label'],
-    ['data-i18n-aria-label="at.hero.moon.aria"', 'moon indicator aria-label'],
-    ['data-i18n="at.hero.wx.now"', 'weather "Now" tag'],
     ['data-i18n="at.outbox.pending"', 'outbox pill label'],
     ['data-i18n="at.hero.chips.loading"', 'collapsed-chips placeholder'],
     ['data-i18n="at.more.socialShare"', 'Social Share Card item'],
@@ -3036,7 +2737,7 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   // dead-seam class this pass fixed elsewhere.
   const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
   const keys = ['at.hero.overview', 'at.hero.more.label', 'at.hero.wx.aria', 'at.hero.wx.now',
-    'at.hero.moon.aria', 'at.hero.chips.loading', 'at.hero.titleFallback',
+    'at.hero.chips.loading', 'at.hero.titleFallback',
     'at.hero.activeSuffix', 'at.more.socialShare', 'at.more.addToCalendar',
     'at.more.exportPdf', 'at.more.discard'];
   for (const key of keys) {
@@ -16947,16 +16648,8 @@ tester.group('Group 39 — tdTrailLaunched persists: reload resumes on the Journ
 tester.group('Group 41 — hero timer carries its context sublabel (was missing from template)', function () {
   const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const tpl = sb.window.AT_HERO_TEMPLATE || '';
-  tester.assert(tpl.indexOf('id="at-hero-timer-sub"') !== -1
-    && tpl.indexOf('data-bind="at-hero-timer-sub"') !== -1,
-    'hero template contains the timer context sublabel element');
-  // User request: the context label ("Starts in") is rendered BEFORE the
-  // countdown value — the stack's sub element precedes the timer element,
-  // matching the mockup "Starts in 14h" reading order.
-  const subIdx = tpl.indexOf('at-hero-timer-sub');
-  const timerIdx = tpl.indexOf('id="at-hero-timer"');
-  tester.assert(subIdx !== -1 && timerIdx !== -1 && subIdx < timerIdx,
-    'hero template renders the context label BEFORE the counter (user request)');
+  tester.assert(tpl.indexOf('ha-telemetry-capsule') === -1,
+    'hero template omits telemetry capsule (timer integrated into roadmap state)');
 
   // User request: the timer value shows days/hours/minutes once it crosses
   // 24h ("4d 8h 58m") instead of an unreadable 104:58:15.
