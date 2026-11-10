@@ -1591,7 +1591,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(
         h + '<div class="fcf-empty">' +
           '<p class="fcf-empty-text">Set your home location to see the weather forecast.</p>' +
-          '<button type="button" class="ul-cta ul-cta--primary" id="fcf-set-location-btn" aria-label="Set home location to enable forecast"><span>📍 Set Location</span></button>' +
+          '<button type="button" class="ul-cta ul-cta--primary" id="fcf-set-location-btn" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.forecast.setLocationAria', 'Set home location to enable forecast')) || 'Set home location to enable forecast')) + '"><span>📍 ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.forecast.setLocation', 'Set Location')) || 'Set Location')) + '</span></button>' +
         '</div>', 'forecast-full-widget'
       );
       var cta = slotEl.querySelector('#fcf-set-location-btn');

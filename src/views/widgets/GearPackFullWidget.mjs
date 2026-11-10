@@ -159,7 +159,7 @@ import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, _normGear
           '<span class="at-insp-panel-icon" aria-hidden="true">🎒</span>' +
           '<span class="at-insp-panel-title" id="at-insp-gear-pack-title" data-i18n="widget.title.gearPack">Gear Pack</span>' +
           '<span class="at-insp-panel-badge" data-bind="at-insp-gear-pack-badge">--/--</span>' +
-          '<button type="button" class="gp-export-pdf-btn" data-gp-export-pdf aria-label="Export Gear Pack as PDF" title="Export Gear Pack as PDF">🖨️</button>' +
+          '<button type="button" class="gp-export-pdf-btn" data-gp-export-pdf aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.exportPdfAria', 'Export this pack list as a PDF')) || 'Export this pack list as a PDF')) + '" title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.exportPdfAria', 'Export this pack list as a PDF')) || 'Export this pack list as a PDF')) + '">🖨️</button>' +
         '</div>' +
         '<div class="at-insp-gear-pack-body" id="at-insp-gear-pack-body"></div>' +
       '</div>';

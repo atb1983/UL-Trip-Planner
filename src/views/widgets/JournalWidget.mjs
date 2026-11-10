@@ -1814,7 +1814,7 @@ function mountJournalWidget(slotEl, props) {
             '<span class="w-meta">' + _esc(dict.activeFieldLog) + '</span>' +
           '</div>' +
           '<div class="w-controls">' +
-            '<button type="button" class="w-ctrl-btn" title="Widget Options" aria-label="Widget Options">⋯</button>' +
+            '<button type="button" class="w-ctrl-btn" title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.common.options', 'Widget Options')) || 'Widget Options')) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.common.options', 'Widget Options')) || 'Widget Options')) + '">⋯</button>' +
           '</div>' +
         '</div>'));
 

@@ -1522,7 +1522,7 @@ function _atfBriefDayPillsHtml(days, draft, briefDayIdx) {
   // aria-pressed carries the active day to assistive tech (the class alone
   // is visual only); the row is a group of toggle buttons, not a tablist,
   // because it filters a single card instead of owning panels.
-  var html = '<div class="jfs-day-pills atf-day-pills" role="group" aria-label="Trip day tabs">';
+  var html = '<div class="jfs-day-pills atf-day-pills" role="group" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripDayTabs', 'Trip day tabs')) || 'Trip day tabs')) + '">';
   html += '<button type="button" class="jfs-pill-btn' + (briefDayIdx == null ? ' active' : '') + '" aria-pressed="' + (briefDayIdx == null ? 'true' : 'false') + '" data-atf-bday="all">' + _esc(_t('widget.activeTrip.tabs.all', 'All')) + '</button>';
   for (var i = 0; i < winDays.length; i++) {
     var d = winDays[i];
