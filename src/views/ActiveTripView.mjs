@@ -1534,65 +1534,7 @@ var AT_HERO_TEMPLATE = `
      </div>
     <div class="ha-spacer"></div>
   </div>
-  <!-- Compact telemetry capsule (right of the title/chip stack — spans both
-       rows so it stays centered against the combined block). Weather + timer
-       stay on one row like the mockup; detailed warnings remain in briefing
-       surfaces. -->
-  <div class="ha-telemetry-capsule">
-      <!-- Moon phase indicator: shown only during dark hours (sunset–sunrise).
-           Displays a real moon-phase SVG glyph computed from LunarUtils. -->
-      <div class="ha-tel-moon" id="at-hero-moon" style="display:none;" aria-label="Moon phase" data-i18n-aria-label="at.hero.moon.aria">
-        <svg class="moon-svg" viewBox="0 0 100 100" width="28" height="28" aria-hidden="true">
-          <defs>
-            <clipPath id="moon-clip"><circle cx="50" cy="50" r="48"/></clipPath>
-          </defs>
-          <circle cx="50" cy="50" r="48" fill="#e2e8f0"/>
-          <circle class="moon-shadow" cx="50" cy="50" r="48" fill="#0f172a" clip-path="url(#moon-clip)"/>
-        </svg>
-        <span class="moon-label" data-bind="at-hero-moon-label"></span>
-      </div>
-      <!-- Cell 1: Weather — ONE row: condition icon + the current temperature
-           (+ the advisory bell beside it). The daily hi/lo line was removed
-           (user request: "remove the min and max temperatures"): the hero is a
-           glance reading and the range belongs to the Forecast briefing, so
-           the cell no longer prints a second line of numbers that nothing on
-           this surface can act on. -->
-      <div class="ha-tel-cell ha-tel-wx">
-        <div class="ha-wx-row">
-          <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" data-i18n-aria-label="at.hero.wx.aria" hidden style="display:none">
-            <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
-            <div class="wx-main">
-              <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag" data-i18n="at.hero.wx.now">Now</span> <span class="wx-temp-val">--°C</span></div>
-            </div>
-          </div>
-          <!-- The advisory bell is a SIBLING of the weather cell, never a child
-               of it. It used to be a role=button / tabindex=0 span INSIDE the
-               weather cell's own role=button — a control inside a control: a
-               second tab stop announcing an action the parent already offers, in
-               a 22px box, and one the bell itself never handled (it only worked
-               by bubbling). Worse, the two offered DIFFERENT destinations: the
-               cell opens the Forecast briefing, the bell means "show me the
-               advisories". One affordance, one destination — the cell is the
-               forecast, the bell is the advisories review. -->
-          <div class="wx-warn" id="at-hero-wx-warn"></div>
-        </div><!-- /.ha-wx-row -->
-      </div>
-      <div class="ha-telemetry-sep" aria-hidden="true"></div>
-      <!-- Cell 2: Timer — two lines.
-           Line 1: context label ("Starts in" / "Elapsed since deploy").
-           Line 2: countdown / countup value. -->
-      <div class="ha-tel-cell ha-tel-timer ha-timer-stack" style="display:none">
-        <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
-        <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
-      </div>
-      <!-- Demo / API-key badge: hydrated by atHydrateHeroWeather with the
-           canonical plugin-demo-badge when the weather plugin has no
-           OpenWeather key (same strategy as the Gear Pack / Forecast cards —
-           click goes to the API-key configuration). Lives inside the
-           telemetry capsule next to the weather + timer cluster (user
-           request). -->
-      <div class="wx-demo" id="at-hero-wx-demo"></div>
-  </div>
+
   <!-- Mission score + ⋯ menu (far-right, centered against the combined
        title/chip block). -->
   <div class="ha-row1-end">
