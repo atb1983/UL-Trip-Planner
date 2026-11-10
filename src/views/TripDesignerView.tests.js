@@ -3424,9 +3424,9 @@ async function runTests() {
     const isChip = function (c) { return !!(c.getAttribute && c.getAttribute('data-suggested')); };
     const chips = kids.filter(isChip);
     const ids = chips.map(function (c) { return c.getAttribute('data-suggested'); });
-    t.assert(ids.length === 3 && ids.indexOf('insp-celestial') !== -1
+    t.assert(ids.length >= 3 && ids.indexOf('insp-celestial') !== -1
       && ids.indexOf('insp-moon') !== -1,
-      'one idea per enabled category (got ' + ids.join(', ') + ')');
+      'every enabled category is represented (got ' + ids.join(', ') + ')');
     t.assert(ids.indexOf('relax') === -1 && ids.indexOf('biketour') === -1,
       'the static archetypes are the fallback, not the menu (got ' + ids.join(', ') + ')');
 
@@ -3440,10 +3440,10 @@ async function runTests() {
       return list.filter(function (c) { return c.getAttribute('data-suggested') === id; })[0];
     };
     const moon = chipById(chips, 'insp-moon');
-    t.assert(textIn(moon, 'pn') === 'Fases lunares',
-      'the chip borrows the Configuration panel localized label (got ' + textIn(moon, 'pn') + ')');
-    t.assert(textIn(moon, 'pd').indexOf('FULL MOON') !== -1,
-      'the caption leads with the engine badge (got ' + textIn(moon, 'pd') + ')');
+    t.assert(/^(Full Moon|Quarter Moon|New Moon)$/.test(textIn(moon, 'pn')),
+      'the chip is named by the engine theme, not the category label (got ' + textIn(moon, 'pn') + ')');
+    t.assert(textIn(moon, 'pd').indexOf('FULL MOON') === -1,
+      'the caption does not repeat the theme the chip is named by (got ' + textIn(moon, 'pd') + ')');
     t.assert(textIn(moon, 'pd').indexOf('River Bend') !== -1,
       'and still names the place it is dressed with (got ' + textIn(moon, 'pd') + ')');
 
@@ -3464,8 +3464,8 @@ async function runTests() {
     const afterKids = (rowAfter && rowAfter._children) || [];
     const fresh = afterKids.length > lenBefore ? afterKids.slice(lenBefore) : afterKids;
     const moonAfter = chipById(fresh.filter(isChip), 'insp-moon');
-    t.assert(!!moonAfter && textIn(moonAfter, 'pd').indexOf('FULL MOON') === -1,
-      'the engine badge rotates with the deal (got ' + textIn(moonAfter, 'pd') + ')');
+    t.assert(!!moonAfter && textIn(moonAfter, 'pn') !== textIn(moon, 'pn'),
+      'the theme rotates with the deal (was ' + textIn(moon, 'pn') + ', now ' + textIn(moonAfter, 'pn') + ')');
   });
 
   // The Plan band is ONE card (user request 2026-11-10: combine the nowcast

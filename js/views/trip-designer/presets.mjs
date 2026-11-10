@@ -382,32 +382,106 @@ function _tdReadInspirationIdeas(deal) {
   // without the In-App Map, so its idea leaves the row with the plugin (user
   // request). Read per render, so a live plugin toggle re-deals the row.
   var mapOn = (typeof tdIsPluginEnabled === 'function') ? tdIsPluginEnabled('map') : true;
-  var out = [];
+  // Every enabled category contributes UP TO three of its own badges, dealt
+  // round-robin so each category is represented before any category repeats
+  // (user request 2026-11: the row always showed the same two category titles).
+  // The badge is the idea's NAME now — "New Frontier", "Full Moon" — because
+  // that is the phrase the Inspiration engine itself puts on a card; the
+  // category stays as the popover's Trip line.
+  var dealt = [];
   for (var i = 0; i < cats.length; i++) {
     var c = cats[i] || {};
     if (c.key === 'routes' && !mapOn) continue;
     var shape = shapes[c.key];
     if (!shape || c.enabled === false || !c.badges || !c.badges.length) continue;
-    out.push({
-      id: 'insp-' + c.key,
-      // Reuse the Configuration panel's own labels, so the row and the panel a
-      // reader configures it from name the same idea. Falls back to the
-      // engine's label, then the key.
-      ideaKey: labelKeys[c.key] || '',
-      icon: c.icon || '🌍',
-      name: c.label || c.key,
-      // The category's ideas rotate with the deal: 'Golden Hour' one press,
-      // 'Blue Hour' the next — the engine's own badges, not new copy.
-      badge: c.badges[((deal || 0) + i) % c.badges.length],
-      activity: shape.activity,
-      durationDays: shape.durationDays,
-      crew: 'solo',
-      distance: shape.distance,
-      packWeight: shape.packWeight,
-      tripName: c.label || c.key
+    // The deal rotates WHICH badge leads each category, so re-dealing changes
+    // the names on screen, not just their order.
+    var start = ((deal || 0) + i) % c.badges.length;
+    dealt.push({
+      cat: c,
+      shape: shape,
+      badges: c.badges.slice(start).concat(c.badges.slice(0, start))
     });
   }
+  var out = [];
+  var MAX_IDEAS = 6;
+  var rounds = 0;
+  for (var d = 0; d < dealt.length; d++) rounds = Math.max(rounds, dealt[d].badges.length);
+  for (var round = 0; round < rounds && out.length < MAX_IDEAS; round++) {
+    for (var di = 0; di < dealt.length && out.length < MAX_IDEAS; di++) {
+      var entry = dealt[di];
+      var badge = entry.badges[round];
+      if (!badge) continue;
+      // Shape variety: the same badge dealt again states a different window,
+      // so a re-deal changes the numbers as well as the names. The factor is
+      // deterministic (no randomness in a render), which keeps the row
+      // assertable while it still moves with every deal.
+      var factors = [1, 1.5, 0.8];
+      var factor = factors[((deal || 0) + di + round) % factors.length];
+      var distance = Math.max(4, Math.round((entry.shape.distance * factor) / 5) * 5);
+      var durationDays = entry.shape.durationDays
+        + ((((deal || 0) + di + round) % 2 === 1 && entry.shape.durationDays < 5) ? 1 : 0);
+      out.push({
+        // The FIRST idea keeps the historical id, so a chip a reader already
+        // knows still resolves; extras are numbered from 1.
+        id: 'insp-' + entry.cat.key + (round === 0 ? '' : '-' + round),
+        ideaKey: '',
+        icon: entry.cat.icon || '🌍',
+        name: _tdIdeaBadgeLabel(badge),
+        // The popover's Theme line names the engine's badge; the Trip line
+        // names the category, still localized from the Configuration panel.
+        badge: _tdIdeaBadgeLabel(badge),
+        activity: entry.shape.activity,
+        durationDays: durationDays,
+        crew: 'solo',
+        distance: distance,
+        packWeight: entry.shape.packWeight,
+        tripName: labelKeys[entry.cat.key]
+          ? tdResolveBadgeText(labelKeys[entry.cat.key], entry.cat.label || entry.cat.key)
+          : (entry.cat.label || entry.cat.key),
+        // The builder resolves an archetype's trip name from its chip name;
+        // an idea's trip name is the CATEGORY, so it keeps what it was given.
+        tripNameFromCategory: true
+      });
+    }
+  }
   return out;
+}
+
+/** The engine's badges are ALL-CAPS widget phrases; a chip TITLE is a name, so
+ *  it is title-cased ("NEW FRONTIER" → "New Frontier"). */
+function _tdTitleCaseBadge(badge) {
+  return String(badge || '').trim().toLowerCase().replace(/(^|\s)([a-z])/g, function (m, sp, ch) {
+    return sp + ch.toUpperCase();
+  });
+}
+
+// Engine badge → idea-title key. The engine ships badges as ALL-CAPS copy;
+// the row shows the same idea as a title, localized. An unknown badge (the
+// engine can grow one) falls back to the title-cased badge, never to nothing.
+var _tdIdeaBadgeKeys = {
+  'CELESTIAL WINDOW': 'celestialWindow',
+  'NEW MOON': 'newMoon',
+  'FULL MOON': 'fullMoon',
+  'QUARTER MOON': 'quarterMoon',
+  'NEW FRONTIER': 'newFrontier',
+  'RURAL AWARENESS': 'ruralAwareness',
+  'MOUNTAIN MISSION': 'mountainMission',
+  'LOCAL EXPLORATION': 'localExploration',
+  'GOLDEN HOUR': 'goldenHour',
+  'BLUE HOUR': 'blueHour',
+  'SPRING BLOOMS': 'springBlooms',
+  'SUMMER LIGHT': 'summerLight',
+  'AUTUMN COLOURS': 'autumnColours',
+  'WINTER CONTRAST': 'winterContrast',
+  'SAVED ROUTE': 'savedRoute'
+};
+
+function _tdIdeaBadgeLabel(badge) {
+  var fallback = _tdTitleCaseBadge(badge);
+  var key = _tdIdeaBadgeKeys[String(badge || '').trim().toUpperCase()];
+  if (!key) return fallback;
+  return tdResolveBadgeText('designer.preset.idea.' + key, fallback);
 }
 
 // The ONE definition of the six archetype trips. The suggested chips are built
@@ -725,7 +799,11 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // and place, not just shape). Theme first — it is the part that makes a
     // shape an idea — then the shape, then the place it is dressed with.
     // Skip generic/empty themes like "Other".
-    var themeToShow = (sug.theme && String(sug.theme).trim().toLowerCase() !== 'other') ? sug.theme : '';
+    // Skip a theme that merely repeats the chip's own name (the Inspiration
+    // row names the chip after its theme now), and the generic "Other".
+    var themeLc = String(sug.theme || '').trim().toLowerCase();
+    var nameLc = String(sug.name || '').trim().toLowerCase();
+    var themeToShow = (sug.theme && themeLc !== 'other' && themeLc !== nameLc) ? sug.theme : '';
     if (sug.dest) {
       sug.desc = (themeToShow ? themeToShow + ' · ' : '') + sug.desc + ' · ' + sug.dest;
     } else if (themeToShow) {
@@ -759,7 +837,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // generates it from activity + destination.
     if (s.activity !== 'custom') {
       s.name = tdResolveBadgeText(s.ideaKey || ('designer.preset.suggest.' + s.id), s.name);
-      s.tripName = s.name;
+      // An idea that already carries the trip name keeps it (the Inspiration
+      // row names the trip after the CATEGORY while the chip name is the
+      // theme); archetypes name the trip after themselves.
+      if (!s.tripNameFromCategory) s.tripName = s.name;
     }
     var btn = document.createElement('button');
     btn.type = 'button';
