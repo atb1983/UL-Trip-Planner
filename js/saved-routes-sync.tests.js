@@ -169,6 +169,18 @@ async function main() {
       'the tombstone suppresses the server row until its delete is retried');
   }
 
+  // 6b. A push never re-uploads a route whose delete is still owed.
+  {
+    const env = makeEnv({ tombstones: [{ id: 'dead', at: 1 }] });
+    await env.sandbox.pushSavedRoutes([
+      { id: 'dead', name: 'Deleted but still on a stale surface' },
+      { id: 'live', name: 'Live' },
+    ]);
+    const saved = env.calls.filter((c) => c[0] === 'saveSavedRoute').map((c) => String(c[1] && c[1].id));
+    assert(saved.join(',') === 'live',
+      'a push re-uploaded a route whose delete is still owed — the tombstoned row is recreated in the account');
+  }
+
   // 6. Writer events drive uploads without a window global.
   {
     const env = makeEnv();

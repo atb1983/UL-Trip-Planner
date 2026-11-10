@@ -347,6 +347,64 @@ function _offlineCacheRead(method, args) {
     method, _offlineCacheParams(args), 'method', 'API.rpc');
 }
 
+// ── Cross-tab mutation signal ─────────────────────────────────────────
+// A successful mutation changes the ACCOUNT, so every other tab is now
+// painting a stale mirror. This announces the domain on `td:domain-mutated`
+// and `js/cross-tab-sync.mjs` carries it to the other tabs, where
+// `appDataStore` revalidates that domain through its registered hydrate.
+//
+// The map is the client half of `server/rpc/sync-revisions.js`
+// `MUTATION_DOMAINS`: same methods, same domain names, so one vocabulary
+// describes a change on both sides of the wire. Only success announces — the
+// throw paths below return before this runs, so a rejected mutation never makes
+// another tab refresh to no purpose.
+const RPC_MUTATION_DOMAINS = {
+  // Crew roster
+  saveCrewMember: 'crew',
+  deleteCrewMember: 'crew',
+  reorderCrewMembers: 'crew',
+
+  // Calendar / future trips
+  savePlannedTrip: 'plannedTrips',
+  deletePlannedTrip: 'plannedTrips',
+
+  // Saved routes
+  saveSavedRoute: 'savedRoutes',
+  deleteSavedRoute: 'savedRoutes',
+
+  // Favourites
+  saveFavouritePlace: 'favourites',
+  deleteFavouritePlace: 'favourites',
+  deleteFavoritePlace: 'favourites',
+  updateFavoriteNote: 'favourites',
+  updateFavoritePlace: 'favourites',
+  addFavoritePlaceEnriched: 'favourites',
+  saveMultipleFavoritePlaces: 'favourites',
+
+  // Gear closet
+  addGearItemServer: 'gear',
+  editGearItemServer: 'gear',
+  deleteGearItemServer: 'gear',
+  importGearBatch: 'gear',
+  importGearItemsBulk: 'gear',
+  bulkModifyGearLibraryCsvServer: 'gear',
+  setGearWeightTypeServer: 'gear',
+  toggleMultipleItemsPacked: 'gear',
+  seedCategoryServer: 'gear',
+};
+
+/** Announce the domain a successful mutation invalidated (browser only). */
+function _announceMutationDomain(method) {
+  if (typeof window === 'undefined') return;
+  if (!Object.prototype.hasOwnProperty.call(RPC_MUTATION_DOMAINS, method)) return;
+  try {
+    if (typeof window.CustomEvent !== 'function' || typeof window.dispatchEvent !== 'function') return;
+    window.dispatchEvent(new window.CustomEvent('td:domain-mutated', {
+      detail: { method: method, domain: RPC_MUTATION_DOMAINS[method] },
+    }));
+  } catch (_) { /* coordination is best-effort; the write already succeeded */ }
+}
+
 export async function rpc(method, ...args) {
   if (typeof method !== 'string' || method.length === 0) {
     throw new Error('API.rpc: method name must be a non-empty string');
@@ -435,6 +493,9 @@ export async function rpc(method, ...args) {
     throw errObj;
   }
   _offlineCachePut(method, args, data.result);
+  // The write is in: tell the other tabs, so their mirrors are refreshed
+  // instead of being silently stale until they are next foregrounded.
+  _announceMutationDomain(method);
   return data.result;
 }
 

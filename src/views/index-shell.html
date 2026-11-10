@@ -404,6 +404,11 @@
   <script type="module" src="/js/plugin-event-bus.mjs"></script>
   <script type="module" src="/js/cached-rpc.mjs"></script>
   <script type="module" src="/js/offline-outbox.mjs"></script>
+  <!-- Cross-tab change relay (js/cross-tab-sync.mjs). A mutation this tab
+       wrote announces its domain; the other tabs hear it and revalidate that
+       domain through appDataStore's registry. No window bridge — the events are
+       the interface. Loaded here, before any surface can mutate. -->
+  <script type="module" src="/js/cross-tab-sync.mjs"></script>
   <!-- Network bandwidth monitor (WindowNetworkMonitorService.mjs) — the
        documented window.NetworkMonitor singleton bridge (docs/app-feature-handbook.md
        §2). Loads as a real module script (its own module instance, like the
