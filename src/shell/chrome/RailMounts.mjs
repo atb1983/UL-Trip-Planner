@@ -1106,12 +1106,9 @@ function globalMountRail(container) {
       return '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>';
     };
 
-    // `opts.footerSlot` renders the COPY WITHOUT the subtext: the footer's items
-    // are a fixed 48/52px tall (see the bottomHtml comments), so a two-line copy
-    // would be clipped by that height rather than fit it. The label keeps its
-    // data-i18n hook, so the locale walker reaches it exactly as before. Same
-    // shape as the deployed rail's footer button — the two rails share this
-    // renderer on purpose.
+    // `opts.footerSlot` can suppress subtext for fixed-height footer items
+    // (e.g. Preferences). Footer tool tabs like Travel Helper keep their
+    // subtext in labels mode so the translated description remains visible.
     const tabHtmlFor = (tab, opts) => {
       const footerSlot = !!(opts && opts.footerSlot);
       const subtext = footerSlot ? '' : _railSubtext(tab.id, tab.subtext || railSubtextByTab.get(tab.id) || '');
@@ -1182,9 +1179,12 @@ function globalMountRail(container) {
       // The footer reads "… Travel Helper ⚙ Preferences" from the top: the same
       // order the deployed rail's footer paints, and the same reason — an
       // emergency surface must not be the entry a long list scrolls away.
+      // Footer tool tabs (Travel Helper) keep their subtext in labels mode so
+      // the translated one-line description is visible; footer item height is
+      // relaxed in CSS to accommodate it.
       bottomHtml = sepMarker
-        + footerToolTabs.map(function (tab) { return tabHtmlFor(tab, { footerSlot: true }); }).join('')
-        + (preferencesTab ? tabHtmlFor(Object.assign({}, preferencesTab, { separator: false })) : '');
+        + footerToolTabs.map(function (tab) { return tabHtmlFor(tab); }).join('')
+        + (preferencesTab ? tabHtmlFor(Object.assign({}, preferencesTab, { separator: false }), { footerSlot: true }) : '');
     } else if (isDeployed) {
         const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
         // Pinned top (Trip Designer) was removed — the canvas-head

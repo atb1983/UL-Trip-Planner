@@ -13397,8 +13397,9 @@ function atHydrateHeaderFromDraft(canvas) {
     }
   }
   atHydrateHeroStat(canvas, 'day', dayLabel);
-  atHydrateHeroStat(canvas, 'intensity', intensityVal
-    ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
+  var _atIntKey = ({ low: 'designer.what.intensity.low', mod: 'designer.what.intensity.mod', high: 'designer.what.intensity.high', veryHigh: 'designer.what.intensity.veryHigh', 'very-high': 'designer.what.intensity.veryHigh' })[intensityVal] || '';
+  var _atIntLabel = intensityVal ? (((typeof window !== 'undefined' && window.globalT && _atIntKey && window.globalT(_atIntKey, null)) || '') !== _atIntKey && _atIntKey ? window.globalT(_atIntKey, intensityVal) : (intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1))) : '';
+  atHydrateHeroStat(canvas, 'intensity', _atIntLabel);
   // Rich hero weather block (condition icon + hi/lo temps + summary +
   // warning chips). Uses live weather when available; falls back to the
   // intensity heuristic otherwise.
