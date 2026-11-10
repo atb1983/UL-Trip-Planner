@@ -2069,9 +2069,10 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
   var detailEl = card.querySelector('[data-bind="nowcast-detail"]');
 
   if (alerts.length === 0) {
-    // No significant changes
+    // No significant changes. `--calm` names the resting state so the icon can
+    // sit quieter than an alert's (styling lives in the view's nowcast block).
     nowcastEl.hidden = false;
-    nowcastEl.className = 'td-nowcast';
+    nowcastEl.className = 'td-nowcast td-nowcast--calm';
     if (icoEl) icoEl.textContent = '✅';
     if (msgEl) msgEl.textContent = tdI18nText('designer.env.nowcast.calm', 'No significant changes expected in the next hour');
     if (detailEl) detailEl.textContent = '';
