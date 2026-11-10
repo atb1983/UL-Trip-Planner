@@ -4292,6 +4292,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // of the raw lat/lon pair (user request).
     // Shell topbar — interactive pill labels + state CTA copy (ChromeMounts.mjs).
     'shell.topbar.viewWeather': 'View weather details',
+    // The pill is temperature-only (user request 2026-11); this is its
+    // accessible name before/with the reading.
+    'shell.topbar.weatherNow': 'Current weather',
     'shell.topbar.setHomeBase': 'Set home base',
     'shell.topbar.weatherSource': 'Weather data source',
     'shell.topbar.weatherSetLoc': 'Set home base location',
@@ -14282,6 +14285,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // the raw lat/lon pair.
     // Etiquetas y estados de la barra superior (ChromeMounts.mjs).
     'shell.topbar.viewWeather': 'Ver detalles del tiempo',
+    'shell.topbar.weatherNow': 'Tiempo actual',
     'shell.topbar.setHomeBase': 'Establecer base',
     'shell.topbar.weatherSource': 'Origen de datos del tiempo',
     'shell.topbar.weatherSetLoc': 'Establecer ubicación base',

@@ -160,16 +160,18 @@ function _isWeatherPluginEnabled() {
 /**
  * Whether the topbar weather pill may paint at all.
  *
- * RETIRED (user request: the sunrise/sunset/temp/sync readout "is too
- * distracting" — hide it). It was opt-in before, keyed on an explicit stored
- * `plugin_weather === 'true'`, but that key is ALSO what enabling the Weather
- * plugin writes, so every reader who turned the plugin on got the pill back.
- * It now never paints; the markup stays in the topbar with `hidden` so the
- * element and its sync span remain addressable, and the weather plugin itself
- * is untouched — forecasts and the dashboard widget keep working.
+ * BACK ON (user request 2026-11: "put the topbar weather pill back, but only
+ * show the current temp — we don't need the rest"). The pill is
+ * TEMPERATURE-ONLY now: sunrise/sunset, the sync label and the placeholder
+ * dot are gone. It used to be opt-in keyed on an explicit stored
+ * `plugin_weather === 'true'`, which is the same key enabling the Weather
+ * plugin writes — so the gate is gone rather than guessed at. The renderer
+ * still hides the pill when there is no reading to show (no home base, no
+ * weather key, or the fetch has not landed), which is why the template ships
+ * `hidden` and the fetch unhides it.
  */
 function _isTopbarWeatherOptedIn() {
-  return false;
+  return true;
 }
 
 /**
@@ -755,10 +757,18 @@ function _fetchTopbarCurrentTemp(weatherPill) {
           && weatherPill.getAttribute('data-w-state') !== 'live') return;
         var tempEl = weatherPill.querySelector('#tw-temp');
         if (!tempEl) return;
-        tempEl.textContent = Math.round(data.temp) + '°';
+        var tempTxt = Math.round(data.temp) + '°';
+        tempEl.textContent = tempTxt;
+        // The pill ships hidden and only paints once it holds a reading, so a
+        // first paint never flashes the '—°' placeholder.
+        weatherPill.hidden = false;
+        weatherPill.removeAttribute('aria-hidden');
+        weatherPill.removeAttribute('tabindex');
+        if (typeof weatherPill.setAttribute === 'function') {
+          weatherPill.setAttribute('aria-label',
+            _topbarT('shell.topbar.weatherNow', 'Current weather') + ' · ' + tempTxt);
+        }
         window.__topbarLastSync = Date.now();
-        var syncEl = weatherPill.querySelector('#tw-sync');
-        if (syncEl) syncEl.textContent = 'now';
       })
       .catch(function () { /* best-effort — pill keeps sunrise/sunset */ });
   } catch (_) { /* best-effort */ }
@@ -850,51 +860,37 @@ function _renderTopbarWeatherState(container) {
   var home = _resolveHomeCoords();
   var hasLoc = home && typeof home.lat === 'number' && typeof home.lon === 'number';
 
-  if (!hasLoc) {
-    weatherPill.classList.add('w-cta', 'w-unset-loc');
-    weatherPill.classList.remove('w-unset-key', 'w-live');
-    if (weatherPill.getAttribute('data-w-state') !== 'loc') {
-      weatherPill.setAttribute('data-w-state', 'loc');
-      weatherPill.innerHTML = '<span aria-hidden="true">' + ((window.UL_ICONS && window.UL_ICONS.sun) || '☀️') + '</span><span>' + _topbarT('shell.topbar.weatherSetLoc', 'Set home base location') + '</span>';
-    }
-    weatherPill.title = _topbarT('shell.topbar.weatherSetLocTitle', 'Set your home base to see sunrise, sunset and weather');
-    weatherPill.setAttribute('aria-label', _topbarT('shell.topbar.weatherSetLocAria', 'Set your home base'));
+  // Nothing to read → nothing to show (user request: temperature only). The
+  // amber CTA states were the "rest" the reader did not want, so the pill hides
+  // instead of nagging; location and API-key setup still live in Preferences.
+  if (!hasLoc || !_hasWeatherApiKey()) {
+    weatherPill.hidden = true;
+    weatherPill.setAttribute('aria-hidden', 'true');
+    weatherPill.setAttribute('tabindex', '-1');
     weatherPill.style.display = '';
     return;
   }
 
-  if (!_hasWeatherApiKey()) {
-    weatherPill.classList.add('w-cta', 'w-unset-key');
-    weatherPill.classList.remove('w-unset-loc', 'w-live');
-    if (weatherPill.getAttribute('data-w-state') !== 'key') {
-      weatherPill.setAttribute('data-w-state', 'key');
-      weatherPill.innerHTML = '<span aria-hidden="true">' + window.UL_ICONS.key + '</span><span>' + _topbarT('shell.topbar.weatherAddKey', 'Add weather key') + '</span>';
-    }
-    weatherPill.title = _topbarT('shell.topbar.weatherAddKeyTitle', 'Add an OpenWeather API key for live temperatures');
-    weatherPill.setAttribute('aria-label', _topbarT('shell.topbar.weatherAddKeyAria', 'Add an OpenWeather API key'));
-    weatherPill.style.display = '';
-    return;
-  }
-
-  // Live state — restore the standard pill chrome (idempotent).
+  // Live state — temperature only (idempotent).
   weatherPill.classList.remove('w-cta', 'w-unset-loc', 'w-unset-key');
   weatherPill.classList.add('w-live');
   if (weatherPill.getAttribute('data-w-state') !== 'live') {
     weatherPill.setAttribute('data-w-state', 'live');
-    // Polished live layout (user request): a pulsing live dot leads,
-    // sunrise/sunset follow, and the temperature is the focal readout
-    // (Sora, larger). The old leading ☀️ sun glyph is gone — it
-    // duplicated the sunrise/sunset icons beside it.
-    weatherPill.innerHTML = '<span class="tw-live-dot" aria-hidden="true"><span class="tw-live-dot-core"></span></span>' +
-      '<span id="tw-sunrise" title="' + _esc(_topbarT('panel.sky.sunrise', 'Sunrise')) + '"><span class="tw-ico" aria-hidden="true">' + TOPBAR_SUNRISE_SVG + '</span><span class="tw-time">--:--</span></span>' +
-      '<span class="tw-sep" aria-hidden="true"></span>' +
-      '<span id="tw-sunset" title="' + _esc(_topbarT('panel.sky.sunset', 'Sunset')) + '"><span class="tw-ico" aria-hidden="true">' + TOPBAR_SUNSET_SVG + '</span><span class="tw-time">--:--</span></span>' +
-      '<span class="tw-sep-dot" aria-hidden="true">·</span>' +
-      '<span class="tw-temp-ico" aria-hidden="true">' + TOPBAR_TEMP_SVG + '</span>' +
-      '<span id="tw-temp">—°</span><span class="tw-sep-dot" aria-hidden="true">·</span>' +
-      '<span id="tw-sync">---</span>';
+    weatherPill.innerHTML = '<span class="tw-temp-ico" aria-hidden="true">' + TOPBAR_TEMP_SVG + '</span>' +
+      '<span id="tw-temp">—°</span>';
   }
-  _fillTopbarSunTimes(weatherPill);
+  // Keep the pill out of sight until it holds a real reading; the fetch below
+  // unhides it (and a later location change resets it to the placeholder).
+  var tempEl = weatherPill.querySelector('#tw-temp');
+  var hasTemp = tempEl && /\d/.test(String(tempEl.textContent || ''));
+  weatherPill.hidden = !hasTemp;
+  if (hasTemp) {
+    weatherPill.removeAttribute('aria-hidden');
+    weatherPill.removeAttribute('tabindex');
+  } else {
+    weatherPill.setAttribute('aria-hidden', 'true');
+    weatherPill.setAttribute('tabindex', '-1');
+  }
   _fetchTopbarCurrentTemp(weatherPill);
   weatherPill.style.display = '';
 }
@@ -919,34 +915,23 @@ function globalRefreshTopbarData(cfg) {
       var weatherOn = _isWeatherPluginEnabled();
       if (weatherOn) {
         var tempEl = document.querySelector('#topbar-weather #tw-temp');
-        if (tempEl) tempEl.textContent = cfg.temperature;
+        if (tempEl) {
+          tempEl.textContent = cfg.temperature;
+          var tempPill = document.querySelector('#topbar-weather');
+          if (tempPill) {
+            tempPill.hidden = false;
+            tempPill.removeAttribute('aria-hidden');
+            tempPill.removeAttribute('tabindex');
+          }
+        }
       }
     }
+    // The sync label was retired with the sunrise/sunset readouts (user request
+    // 2026-11: temperature only). The timestamp still records for any other
+    // surface that asks when weather last refreshed.
     if (cfg.syncTime != null) {
       window.__topbarLastSync = cfg.syncTime;
-    }
-    // Refresh the relative sync label from persisted or in-memory timestamp.
-    // Sync is now shown as part of the #topbar-weather pill.
-    var weatherOn = _isWeatherPluginEnabled();
-    if (weatherOn) {
-      var syncSpan = document.querySelector('#topbar-weather #tw-sync');
-      if (syncSpan) {
-        var lastSync = window.__topbarLastSync || 0;
-        // Persist to localStorage so returning users see a real value
-        if (lastSync) {
-          try { localStorage.setItem('td_last_weather_sync', String(lastSync)); } catch (_) {}
-        } else {
-          // Read persisted sync time on first call
-          try { lastSync = parseInt(localStorage.getItem('td_last_weather_sync') || '0', 10) || 0; } catch (_) {}
-        }
-        if (lastSync) {
-          var ago = Math.round((Date.now() - lastSync) / 1000);
-          if (ago < 60) syncSpan.textContent = 'now';
-          else if (ago < 3600) syncSpan.textContent = Math.round(ago / 60) + 'm';
-          else if (ago < 86400) syncSpan.textContent = Math.round(ago / 3600) + 'h';
-          else syncSpan.textContent = Math.round(ago / 86400) + 'd';
-        }
-      }
+      try { localStorage.setItem('td_last_weather_sync', String(cfg.syncTime)); } catch (_) {}
     }
     // Refresh user from auth (avatar image + initial + Pro/Dev pills).
     // Delegates to _renderTopbarUserPill so the refresh path and the
@@ -1607,16 +1592,9 @@ function globalMountTopbar(container) {
         </span>
       </div>
       <div class="topbar-right">
-         <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" hidden>
-           <span class="tw-live-dot" aria-hidden="true"><span class="tw-live-dot-core"></span></span>
-           <span id="tw-sunrise" title="${_topbarT('panel.sky.sunrise', 'Sunrise')}"><span class="tw-ico" aria-hidden="true">${TOPBAR_SUNRISE_SVG}</span><span class="tw-time">--:--</span></span>
-           <span class="tw-sep" aria-hidden="true"></span>
-           <span id="tw-sunset" title="${_topbarT('panel.sky.sunset', 'Sunset')}"><span class="tw-ico" aria-hidden="true">${TOPBAR_SUNSET_SVG}</span><span class="tw-time">--:--</span></span>
-           <span class="tw-sep-dot" aria-hidden="true">·</span>
+         <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" aria-label="${_topbarT('shell.topbar.weatherNow', 'Current weather')}" hidden>
            <span class="tw-temp-ico" aria-hidden="true">${TOPBAR_TEMP_SVG}</span>
            <span id="tw-temp">—°</span>
-           <span class="tw-sep-dot" aria-hidden="true">·</span>
-           <span id="tw-sync">---</span>
          </button>
          <select class="topbar-mock-select" id="topbar-mock-select" aria-label="${_topbarT('shell.topbar.weatherSource', 'Weather data source')}" style="display:none">
            <option value="live">Live</option>
