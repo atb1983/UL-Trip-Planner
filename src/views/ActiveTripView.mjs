@@ -10752,8 +10752,14 @@ function atShowFinishPreview(opts) {
       _fpWriteFs(on);
     });
   }
-  var mounted = atTryMountFinishSummary(host, entry);
-  if (!mounted) host.innerHTML = atFinishCompactHtml(entry);
+  // BRIEF, ALWAYS (user request 2026-11: "here present an even briefer summary
+  // of the trip. instead of the full summary"). The dialog used to mount the
+  // full trip-summary record inside a few hundred pixels, which read as a
+  // report to review before a single confirm press. The compact entry is the
+  // decision's own facts; the full record is what the trip shows AFTER it is
+  // finished, and the ⤢ full-screen toggle still exists for anyone who wants
+  // the room.
+  host.innerHTML = atFinishCompactHtml(entry);
   var cancelBtn = null;
   var confirmBtn = null;
   try {
