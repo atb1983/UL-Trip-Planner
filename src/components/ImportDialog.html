@@ -1069,7 +1069,19 @@
 
       // Local storage cache updates
       if (currentCategory === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
-        updateProgress(85, "Updating local Closet cache...");
+        updateProgress(85, _dlgT('panel.gearCloset.importSaving', 'Saving to your closet…'));
+        // Before the parse, hand the main thread back once (user report
+        // 2026-11: the import "seems to get stuck at 90% then after 10-20s it
+        // works"). Reading the file, parsing the CSV and the per-item detection
+        // pass below are synchronous: the browser cannot paint the 85% it was
+        // just handed until the whole block finishes, so the bar froze at
+        // whatever it had already drawn. One frame of air lets that progress
+        // become visible before the work starts.
+        const _yieldFrame = () => new Promise((resolve) => {
+          if (typeof setTimeout === 'function') setTimeout(resolve, 0);
+          else resolve();
+        });
+        await _yieldFrame();
         let parsedData = window.GearDataImporter.parseCSV(currentFile ? await new Promise((resolve) => {
           const r = new FileReader();
           r.onload = (e) => resolve(e.target.result);
@@ -1100,6 +1112,10 @@
         }
 
         // Filter parsedData duplicates if possible, or just overwrite with the full data
+        // Second breath: the detection loop above is also synchronous, and the
+        // cache write is what the reader is waiting on — let the label change
+        // before it lands rather than after.
+        await _yieldFrame();
         await window.GearDataImporter.cacheData('Master Gear', parsedData);
         window.API.rpc('importGearItemsBulk', parsedData).catch(function() {});
       }
