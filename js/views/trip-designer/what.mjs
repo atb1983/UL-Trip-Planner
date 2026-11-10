@@ -2,60 +2,8 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
-globalThis.tdUpdateActivityOpportunityPreview = function tdUpdateActivityOpportunityPreview(canvasEl, state) {
-  if (!canvasEl) return;
-  var bannerEl = canvasEl.querySelector('#td-activity-opportunity');
-  var badgeEl = canvasEl.querySelector('#td-activity-opp-badge');
-  var textEl = canvasEl.querySelector('#td-activity-opp-text');
-  if (!bannerEl || !badgeEl || !textEl) return;
-
-  var engine = (typeof TripOpportunityEngine !== 'undefined')
-    ? TripOpportunityEngine
-    : (typeof window !== 'undefined' ? window.TripOpportunityEngine : null);
-
-  if (!engine || typeof engine.getDesignerOpportunityPreview !== 'function') {
-    bannerEl.hidden = true;
-    return;
-  }
-
-  var s = state || (typeof tdGetState === 'function' ? tdGetState() : null);
-  var wx = (typeof window !== 'undefined' && window.__tdLastWeatherData)
-    ? window.__tdLastWeatherData
-    : (typeof tdResolveDemoWeather === 'function' ? tdResolveDemoWeather() : null);
-
-  var preview = engine.getDesignerOpportunityPreview(s, wx);
-  if (!preview) {
-    // "Nothing stands out today" is a VERDICT, so it may only be stated once
-    // there was a reading to judge — a trip with no forecast yet has not been
-    // checked, which is not the same claim (audit: the card had no empty state
-    // at all, so a judged-clear window and an unjudged one looked identical —
-    // both hidden).
-    var judgeable = !!(wx && (typeof wx.temp === 'number'
-      || (Array.isArray(wx.days) && wx.days.length)));
-    if (!judgeable) {
-      bannerEl.hidden = true;
-      bannerEl.classList.remove('empty');
-      return;
-    }
-    bannerEl.classList.remove('tactical');
-    bannerEl.classList.add('empty');
-    badgeEl.textContent = '';
-    textEl.textContent = tdI18nText('designer.what.opp.empty', 'No standout window today');
-    bannerEl.hidden = false;
-    return;
-  }
-
-  bannerEl.classList.remove('empty');
-  badgeEl.textContent = preview.badge || '';
-  textEl.textContent = (preview.icon ? preview.icon + ' ' : '')
-    + (preview.windowLabel ? '\uD83D\uDD57 ' + preview.windowLabel + ' — ' : '')
-    + (preview.title || '') + (preview.sub ? ' — ' + preview.sub : '');
-  if (preview.isTacticalShift) {
-    bannerEl.classList.add('tactical');
-  } else {
-    bannerEl.classList.remove('tactical');
-  }
-  bannerEl.hidden = false;
+globalThis.tdUpdateActivityOpportunityPreview = function tdUpdateActivityOpportunityPreview() {
+  // Opportunity preview banner removed from Trip Designer UI (no-op).
 };
 
 globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
@@ -105,7 +53,6 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
     state.intensity = intensity;
     tdRefreshCompletion(canvasEl, state);
     tdScheduleInspectorRefresh(canvasEl);
-    tdUpdateActivityOpportunityPreview(canvasEl, state);
   };
 
   for (let i = 0; i < activityOpts.length; i++) {
@@ -172,15 +119,5 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
 
   // Wire right panel custom pack drawer save/cancel buttons
   tdWireCustomPackPanel(canvasEl);
-
-  tdUpdateActivityOpportunityPreview(canvasEl, tdGetState());
-
-  if (typeof window !== 'undefined') {
-    var onWeatherUpdate = function () {
-      tdUpdateActivityOpportunityPreview(canvasEl, tdGetState());
-    };
-    window.addEventListener('td:weather-updated', onWeatherUpdate);
-    window.addEventListener('weather:updated', onWeatherUpdate);
-  }
 };
 

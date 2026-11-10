@@ -6409,55 +6409,6 @@
     visibility: hidden;
   }
 
-  /* ── Opportunity Preview Banner (.td-opportunity-preview) ──────── */
-  .td-opportunity-preview {
-    margin-top: 10px;
-    padding: 8px 12px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 8%, transparent) 0%, rgba(0, 0, 0, 0.25) 100%);
-    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 25%, transparent);
-    border-left: 3px solid var(--td-success, #10b981);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 11.5px;
-    color: var(--td-text-primary, #f8fafc);
-  }
-
-  .td-opportunity-preview.tactical {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--td-warning, #f59e0b) 8%, transparent) 0%, rgba(0, 0, 0, 0.25) 100%);
-    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 25%, transparent);
-    border-left-color: var(--td-warning, #f59e0b);
-  }
-
-  /* Judged-clear state: the engine ran and picked nothing out (audit §13).
-     Neutral rather than green — a quiet window is not a finding. */
-  .td-opportunity-preview.empty {
-    background: rgba(255, 255, 255, 0.03);
-    border-color: var(--td-border, rgba(255, 255, 255, 0.09));
-    border-left-color: var(--td-text-tertiary, #64748b);
-    color: var(--td-text-secondary, #94a3b8);
-  }
-
-  .td-opp-badge {
-    font-size: 9.5px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
-    color: #34d399;
-    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
-    white-space: nowrap;
-  }
-
-  .td-opportunity-preview.tactical .td-opp-badge {
-    background: color-mix(in srgb, var(--td-warning, #f59e0b) 15%, transparent);
-    color: #fbbf24;
-    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 35%, transparent);
-  }
-
   /* ── Date + duration (form-row + form-input + slider) ─────── */
   .td-form-row {
     display: grid;

@@ -21960,41 +21960,6 @@ async function runTests() {
       'the mounted row states it');
   });
 
-  await tester.group('UX follow-up §13: the opportunity preview has a judged-clear state', (t) => {
-    const sb = buildSandbox({});
-    runDesigner(sb);
-    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    const banner = sb.canvas.querySelector('#td-activity-opportunity');
-    const badge = sb.canvas.querySelector('#td-activity-opp-badge');
-    const text = sb.canvas.querySelector('#td-activity-opp-text');
-
-    // (a) No reading yet → not "nothing stands out", which is a verdict.
-    sb.sandbox.window.TripOpportunityEngine = { getDesignerOpportunityPreview: function () { return null; } };
-    sb.sandbox.window.__tdLastWeatherData = null;
-    sb.sandbox.tdUpdateActivityOpportunityPreview(sb.canvas, sb.sandbox.window.__tripDesignerState);
-    t.assert(banner.hidden === true, 'unchecked stays hidden (no false verdict)');
-
-    // (b) A forecast WAS judged and picked nothing out → say so.
-    sb.sandbox.window.__tdLastWeatherData = { temp: 12, wind: 8, humidity: 50, rain: 0, condition: 'Clear' };
-    sb.sandbox.tdUpdateActivityOpportunityPreview(sb.canvas, sb.sandbox.window.__tripDesignerState);
-    t.assert(banner.hidden === false, 'a judged-clear window is shown');
-    t.assert(banner.classList.contains('empty'), 'in the neutral judged-clear state');
-    t.assert(text.textContent === 'No standout window today',
-      'with the copy that states it (got "' + text.textContent + '")');
-    t.assert(badge.textContent === '', 'and no badge — there is no finding to name');
-
-    // (c) A real opportunity still wins the card, and drops the empty state.
-    sb.sandbox.window.TripOpportunityEngine = {
-      getDesignerOpportunityPreview: function () {
-        return { badge: 'GO', title: 'Clearing after 09:00', sub: 'Wind drops', icon: '⛅' };
-      },
-    };
-    sb.sandbox.tdUpdateActivityOpportunityPreview(sb.canvas, sb.sandbox.window.__tripDesignerState);
-    t.assert(banner.hidden === false && !banner.classList.contains('empty')
-      && badge.textContent === 'GO' && text.textContent.indexOf('Clearing after 09:00') !== -1,
-      'a real opportunity renders normally and clears the empty state');
-  });
-
   await tester.group('UX follow-up §12: an empty crew roster is stated, not invented', (t) => {
     const conditionsSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'conditions.mjs'), 'utf8');
     t.assert(!/id: 'alex'/.test(conditionsSrc) && !/id: 'sam'/.test(conditionsSrc),
