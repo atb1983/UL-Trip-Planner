@@ -298,9 +298,9 @@ function _badgeT(key, fallback) {
 }
 
 /**
- * The badges, in ONE canonical order: Min Temp → Max Temp → the WHY triggers.
+ * The badges, in ONE canonical order: COLDEST → WARMEST → the WHY triggers.
  * The Activity pill is NOT produced here — activity is a trip-draft concern
- * the pack owns — so each surface splices its own in after Min Temp. `key` is
+ * the pack owns — so each surface splices its own in after COLDEST. `key` is
  * returned so a caller can place its own pill without matching on label copy.
  *
  * @param {object} r readings: tempLow, tempHigh (°C), rain (%), wind (km/h),
@@ -320,7 +320,7 @@ function triggerBadges(r, opts) {
     out.push({ key: key, icon: icon, label: t(key, fallback), value: value || '', color: color || '' });
   }
   // The neutral "no weather triggers" pill counts only the CONDITION triggers.
-  // Min Temp / Max Temp are always-on DATA, not triggers, so counting them
+  // COLDEST / WARMEST are always-on DATA, not triggers, so counting them
   // would suppress the pill on every trip that merely has temperatures.
   var condCount = 0;
   function cond(icon, key, fallback, value, color) { condCount++; add(icon, key, fallback, value, color); }
@@ -332,10 +332,10 @@ function triggerBadges(r, opts) {
   var hotFires = !isNaN(tHigh) && tHigh >= TH.hotC;
 
   if (!isNaN(tHigh) && !isNaN(tLow)) {
-    add('&#10052;&#65039;', 'gear.trigger.minTemp', 'Min Temp', Math.round(tLow) + '°C', _tempBadgeColor(tLow) || '#60a5fa');
+    add('&#10052;&#65039;', 'gear.trigger.minTemp', 'COLDEST', Math.round(tLow) + '°C', _tempBadgeColor(tLow) || '#60a5fa');
     // Max is omitted when Hot already states that same high.
     if (!hotFires) {
-      add('&#9728;&#65039;', 'gear.trigger.maxTemp', 'Max Temp', Math.round(tHigh) + '°C', _tempBadgeColor(tHigh) || '#fb923c');
+      add('&#9728;&#65039;', 'gear.trigger.maxTemp', 'WARMEST', Math.round(tHigh) + '°C', _tempBadgeColor(tHigh) || '#fb923c');
     }
   }
   if (!isNaN(tLow)) {

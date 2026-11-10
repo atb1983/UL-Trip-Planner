@@ -1574,7 +1574,7 @@ function run() {
   const keys = (r, o) => k.triggerBadges(r, Object.assign({ hasWeather: true, shapeKnown: true }, o || {})).map((b) => b.key);
   assert.ok(keys({ tempLow: 29, tempHigh: 29, wind: 0, rain: 0 }).indexOf('gear.trigger.hot') === -1
     && keys({ tempLow: 29, tempHigh: 29, wind: 0, rain: 0 }).indexOf('gear.trigger.maxTemp') !== -1,
-    '29°C is below the engine heat threshold — Max Temp, not Hot');
+    '29°C is below the engine heat threshold — WARMEST, not Hot');
   assert.ok(keys({ tempLow: 30, tempHigh: 30, wind: 0, rain: 0 }).indexOf('gear.trigger.hot') !== -1,
     '30°C (the engine heat threshold) triggers the Hot badge');
   assert.ok(keys({ tempLow: 5, tempHigh: 5, wind: 14, rain: 0 }).indexOf('gear.trigger.windy') === -1, '14 km/h is below the advisory wind');
@@ -1632,7 +1632,7 @@ function run() {
   const CALM = { tempLow: 5, tempHigh: 15, wind: 0, rain: 0 };
   assert.ok(keys(CALM).indexOf('gear.trigger.notOvernight') !== -1,
     'a day trip states "Not overnight" instead of staying silent about the shape');
-  // It is DATA, not a weather trigger — in the same family as Min/Max Temp —
+  // It is DATA, not a weather trigger — in the same family as COLDEST/WARMEST —
   // so it must NOT consume the neutral pill the way a trigger would.
   assert.ok(keys(CALM).indexOf('gear.trigger.nominal') !== -1
     && keys(CALM).indexOf('gear.trigger.notOvernight') !== -1,

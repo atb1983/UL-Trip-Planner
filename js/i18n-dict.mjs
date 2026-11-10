@@ -2097,8 +2097,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // Trigger badges — the ONE owner (GearKit.triggerBadges) renders these for
     // BOTH the Gear Pack forecast strip and the Gear Optimizer's Live
     // Simulator, so the two surfaces cannot describe one day differently.
-    'gear.trigger.minTemp': 'Min Temp',
-    'gear.trigger.maxTemp': 'Max Temp',
+    'gear.trigger.minTemp': 'COLDEST',
+    'gear.trigger.maxTemp': 'WARMEST',
     'gear.trigger.veryCold': 'Very Cold',
     'gear.trigger.cold': 'Cold',
     'gear.trigger.hot': 'Hot',
@@ -12413,8 +12413,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearWeight.card.toggleTitle': 'Contraer/Expandir',
     'widget.gearCategory.card.toggleAria': 'Contraer o expandir la distribución por categoría',
     'widget.gearCategory.card.toggleTitle': 'Contraer/Expandir',
-    'gear.trigger.minTemp': 'Temp mínima',
-    'gear.trigger.maxTemp': 'Temp máxima',
+    'gear.trigger.minTemp': 'MÁS FRÍO',
+    'gear.trigger.maxTemp': 'MÁS CÁLIDO',
     'gear.trigger.veryCold': 'Muy frío',
     'gear.trigger.cold': 'Frío',
     'gear.trigger.hot': 'Calor',

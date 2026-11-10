@@ -1727,13 +1727,13 @@ async function runTests() {
       'no pet on the roster → the strip carries no companion pill');
 
     // 5. The strip's ORDER: the pill follows the Activity (both are trip facts,
-    // not weather) and precedes Max Temp — read from the dog-on-trip render.
+    // not weather) and precedes WARMEST — read from the dog-on-trip render.
     const stripHtml = html;
-    const order = ['>Activity<', '>Companion<', '>Min Temp<'];
+    const order = ['>Activity<', '>Companion<', '>COLDEST<'];
     const positions = order.map((needle) => stripHtml.indexOf(needle));
     t.assert(positions.every((p) => p !== -1), 'precondition: the activity + companion pills render');
     t.assert(positions[1] > positions[0], 'the companion pill follows the activity pill');
-    t.assert(positions[2] < positions[1], 'and precedes the Max Temp pill (the row starts Min → Activity → Companion → Max)');
+    t.assert(positions[2] < positions[1], 'and precedes the WARMEST pill (the row starts COLDEST → Activity → Companion → WARMEST)');
   });
 
   await tester.group('mini card fits the 28px preview row (no clipped content)', (t) => {
@@ -1788,9 +1788,9 @@ async function runTests() {
       'rain 65% states a RAIN rule chip with WeatherGrades.rainColor (heavy blue)');
     // The briefing ALWAYS shows the trip min/max range (user request) — the
     // raw-forecast EXTRA pills (Wind / Precip as standalone forecast rows)
-    // are what's gone; Max/Min Temp are back as always-on data pills.
-    t.assert(html.indexOf('>Max Temp<') !== -1 && html.indexOf('21°C') !== -1
-      && html.indexOf('>Min Temp<') !== -1 && html.indexOf('1°C') !== -1,
+    // are what's gone; WARMEST/COLDEST are back as always-on data pills.
+    t.assert(html.indexOf('>WARMEST<') !== -1 && html.indexOf('21°C') !== -1
+      && html.indexOf('>COLDEST<') !== -1 && html.indexOf('1°C') !== -1,
       'briefing always carries the trip max/min temps (21°C / 1°C)');
     t.assert(html.indexOf('>Precip<') === -1 && html.indexOf('>Wind<') === -1,
       'raw forecast extra labels (Wind / Precip) stay gone — triggers only');
@@ -1826,8 +1826,8 @@ async function runTests() {
     // can never claim a heat rule the matrix did not apply.
     t.assert(/&#9728;&#65039;/.test(htmlH) && htmlH.indexOf('>Hot<') !== -1 && htmlH.indexOf('32°C') !== -1,
       '32°C high triggers the ☀️ Hot pill');
-    t.assert(htmlH.indexOf('>Max Temp<') === -1,
-      'hot trip never shows Max Temp beside Hot (same high stated once)');
+    t.assert(htmlH.indexOf('>WARMEST<') === -1,
+      'hot trip never shows WARMEST beside Hot (same high stated once)');
     t.assert(htmlH.indexOf('HEAT') !== -1 && htmlH.indexOf('32°C') !== -1,
       'hot trip states the HEAT rule chip beside the closer reading');
 
@@ -1843,8 +1843,8 @@ async function runTests() {
     const stripN = htmlN.substring(htmlN.indexOf('gp-fc-strip'), htmlN.indexOf('gp-fc-strip') + 1400);
     t.assert(stripN.indexOf('Conditions Nominal') !== -1,
       'neutral conditions render the Conditions Nominal pill');
-    t.assert(stripN.indexOf('>Max Temp<') !== -1 && stripN.indexOf('>Min Temp<') !== -1,
-      'neutral (not-hot) trip still states both Min and Max temps');
+    t.assert(stripN.indexOf('>WARMEST<') !== -1 && stripN.indexOf('>COLDEST<') !== -1,
+      'neutral (not-hot) trip still states both COLDEST and WARMEST temps');
     // Always-on Max/Min pills are graded through the canonical WeatherGrades
     // palette (15°C → white mid-band, 5°C → cool cyan) — not a private
     // orange/sky pair. Severity trigger colors stay off a neutral trip.
@@ -6145,7 +6145,7 @@ async function runTests() {
   // sun protection". Both halves were false: the 27 is the trip's whole tiered
   // set (a tent, a bag, a stove, every layer the overnight low asks for), and
   // the day's high was named as the driver of a trip whose checklist is built
-  // from the overnight low — the very reason Min Temp leads the strip above.
+  // from the overnight low — the very reason COLDEST leads the strip above.
   // The chain was also MUTUALLY EXCLUSIVE, so a cold, rainy, windy trip could
   // only ever say one of the three true things, and a windbreaker or rain
   // shell the plan had genuinely added was never accounted for (user: "if for
