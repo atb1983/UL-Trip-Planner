@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-10T06:41:58.602Z
+  Generated: 2026-11-10T09:12:02.251Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -6113,6 +6113,73 @@ button, input, select, textarea, label, form { margin: 0; }
     display: flex;
     flex-direction: column;
     gap: 10px;
+}
+
+/* ── Week strip ───────────────────────────────────────────────────────
+   Seven day cells under the header. The card's dates are ranges, and a
+   range does not say "the trail is tomorrow"; the strip is that fact at a
+   glance — today filled with the accent, a dot on every day a live or
+   upcoming trip covers. Non-interactive: the rows below are the targets. */
+.wc-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.wc-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 5px 0 4px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid transparent;
+    font-variant-numeric: tabular-nums;
+}
+
+.wc-day-k {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #64748b);
+}
+
+.wc-day-n {
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.1;
+    color: var(--text-secondary, #94a3b8);
+}
+
+.wc-day.is-trip {
+    background: rgba(6, 182, 212, 0.08);
+    border-color: rgba(6, 182, 212, 0.18);
+}
+
+.wc-day.is-trip .wc-day-n {
+    color: var(--text-primary, #e2e8f0);
+}
+
+.wc-day.is-today {
+    background: rgba(6, 182, 212, 0.18);
+    border-color: rgba(34, 211, 238, 0.55);
+}
+
+.wc-day.is-today .wc-day-k {
+    color: #22d3ee;
+}
+
+.wc-day.is-today .wc-day-n {
+    color: var(--text-primary, #ffffff);
+}
+
+.wc-day-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #22d3ee;
 }
 
 /* The trip's activity glyph (from the shared GearKit activity metadata) in a

@@ -1261,7 +1261,10 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    Optimizer, the confirm dialog's success theme). A translucent mint tint with
    mint text read as a secondary chip, so the one action that finishes the tab
    looked quieter than the controls beside it (user request 2026-11). */
-.hnp-gf-confirm{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0 0 0 auto;padding:9px 12px;border-radius:10px;border:1px solid rgba(16,185,129,.55);background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;font:800 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.35)}
+/* The confirm CTA is the panel's one terminal action, so it is set in small
+   caps (user request 2026-11). text-transform, not an upper-cased string: the
+   label stays the translatable sentence it is, and Spanish keeps its accents. */
+.hnp-gf-confirm{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0 0 0 auto;padding:9px 12px;border-radius:10px;border:1px solid rgba(16,185,129,.55);background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;font:800 11.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.35)}
 .hnp-gf-confirm:hover{border-color:#34d399;box-shadow:0 6px 20px rgba(16,185,129,.5);filter:brightness(1.06)}
 .hnp-gf-confirm:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* Confirmed is still the same action, one step darker: the green stays the
