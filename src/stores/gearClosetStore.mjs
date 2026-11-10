@@ -186,16 +186,35 @@ function announce(count) {
 function readVisible() {
   const items = read();
   if (!items.length) return items;
-  let tomb;
-  try { tomb = readTombstones(); } catch (_) { return items; }
-  if (!tomb || !Object.keys(tomb).length) return items;
+  return items.filter((it) => !_isPendingDeleteName(it && (it.name || it.item || it.displayName)));
+}
+
+/**
+ * Is this raw item NAME still owed a hiding? The ONE name→record lookup.
+ *
+ * Tombstones are keyed by the CALLER's normalized name (`GearNameKey`), so a
+ * lookup with the raw name silently misses. `refresh()` did exactly that, and a
+ * `getGearLibraryFull` issued between a bulk delete's local prune and its server
+ * commit therefore wrote every deleted row straight back: success toast, the
+ * deleted rows still in the table, and only a reload clearing them (user report,
+ * 104 items). Normalizing here, once, is what makes "the record decides what is
+ * visible" true for every reader instead of only for the ones that remembered.
+ *
+ * Fail OPEN when the key module is absent: hiding a real item because a
+ * dependency is missing is worse than showing one whose delete is owed.
+ */
+function _isPendingDeleteName(name) {
+  const raw = String(name == null ? '' : name);
   const nk = (typeof window !== 'undefined' && window.GearNameKey) || null;
-  if (!nk || typeof nk.normGearName !== 'function') return items;
-  return items.filter((it) => {
-    const name = (it && (it.name || it.item || it.displayName)) || '';
-    const key = nk.normGearName(name);
-    return !key || !tomb[key];
-  });
+  const normalized = (nk && typeof nk.normGearName === 'function') ? nk.normGearName(raw) : '';
+  try {
+    // The record is keyed by the caller's name, and the closet's caller
+    // normalizes — but a caller that already holds the key (a migrated record,
+    // a test) passes it verbatim, so both spellings are tried, never guessed.
+    if (raw && hasTombstone(raw)) return true;
+    if (normalized && normalized !== raw && hasTombstone(normalized)) return true;
+  } catch (_) { /* no bridge / storage failure reads as "nothing owed" */ }
+  return false;
 }
 
 function count() { return readVisible().length; }
@@ -231,10 +250,11 @@ function refresh() {
   inflight = window.API.rpc('getGearLibraryFull').then((items) => {
     if (!Array.isArray(items)) return false;
     if (!isTokenCurrent(token)) return false;
-    const kept = items.filter((it) => {
-      const name = (it && (it.name || it.item || it.displayName)) || '';
-      return !hasTombstone(name);
-    });
+    // Through the same name→record lookup the paint uses. The filter used to
+    // pass the RAW name to `hasTombstone()`, which reads the record verbatim,
+    // so it matched nothing: a refresh that resolved between a delete's local
+    // prune and its server commit rewrote the deleted rows and undid it.
+    const kept = items.filter((it) => !_isPendingDeleteName(it && (it.name || it.item || it.displayName)));
     return write(kept);
   }).catch(() => false).then((ok) => { inflight = null; return ok; });
   return inflight;
