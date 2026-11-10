@@ -723,7 +723,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // humidity — the old standalone ambient strip, folded into the card as a
   // second row. Future-day cards keep the plain single-row hero.
   function _buildSelectedHero(wx, day, index) {
-    if (!day) return '<div class="fcf-empty" role="status">No forecast day is available.</div>';
+    if (!day) return '<div class="fcf-empty" role="status">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.forecast.noDayAvailable', 'No forecast day is available.')) || 'No forecast day is available.')) + '</div>';
     var high = typeof day.actualHigh === 'number' ? day.actualHigh : null;
     var low = typeof day.actualLow === 'number' ? day.actualLow : null;
     var condition = _dayCondition(day);
