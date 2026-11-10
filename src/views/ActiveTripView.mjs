@@ -15280,7 +15280,11 @@ function atHydrateHeroHydration(canvas) {
   try {
     if (atIsPluginEnabled('hydrationNutrition')) {
       var n = atMealPlanPickedCount();
-      if (n > 0) text = n + ' meal' + (n !== 1 ? 's' : '');
+      if (n > 0) {
+        text = (n === 1)
+          ? _atT('at.hero.meals.one', '1 meal')
+          : _atT('at.hero.meals.many', '{n} meals', { n: n });
+      }
     }
   } catch (_) { text = ''; }
   atHydrateHeroStat(canvas, 'hydration', text);
@@ -15314,19 +15318,28 @@ function atHeroStartParts(value) {
     const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const dStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const diffDays = Math.round((dStart - dayStart) / 86400000);
+    const loc = (atGetLocale && atGetLocale() === 'es') ? 'es-ES' : 'en-US';
     let day;
-    if (diffDays === 0) day = 'Today';
-    else if (diffDays === 1) day = 'Tomorrow';
+    if (diffDays === 0) day = _atT('widget.forecast.today', 'Today');
+    else if (diffDays === 1) day = _atT('widget.common.tomorrow', 'Tomorrow');
     else {
-      const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
-      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+      try { day = d.toLocaleDateString(loc, { weekday: 'short', month: 'short', day: 'numeric' }).replace(/\./g, ''); }
+      catch (_) {
+        const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+      }
     }
-    const h = d.getHours();
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    const h12 = h % 12 || 12;
-    const mins = String(d.getMinutes()).padStart(2, '0');
-    return { day: day, time: h12 + ':' + mins + ' ' + ampm };
+    let time = '';
+    try { time = d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' }); }
+    catch (_) {
+      const h = d.getHours();
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      const mins = String(d.getMinutes()).padStart(2, '0');
+      time = h12 + ':' + mins + ' ' + ampm;
+    }
+    return { day: day, time: time };
   } catch (_) { return null; }
 }
 
