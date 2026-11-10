@@ -1532,7 +1532,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-journey::-webkit-scrollbar{display:none}
 .hnp-journey-list{display:flex;align-items:stretch;gap:6px;margin:0;padding:0;list-style:none}
 .hnp-jstep{flex:1 1 0;min-width:112px;min-width:min(112px,100%)}
-.hnp-jstep-btn{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:40px;margin:0;padding:6px 9px;border:1px solid rgba(255,255,255,.08);border-radius:11px;background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font:inherit;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.hnp-jstep-btn{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:40px;margin:0;padding:6px 9px;border:1px solid rgba(255,255,255,.06);border-radius:11px;background:rgba(255,255,255,.02);color:var(--text-tertiary,#64748b);font:inherit;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
 button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.34);color:#e0f2fe}
 .hnp-jstep-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* A step that is NOT a surface of its own (the pack, when its plugin is off)
@@ -1540,7 +1540,7 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-jstep.is-static .hnp-jstep-btn{cursor:default;opacity:.72}
 .hnp-jstep-no{flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font:850 10px/1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums}
 .hnp-jstep-copy{display:flex;flex-direction:column;gap:1px;min-width:0}
-.hnp-jstep-lbl{display:flex;align-items:center;gap:4px;font:800 11px/1.2 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);white-space:nowrap}
+.hnp-jstep-lbl{display:flex;align-items:center;gap:4px;font:750 10.5px/1.2 Inter,system-ui,sans-serif;color:var(--text-secondary,#cbd5e1);white-space:nowrap}
 /* The stage mark is inline SVG (UL_ICONS.svgMeal), so the holder centers a
    1em box rather than a font glyph's em box. `font-size` is what the SVG's
    width/height read, so it stays the one size control. */
@@ -1556,7 +1556,7 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
    order survives a finished stage (the gear checklist's strip reads the same
    way). It is decorative: the `sr-only` word and the green are the carriers. */
 .hnp-jstep-mark{flex:0 0 auto;font:900 9px/1 Inter,system-ui,sans-serif;color:#34d399}
-.hnp-jstep.is-current .hnp-jstep-btn{border-color:rgba(56,189,248,.42);background:linear-gradient(135deg,rgba(56,189,248,.16),rgba(167,139,250,.1));color:#e0f2fe}
+.hnp-jstep.is-current .hnp-jstep-btn{border-color:rgba(56,189,248,.38);background:linear-gradient(135deg,rgba(56,189,248,.12),rgba(167,139,250,.07));color:#e0f2fe}
 .hnp-jstep.is-current .hnp-jstep-no{border-color:rgba(56,189,248,.55);background:rgba(56,189,248,.22);color:#e0f2fe}
 .hnp-jstep.is-current .hnp-jstep-meta{color:#bae6fd}
 @media (prefers-reduced-motion:reduce){.hnp-jstep-btn{transition:none}}
