@@ -276,8 +276,8 @@ function _buildTemplate(idx) {
           '<span class="sp-full-title" id="at-insp-sponsor-title">Sponsored Gear</span>' +
         '</div>' +
         '<div style="display:flex; gap:6px;">' +
-          '<button class="sp-full-nav-btn sp-full-prev" type="button" aria-label="Previous sponsored item">‹</button>' +
-          '<button class="sp-full-nav-btn sp-full-next" type="button" aria-label="Next sponsored item">›</button>' +
+          '<button class="sp-full-nav-btn sp-full-prev" type="button" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.sponsor.prevItem', 'Previous sponsored item')) || 'Previous sponsored item')) + '">‹</button>' +
+          '<button class="sp-full-nav-btn sp-full-next" type="button" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.sponsor.nextItem', 'Next sponsored item')) || 'Next sponsored item')) + '">›</button>' +
         '</div>' +
       '</div>' +
       '<div class="sp-full-spotlight-card" id="sp-full-card"></div>' +

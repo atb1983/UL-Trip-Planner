@@ -421,7 +421,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var locName = hOpts.locName || '';
     var hazHtml = '';
     if (hOpts.hazInfo && hOpts.hazInfo.count > 0 && !hOpts.demo) {
-      hazHtml = '<span class="wt-haz-chip show ' + hOpts.hazInfo.severity + '" title="' + hOpts.hazInfo.count + ' hazard' + (hOpts.hazInfo.count > 1 ? 's' : '') + ' detected" role="img" aria-label="' + hOpts.hazInfo.count + ' hazard' + (hOpts.hazInfo.count > 1 ? 's' : '') + ' detected">⚠️ ' + hOpts.hazInfo.count + '</span>';
+      var _hazLabel = hOpts.hazInfo.count === 1
+        ? ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.forecast.hazardDetected', '1 hazard detected')) || '1 hazard detected')
+        : ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.forecast.hazardsDetected', '{n} hazards detected')) || '{n} hazards detected').replace('{n}', String(hOpts.hazInfo.count));
+      hazHtml = '<span class="wt-haz-chip show ' + hOpts.hazInfo.severity + '" title="' + _esc(_hazLabel) + '" role="img" aria-label="' + _esc(_hazLabel) + '">⚠️ ' + hOpts.hazInfo.count + '</span>';
     }
     var badgeHtml;
     if (hOpts.demo) {
