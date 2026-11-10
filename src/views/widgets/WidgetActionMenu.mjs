@@ -103,22 +103,27 @@
     if (!menuEl) return;
     var lbl = menuEl.querySelector('[data-wam-lbl="toggle"]');
     if (!lbl) return;
-    var locale = detectLocale();
     var isMini = isWidgetCollapsed(slotEl, widgetName);
     lbl.textContent = isMini
-      ? (locale === 'es' ? 'Expandir' : 'Expand')
-      : (locale === 'es' ? 'Contraer' : 'Collapse');
+      ? _wamT('widget.wam.expand', 'Expand', 'Expandir')
+      : _wamT('widget.wam.collapse', 'Collapse', 'Contraer');
   }
 
   // ── Menu HTML ─────────────────────────────────────────────
 
   function buildMenuHTML(widgetName, pluginId) {
+    var settingsLabel = _wamT('widget.wam.settings', 'Settings', 'Configuración');
+    var refreshLabel = _wamT('widget.wam.refresh', 'Refresh', 'Actualizar');
+    var hideLabel = _wamT('widget.wam.hide', 'Hide widget', 'Ocultar widget');
+    var collapseLabel = _wamT('widget.wam.collapse', 'Collapse', 'Contraer');
+    var menuAria = _wamT('widget.wam.menuAria', widgetName + ' widget options', 'Opciones de ' + widgetName);
+
     var settingsItem = pluginId
       ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">' +
-          '<span class="wam-item-ico">⚙️</span> Settings' +
+          '<span class="wam-item-ico">⚙️</span> ' + _escapeAttr(settingsLabel) +
         '</button>'
       : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">' +
-          '<span class="wam-item-ico">⚙️</span> Settings' +
+          '<span class="wam-item-ico">⚙️</span> ' + _escapeAttr(settingsLabel) +
         '</button>';
 
     // Refresh is opt-in per widget: only render when a matching
@@ -128,52 +133,20 @@
       && typeof window['refresh' + widgetName + 'Widget'] === 'function';
     var refreshItem = hasRefreshHook
       ? '<button type="button" class="wam-item wam-item-refresh" data-wam-action="refresh" role="menuitem">' +
-          '<span class="wam-item-ico">🔄</span> Refresh' +
+          '<span class="wam-item-ico">🔄</span> ' + _escapeAttr(refreshLabel) +
         '</button>'
       : '';
 
     return '' +
-      '<div class="' + MENU_CLASS + '" role="menu" aria-label="' + widgetName + ' widget options" hidden>' +
+      '<div class="' + MENU_CLASS + '" role="menu" aria-label="' + _escapeAttr(menuAria) + '" hidden>' +
         '<button type="button" class="wam-item" data-wam-action="toggle" role="menuitem">' +
-          '<span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span>' +
+          '<span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">' + _escapeAttr(collapseLabel) + '</span>' +
         '</button>' +
         refreshItem +
         '<button type="button" class="wam-item" data-wam-action="hide" role="menuitem">' +
           // "Hide" is the eye-off state: the icon must say WHICH way the toggle
           // goes, not merely that eyes are involved.
-          '<span class="wam-item-ico">' + ((window.UL_ICONS || {}).svgEyeOff || '') + '</span> Hide widget' +
-        '</button>' +
-        settingsItem +
-      '</div>';
-  }
-
-  // ── Menu HTML (Spanish locale) ────────────────────
-
-  function buildMenuHTML_es(widgetName, pluginId) {
-    var settingsItem = pluginId
-      ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">' +
-          '<span class="wam-item-ico">⚙️</span> Configuración' +
-        '</button>'
-      : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">' +
-          '<span class="wam-item-ico">⚙️</span> Configuración' +
-        '</button>';
-
-    var hasRefreshHook = typeof window !== 'undefined'
-      && typeof window['refresh' + widgetName + 'Widget'] === 'function';
-    var refreshItem = hasRefreshHook
-      ? '<button type="button" class="wam-item wam-item-refresh" data-wam-action="refresh" role="menuitem">' +
-          '<span class="wam-item-ico">🔄</span> Actualizar' +
-        '</button>'
-      : '';
-
-    return '' +
-      '<div class="' + MENU_CLASS + '" role="menu" aria-label="Opciones de ' + widgetName + '" hidden>' +
-        '<button type="button" class="wam-item" data-wam-action="toggle" role="menuitem">' +
-          '<span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Contraer</span>' +
-        '</button>' +
-        refreshItem +
-        '<button type="button" class="wam-item" data-wam-action="hide" role="menuitem">' +
-          '<span class="wam-item-ico">' + ((window.UL_ICONS || {}).svgEyeOff || '') + '</span> Ocultar widget' +
+          '<span class="wam-item-ico">' + ((window.UL_ICONS || {}).svgEyeOff || '') + '</span> ' + _escapeAttr(hideLabel) +
         '</button>' +
         settingsItem +
       '</div>';
@@ -233,8 +206,8 @@
   // (matches the locale-switched menu items below).
 
   function buildTriggerHTML(locale) {
-    var label = locale === 'es' ? 'Opciones de widget' : 'Widget options';
-    return '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="' + label + '">' +
+    var label = _wamT('widget.wam.triggerAria', 'Widget options', 'Opciones de widget');
+    return '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="' + _escapeAttr(label) + '">' +
       '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
   }
 
@@ -627,7 +600,7 @@ function _escapeAttr(s) {
     // Build locale-aware menu
     var locale = detectLocale();
     _attachedLocale = locale;
-    var menuHTML = locale === 'es' ? buildMenuHTML_es(widgetName, pluginId) : buildMenuHTML(widgetName, pluginId);
+    var menuHTML = buildMenuHTML(widgetName, pluginId);
     var menuEl = null;
     var triggerEl = null;
     var expandEl = null;
