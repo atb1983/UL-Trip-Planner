@@ -963,6 +963,26 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         <span class="td-env-range-time" data-bind="env-range-end-time"></span>
       </span>
     </div>
+    <!-- The recommended window sits ON the range line it proposes a shift to
+         (audit 2026-11-10), so "what I planned" and "what is best" are one
+         comparison instead of two blocks. Buttons, not tiles: the 44px touch
+         target is kept, the card chrome is not. -->
+    <div class="td-env-actions" id="td-env-actions" hidden>
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time" data-i18n-aria-label="designer.env.applyRecStart">
+        <span class="td-env-pill-ico" aria-hidden="true">🕘</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
+        </span>
+      </button>
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time" data-i18n-aria-label="designer.env.applyRecReturn">
+        <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended return</span>
+          <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
+        </span>
+      </button>
+    </div>
       </div>
     </div>
 
@@ -1029,37 +1049,21 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
     </div>
 
-    <div class="td-env-band td-env-band--plan" data-env-band="plan" data-env-band-needs="td-env-actions td-nowcast td-env-risks">
+    <div class="td-env-band td-env-band--plan" data-env-band="plan" data-env-band-needs="td-nowcast td-env-risks">
       <div class="td-env-band-cap">
         <span class="td-env-band-lbl" data-i18n="designer.env.band.plan">Plan</span>
       </div>
       <div class="td-env-band-body">
-    <!-- v2: actions + nowcast merged into one compact block. The nowcast
-         sits directly below the pills with minimal gap instead of a separate
-         bordered row. -->
-    <div class="td-env-actions" id="td-env-actions" hidden>
-      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time" data-i18n-aria-label="designer.env.applyRecStart">
-        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
-        <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
-          <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
-        </span>
-      </button>
-      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time" data-i18n-aria-label="designer.env.applyRecReturn">
-        <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
-        <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended return</span>
-          <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
-        </span>
-      </button>
-    </div>
-    <!-- Nowcast (v2): compact inline row directly below the action pills,
-         sharing the same block instead of a separate bordered section. -->
+    <!-- The recommended start/return now sit on the trip-range line they
+         describe (audit 2026-11-10); this band keeps the nowcast and the
+         risks. -->
     <div class="td-nowcast td-nowcast--inline" id="td-nowcast" hidden>
       <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">${(window.UL_ICONS || {}).svgCloudSun || ''}</div>
       <div class="td-nowcast-copy">
+        <!-- No detail line: it re-quoted the rain chance and condition the
+             Conditions band above already states (audit 2026-11-10). The
+             sentence carries what the banner cannot — when it changes. -->
         <span class="td-nowcast-msg" data-bind="nowcast-msg">No significant changes expected in the next hour</span>
-        <span class="td-nowcast-detail" data-bind="nowcast-detail"></span>
       </div>
     </div>
     <!-- Quick Risks (v2) — card component with canonical chevron +
@@ -1098,16 +1102,13 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Show or hide trip score" title="Show or hide trip score" data-i18n-aria-label="designer.score.toggle" data-i18n-title="designer.score.toggle">▾</button>
         </div>
       </div>
+      <!-- ONE statement, no dial (audit 2026-11-10): the head already prints
+           the score as a badge, so the dial repeated the same number in a 72px
+           ring, and the verdict line repeated its own sub-line ("Challenging
+           conditions" / "Difficult conditions — consider postponing"). The body
+           keeps the actionable sentence only. -->
       <div class="td-risk-card-body td-score-card-body" id="td-env-score-body">
-        <div class="td-score-summary">
-          <div class="ov-score-dial" id="td-env-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">
-            <div class="num"><b id="td-env-score-num" data-bind="env-score-num">--</b></div>
-          </div>
-          <div class="td-score-copy">
-            <div class="td-score-verdict" id="td-env-score-verdict" data-bind="env-score-verdict">Trip readiness</div>
-            <div class="td-score-sub" id="td-env-score-sub" data-bind="env-score-sub">—</div>
-          </div>
-        </div>
+        <div class="td-score-sub" id="td-env-score-sub" data-bind="env-score-sub">—</div>
       </div>
     </div>
       </div>
