@@ -283,32 +283,14 @@
   }
   .dashboard-trip-chips[hidden] { display: none; }
 
-  /* Welcome-hero stat chips (km · home · last trip · completed): same
-     hover-reveal as the trip-summary row above — hidden at rest (the
-     #dw-chips-hint teaser takes their place), fading in while the hero
-     card is hovered/focused. Touch devices always show them. */
+  /* Welcome-hero stat chips (km · home · last trip · completed): always on
+     (user request 2026-11: "show always the stat chips"). They used to be
+     hover-revealed with the #dw-chips-hint teaser standing in at rest, which
+     asked a reader to hover their own banner to read their own record. */
   .dashboard-stat-chips {
     display: flex;
     gap: 4px;
     flex-wrap: wrap;
-    opacity: 0;
-    transform: translateY(4px);
-    pointer-events: none;
-    transition: opacity 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
-                transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-  .dashboard-hero-card:hover .dashboard-stat-chips,
-  .dashboard-hero-card:focus-within .dashboard-stat-chips {
-    opacity: 1;
-    transform: translateY(0);
-    pointer-events: auto;
-  }
-  @media (hover: none) {
-    .dashboard-stat-chips {
-      opacity: 1;
-      transform: translateY(0);
-      pointer-events: auto;
-    }
   }
   .dashboard-stat-chips[hidden] { display: none; }
   /* Reduced motion: keep the crossfade (it carries the state change) and drop
@@ -317,17 +299,13 @@
   @media (prefers-reduced-motion: reduce) {
     .dw-chips-hint,
     .dw-chips-hint .hint-dot,
-    .dashboard-trip-chips,
-    .dashboard-stat-chips { transition: opacity 0.22s ease; }
+    .dashboard-trip-chips { transition: opacity 0.22s ease; }
     .dw-chips-hint,
     .dashboard-trip-chips,
-    .dashboard-stat-chips,
     .dashboard-hero-card:hover .dw-chips-hint,
     .dashboard-hero-card:focus-within .dw-chips-hint,
     .dashboard-hero-card:hover .dashboard-trip-chips,
-    .dashboard-hero-card:focus-within .dashboard-trip-chips,
-    .dashboard-hero-card:hover .dashboard-stat-chips,
-    .dashboard-hero-card:focus-within .dashboard-stat-chips { transform: none; }
+    .dashboard-hero-card:focus-within .dashboard-trip-chips { transform: none; }
   }
 
   /* Merged hero pills (user request): date + duration and activity +

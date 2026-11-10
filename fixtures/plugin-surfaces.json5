@@ -1044,7 +1044,10 @@
         { mode: 'dashboard', tab: 'stats', label: 'Stats' },
       ],
       widget: [
-        { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats', focus: ['returning'] },
+        // No `focus` list (user request 2026-11): Lifetime Telemetry is a
+        // record, not a planning surface, so the catalogue-created slot lands in
+        // "Everything else" like the rest of the read-only cards.
+        { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats' },
         // The Active-Trip-only Trends widget was declared here from 2026-08 and
         // IMPLEMENTED NOWHERE: no TrendsWidget.mjs, no WidgetRegistry.register,
         // no registerMeta — so every mountProfile call resolved it to nothing and

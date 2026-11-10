@@ -614,7 +614,6 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="sky"></div>
       <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="emerald-light"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
-      <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-1" data-widget-cat="planning" data-widget-tint="orange"></div>
       <!-- Travel Tips belongs to the travelHelper plugin (the retired tips
            plugin was merged into it, user decision 2026-10-18), so the tint is
@@ -693,6 +692,11 @@ var WIDGET_GRID_TEMPLATE = `
     </div>
     <div class="dashboard-widget-grid" id="dw-secondary-grid">
       <div id="slot-notes" data-widget="Notes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate-light"></div>
+      <!-- User request (2026-11): Lifetime Telemetry is a read-only record, not
+           a planning surface, so it belongs in "Everything else" instead of the
+           Focus grid. The slot id is unchanged — saved visibility, the widget
+           state map and catalogue reconciliation all key off it. -->
+      <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
     </div>
     <div class="dw-section-empty-state" id="dw-secondary-empty" hidden aria-hidden="true">
       <span class="dw-section-empty-ic" aria-hidden="true">📂</span>
@@ -703,8 +707,8 @@ var WIDGET_GRID_TEMPLATE = `
 `;
 
 // Canonical widget slot IDs in display priority order.
-var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
-  'slot-inspiration', 'slot-tips', 'slot-notes',
+var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 'slot-skyline',
+  'slot-inspiration', 'slot-tips', 'slot-notes', 'slot-stats',
   'slot-history', 'slot-calendar',
   'slot-lunar-phase', 'slot-gear-closet', 'slot-hydration',
   'slot-support', 'slot-sponsor',
@@ -990,7 +994,9 @@ function _registerDashboardProfiles() {
   // Trip Dialer leads Focus here too — its idle state is the launch prompt
   // for the next trip (user request 2026-08).
   // User request: My Notes lives in "Everything else", not Focus.
-  var profile_returning = ['TripDialer', 'Forecast', 'LifetimeStats', 'Inspiration'];
+  // LifetimeStats left this list (user request 2026-11): it is a record, not a
+  // planning surface, so it renders in "Everything else" on every profile.
+  var profile_returning = ['TripDialer', 'Forecast', 'Inspiration'];
 
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
@@ -1309,22 +1315,22 @@ function globalArrangeDashboardWidgets() {
   var DW_SCENARIO_FOCUS_ORDER = {
     'at-dashboard-welcome': ['slot-trip-dialer', 'slot-forecast', 'slot-inspiration'],
     'at-dashboard-active': ['slot-trip-dialer', 'slot-forecast'],
-    'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-stats', 'slot-inspiration']
+    'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-inspiration']
   };
 
   var DW_SCENARIO_SECONDARY_ORDER = {
     'at-dashboard-welcome': [
-      'slot-notes', 'slot-calendar',
+      'slot-notes', 'slot-stats', 'slot-calendar',
       'slot-gear-closet', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
       'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
-      'slot-gear-closet', 'slot-map', 'slot-calendar',
+      'slot-gear-closet', 'slot-map', 'slot-calendar', 'slot-stats',
       'slot-skyline', 'slot-celestial-outlook', 'slot-hydration',
       'slot-saved-routes', 'slot-tips', 'slot-notes', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
     'at-dashboard-returning': [
-      'slot-notes',
+      'slot-notes', 'slot-stats',
       'slot-history', 'slot-calendar', 'slot-saved-routes', 'slot-gear-closet', 'slot-achievements',
       'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor', 'slot-map'
     ]
@@ -3265,52 +3271,19 @@ function globalMountDashboardView(canvasEl, props) {
       statWrap.hidden = true;
     } else {
       let anyChipVisible = false;
-      let anyStatVisible = false;
       try {
         const statChipsEls = statWrap.querySelectorAll('.trip-chip');
         for (let si = 0; si < statChipsEls.length; si++) {
           const ch = statChipsEls[si];
           if (!ch || ch.hidden) continue;
           anyChipVisible = true;
-          if (!ch.classList || !ch.classList.contains('dashboard-newuser-chip')) anyStatVisible = true;
         }
       } catch (_) { /* defensive */ }
       statWrap.hidden = !anyChipVisible;
-      if (hintBox2) {
-        if (!anyStatVisible) {
-          hintBox2.hidden = true;
-        } else {
-          // Teaser phrase assembled from the values the chips carry (same
-          // plain-English convention as the active-trip hint line).
-          const teaserParts = [];
-          try {
-            const distV = heroRoot.querySelector('.dashboard-dist-chip');
-            if (distV && !distV.hidden && totalKm > 0) teaserParts.push(totalKm + ' km');
-            const homeV = heroRoot.querySelector('.dashboard-home-chip');
-            if (homeV && !homeV.hidden) {
-              const ht = homeV.querySelector('[data-bind="home-chip-text"]');
-              if (ht && ht.textContent) teaserParts.push(String(ht.textContent).replace(/^📍\s*/, ''));
-            }
-            const lastV = heroRoot.querySelector('.dashboard-last-trip-chip');
-            if (lastV && !lastV.hidden) {
-              const lt = lastV.querySelector('[data-bind="last-trip-text"]');
-              if (lt && lt.textContent) teaserParts.push(String(lt.textContent).replace(/^Last trip:\s*/, ''));
-            }
-            const doneV = heroRoot.querySelector('.dashboard-completed-chip');
-            if (doneV && !doneV.hidden) {
-              const ct = doneV.querySelector('[data-bind="completed-trips-text"]');
-              if (ct && ct.textContent) teaserParts.push(String(ct.textContent).replace(/ logged$/, ''));
-            }
-          } catch (_) { /* best-effort */ }
-          const hintText2 = heroRoot.querySelector('#dw-chips-hint-text');
-          if (hintText2) {
-            hintText2.textContent = teaserParts.length
-              ? teaserParts.join(' · ')
-              : (tripsCount + ' trip' + (tripsCount === 1 ? '' : 's'));
-          }
-          hintBox2.hidden = false;
-        }
-      }
+      // User request (2026-11): the stat chips are ALWAYS on the welcome hero,
+      // so the #dw-chips-hint teaser that stood in for them at rest has nothing
+      // left to stand in for. It stays hidden rather than printing a second copy
+      // of the pills sitting directly above it.
     }
   }
 
