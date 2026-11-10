@@ -378,9 +378,14 @@ function _tdReadInspirationIdeas(deal) {
   if (typeof fn !== 'function') return [];
   var cats = [];
   try { cats = fn() || []; } catch (_) { return []; }
+  // Routes are map-owned: a saved route cannot exist (let alone be planned)
+  // without the In-App Map, so its idea leaves the row with the plugin (user
+  // request). Read per render, so a live plugin toggle re-deals the row.
+  var mapOn = (typeof tdIsPluginEnabled === 'function') ? tdIsPluginEnabled('map') : true;
   var out = [];
   for (var i = 0; i < cats.length; i++) {
     var c = cats[i] || {};
+    if (c.key === 'routes' && !mapOn) continue;
     var shape = shapes[c.key];
     if (!shape || c.enabled === false || !c.badges || !c.badges.length) continue;
     out.push({

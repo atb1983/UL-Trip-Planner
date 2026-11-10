@@ -3319,8 +3319,9 @@ async function runTests() {
 
     // (b) Default (progressive disclosure): NO chip is active, and the
     // form renders as a compact roadmap — every section body collapsed.
-    t.assert(custom.getAttribute('aria-pressed') === 'true',
-      'fresh mount: Custom is selected by default (a mode, not a pick)');
+    t.assert(custom && custom.getAttribute('aria-pressed') === 'false'
+      && !custom.classList.contains('active'),
+      'fresh mount: no preset is pre-selected (Custom is a choice, not a default)');
     const whereSec0 = sb.canvas.querySelector('#td-sec-where');
     const whenSec0 = sb.canvas.querySelector('#td-sec-when');
     const whatSec0 = sb.canvas.querySelector('#td-sec-what');
@@ -4103,8 +4104,8 @@ async function runTests() {
       'fresh mount: When section collapsed');
     t.assert(detailsSec && detailsSec.classList.contains('collapsed'),
       'fresh mount: Details section collapsed');
-    t.assert(custom && custom.getAttribute('aria-pressed') === 'true',
-      'fresh mount: Custom is the default selection (the form is still closed)');
+    t.assert(custom && custom.getAttribute('aria-pressed') !== 'true',
+      'fresh mount: Custom is NOT pre-selected (only a manual pick presses it)');
 
     // (c) Custom click: starting point chosen → roadmap expands, custom
     //     active, sticky hint asks for required fields.
@@ -4124,8 +4125,8 @@ async function runTests() {
     sb.sandbox.window.TripDesignerView.resetDraft(sb.canvas);
     t.assert(whereSec.classList.contains('collapsed'), 'reset: Where collapsed again');
     t.assert(whenSec.classList.contains('collapsed'), 'reset: When collapsed again');
-    t.assert(custom.getAttribute('aria-pressed') === 'true',
-      'reset: Custom is selected again, never "— Not set"');
+    t.assert(custom.getAttribute('aria-pressed') === 'false',
+      'reset: no preset is pressed (Custom is a choice, never a default)');
   });
 
   // The Trip Ideas plugin owns the ideas row AND the whole presets banner
@@ -6472,10 +6473,8 @@ async function runTests() {
     // (c) Reset clears the label.
     sb.sandbox.window.TripDesignerView.resetDraft(sb.canvas);
     const picked2 = sb.canvas.querySelector('#td-preset-picked');
-    t.assert(picked2 && picked2.getAttribute('hidden') === null,
-      'reset: the label is present again');
-    t.assert(picked2 && picked2._text === 'Custom',
-      'reset: and it reads Custom (the default mode), not an empty pill');
+    t.assert(picked2 && picked2.getAttribute('hidden') !== null,
+      'reset: the pick label is cleared (no preset is pre-chosen)');
 
     // (c2) Collapsing the banner with NO preset picked must keep the label
     //      hidden. The label starts with the [hidden] attribute; the only
@@ -6860,9 +6859,9 @@ async function runTests() {
       'aria-expanded=true on the gate');
     const notset = sb.canvas.querySelector('#td-preset-notset');
     const pickedNew = sb.canvas.querySelector('#td-preset-picked');
-    t.assert(notset && notset.getAttribute('hidden') !== null
-      && pickedNew && pickedNew._text === 'Custom',
-      'and its header says Custom, the default mode');
+    t.assert(notset && notset.getAttribute('hidden') === null
+      && pickedNew && pickedNew.getAttribute('hidden') !== null,
+      'and its header says "— Not set" (no preset is pre-chosen)');
   });
 
   // Group 14 — T.10 Progress indicator (bar + summary text + green-when-done).
@@ -6916,9 +6915,9 @@ async function runTests() {
     // asking for input.
     const notsetEl = sb.canvas.querySelector('#td-preset-notset');
     const pickedEl = sb.canvas.querySelector('#td-preset-picked');
-    t.assert(notsetEl && notsetEl.getAttribute('hidden') !== null
-      && pickedEl && pickedEl._text === 'Custom',
-      'expanded gate shows the default Custom pick, not "— Not set"');
+    t.assert(notsetEl && notsetEl.getAttribute('hidden') === null
+      && pickedEl && pickedEl.getAttribute('hidden') !== null,
+      'expanded gate states "— Not set" (Custom is not pre-chosen)');
     for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']) {
       const sec = sb.canvas.querySelector(id);
       t.assert(sec && sec.classList.contains('collapsed'),
@@ -15363,6 +15362,43 @@ async function runTests() {
       'Trip Ideas on: the collapsed header says collapsed');
   });
 
+  // User request: the Routes idea is map-owned — a saved route cannot exist
+  // without the In-App Map, so its chip leaves the ideas row with the plugin.
+  await tester.group('TripDesignerView: the Routes trip idea leaves with the In-App Map plugin', async (t) => {
+    const i18n = minimalI18nDict();
+    const deal = (mapOn) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      sb.win.localStorage.setItem('plugin_map', mapOn ? 'true' : 'false');
+      runDesigner(sb);
+      // Stub the seams AFTER runDesigner (it installs the sandbox's window):
+      // the shell plugin gate, so the ideas row is not gated off, and the
+      // engine's read-only category list (the seam the app publishes).
+      sb.sandbox.window.globalIsPluginEnabled = function (id) { return id === 'map' ? mapOn : true; };
+      sb.sandbox.window.globalGetInspirationCategories = function () {
+        return [
+          { key: 'discover', label: 'Discover', icon: '🧭', enabled: true, badges: ['Nearby peak'] },
+          { key: 'routes', label: 'Routes', icon: '🌍', enabled: true, badges: ['Saved route'] }
+        ];
+      };
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+      const container = sb.canvas.querySelector('#td-suggested-presets');
+      // The mock keeps every child it ever appended, so reset the list the way
+      // innerHTML='' clears the real DOM.
+      if (container) container._children = [];
+      sb.sandbox.tdRenderSuggestedPresets(sb.canvas);
+      return ((container && container._children) || [])
+        .map(function (c) { return c.getAttribute ? c.getAttribute('data-suggested') : ''; });
+    };
+    const off = deal(false);
+    t.assert(off.indexOf('insp-discover') !== -1,
+      'map off: the other idea still renders (got ' + JSON.stringify(off) + ')');
+    t.assert(off.indexOf('insp-routes') === -1,
+      'map off: the Routes idea is gone (got ' + JSON.stringify(off) + ')');
+    const on = deal(true);
+    t.assert(on.indexOf('insp-routes') !== -1,
+      'map on: the Routes idea is offered again (got ' + JSON.stringify(on) + ')');
+  });
+
   // Group — Roadmap spine measurement (user request: a nice vertical rail
   // joining the sections). tdLayoutSpine stretches .td-forms-spine from
   // the FIRST visible step-badge center to the LAST, skipping hidden
@@ -20669,14 +20705,8 @@ async function runTests() {
       const view = viewDict[spec[1]];
       t.assert(!!view, spec[1] + ' is in the view dict');
       if (!view) continue;
-      // The dict value must keep the markup's label. Text chips are byte-
-      // identical; the two 🪄 chips prefix WHAT they recommend ("Best start
-      // 🪄"), so their dict value keeps the glyph as its last token instead.
-      const keepsGlyph = hit[1] === '🪄'
-        && view.en.slice(-2) === '🪄'
-        && view.en.slice(0, -2).trim().length > 0;
-      t.assert(view.en === hit[1] || keepsGlyph,
-        spec[1] + ' EN value keeps the chip label (got dict "' + view.en + '" vs markup "' + hit[1] + '")');
+      t.assert(view.en === hit[1],
+        spec[1] + ' EN value is byte-identical to the chip label (got dict "' + view.en + '" vs markup "' + hit[1] + '")');
       t.assert(typeof view.es === 'string' && view.es.length > 1, spec[1] + ' has a Spanish value');
       const bvs = bridgeValues[spec[1]] || [];
       t.assert(bvs.indexOf(view.en) !== -1 && bvs.indexOf(view.es) !== -1,
@@ -21659,8 +21689,8 @@ async function runTests() {
     t.assert(startChipTag.indexOf('title=') === -1 && durChipTag.indexOf('title=') === -1,
       'neither chip ships a title attribute (the rich tooltip is the hover/focus story)');
     const startChipLabel = (mjsSrc.match(/<button[^>]*data-start-segment="recommended"[^>]*>([^<]*)</) || ['', ''])[1];
-    t.assert(startChipLabel === '🪄',
-      'the markup fallback is still the bare glyph — the dict supplies the words before it (got "' + startChipLabel + '")');
+    t.assert(startChipLabel === 'Best start:',
+      'the chip is labelled in words, not a glyph (got "' + startChipLabel + '")');
     const recDictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
     for (const key of ['designer.when.rec.startAria', 'designer.when.rec.durationAria']) {
       const hits = recDictSrc.split("'" + key + "'").length - 1;
@@ -21669,12 +21699,12 @@ async function runTests() {
     t.assert(/'designer\.when\.rec\.startAria': 'Best Start'/.test(recDictSrc)
       && /'designer\.when\.rec\.startAria': 'Mejor inicio'/.test(recDictSrc),
       'the name is TEXT in both locales, not the glyph again');
-    t.assert(/'designer\.when\.rec\.start': 'Best start 🪄'/.test(recDictSrc)
-      && /'designer\.when\.rec\.start': 'Mejor inicio 🪄'/.test(recDictSrc),
-      'the start chip names the best start before the wand (EN + ES)');
-    t.assert(/'designer\.when\.rec\.duration': 'Best return 🪄'/.test(recDictSrc)
-      && /'designer\.when\.rec\.duration': 'Mejor regreso 🪄'/.test(recDictSrc),
-      'the duration chip reads as the best return (EN + ES)');
+    t.assert(/'designer\.when\.rec\.start': 'Best start:'/.test(recDictSrc)
+      && /'designer\.when\.rec\.start': 'Mejor inicio:'/.test(recDictSrc),
+      'the start chip reads as a label ending in a colon (EN + ES)');
+    t.assert(/'designer\.when\.rec\.duration': 'Best return:'/.test(recDictSrc)
+      && /'designer\.when\.rec\.duration': 'Mejor regreso:'/.test(recDictSrc),
+      'the duration chip reads as the best return, also ending in a colon (EN + ES)');
     t.assert(/'designer\.when\.rec\.durationAria': 'Best return'/.test(recDictSrc)
       && /'designer\.when\.rec\.durationAria': 'Mejor regreso'/.test(recDictSrc),
       'its accessible name matches the visible words (label in name)');

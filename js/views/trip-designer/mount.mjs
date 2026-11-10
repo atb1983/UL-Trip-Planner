@@ -501,11 +501,13 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       var resumeWork = !finishedDraftDiscarded && explicitRestore;
       tdSetStartingPoint(canvasEl, resumeWork,
         resumeWork ? { expand: TD_FORM_SECTION_IDS.slice() } : undefined);
-      // A NEW trip opens as CUSTOM (user decision 2026-11-10): Custom is a
-      // starting POINT, so this is a selection — it writes no form values,
-      // leaves the roadmap closed and does not mark the gate chosen.
-      if (!resumeWork && typeof tdSelectCustomPreset === 'function') {
-        try { tdSelectCustomPreset(canvasEl); } catch (_) { /* presentation only */ }
+      // A new trip carries NO starting-point pick (user decision 2026-11-10,
+      // revised): the Custom tile is a CHOICE the reader can make, not a
+      // selection the mount makes for them — an auto-pressed "Custom" chip read
+      // as a preset they had already chosen. The header states "— Not set"
+      // until a real pick lands; the roadmap stays closed either way.
+      if (!resumeWork) {
+        try { if (typeof tdShowPickedPreset === 'function') tdShowPickedPreset(canvasEl, null); } catch (_) { /* presentation only */ }
       }
 
   // Mark as mounted synchronously — the DOM is wired and ready.
@@ -1152,10 +1154,9 @@ function _wireDesignerModeMount() {
             if (!hasStateWork) {
               tdSetStartingPoint(canvasEl, false);
               tdSetPresetsBanner(canvasEl, false);
-              // A new trip defaults to Custom, as a selection (see the fresh
-              // mount above) — never "— Not set" with no first choice.
-              if (typeof tdSelectCustomPreset === 'function') tdSelectCustomPreset(canvasEl);
-              else tdShowPickedPreset(canvasEl, null);
+              // A new trip carries no pick (see the fresh mount above): the
+              // header states "— Not set" rather than pre-pressing Custom.
+              try { if (typeof tdShowPickedPreset === 'function') tdShowPickedPreset(canvasEl, null); } catch (_) { /* presentation only */ }
             }
           } catch (_) { /* best-effort presentation reset */ }
         }
