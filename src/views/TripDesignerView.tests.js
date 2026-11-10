@@ -3215,6 +3215,16 @@ async function runTests() {
     const custom  = sb.canvas.querySelector('[data-preset="custom"]');
     t.assert(custom, 'custom preset chip resolvable by [data-preset="custom"]');
 
+    // The caption carries theme · activity · duration · distance · place, which
+    // is longer than the tile: it has to be clipped BY the tile, or it pours
+    // over the neighbouring cards (user report: overlapping text across the
+    // row). Both halves are asserted — the card clips, the caption wraps to
+    // at most two lines rather than truncating to one.
+    t.assert(/\.td-preset \{[\s\S]*?overflow: hidden;/.test(htmlSrc),
+      'the preset card clips its own caption (no text spilling onto neighbours)');
+    t.assert(/\.td-preset \.pd \{[\s\S]*?-webkit-line-clamp: 2;/.test(htmlSrc),
+      'the caption wraps to at most two lines');
+
     // (b) Default (progressive disclosure): NO chip is active, and the
     // form renders as a compact roadmap — every section body collapsed.
     t.assert(custom.getAttribute('aria-pressed') === 'false',  'custom starts aria-pressed=false (no default selection)');
