@@ -4606,6 +4606,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.groupByMonth': 'Group by year & month',
     'panel.history.heroSub': 'Your complete adventure log — every trail, peak & journey',
     'panel.history.replan': 'Start trip',
+    'panel.history.resumeTrip': 'Resume trip',
     'panel.history.startTripTooSoonTitle': 'Too far out to start',
     'panel.history.startTripWhen': 'Starts in {n} days · {date}',
     'panel.history.startTripTooSoon': 'You can only start a trip within 5 days of its start date — that is how far the forecast reaches.',
@@ -9164,6 +9165,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // (user request 2026-10: the date range alone did not say where in the
     // trip you are).
     'widget.calendar.today': 'Today',
+    'widget.calendar.resumeTrip': 'Resume trip',
     'widget.calendar.nothingToday': 'Nothing planned today',
     'widget.calendar.dayOf': 'Day {n} of {t}',
     'widget.calendar.oneDay': 'One day',
@@ -10050,6 +10052,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.nextUp': 'Lo próximo',
     'widget.calendar.badgeUpcoming': '{n} próximos',
     'widget.calendar.today': 'Hoy',
+    'widget.calendar.resumeTrip': 'Reanudar viaje',
     'widget.calendar.nothingToday': 'Nada planificado hoy',
     'widget.calendar.dayOf': 'Día {n} de {t}',
     'widget.calendar.oneDay': 'Un día',
@@ -14492,6 +14495,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.groupByMonth': 'Agrupar por año y mes',
     'panel.history.heroSub': 'Tu registro completo de aventuras — cada sendero, cima y travesía',
     'panel.history.replan': 'Iniciar viaje',
+    'panel.history.resumeTrip': 'Reanudar viaje',
     'panel.history.startTripTooSoonTitle': 'Demasiado lejos para iniciar',
     'panel.history.startTripWhen': 'Empieza en {n} días · {date}',
     'panel.history.startTripTooSoon': 'Solo puedes iniciar un viaje dentro de los 5 días previos a su fecha de inicio: hasta ahí llega el pronóstico.',
