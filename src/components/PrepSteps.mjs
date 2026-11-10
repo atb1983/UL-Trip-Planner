@@ -167,7 +167,7 @@
     var out = '<div class="prep-steps" data-prep-steps id="' + id + '" role="list"'
       + ' aria-label="Trip preparation steps"'
       + ' data-i18n-aria-label="designer.steps.title"'
-      + ' data-prep-stage="' + active + '">';
+      + ' data-prep-stage="' + active + '" hidden>';
     for (var i = 0; i < STEPS.length; i++) {
       var s = STEPS[i];
       var done = i < at;
