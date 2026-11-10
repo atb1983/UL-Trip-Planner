@@ -257,49 +257,17 @@
     line-height: 1.35;
     color: var(--td-text-tertiary, #64748b);
   }
-  /* THE DISCLOSURE — ONE HOVER TARGET FOR THE WHOLE CARD.
-     The card used to have THREE independent reveal triggers, and a reader had
-     to discover each one by hovering the exact strip that owned it: the band's
-     secondary line (`.td-env-band:hover`), the wind/rain metrics
-     (`#td-env-weather-grid:hover`) and the nowcast's second line
-     (`.td-nowcast:hover`). Hovering the middle of the card therefore showed
-     some of its detail and not the rest, which reads as "the card is showing me
-     whatever I happen to be pointing at" (user: "trip condition's card got some
-     hidden and showing elements depending on where we hover over … can we unify
-     them … when we hover over the whole card we show all the hidden elements at
-     once").
-     So the trigger is the CARD, for all of them, and `:focus-within` shares it
-     — which also means ONE keyboard stop reaches every hidden line, instead of
-     having to find the strip that owns each. A FOURTH element joined the same
-     trigger (user request: the recommended start/return pills "unless the user
-     hovers over the card"): unlike the other three it is a row of CONTROLS, so
-     it keeps its tab order while hidden and the `:focus-within` half of the
-     trigger is what reveals it to a keyboard reader. The card selector is the CLASS
-     (`.td-canvas-env-card`), not the id: the Briefing panel mounts this same
-     template as a clone under its own id, and a per-band rule would have made
-     the clone behave differently from the canvas card.
-     Hidden by OPACITY / a collapsed max-height (never display), so nothing
-     reflows when it is revealed, and a device with no pointer states all of it
-     instead (below) — a gesture the device cannot make is never the only way to
-     read a fact. */
-  @media (hover: hover) and (pointer: fine) {
-    .td-env-band-more {
-      max-height: 0;
-      margin-top: 0;
-      opacity: 0;
-      overflow: hidden;
-      transition: max-height 0.18s ease, opacity 0.18s ease, margin-top 0.18s ease;
-    }
-    .td-canvas-env-card:hover .td-env-band-more,
-    .td-canvas-env-card:focus-within .td-env-band-more {
-      max-height: 5em;
-      margin-top: 6px;
-      opacity: 1;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .td-env-band-more { transition: none; }
-  }
+  /* NOTHING IN THIS CARD IS DISCLOSED BY HOVER (audit 2026-11-10).
+     Four things used to appear only while the pointer was over the card: the
+     band's secondary line (the whole-route envelope), the nowcast's second line,
+     the wind/rain metrics, and the recommended start/return pills. Hover is a
+     gesture a touch screen cannot make, a keyboard reader only reaches by
+     focusing somewhere INSIDE the card, and it hides content wherever the
+     pointer happens not to rest — an invisible row of BUTTONS was the worst
+     case of the four. Everything is stated now, and a reader who wants more
+     forecast than this card carries opens the full forecast from its head. The
+     one disclosure left is the card's own chevron, which collapses the whole
+     card for everybody. */
 
   .td-env-grid {
     display: flex;
@@ -1171,47 +1139,11 @@
     margin-top: 6px;
   }
   .td-env-actions[hidden] { display: none; }
-  /* Hidden until the card is engaged (user request: the pills "unless the user
-     hovers over the card"), on the SAME card-level trigger as the disclosed
-     lines above — one hover opens the whole card, and `:focus-within` opens it
-     for a keyboard reader, so a recommendation is never something the pointer
-     has to discover. Collapsed (max-height) rather than faded in place: this is
-     a block of controls, not a line of text, so leaving its height behind would
-     hold an empty gap under the weather tiles.
-     `pointer-events: none` while hidden is what stops the collapsed row from
-     behaving as an invisible click target — it does NOT remove the buttons from
-     the tab order, which is exactly what makes the `:focus-within` reveal
-     reachable by Tab. */
-  @media (hover: hover) and (pointer: fine) {
-    .td-env-actions {
-      max-height: 0;
-      margin-top: 0;
-      opacity: 0;
-      overflow: hidden;
-      pointer-events: none;
-      transition: max-height 0.18s ease, opacity 0.18s ease, margin-top 0.18s ease;
-    }
-    .td-canvas-env-card:hover .td-env-actions,
-    .td-canvas-env-card:focus-within .td-env-actions {
-      max-height: 7em;
-      margin-top: 6px;
-      opacity: 1;
-      pointer-events: auto;
-    }
-  }
-  /* No pointer to hover with: the pills are stated, not hidden — a touch device
-     must not lose the card's actionable recommendations (same rule the wind and
-     rain metrics follow above). */
-  @media (hover: none) {
-    .td-env-actions {
-      max-height: none;
-      opacity: 1;
-      pointer-events: auto;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .td-env-actions { transition: none; }
-  }
+  /* Always stated. These pills were the card's worst hover case: a row of
+     BUTTONS that was invisible and untargetable until the pointer happened to
+     be over the card, so the recommendation the section exists to offer was the
+     hardest thing in it to press. They follow reading order (start, then
+     return) and cost one row. */
   /* Nowcast row — next 60–120 min weather changes at a glance */
   .td-nowcast {
     display: flex;
@@ -1246,17 +1178,8 @@
     font-size: 10px;
     color: var(--text-secondary, #64748b);
   }
-  /* The nowcast's second line is detail ABOUT the sentence above it (it
-     restates the temperature and condition the Conditions band already shows),
-     so it follows the same disclosure rule as a band's secondary line — and the
-     same CARD-level trigger, so hovering anywhere in the card reveals it with
-     everything else instead of asking the reader to find this one strip.
-     Opacity rather than display: the row never changes height mid-read. */
-  @media (hover: hover) and (pointer: fine) {
-    .td-env-band--plan .td-nowcast-detail { opacity: 0; transition: opacity 0.18s ease; }
-    .td-canvas-env-card:hover .td-env-band--plan .td-nowcast-detail,
-    .td-canvas-env-card:focus-within .td-env-band--plan .td-nowcast-detail { opacity: 1; }
-  }
+  /* Stated, not disclosed: this line carries the numbers behind the sentence
+     above it (chance · condition), so it is printed with it. */
   /* Nowcast severity variants */
   .td-nowcast.td-nowcast--rain {
     background: linear-gradient(135deg, rgba(14,165,233,0.1) 0%, rgba(59,130,246,0.08) 100%);
