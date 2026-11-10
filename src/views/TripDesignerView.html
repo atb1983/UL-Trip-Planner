@@ -1192,7 +1192,7 @@
   /* Calm is the resting state: its tick sits a step below the words it
      confirms. An alert glyph keeps full weight — that row is asking for an
      action, not reporting that nothing changed. */
-  .td-nowcast--calm .td-nowcast-ico { opacity: 0.6; }
+  .td-nowcast--calm .td-nowcast-ico { filter: grayscale(1); opacity: 0.55; }
   .td-nowcast-copy {
     display: flex;
     flex-direction: column;
@@ -8911,25 +8911,13 @@
          monochrome mark, the same treatment as the quick-start strip. */
       font-variant-emoji: text;
     }
-    .td-when-range-pill .td-rng-dur {
-      color: color-mix(in srgb, var(--td-warning, #f59e0b) 85%, var(--td-text-primary, #f8fafc));
-      background: color-mix(in srgb, var(--td-warning, #f59e0b) 14%, transparent);
-      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 30%, transparent);
-    }
-    .td-when-range-pill .td-rng-type {
-      color: color-mix(in srgb, var(--td-success, #10b981) 80%, var(--td-text-primary, #f8fafc));
-      background: color-mix(in srgb, var(--td-success, #10b981) 14%, transparent);
-      border-color: color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
-    }
-    .td-when-range-pill .td-rng-custom {
-      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 16%, transparent);
-      border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 42%, transparent);
-      color: #c4b5fd;
-    }
+    .td-when-range-pill .td-rng-dur,
+    .td-when-range-pill .td-rng-type,
+    .td-when-range-pill .td-rng-custom,
     .td-when-range-pill .td-rng-rel {
-      color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 85%, var(--td-text-primary, #f8fafc));
-      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 14%, transparent);
-      border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent);
+      color: var(--td-text-tertiary, #64748b);
+      background: rgba(148, 163, 184, 0.08);
+      border-color: rgba(148, 163, 184, 0.14);
     }
     /* Past-start flag (user request): while editing, a start date/time that
        has already passed turns the whole pill red — border, glow, and the
