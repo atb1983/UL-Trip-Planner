@@ -3118,8 +3118,11 @@
        purpose: trimming them too made the whole header row jump 4px up and
        2px sideways on every toggle (user report: the toggle "moves higher up
        and down"). Collapsing shortens the card BELOW the header; it must not
-       move the header itself. Only the bottom edge is trimmed. */
-    padding: 6px 10px 1px;
+       move the header itself. Only the bottom edge is trimmed.
+       The bottom edge keeps a 4px floor (user request: the collapsed strip
+       read as a hairline — give it a LITTLE more height, 3–4px). Bottom-only,
+       so the header row still does not move on toggle. */
+    padding: 6px 10px 4px;
     margin-bottom: 2px;
   }
 
