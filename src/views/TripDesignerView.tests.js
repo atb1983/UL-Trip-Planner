@@ -12456,20 +12456,32 @@ async function runTests() {
     t.assert(htmlSrc.indexOf('.td-canvas-env-card:hover .td-env-wx-metrics') === -1
       && !/@media\s*\(hover:\s*none\)[\s\S]{0,200}?\.td-env-wx-metrics/.test(htmlSrc),
       'and nothing reveals it on hover any more, because there is nothing left to reveal');
-    // The pair uses the ROW, not three rows of height (user request: "use the
-    // full width available instead of making the cells with more rows"). Left
-    // to their content the tiles occupied 183px of a 968px row while their
-    // bodies stacked label / value / sub — the width was there and the height
-    // was paid anyway. The contract is in the stylesheet: tiles share the row,
-    // the body flows along it, and the qualifier trails at the tile's edge.
+    // The pair shares the row and reads as two aligned lines (user request:
+    // "a bit dense, polish it"). Flowing label → value → qualifier along one
+    // wrapping line left the qualifier at the far edge, so each tile broke its
+    // line somewhere else and three type sizes competed for the same baseline.
+    // The contract is now: the reading is pinned to the tile's right edge
+    // (tabular, so both tiles' numbers line up) and the qualifier owns the
+    // second line across the full tile width.
     t.assert(/\.td-env-wx-tile\s*\{[^}]*flex:\s*1 1 140px/.test(htmlSrc),
       'each tile GROWS into the row it is given (flex: 1 1 140px) instead of hugging its text');
-    t.assert(/\.td-env-wx-tile-body\s*\{[^}]*flex-direction:\s*row/.test(htmlSrc),
-      'the tile body lays label → value → qualifier ALONG the line (row, not column)');
-    t.assert(/\.td-env-wx-tile-sub\s*\{[^}]*margin-left:\s*auto/.test(htmlSrc),
-      'the supporting reading rides the tile\'s far edge, so the width separates the two numbers');
+    t.assert(/\.td-env-wx-tile-body\s*\{[^}]*display:\s*grid/.test(htmlSrc),
+      'the tile body is a grid: label + reading on the first line, qualifier on the second');
+    t.assert(/\.td-env-wx-tile-val\s*\{[^}]*justify-self:\s*end/.test(htmlSrc),
+      "the reading is pinned to the tile's right edge, so both tiles' numbers line up");
+    t.assert(/\.td-env-wx-tile-sub\s*\{[^}]*grid-column:\s*1 \/ -1/.test(htmlSrc)
+      && !/\.td-env-wx-tile-sub\s*\{[^}]*margin-left:\s*auto/.test(htmlSrc),
+      'the qualifier owns a full-width line instead of being pushed to the far edge');
     t.assert(/\.td-env-wx-metrics\s*\{[^}]*align-items:\s*stretch/.test(htmlSrc),
       'the pair stays one row tall — a wrapped qualifier does not leave its neighbour short');
+
+    // The hero reading is ONE line: the feels-like qualifier rides beside the
+    // temperature as a quiet pill instead of costing a second line under it.
+    t.assert(/\.td-env-wx-main\s*\{[^}]*flex-direction:\s*row/.test(htmlSrc)
+      && /\.td-env-wx-feel\s*\{[^}]*border-radius:\s*999px/.test(htmlSrc),
+      'the feels-like qualifier rides the temperature line as a quiet pill');
+    t.assert(/\.td-env-wx-feel:empty\s*\{\s*display:\s*none/.test(htmlSrc),
+      'an empty qualifier renders nothing rather than an empty pill');
 
     // NO DISCLOSURE LEFT (audit 2026-11-10): hover is unavailable to touch,
     // only reachable by pointer, and hides content where the pointer is not —

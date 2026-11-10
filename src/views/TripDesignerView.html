@@ -1360,13 +1360,24 @@
     0%, 100% { transform: translateY(0) rotate(0deg); }
     50% { transform: translateY(-1.5px) rotate(2deg); }
   }
+  /* The float is decoration; a reader who asked the system for less motion
+     keeps the glyph, not the bob. */
+  @media (prefers-reduced-motion: reduce) {
+    .td-env-wx-cond { animation: none; }
+  }
+  /* Reading line, not a column (user request: less dense). The temperature and
+     its feels-like qualifier share one baseline — the qualifier used to cost a
+     second line directly under the number, which put three lines of text in
+     the same narrow column before the metrics even started. The metrics row
+     still owns the full width beneath them (flex-basis 100%). */
   .td-env-wx-main {
     flex: 1 1 auto;
     min-width: 0;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
     line-height: 1.1;
   }
   .td-env-wx-temp {
@@ -1391,13 +1402,24 @@
     -webkit-text-fill-color: currentColor;
     color: var(--gx, #67e8f9);
   }
+  /* A quiet pill beside the temperature, not a second heading under it:
+     sentence case (the uppercase 9px line competed with the value it
+     qualified), and it disappears when there is nothing to say — an empty
+     chip is worse than no chip. */
   .td-env-wx-feel {
-    font-size: 9px;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 9.5px;
     font-weight: 700;
-    color: var(--td-text-tertiary, #94a3b8);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
+    color: var(--td-text-secondary, #cbd5e1);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
   }
+  .td-env-wx-feel:empty { display: none; }
   /* Wind + rain, UNDER the temperature reading (user request 2026-10-18: the
      right-hand inline pair made the banner busy). STATED AT REST since the
      2026-11-10 audit: these are the two numbers a trip buys weather for, and
@@ -1414,9 +1436,10 @@
        wrapped must not leave its neighbour short beside it. */
     align-items: stretch;
     gap: 6px;
+    flex-basis: 100%;
     width: 100%;
     min-width: 0;
-    margin-top: 6px;
+    margin-top: 3px;
   }
   .td-env-wx-cond-txt {
     min-width: 0;
@@ -1494,29 +1517,41 @@
     flex: 0 0 auto;
     font-size: 13px;
   }
-  /* One line, not three: label → reading → qualifier ride the tile's width and
-     only wrap when the tile is genuinely too narrow for them (a phone rail),
-     so the pair costs one text line of height instead of three. */
+  /* Two aligned lines per tile instead of three sizes fighting along one:
+     label and reading share the first line with the number pinned to the
+     tile's right edge (tabular, so the two tiles' readings line up), and the
+     qualifier — the gust, the millimetres — takes ONE full-width line beneath.
+     The old body flowed all three along a wrapping row, with the qualifier
+     pushed to the far edge by auto margin, so a narrow tile broke the line in
+     a different place on each tile and the pair read as ragged density. */
   .td-env-wx-tile-body {
     flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
-    gap: 1px 6px;
-    line-height: 1.15;
+    column-gap: 8px;
+    row-gap: 1px;
+    line-height: 1.2;
   }
   .td-env-wx-tile-lbl {
-    font-size: 8px;
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 8.5px;
     font-weight: 800;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.55px;
     text-transform: uppercase;
     color: var(--td-text-tertiary, #64748b);
+    white-space: nowrap;
   }
   .td-env-wx-tile-val {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
     font-family: 'Sora', sans-serif;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 800;
     color: var(--td-text-primary, #f8fafc);
     /* User report: the wind value ("6 km/h · 100°") was ellipsized away in
@@ -1535,7 +1570,9 @@
      the two readings — and drops to its own line only when there is no room
      left for it. */
   .td-env-wx-tile-sub {
-    margin-left: auto;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-left: 0;
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.2px;
@@ -1544,6 +1581,7 @@
     overflow-wrap: anywhere;
     max-width: 100%;
     line-height: 1.2;
+    font-variant-numeric: tabular-nums;
   }
   .td-env-wx-tile-sub[hidden] { display: none; }
   .td-env-wx-tile:hover {
