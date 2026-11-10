@@ -164,7 +164,21 @@ globalThis.WHERE_TEMPLATE = `
                pill itself stays the keyboard control). -->
           <button type="button" class="td-pill-clear" id="td-pill-origin-clear" aria-hidden="true" tabindex="-1" aria-label="Clear start point" title="Clear start point" data-i18n-aria-label="designer.where.clearStartAria" data-i18n-title="designer.where.clearStartAria">✕</button>
         </div>
-        <div class="td-route-arrow" aria-hidden="true">➔</div>
+        <!-- The DISTANCE rides the connector it measures (user request
+             2026-11-10: "integrate the distance better with the ui ux"). It
+             used to be a full-width strip below Add stop — a third row stating
+             the gap between two pills it did not sit next to. Between the
+             pills it answers the question the row already asks (how far is
+             the start from the end) and the section loses a row. With extra
+             stops this stays the TOTAL; each leg is stated in the title and
+             the screen-reader line rather than in a second visual row. -->
+        <div class="td-route-conn">
+          <span class="td-route-arrow" aria-hidden="true">➔</span>
+          <span class="td-route-dist" id="td-route-dist" hidden>
+            <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
+            <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
+          </span>
+        </div>
         <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point" data-i18n-aria-label="designer.where.destPillAria">
           <span class="td-pill-ico" aria-hidden="true">🏁</span>
           <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add end point</span>
@@ -203,20 +217,11 @@ globalThis.WHERE_TEMPLATE = `
            message can't disagree. -->
       <div class="td-stop-cap-hint" id="td-stop-cap-hint" role="status" hidden></div>
 
-      <!-- Straight-line route distance between the selected points
-           (user request): shown once ≥2 locations carry coordinates.
-           Filled by tdRefreshRouteDistance (no geocoding API needed —
-           haversine over the stored lat/lon). -->
-      <div class="td-route-dist" id="td-route-dist" hidden>
-        <span class="td-route-dist-ico" aria-hidden="true">📏</span>
-        <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
-        <span class="td-route-dist-legs" data-bind="td-route-dist-legs" aria-hidden="true"></span>
-      </div>
-
       <!-- Route actions MOVED INTO #td-route-bar (user request: "integrate it
            with #td-route-bar") — they are the bar's second half now, so this
-           chain holds only the input that feeds them: pills, stops and the
-           straight-line strip. -->
+           chain holds only the input that feeds them: pills and stops (the
+           distance is stated on the pills row's connector, not in a strip of
+           its own). -->
 
       </div><!-- /td-route-chain -->
 
