@@ -1651,7 +1651,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         i18nKey: 'widget.title.forecastFull'
       });
       slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(
-        headerHtml + '<div class="fcf-empty">Loading forecast…</div>', 'forecast-full-widget'
+        headerHtml + '<div class="fcf-empty">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.forecast.loading', 'Loading forecast…')) || 'Loading forecast…')) + '</div>', 'forecast-full-widget'
       );
     }
 
