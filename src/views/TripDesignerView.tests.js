@@ -1438,8 +1438,12 @@ async function runTests() {
       'distance detail pill keeps 44px touch target');
     t.assert(/\.td-add-stop-btn \{[\s\S]*?min-height: 48px/.test(htmlSrc),
       'add-stop button keeps 48px touch target');
-    t.assert(/\.td-route-trigger \{[\s\S]*?min-height: 44px/.test(htmlSrc),
-      'load-route trigger keeps 44px touch target');
+    // The trigger and the lifecycle actions share ONE height token (audit
+    // 2026-11-10): a 44px CTA beside 32px buttons read as two stacked rows.
+    t.assert(/\.td-route-trigger \{[\s\S]*?min-height: var\(--td-route-row-h, 36px\)/.test(htmlSrc),
+      'load-route trigger takes the shared row height');
+    t.assert(/@media \(max-width: 720px\), \(pointer: coarse\) \{\s*\.td-route-bar \{ --td-route-row-h: 44px; \}/.test(htmlSrc),
+      'and the shared height is the 44px touch minimum where the pointer is a finger');
   });
 
   // Group 3c — Post-create handoff: the toast must tell the user the trip
@@ -19020,8 +19024,8 @@ async function runTests() {
     // pills row). Scoped off for the quiet state only; the dashed CTA over an
     // empty chain still owes the separator.
     t.assert(/\.td-route-bar--manual\s*\{[^}]*margin-bottom:\s*0/.test(htmlSrc)
-      && /\.td-route-bar\s*\{[^}]*margin-bottom:\s*10px/.test(htmlSrc),
-      'the quiet state drops the bar separator while the full CTA keeps it');
+      && /\.td-route-bar\s*\{[^}]*margin-bottom:\s*6px/.test(htmlSrc),
+      'the quiet state drops the bar separator while the full CTA keeps the compact one');
     t.assert(/tdRefreshRouteBarMode = function/.test(tdRouteActionsSrc)
       && /classList\.toggle\('td-route-bar--manual', quiet\)/.test(tdRouteActionsSrc),
       'the mode refresh toggles the demotion CLASS only (never the hidden flag apply/clear own)');
@@ -21843,7 +21847,7 @@ async function runTests() {
       'and names the missing fields (ES)');
   });
 
-  await tester.group('UX follow-up §5: the route actions appear with the chain that needs them', (t) => {
+  await tester.group('UX follow-up §5: the route actions appear with the chain that needs them', async (t) => {
     const sb = buildSandbox({});
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
@@ -21854,6 +21858,16 @@ async function runTests() {
     // A section with no chain offers no routing toolbar.
     t.assert(row.hidden === true && calcBtn.hidden === true,
       'no chain → no Calculate / Save / Download row');
+
+    // The Calculate ACTION needs the routing provider's key, so pressing it
+    // without one asks for the key (the app's existing prompt) instead of
+    // letting the router fail with a toast that does not say how to fix it.
+    let askedKey = null;
+    sb.sandbox.window.MapRouter = { hasKey: function () { return false; } };
+    sb.sandbox.window.globalOpenPreferencesModal = function (mode) { askedKey = mode; };
+    await sb.sandbox.tdCalculateRoute(sb.canvas, calcBtn);
+    t.assert(askedKey === 'apikeys',
+      'a Calculate that comes back empty with no routing key asks for the key (got ' + askedKey + ')');
 
     // Labels alone cannot be routed: the reveal is gated on LOCATED points,
     // which is the shared card's rule (actionState), not a second copy.
