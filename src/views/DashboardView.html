@@ -600,6 +600,16 @@
     background: rgba(255, 255, 255, 0.015);
     border-color: rgba(148, 163, 184, 0.10);
     box-shadow: none;
+    /* The glyphs follow the label into the grey (user request: "more
+       greyish"): text presentation renders 📌/📜/🏆/✨ as monochrome marks
+       in the pill's own tone instead of colour stickers leading a fact row. */
+    font-variant-emoji: text;
+  }
+  /* A mark sits a step BELOW its label: dimming the aria-hidden glyph span
+     (the SVG distance mark included) keeps the number and the words leading
+     without hiding what the chip is about. */
+  .dashboard-stat-chips .trip-chip > span[aria-hidden="true"] {
+    opacity: 0.55;
   }
   .dashboard-stat-chips .trip-chip .num {
     font-size: 10px;
