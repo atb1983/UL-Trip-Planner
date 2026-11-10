@@ -354,6 +354,21 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     + '</div>';
 }
 
+// Show a "Saving…" → "Saved ✓" badge inside the panel after each toggle.
+var _notificationsConfigFlashSave = function _notificationsConfigFlashSave(scope) {
+  var badge = scope && scope.querySelector ? scope.querySelector('[data-cfg-save-badge]') : null;
+  if (!badge) return;
+  if (badge._cfgSaveTimer) { clearTimeout(badge._cfgSaveTimer); badge._cfgSaveTimer = null; }
+  badge.hidden = false;
+  badge.setAttribute('data-state', 'saving');
+  badge.textContent = '⏳ Saving…';
+  badge._cfgSaveTimer = setTimeout(function () {
+    badge.setAttribute('data-state', 'saved');
+    badge.textContent = '✓ Saved';
+    badge._cfgSaveTimer = setTimeout(function () { badge.hidden = true; }, 1400);
+  }, 250);
+};
+
 // User request: search/filter box above the notification type list.
 // Filters the per-type rows live; the empty state sits below the list so
 // it only appears when the filter excludes everything.
