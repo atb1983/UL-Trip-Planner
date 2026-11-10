@@ -1639,15 +1639,15 @@ function globalMountTopbar(container) {
            <span class="topbar-loc-name" data-bind="topbar-loc-name" data-i18n="shell.topbar.location">Location</span>
            <span class="topbar-loc-edit" aria-hidden="true"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></span>
          </button>
-        <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="${_topbarT('shell.topbar.notifications', 'Notifications')}" aria-label="${_topbarT('shell.topbar.notifications', 'Notifications')}" style="display:none">
-          <span class="topbar-notif-bell" aria-hidden="true"><svg class="topbar-notif-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path><path d="M10.3 21a2 2 0 0 0 3.4 0"></path></svg></span>
-          <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
-        </button>
         <!-- Sync status merged into #topbar-weather pill -->
         <span class="topbar-user-pill" id="topbar-user" title="${_topbarT('shell.topbar.userProfile', 'User profile')}">
           <span class="topbar-user-avatar" aria-hidden="true"><span class="topbar-user-avatar-initial">?</span></span>
           <span class="topbar-user-name">User</span>
         </span>
+        <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="${_topbarT('shell.topbar.notifications', 'Notifications')}" aria-label="${_topbarT('shell.topbar.notifications', 'Notifications')}" style="display:none">
+          <span class="topbar-notif-bell" aria-hidden="true"><svg class="topbar-notif-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path><path d="M10.3 21a2 2 0 0 0 3.4 0"></path></svg></span>
+          <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
+        </button>
       </div>
     </div>
   `;
