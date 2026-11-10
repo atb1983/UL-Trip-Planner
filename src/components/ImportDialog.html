@@ -667,7 +667,10 @@
       } else {
         const item = (row[nameIdx] || '').toString();
         uniqueKey = item.toLowerCase().trim();
-        displayName = `🎒 ${item || 'Unnamed Item'}`;
+        // No leading emoji: every gear row used to wear the same 🎒, so a
+        // tent, a stove and a pair of socks all looked like a backpack (user
+        // report). The row states the item name; the category is the screen's.
+        displayName = item || 'Unnamed Item';
       }
 
       if (!uniqueKey || uniqueKey === 'undefined') return;
@@ -903,13 +906,15 @@
         // an abandoned run can never leave a timer behind.
         if (!progressContainer || progressContainer.style.display === 'none') { _stopCreep(); return; }
         _ticks++;
-        // Creep toward 98% (never 100 — that’s reserved for real completion)
-        // so a slow server sync (10-20s) keeps the bar visibly moving instead
-        // of freezing at a fixed ceiling.
-        if (_shownPct < 98) {
-          var ceiling = 98;
+        // Creep toward 90% (never near 100 — the tail belongs to real
+        // completion). It used to crawl to 98 in the same window the server
+        // seed was running, so during a slow sync the bar sat at 98% for
+        // seconds and then jumped to 100: "almost done" with no work left to
+        // show. Stopping at 90 keeps the movement honest (user report 2026-11).
+        if (_shownPct < 90) {
+          var ceiling = 90;
           // Ease toward the ceiling; crawl very slowly in the high range so it
-          // keeps moving during long waits without looking stuck.
+          // keeps moving during long waits without overstating completion.
           var step = Math.max(0.12, (ceiling - _shownPct) * (_shownPct > 90 ? 0.02 : 0.07));
           _shownPct = Math.min(ceiling, _shownPct + step);
           _paintPct(_shownPct);
