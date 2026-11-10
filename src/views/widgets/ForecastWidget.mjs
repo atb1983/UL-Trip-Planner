@@ -162,6 +162,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-empty-body{padding:4px 0;text-align:center}'
     + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
     + '.fc-demo-widget{border-color:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}'
+    + '.fc-demo-widget .w-meta.warning{background:rgba(245,158,11,0.22);border:1px solid rgba(245,158,11,0.45);color:var(--warning,#f59e0b);box-shadow:0 0 0 1px rgba(245,158,11,0.08),0 6px 14px rgba(245,158,11,0.18);cursor:pointer;}'
+    + '.fc-demo-widget .w-meta.warning:hover,.fc-demo-widget .w-meta.warning:focus-visible{background:rgba(245,158,11,0.30);border-color:rgba(245,158,11,0.62);color:#fbbf24;}'
     + '.fc-mode-switcher{display:inline-flex;align-items:center;padding:2px;background:rgba(255,255,255,0.035);border:1px solid rgba(148,163,184,0.14);border-radius:999px;gap:2px;margin-right:4px;}'
     // margin:0;width:auto;box-sizing:border-box — neutralize the legacy
     // unscoped _forms.css `button { width:100%; padding:20px; margin-top:25px }`
