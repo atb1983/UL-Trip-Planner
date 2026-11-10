@@ -2,21 +2,19 @@
 
 **Date:** 2026-11-10  
 **Scope:** UI/UX only (no code changes)  
-**Method:** Code-inspected review of Trip Designer sources and contracts
+**Method:** Code-inspected review of Trip Designer sources/contracts, with a follow-up accuracy pass on presets, preview rail, and rail cards
 
 ## Sources reviewed
 
-- `src/views/TripDesignerView.html` — view chrome, large inline CSS, layout/states/disclosure styling, i18n hook usage
-- `js/views/trip-designer/mount.mjs` — mount/unmount lifecycle, edit/restore/fresh-start behavior, draft hydration seams
-- `js/views/trip-designer/state.mjs` — header/presets/section templates, hero/progress/chips markup, shared UI state/constants
-- `js/views/trip-designer/layout.mjs` — section layout/spine, collapse/expand and section chrome behavior
-- `js/views/trip-designer/form.mjs` — form interaction and smart date/field behaviors
-- `js/views/trip-designer/wiring.mjs` — deploy/create flow, draft patch/save seams, route/save handoff, reset/create guards
-- `js/views/trip-designer/gate.mjs` — preset-first/start-here gate, spotlight/hint timing and dismissal behavior
-- `js/views/trip-designer/required.mjs` — required-field rules and completion semantics
-- `js/views/trip-designer/inspector.mjs` — trip preview/completion refresh, section peeks, readiness/inspector-side summaries
-- `js/views/trip-designer/i18n.mjs` — i18n text/attribute application helpers
-- Related modules sampled for UX behavior: `when.mjs`, `where-route-actions.mjs`, `what.mjs`, `conditions.mjs`, `environment.mjs`, `map.mjs`, `draft.mjs`, `flash.mjs`
+- `src/views/TripDesignerView.html` — view chrome, inline CSS, layout/states/disclosure styling, i18n hooks
+- `js/views/trip-designer/mount.mjs` — mount/unmount, edit/restore/fresh-start behavior, preview rail mount/collapse persistence, draft hydration
+- `js/views/trip-designer/state.mjs` — templates for header/presets/sections/summary, conditions/sun/lunar/map/offline cards, deploy bar, route/location UI
+- `js/views/trip-designer/layout.mjs` — section/rail layout behavior and spine/layout helpers
+- `js/views/trip-designer/form.mjs`, `when.mjs`, `where-route-actions.mjs`, `what.mjs` — form and planning interactions
+- `js/views/trip-designer/wiring.mjs` — create/reset/deploy flow, draft patch/save seams, guards
+- `js/views/trip-designer/gate.mjs`, `required.mjs`, `inspector.mjs` — start-here/gate, required-field/readiness logic, previews/peeks/refresh
+- `js/views/trip-designer/presets.mjs`, `ai-modal.mjs` — quick presets, suggested presets, and Trip idea flow
+- `js/views/trip-designer/conditions.mjs`, `environment.mjs`, `map.mjs`, `draft.mjs`, `flash.mjs`, `i18n.mjs` — conditions/environment, map/route, draft/state feedback, localization hooks
 - `src/views/TripDesignerView.tests.js` (footprint awareness)
 
 > Note: This is a static, code-inspected audit. It identifies UI/UX patterns, risks, and improvement opportunities; it does not include runtime screenshots or user-testing telemetry.
@@ -25,196 +23,224 @@
 
 ## Executive summary
 
-**Overall verdict: strong foundation, not yet fully clear/simple.**
+**Overall verdict: strong foundation, but still cognitively dense and not consistently “obvious.”**
 
-The Trip Designer has a capable and thoughtfully engineered UX model: a staged planning flow, explicit progress/readiness feedback, route and conditions integration, and careful state handling behind the UI. The primary UX gap is **cognitive and interaction complexity** — many signals, controls, and computed details compete for attention, so the experience can feel dense and less discoverable, especially for new, mobile, or non-hover users.
+Trip Designer has a capable planning model: staged form sections, readiness/progress feedback, route building, and rich contextual previews (conditions, sun, lunar, map, offline). The main UX issue is not missing capability — it is **how much the user must parse at once** and **how unevenly key information/actions are surfaced**.
 
-**Biggest opportunities:**
-1. Simplify the primary path and reduce simultaneous cognitive load.
-2. Make blockers, required fixes, and key recommendations unmistakable without hover.
-3. Unify terminology, labels, and summary locations.
-4. Improve consistency of states (empty/loading/error/offline), accessibility on dense controls, and i18n/copy quality.
-
----
-
-## What is working well (keep)
-
-### 1. Clear planning structure
-- A recognizable 4-step flow — **Where → What → When → Conditions** — with numbered/roadmapped sections, collapsible bodies, peeks, and badges supports progressive trip definition.
-- Section chrome (set/missing/required/attention states) and a visual progression model help users understand where they are in the process.
-
-### 2. Strong progress and readiness feedback
-- Hero progress ring, trip-preview sentence/chips, section completion markers, next-step guidance, and deploy gating communicate “how complete is this trip?”.
-- Required-field logic is centralized conceptually (completion/readiness aligned with field rules), reducing contradictory “done vs missing” signals.
-- Past-start and other guard behaviors protect users from creating/updating invalid trips.
-
-### 3. Effective entry and recovery affordances
-- **Quick Presets** (including Custom/idea/suggested paths) and a start-here/gate pattern reduce blank-slate friction for first-time or reset flows.
-- Edit/restore vs fresh-trip behavior is treated as distinct flows, which is important for user trust and data continuity.
-- Reset/create affordances exist in the deploy/readiness context rather than being scattered arbitrarily.
-
-### 4. Context integrated near decisions
-- Route building (start/stops/end, route loading/actions, distance), timing, and **Conditions/environment** context are surfaced close to planning decisions.
-- Forecast/location/scope/day concepts and recommendations (e.g. timing suggestions, nowcast/contextual details) can add real planning value when presented clearly.
-
-### 5. Intentional interaction feedback
-- Visible feedback patterns (badges, flashes/highlights, next-target cues, status text, toasts, live/readiness updates) help users perceive state changes.
-- Evidence of accessibility-minded patterns in places: focus-visible treatment, keyboard-operable toggles/headers, `aria-live`/status regions, and some reduced-motion/touch considerations.
-
-### 6. Trust-oriented flow contracts (UX impact)
-- Single-writer/deploy seams, draft patch behavior, and edit vs new-trip handling reduce the risk of the UI showing one state while the saved/active trip behaves differently.
-- These contracts are not visual features, but they materially support a reliable user experience.
+**Most important calls (current state):**
+- **Right preview rail is useful, but heavy.** Keep it; it provides real planning context. Do **not** default it to collapsed for all users, but improve its hierarchy and consider adaptive defaults (persisted choice, auto-collapse on narrow widths).
+- **Quick presets are directionally good but currently minimal/static in a specific way:** only **Custom** and **Trip idea** are fixed buttons now; former static presets (dayhike/quickfix/weekend/backcountry/thruhike) are removed. **Suggested presets** are generated dynamically (context-aware, relevance-ordered, capped/deduped) — valuable, but their quality/clarity depends on available user data and labeling.
+- **Rail cards need prioritization:** Summary, Conditions, and Map/route context are high-value; Sun/Lunar/Offline are useful but should be secondary, clearly scoped, and easier to scan/collapse by relevance.
 
 ---
 
-## UI/UX issues and risks
+## Verified current-state notes (accuracy pass)
 
-### P0 — Cognitive load and visual density (highest impact)
+### 1) Main layout and flow
+- **4 form sections:** Where, What, When, Details (with Conditions/environment presented as a preview/context surface in the right rail). The form is roadmapped with numbered sections, collapsible bodies, peeks, badges, and next-step/readiness cues.
+- **Sticky deploy bar** in the form area includes Reset, pin, and **Create Trip / Start Prep** CTA with readiness/hint text.
+- **Preset-first/gate behavior:** a “Start here”/Quick Presets banner and related guidance introduce planning for fresh/reset states.
 
-**Symptoms observed**
-- Many concurrent elements compete for attention: hero/preview, progress ring, presets/gate and hints, next-step callout, 4 form sections, peeks/badges, route bar/actions, conditions/forecast bands, chips/pills, recommendations, and status messages.
-- The **Conditions/environment** surface is particularly dense (multiple bands, scope/day selectors, location chips, nowcast, recommendations, freshness/missing states, and disclosed details).
-- Micro-interactions (spotlight, pulses/flashes, target cues, chevrons, badges) are individually helpful but collectively busy.
+### 2) Right preview rail (`td-canvas-side`) — structure and behavior
+- The designer renders a **right-side preview rail** (separate from the left shell rail, which is hidden while the designer is active) with collapse/expand controls:
+  - `#td-side-collapse-btn` (collapse)
+  - `#td-side-expand-tab` (“Preview” tab to re-expand)
+  - Grid toggles `side-collapsed` and persists preference via `localStorage` key **`td_designer_side_collapsed`**
+- **Default state (code-inspected):** rail starts **expanded** unless the user previously stored a collapsed preference (`stored === 'true'`). This is a reasonable desktop default because the rail carries meaningful planning context.
+- **Rail contents (current template order):**
+  1. **Trip Summary** (`SUMMARY_TEMPLATE`)
+  2. **Conditions Preview / Environment** (`ENVIRONMENT_PREVIEW_TEMPLATE`)
+  3. **Sun preview** (`SUN_PREVIEW_TEMPLATE`)
+  4. **Lunar preview** (`LUNAR_PREVIEW_TEMPLATE`)
+  5. **Map Preview** (`MAP_PREVIEW_CANVAS_PLACEHOLDER` / resolved map card; doubles as route-details surface when a route is applied)
+  6. **Offline & freshness** (`OFFLINE_READINESS_TEMPLATE`, placed last as a closing verdict)
 
-**User impact**
-- Harder to answer: *What do I need to do now? What is a decision vs information? What is blocking me?*
-- Increased scan time and fatigue; higher chance of missing critical actions or warnings.
+### 3) Quick presets — current state
+- **Fixed/static preset buttons currently present:** **Custom** and **Trip idea** (AI/surprise mood flow). 
+- **Removed static presets (intentional):** `dayhike`, `quickfix`, `weekend`, `backcountry`, `thruhike` are explicitly removed from the template.
+- **Dynamic “Suggested” presets:** rendered into `#td-suggested-presets` (with separator) by `tdRenderSuggestedPresets`:
+  - Built from activity archetypes and filtered by activity availability/customization rules.
+  - Personalized/tuned from saved/user context (destination pool, history/frequency, common crew, shape/duration/distance tuning) without fabricating destinations; chips without real places carry no fake destination.
+  - Relevance-ordered (history-weighted) with per-activity caps/demotion behavior to avoid one activity dominating; hides the row when nothing applicable exists.
+  - Intended as context-aware starting points rather than fixed one-size templates.
 
-### P1 — Discoverability and progressive disclosure
+### 4) Preview rail cards — current state
+- **Trip Summary:** high-level trip/readiness snapshot (useful anchor at top of rail).
+- **Conditions Preview / Environment:** rich, central planning context (forecast/location/scope/day selection, bands/metrics, recommendations/nowcast/freshness/missing states). Powerful but the densest card.
+- **Sun preview:** dedicated solar/timing context card adjacent to conditions.
+- **Lunar preview:** separate, plugin-gated/collapsible card (`td-canvas-lunar-card`) showing lunar phase/illumination/visual/copy tied to trip timing; “Open lunar forecast” action is hidden in current UI comments/behavior (modal support exists in code paths), so the card functions primarily as an inline preview.
+- **Map Preview / Trip Map card:** shared preview component; also serves as route-details surface when a route is applied. Includes collapse/unavailable/loading behaviors and route-relevant context.
+- **Offline & freshness:** placed last as an overall readiness/verdict card (coverage/freshness style concerns).
 
-**Symptoms observed**
-- Some information/actions are easier to notice on hover/focus-within than by default; touch users may not discover them consistently.
-- Collapsed sections and compact inspector/conditions presentations hide detail for cleanliness, but can also hide the reason for a blocker or the location of a fix.
-- Multiple summaries repeat similar facts (hero chips/preview, section peeks, route summary/chip, conditions/range, readiness cues).
+---
 
-**User impact**
-- Important recommendations or fixes can be overlooked.
-- Redundant restatements increase noise without always increasing clarity.
+## Assessment by area
 
-### P1 — Clarity of labels, copy, and mental model
+## A. Overall flow and clarity
+**What works**
+- Staged planning (Where/What/When/Details) with progress/readiness cues, peeks, badges, and deploy gating supports completion.
+- Edit vs fresh-create handling, draft/restore logic, and guards (e.g. past start) reduce invalid states.
 
-**Symptoms observed**
-- Mixed terminology: origin/destination vs start/end point/stop; route/library vs inline/calculated route; forecast scope/freshness/stale/missing/cached concepts; deploy/readiness language.
-- Action outcomes may not be immediately obvious at point of use: applying a preset vs customizing, loading/clearing/replacing a route, adding stops near limits, recommended start/return behavior (including locked/read-only states), and exactly what “Create Trip” commits in new vs edit contexts.
-- Icon/emoji-led cues are common in compact areas; without consistent textual reinforcement they can be ambiguous.
+**Issues**
+- High information density and many concurrent states make the “next best action” less obvious than it could be.
+- Repeated summaries (hero/preview, peeks, rail cards, route/map/conditions details) can reinforce or overwhelm depending on context.
 
-**User impact**
-- Users may hesitate, misinterpret state, or take unintended actions.
-- Planning confidence depends on understanding *what changed* and *what will be saved/applied*.
+## B. Quick presets (current implementation)
+**What works**
+- **Custom** is the right explicit baseline for manual planning.
+- **Trip idea** lowers blank-slate effort by generating a plausible starting point (mood-driven) rather than forcing full manual setup.
+- **Suggested presets** are a strong UX direction: adaptive, relevance-ordered, and grounded in saved/history context rather than static guesses.
 
-### P1 — Forms, validation, and error recovery
+**Issues / risks**
+- **Discoverability and expectation-setting:** users may not understand the difference between *Custom*, *Trip idea*, and *Suggested* (static choice vs generated idea vs personalized suggestions).
+- **Variable quality/availability:** suggested presets depend on available routes/places/history; when sparse, the row may be thin or absent, which can feel inconsistent unless explained.
+- **Labeling/detail clarity:** chips need to clearly communicate what will be prefilled (destination/timing/activity/crew/distance) and what remains for the user to confirm.
+- **Potential redundancy with Trip idea:** both are “help me start” mechanisms; without clear framing they can compete.
 
-**Symptoms observed**
-- Validation/gating exists (required fields, past start, route/stop constraints, missing forecast/location context), but feedback and recovery affordances are distributed across badges, callouts, toasts, inline hints, and card states.
-- Interdependent inputs (start/date/time/duration, route points/order/stops, conditions scope/source) create cause→effect relationships that may not always be explicit.
-- Edit/restore and stale/past-start scenarios require especially clear recovery guidance.
+**Recommendation**
+- Keep all three concepts, but **differentiate them explicitly**:
+  - **Custom:** “Start from scratch”
+  - **Suggested for you:** context-aware picks from your saved/history data
+  - **Trip idea:** generate a concept when you want inspiration
+- Show a short helper/empty-state for suggestions (e.g. “Save routes or places to get personalized trip suggestions”) when none are available.
+- Ensure every preset/suggestion preview states *what will be filled* and never implies fabricated places/data.
 
-**User impact**
-- Users can know something is wrong without knowing the fastest fix.
-- Fixing one issue may unexpectedly affect another without a clear explanation.
+## C. Right preview rail (usefulness and default state)
 
-### P2 — Empty, loading, error, and offline states
+### Is the rail useful?
+**Yes — useful and worth keeping.** It gives immediate planning context (summary, conditions, map/route, lunar/solar cues, offline/freshness) without forcing navigation away from the form. This is especially valuable when adjusting Where/When and checking consequences.
 
-**Symptoms observed**
-- Different surfaces (map, route, conditions/forecast, location, edit/restore, draft/deploy contexts) handle absence/failure/staleness in different ways.
-- Conditions/forecast includes nuanced states (e.g. freshness, missing data, source/location context) that are powerful but can be hard to interpret when not framed consistently.
+### Should it be collapsed or expanded by default?
+**Recommendation: expanded by default on desktop (current behavior), but adaptive.**
+- **Keep expanded by default** for first/typical desktop use: preserves discoverability and the benefit of live context.
+- **Persist user choice** (already implemented via `td_designer_side_collapsed`) — this is the right primary rule.
+- **Auto-collapse (or deprioritize) on narrow/small viewports** where the form is the primary task and rail content becomes a long secondary column.
+- **Consider first-run emphasis, not permanent expansion pressure:** if users frequently collapse it, treat that as a signal to reduce rail density before changing the default globally.
 
-**User impact**
-- Inconsistent state patterns reduce predictability and trust, especially under offline, missing-data, or stale-data conditions.
+### Rail UX risks
+- The rail can become a “second interface” competing with the form.
+- Dense cards (especially Conditions) increase scan cost.
+- Important blockers/recommendations may be seen too late if they live only in rail cards.
 
-### P2 — Accessibility and input modality
+## D. Audit of preview rail elements/cards
 
-**Strengths to preserve**
-- Focus-visible styling, keyboard interaction patterns in several controls/sections, `aria-*` state usage, and live/status messaging appear in the implementation.
+### 1. Trip Summary (top)
+- **Value:** High. Quick orientation/readiness snapshot.
+- **UX notes:** Good placement at top; should remain concise and action-oriented (what’s set/missing, key trip facts).
+- **Improve:** Link/focus missing items in the form; avoid duplicating long prose already visible elsewhere.
 
-**Risks to address**
-- **Dense tab/focus order:** many pills/chips/buttons/selectors/toggles across Where/When/Conditions can make keyboard navigation lengthy or disorienting.
-- **Focus management:** after expand/collapse, apply/clear route, add/remove stop, or resolve blockers, focus should land predictably on the next relevant control.
-- **Touch targets and spacing:** compact route chips, day/scope strips, and condition actions may be tight on small screens.
-- **Hover parity:** any essential information or action that is primarily hover-revealed needs a persistent or clearly discoverable tap/focus alternative.
-- **Dynamic ARIA coherence:** broad custom interactivity requires consistent naming/state announcements across all components.
+### 2. Conditions Preview / Environment
+- **Value:** High for trip decisions, but **highest complexity/cognitive load** in the rail.
+- **UX notes:** Combines location/scope/day selection, metrics/bands, recommendations, nowcast, freshness/missing/offline-like concerns — powerful yet dense.
+- **Improve:** Establish a strict hierarchy (selected conditions first, recommendations second, deep detail third). Make scope (NOW/selected day/trip window) and data source/freshness/missing states explicit in plain language. Avoid hover-only access to key insights/actions.
 
-### P2 — Responsiveness and layout resilience
+### 3. Sun preview
+- **Value:** Medium-high (useful for start/end/daylight planning).
+- **UX notes:** Relevant, but should complement (not duplicate) timing cues already shown in When/Conditions.
+- **Improve:** Keep compact; show only decision-relevant times/deltas by default, with details progressive-disclosed.
 
-**Symptoms observed**
-- Canvas + rail/inspector composition, multi-row chips, and dense cards increase layout pressure on narrow widths.
-- Long place names, multiple stops, translated strings, and tall stacked content can stress wrapping, overflow, and orientation.
+### 4. Lunar preview
+- **Value:** Medium and context-dependent (high for night/photography/stargazing/camp planning; low for many daytime trips).
+- **UX notes:** Current implementation is a separate plugin-gated, collapsible inline card with phase/illumination/visual narrative; direct “open lunar forecast” CTA is hidden in favor of inline preview (modal path exists in code). This is sensible if the rail already provides enough info.
+- **Improve:** Keep collapsible and secondary; consider auto-emphasizing only when relevant (night start/end, low-light conditions, or user interest). Avoid making it visually compete with Conditions/Summary.
 
-**User impact**
-- Critical controls or summaries can become harder to see/reach on phones or mid-size viewports.
-- Users may lose sense of progress/position in long, heterogeneous scrolling layouts.
+### 5. Map Preview / Trip Map card
+- **Value:** High. Spatial confirmation is core to Where/route planning and error detection.
+- **UX notes:** Serving both as map preview and route-details surface (when route applied) is efficient, but can overload one card with multiple responsibilities.
+- **Improve:** Keep map primary; present route stats/actions in clearly separated, scannable subblocks. Ensure empty/unavailable states give a clear next action (set start/end, load route, retry).
 
-### P2 — i18n and content consistency (UX-visible)
+### 6. Offline & freshness (bottom)
+- **Value:** Medium-high, situational but important for trust.
+- **UX notes:** Correctly positioned as a final verdict; however, freshness/staleness/missing data concepts can overlap mentally with Conditions’ own states.
+- **Improve:** Make this the single authoritative “data readiness/freshness” summary and have Conditions reference it, rather than restating the same status in multiple forms.
 
-**Symptoms observed**
-- i18n infrastructure is present (`data-i18n`, attribute hooks, resolver/helpers), but the feature’s size and dynamic content increase risk of residual hardcoded/fallback strings, inconsistent aria/title/placeholder text, and unevenly localized toasts/previews.
-- Composed copy (trip preview sentences, counts/plurals, dates/times, ranges, units, recommendations) must read naturally in EN and ES.
+---
 
-**User impact**
-- Language inconsistency breaks clarity and polish, especially for Spanish users.
-- Poorly composed dynamic strings reduce comprehension at key decision points.
+## Cross-cutting UI/UX issues (confirmed/emphasized)
 
-### P3 — Structural UX debt (manifests as inconsistency)
+### 1) Cognitive load and hierarchy
+- Too many peer-level signals across hero, presets/gate, sections, deploy bar, and rail cards.
+- Users need a clearer distinction between: **required decisions**, **recommendations**, and **context/diagnostics**.
 
-**Symptoms observed**
-- A very large template/CSS surface (`TripDesignerView.html`) plus a broad, highly decomposed module set increases the likelihood of drift: similar controls behaving or looking slightly differently, uneven state handling, and copy/label mismatches.
+### 2) Discoverability and hover dependence
+- Dense cards and disclosed details risk hiding useful information/actions, especially on touch devices.
+- Critical information must be visible or explicitly tappable/focusable without relying on hover.
 
-**User impact**
-- Users experience inconsistency as “unpredictable UI,” even when individual pieces are well intended.
+### 3) Terminology and mental model consistency
+- Mixed terms (origin/destination vs start/end/stop; route states; freshness/stale/missing; scope NOW/day/trip window) should be normalized in user-facing copy.
+
+### 4) Validation and recovery
+- Gating/guards exist, but fixes are distributed across multiple surfaces. Users benefit from one coherent “what blocks me and how to fix it” path.
+
+### 5) Empty/loading/error/offline states
+- States are handled, but not uniformly framed. Each state should answer: **what happened**, **what data is affected**, and **what to do next**.
+
+### 6) Accessibility and responsiveness
+- Keyboard/focus flow through many chips/pills/toggles/selectors can be heavy; focus return after actions must be predictable.
+- Compact controls in route/conditions strips need touch-target scrutiny.
+- Narrow widths, long place names/translations, and multi-stop routes can pressure layout and scannability.
+
+### 7) i18n/content consistency
+- Dynamic, composed UI (previews, recommendations, toasts, aria/title/placeholder text) needs a consistency sweep so EN/ES phrasing, units, and labels stay clear and equivalent.
 
 ---
 
 ## Prioritized recommendations
 
-### P0 — Make completion and recovery unmistakable
-1. **Simplify the primary path.** Default view should clearly answer: *Where do I start? What am I doing? When? What is blocking Create Trip?*
-2. **Add a single blocker-resolution pattern.** Present missing/invalid items in one obvious place with direct “fix” actions that focus/expand the exact field or section (e.g. past start, missing start point, required activity/crew/date, stop limit, missing forecast context).
-3. **Clarify the commit model.** Make it explicit near the CTA what “Create Trip” does now (new vs edit), what is saved/applied, and what remains editable later.
+### P0 — Clarify the primary path and blockers
+1. **Single “Trip readiness / blockers” pattern:** list missing/invalid items with direct actions that focus/expand the relevant field/section (past start, missing start point, required fields, stop cap, missing forecast context).
+2. **Primary-path emphasis:** visually prioritize Where/What/When + Create readiness; demote secondary diagnostics.
+3. **Clarify CTA outcomes:** near “Create Trip & Start Prep”, state what is created/updated now and what remains editable.
 
-### P1 — Reduce density and improve discoverability
-4. **Consolidate repeated summaries.** Choose canonical locations for readiness, route summary, trip time window, and key conditions; keep other instances lightweight.
-5. **Make critical recommendations persistent.** Recommended start/return, stale or missing forecast/data, and important advisories should be visible or explicitly discoverable without hover (full touch parity).
-6. **Strengthen Conditions hierarchy.** Separate primary information (current/selected conditions for the chosen scope) from secondary detail (comparisons, tips, extended bands/metrics). Label scope clearly (NOW / selected day / whole trip).
+### P1 — Simplify presets and rail hierarchy
+4. **Preset framing:** label groups/intent clearly (Custom / Suggested for you / Trip idea), explain prefilled fields, and provide a helpful empty state when suggestions are unavailable.
+5. **Rail card prioritization:** keep **Summary, Conditions, Map** primary; present **Sun, Lunar, Offline & freshness** as secondary/collapsible context with clear relevance.
+6. **Reduce Conditions density:** split into “current decision-relevant conditions” vs “details/advice”; keep scope and freshness unambiguous.
 
-### P2 — Improve interaction quality and accessibility
-7. **Run a focused a11y + touch pass.** Ensure 44×44 targets, logical tab order, predictable focus return after dynamic actions, non-hover access to all actions/info, and accurate `aria-expanded/pressed/disabled/selected/live` behavior.
-8. **Make dependencies explicit.** Show cause→effect for start time ↔ end/duration, route edits ↔ distance/conditions, and scope/date changes ↔ displayed forecast data.
-9. **Standardize state patterns.** Every empty/loading/error/offline/stale state should state: *what is missing or wrong*, *why (if useful)*, and *the single next action*.
+### P1 — Sidebar behavior/defaults
+7. **Keep expanded-by-default on desktop, but adaptive:** preserve persisted user preference; auto-collapse or stack intelligently on narrow viewports; consider remembering per breakpoint/context if needed.
+8. **Improve rail ergonomics:** stronger section headings, consistent collapse affordances, and quick jump from rail insights to corresponding form fields.
 
-### P3 — Consistency, content, and resilience
-10. **Designer-scoped i18n/content sweep.** Move remaining dynamic/hardcoded UI strings (including aria/title/placeholder/toast/preview/composed copy) to flat EN/ES keys with natural phrasing and consistent units/date formats.
-11. **Normalize controls and semantics.** Align icon+label usage, badge meanings/colors, button hierarchy (primary/secondary/destructive-clear), and read-only/locked presentations across Where/When/Conditions.
-12. **Responsive stress-test the real cases.** Validate narrow phones, long translated strings/place names, many stops/chips, and edit/restore/stale states to prevent clipping, overflow, or hidden critical controls.
+### P2 — Interaction quality, states, accessibility
+9. **Hover parity and focus management:** ensure all critical info/actions are reachable by tap/keyboard with predictable focus return.
+10. **Touch target and layout pass:** verify 44×44 targets and resilient wrapping/scrolling for dense strips/cards and long localized content.
+11. **Standardize state messaging:** unify empty/loading/error/offline/stale/missing-data patterns (status, impact, next action).
+
+### P3 — Content and consistency
+12. **Terminology/i18n sweep:** normalize labels (start/end/stop, route states, scope/freshness) and complete EN/ES coverage for dynamic/composed strings, aria/title/placeholder text.
+13. **De-duplicate and align summaries:** define canonical homes for readiness, route, timing, and conditions summaries to reduce noise.
 
 ---
 
-## Suggested add/remove/defer decisions (UX-oriented)
+## Suggested add/remove/defer (UI/UX)
+
+### Keep
+- Right preview rail (with better hierarchy), Trip Summary, Conditions preview, Map preview, and context-aware suggested presets.
+
+### Improve / de-emphasize
+- Sun/Lunar cards as **secondary, collapsible, relevance-aware** context (not equal prominence to Conditions/Map/Summary).
+- Offline & freshness as the **single authoritative** data-readiness verdict, referenced by other cards.
+- Conditions sub-elements: keep decision-critical data prominent; move dense diagnostics behind clear disclosure.
 
 ### Consider adding
-- A compact **“Trip ready?”** summary with direct fix links/actions.
-- Clearer **empty states** with next actions (e.g. “Add a start point to see route and conditions”).
-- Persistent text labels (or always-visible hints) for icon-only/ambiguous controls in dense areas.
-- Brief inline expectation text near deploy for edit vs new-trip outcomes.
+- Explicit “Suggested for you” label/helper and empty-state guidance.
+- “Fix this” actions from rail/readiness items to exact form controls.
+- Compact scope/freshness legend in Conditions.
 
-### Consider de-emphasizing or removing
-- Duplicated status/readout surfaces that do not change decisions.
-- Non-essential hover-only details and decorative motion/spotlight beyond first-run/helpful contexts.
-- Metrics or advisories presented without a clear planning action or interpretation.
-
-### Consider deferring (until clarity improves)
-- Additional advanced indicators/controls in Conditions or route surfaces unless they replace existing complexity or are placed behind clearly labeled progressive disclosure.
+### Avoid adding now
+- More metrics/cards in the rail before reducing density and clarifying hierarchy.
 
 ---
 
-## Suggested validation plan for future UX changes (when implementation is requested)
+## Future validation plan (when implementation is requested)
 
-- **Task-based usability checks:** first-time create, preset-to-create, add multi-stop route, resolve past-start/blockers, edit existing trip, create under missing/offline forecast conditions.
-- **Accessibility checks:** keyboard-only completion path, screen-reader announcements for readiness/errors/updates, focus return, touch target sizing, reduced-motion behavior.
-- **Responsive/i18n checks:** 320/375px widths, long EN/ES strings and place names, date/time/unit formatting, and overflow/scroll behavior.
-- **State-matrix review:** empty, partial, complete, invalid, stale, loading, offline, error, edit/restored, and locked/recommended states per surface.
+- **Task flows:** fresh create (Custom), start via Suggested preset, start via Trip idea, multi-stop route planning, resolve blockers (past start/missing required data), edit existing trip, plan with missing/stale/offline forecast.
+- **Rail behavior:** desktop expanded default + persisted collapse, narrow-width behavior, rail-to-form “fix” navigation, card collapse discoverability.
+- **Accessibility:** keyboard-only completion, focus order/return, screen-reader labels/states/live updates, 44×44 touch targets, reduced motion.
+- **i18n/responsiveness:** long EN/ES strings and place names, 320/375px widths, date/time/unit consistency, overflow handling.
 
 ---
 
 ## Bottom line
 
-Trip Designer’s **core UX architecture is promising**: it models trip planning as a guided, stateful, context-aware flow and already provides meaningful feedback and safeguards. To make it consistently **clear, calm, and easy to complete**, prioritize **reducing cognitive load, surfacing blockers/recommendations without hover, unifying terminology and summaries, and hardening state/accessibility/i18n consistency**. These changes would deliver the largest user-facing improvement without requiring a rethink of the underlying feature model.
+Trip Designer is **functionally rich and directionally solid**, but users will benefit most from **clarity work, not more features**: simplify the primary path, make blockers and recommendations explicit, keep the preview rail (expanded by default on desktop with persisted control/adaptive behavior) while prioritizing its cards, and tighten presets/conditions terminology and state messaging. The current rail elements are largely useful — especially **Summary, Conditions, and Map** — while **Sun, Lunar, and Offline/freshness** should play clearer secondary, relevance-aware roles.
