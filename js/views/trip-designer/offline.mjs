@@ -640,6 +640,24 @@ globalThis.tdProbeOfflineMapArea = function tdProbeOfflineMapArea(canvasEl) {
 
 /** Row-chip copy for a coverage state key — the ONE mapping (the probe, the
  *  timeout escape and the no-seam branch all read it). */
+/** Forecast-side state label for the collapsed summary (the row's own chip
+ *  copy: a stored copy is "Saved" whether live or not; "Outdated" and "Needs
+ *  signal" are the two states worth naming in one line). */
+function _forecastStateLabel(stateKey) {
+  if (stateKey === 'outdated') return _t('designer.offline.state.outdated', 'Outdated');
+  if (stateKey === 'none') return _t('designer.offline.state.none', 'Needs signal');
+  return _t('designer.offline.state.saved', 'Saved');
+}
+
+/** Map-side state label for the collapsed summary. The verdict's two
+ *  non-coverage states (`off`, `empty`) have their own words; every coverage
+ *  key goes through the ONE row mapping. */
+function _mapSummaryLabel(stateKey) {
+  if (stateKey === 'off') return _t('designer.offline.state.off', 'Unavailable');
+  if (stateKey === 'empty') return _t('designer.offline.state.empty', 'No location');
+  return _stateLabel(stateKey);
+}
+
 function _stateLabel(stateKey) {
   if (stateKey === 'ready') return _t('designer.offline.state.ready', 'Ready');
   if (stateKey === 'partial') return _t('designer.offline.state.partial', 'Partial');
@@ -798,6 +816,15 @@ function _paintVerdict(card, forecastRead, mapState) {
         : v.level === 'partial'
           ? _t('designer.offline.verdict.partial', 'Partly ready')
           : _t('designer.offline.verdict.none', 'Needs connection');
+  }
+  // The collapsed header states WHAT the verdict covers: the same two chip
+  // labels the rows carry, so a collapsed card cannot drift from its body.
+  var summary = card.querySelector('[data-bind="td-off-summary"]');
+  if (summary) {
+    summary.textContent = _t('designer.offline.summary', 'Forecast: {forecast} · Map: {map}', {
+      forecast: _forecastStateLabel(forecastRead && forecastRead.state),
+      map: _mapSummaryLabel(mapState)
+    });
   }
   var lead = card.querySelector('[data-bind="td-off-lead"]');
   if (lead) {

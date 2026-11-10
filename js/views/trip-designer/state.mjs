@@ -1183,6 +1183,11 @@ globalThis.OFFLINE_READINESS_TEMPLATE = `
     </div>
     <span class="td-off-verdict" id="td-off-verdict" data-bind="td-off-verdict" data-level="unknown">—</span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
+    <!-- Collapsed-state summary (user request): the verdict says HOW ready the
+         trip is, but a collapsed card used to hide WHAT that verdict covers.
+         One line, both measured rows, painted by _paintVerdict so the two never
+         disagree. Hidden (CSS) while expanded, where the rows state it fully. -->
+    <span class="td-off-summary" id="td-off-summary" data-bind="td-off-summary"></span>
   </div>
   <div class="td-off-body" id="td-off-body">
     <!-- Verdict lead: one sentence naming exactly what needs a signal, so a

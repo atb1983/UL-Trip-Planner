@@ -17170,6 +17170,9 @@ async function runTests() {
     await new Promise(r => setTimeout(r, 0));
     t.assert(mapChip.getAttribute('data-state') === 'missing' && mapChip.textContent === 'Not cached',
       'the map row reports the REAL coverage (got ' + mapChip.textContent + ')');
+    const offSummaryEl = sb.canvas.querySelector('[data-bind="td-off-summary"]');
+    t.assert(offSummaryEl && /Map: Not cached/.test(String(offSummaryEl.textContent || '')),
+      'the collapsed summary repeats the measured map state (got "' + (offSummaryEl && offSummaryEl.textContent) + '")');
     const notice = sb.canvas.querySelector('#td-cache-readiness');
     t.assert(notice && notice.hidden === false,
       'missing coverage shows the relocated notice inside the card');
@@ -17907,6 +17910,14 @@ async function runTests() {
     t.assert(offMarkup.indexOf('id="td-off-body"') !== -1
       && offMarkup.indexOf('id="td-off-body"') < offMarkup.indexOf('data-bind="td-off-lead"'),
       'the body owns the lead + rows (wrapped, so one rule hides them all)');
+    // Collapsed summary (user request): the header owes WHAT the verdict
+    // covers, not only how ready it is — one line, both measured rows.
+    t.assert(offMarkup.indexOf('data-bind="td-off-summary"') !== -1
+      && offMarkup.indexOf('data-bind="td-off-summary"') < headEnd,
+      'the collapsed summary lives in the header, so the body rule cannot hide it');
+    t.assert(/\.td-off-summary \{[^}]*display: none/.test(htmlSrc)
+      && /\.td-canvas-off-card\.collapsed \.td-off-summary \{[^}]*display: block/.test(htmlSrc),
+      'the summary is hidden expanded and shown collapsed (one rule each way)');
 
     // ONE owner per concern: the three offline.mjs functions, no local mirror.
     t.assert(/globalThis\.tdSetOfflineCard = function/.test(offlineSrc)
@@ -17958,6 +17969,9 @@ async function runTests() {
     t.assert(!!card && !!head && !!body, 'the mounted canvas exposes the card, its header and its body');
     t.assert(head.getAttribute('aria-expanded') === 'true' && !card.classList.contains('collapsed'),
       'a fresh mount is expanded (the persisted default)');
+    const summaryEl = sb.canvas.querySelector('[data-bind="td-off-summary"]');
+    t.assert(summaryEl && /^Forecast: .+ \u00b7 Map: .+/.test(String(summaryEl.textContent || '')),
+      'the header summary names both measured rows (got "' + (summaryEl && summaryEl.textContent) + '")');
 
     head._clickHandlers.click[0]();
     t.assert(card.classList.contains('collapsed') && head.getAttribute('aria-expanded') === 'false',
