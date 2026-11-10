@@ -185,6 +185,72 @@ Trip Designer has a capable planning model: staged form sections, readiness/prog
 
 ---
 
+## How to reduce density without losing functionality
+
+The goal is **progressive clarity, not feature removal**: show what users need to decide *now*, keep everything else one obvious interaction away, and ensure every fact/action has a single clear home.
+
+**Companion artifact:** `proposal/trip-designer-conditions-surface-mockup.html` (static HTML mockup of an improved Trip Conditions surface applying the hierarchy below).
+
+### 1) Apply a strict information hierarchy (what is essential?)
+
+**Always visible (primary / decision layer)** — understandable without hover or expanding:
+- **Context:** forecast location (what place the numbers describe), selected scope (**Now / selected day / Trip**), and trip time window.
+- **Core conditions:** condition summary + temperature/feels-like, plus the 2–4 metrics that change decisions most often (e.g. wind/gust summary, rain chance/amount summary).
+- **Data trust state:** one clear freshness/status indicator (live/cached/stale/missing/offline) and **one primary Refresh action** when refresh can help (avoid multiple competing refresh controls with overlapping meanings).
+- **Top recommendation(s):** e.g. recommended start/return as explicit actions (not hover-only), with brief reason.
+- **Urgent risk signal:** if risks exist, show a compact summary (count + highest-severity/top issue) in-place.
+
+**Visible but compact (secondary)** — present when relevant, low visual weight:
+- Short “why” text (e.g. “rain likely in ~2h”), scope qualifier, or confidence/source note that prevents misinterpretation.
+- Lightweight state chips (demo data, partial coverage, location changed) only when they affect trust/action.
+
+**Collapsed by default (advanced / supporting detail)** — available on demand, never removed:
+- Full **Quick Risks** list and advisories detail.
+- **Trip Score / assessment** breakdown (keep a compact score/verdict summary visible if useful; details expandable).
+- **Envelope / route-segment / waypoint-specific** conditions and extended metrics (exact per-block/segment values).
+- Deep explanations, diagnostics, and historical/freshness metadata beyond the primary status.
+
+**Hide or demote only when not applicable** (not “lost”): empty sections, plugin-gated cards with no data, or controls that cannot act in the current state (but explain *why* when the user may expect them).
+
+### 2) Split by meaning, not by adding more chrome
+- **Do not split into many more cards by default.** The rail is already multi-card; adding containers increases scanning cost. Prefer **reorganizing within existing surfaces** (especially Conditions) into clear subsections.
+- **Should we “split it up”?** Yes, **logically** (into layers/subsections), and only **physically** (separate cards) when a concern is truly independent. For Trip Conditions, split into 3 in-card layers:
+  1. **Context & core conditions** (always visible)
+  2. **Plan & risks** (recommendations + risk summary visible; full list/nowcast detail expandable as needed)
+  3. **Assessment & details** (score/envelope/route specifics collapsed by default)
+- **Keep a single authoritative home per concern:**
+  - Conditions owns *what the conditions are for the selected scope*.
+  - Offline & freshness owns the *overall data readiness/freshness verdict* (Conditions should reference it, not duplicate a conflicting story).
+  - Map owns *spatial/route confirmation and route stats*.
+
+### 3) Use collapsible/expandable elements deliberately
+- **Good candidates for accordions/expanders:** Quick Risks full list, Trip Score breakdown, envelope/route/waypoint details, “more metrics”, advanced explanations.
+- **Recommended default states:**
+  - **Expanded:** primary context + core conditions; risk section **expanded when active/high-severity** (or a header with the top risk visible), otherwise collapsed.
+  - **Collapsed:** score details, envelope/route deep details, extended metrics/diagnostics.
+  - **Remember user intent where helpful, but reset to safe defaults when context changes materially** (new trip, location/scope change, or new critical warning) so important changes are not hidden.
+- **Interaction rules:** one obvious toggle target (entire header/chevron button), clear `aria-expanded`/`aria-controls`, keyboard operable, and **no essential content only on hover**. Show counts/status in collapsed headers (e.g. “Risks (2)”, “Score 76/100”).
+
+### 4) Simplify controls and remove duplication (without removing capability)
+- **One refresh story:** a single visible refresh affordance for the state (e.g. stale indicator/button or primary refresh) plus consistent behavior; avoid multiple redundant refresh buttons at once unless scopes are clearly different.
+- **One scope selector:** Now / Day / Trip (and day choice when relevant) in one place; avoid repeating the selected value in multiple labels.
+- **One location statement:** clearly state the place being forecast; show location choices only when there is a real choice.
+- **Preserve all actions:** full forecast view, apply recommendations, view risks/score/details, change scope/day/location remain available, just prioritized.
+
+### 5) Rail-level density guidance (Trip Designer overall)
+- **Keep right rail useful and expanded by default on desktop** (persist user choice; adapt/collapse on narrow viewports).
+- **Prioritize rail cards:** **Trip Summary, Conditions, Map** = primary. **Sun, Lunar, Offline & freshness** = secondary/collapsible and relevance-aware.
+- **Demote, don’t delete:** move secondary diagnostics into collapsed sections/cards with meaningful summary headers.
+
+### 6) Essential elements checklist (Conditions surface)
+If space is constrained, preserve these first:
+1. Forecast location + selected scope + trip window
+2. Freshness/trust state + refresh path (when actionable)
+3. Core condition readout (condition, temp/feels-like, wind, rain)
+4. Primary recommendation(s) with apply action
+5. Active risk/warning summary
+6. Access (possibly collapsed) to full risks, score, and detailed/envelope/route data
+
 ## Prioritized recommendations
 
 ### P0 — Clarify the primary path and blockers
@@ -195,7 +261,7 @@ Trip Designer has a capable planning model: staged form sections, readiness/prog
 ### P1 — Simplify presets and rail hierarchy
 4. **Preset framing:** label groups/intent clearly (Custom / Suggested for you / Trip idea), explain prefilled fields, and provide a helpful empty state when suggestions are unavailable.
 5. **Rail card prioritization:** keep **Summary, Conditions, Map** primary; present **Sun, Lunar, Offline & freshness** as secondary/collapsible context with clear relevance.
-6. **Reduce Conditions density:** split into “current decision-relevant conditions” vs “details/advice”; keep scope and freshness unambiguous.
+6. **Reduce Conditions density using the hierarchy above:** context + core conditions + key recommendations always visible; risks/score/envelope/route details progressively disclosed; one refresh/freshness story (see `proposal/trip-designer-conditions-surface-mockup.html` and the essential-elements checklist).
 
 ### P1 — Sidebar behavior/defaults
 7. **Keep expanded-by-default on desktop, but adaptive:** preserve persisted user preference; auto-collapse or stack intelligently on narrow viewports; consider remembering per breakpoint/context if needed.
@@ -243,4 +309,4 @@ Trip Designer has a capable planning model: staged form sections, readiness/prog
 
 ## Bottom line
 
-Trip Designer is **functionally rich and directionally solid**, but users will benefit most from **clarity work, not more features**: simplify the primary path, make blockers and recommendations explicit, keep the preview rail (expanded by default on desktop with persisted control/adaptive behavior) while prioritizing its cards, and tighten presets/conditions terminology and state messaging. The current rail elements are largely useful — especially **Summary, Conditions, and Map** — while **Sun, Lunar, and Offline/freshness** should play clearer secondary, relevance-aware roles.
+Trip Designer is **functionally rich and directionally solid**, but users will benefit most from **clarity work, not more features**: simplify the primary path, make blockers and recommendations explicit, keep the preview rail (expanded by default on desktop with persisted control/adaptive behavior) while prioritizing its cards, and tighten presets/conditions terminology and state messaging. Reduce density by **layering and progressive disclosure** (not removal): show essential context/conditions/trust/recommendations/urgent risks by default, and keep score, full risks, and envelope/route details one clear expand away (see `proposal/trip-designer-conditions-surface-mockup.html`). The current rail elements are largely useful — especially **Summary, Conditions, and Map** — while **Sun, Lunar, and Offline/freshness** should play clearer secondary, relevance-aware roles.
