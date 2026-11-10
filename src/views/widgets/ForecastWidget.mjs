@@ -1403,7 +1403,20 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
 
       var isToday = di === 0;
-      var dayLabel = isToday ? _t('widget.common.today', 'Today') : _esc(day.weekday || '');
+      var _fwLocale = (function(){ try{ return (window.localStorage && window.localStorage.getItem('td_locale') === 'es') ? 'es-ES' : 'en-US'; } catch(_){ return 'en-US'; } })();
+      var _fwWeekday = (function(){
+        if (isToday) return _t('widget.common.today', 'Today');
+        try {
+          var d = null;
+          if (day && typeof day.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(day.date)) d = new Date(day.date + 'T12:00:00');
+          else if (day && Array.isArray(day.hourly) && day.hourly[0] && typeof day.hourly[0].dt === 'number') d = new Date(day.hourly[0].dt * 1000);
+          if (d && !isNaN(d.getTime())) return d.toLocaleDateString(_fwLocale, { weekday: 'short' });
+        } catch (_) {}
+        var w = day && day.weekday ? String(day.weekday) : '';
+        if (_fwLocale.indexOf('es') === 0) { var map = { Sun:'Dom', Mon:'Lun', Tue:'Mar', Wed:'Mié', Thu:'Jue', Fri:'Vie', Sat:'Sáb' }; if (map[w]) return map[w]; }
+        return w;
+      })();
+      var dayLabel = isToday ? _fwWeekday : _esc(_fwWeekday);
       var grade2 = _tempGradeClass(high);
 
       // Trip range highlight (user request).
@@ -1542,7 +1555,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
     } catch (_) {}
 
-    var demoWeekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var _demoLoc = (function(){ try{ return (window.localStorage && window.localStorage.getItem('td_locale') === 'es') ? 'es-ES' : 'en-US'; } catch(_){ return 'en-US'; } })();
     var today = new Date();
     var days = DEMO_DAYS.map(function (spec, dayIndex) {
       var hourly = [];
@@ -1561,8 +1574,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // Deterministic 06:00 / 20:00 sun times (mirrors the mock provider's
       // manual-mode constants) so Forecast Detail's Sunrise/Sunset metric
       // cells never render '--' in the pure-fallback demo path.
+      var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayIndex);
       return {
-        weekday: demoWeekdays[(today.getDay() + dayIndex) % 7],
+        date: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'),
+        weekday: d.toLocaleDateString(_demoLoc, { weekday: 'short' }),
         actualHigh: spec.high,
         actualLow: spec.low,
         hourly: hourly,

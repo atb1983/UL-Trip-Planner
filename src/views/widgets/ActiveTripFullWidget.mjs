@@ -4449,7 +4449,7 @@ function mountActiveTripFull(slotEl, props) {
               '</div>' +
               // Add moment input
               '<div class="atf-ql-addrow">' +
-                '<input type="text" id="atf-ql-input" class="atf-ql-input" placeholder="Log a moment..." />' +
+                '<input type="text" id="atf-ql-input" class="atf-ql-input" placeholder="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.activeTrip.logMoment', 'Log a moment...')) || 'Log a moment...') + '" />' +
                 '<button type="button" id="atf-ql-add" class="atf-ql-add">+ Add</button>' +
               '</div>' +
             '</div>' +

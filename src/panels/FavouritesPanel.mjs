@@ -868,13 +868,13 @@
         '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-image">' + _esc(_ft('panel.fav.imageUrl', 'Image URL')) + '</label>' +
           '<div class="fav-v2-image-row">' +
-            '<input class="panel-field-input fav-v2-image-input" id="fav-field-image" type="text" placeholder="https://images.unsplash.com/photo-..." value="' + _esc(place.image || place.imgUrl || '') + '" autocomplete="off">' +
+            '<input class="panel-field-input fav-v2-image-input" id="fav-field-image" type="text" placeholder="' + _esc(_ft('panel.fav.imagePlaceholder', 'https://images.unsplash.com/photo-...')) + '" value="' + _esc(place.image || place.imgUrl || '') + '" autocomplete="off">' +
             '<div class="fav-v2-image-thumb' + (hasImage ? ' has-img' : '') + '" id="fav-image-thumb" aria-hidden="true"' + (hasImage ? ' style="background-image:url(\'' + _escUrl(imageUrl) + '\')"' : '') + '></div>' +
           '</div>' +
         '</div>' +
         '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-wikipedia">' + _esc(_ft('panel.fav.wikipediaUrl', 'Wikipedia URL')) + '</label>' +
-          '<input class="panel-field-input" id="fav-field-wikipedia" type="text" placeholder="https://en.wikipedia.org/wiki/..." value="' + _esc(place.wikipedia || '') + '" autocomplete="off">' +
+          '<input class="panel-field-input" id="fav-field-wikipedia" type="text" placeholder="' + _esc(_ft('panel.fav.wikipediaPlaceholder', 'https://en.wikipedia.org/wiki/...')) + '" value="' + _esc(place.wikipedia || '') + '" autocomplete="off">' +
         '</div>' +
         '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-description">' + _esc(_ft('panel.fav.wikipediaDesc', 'Wikipedia Description')) + '</label>' +

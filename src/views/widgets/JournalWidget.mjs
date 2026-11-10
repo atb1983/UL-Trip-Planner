@@ -2032,20 +2032,20 @@ function mountJournalWidget(slotEl, props) {
         '<span>' + _esc(m.icon || '📍') + '</span>' +
         '<span style="flex:1;">' + _esc(m.text || '') + _momentMetaHtml(m.location, m.date) + '</span>' +
         '<span class="time-chip">' + _esc(m.time || '') + '</span>' +
-        '<button type="button" class="moment-del-btn" data-moment-del-id="' + _esc(m.id) + '" title="Delete moment" aria-label="Delete moment">✕</button>' +
+        '<button type="button" class="moment-del-btn" data-moment-del-id="' + _esc(m.id) + '" title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.deleteMoment', 'Delete moment')) || 'Delete moment')) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.deleteMoment', 'Delete moment')) || 'Delete moment')) + '">✕</button>' +
         '</div>';
     }
   }
 
   bodyHtml += '</div>' +
             '<div class="jw-custom-moment-bar">' +
-              '<input type="text" id="custom-moment-input" class="jw-custom-moment-input" placeholder="Custom moment (e.g. river crossing, wildlife)..." />' +
+              '<input type="text" id="custom-moment-input" class="jw-custom-moment-input" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.customMomentPlaceholder', 'Custom moment (e.g. river crossing, wildlife)...')) || 'Custom moment (e.g. river crossing, wildlife)...')) + '" />' +
               '<button type="button" id="custom-moment-add-btn" class="jw-custom-moment-btn">' + _esc(dict.add) + '</button>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n3" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n3">' +
-            '<textarea placeholder="Moment reflections…"></textarea>' +
+            '<textarea placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.momentReflectionsPlaceholder', 'Moment reflections…')) || 'Moment reflections…')) + '"></textarea>' +
           '</div>' +
         '</article>' +
 
@@ -2060,20 +2060,20 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
           '<div class="jcard-body">' +
             '<div class="pill-grid" id="jw-mood-grid">' +
-              '<button type="button" class="pill-btn ' + (dayData.mood === 'Great' ? 'active' : '') + '" data-mood="Great"><span class="pill-emo">🤩</span>Great</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.mood === 'Good' ? 'active' : '') + '" data-mood="Good"><span class="pill-emo">😊</span>Good</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.mood === 'Okay' ? 'active' : '') + '" data-mood="Okay"><span class="pill-emo">😐</span>Okay</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.mood === 'Tired' ? 'active' : '') + '" data-mood="Tired"><span class="pill-emo">😓</span>Tired</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Great' ? 'active' : '') + '" data-mood="Great"><span class="pill-emo">🤩</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.mood.great', 'Great')) || 'Great')) + '</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Good' ? 'active' : '') + '" data-mood="Good"><span class="pill-emo">😊</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.mood.good', 'Good')) || 'Good')) + '</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Okay' ? 'active' : '') + '" data-mood="Okay"><span class="pill-emo">😐</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.mood.okay', 'Okay')) || 'Okay')) + '</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Tired' ? 'active' : '') + '" data-mood="Tired"><span class="pill-emo">😓</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.mood.tired', 'Tired')) || 'Tired')) + '</button>' +
             '</div>' +
             '<div class="picker-row picker-row-row">' +
               '<span class="picker-lbl">' + _esc(dict.rating) + '</span>' +
               '<div class="jw-star-ctl">' +
-                '<div class="star-row" id="star-picker-grp" role="group" aria-label="Rating Stars">' +
-                  '<button type="button" class="star-btn ' + (ratingVal >= 1 ? 'active' : '') + '" data-star="1" aria-label="1 star">★</button>' +
-                  '<button type="button" class="star-btn ' + (ratingVal >= 2 ? 'active' : '') + '" data-star="2" aria-label="2 stars">★</button>' +
-                  '<button type="button" class="star-btn ' + (ratingVal >= 3 ? 'active' : '') + '" data-star="3" aria-label="3 stars">★</button>' +
-                  '<button type="button" class="star-btn ' + (ratingVal >= 4 ? 'active' : '') + '" data-star="4" aria-label="4 stars">★</button>' +
-                  '<button type="button" class="star-btn ' + (ratingVal >= 5 ? 'active' : '') + '" data-star="5" aria-label="5 stars">★</button>' +
+                '<div class="star-row" id="star-picker-grp" role="group" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.ratingStars', 'Rating Stars')) || 'Rating Stars')) + '">' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 1 ? 'active' : '') + '" data-star="1" aria-label="1 ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.star', 'star')) || 'star')) + '">★</button>' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 2 ? 'active' : '') + '" data-star="2" aria-label="2 ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.stars', 'stars')) || 'stars')) + '">★</button>' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 3 ? 'active' : '') + '" data-star="3" aria-label="3 ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.stars', 'stars')) || 'stars')) + '">★</button>' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 4 ? 'active' : '') + '" data-star="4" aria-label="4 ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.stars', 'stars')) || 'stars')) + '">★</button>' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 5 ? 'active' : '') + '" data-star="5" aria-label="5 ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.stars', 'stars')) || 'stars')) + '">★</button>' +
                 '</div>' +
                 '<span class="slider-val jw-star-val" id="star-score-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) : _esc(dict.notSet)) + '</span>' +
               '</div>' +
@@ -2081,21 +2081,21 @@ function mountJournalWidget(slotEl, props) {
             '<div class="picker-row" id="jw-sleep-row">' +
               '<span class="picker-lbl">' + _esc(dict.sleep) + '</span>' +
               '<div class="jw-slider-wrap">' +
-                '<input type="range" class="slider-ctl" id="jw-sleep-slider" min="0" max="12" step="0.5" value="' + (sleepNum != null ? sleepNum : 0) + '" aria-label="Sleep hours" />' +
+                '<input type="range" class="slider-ctl" id="jw-sleep-slider" min="0" max="12" step="0.5" value="' + (sleepNum != null ? sleepNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.sleepHours', 'Sleep hours')) || 'Sleep hours')) + '" />' +
                 '<span class="slider-val">' + _esc(_formatUnit(dayData.sleep, 'h', dict.notSet)) + '</span>' +
               '</div>' +
             '</div>' +
             '<div class="picker-row picker-row-row">' +
               '<span class="picker-lbl">' + _esc(dict.energy) + '</span>' +
               '<div class="jw-slider-wrap">' +
-                '<input type="range" class="slider-ctl" id="jw-energy-slider" min="0" max="100" step="5" value="' + (energyNum != null ? energyNum : 0) + '" aria-label="Energy level" />' +
+                '<input type="range" class="slider-ctl" id="jw-energy-slider" min="0" max="100" step="5" value="' + (energyNum != null ? energyNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.energyLevel', 'Energy level')) || 'Energy level')) + '" />' +
                 '<span class="slider-val">' + _esc(_formatUnit(dayData.energy, '%', dict.notSet)) + '</span>' +
               '</div>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n1" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n1">' +
-            '<textarea id="jw-entry-title" placeholder="Mood / trail reflections…">' + _esc(dayData.title || '') + '</textarea>' +
+            '<textarea id="jw-entry-title" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.moodTrailPlaceholder', 'Mood / trail reflections…')) || 'Mood / trail reflections…')) + '">' + _esc(dayData.title || '') + '</textarea>' +
           '</div>' +
         '</article>' +
 
@@ -2112,24 +2112,24 @@ function mountJournalWidget(slotEl, props) {
             '<div class="picker-row picker-row-row">' +
               '<span class="picker-lbl">' + _esc(dict.distance) + '</span>' +
               '<div class="jw-slider-wrap">' +
-                '<input type="range" class="slider-ctl" id="jw-distance-slider" min="0" max="50" step="0.1" value="' + (distanceNum != null ? distanceNum : 0) + '" aria-label="Distance km" />' +
+                '<input type="range" class="slider-ctl" id="jw-distance-slider" min="0" max="50" step="0.1" value="' + (distanceNum != null ? distanceNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.distanceKm', 'Distance km')) || 'Distance km')) + '" />' +
                 '<span class="slider-val">' + _esc(_formatUnit(dayData.distance, 'km', dict.notSet)) + '</span>' +
               '</div>' +
             '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.elevation) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-elevation-slider" min="0" max="3000" step="50" value="' + (elevationNum != null ? elevationNum : 0) + '" aria-label="Elevation m" />' +
+              '<input type="range" class="slider-ctl" id="jw-elevation-slider" min="0" max="3000" step="50" value="' + (elevationNum != null ? elevationNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.elevationM', 'Elevation m')) || 'Elevation m')) + '" />' +
               '<span class="slider-val">' + _esc(_formatElevation(dayData.elevation, dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.moving) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-moving-slider" min="0" max="14" step="0.25" value="' + (movingNum != null ? movingNum : 0) + '" aria-label="Moving time h" />' +
+              '<input type="range" class="slider-ctl" id="jw-moving-slider" min="0" max="14" step="0.25" value="' + (movingNum != null ? movingNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.movingTimeH', 'Moving time h')) || 'Moving time h')) + '" />' +
               '<span class="slider-val">' + _esc(_formatTime(dayData.movingTime, dict.notSet)) + '</span>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n2" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n2">' +
-            '<textarea placeholder="Terrain / route condition notes…">' + _esc(dayData.notes || '') + '</textarea>' +
+            '<textarea placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.terrainNotesPlaceholder', 'Terrain / route condition notes…')) || 'Terrain / route condition notes…')) + '">' + _esc(dayData.notes || '') + '</textarea>' +
           '</div>' +
         '</article>' +
 
@@ -2144,15 +2144,15 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
           '<div class="jcard-body">' +
             '<div class="pill-grid" id="jw-crew-grid">' +
-              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Fired Up' ? 'active' : '') + '" data-crew-morale="Fired Up"><span class="pill-emo">🔥</span>Fired Up</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Solid Pace' ? 'active' : '') + '" data-crew-morale="Solid Pace"><span class="pill-emo">🤝</span>Solid Pace</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Relaxed' ? 'active' : '') + '" data-crew-morale="Relaxed"><span class="pill-emo">😌</span>Relaxed</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Fatigued' ? 'active' : '') + '" data-crew-morale="Fatigued"><span class="pill-emo">😴</span>Fatigued</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Fired Up' ? 'active' : '') + '" data-crew-morale="Fired Up"><span class="pill-emo">🔥</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.crew.firedUp', 'Fired Up')) || 'Fired Up')) + '</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Solid Pace' ? 'active' : '') + '" data-crew-morale="Solid Pace"><span class="pill-emo">🤝</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.crew.solidPace', 'Solid Pace')) || 'Solid Pace')) + '</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Relaxed' ? 'active' : '') + '" data-crew-morale="Relaxed"><span class="pill-emo">😌</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.crew.relaxed', 'Relaxed')) || 'Relaxed')) + '</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Fatigued' ? 'active' : '') + '" data-crew-morale="Fatigued"><span class="pill-emo">😴</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.crew.fatigued', 'Fatigued')) || 'Fatigued')) + '</button>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n4" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n4">' +
-            '<textarea id="jw-crew-notes" placeholder="Companion & pet hydration / pacing notes…">' + _esc(dayData.crewNotes || '') + '</textarea>' +
+            '<textarea id="jw-crew-notes" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.crewNotesPlaceholder', 'Companion & pet hydration / pacing notes…')) || 'Companion & pet hydration / pacing notes…')) + '">' + _esc(dayData.crewNotes || '') + '</textarea>' +
           '</div>' +
         '</article>' +
 
@@ -2162,21 +2162,21 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">5</span><span class="icon">🔗</span><h3>' + _esc(dict.sec5Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + (links.length > 0 ? 'done' : '') + '" id="links-count-badge">' + (links.length > 0 ? links.length + (links.length === 1 ? ' link' : ' links') : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (links.length > 0 ? 'done' : '') + '" id="links-count-badge">' + (links.length > 0 ? links.length + ' ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT(links.length === 1 ? 'widget.journal.linkSingular' : 'widget.journal.linkPlural', links.length === 1 ? 'link' : 'links')) || (links.length === 1 ? 'link' : 'links'))) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
             '<div id="links-container">';
 
   if (links.length === 0) {
-    bodyHtml += '<div id="jw-links-empty" style="padding:6px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No activity or photo links added yet. Add one below.</div>';
+    bodyHtml += '<div id="jw-links-empty" style="padding:6px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.noLinks', 'No activity or photo links added yet. Add one below.')) || 'No activity or photo links added yet. Add one below.')) + '</div>';
   } else {
     for (var li = 0; li < links.length; li++) {
       var lk = links[li];
       bodyHtml += '<div class="link-item-row" data-link-row="' + _esc(lk.id) + '">' +
         '<span class="link-provider-badge">' + _esc(lk.provider || '🔗 Link') + '</span>' +
         '<span class="link-url-text">' + _esc(lk.url || '') + '</span>' +
-        '<button type="button" class="link-del-btn" data-link-del-id="' + _esc(lk.id) + '" title="Delete link" aria-label="Delete link">✕</button>' +
+        '<button type="button" class="link-del-btn" data-link-del-id="' + _esc(lk.id) + '" title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.deleteLink', 'Delete link')) || 'Delete link')) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.deleteLink', 'Delete link')) || 'Delete link')) + '">✕</button>' +
         '</div>';
     }
   }
@@ -2194,13 +2194,13 @@ function mountJournalWidget(slotEl, props) {
                 '<option value="📁 GPX File">📁 GPX File</option>' +
                 '<option value="🌐 Link">🌐 Link</option>' +
               '</select>' +
-              '<input type="text" class="link-url-input" id="link-url-input" placeholder="Paste activity URL or photo album link..." />' +
+              '<input type="text" class="link-url-input" id="link-url-input" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.linkPlaceholder', 'Paste activity URL or photo album link...')) || 'Paste activity URL or photo album link...')) + '" />' +
               '<button type="button" class="link-add-cta" id="link-add-btn">' + _esc(dict.addLink) + '</button>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n5" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n5">' +
-            '<textarea placeholder="Photo album or cloud notes…"></textarea>' +
+            '<textarea placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.photoNotesPlaceholder', 'Photo album or cloud notes…')) || 'Photo album or cloud notes…')) + '"></textarea>' +
           '</div>' +
         '</article>' +
 
@@ -2214,7 +2214,7 @@ function mountJournalWidget(slotEl, props) {
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
-            '<textarea class="jw-story-textarea" id="jw-notes-input" placeholder="Field reflections, route insights, camp story…">' + _esc(dayData.notes || '') + '</textarea>' +
+            '<textarea class="jw-story-textarea" id="jw-notes-input" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.storyPlaceholder', 'Field reflections, route insights, camp story…')) || 'Field reflections, route insights, camp story…')) + '">' + _esc(dayData.notes || '') + '</textarea>' +
                     '<div class="jw-tags-box" id="jw-tags-box">' + _renderJournalTags(tags, _journalTagSuggestions(dayData, _readJournalTripDraft())) + '</div>' +
             '<div class="jw-tag-custom-bar">' +
               '<input type="text" class="jw-tag-custom-input" id="jw-tag-custom-input" placeholder="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addYourOwnTag', 'Add your own tag…')) || 'Add your own tag…') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addCustomTag', 'Add custom tag')) || 'Add custom tag') + '" />' +
@@ -2223,7 +2223,7 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n6" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n6">' +
-            '<textarea placeholder="Hashtags (#whitney, #pct)…"></textarea>' +
+            '<textarea placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.hashtagsPlaceholder', 'Hashtags (#whitney, #pct)…')) || 'Hashtags (#whitney, #pct)…')) + '"></textarea>' +
           '</div>' +
         '</article>' +
 
@@ -2238,10 +2238,10 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
           '<div class="jcard-body">' +
             '<div class="pill-grid" id="jw-weather-grid">' +
-              '<button type="button" class="pill-btn ' + (fcPill === 'Clear' ? 'active' : '') + '" data-actual-weather="Clear"><span class="pill-emo">☀️</span>Clear</button>' +
-              '<button type="button" class="pill-btn ' + (fcPill === 'Mixed' ? 'active' : '') + '" data-actual-weather="Mixed"><span class="pill-emo">⛅</span>Mixed</button>' +
-              '<button type="button" class="pill-btn ' + (fcPill === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="pill-emo">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span>Rain</button>' +
-              '<button type="button" class="pill-btn ' + (fcPill === 'Gusts' ? 'active' : '') + '" data-actual-weather="Gusts"><span class="pill-emo">💨</span>Gusts</button>' +
+              '<button type="button" class="pill-btn ' + (fcPill === 'Clear' ? 'active' : '') + '" data-actual-weather="Clear"><span class="pill-emo">☀️</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.weather.clear', 'Clear')) || 'Clear')) + '</button>' +
+              '<button type="button" class="pill-btn ' + (fcPill === 'Mixed' ? 'active' : '') + '" data-actual-weather="Mixed"><span class="pill-emo">⛅</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.weather.mixed', 'Mixed')) || 'Mixed')) + '</button>' +
+              '<button type="button" class="pill-btn ' + (fcPill === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="pill-emo">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.weather.rain', 'Rain')) || 'Rain')) + '</button>' +
+              '<button type="button" class="pill-btn ' + (fcPill === 'Gusts' ? 'active' : '') + '" data-actual-weather="Gusts"><span class="pill-emo">💨</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.weather.gusts', 'Gusts')) || 'Gusts')) + '</button>' +
             '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">Min Temp</span>' +
@@ -3430,7 +3430,10 @@ function mountJournalWidget(slotEl, props) {
   function _updateLinksCountBadge() {
     if (linksCountBadge) {
       var count = Array.isArray(dayData.links) ? dayData.links.length : 0;
-      linksCountBadge.textContent = count > 0 ? count + (count === 1 ? ' link' : ' links') : dict.notSet;
+      var linkWord = (count === 1)
+        ? (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.linkSingular', 'link')) || 'link'))
+        : (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.linkPlural', 'links')) || 'links'));
+      linksCountBadge.textContent = count > 0 ? (count + ' ' + linkWord) : dict.notSet;
       linksCountBadge.className = 'badge ' + (count > 0 ? 'done' : '');
     }
   }
@@ -3496,7 +3499,7 @@ function mountJournalWidget(slotEl, props) {
         _updateLinksCountBadge();
 
         if (dayData.links.length === 0) {
-          linksContainer.innerHTML = '<div id="jw-links-empty" style="padding:6px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No activity or photo links added yet. Add one below.</div>';
+          linksContainer.innerHTML = '<div id="jw-links-empty" style="padding:6px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.noLinks', 'No activity or photo links added yet. Add one below.')) || 'No activity or photo links added yet. Add one below.')) + '</div>';
         }
         _notifyCompanionUpdate();
       }
