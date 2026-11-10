@@ -5023,7 +5023,9 @@ async function runTests() {
   await tester.group('GearClosetPanel: a completed bulk delete confirms with a toast', (t) => {
     const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     const successAt = src.indexOf('panel.gearCloset.bulkDeletedMany');
-    const partialAt = src.indexOf("'Could not delete '");
+    // The partial-failure copy was localized into one sentence, so the branch is
+    // identified by its dictionary key rather than a literal prefix.
+    const partialAt = src.indexOf("'panel.gearCloset.deleteQueued'");
     t.assert(successAt !== -1, 'the success toast uses the localized count copy');
     t.assert(partialAt !== -1 && successAt > partialAt,
       'the success toast sits after the partial-failure return (success path only)');
