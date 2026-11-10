@@ -369,7 +369,7 @@ Quick Presets is already that thing. It is a card with a header, a state pill (`
 
 ### Recommended: one "start band" (hero information + presets, one card)
 
-- **Row 1 (identity):** trip preview text (or the trip name once set) · Departing badge · completion ring. No slogan, no tile.
+- **Row 1 (identity):** the trip's name (`h1`, which is what `tdRefreshDesignerTitle` already writes) · trip preview text · summary chips · Departing badge · completion ring. No tile, no second title.
 - **Row 2 (choice):** Custom · Trip idea · Suggested chips — unchanged.
 - **Header:** keep ⚡ Quick Presets + the picked/not-set pill; that pill becomes the *only* place the chosen starting point is stated (it already replaces the old confirmation toast).
 - **Gate hint / next-step strip:** unchanged behaviour, but they now attach to the one band instead of to a second card.
@@ -381,7 +381,7 @@ Keep the hero card, delete the decoration: drop the tile and the `h1`, turn the 
 
 ### Where the surface name goes
 
-One name, in the head, as the `h1` — see the head audit below. "Your Next Adventure" is copy, not a page title; if it is worth keeping at all it belongs in an empty-state line inside the start band ("Ready when you are"), not as the document's only `h1`.
+One label in the head, and it is a **label, not a heading**. The `h1` belongs to the trip, in the band — the element `tdRefreshDesignerTitle` already owns. "Your Next Adventure" stays as that heading's empty default; once the trip has a name, the name is the heading. This is a smaller change than the audit first implied: it is a heading-level fix, not a content removal.
 
 ### What not to do
 
@@ -411,7 +411,7 @@ Markup as rendered (`TRIPDESIGNER_TEMPLATE` in `state.mjs`):
 
 **Findings, in priority order**
 
-1. **Two names for one surface, 40px apart.** The head says "Trip Designer" (12px, uppercase, secondary colour) and the hero says "YOUR NEXT ADVENTURE" (22px gradient). The user is told the name of the screen twice and neither is the name the sidebar uses. Pick one; with the start-band merge this resolves itself (head keeps the name).
+1. **The surface label is a heading above the trip's name.** The head says "Trip Designer" (12px, uppercase, secondary colour); the band below says "YOUR NEXT ADVENTURE" (22px gradient). The second string is the trip's identity with a default in it — `tdRefreshDesignerTitle` overwrites it with the trip name once there is one — so it is not a second name for the surface. The real fault is narrower: the head's label was marked up as an `<h2>` and therefore landed before the page's only `<h1>` (see #2).
 2. **Heading order is inverted.** `.canvas-head` is emitted *before* `HEADER_TEMPLATE`, so the `<h2>` lands before the `<h1>` in DOM order: a screen-reader heading list opens at level 2 and then jumps back to 1, and neither heading names the surface a keyboard user just arrived at. Fix: make the surface name the `h1` in the head and demote the slogan to a paragraph — or, after the merge, delete the slogan and promote the head title.
 3. **`#td-canvas-tools` is an empty slot with no writer.** Repo-wide, `td-canvas-tools` appears only in `TRIPDESIGNER_TEMPLATE` (plus tests asserting its position); the Dashboard and Active Trip use their own `#dashboard-canvas-tools` / `#at-canvas-tools`, which do carry a Customize control. On this surface it renders as a zero-width flex child under `justify-content: space-between` with an 8px gap, i.e. dead space that also pulls the lead group off the row's centre. Two honest options: delete it (and update the two template-adjacency assertions in `TripDesignerView.tests.js` and `PrepSteps.tests.js`), or give it the job the other canvases give theirs — which is where the preview-rail collapse control *should* live, instead of being a 28px button inside the panel it collapses (currently a documented touch-target exception). The second option removes an exception; the first removes a slot.
 4. **The back button's hit box overflows the header it sits in.** `.td-qa-btn-back` sets `padding: 6px 10px; font-size: 9px;` and then `margin: -4px 0 -6px 0` to "visually fill the full canvas-head height". The negative margins cancel the head's 4/6px padding, so the row's border box is ~34px while the button's own `min-height: 44px` still applies — the control is 44px tall inside a 34px header and hangs over the dashed divider. It also makes the back label the smallest type on the screen (9px, against 11px for every other `.td-qa-btn`). Fix: keep the 44px floor, drop the negative margins, let the head size to it, and bring the label to 11px.
@@ -436,6 +436,17 @@ Markup as rendered (`TRIPDESIGNER_TEMPLATE` in `state.mjs`):
 
 **P3 — copy and i18n sweep**
 7. Terminology (start/end/stop, scope/freshness) and EN/ES parity for composed strings — unchanged.
+
+**Status (2026-11-10, implemented in the same commit as this note):** P0 and P1 shipped, with one correction to the findings above.
+
+- Deleted the empty `#td-canvas-tools` slot and updated the two structural assertions that anchored to it (`PrepSteps.tests.js`, `TripDesignerView.tests.js`).
+- **One start band:** `.designer-card` lost its bottom corners (`margin-bottom: -1px`) and `.presets-banner` lost its own top edge (bottom radius + `border-top: none`); the banner moved out of `.td-canvas-grid` into the flow between the band and the grid, so row 1 (identity) and row 2 (presets) share one card edge. The banner's collapse/toggle contract is untouched.
+- Deleted the 64px hero tile (and `.td-peak-img`) and the hover-reveal chips: the chips are now always visible, and the three-dot hint element, its CSS and its writer in `flash.mjs` are gone.
+- `.canvas-title` is a `<p>`, so the trip's name is the surface's only `h1`.
+- Back button: 11px label, 44px box inside a head that sizes to it, no negative margins, and no hand-written `aria-label` — the arrow is `aria-hidden` and the translated visible label is the accessible name. `designer.action.back` lost its arrow glyph in both locales because the glyph is now a separate hidden span.
+- **Correction to finding 1:** as noted above, the hero `h1` is the trip's name, not a second name for the surface. The finding that survived was the heading level, and that is what changed.
+
+Deliberately not done: the completion ring still lives in the identity row rather than next to the sticky bar (moving it is a layout change inside the sticky bar with its own test surface), and the P2/P3 work above is untouched.
 
 ## Verification notes for whoever implements this
 
