@@ -21810,12 +21810,16 @@ async function runTests() {
     const block = htmlSrc.slice(mqStart - 1200, mqStart + 400);
     t.assert(/\.td-canvas-side,\s*\n\s*\.td-canvas-side \.td-inspector \{\s*\n\s*display: contents;/.test(block),
       'the rail wrappers dissolve on narrow screens (summary becomes orderable)');
-    t.assert(/\.td-summary-card \{[^}]*grid-row: 2;/.test(block),
+    t.assert(/\.td-summary-card \{[^}]*grid-row: 1;/.test(block),
       'the Summary card is placed before the form');
-    t.assert(/\.td-canvas-forms \{[^}]*grid-row: 3;/.test(block),
-      'the form follows it');
-    t.assert(/\.td-canvas-grid > \.presets-banner \{[^}]*grid-row: 1;/.test(htmlSrc),
-      'the presets gate keeps the first row (preset-first flow is unchanged)');
+    t.assert(/\.td-canvas-forms \{[^}]*grid-row: 2;/.test(block),
+      'the form follows it — the stack starts at row 1, since the banner is no longer a grid item');
+    // The presets banner left the grid with the start band: it is emitted right
+    // before .td-canvas-grid, so it still leads the form without claiming a grid
+    // row the rail would then have to sit below (that is what hid the rail).
+    t.assert(mjsSrc.indexOf('PRESETS_BANNER_TEMPLATE') !== -1
+      && mjsSrc.indexOf('PRESETS_BANNER_TEMPLATE') < mjsSrc.indexOf('<div class="td-canvas-grid">'),
+      'the presets gate still leads the form — emitted before the grid, not inside it');
     t.assert(!/\.td-canvas-side \{[^}]*grid-row: auto;/.test(block),
       'the rail is no longer stacked wholesale BELOW the form');
     // The desktop rail sits in row 2 ONLY. Spanning `1 / 3` made a tall rail
@@ -21823,9 +21827,9 @@ async function runTests() {
     // band between the presets banner and the first form section whenever the
     // sections were collapsed (user report 2026-11).
     const sideBase = htmlSrc.slice(htmlSrc.indexOf('  .td-canvas-side {'), htmlSrc.indexOf('  .td-canvas-side {') + 900);
-    t.assert(/grid-row: 2;/.test(sideBase)
+    t.assert(/grid-row: 1;/.test(sideBase)
       && !/grid-row: 1 \/ 3;/.test(sideBase),
-      'the desktop rail starts at row 2, so the banner row sizes to the banner alone');
+      'the desktop rail shares row 1 with the form — the banner no longer claims one');
 
     // The counter a phone user needs is already in the sticky bar (audit §1
     // option 3): the bar states the count + the missing field names.
