@@ -9549,6 +9549,10 @@
        leak from _forms.css — it pushed this trigger 25px below the section
        heading (same reset the sibling route-bar controls carry). */
     margin: 0;
+    /* Small top gap (user request): the bar sat flush under the section
+       heading. The actions row below takes the same 4px so one row never
+       sits 4px off the other. */
+    margin-top: 4px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -9661,6 +9665,8 @@
     align-items: center;
     gap: 6px;
     flex: 0 0 auto;
+    /* Matches the trigger's top gap, so the row stays level. */
+    margin-top: 4px;
   }
   .td-route-actions[hidden] { display: none; }
   .td-route-action {
