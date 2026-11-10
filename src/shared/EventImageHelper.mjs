@@ -95,7 +95,7 @@
   // "No image available" placeholder.
   var _LOCAL_SVG_MAP = {
     eclipse:  '/assets/svg/eclipse.svg',
-    meteor:   '/assets/svg/meteor.svg',
+    meteor:   '/assets/svg/celestial/meteor-shower.svg',
     planet:   '/assets/svg/planet.svg',
     neo:      '/assets/svg/neo.svg',
     // celestial/ — the shipped-but-unwired set, plus golden-hour / satellite /
