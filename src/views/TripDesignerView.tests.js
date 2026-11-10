@@ -3500,6 +3500,31 @@ async function runTests() {
     cardEl._tdRiskCount = 2;
     sb.sandbox.tdEnvSyncPlanCard(fake);
     t.assert(cardEl.hidden === false, 'risk rows keep it on screen');
+
+    // An empty list must not leave its body's margin under the nowcast (user
+    // report 2026-11-10: waste of height).
+    const riskEl = { hidden: false, _tdRiskCount: 0 };
+    const listEl = { innerHTML: '' };
+    const countEl = { hidden: false, textContent: '' };
+    const bodyEl = { hidden: false };
+    const nowcastEl2 = { hidden: false };
+    const renderCard = { querySelector: function (sel) {
+      return ({
+        '#td-env-risks': riskEl,
+        '#td-env-risks-list': listEl,
+        '#td-env-risks-count': countEl,
+        '#td-env-risks-body': bodyEl,
+        '#td-nowcast': nowcastEl2
+      })[sel] || null;
+    } };
+    sb.sandbox.tdEnvDeriveRisks = function () { return []; };
+    sb.sandbox.tdEnvRenderRisks(renderCard, { startDate: '2026-11-10' }, null);
+    t.assert(bodyEl.hidden === true, 'no hazard rows → the risk body is not rendered');
+    sb.sandbox.tdEnvDeriveRisks = function () {
+      return [{ severity: 'med', label: 'Wind', icon: '💨' }];
+    };
+    sb.sandbox.tdEnvRenderRisks(renderCard, { startDate: '2026-11-10' }, null);
+    t.assert(bodyEl.hidden === false, 'a hazard row brings the body back');
   });
 
   // The idea row: the entry point TRAILS it (user request: More ideas belongs

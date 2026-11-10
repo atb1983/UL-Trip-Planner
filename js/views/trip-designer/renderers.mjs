@@ -1547,6 +1547,11 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
       countEl.hidden = true;
     }
   }
+  // An empty risk body is dead height under the nowcast (user report
+  // 2026-11-10: waste of height): the card is the plan row, and a row with no
+  // hazards is just the nowcast.
+  var bodyEl = card.querySelector('#td-env-risks-body');
+  if (bodyEl) bodyEl.hidden = !items.length;
   tdEnvSyncPlanCard(card);
 };
 
