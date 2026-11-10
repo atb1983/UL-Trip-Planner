@@ -5237,8 +5237,12 @@ function mountTripDialerWidget(slotEl, props) {
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);
 
   if (needsAttention > 0 && phase === 'prep') {
-    var gearCell = slotEl.querySelector('#tp-gearcell');
-    if (gearCell && gearCell.classList) gearCell.classList.add('tp-attention');
+    var activeSug = (sugs && sugs.length && typeof currIdx === 'number') ? sugs[currIdx] : null;
+    var hasImportantSug = !!(activeSug && activeSug.cls && /(?:^|\s)tp-sug-(?:warn|red)(?:\s|$)/.test(activeSug.cls));
+    if (!hasImportantSug) {
+      var gearCell = slotEl.querySelector('#tp-gearcell');
+      if (gearCell && gearCell.classList) gearCell.classList.add('tp-attention');
+    }
   }
 
   // ── Wire 1-tap actions ──
