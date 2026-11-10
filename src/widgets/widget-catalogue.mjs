@@ -55,7 +55,7 @@
       // Its own Pro plugin since 2026-10 (`hydrationNutrition`): the card was
       // owned by `weather`, so switching the forecast off deleted the meal
       // planner's widget too.
-      { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#7dd3fc', category: 'activity', type: 'grid', pluginId: 'hydrationNutrition', tier: 'pro', galleryFeatured: true, tripSlot: 'slot-hydration-at', desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
+      { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#7dd3fc', category: 'activity', type: 'grid', pluginId: 'hydrationNutrition', tier: 'pro', galleryFeatured: true, hideDefault: true, tripSlot: 'slot-hydration-at', desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
       // The Gear Checklist entry that used to live here is GONE: there is no
       // GearChecklistWidget implementation, the dashboard template never emits
       // a #slot-gear-checklist element, and the Active Trip has no such slot
