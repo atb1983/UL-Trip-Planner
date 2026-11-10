@@ -282,12 +282,10 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     });
 
     var sectionHtml = ''
-      + '<div class="notif-cfg-group" data-notif-group="' + pid + '">'      +     '<div class="notif-cfg-plugin-header">'
+      + '<div class="notif-cfg-group" data-notif-group="' + pid + '">'
+      +     '<div class="notif-cfg-plugin-header">'
       +       '<span class="notif-cfg-plugin-icon" aria-hidden="true">' + (plugin.icon || '🔔') + '</span>'
       +       '<span class="notif-cfg-plugin-name">' + (plugin.label || pid) + '</span>'
-      +       (groupTotal > 0
-          ? '<span class="notif-cfg-group-count">' + groupOn + '/' + groupTotal + ' on</span>'
-          : '')
       +     '</div>'
       // User request: per-group bulk toggle — Select all / Unselect all
       // below the plugin header so a whole group can be flipped in one tap.
@@ -338,6 +336,7 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     +       '<div class="notif-cfg-head-kicker">Alerts &amp; Reminders</div>'
     +       '<div class="notif-cfg-head-title">Notifications</div>'
     +     '</div>'
+    +     '<span class="notif-cfg-group-count notif-cfg-head-count">' + enabledTypes + '/' + totalTypes + ' on</span>'
     +   '</div>'
     +   (quietHours || '')
     +   '<div class="notif-cfg-summary" data-state="' + (!masterOn ? 'paused' : (enabledTypes === 0 ? 'none' : 'ready')) + '" role="status">'
@@ -495,21 +494,9 @@ function notificationsConfigPanelMount(slotEl) {
           ? 'No alert types enabled yet — flip a switch below to get started.'
           : on + ' of ' + tot + ' alert types enabled.');
     }
-    // Refresh per-group chips too.
-    slotEl.querySelectorAll('.notif-cfg-group').forEach(function (group) {
-      var pid = group.getAttribute('data-notif-group');
-      var types = pid ? groupedNow.groups[pid] : null;
-      if (!types) return;
-      var onCnt = 0, totCnt = 0;
-      types.forEach(function (def) {
-        if (!isWiredNow(def.type)) return;
-        totCnt++;
-        var prefKey = 'notif_' + def.type;
-        if (prefsNow[prefKey] !== undefined ? prefsNow[prefKey] !== false : def.defaultOn !== false) onCnt++;
-      });
-      var chip = group.querySelector('.notif-cfg-group-count');
-      if (chip) chip.textContent = onCnt + '/' + totCnt + ' on';
-    });
+    // Refresh the overall count in the head.
+    var headChip = slotEl.querySelector('.notif-cfg-head .notif-cfg-head-count');
+    if (headChip) headChip.textContent = on + '/' + tot + ' on';
   }
   syncSummaryStrip();
 

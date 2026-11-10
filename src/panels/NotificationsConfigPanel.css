@@ -58,7 +58,7 @@
 /* ── Header hero ──────────────────────────────────────────────────── */
 .notif-cfg-head {
   display: grid;
-  grid-template-columns: var(--notif-control-size) minmax(0, 1fr);
+  grid-template-columns: var(--notif-control-size) minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-height: 64px;
