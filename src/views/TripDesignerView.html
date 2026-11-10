@@ -1182,7 +1182,17 @@
     line-height: 1;
     flex-shrink: 0;
     margin-top: 1px;
+    /* The glyph follows its sentence into the quiet tone (user request:
+       "tone down"): text presentation renders ✅/💨/❄️ as monochrome marks
+       instead of colour stickers. Severity is still stated twice — the card
+       tint and the sentence itself — so the mark does not need to shout it. */
+    font-variant-emoji: text;
+    color: var(--text-tertiary, #64748b);
   }
+  /* Calm is the resting state: its tick sits a step below the words it
+     confirms. An alert glyph keeps full weight — that row is asking for an
+     action, not reporting that nothing changed. */
+  .td-nowcast--calm .td-nowcast-ico { opacity: 0.6; }
   .td-nowcast-copy {
     display: flex;
     flex-direction: column;
