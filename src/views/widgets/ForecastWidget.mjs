@@ -162,14 +162,19 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-empty-body{padding:4px 0;text-align:center}'
     + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
     + '.fc-demo-widget{border-color:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}'
-    + '.fc-mode-switcher{display:inline-flex;align-items:center;padding:2px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.18);border-radius:999px;gap:2px;margin-right:4px;}'
+    + '.fc-mode-switcher{display:inline-flex;align-items:center;padding:2px;background:rgba(255,255,255,0.035);border:1px solid rgba(148,163,184,0.14);border-radius:999px;gap:2px;margin-right:4px;}'
     // margin:0;width:auto;box-sizing:border-box — neutralize the legacy
     // unscoped _forms.css `button { width:100%; padding:20px; margin-top:25px }`
     // leak (AGENTS.md §5.2) that pushed the 5-Day button down out of the
     // switcher row and stretched the pills (user request: "pushed downwards").
     + '.fc-mode-btn{margin:0;width:auto;box-sizing:border-box;padding:3px 6px;border:none;border-radius:999px;background:transparent;color:var(--text-secondary,#94a4b8);font-family:Sora,sans-serif;font-weight:800;font-size:9px;letter-spacing:0.02em;cursor:pointer;transition:all 0.18s ease;display:inline-flex;align-items:center;gap:0;line-height:1.2;}'
     + '.fc-mode-btn:hover{color:var(--text-primary,#f8fafc);}'
-    + '.fc-mode-btn[aria-pressed="true"]{background:var(--accent,#06b6d4);color:#04242d;font-weight:850;box-shadow:0 2px 6px rgba(6,182,212,0.35);}'
+    // Selected mode: a quiet tint of the accent, not a solid fill (user
+    // request 2026-11: the switcher read a bit too loud beside the widget's
+    // own chrome). The pressed state still has to be unmistakable, so the
+    // tint keeps the accent hue and the text stays the bright primary — the
+    // weight and the halo are what come down.
+    + '.fc-mode-btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent,#06b6d4) 22%,transparent);color:var(--text-primary,#f8fafc);font-weight:800;box-shadow:0 1px 2px rgba(6,182,212,0.16);}'
     + '.fc-today-view{display:none;flex-direction:column;gap:7px;}'
     + '.fc-today-view.active{display:flex;}'
     + '.fc-5day-view{display:none;flex-direction:column;gap:0;}'
