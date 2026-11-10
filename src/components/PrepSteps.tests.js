@@ -365,13 +365,14 @@ tester.group('PrepSteps — one owner, one host (the designer), outside the coll
   // above it, so a bare indexOf would measure the declaration, not the usage.
   const tplAt = designerSrc.indexOf('globalThis.TRIPDESIGNER_TEMPLATE =');
   const leadAt = designerSrc.indexOf('<div class="canvas-head-lead">', tplAt);
-  const masterAt = designerSrc.indexOf('<h2 class="canvas-title"', tplAt);
+  const masterAt = designerSrc.indexOf('<p class="canvas-title"', tplAt);
   const hostAt = designerSrc.indexOf('PREP_STEPS_CANVAS_HOST', leadAt);
-  const toolsAt = designerSrc.indexOf('<div class="canvas-tools" id="td-canvas-tools">', tplAt);
   const asideAt = designerSrc.indexOf('<aside class="td-canvas-side"', tplAt);
-  t.assert(leadAt !== -1 && masterAt !== -1 && hostAt !== -1 && toolsAt !== -1
-    && leadAt < masterAt && masterAt < hostAt && hostAt < toolsAt,
-    'the designer host sits beside the title inside the head lead group, before the tools');
+  t.assert(leadAt !== -1 && masterAt !== -1 && hostAt !== -1
+    && leadAt < masterAt && masterAt < hostAt,
+    'the designer host sits beside the surface label inside the head lead group');
+  t.assert(designerSrc.indexOf('td-canvas-tools') === -1,
+    'the empty canvas-tools slot is gone (nothing ever rendered into it)');
   t.assert(hostAt !== -1 && asideAt !== -1 && hostAt < asideAt,
     'and outside the side panel, so collapsing the panel cannot hide it');
   // The Active Trip does NOT render the band (user request, 2026-10): it stated

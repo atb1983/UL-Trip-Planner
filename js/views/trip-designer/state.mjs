@@ -26,17 +26,26 @@ globalThis.TD_HERO_RING_MARKUP = (typeof window !== 'undefined' && window.HeroRi
       '</div>';
 globalThis.HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
+  <!-- Row 1 of the START BAND: the trip's identity (name, preview, chips,
+       Departing badge, completion ring). Row 2 is Quick Presets, emitted
+       directly below this section — the two share one card (see the
+       .designer-card / .presets-banner radius split in TripDesignerView.html).
+       The 64px robot tile that opened this card is GONE (user request: combine
+       the hero with the presets and stop paying a display tile for one line of
+       state). -->
   <div class="row1">
-    <div class="peak hero-icon hero-icon--lg" aria-hidden="true"><img class="td-peak-img" src="assets/svg/world robot.svg" alt="" draggable="false"></div>
     <div class="td-header-content">
       <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
       <!-- The "Tell us where, when, and how" sub-line was REMOVED (user request) —
            the hero chips + trip preview below already say what the trip needs. -->
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
-      <div class="td-chips-hint" id="td-chips-hint" aria-hidden="true">
-        <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
-        <span id="td-chips-hint-text">Set location and dates</span>
-      </div>
+      <!-- The chips are the trip's summary and they are ALWAYS visible now.
+           They used to be revealed on card hover, with a three-dot "Set
+           location and dates" hint swapped in underneath for everyone else —
+           which meant a mouse user, a keyboard user and a touch user saw three
+           different headers (and a keyboard user saw no summary at all until
+           something inside the card took focus). The hint element and its
+           swap are gone with the hover rule. -->
       <div class="td-hero-chips" id="td-hero-chips" aria-label="Trip summary chips" data-i18n-aria-label="designer.hero.tripSummaryChipsAria">
         ${TD_HERO_CHIPS_MARKUP}
       </div>
@@ -1351,7 +1360,11 @@ globalThis.ROUTE_PICKER_CANVAS_TEMPLATE = `
 </aside>
 `;
 globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesigner-view">' +
-        '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back" aria-label="Back to Dashboard" data-i18n="designer.action.back">← Dashboard</button>'
+        /* The back control names itself from its VISIBLE label (translated by
+           the i18n walker onto the inner span), so there is no hand-written
+           English aria-label to drift out of sync in Spanish — and the arrow is
+           decoration, hidden from the accessible name. */
+        '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back"><span class="td-qa-btn-back-arrow" aria-hidden="true">←</span><span data-i18n="designer.action.back">Dashboard</span></button>'
         /* Lead group: the surface's NAME and the trip's JOURNEY on ONE line
            (title · Plan → Brief → Depart), with the tools still pinned right.
            The band is resolved at mount (PrepSteps.mjs, tdResolvePrepSteps) and
@@ -1360,14 +1373,21 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
            that panel hid the trip's stages with it, and the band shared the
            panel's top-right corner with its collapse toggle (measured 12x28px). */
         + '<div class="canvas-head-lead">'
-        + '<h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>'
+        /* A LABEL, not a heading: the surface name is shell chrome, and the
+           canvas head renders before the start band, so an h2 here landed
+           ABOVE the page's only h1 (the trip's own name) — a heading list that
+           opens at level 2 and then jumps back to 1. */
+        + '<p class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</p>'
         + PREP_STEPS_CANVAS_HOST
-        + '</div>'
-        + '<div class="canvas-tools" id="td-canvas-tools">'
         + '</div></div>' +
         HEADER_TEMPLATE +
+        /* Quick Presets is ROW 2 of the same band as the identity row above.
+           It used to sit inside .td-canvas-grid (so it spanned both columns);
+           it now sits in the normal flow between the band and the grid, which
+           is what lets the two sections share one card edge. Its own collapse
+           contract is untouched. */
+        PRESETS_BANNER_TEMPLATE +
         '<div class="td-canvas-grid">' +
-          PRESETS_BANNER_TEMPLATE +
           /* Vertical roadmap spine: a 2px spectrum rail that joins the
              step-number badges. tdLayoutSpine stretches it to the badge
              centers on mount + on every layout change (ResizeObserver). */

@@ -96,7 +96,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 4px 4px 6px;
+    /* The back button owns the row's height (44px, AGENTS §5.2) instead of
+       overflowing it: the old 4/6px padding plus the button's negative margins
+       made a ~34px row with a 44px control hanging over the divider. */
+    padding: 6px 4px;
     border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
   }
 
@@ -142,6 +145,7 @@
     flex: 0 0 auto;
     min-width: 0;
     text-align: left;
+    line-height: 1.2;
   }
   /* Narrow rows: the head wraps and the lead group takes its OWN line, so the
      journey band gets the full width instead of overflowing a squeezed group
@@ -2835,8 +2839,10 @@
       radial-gradient(circle at 90% 90%, color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent) 0%, transparent 50%),
       linear-gradient(135deg, rgba(22, 32, 56, 0.85) 0%, rgba(10, 18, 36, 0.92) 100%);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: var(--td-radius-xl);
-    padding: 22px 26px 14px;
+    /* Row 1 of the start band: square bottom corners + a -1px margin so the
+       Quick Presets card below shares this card's edge (one band, two rows). */
+    border-radius: var(--td-radius-xl) var(--td-radius-xl) 0 0;
+    padding: 18px 26px 14px;
     box-shadow:
       0 28px 65px rgba(0, 0, 0, 0.55),
       0 8px 32px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 12%, transparent),
@@ -2845,7 +2851,7 @@
     -webkit-backdrop-filter: blur(24px);
     position: relative;
     overflow: hidden;
-    margin-bottom: 14px;
+    margin-bottom: -1px;
   }
 
   /* ── Presets banner — collapsible with title + toggle ── */
@@ -2865,9 +2871,12 @@
       radial-gradient(circle at 95% 90%, color-mix(in srgb, var(--td-accent, #06b6d4) 13%, transparent) 0%, transparent 55%),
       linear-gradient(135deg, rgba(28, 40, 68, 0.92) 0%, rgba(12, 20, 40, 0.94) 100%);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    border-top: 1px solid color-mix(in srgb, var(--td-accent-purple, #a78bfa) 38%, transparent);
-    border-radius: var(--td-radius-lg);
-    padding: 6px 10px 8px;
+    /* Row 2 of the start band: no top edge of its own, bottom corners only, so
+       the identity card above and this one read as a single surface. */
+    border-top: none;
+    border-radius: 0 0 var(--td-radius-lg) var(--td-radius-lg);
+    padding: 10px 10px 8px;
+    margin-bottom: 16px;
     /* No margin-bottom: .td-canvas-grid's 16px gap is the ONE owner of the
        vertical space between the banner and the first form section. A margin
        here stacked on top of it and left a dead band above the Where card
@@ -3354,19 +3363,8 @@
     padding-bottom: 0;
   }
 
-  /* Layout only — the tile visual (gradient/border/glow/size) is the
-     canonical .hero-icon primitive in src/styles/Styles.html; the world
-     robot SVG rides inside as .td-peak-img. User request (2026-08): this
-     hero instance renders BIGGER than the shared --lg variant — the
-     designer header is the surface's hero moment, so the tile scales up
-     to 64px (local override; other hero-icon--lg users keep 52px). */
-  .designer-card .peak {
-    font-size: 0;
-    line-height: 1;
-    width: 64px;
-    height: 64px;
-    border-radius: 18px;
-  }
+  /* The 64px hero tile is gone with the start-band merge: the identity row
+     opens on the trip's name, not on decoration. */
 
   .designer-card h1 {
     margin: 0;
@@ -3390,41 +3388,29 @@
   }
 
   /* ── Hero context chips (below trip-preview) ───────────────── */
-  /* PR-N: the chips themselves use the canonical shared .trip-chip pill
-     chrome from src/styles/styles/_shared-ui.css (TripSummaryChips.mjs) —
-     the same look as the Active Trip hero row-2 and Dashboard hero-meta.
-     This container rule only handles the row layout.
-     FIXED-HEIGHT STRIP (user request): the compact hint and the revealed
-     chips must occupy the SAME set-height row so hiding/showing them on
-     hover can never change the banner height. The chips container always
-     reserves the 22px row in flow; the hint is overlaid on that same row
-     (absolute, anchored to the strip bottom) while the chips are hidden,
-     and the chips fade in over it. No max-height / margin-top animation
-     here — those resize the flow and move the banner edge mid-transition. */
+  /* The chips themselves use the canonical shared .trip-chip pill chrome from
+     src/styles/styles/_shared-ui.css (TripSummaryChips.mjs) — the same look as
+     the Active Trip hero row-2 and Dashboard hero-meta. This container rule
+     only handles the row layout.
+
+     ALWAYS VISIBLE (user request: combine the hero with the presets). The row
+     used to start at opacity 0 and fade in on card hover, with a separate
+     .td-chips-hint ("Set location and dates") swapped in for everyone else —
+     three input modes, three different headers, and no summary at all for a
+     keyboard user until focus landed inside the card. The reserved-height
+     dance that existed to stop the hover swap resizing the card is gone with
+     the swap. */
   .td-hero-chips {
     display: flex;
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    height: 22px;
+    min-height: 22px;
     margin-top: 6px;
-    overflow: hidden;
-    /* Hover-reveal: chips hidden by default, revealed on card hover.
-       The reserved 22px row above is ALWAYS present, so the reveal only
-       fades chips in — the banner edge never moves. */
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
   }
-  .designer-card:hover .td-hero-chips,
-  .designer-card:focus-within .td-hero-chips {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  /* Compact pill chrome inside the hero strip so the five summary chips
-     fit the reserved single row (same compact override the dashboard
-     hero-meta uses — canonical .trip-chip chrome stays untouched
-     elsewhere). Overflowing chips are clipped by the fixed row. */
+  /* Compact pill chrome inside the hero strip so the five summary chips fit
+     one row on a desktop card (same compact override the dashboard hero-meta
+     uses — canonical .trip-chip chrome stays untouched elsewhere). */
   .designer-card .td-hero-chips .trip-chip {
     padding: 2px 7px;
     font-size: 9.5px;
@@ -3435,55 +3421,6 @@
     filter: grayscale(.85);
     opacity: .6;
   }
-  /* Touch devices always show the chips (no hover reveal, so there is no
-     hint↔chips swap to keep stable); let them wrap naturally. */
-  @media (hover: none) {
-    .td-hero-chips {
-      flex-wrap: wrap;
-      height: auto;
-      min-height: 22px;
-      opacity: 1;
-      pointer-events: auto;
-    }
-  }
-  /* Compact hint shown when chips are collapsed — overlaid INSIDE the
-     same reserved strip (anchored to the strip bottom) so it has the same
-     height as the chips row and toggling never changes the banner. */
-  .td-chips-hint {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: none;
-    align-items: center;
-    gap: 5px;
-    height: 22px;
-    font-size: 9px;
-    font-weight: 600;
-    color: var(--text-muted, #64748b);
-    letter-spacing: 0.3px;
-    cursor: default;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-  .td-chips-hint .hint-dot {
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.2);
-  }
-  .designer-card:not(:hover):not(:focus-within) .td-chips-hint {
-    display: flex;
-  }
-  .designer-card:hover .td-chips-hint,
-  .designer-card:focus-within .td-chips-hint {
-    display: none;
-  }
-  @media (hover: none) {
-    .td-chips-hint { display: none !important; }
-  }
-
   /* ── Hero Day + Time badge (right of the trip preview/name) ── */
   /* Pretty green→cyan pill fed by tdRefreshHeroStart from state.startDate
      (same surface the Active Trip hero reuses). Hidden until a start is
@@ -3528,7 +3465,6 @@
     white-space: nowrap;
   }
   .td-hero-start-count[hidden] { display: none; }
-  .td-peak-img { width: 56px; height: 56px; object-fit: contain; }
   .td-hero-start-day {
     font-family: 'Sora', sans-serif;
     font-weight: 800;
@@ -9441,16 +9377,15 @@
     background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, rgba(255, 255, 255, 0.04));
     border-color: rgba(255, 255, 255, 0.10);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    padding: 6px 10px;
-    font-size: 9px;
+    padding: 10px 14px;
+    font-size: 11px;
     min-width: auto;
     width: fit-content;
     flex: 0 0 auto;
-    /* Negative margins counteract .canvas-head padding (4px top + 6px bottom)
-       so the button visually fills the full canvas-head height. */
-    margin: -4px 0 -6px 0;
     transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   }
+  /* The ← is decoration; the button's accessible name is its visible label. */
+  .td-qa-btn-back-arrow { margin-right: 6px; opacity: .8; }
 
     .td-qa-btn-back:hover {
       color: var(--td-text-primary);
@@ -10640,8 +10575,6 @@
   .td-header-content {
     flex: 1;
     min-width: 0;
-    /* Anchor for the absolute hint overlay (.td-chips-hint) that shares
-       the reserved chips strip at the bottom of the header content. */
     position: relative;
   }
 
