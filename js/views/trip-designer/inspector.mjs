@@ -395,8 +395,12 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       } else if (allDone) {
         hint = tdResolveBadgeText('designer.sticky.ready', 'All set — launch your trip');
       } else {
+        // `{done}` counts TO the total — the sentence reads "1 of 5 to go", so
+        // it carries what is OUTSTANDING. It used to carry `complete`, which
+        // printed "4 of 5 required fields to go — missing: activity" on a trip
+        // with one field left: the number and the list beside it disagreed.
         hint = tdResolveBadgeText('designer.sticky.hint', '{done} of {total} required fields to go')
-          .replace('{done}', String(complete))
+          .replace('{done}', String(Math.max(0, total - complete)))
           .replace('{total}', String(total));
         // NAME the outstanding fields, not just their number (TD-M1):
         // "2 of 5 required fields to go" answered "why is CREATE TRIP
@@ -417,6 +421,15 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       // churn + DOM mutations when the refresh runs on every form change.
       _tdRenderStickyHint(canvasEl, stickyHint, hint, missingEntries, missingTemplate);
       stickyHint.classList.toggle('ready', allDone && (tdStartingPointChosen || _originSet));
+      // ONE secondary line under the CTA. While the trip is incomplete the hint
+      // has the job (why the button is locked, and which fields are missing);
+      // once it is launchable that job is gone — the ring at 5/5 and the
+      // unlocked green CTA already say "ready" — so the forward-looking caption
+      // takes the slot instead. Two sentences stacked under one button was the
+      // densest part of the bar, and the reader only ever needs one of them.
+      var stickyNext = canvasEl.querySelector('#td-sticky-next');
+      if (stickyNext) stickyNext.hidden = !allDone;
+      stickyHint.hidden = !!allDone;
     }
   }
   // Auto-generate trip name when empty (activity, duration, location)

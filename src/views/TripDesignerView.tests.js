@@ -1889,7 +1889,9 @@ async function runTests() {
       const total = sb.sandbox.tdGetActiveRequiredFields().length;
       const done = sb.sandbox.tdRequiredComplete(st);
       const missing = names();
-      return done + ' of ' + total + ' required fields to go'
+      // The sentence counts TO the total, so it states what is OUTSTANDING —
+      // the count and the named fields are the same measurement.
+      return (total - done) + ' of ' + total + ' required fields to go'
         + (missing.length ? ' — missing: ' + missing.join(', ') : '');
     };
 
@@ -1911,6 +1913,12 @@ async function runTests() {
     //     names is the same measurement as the number in front of them.
     t.assert(hint.textContent === expectedHint(),
       'baseline: the hint names the missing fields beside the count (got: ' + hint.textContent + ')');
+    // ONE secondary line under the CTA (density pass): while the hint explains
+    // the lock, the forward-looking caption underneath would be a second
+    // instruction for the same button, so it steps aside.
+    const nextStep = sb.canvas.querySelector('#td-sticky-next');
+    t.assert(nextStep && nextStep.hidden === true && hint.hidden === false,
+      'locked: the hint owns the bar\u2019s secondary line (next-step caption hidden)');
     t.assert(hint.textContent.indexOf('starting point') !== -1 &&
       hint.textContent.indexOf('activity') !== -1,
       'baseline: an unfilled start and activity are both named (got: ' + hint.textContent + ')');
@@ -2013,13 +2021,34 @@ async function runTests() {
     // (i) The whole sentence is localized — a Spanish list must not be glued to
     //     an English count.
     sb.sandbox.window.__tripDesignerLocale = 'es';
-    const esExpected = sb.sandbox.tdRequiredComplete(st) + ' de 5 campos obligatorios pendientes — falta: '
+    const esExpected = (5 - sb.sandbox.tdRequiredComplete(st)) + ' de 5 campos obligatorios pendientes — falta: '
       + names().join(', ');
     refresh();
     t.assert(hint.textContent === esExpected &&
       hint.textContent.indexOf('campos obligatorios pendientes — falta:') !== -1,
       'ES renders the count and the named fields together (got: ' + hint.textContent + ')');
     sb.sandbox.window.__tripDesignerLocale = 'en';
+
+    // …and the swap reverses exactly once: a launchable trip has nothing left
+    // for the hint to explain (the ring is at 5/5 and the CTA is unlocked), so
+    // the next-step caption takes the line instead.
+    const sbReady = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbReady);
+    sbReady.sandbox.window.globalMountTripDesignerView(sbReady.canvas);
+    const stReady = sbReady.sandbox.window.__tripDesignerState;
+    stReady.origin = 'Mock City';
+    stReady.activity = 'hike';
+    stReady.crew = 'solo';
+    stReady.durationDays = 1;
+    stReady.startDate = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 16);
+    sbReady.sandbox.tdRefreshCompletion(sbReady.canvas, stReady);
+    t.assert(sbReady.sandbox.tdRequiredComplete(stReady) ===
+      sbReady.sandbox.tdGetActiveRequiredFields().length,
+      'the ready fixture is actually complete (got ' + sbReady.sandbox.tdRequiredComplete(stReady) +
+        ' of ' + sbReady.sandbox.tdGetActiveRequiredFields().length + ')');
+    t.assert(sbReady.canvas.querySelector('#td-sticky-next').hidden === false
+      && sbReady.canvas.querySelector('#td-sticky-hint').hidden === true,
+      'ready: the next-step caption takes the secondary line and the hint yields');
   });
 
   // Group 5d — the missing-field NAMES in the sticky hint are now ROUTES: each
@@ -2079,7 +2108,8 @@ async function runTests() {
     }), 'each chip has a translated action name (got: ' +
       list.map(function (c) { return c.getAttribute('aria-label'); }).join(' | ') + ')');
     t.assert(hint.textContent ===
-      sb.sandbox.tdRequiredComplete(st) + ' of ' + sb.sandbox.tdGetActiveRequiredFields().length +
+      (sb.sandbox.tdGetActiveRequiredFields().length - sb.sandbox.tdRequiredComplete(st)) +
+      ' of ' + sb.sandbox.tdGetActiveRequiredFields().length +
       ' required fields to go — missing: ' + entries.map(function (e) { return e.label; }).join(', '),
       'the sentence itself is unchanged by the buttons (got: ' + hint.textContent + ')');
 
