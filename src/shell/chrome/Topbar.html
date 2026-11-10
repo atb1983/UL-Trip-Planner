@@ -291,17 +291,15 @@
      button's title / aria-label already name the weather details. */
   #shell-topbar .topbar-weather-pill.w-live {
     color: rgba(248, 250, 252, 0.85) !important;
-    border-color: color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent) !important;
-    /* User request: the live tint read too loud in the chrome — the accent
-       washes are halved so the pill whispers "connected" and lets the
-       temperature carry the emphasis. Hover still lifts, just less. */
+    border-color: rgba(148, 163, 184, 0.28) !important;
+    /* Keep the live state subtle while using a neutral grey border. */
     background: linear-gradient(180deg, rgba(6, 182, 212, 0.055), rgba(6, 182, 212, 0.02)) !important;
-    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.05), 0 1px 6px rgba(0, 0, 0, 0.22) !important;
+    box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.06), 0 1px 6px rgba(0, 0, 0, 0.22) !important;
   }
 
   #shell-topbar .topbar-weather-pill.w-live:hover,
   #shell-topbar .topbar-weather-pill.w-live:focus-visible {
-    border-color: color-mix(in srgb, var(--accent, #06b6d4) 48%, transparent) !important;
+    border-color: rgba(148, 163, 184, 0.42) !important;
     background: linear-gradient(180deg, rgba(6, 182, 212, 0.09), rgba(6, 182, 212, 0.035)) !important;
   }
 
