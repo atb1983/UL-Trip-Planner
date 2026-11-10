@@ -3605,7 +3605,6 @@ function mountTripDialerWidget(slotEl, props) {
         html: _t(locale, 'dashboard.widget.tripDialer.sugStartPassed',
           'Trip start time has passed. Update your start date to continue.'),
         actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actUpdateStart', '⏰ Update Start'), actionId: 'tp-act-update-start',
-        action2Cls: 'tp-btn-action tp-btn-sec', action2Label: _t(locale, 'dashboard.widget.tripDialer.actEditDate', '🗓️ Edit Date'), action2Id: 'tp-act-sug-edit-date',
         dismissId: 'tp-dsm-start-passed', rule: 'start_time_passed'
       });
     }
@@ -5489,11 +5488,8 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-start-passed', function () { dismissSuggestionId('start_time_passed'); mountTripDialerWidget(slotEl, props); });
 
-  // start_time_passed suggestion: second action routes straight to the Trip
-  // Designer (mirrors the whatsNext "🗓️ Edit Date" deep link).
-  wireById('tp-act-sug-edit-date', function () {
-    openTripDesigner();
-  });
+  // start_time_passed suggestion "Edit Date" secondary action was removed by
+  // request; "Update Start" and the "What's next?" designer deep link remain.
 
   // "What's next?" interactive buttons
   wireById('tp-act-wn-start', function () {
