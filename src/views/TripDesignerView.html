@@ -8828,6 +8828,11 @@
     }
     .td-when-range-pill .td-rng-ico {
       font-size: 12px;
+      /* Quiet marker, not a colour sticker (user request): monochrome text
+         presentation in the tertiary tone, matching the quick-start chips,
+         so the day and time carry the block. */
+      font-variant-emoji: text;
+      color: var(--td-text-tertiary, #64748b);
       opacity: 0.9;
       margin-right: 1px;
     }
@@ -8861,6 +8866,9 @@
       letter-spacing: 0.2px;
       flex-shrink: 0;
       border: 1px solid transparent;
+      /* The chip's leading glyph (⏳/⚡/⏰) takes the chip's own tint as a
+         monochrome mark, the same treatment as the quick-start strip. */
+      font-variant-emoji: text;
     }
     .td-when-range-pill .td-rng-dur {
       color: color-mix(in srgb, var(--td-warning, #f59e0b) 85%, var(--td-text-primary, #f8fafc));
