@@ -384,6 +384,16 @@ globalThis.tdEnvLocForecastMissing = function tdEnvLocForecastMissing(state, key
     try {
       var r = readForecast(params);
       if (r && r.state !== 'none') return false;
+      // The trip-wide envelope keys its route cells as { lat, lon } (no place
+      // name) while a PLACE is keyed { lat, lon, name } — AppCache hashes the
+      // args, so those are different entries. A destination the envelope had
+      // already fetched therefore still read "No forecast cached" (user report
+      // 2026-11-10: Ciudad Real → Madrid, destination badged though the trip
+      // forecast covered both ends). Same coordinates = same weather cell.
+      if (typeof params.lat === 'number' && typeof params.lon === 'number') {
+        var cell = readForecast({ lat: params.lat, lon: params.lon });
+        if (cell && cell.state !== 'none') return false;
+      }
       // Nothing under THIS place's own key — but a neighbour on the same spot
       // may hold the same weather cell's copy. Absence of the place's own
       // entry is not absence of a forecast (see _tdEnvForecastSharedFrom).
@@ -393,6 +403,39 @@ globalThis.tdEnvLocForecastMissing = function tdEnvLocForecastMissing(state, key
   }
   if (key !== selKey) return false;
   return typeof tdEnvFreshState === 'function' && tdEnvFreshState(state, wx) === 'none';
+};;
+
+// ── The trip's own places, each with its cached forecast ──
+/**
+ * One entry per TRIP place (start, finish, each stop) that has a device copy
+ * of its forecast: `{ key, label, params, data }`.
+ *
+ * The card's headline numbers used to be the SELECTED place's payload alone,
+ * so a 200 km trip summarised one end and called it the trip. The aggregate
+ * below reads this list, and the refresh fetches every place it cannot answer
+ * for, so "both forecasts, combined" is one rule instead of two surfaces
+ * disagreeing about what the trip's weather is.
+ */
+globalThis.tdEnvTripPlaceForecasts = function tdEnvTripPlaceForecasts(state) {
+  var out = [];
+  if (!state) return out;
+  var opts = (typeof tdEnvLocOptions === 'function') ? (tdEnvLocOptions(state) || []) : [];
+  var seenKey = {};
+  for (var i = 0; i < opts.length; i++) {
+    var key = opts[i] && opts[i].key;
+    if (!key || seenKey[key]) continue;
+    seenKey[key] = true;
+    var params = (typeof tdEnvLocCacheParams === 'function')
+      ? tdEnvLocCacheParams(state, key) : null;
+    if (!params) continue;
+    try {
+      var r = readForecast(params);
+      var data = (r && r.data && typeof r.data === 'object') ? r.data : null;
+      if (!data) continue;
+      out.push({ key: key, label: (opts[i].label || ''), params: params, data: data });
+    } catch (_) { /* an unreadable place contributes nothing, never a zero */ }
+  }
+  return out;
 };;
 
 // ── Trip-wide forecast coverage (what the ↻ control has to answer for) ──
@@ -496,6 +539,27 @@ globalThis.tdEnvTripForecastNeedsRefresh = function tdEnvTripForecastNeedsRefres
  * Resolves to the coverage measured AFTER (with `failed` = cells whose fetch
  * did not land), or null when there is no transport to fetch through.
  */
+/**
+ * Fetch ONE trip place's forecast and store it under that PLACE's own key.
+ *
+ * Deliberately not the shown-place pipeline: that one publishes the payload to
+ * `__tdLastWeatherData` (the card's body), so reusing it for another place
+ * would leave the card describing the place the user is not looking at. This
+ * writes the device copy only — the destination chip and the combined ranges
+ * read it back.
+ */
+globalThis.tdEnvFetchPlaceForecast = function tdEnvFetchPlaceForecast(state, key) {
+  if (!state || typeof window === 'undefined') return Promise.resolve(false);
+  var params = (typeof tdEnvLocCacheParams === 'function') ? tdEnvLocCacheParams(state, key) : null;
+  if (!params || typeof params.lat !== 'number' || typeof params.lon !== 'number') return Promise.resolve(false);
+  if (!window.API || typeof window.API.rpc !== 'function' || typeof window.cachedRpc !== 'function') {
+    return Promise.resolve(false);
+  }
+  return window.cachedRpc('getWeatherForecast', params, 'live', false, { forceRefresh: true })
+    .then(function (res) { return !!(res && !res.error && Array.isArray(res.days)); })
+    .catch(function () { return false; });
+};;
+
 globalThis.tdEnvRefreshTripForecast = function tdEnvRefreshTripForecast(canvasEl, state) {
   if (!state || !state.origin) return null;
   if (state.forecastSource !== 'live') return null;
@@ -507,13 +571,33 @@ globalThis.tdEnvRefreshTripForecast = function tdEnvRefreshTripForecast(canvasEl
   if (typeof tdRefreshForecastForLocation === 'function') {
     try { tdRefreshForecastForLocation(null, state, true); } catch (_) { /* best-effort */ }
   }
-  if (!cov.total || cov.complete) return Promise.resolve(cov);
+  // EVERY trip place without a copy of its own is fetched too. A route cell is
+  // keyed { lat, lon } and a place { lat, lon, name }, so the cell fetch below
+  // never satisfied the destination chip — pressing Refresh left the finish
+  // reading "No forecast cached" over a trip forecast that covered both ends
+  // (user report 2026-11-10: Ciudad Real → Madrid).
+  var _selKey = (typeof tdEnvSelectedLocKey === 'function') ? tdEnvSelectedLocKey(state) : 'origin';
+  var _placeKeys = [];
+  try {
+    var _opts = (typeof tdEnvLocOptions === 'function') ? (tdEnvLocOptions(state) || []) : [];
+    for (var _oi = 0; _oi < _opts.length; _oi++) {
+      var _k = _opts[_oi] && _opts[_oi].key;
+      if (!_k || _k === _selKey) continue;
+      if (typeof tdEnvLocForecastMissing === 'function' && tdEnvLocForecastMissing(state, _k)) {
+        _placeKeys.push(_k);
+      }
+    }
+  } catch (_) { /* the coverage fetch below still runs */ }
+  var _placeFetches = _placeKeys.map(function (k) {
+    return globalThis.tdEnvFetchPlaceForecast(state, k);
+  });
+  if ((!cov.total || cov.complete) && !_placeFetches.length) return Promise.resolve(cov);
   var fetches = cov.gaps.map(function (cell) {
     return window.cachedRpc('getWeatherForecast', cell.params, 'auto', false, { forceRefresh: true })
       .then(function () { return true; })
       .catch(function () { return false; });
   });
-  return Promise.all(fetches).then(function (results) {
+  return Promise.all(fetches.concat(_placeFetches)).then(function (results) {
     var failed = 0;
     for (var i = 0; i < results.length; i++) { if (!results[i]) failed++; }
     var recomputed = (typeof tdEnvFetchTripEnvelope === 'function')
@@ -904,7 +988,7 @@ globalThis.tdEnvPayloadDayFor = function tdEnvPayloadDayFor(wxRaw, dateKey, posi
   return anyDated ? null : positional;
 };;
 
-globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wxAll) {
+globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wxAll, extraPayloads) {
   // Multi-day window summary (user requirement): for trips spanning 2+ days
   // the Conditions banner switches to a window aggregate — coldest low,
   // warmest high and peak wind across the whole window, plus a date range
@@ -944,13 +1028,24 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   // here, in the ONE window aggregate, so those pills widen from the trip's own
   // hours instead of quoting the card's live current reading.
   var feels = [], uvis = [];
-  for (var i = 0; i < daysCount; i++) {
+  // EVERY trip place contributes: two ends 200 km apart are two weather cells,
+  // so the window's cold→warm, wind and rain are the RANGE across them — not
+  // one end's numbers wearing the whole trip's label (user report 2026-11-10).
+  var _payloads = [wxRaw];
+  if (Array.isArray(extraPayloads)) {
+    for (var _xp = 0; _xp < extraPayloads.length; _xp++) {
+      var _cand = (extraPayloads[_xp] && extraPayloads[_xp].data)
+        ? extraPayloads[_xp].data : extraPayloads[_xp];
+      if (_cand && typeof _cand === 'object' && _payloads.indexOf(_cand) === -1) {
+        _payloads.push(_cand);
+      }
+    }
+  }
+  var _collectDay = function (d) {
     // BY DATE, not by array position: payload days[0] is TODAY, so a trip that
     // starts later than today must not be summarised from days[0] (see
     // tdEnvPayloadDayFor).
-    var d = globalThis.tdEnvPayloadDayFor(
-      wxRaw, globalThis.tdEnvDateKey(new Date(start.getTime() + i * 86400000)), i);
-    if (!d) continue;
+    if (!d) return;
     if (typeof d.actualLow === 'number') lows.push(d.actualLow);
     if (typeof d.actualHigh === 'number') highs.push(d.actualHigh);
     var w = null;
@@ -985,6 +1080,12 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
         if (_hpSlot && typeof _hpSlot.feel === 'number') feels.push(_hpSlot.feel);
         if (_hpSlot && typeof _hpSlot.uvi === 'number') uvis.push(_hpSlot.uvi);
       }
+    }
+  };
+  for (var i = 0; i < daysCount; i++) {
+    var _dayKey = globalThis.tdEnvDateKey(new Date(start.getTime() + i * 86400000));
+    for (var _pp = 0; _pp < _payloads.length; _pp++) {
+      _collectDay(globalThis.tdEnvPayloadDayFor(_payloads[_pp], _dayKey, i));
     }
   }
   var lo = null, hi = null, wind = null;
@@ -1122,14 +1223,25 @@ globalThis.tdEnvPreviewDayIndex = function tdEnvPreviewDayIndex(state) {
  * resolved by date (tdEnvPayloadDayFor), because the payload's days[] starts at
  * today and the trip need not.
  */
-globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, dayIndex) {
+globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, dayIndex, extraPayloads) {
   var idx = Math.floor(Number(dayIndex));
   if (!isFinite(idx) || idx < 0) return null;
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) return null;
   var dayDate = new Date(start.getTime() + idx * 86400000);
-  var day = globalThis.tdEnvPayloadDayFor(wxRaw, globalThis.tdEnvDateKey(dayDate), idx);
-  if (!day) return null;
+  // EVERY trip place describes this day too (two ends 200 km apart are two
+  // weather cells), so the day's cold→warm and peaks are the RANGE across them.
+  var _payloads = [wxRaw];
+  if (Array.isArray(extraPayloads)) {
+    for (var _xp = 0; _xp < extraPayloads.length; _xp++) {
+      var _cand = (extraPayloads[_xp] && extraPayloads[_xp].data)
+        ? extraPayloads[_xp].data : extraPayloads[_xp];
+      if (_cand && typeof _cand === 'object' && _payloads.indexOf(_cand) === -1) {
+        _payloads.push(_cand);
+      }
+    }
+  }
+  var day = null;
   var lows = [], highs = [], winds = [], gusts = [], rains = [], hums = [], precips = [];
   var firstCond = '';
   var push = function (s) {
@@ -1142,18 +1254,28 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
     if (typeof s.precipMm === 'number') precips.push(s.precipMm);
     if (!firstCond && s.condition) firstCond = String(s.condition);
   };
-  push(day.start);
-  push(day.peak);
-  push(day.cold);
-  var hours = Array.isArray(day.hourly) ? day.hourly : [];
-  for (var hi = 0; hi < hours.length; hi++) {
-    var entry = hours[hi];
-    push((entry && entry.slot && typeof entry.slot === 'object') ? entry.slot : entry);
+  var _collectDay = function (d) {
+    if (!d) return;
+    push(d.start);
+    push(d.peak);
+    push(d.cold);
+    var hours = Array.isArray(d.hourly) ? d.hourly : [];
+    for (var hi = 0; hi < hours.length; hi++) {
+      var entry = hours[hi];
+      push((entry && entry.slot && typeof entry.slot === 'object') ? entry.slot : entry);
+    }
+    // The day's own high/low describe the day even when its slots do not carry
+    // a temperature (some payloads keep the numbers on the day only).
+    if (typeof d.actualLow === 'number') lows.push(d.actualLow);
+    if (typeof d.actualHigh === 'number') highs.push(d.actualHigh);
+  };
+  for (var _pp = 0; _pp < _payloads.length; _pp++) {
+    var _d = globalThis.tdEnvPayloadDayFor(_payloads[_pp], globalThis.tdEnvDateKey(dayDate), idx);
+    if (!_d) continue;
+    if (!day) day = _d;
+    _collectDay(_d);
   }
-  // The day's own high/low describe the day even when its slots do not carry a
-  // temperature (some payloads keep the numbers on the day only).
-  if (typeof day.actualLow === 'number') lows.push(day.actualLow);
-  if (typeof day.actualHigh === 'number') highs.push(day.actualHigh);
+  if (!day) return null;
   if (!lows.length && !highs.length && !winds.length && !rains.length && !hums.length) return null;
   var lo = null, hi = null, windLo = null, windHi = null;
   var rainLo = null, rainHi = null, humLo = null, humHi = null, precipMm = null;
@@ -1226,9 +1348,13 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
   // one's label.
   if (wxAll && !out.isNow && typeof globalThis.tdEnvDayAggregate === 'function'
       && typeof globalThis.tdEnvWindowAggregate === 'function') {
+    // The OTHER trip places, so every range on the card describes the trip and
+    // not just the place it happens to have selected.
+    var _placePayloads = (typeof globalThis.tdEnvTripPlaceForecasts === 'function')
+      ? globalThis.tdEnvTripPlaceForecasts(state) : [];
     out.scopeAgg = (out.dayIdx >= 0)
-      ? globalThis.tdEnvDayAggregate(state, wxRaw, wxAll, out.dayIdx)
-      : globalThis.tdEnvWindowAggregate(state, wxRaw, wxAll);
+      ? globalThis.tdEnvDayAggregate(state, wxRaw, wxAll, out.dayIdx, _placePayloads)
+      : globalThis.tdEnvWindowAggregate(state, wxRaw, wxAll, _placePayloads);
     // A selected day the payload cannot describe leaves the scope UN-narrowed
     // (the caller's own values) rather than borrowing another day's numbers or
     // a window range that would be mislabelled as this day's.

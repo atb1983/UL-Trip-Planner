@@ -21687,6 +21687,94 @@ async function runTests() {
       'the visibility rule comes from TripMapPreviewCard.actionState (one owner)');
   });
 
+  // Group — a TRIP's conditions combine BOTH ends (user report 2026-11-10:
+  // "I have the start ciudad real and the end madrid … in the trip conditions
+  // is not showing. are both taken into account?"). Each place is its own
+  // weather cell: the card's ranges are the span across the trip's places, a
+  // place the trip-wide envelope already fetched (nameless {lat,lon} cell) is
+  // not "missing", and Refresh fetches every end — not just the shown one.
+  await tester.group('trip conditions cover every place: combined ranges + per-place refresh', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const t0 = today.getTime();
+    const dt = Math.floor(t0 / 1000);
+    const mk = function (low, high, wind, rain) {
+      return { temp: high, days: [
+        { dt: dt, actualLow: low, actualHigh: high,
+          peak: { wind: wind, rain: rain, temp: high, condition: 'Clear' } },
+        { dt: dt + 86400, actualLow: low - 1, actualHigh: high + 1,
+          peak: { wind: wind + 5, rain: rain + 10, temp: high, condition: 'Clear' } }
+      ] };
+    };
+    st.origin = 'Ciudad Real'; st.originLat = 38.9862; st.originLon = -3.9291;
+    st.destination = 'Madrid'; st.destinationLat = 40.4168; st.destinationLon = -3.7038;
+    st.startDate = new Date(t0 + 2 * 3600000).toISOString();
+    st.durationDays = 2;
+    const startWx = mk(6, 14, 12, 10);   // Ciudad Real: 5–15°C over the window
+    const destWx  = mk(15, 24, 42, 65);  // Madrid, ~200 km away: 14–25°C
+    const destEntry = { key: 'destination', label: 'Madrid', data: destWx };
+
+    // (a) The WINDOW range spans both ends, and so do wind and rain.
+    const winBoth = sb.sandbox.tdEnvWindowAggregate(st, startWx, startWx, [destEntry]);
+    t.assert(winBoth && winBoth.lo === 5 && winBoth.hi === 25,
+      'window: cold→warm spans BOTH places (got '
+        + JSON.stringify(winBoth && { lo: winBoth.lo, hi: winBoth.hi }) + ')');
+    t.assert(winBoth && winBoth.windHi === 47,
+      'window: wind peak is the windier end (got ' + (winBoth && winBoth.windHi) + ')');
+    t.assert(winBoth && winBoth.rainHi === 75,
+      'window: rain peak is the wetter end (got ' + (winBoth && winBoth.rainHi) + ')');
+    const winStartOnly = sb.sandbox.tdEnvWindowAggregate(st, startWx, startWx);
+    t.assert(winStartOnly && winStartOnly.lo === 5 && winStartOnly.hi === 15,
+      'window: without the other place the range is only that place (control, got '
+        + JSON.stringify({ lo: winStartOnly && winStartOnly.lo, hi: winStartOnly && winStartOnly.hi }) + ')');
+
+    // (b) A single DAY combines them too.
+    const dayBoth = sb.sandbox.tdEnvDayAggregate(st, startWx, startWx, 0, [destEntry]);
+    t.assert(dayBoth && dayBoth.lo === 6 && dayBoth.hi === 24,
+      'day: the day range spans both places (got '
+        + JSON.stringify(dayBoth && { lo: dayBoth.lo, hi: dayBoth.hi }) + ')');
+
+    // (c) A nameless route cell at the destination's coordinates covers the
+    //     place: AppCache keys the args, so {lat,lon} and {lat,lon,name} are two
+    //     entries and the chip used to badge "missing" over a real forecast.
+    t.assert(typeof sb.sandbox.readForecast === 'function',
+      'harness: readForecast is reachable (the coverage read is real, not a caught throw)');
+    sb.sandbox.window.AppCache = {
+      peek: function (method, params) {
+        if (!params || typeof params !== 'object' || params.name) return null;
+        return (params.lat === 40.4168 && params.lon === -3.7038)
+          ? { ts: Date.now(), ttl: 21600, data: destWx } : null;
+      },
+      put: function () {}, get: function () { return null; }
+    };
+    sb.sandbox.tdWeatherLive = function () { return true; };
+    st.forecastSource = 'live';
+    t.assert(sb.sandbox.tdEnvLocForecastMissing(st, 'destination') === false,
+      'the destination is COVERED by the trip envelope cell at its coordinates');
+    sb.sandbox.window.AppCache = { peek: function () { return null; }, put: function () {}, get: function () { return null; } };
+    t.assert(sb.sandbox.tdEnvLocForecastMissing(st, 'destination') === true,
+      'with no copy at all the destination is honestly stated as missing (control)');
+
+    // (d) Refresh fetches the OTHER end, not only the place on screen.
+    const calls = [];
+    sb.sandbox.window.API = { rpc: function () {} };
+    sb.sandbox.window.cachedRpc = function (method, args) {
+      calls.push(args && args.name);
+      return Promise.resolve({ days: [] });
+    };
+    sb.sandbox.tdRefreshForecastForLocation = function () {};
+    sb.sandbox.tdEnvRefreshTripForecast(null, st);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    t.assert(calls.indexOf('Madrid') !== -1,
+      'refresh: the destination place forecast is fetched (got ' + JSON.stringify(calls) + ')');
+    t.assert(calls.indexOf('Ciudad Real') === -1,
+      'refresh: the shown place is not fetched twice by the place loop');
+  });
+
   return tester.report();
 }
 
