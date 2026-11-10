@@ -98,16 +98,10 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
       <span class="pd" data-i18n="designer.preset.custom.d">Set it all yourself</span>
     </button>
-    <!-- A DOOR to the Inspiration ideas engine, not a generator of its own
-         (user request 2026-11-10: one ideas engine). The popover therefore
-         states what the destination surface offers — a theme and a real place
-         drawn from the user's saved places — instead of a numeric range that
-         would describe a second generator this tile no longer owns. -->
-    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" data-preset-info="Source: Inspiration ideas\nTheme: your choice\nDuration: your choice\nDistance: your choice">
-      <span class="pi" aria-hidden="true">🪄</span>
-      <span class="pn" data-i18n="designer.preset.surprise">Trip idea</span>
-      <span class="pd" data-i18n="designer.preset.surprise.d">From your saved places</span>
-    </button>
+    <!-- The 🪄 "Trip idea" tile is RETIRED (user request: hide it). The ideas
+         row below is the door to Inspiration — its 💡 More-ideas chip calls
+         tdOpenIdeas — so the same surface keeps its entry point without a
+         second chip sitting beside Custom, and the strip is one control wide. -->
     <span class="td-presets-sep" aria-hidden="true" id="td-suggested-sep"></span>
     <div class="td-suggested" id="td-suggested-presets"></div>
   </div>

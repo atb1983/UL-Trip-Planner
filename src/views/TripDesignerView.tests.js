@@ -3194,32 +3194,29 @@ async function runTests() {
       'named custom activity renders its own name + intensity (got: ' + namedCustom + ')');
   });
 
-  // 2 presets remain: ai (Surprise Me), custom.
-  // dayhike, quickfix, weekend, backcountry, thruhike removed per user request.
+  // 1 preset remains: Custom. The 🪄 trip-idea tile was retired (user request),
+  // and dayhike, quickfix, weekend, backcountry, thruhike were removed earlier.
   // Covers:
-  //   (a) Markup: 2 chips render in #td-presets with correct default pressed
-  //       state (ai off, Custom on).
-  //   (b) Clicking a preset toggles aria-pressed across all chips (single-select).
-  //   (c) Custom click is a no-op return — preserves the last applied state.
-  //   (d) The trip idea (ai) tile is a DOOR: it opens the Inspiration ideas
-  //       engine and never fills the form itself.
-  await tester.group('T.11 Quick preset chips: 2 remaining presets (ai, custom)', (t) => {
+  //   (a) Markup: one chip renders in #td-presets, unpressed by default.
+  //   (b) Clicking it toggles aria-pressed (single-select).
+  //   (c) Custom click expands every section and preserves the scratch form.
+  await tester.group('T.11 Quick preset chips: Custom alone', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
-    // (a) Markup: 2 chips render in #td-presets.
+    // (a) Markup: ONE chip renders in #td-presets — the retired 🪄 tile must
+    //     not return beside it (user request: hide it).
     const chips = sb.canvas.querySelectorAll('#td-presets .td-preset');
-    t.assert(chips.length === 2, '#td-presets renders 2 chips (got ' + chips.length + ')');
-    const findChip = (id) => sb.canvas.querySelector('[data-preset="' + id + '"]');
-    const ai      = findChip('ai');
-    const custom  = findChip('custom');
-    t.assert(ai && custom, 'both preset chips (ai, custom) resolvable by [data-preset="…"]');
+    t.assert(chips.length === 1, '#td-presets renders 1 chip (got ' + chips.length + ')');
+    t.assert(sb.canvas.querySelector('[data-preset="ai"]') === null,
+      'the retired trip idea tile is not rendered');
+    const custom  = sb.canvas.querySelector('[data-preset="custom"]');
+    t.assert(custom, 'custom preset chip resolvable by [data-preset="custom"]');
 
     // (b) Default (progressive disclosure): NO chip is active, and the
     // form renders as a compact roadmap — every section body collapsed.
-    t.assert(ai.getAttribute('aria-pressed') === 'false',      'ai starts aria-pressed=false');
     t.assert(custom.getAttribute('aria-pressed') === 'false',  'custom starts aria-pressed=false (no default selection)');
     const whereSec0 = sb.canvas.querySelector('#td-sec-where');
     const whenSec0 = sb.canvas.querySelector('#td-sec-when');
@@ -3257,7 +3254,7 @@ async function runTests() {
   // 2026-11-10: delete the Surprise Me mood modal). One ideas engine, one entry
   // point: the tile opens the full Inspiration panel and never fills the form
   // itself, so it also never leaves a half-applied trip behind.
-  await tester.group('Trip idea tile opens the Inspiration surface (Surprise Me modal removed)', (t) => {
+  await tester.group('Trip idea tile is retired; the ideas row is the only door', async (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
@@ -3265,28 +3262,31 @@ async function runTests() {
     let opened = 0, openedName = '';
     sb.sandbox.window.globalOpenWidgetFullPanel = function (name) { opened++; openedName = name; };
 
-    const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
-    t.assert(!!aiChip, 'the trip idea tile is present');
-    t.assert(aiChip && aiChip.getAttribute('aria-pressed') === 'false',
-      'the tile starts unselected (it is a door, not a starting point)');
+    // The 🪄 tile is RETIRED (user request: hide it). The ideas row's 💡
+    // More-ideas chip is the door now — same destination, one control wide.
+    t.assert(sb.canvas.querySelector('[data-preset="ai"]') === null,
+      'the trip idea tile is no longer rendered');
+    t.assert(!/ai-preset/.test(mjsSrc) && !/data-preset="ai"/.test(mjsSrc),
+      'source: the tile markup and its tint are gone, not merely hidden');
+
+    // Deferred init renders the ideas row.
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const row = sb.canvas.querySelector('#td-suggested-presets');
+    const doorBtn = row && row._children && row._children.filter(function (c) {
+      return String(c.className || '').indexOf('td-suggested-more') !== -1;
+    })[0];
+    t.assert(!!doorBtn, 'the 💡 More-ideas door is rendered as the row entry point');
 
     const beforeActivity = st.activity;
     const beforeDestination = st.destination;
-    (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-
+    (doorBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(opened === 1 && openedName === 'Inspiration',
-      "clicking the tile opens Inspiration (got '" + openedName + "' x" + opened + ')');
-    t.assert(aiChip.getAttribute('aria-pressed') === 'false',
-      'the tile never becomes the active preset (no fake selection)');
+      "the More-ideas door opens Inspiration (got '" + openedName + "' x" + opened + ')');
     t.assert(st.activity === beforeActivity && st.destination === beforeDestination,
       'the form is untouched — Inspiration owns the idea, the designer owns the trip');
 
     // The deleted modal must not come back: it was a second, weaker generator
     // of the same thing, which is what this change removes.
-    let modalCalls = 0;
-    sb.sandbox.window.__tdOpenSurpriseModal = function () { modalCalls++; };
-    (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(modalCalls === 0, 'the Surprise Me modal seam is never called');
     t.assert(!/ai-smc-/.test(mjsSrc) && !/ai-modal\.mjs/.test(mjsSrc),
       'source: the modal module and its markup are gone, not merely unused');
   });
@@ -3356,13 +3356,10 @@ async function runTests() {
     t.assert(chipInfo.indexOf('Relaxing Getaway') === -1 && chipInfo.indexOf('Walk') === -1,
       'no English preset title/activity survives in the Spanish row');
 
-    // (d) The tile advertises the destination it opens, not a deleted range.
-    const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
-    const aiInfo = String(aiChip.getAttribute('data-preset-info'));
-    t.assert(aiInfo.indexOf('Inspiration') !== -1,
-      'the tile states where it goes (got: ' + aiInfo + ')');
-    t.assert(aiInfo.indexOf('1-5d') === -1 && aiInfo.indexOf('8-50km') === -1,
-      "the tile no longer advertises the deleted generator's range");
+    // (d) The retired 🪄 tile is absent, so no stale generator copy can
+    //     survive in any locale.
+    t.assert(sb.canvas.querySelector('[data-preset="ai"]') === null,
+      'the retired trip idea tile is absent from the Spanish row');
   });
 
   // Group 13 — T.12: Reset CTA + 2-step confirm UX + resetDraft
@@ -3836,7 +3833,6 @@ async function runTests() {
     const whenSec = sb.canvas.querySelector('#td-sec-when');
     const detailsSec = sb.canvas.querySelector('#td-sec-details');
     const custom = sb.canvas.querySelector('[data-preset="custom"]');
-    const ai = sb.canvas.querySelector('[data-preset="ai"]');
 
     // (b) Fresh mount: compact roadmap — all sections collapsed, NO chip
     //     active, no gate element rendered.
@@ -3852,8 +3848,7 @@ async function runTests() {
       'fresh mount: When section collapsed');
     t.assert(detailsSec && detailsSec.classList.contains('collapsed'),
       'fresh mount: Details section collapsed');
-    t.assert(ai && ai.getAttribute('aria-pressed') === 'false' &&
-             custom && custom.getAttribute('aria-pressed') === 'false',
+    t.assert(custom && custom.getAttribute('aria-pressed') === 'false',
       'fresh mount: NO preset chip active (preset-first, no default selection)');
 
     // (c) Custom click: starting point chosen → roadmap expands, custom
@@ -14183,7 +14178,7 @@ async function runTests() {
       'early component load: card still present when the component loads before the designer');
   });
 
-  await tester.group('Surprise Me + recommended WHEN chips are BASE-plugin features (visible with Discovery off)', async (t) => {
+  await tester.group('recommended WHEN chips are BASE-plugin features (visible with Discovery off)', async (t) => {
     // User request: Surprise Me and the 🪄 recommended start/duration
     // chips are base-plugin features — always on, enabled by default. They
     // must NOT hide when the Discovery extension is disabled (previously
@@ -14195,11 +14190,13 @@ async function runTests() {
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
-    // (a) Mount with Discovery off: the Surprise Me preset stays visible.
-    const aiBtn = sb.canvas.querySelector('[data-preset="ai"]');
-    t.assert(aiBtn && aiBtn.style.display !== 'none',
-      'Discovery off: Surprise Me chip still visible at mount (got display="' +
-      (aiBtn && aiBtn.style.display) + '")');
+    // (a) The 🪄 tile is retired; the strip carries Custom alone.
+    t.assert(sb.canvas.querySelector('[data-preset="ai"]') === null,
+      'the retired trip idea tile is absent');
+    const stripChips = sb.canvas.querySelectorAll('#td-presets .td-preset');
+    t.assert(stripChips.length === 1
+      && stripChips[0].getAttribute('data-preset') === 'custom',
+      'the presets strip holds one chip: Custom (got ' + stripChips.length + ')');
 
     // (b) The 🪄 recommended WHEN chips (start + duration) stay visible too.
     //     The sandbox querySelectorAll returns the real opening-tag attrs,
@@ -14220,24 +14217,14 @@ async function runTests() {
     // (c) Live plugin re-sync with Discovery off must NOT hide either
     //     (tdSyncPluginSections no longer touches them).
     sb.sandbox.tdSyncPluginSections(sb.canvas, st);
-    t.assert(aiBtn && aiBtn.style.display !== 'none',
-      'Discovery off: Surprise Me stays visible after tdSyncPluginSections');
     t.assert(recStart && recStart.style.display !== 'none',
       'Discovery off: recommended START chip stays visible after re-sync');
     t.assert(recDur && recDur.style.display !== 'none',
       'Discovery off: recommended DURATION chip stays visible after re-sync');
 
-    // (d) The ai-preset click handler no longer guards on discovery: with
-    //     the plugin off, clicking the trip idea tile still opens Inspiration.
-    let ideaCalls = 0;
-    sb.sandbox.window.globalOpenWidgetFullPanel = function () { ideaCalls++; };
-    const banner = sb.canvas.querySelector('#td-presets-banner');
-    if (banner && banner.classList && banner.classList.contains('collapsed')) {
-      sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
-    }
-    (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(ideaCalls === 1,
-      'Discovery off: clicking the trip idea tile still opens Inspiration (got ' + ideaCalls + ' calls)');
+    // (d) The retired tile's click branch no longer exists to carry a gate.
+    t.assert(!/presetId === 'ai'/.test(tdWiringSrc),
+      'wiring: the retired tile has no click branch');
     // (e) Source contract: no discovery gate remains in the designer
     //     (both the sync-gate and the click-handler guard are gone).
     t.assert(!/tdIsPluginEnabled\('discovery'\)/.test(mjsSrc),
@@ -14890,7 +14877,6 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const banner = sb.canvas.querySelector('#td-presets-banner');
     const customBtn = sb.canvas.querySelector('[data-preset="custom"]');
-    const aiBtn = sb.canvas.querySelector('[data-preset="ai"]');
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const chip = container && container._children.filter(function (c) {
       return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
@@ -14908,8 +14894,6 @@ async function runTests() {
     (customBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(chip.getAttribute('aria-pressed') === 'false' && !chip.classList.contains('td-active'),
       'Custom press clears the suggested chip selection');
-    t.assert(aiBtn.getAttribute('aria-pressed') === 'false' && !aiBtn.classList.contains('active'),
-      'Custom press also clears the other main preset (trip idea)');
     t.assert(customBtn.getAttribute('aria-pressed') === 'true' && customBtn.classList.contains('active'),
       'Custom becomes the active preset');
 
@@ -14919,19 +14903,11 @@ async function runTests() {
     //     banner is expanded again.
     t.assert(banner && banner.classList.contains('collapsed'),
       'banner collapsed after the suggested pick (setup for the guard check)');
-    var ideaCalls = 0;
-    sb.sandbox.window.globalOpenWidgetFullPanel = function () { ideaCalls++; };
-    (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(ideaCalls === 0,
-      'collapsed: trip idea click is ignored');
     (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(chip.getAttribute('aria-pressed') === 'false',
       'collapsed: suggested chip click is ignored');
-
-    sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
-    (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(ideaCalls === 1,
-      'expanded: trip idea click fires again (guard released)');
+    t.assert(!/presetId === 'ai'/.test(tdWiringSrc),
+      "wiring: the retired tile's click branch is gone with the tile");
   });
 
   // Group — Start-chosen gate lifecycle (user request: remove the number
@@ -20277,11 +20253,10 @@ async function runTests() {
     t.assert(noFallback === '<button data-i18n-aria-label="designer.when.seg.startAria">x</button>',
       'a hook with no fallback attribute is left completely alone (got ' + noFallback + ')');
 
-    const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
-    t.assert(!!aiChip, 'the trip idea tile is mounted');
-    if (aiChip) (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(ideaOpened === 1,
-      'the trip idea tile opens the Inspiration surface from the Spanish render (got ' + ideaOpened + ')');
+    t.assert(sb.canvas.querySelector('[data-preset="ai"]') === null,
+      'the Spanish render does not carry the retired trip-idea tile');
+    t.assert(ideaOpened === 0,
+      "and nothing opened Inspiration behind the user's back (got " + ideaOpened + ')');
 
     // ── (3) The dead presets-banner toggle must not come back: the live owner
     //        is presets.mjs (aria-expanded + .collapsed on the banner).
