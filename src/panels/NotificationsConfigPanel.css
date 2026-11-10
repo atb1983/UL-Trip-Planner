@@ -100,6 +100,26 @@
   color: var(--text-primary, #f8fafc);
 }
 
+.notif-cfg-head-desc {
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.notif-cfg-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.notif-cfg-master-card {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.14) 0%, rgba(255, 255, 255, 0.02) 60%);
+  border-color: rgba(6, 182, 212, 0.28);
+}
+
 /* ── Live summary line ────────────────────────────────────────────── */
 .notif-cfg-summary {
   display: flex;
