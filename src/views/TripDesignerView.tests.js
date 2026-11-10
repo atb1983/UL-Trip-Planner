@@ -13643,6 +13643,103 @@ async function runTests() {
       'the restored non-leader is kept alongside the leader (got: ' + stF.crew + ')');
   });
 
+  // A preset pick must land on a CREW, not on the `solo` MODE (user report:
+  // after picking a preset the Who row showed nobody selected, and the crew
+  // chosen on the previous trip was not restored). tdApplyPreset rendered
+  // BEFORE writing state and then wrote `preset.crew` — 'solo' for every
+  // preset, a mode the leader invariant exempts by design.
+  await tester.group('Who crew: an idea-chip pick selects last trip’s crew, never an empty row', async (t) => {
+    const i18n = minimalI18nDict();
+    const CREW = [
+      { memberId: 'alex', name: 'Alex', emoji: 'A', weight: 75 },
+      { memberId: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
+    ];
+    const mount = (persist, opts) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      sb.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify(CREW));
+      if (persist) {
+        sb.sandbox.window.localStorage.setItem('td_designer_crew_selection', persist);
+      }
+      if (opts && opts.teamOff) {
+        sb.sandbox.window.localStorage.setItem('plugin_adventureTeam', 'false');
+      }
+      runDesigner(sb);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+      return sb;
+    };
+    const rowHtml = (sb, id) => {
+      const all = sb.canvas._innerHTML || '';
+      const at = all.indexOf('data-id="' + id + '"');
+      if (at === -1) return '';
+      return all.slice(all.lastIndexOf('<div class="crew-member', at), at);
+    };
+    const pressed = (sb, id) => /aria-pressed="true"/.test(rowHtml(sb, id));
+
+    // (a) Static contract: the preset resolves the crew BEFORE it renders, and
+    //     no longer writes the preset's mode over the selection.
+    const presetStart = mjsSrc.indexOf('tdApplyPreset = function');
+    const presetBody = mjsSrc.slice(presetStart, mjsSrc.indexOf('\n};', presetStart));
+    t.assert(/tdResolveCrewForPrefill\(preset\.crew\)[\s\S]{0,200}tdRenderCrewMembers\(canvasEl\)/.test(presetBody),
+      'source: a preset resolves the crew, then renders the row from that state');
+    t.assert(!/state\.crew = preset\.crew;/.test(presetBody),
+      'source: the preset no longer writes its own crew mode over the selection');
+
+    // The prefill surface the user picks from is the IDEAS ROW (the main chips
+    // are Custom / Inspiration; tdApplyPreset's archetype branch is unreachable
+    // while PRESETS holds only `custom`). Drive the real click.
+    const pickIdea = async (target) => {
+      await new Promise((r) => setTimeout(r, 10)); // deferred init renders the row
+      const row = target.canvas.querySelector('#td-suggested-presets');
+      const chip = row && row._children && row._children.filter(function (c) {
+        return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
+      })[0];
+      t.assert(chip !== undefined, 'precondition: the Relaxing Getaway idea chip rendered');
+      if (chip) (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    };
+
+    // (b) The reported path: the previous trip's crew comes back, leader
+    //     included, and the row RENDERS it (not just state).
+    const sb = mount('sam');
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(typeof sb.sandbox.tdResolveCrewForPrefill === 'function',
+      'runtime: the prefill resolver is in the bundle (got: ' + (typeof sb.sandbox.tdResolveCrewForPrefill) + ')');
+    t.assert((sb.sandbox.tdReadCrewMembers() || []).length === 2,
+      'precondition: the live roster reads both members (got: '
+        + JSON.stringify(sb.sandbox.tdReadCrewMembers()) + ')');
+    st.crew = 'solo'; // the state the chip used to leave behind
+    await pickIdea(sb);
+    t.assert(st.crew !== 'solo' && st.crew.split(',').indexOf('alex') !== -1
+      && st.crew.split(',').indexOf('sam') !== -1,
+      'idea chip restores the last trip\'s crew and the leader (got: ' + st.crew + ')');
+    t.assert(pressed(sb, 'alex') && pressed(sb, 'sam'),
+      'and both avatars render aria-pressed="true" — at least one is always selected');
+
+    // (c) No persisted selection → the leader is the crew, still not solo.
+    const sb2 = mount(null);
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    st2.crew = 'solo';
+    await pickIdea(sb2);
+    t.assert(st2.crew === 'alex',
+      'an idea chip with nothing remembered selects the leader (got: ' + st2.crew + ')');
+    t.assert(pressed(sb2, 'alex'), 'and the leader row is rendered selected');
+
+    // (d) The resolver filters a selection against the LIVE roster, so a
+    //     member deleted since last trip can never be restored into Who.
+    t.assert(sb2.sandbox.tdResolveCrewForPrefill('ghost') === 'alex',
+      'a remembered id that no longer exists falls back to the leader (got: '
+        + sb2.sandbox.tdResolveCrewForPrefill('ghost') + ')');
+    t.assert(sb2.sandbox.tdResolveCrewForPrefill('sam') === 'sam',
+      'a suggestion\'s personal crew is honoured when it resolves (got: '
+        + sb2.sandbox.tdResolveCrewForPrefill('sam') + ')');
+
+    // (e) Adventure team OFF stays the solo MODE — there is no crew to select.
+    const sb3 = mount(null, { teamOff: true });
+    const st3 = sb3.sandbox.window.__tripDesignerState;
+    await pickIdea(sb3);
+    t.assert(String(st3.crew).trim().toLowerCase() === 'solo',
+      'adventureTeam off: an idea chip keeps the solo mode (got: ' + st3.crew + ')');
+  });
+
 
   // Group 26 — Trip Summary rows are the navigation hub: clicking a row
   // (or pressing Enter/Space) expands the target section, flashes it, and

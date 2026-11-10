@@ -696,7 +696,13 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         // and the destination only when it's a real place (never an
         // auto-generated waypoint label like "Waypoint 1 → Waypoint 2").
         state.durationDays = suggest.durationDays;
-        state.crew = suggest.crew;
+        // The chip's crew is a MODE or a personal id CSV from trip history;
+        // resolve it against the live roster (last trip's crew → leader) so a
+        // prefilled Who always has somebody selected (see
+        // tdResolveCrewForPrefill).
+        state.crew = (typeof tdResolveCrewForPrefill === 'function')
+          ? tdResolveCrewForPrefill(suggest.crew)
+          : suggest.crew;
         state.distance = suggest.distance;
         state.packWeight = suggest.packWeight || 0;
 
@@ -764,9 +770,12 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         state.startDate = tdStartISOForPreset(suggest.durationDays);
         if (typeof tdRefreshWhenSummary === 'function') tdRefreshWhenSummary(canvasEl);
 
-        // Set crew.
+        // Set crew. The selection is already resolved on state above; this
+        // render is the avatar row reflecting it (the second argument used to
+        // be `suggest.crew`, which the render never read — it only takes
+        // {noAutoSeed}).
         if (typeof tdRenderCrewMembers === 'function') {
-          tdRenderCrewMembers(canvasEl, suggest.crew);
+          tdRenderCrewMembers(canvasEl);
         }
 
         // Set trip name and distance in the details section.
@@ -891,9 +900,16 @@ globalThis.tdApplyPreset = function tdApplyPreset(canvasEl, presetId) {
   state.activity = preset.activity;
   state.intensity = preset.intensity;
 
-  // Crew selection — re-render avatars to reflect preset crew value.
+  // Crew — a preset does not name the people (its `crew` is the 'solo' MODE),
+  // so the pick restores the crew from the last trip and falls back to the
+  // leader (user report: after a preset, no avatar was selected). The old
+  // order was half the bug: it rendered FIRST and wrote `preset.crew` after,
+  // so the row kept the pre-pick selection and then sat under a 'solo' state
+  // that the render's leader invariant exempts.
+  state.crew = (typeof tdResolveCrewForPrefill === 'function')
+    ? tdResolveCrewForPrefill(preset.crew)
+    : preset.crew;
   tdRenderCrewMembers(canvasEl);
-  state.crew = preset.crew;
 
   // Duration slider.
   tdSetDuration(canvasEl, preset.durationDays);
