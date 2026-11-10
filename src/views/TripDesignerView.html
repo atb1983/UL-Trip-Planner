@@ -2342,6 +2342,30 @@
   .td-canvas-off-card.collapsed .td-off-body {
     display: none;
   }
+  /* Collapsed-state summary (user request): the verdict chip says how ready the
+     trip is, and this line says what that covers — the two measured rows in
+     one sentence, using the rows' own chip labels. Hidden while expanded, where
+     the rows themselves state it in full. */
+  .td-off-summary {
+    display: none;
+  }
+  .td-canvas-off-card.collapsed .td-off-head-toggle {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .td-canvas-off-card.collapsed .td-off-summary {
+    display: block;
+    flex: 1 0 100%;
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--td-text-secondary, #94a3b8);
+    /* One line by contract: the rail head is a fixed-height row, so the
+       summary is clipped with an ellipsis rather than growing the card head. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   /* Conditions Preview toggle (collapse/expand) — uses the shared
      .td-sec-chevron chip + .collapsed class (same canonical pattern as the
@@ -10851,6 +10875,7 @@
     'designer.offline.verdict.empty': { en: 'No trip set', es: 'Sin viaje definido' },
     'designer.offline.verdict.partial': { en: 'Partly ready', es: 'Parcialmente listo' },
     'designer.offline.verdict.none': { en: 'Needs connection', es: 'Requiere conexión' },
+    'designer.offline.summary': { en: 'Forecast: {forecast} · Map: {map}', es: 'Pronóstico: {forecast} · Mapa: {map}' },
     'designer.offline.lead.ready': { en: 'Everything this trip needs is on this device — you can leave the signal behind.', es: 'Todo lo que este viaje necesita está en este dispositivo — puedes salir sin cobertura.' },
     'designer.offline.lead.empty': { en: 'Add a start point and destination to check offline readiness.', es: 'Añade un punto de inicio y un destino para comprobar la disponibilidad sin conexión.' },
     'designer.offline.lead.partial': { en: 'Saved on this device except: {missing}.', es: 'Guardado en este dispositivo excepto: {missing}.' },
