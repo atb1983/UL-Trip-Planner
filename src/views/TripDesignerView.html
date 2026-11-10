@@ -2892,7 +2892,42 @@
   }
 
   .presets-banner-h .td-sec-chevron {
-    margin-left: auto;
+    margin-left: 0;
+  }
+
+  .td-presets-config-btn {
+    margin: 0 0 0 auto;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--td-text-secondary, #94a3b8);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: 0 0 auto;
+    font: inherit;
+    line-height: 1;
+  }
+  .td-presets-config-btn:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    color: var(--text-primary, #e2e8f0);
+  }
+  .td-presets-config-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 1px;
+  }
+  .td-presets-config-ico {
+    font-size: 13px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
   /* Picked-preset label — shown next to the title only while the banner

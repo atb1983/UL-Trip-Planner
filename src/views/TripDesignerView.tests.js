@@ -3211,7 +3211,8 @@ async function runTests() {
 
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const kids = (container && container._children) || [];
-    // The verbs live in ONE group, so the lookup walks into it.
+    // Row verbs (refresh) live in an actions group; idea settings lives in the
+    // presets banner header (left of the chevron).
     const byClass = function (n) {
       var out = [];
       (function walk(nodes) {
@@ -3225,15 +3226,14 @@ async function runTests() {
     };
     const actionGroups = byClass('td-suggested-actions');
     const refreshBtns = byClass('td-suggested-refresh');
-    const configBtns = byClass('td-suggested-config');
+    const configBtn = sb.canvas.querySelector('#td-presets-config');
     t.assert(kids.length > 0 && actionGroups.length === 1,
-      'the row renders its chips and ONE verbs group (got ' + kids.length + ' children)');
+      'the row renders its chips and ONE actions group when ideas can be re-dealt (got ' + kids.length + ' children)');
     t.assert(kids[kids.length - 1] === actionGroups[0],
-      'the verbs group is the LAST control — it sits at the right edge');
+      'the refresh actions group is the LAST control — it sits at the right edge');
     t.assert(refreshBtns.length === 1, 'the refresh control is rendered (got ' + refreshBtns.length + ')');
-    t.assert(configBtns.length === 1
-      && String(configBtns[0].getAttribute('aria-label') || '').length > 0,
-      'the ideas-settings door is an ICON with an accessible name, not a second "More ideas" label');
+    t.assert(configBtn && String(configBtn.getAttribute('aria-label') || '').length > 0,
+      'the ideas-settings door is in the presets banner header with an accessible name, not in the row');
 
     const isChip = function (c) { return !!(c.getAttribute && c.getAttribute('data-suggested')); };
     const descOf = function (chip) {
@@ -3364,32 +3364,24 @@ async function runTests() {
     let opened = 0, openedName = '';
     sb.sandbox.window.globalOpenWidgetFullPanel = function (name) { opened++; openedName = name; };
 
-    // The 🪄 tile is RETIRED (user request: hide it). The ideas row's 💡
-    // More-ideas chip is the door now — same destination, one control wide.
+    // The 🪄 tile is RETIRED (user request: hide it). The ideas-settings
+    // control lives in the presets banner header (left of the chevron).
     t.assert(sb.canvas.querySelector('[data-preset="ai"]') === null,
       'the trip idea tile is no longer rendered');
     t.assert(!/ai-preset/.test(mjsSrc) && !/data-preset="ai"/.test(mjsSrc),
       'source: the tile markup and its tint are gone, not merely hidden');
 
-    // Deferred init renders the ideas row.
+    // Deferred init renders the ideas row and wires the header config control.
     await new Promise(function (r) { setTimeout(r, 10); });
-    const row = sb.canvas.querySelector('#td-suggested-presets');
-    const doorBtn = (function find(nodes) {
-      for (var i = 0; i < (nodes || []).length; i++) {
-        var c = nodes[i];
-        if (String(c.className || '').indexOf('td-suggested-config') !== -1) return c;
-        var hit = find(c._children);
-        if (hit) return hit;
-      }
-      return null;
-    })(row && row._children);
-    t.assert(!!doorBtn, 'the ⚙ ideas-settings door is rendered as the row entry point');
+    const doorBtn = sb.canvas.querySelector('#td-presets-config');
+    t.assert(!!doorBtn, 'the ⚙ ideas-settings door is rendered in the presets banner header');
 
     const beforeActivity = st.activity;
     const beforeDestination = st.destination;
-    (doorBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    (doorBtn._clickHandlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
     t.assert(opened === 1 && openedName === 'Inspiration',
-      "the More-ideas door opens Inspiration (got '" + openedName + "' x" + opened + ')');
+      "the ideas-settings door opens Inspiration (got " + openedName + " x" + opened + ")");
+
     t.assert(st.activity === beforeActivity && st.destination === beforeDestination,
       'the form is untouched — Inspiration owns the idea, the designer owns the trip');
 
@@ -3547,21 +3539,20 @@ async function runTests() {
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
     await new Promise(function (r) { setTimeout(r, 10); });
 
-    // (a) The entry point TRAILS the row and carries the 💡 mark.
+    // (a) The idea-settings entry point lives in the presets banner header
+    // (left of the chevron), carries the ⚙️ mark, and is localized.
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const kids = (container && container._children) || [];
     t.assert(kids.length > 0, 'the idea row mounted chips');
-    const last = kids[kids.length - 1];
-    t.assert(last && String(last.className || '').indexOf('td-suggested-actions') !== -1,
-      'the verbs group trails the row (last child is the ideas entry point)');
-    const configBtn = ((last && last._children) || []).filter(function (c) {
-      return String(c.className || '').indexOf('td-suggested-config') !== -1;
-    })[0];
-    t.assert(configBtn, 'the ideas-settings door sits in that group');
-    const ico = ((configBtn && configBtn._children) || []).filter(function (c) {
-      return String(c.className || '').indexOf('td-suggested-config-ico') !== -1;
-    })[0];
-    t.assert(ico && String(ico.textContent || ico._text || '') === '⚙️',
+    const configBtn = sb.canvas.querySelector('#td-presets-config');
+    t.assert(configBtn, 'the ideas-settings door sits in the presets banner header');
+    const ico = configBtn.querySelector
+      ? configBtn.querySelector('.td-presets-config-ico')
+      : (((configBtn && configBtn._children) || []).filter(function (c) {
+          return String(c.className || '').indexOf('td-presets-config-ico') !== -1;
+        })[0]);
+    const icoText = String((ico && (ico.textContent || ico._text || ico.innerHTML || ico._innerHTML)) || (configBtn && (configBtn.innerHTML || configBtn._innerHTML)) || '');
+    t.assert(/⚙/.test(icoText),
       'the entry point is a configuration icon, not an ideas label');
     t.assert(String(configBtn.getAttribute('aria-label') || '') === 'Ajustes de ideas',
       'the icon carries a localized accessible name (got '
@@ -4183,16 +4174,8 @@ async function runTests() {
       'and never just disappears (the row stays on screen)');
     let opened = null;
     sb.sandbox.window.globalOpenWidgetFullPanel = function (id) { opened = id; };
-    const more = (function find(nodes) {
-      for (var i = 0; i < (nodes || []).length; i++) {
-        var c = nodes[i];
-        if (String(c.className || '').indexOf('td-suggested-config') !== -1) return c;
-        var hit = find(c._children);
-        if (hit) return hit;
-      }
-      return null;
-    })(container()._children);
-    t.assert(more, 'the empty row offers the ideas-settings door');
+    const more = sb.canvas.querySelector('#td-presets-config');
+    t.assert(more, 'the presets header offers the ideas-settings door');
     (more._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(opened === 'Inspiration',
       'the ⚙ door opens the Inspiration surface rather than a second idea generator (got ' + opened + ')');
@@ -4875,7 +4858,7 @@ async function runTests() {
     const chipEls = chips.filter(function (c) { return c.getAttribute && c.getAttribute('data-suggested'); });
     t.assert(chipEls.length === 6, '6 suggested chips render with personalization data present (got ' + chipEls.length + ')');
     t.assert(chips[chips.length - 1] && String(chips[chips.length - 1].className || '').indexOf('td-suggested-actions') !== -1,
-      'the ideas entry point trails the row');
+      'the refresh actions group trails the row when more ideas can be re-dealt');
     // Chips sort with the user's trip-count order (hike×3) first: the two
     // leading hike archetypes challenge + scenic, then the other activities,
     // and the third hike shape (expedition) DEMOTED to the end — the
