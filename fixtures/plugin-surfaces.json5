@@ -616,7 +616,9 @@
     tier: 'basic',
     offlineCapability: 'cached-readonly',
     category: 'Location Services',
-    label: 'Discovery',
+    // Display name is "Trip Ideas"; the ID stays `discovery` (storage keys,
+    // widget pluginId and the sidebar tab all key off it).
+    label: 'Trip Ideas',
     color: 'orange',
     icon: '🧭',
     desc: 'Explore nearby places, landmarks, and curated trip inspiration.',

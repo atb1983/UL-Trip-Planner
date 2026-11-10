@@ -3319,7 +3319,8 @@ async function runTests() {
 
     // (b) Default (progressive disclosure): NO chip is active, and the
     // form renders as a compact roadmap — every section body collapsed.
-    t.assert(custom.getAttribute('aria-pressed') === 'false',  'custom starts aria-pressed=false (no default selection)');
+    t.assert(custom.getAttribute('aria-pressed') === 'true',
+      'fresh mount: Custom is selected by default (a mode, not a pick)');
     const whereSec0 = sb.canvas.querySelector('#td-sec-where');
     const whenSec0 = sb.canvas.querySelector('#td-sec-when');
     const whatSec0 = sb.canvas.querySelector('#td-sec-what');
@@ -4102,8 +4103,8 @@ async function runTests() {
       'fresh mount: When section collapsed');
     t.assert(detailsSec && detailsSec.classList.contains('collapsed'),
       'fresh mount: Details section collapsed');
-    t.assert(custom && custom.getAttribute('aria-pressed') === 'false',
-      'fresh mount: NO preset chip active (preset-first, no default selection)');
+    t.assert(custom && custom.getAttribute('aria-pressed') === 'true',
+      'fresh mount: Custom is the default selection (the form is still closed)');
 
     // (c) Custom click: starting point chosen → roadmap expands, custom
     //     active, sticky hint asks for required fields.
@@ -4123,7 +4124,44 @@ async function runTests() {
     sb.sandbox.window.TripDesignerView.resetDraft(sb.canvas);
     t.assert(whereSec.classList.contains('collapsed'), 'reset: Where collapsed again');
     t.assert(whenSec.classList.contains('collapsed'), 'reset: When collapsed again');
-    t.assert(custom.getAttribute('aria-pressed') === 'false', 'reset: custom chip deactivated');
+    t.assert(custom.getAttribute('aria-pressed') === 'true',
+      'reset: Custom is selected again, never "— Not set"');
+  });
+
+  // The Trip Ideas plugin owns the ideas row AND the whole presets banner
+  // (user decision 2026-11-10): with the plugin off there is nothing to pick, so
+  // the banner — and the "Start here" hint inside it — stands down entirely.
+  await tester.group('Quick presets: the Trip Ideas plugin owns the banner', (t) => {
+    const off = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    off.sandbox.window.globalIsPluginEnabled = function (id) { return id !== 'discovery'; };
+    runDesigner(off);
+    off.sandbox.window.globalMountTripDesignerView(off.canvas);
+    const offBanner = off.canvas.querySelector('#td-presets-banner');
+    t.assert(off.sandbox.tdApplyIdeasGate(off.canvas) === 'off',
+      'the gate reports off for the Trip Ideas plugin');
+    t.assert(offBanner && offBanner.hidden === true,
+      'plugin off: the whole presets banner is hidden (the Start-here hint lives inside it)');
+    t.assert(off.canvas.querySelector('#td-suggested-presets').style.display === 'none',
+      'and the ideas row is not left behind by the hidden banner');
+
+    // ONE enabled category is one REAL idea — never the archetype fallback.
+    const on = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    on.sandbox.window.globalIsPluginEnabled = function () { return true; };
+    on.sandbox.window.globalGetInspirationCategories = function () {
+      return [{ key: 'moon', label: 'Moon Phases', icon: '🌙', badges: ['FULL MOON'], enabled: true }];
+    };
+    runDesigner(on);
+    on.sandbox.window.globalMountTripDesignerView(on.canvas);
+    on.sandbox.tdRenderSuggestedPresets(on.canvas);
+    const onBanner = on.canvas.querySelector('#td-presets-banner');
+    const row = on.canvas.querySelector('#td-suggested-presets');
+    const chips = (row._children || []).filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested');
+    });
+    t.assert(onBanner && onBanner.hidden === false, 'plugin on: the banner is back');
+    t.assert(chips.length === 1 && chips[0].getAttribute('data-suggested') === 'insp-moon',
+      'one enabled category renders one real idea (got '
+        + JSON.stringify(chips.map(function (c) { return c.getAttribute('data-suggested'); })) + ')');
   });
 
   // Group 22b1 — the ideas row NEVER disappears without saying why, and a chip
@@ -6434,16 +6472,19 @@ async function runTests() {
     // (c) Reset clears the label.
     sb.sandbox.window.TripDesignerView.resetDraft(sb.canvas);
     const picked2 = sb.canvas.querySelector('#td-preset-picked');
-    t.assert(picked2 && picked2.getAttribute('hidden') !== null,
-      'reset: label hidden again');
-    t.assert(picked2 && picked2._text === '',
-      'reset: label text cleared');
+    t.assert(picked2 && picked2.getAttribute('hidden') === null,
+      'reset: the label is present again');
+    t.assert(picked2 && picked2._text === 'Custom',
+      'reset: and it reads Custom (the default mode), not an empty pill');
 
     // (c2) Collapsing the banner with NO preset picked must keep the label
     //      hidden. The label starts with the [hidden] attribute; the only
     //      CSS hiding it while expanded is :not(.collapsed), which stops
     //      applying once the banner collapses — so the [hidden] rule is
     //      what actually keeps the empty pill off the header.
+    // The default is Custom now, so an empty label is an explicit act: clear
+    // the pick first, then assert the collapsing rules keep the pill off.
+    sb.sandbox.tdShowPickedPreset(sb.canvas, null);
     const banner = sb.canvas.querySelector('#td-presets-banner');
     const toggle = sb.canvas.querySelector('#td-presets-toggle');
     if (banner && toggle) {
@@ -6818,8 +6859,10 @@ async function runTests() {
     t.assert(toggle && toggle.getAttribute('aria-expanded') === 'true',
       'aria-expanded=true on the gate');
     const notset = sb.canvas.querySelector('#td-preset-notset');
-    t.assert(notset && notset.getAttribute('hidden') === null,
-      'and its header says Not set');
+    const pickedNew = sb.canvas.querySelector('#td-preset-picked');
+    t.assert(notset && notset.getAttribute('hidden') !== null
+      && pickedNew && pickedNew._text === 'Custom',
+      'and its header says Custom, the default mode');
   });
 
   // Group 14 — T.10 Progress indicator (bar + summary text + green-when-done).
@@ -6872,8 +6915,10 @@ async function runTests() {
     // sections are collapsed at the same time — the banner is the one thing
     // asking for input.
     const notsetEl = sb.canvas.querySelector('#td-preset-notset');
-    t.assert(notsetEl && notsetEl.getAttribute('hidden') === null,
-      'expanded gate with no pick shows the Not set badge');
+    const pickedEl = sb.canvas.querySelector('#td-preset-picked');
+    t.assert(notsetEl && notsetEl.getAttribute('hidden') !== null
+      && pickedEl && pickedEl._text === 'Custom',
+      'expanded gate shows the default Custom pick, not "— Not set"');
     for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']) {
       const sec = sb.canvas.querySelector(id);
       t.assert(sec && sec.classList.contains('collapsed'),
@@ -7641,8 +7686,8 @@ async function runTests() {
     t.assert(depPreD && !depPreD.disabled && depPreD.getAttribute('aria-disabled') !== 'true',
       'pre-deploy: pills are unlocked again');
     const actionsBack = sb.canvas.querySelector('#td-env-actions');
-    t.assert(actionsBack && actionsBack.hidden === false,
-      'and the row is back (a new plan re-shows it)');
+    t.assert(actionsBack && actionsBack.hidden === true,
+      'the recommended row stays retired — a new plan does not re-show it');
   });
 
   // Group 15b2h — the LIVE phase states what is still AHEAD

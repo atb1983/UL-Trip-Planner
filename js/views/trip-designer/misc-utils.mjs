@@ -123,6 +123,13 @@ globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state,
   // for re-enable and refreshes selection after a live plugin toggle.
   if (typeof tdRenderCrewMembers === 'function') tdRenderCrewMembers(canvasEl);
   tdRenumberSections(canvasEl);
+  // The ideas row + banner follow the Trip Ideas plugin gate on every sync
+  // (the gate may not exist at first paint, so mount cannot decide it once).
+  if (typeof tdApplyIdeasGate === 'function') {
+    if (tdApplyIdeasGate(canvasEl) === 'on' && typeof tdRenderSuggestedPresets === 'function') {
+      tdRenderSuggestedPresets(canvasEl);
+    }
+  }
   // Quick presets are activity-aware: re-render the suggested chips when
   // the user's available-activity set changes (activities plugin toggle or
   // a per-activity flag flipped in Preferences) so a live toggle reflects
