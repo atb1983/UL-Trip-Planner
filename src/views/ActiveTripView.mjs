@@ -1581,7 +1581,7 @@ var AT_HERO_TEMPLATE = `
       <!-- Cell 2: Timer — two lines.
            Line 1: context label ("Starts in" / "Elapsed since deploy").
            Line 2: countdown / countup value. -->
-      <div class="ha-tel-cell ha-tel-timer ha-timer-stack">
+      <div class="ha-tel-cell ha-tel-timer ha-timer-stack" style="display:none">
         <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
         <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
       </div>
@@ -8960,12 +8960,20 @@ function atHydrateStepper(canvas) {
   var briefName = stageLabel('brief', 'Brief');
   var ontrailName = stageLabel('ontrail', 'On Trail');
   var wrapName = stageLabel('wrap', 'Wrap');
+  var onTrailState = state === 'active'
+    ? _atT('at.roadmap.inProgress', 'In progress')
+    : (state === 'complete' ? _atT('at.roadmap.tripComplete', 'Trip complete ✓') : _atT('at.roadmap.locked', 'Locked'));
+  if (state === 'active') {
+    var _liveTimerEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('[data-bind="at-hero-timer"]') : null;
+    var _liveTimerTxt = _liveTimerEl && _liveTimerEl.textContent ? String(_liveTimerEl.textContent).trim() : '';
+    if (_liveTimerTxt && _liveTimerTxt !== '--:--:--') onTrailState += ' ' + _liveTimerTxt;
+  }
   var phaseDefs = [
     { key: 'weather', label: briefName.label, i18nKey: briefName.i18nKey, icon: '🌤️', title: _atT('at.roadmap.briefTitle', 'Brief — review the weather advisories'),
       state: briefStepState,
       cls: state === 'pre-deploy' ? 'active' : 'done' },
     { key: 'ontrail', label: ontrailName.label, i18nKey: ontrailName.i18nKey, icon: '🥾', title: _atT('at.roadmap.onTrailTitle', 'On Trail — monitor the live trip and record notes'),
-      state: state === 'active' ? _atT('at.roadmap.inProgress', 'In progress') : (state === 'complete' ? _atT('at.roadmap.tripComplete', 'Trip complete ✓') : _atT('at.roadmap.locked', 'Locked')),
+      state: onTrailState,
       cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
     { key: 'summary', label: wrapName.label, i18nKey: wrapName.i18nKey, icon: '🏁', title: _atT('at.roadmap.wrapTitle', 'Wrap — review the trip, journal, and gear audit'),
       state: summaryLine,
@@ -12504,6 +12512,13 @@ function atHydrateHeroTimer(canvas) {
   try { atHydrateBreakChip(canvas, draft); } catch (_) {}
   atSetBind(canvas, 'at-hero-timer', timerText);
   atSetBind(canvas, 'at-hero-timer-sub', subText);
+  // Integrate the live timer into the On Trail roadmap step state so "In progress"
+  // reads as "In progress 00:00:23" (simple, single place).
+  if (state === 'active') {
+    var _onTrailStateText = _atT('at.roadmap.inProgress', 'In progress');
+    if (timerText && timerText !== '--:--:--') _onTrailStateText += ' ' + timerText;
+    atSetBind(canvas, 'rm-step-state-ontrail', _onTrailStateText);
+  }
   // Timer color by state, driven from CSS (user request): the LIVE trip's
   // countup reads in the accent blue via a `.live` class on the stack; the
   // pre-deploy "Starts in" countdown and the complete total keep the
