@@ -322,15 +322,16 @@
   .td-env-lunar-val-col .td-env-val { color: var(--td-text-primary, #f8fafc); }
   .td-env-lunar-val-col .td-env-sub { color: var(--td-accent-purple, #a78bfa); }
   .td-env-lunar-body { padding-top: 8px; }
-  /* User request: the lunar narrative line ("Moderate moonlight — good
-     night visibility.") was unstyled body text — readable, comfortable
-     copy at a real body size instead of the inherited tiny secondary text. */
-  .td-env-lunar-copy {
+  /* Lunar narrative copy is shown in collapsed and expanded states. */
+  .td-canvas-lunar-card .td-env-lunar-copy {
     font-size: 12px;
     font-weight: 500;
     line-height: 1.45;
     color: var(--td-text-secondary, #94a3b8);
-    padding: 0 2px 2px;
+    padding: 8px 2px 0;
+  }
+  .td-canvas-lunar-card.collapsed .td-env-lunar-copy {
+    padding-bottom: 2px;
   }
   /* User request: the lunar card shows a moon with the RIGHT phase — an SVG
      disc whose terminator matches the actual illumination + waxing state,
