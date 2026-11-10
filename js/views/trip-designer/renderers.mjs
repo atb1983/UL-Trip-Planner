@@ -1231,9 +1231,9 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   // TripTimeAdvisor.sunTimesFor) and are 24h like every other pill value —
   // TripTimeAdvisor.recommendedCamp returns a 12h string and would have the
   // apply parser read '06:00' out of '06:00 PM'.
-  var departLabelKey = 'designer.env.recDepartLabel', departLabelFallback = 'Recommended start';
-  var departAriaKey = 'designer.env.departAria', departAriaFallback = 'Apply recommended start time — {day}';
-  var arriveLabelKey = 'designer.env.recArriveLabel', arriveLabelFallback = 'Recommended return';
+  var departLabelKey = 'designer.env.recDepartLabel', departLabelFallback = 'Best Start';
+  var departAriaKey = 'designer.env.departAria', departAriaFallback = 'Apply Best Start — {day}';
+  var arriveLabelKey = 'designer.env.recArriveLabel', arriveLabelFallback = 'Best Return';
   var departRowHidden = false;
   if (tripPhase === 'live') {
     var liveNow = new Date();

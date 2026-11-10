@@ -17590,7 +17590,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.when.group.duration': 'Duración del viaje',
     'designer.when.seg.startAria': 'Inicio rápido',
     'designer.when.seg.durationAria': 'Duración rápida',
-    'designer.when.rec.startAria': 'Inicio recomendado',
+    'designer.when.rec.startAria': 'Mejor inicio',
     'designer.when.rec.durationAria': 'Duración recomendada',
     'designer.triggers.btn': '✨ Factores',
     'designer.triggers.title': 'Qué está impulsando este viaje',

@@ -21474,8 +21474,8 @@ async function runTests() {
       const hits = recDictSrc.split("'" + key + "'").length - 1;
       t.assert(hits === 2, key + ' has an EN and an ES entry (got ' + hits + ')');
     }
-    t.assert(/'designer\.when\.rec\.startAria': 'Recommended start'/.test(recDictSrc)
-      && /'designer\.when\.rec\.startAria': 'Inicio recomendado'/.test(recDictSrc),
+    t.assert(/'designer\.when\.rec\.startAria': 'Best Start'/.test(recDictSrc)
+      && /'designer\.when\.rec\.startAria': 'Mejor inicio'/.test(recDictSrc),
       'the name is TEXT in both locales, not the glyph again');
 
     // ── (4) The Next-step strip's trailing arrow no longer borrows the
