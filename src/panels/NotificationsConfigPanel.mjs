@@ -339,11 +339,6 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     +     '<span class="notif-cfg-group-count notif-cfg-head-count">' + enabledTypes + '/' + totalTypes + ' on</span>'
     +   '</div>'
     +   (quietHours || '')
-    +   '<div class="notif-cfg-summary" data-state="' + (!masterOn ? 'paused' : (enabledTypes === 0 ? 'none' : 'ready')) + '" role="status">'
-    +     '<span class="notif-cfg-summary-dot" aria-hidden="true"></span>'
-    +     '<span class="notif-cfg-summary-text">' + summaryText + '</span>'
-    +   '</div>'
-    +   '<div class="notif-cfg-intro">' + _t('notif.cfg.intro', 'Choose which alerts reach you. Grouped by plugin — turning a plugin off turns its alerts off too.') + '</div>'
     +   _notificationsConfigSearchBox()
     +   '<div class="notif-cfg-row notif-cfg-master">'
     +     '<span class="notif-cfg-row-icon" aria-hidden="true">🛎️</span>'
@@ -457,19 +452,14 @@ function notificationsConfigPanelMount(slotEl) {
     });
   }
 
-  // Keep the summary strip + per-group chips live after any toggle.
-  // Uses the same grouped-counting path as the initial render, so the
-  // numbers always agree (enabled plugins only).
+  // Keep the overall count in the head live after any toggle.
   function syncSummaryStrip() {
-    var summary = slotEl.querySelector('.notif-cfg-summary');
-    if (!summary) return;
     var prefsNow = {};
     try {
       if (typeof window.globalGetNotificationPrefs === 'function') {
         prefsNow = window.globalGetNotificationPrefs() || {};
       }
     } catch (_) {}
-    var masterNow = prefsNow.notificationsEnabled !== false;
     var groupedNow = _buildGroupedSections();
     var wiredNow = _wiredTypesSet();
     var isWiredNow = function (type) { return !wiredNow || wiredNow[type] === true; };
@@ -484,17 +474,6 @@ function notificationsConfigPanelMount(slotEl) {
         if (prefsNow[prefKey] !== undefined ? prefsNow[prefKey] !== false : def.defaultOn !== false) on++;
       });
     });
-    var state = !masterNow ? 'paused' : (on === 0 ? 'none' : 'ready');
-    summary.setAttribute('data-state', state);
-    var text = summary.querySelector('.notif-cfg-summary-text');
-    if (text) {
-      text.textContent = !masterNow
-        ? _PAUSED_SUMMARY_TEXT
-        : (on === 0
-          ? 'No alert types enabled yet — flip a switch below to get started.'
-          : on + ' of ' + tot + ' alert types enabled.');
-    }
-    // Refresh the overall count in the head.
     var headChip = slotEl.querySelector('.notif-cfg-head .notif-cfg-head-count');
     if (headChip) headChip.textContent = on + '/' + tot + ' on';
   }
