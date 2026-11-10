@@ -4769,20 +4769,7 @@ function mountTripDialerWidget(slotEl, props) {
     var weatherTip = tripWx
       ? tripWx.full
       : _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast');
-    // 🌤️ weather metric is a regular tp-metric-item (its own full-width
-    // row below the 4-cell grid — user request), tappable → Forecast full
-    // panel, but only when the weather plugin is on (fails closed otherwise
-    // — no dead tap target). With weather OFF the row is omitted entirely —
-    // the grid stays a clean 2×2 of the four compact cells (no dead
-    // "Conditions —" cell).
-    var weatherMetricHtml = '';
-    if (isPluginEnabled('weather')) {
-      // The tooltip states the whole trip summary; the accessible name keeps
-      // the ACTION (this is a button that opens the forecast) and appends it.
-      var weatherAria = _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast')
-        + (tripWx ? ' · ' + weatherTip : '');
-      weatherMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-weather" title="' + _esc(weatherTip) + '" aria-label="' + _esc(weatherAria) + '"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val' + (tripWx && tripWx.warn ? ' is-warn' : '') + '" data-bind="tp-weather">' + _esc(weatherTxt) + '</strong></button>';
-    }
+    // Conditions/weather metric removed per UI request.
     // V2 prep telemetry cells (trip_dialer_v2_mockup): Camp Wind reads the
     // weather service's peak wind (— when absent, never fabricated);
     // Emergency SOS reads the configured emergency contact (same seam as the
@@ -4837,7 +4824,6 @@ function mountTripDialerWidget(slotEl, props) {
       + windMetricHtml
       + sosMetricHtml
       + '</div>'
-      + weatherMetricHtml
       + '</div>';
   } else if (phase === 'active') {
     // V2 Active Elevation Gradient Stepper (trip_dialer_v2_mockup §13) —
@@ -6041,23 +6027,7 @@ function mountTripDialerWidget(slotEl, props) {
     slotEl._tpSugIndex = (cur + 1) % len;
     mountTripDialerWidget(slotEl, props);
   });
-  // 🌤️ Conditions telemetry cell → the Forecast full panel — the SAME door as
-  // the Conditions card's ⛶ (user request 2026-11: the cell and the expand
-  // button must open the same surface). It previously opened the separate
-  // Weather app panel, so one card had two controls promising different
-  // places. The weather panel stays as the fallback for a shell without the
-  // widget-full adapter.
-  wireById('tp-metric-weather', function () {
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('Forecast');
-        return;
-      }
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('weather', { activeTripSummary: true });
-      }
-    } catch (_) { /* best-effort, like every other cell action */ }
-  });
+
   // 📡 Emergency SOS telemetry cell → the emergency-contact editor (user
   // request 2026-11). The Profile panel is the one owner of `td_user_profile`'s
   // emergency fields, so this opens IT rather than growing a second form; the

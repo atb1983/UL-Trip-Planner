@@ -996,20 +996,14 @@ async function runTests() {
   await tester.group('prep telemetry grid always renders 4 metric cells (no holes)', (t) => {
     const i18n = minimalI18nDict();
     function countGridCells(slot) {
-      // Count the compact grid cells only, by class rather than by element:
-      // the Conditions row below the grid is the one cell cut out here (it is
-      // its own row), while inside the grid every cell is a .tp-metric-item —
-      // a <div> for the readouts and a <button> for the ones that open an
-      // editor (🌤️ Conditions, 📡 Emergency SOS, user request 2026-11).
+      // Count the compact grid cells inside #tp-gearcell only.
       var seg = slot._innerHTML.slice(slot._innerHTML.indexOf('id="tp-gearcell"'));
-      // The grid node ends at the weather row (sibling) or tracker close.
-      var cut = seg.indexOf('id="tp-metric-weather"');
-      var tail = seg.indexOf('class="tp-tracker-box"');
-      var stop = (cut !== -1 && (tail === -1 || cut < tail)) ? cut : (tail !== -1 ? tail : seg.length);
-      var node = seg.slice(0, stop);
-      // Readout cells are <div class="tp-metric-item">; the cell that opens an
-      // editor (📡 Emergency SOS → Profile's emergency contact, user request
-      // 2026-11) is a <button id="tp-metric-sos">, counted by its id.
+      var end = seg.indexOf('</div>', seg.indexOf('id="tp-gearcell"') + 1);
+      // Find the closing of the grid container: count by known metric items within the grid.
+      var gridEnd = seg.indexOf('</div></div>'); // grid closes before tracker-box close in this structure
+      if (gridEnd === -1) gridEnd = seg.indexOf('class="tp-tracker-box"');
+      if (gridEnd === -1) gridEnd = seg.length;
+      var node = seg.slice(0, gridEnd);
       var divCount = 0, idx = 0;
       while ((idx = node.indexOf('<div class="tp-metric-item">', idx)) !== -1) { divCount++; idx += '<div class="tp-metric-item">'.length; }
       return divCount + (node.split('id="tp-metric-sos"').length - 1);
@@ -1937,9 +1931,8 @@ async function runTests() {
       'freeze advice keeps the <strong> emphasis on the critical instruction');
   });
 
-  await tester.group('weather metric opens the Forecast full panel when tapped', (t) => {
+  await tester.group('conditions/weather metric is not rendered in prep telemetry', (t) => {
     const i18n = minimalI18nDict();
-    // (a) Weather plugin on → the 🌤️ metric is a button; tapping opens Forecast.
     const lsMock = {
       _store: { td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }) },
       getItem(k) { return this._store[k] || null; },
@@ -1950,41 +1943,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
-
-    const metricBtn = slot.querySelector('#tp-metric-weather');
-    t.assert(metricBtn !== null,
-      'weather metric renders as a button when the weather plugin is on');
-    t.assert(slot._innerHTML.includes('Thunderstorm'),
-      'weather metric shows the live condition');
-    t.assert(slot._innerHTML.indexOf('tp-metric-btn') === -1 &&
-      slot._innerHTML.indexOf('tp-metric-wide') === -1,
-      'weather metric is a regular tp-metric-item (no wide-button classes)');
-    (metricBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
-    // Same door as the Conditions card's ⛶ (user request 2026-11): the cell
-    // and the expand button must open the SAME surface, so the tap goes through
-    // the widget-full adapter to Forecast instead of the separate Weather
-    // panel — one card, two controls, one destination.
-    t.assert(sb.sandbox.window._openedFullPanels.indexOf('Forecast') !== -1,
-      'tapping the weather metric opens the Forecast full panel, like the expand button');
-    t.assert(sb.sandbox.window._openedPanels.indexOf('weather') === -1,
-      'and no longer opens the separate Weather app panel');
-
-    // (b) Weather plugin off → static div, no dead tap target.
-    const sb2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: {
-      _store: {
-        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
-        plugin_weather: 'false',
-      },
-      getItem(k) { return this._store[k] || null; },
-      setItem(k, v) { this._store[k] = String(v); },
-      removeItem(k) { delete this._store[k]; },
-    } } });
-    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
-    const slot2 = buildMockSlot();
-    sb2.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
-    t.assert(slot2.querySelector('#tp-metric-weather') === null &&
-      slot2._innerHTML.indexOf('id="tp-metric-weather"') === -1,
-      'weather metric is NOT a button when the weather plugin is off');
+    t.assert(slot.querySelector('#tp-metric-weather') === null &&
+      slot._innerHTML.indexOf('id="tp-metric-weather"') === -1 &&
+      slot._innerHTML.indexOf('data-bind="tp-weather"') === -1,
+      'weather/conditions metric is omitted from prep telemetry');
   });
 
   await tester.group('suggestion carousel: 1-by-1 focused view with counter, navigation, and Maybe Later', (t) => {
@@ -3911,10 +3873,7 @@ async function runTests() {
       'the card title reads the owning tint color');
   });
 
-  await tester.group('Conditions cell summarises the TRIP window, not today\u2019s sky', (t) => {
-    // User request 2026-11: the cell read "Clear" — the reading right now —
-    // while the card is about a trip. It now states the range, the worst rain
-    // chance and (when it matters) the peak wind across the trip's own days.
+  await tester.group('conditions/weather metric is not rendered (trip window summary removed)', (t) => {
     const h = (hr, dayOffset) => Math.floor(new Date(new Date().setHours(hr, 0, 0, 0)).getTime() / 1000) + (dayOffset || 0) * 86400;
     const wx = {
       current: { wind: 5, rain: 10, temp: 18, condition: 'Clear' },
@@ -3947,26 +3906,8 @@ async function runTests() {
       span: 1,
     });
     const html = slot._innerHTML || '';
-    t.assert(html.indexOf('id="tp-metric-weather"') !== -1,
-      'precondition: the Conditions cell renders in prep');
-    t.assert(html.indexOf('19°/9°') !== -1,
-      'the cell states the trip\u2019s RANGE across its days (warmest 19°, coldest 9°)');
-    t.assert(html.indexOf('Strong rain 80%') !== -1,
-      'and the worst rain chance in the window, not today\u2019s 10%');
-    t.assert(html.indexOf('34 km/h') !== -1,
-      'a peak wind above the 30 km/h gust threshold earns space in the cell');
-    // User request 2026-11: "just say rainy, windy, strong rain, sunny … do
-    // not show duplications". The row now names the sky ONCE ("Strong rain"
-    // from the 80% peak) and rides the percentage inside that word, instead of
-    // "🌧️ Rain … 🌧️ rain 80%" — one glyph, one hazard, one number.
-    t.assert(html.indexOf('Trip · 🌧️ Strong rain 80% · 19°/9° · 34 km/h') !== -1,
-      'the value names its scope and states the conditions once');
-    t.assert(html.indexOf('🌧️ rain') === -1 && html.indexOf('💨') === -1,
-      'no duplicated rain phrase and no second glyph column in the cell');
-    t.assert(/id="tp-metric-weather" title="[^"]*Trip · 🌧️ Strong rain 80%/.test(html),
-      'the tooltip states the same scope, plus the peak wind the cell trims');
-    t.assert(/class="tp-cell-val is-warn"[^>]*data-bind="tp-weather"/.test(html),
-      'rain 80% / wind 34 marks the cell as a warning state');
+    t.assert(html.indexOf('id="tp-metric-weather"') === -1 && html.indexOf('data-bind="tp-weather"') === -1,
+      'conditions/weather metric is not rendered');
   });
 
   await tester.group('gear suggestion names what is left and opens the pack instead of packing blind', (t) => {
