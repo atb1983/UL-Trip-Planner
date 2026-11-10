@@ -515,36 +515,6 @@ globalThis.tdRefreshHeroChips = function tdRefreshHeroChips(canvasEl, state) {
       durationType: true,
       rel: relLabel || undefined
     });
-    // Compact hint for hover-reveal chips
-    try {
-      var hintEl = canvasEl.querySelector('#td-chips-hint-text');
-      if (hintEl) {
-        var hintParts = [];
-        if (state.activity) {
-          var act = state.activity === 'custom'
-            ? (state.customActivityName || 'Custom')
-            : String(state.activity);
-          if (act) hintParts.push(act);
-        }
-        if (state.crew) {
-          var crewIds = String(state.crew).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-          var crewMembers = typeof tdReadCrewMembers === 'function' ? tdReadCrewMembers() : [];
-          var crewById = {};
-          for (var ci = 0; ci < crewMembers.length; ci++) {
-            var cid = (crewMembers[ci].memberId || crewMembers[ci].id || '').trim();
-            if (cid) crewById[cid] = crewMembers[ci];
-          }
-          var crewNames = crewIds.map(function (id) {
-            var cm = crewById[id];
-            return cm ? (cm.name || id) : id;
-          });
-          var crewLabel = crewNames.join(', ');
-          hintParts.push(crewLabel.charAt(0).toUpperCase() + crewLabel.slice(1));
-        }
-        if (relLabel) hintParts.push(relLabel);
-        hintEl.textContent = hintParts.length ? hintParts.join(' · ') : 'Set location and dates';
-      }
-    } catch (_) { /* hint may be missing in test stubs */ }
     return;
   }
   // Fallback (sandbox without the shared component): hide every chip so

@@ -1467,14 +1467,15 @@ async function runTests() {
     const tplAt = mjsSrc.indexOf('globalThis.TRIPDESIGNER_TEMPLATE =');
     const headAt = mjsSrc.indexOf('<div class="canvas-head">', tplAt);
     const leadAt = mjsSrc.indexOf('<div class="canvas-head-lead">', tplAt);
-    const titleAt = mjsSrc.indexOf('<h2 class="canvas-title"', tplAt);
+    const titleAt = mjsSrc.indexOf('<p class="canvas-title"', tplAt);
     const bandAt = mjsSrc.indexOf('PREP_STEPS_CANVAS_HOST', leadAt);
-    const toolsAt = mjsSrc.indexOf('<div class="canvas-tools" id="td-canvas-tools">', tplAt);
     const gridAt = mjsSrc.indexOf('<div class="td-canvas-grid">', tplAt);
     const asideAt = mjsSrc.indexOf('<aside class="td-canvas-side"', tplAt);
     t.assert(headAt !== -1 && leadAt !== -1 && titleAt !== -1 && bandAt !== -1
-      && headAt < leadAt && leadAt < titleAt && titleAt < bandAt && bandAt < toolsAt,
-      'the band sits on the head row beside the title, inside the lead group, before the tools');
+      && headAt < leadAt && leadAt < titleAt && titleAt < bandAt,
+      'the band sits on the head row beside the surface label, inside the lead group');
+    t.assert(mjsSrc.indexOf('td-canvas-tools') === -1,
+      'the empty canvas-tools slot is gone (no writer ever filled it)');
     t.assert(bandAt !== -1 && gridAt !== -1 && asideAt !== -1 && bandAt < gridAt && gridAt < asideAt,
       'the band renders above the canvas grid, not inside the collapsible panel');
     // The row reflows instead of squeezing: the lead group wraps, and the title
@@ -1498,8 +1499,8 @@ async function runTests() {
     // the tools after it.
     t.assert(!/NaN/.test(sb.canvas._innerHTML),
       'the mounted canvas carries no NaN text from the template concat chain');
-    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><div class="canvas-tools"/.test(sb.canvas._innerHTML),
-      'and the lead group still closes on itself: band inside it, tools right after');
+    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><\/div><section class="designer-card"/.test(sb.canvas._innerHTML),
+      'and the lead group still closes on itself: band inside it, the start band right after');
     t.assert(sb.canvas._innerHTML.indexOf('aria-current="step"') !== -1,
       'and the band lands with its current stage marked for assistive tech');
     t.assert(sb.canvas._innerHTML.indexOf('td-prep-steps-host') === -1,
@@ -21472,8 +21473,8 @@ async function runTests() {
     // (c) The swap is a RE-RENDER from the one markup owner, in place: the band
     //     is still on the head row, inside the lead group, with the tools after
     //     it \u2014 a splice that lost the wrapper would show up here.
-    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><div class="canvas-tools"/.test(sb.canvas._innerHTML),
-      'the swapped band is still the lead group\u2019s child, and the tools still follow the group');
+    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><\/div><section class="designer-card"/.test(sb.canvas._innerHTML),
+      'the swapped band is still the lead group\u2019s child, and the start band still follows it');
 
     // (d) …and it is not one-way: an unanswered required field puts the trip
     //     back at Plan.
