@@ -340,7 +340,9 @@ function buildMockCanvas() {
         let m;
         re.lastIndex = 0;
         while ((m = re.exec(html)) !== null) {
-          const fp = fingerprintFn(m);
+          // ownString: the cache key outlives the canvas generation it came
+          // from, so it must not be a slice of that generation's markup.
+          const fp = ownString(fingerprintFn(m));
           if (canvas._nodeCache[fp]) results.push(canvas._nodeCache[fp]);
           else {
             const node = makeMockNode(canvas, fp);
@@ -371,7 +373,7 @@ function buildMockCanvas() {
         const re = /class="td-chip[^"]*"/g;
         let m;
         while ((m = re.exec(html)) !== null) {
-          const fp = m[0];
+          const fp = ownString(m[0]);
           if (canvas._nodeCache[fp]) results.push(canvas._nodeCache[fp]);
           else { const n = makeMockNode(canvas, fp); canvas._nodeCache[fp] = n; results.push(n); }
         }
@@ -415,7 +417,30 @@ function buildMockCanvas() {
   return canvas;
 }
 
+/**
+ * Copy a string so it no longer refers to a bigger one.
+ *
+ * V8 represents `big.substring(a, b)` as a SlicedString that keeps the PARENT
+ * alive. The mock parses attributes and cache keys out of the canvas's own
+ * markup, which is a ~190KB page string rewritten on every field edit — so a
+ * mock node that stored a slice kept that whole generation of the canvas
+ * reachable. Over a full run that pinned ~1,800 generations (~340MB) and the
+ * suite died of heap exhaustion before it finished.
+ *
+ * A Buffer round trip materialises a fresh flat string, so the node owns its
+ * text and the old markup becomes collectable. Only short values (attribute
+ * values, fingerprints) go through this, so the copy is negligible.
+ */
+function ownString(value) {
+  const str = String(value);
+  return str.length ? Buffer.from(str, 'utf8').toString('utf8') : '';
+}
+
 function makeMockNode(canvas, fingerprint) {
+  // The fingerprint is usually a slice of the canvas markup (querySelectorAll
+  // builds it from the match), and this node caches it for the life of the
+  // run — so copy it before storing (see ownString above).
+  fingerprint = ownString(fingerprint);
   // Parse the full opening tag from canvas innerHTML at mount time so
   // getAttribute() can return real attribute values (e.g.
   // data-activity="hike") without the test re-implementing a parser.
@@ -432,7 +457,7 @@ function makeMockNode(canvas, fingerprint) {
       let am;
       while ((am = attrRe.exec(openTag)) !== null) {
         if (!am[1]) continue;
-        _attrs[am[1].toLowerCase()] = am[2] !== undefined ? am[2] : '';
+        _attrs[am[1].toLowerCase()] = am[2] !== undefined ? ownString(am[2]) : '';
       }
     }
   }
@@ -1499,7 +1524,7 @@ async function runTests() {
     // the tools after it.
     t.assert(!/NaN/.test(sb.canvas._innerHTML),
       'the mounted canvas carries no NaN text from the template concat chain');
-    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><\/div><section class="designer-card"/.test(sb.canvas._innerHTML),
+    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><\/div>\s*<section class="designer-card"/.test(sb.canvas._innerHTML),
       'and the lead group still closes on itself: band inside it, the start band right after');
     t.assert(sb.canvas._innerHTML.indexOf('aria-current="step"') !== -1,
       'and the band lands with its current stage marked for assistive tech');
@@ -12485,12 +12510,13 @@ async function runTests() {
   // User request: the hover-revealed "Lo … · Hi …" pair is RETIRED from the
   // Conditions banner — the banner temp already states the window range, so the
   // pair only repeated it. What survives is the wind/rain metrics row and the
-  // contracts around it: it sits UNDER the temperature (not beside it), it is
-  // COLLAPSED at rest and disclosed by the CARD hover, and a pointerless device
-  // states the metrics instead. Absence is pinned at every layer it could
-  // survive in: the template, the renderer's binding, the stylesheet, and the
-  // i18n dictionary.
-  await tester.group('Conditions banner: the lo/hi pair is gone, the hover reveal is not', (t) => {
+  // contracts around it: it sits UNDER the temperature (not beside it) and it is
+  // STATED AT REST (audit 2026-11-10 — the hover disclosure hid the two readings
+  // a trip buys weather for from a resting pointer and from a keyboard reader who
+  // had not focused inside the card). Absence of the retired pair is pinned at
+  // every layer it could survive in: the template, the renderer's binding, the
+  // stylesheet, and the i18n dictionary.
+  await tester.group('Conditions banner: the lo/hi pair is gone, the wind/rain pair is stated at rest', (t) => {
     // ── Structural contract (the mock DOM has no CSS engine) ────────────────
     const mainIdx = mjsSrc.indexOf('class="td-env-wx-main"');
     const feelIdx = mjsSrc.indexOf('class="td-env-wx-feel"');
@@ -12513,19 +12539,19 @@ async function runTests() {
     t.assert(mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') !== -1
       && mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') < mainIdx,
       'the caption moved OUT of the banner into the band cap (the scope attribution)');
-    // The reveal target is the CARD (user report: "trip condition's card got
-    // some hidden and showing elements depending on where we hover over … can we
-    // unify them … when we hover over the whole card we show all the hidden
-    // elements at once"), and the wind/rain metrics ride it (user request: "show
-    // the wind and rain sections under the temperature (and only when we hover
-    // over the card)"). COLLAPSED at rest, so the resting banner reserves no
-    // empty row for a row the reader cannot see.
-    t.assert(/\.td-canvas-env-card:hover\s+\.td-env-wx-metrics[\s\S]{0,140}?opacity:\s*1/.test(htmlSrc)
-      && /\.td-env-wx-metrics\s*\{[^}]*opacity:\s*0/.test(htmlSrc),
-      'hovering the CARD reveals the wind/rain metrics, hidden at rest by OPACITY');
-    t.assert(/\.td-env-wx-metrics\s*\{[^}]*max-height:\s*0/.test(htmlSrc)
-      && /\.td-canvas-env-card:hover\s+\.td-env-wx-metrics[\s\S]{0,140}?max-height:\s*200px/.test(htmlSrc),
-      'and the row is COLLAPSED at rest (max-height 0), expanding beneath the temperature on hover');
+    // The wind/rain pair is VISIBLE AT REST (audit 2026-11-10). It used to ride
+    // the card's hover/focus trigger, which a resting pointer never performs and
+    // a keyboard reader only reaches by focusing INSIDE the card — so the two
+    // decision numbers were absent from the state the card is usually read in.
+    // The card's hover line still carries the whole-route envelope; the readings
+    // themselves are part of the banner.
+    t.assert(!/\.td-env-wx-metrics\s*\{[^}]*opacity:\s*0/.test(htmlSrc)
+      && !/\.td-env-wx-metrics\s*\{[^}]*max-height:\s*0/.test(htmlSrc)
+      && !/\.td-env-wx-metrics\s*\{[^}]*pointer-events:\s*none/.test(htmlSrc),
+      'the wind/rain pair is stated at rest — no opacity, height or pointer gate');
+    t.assert(htmlSrc.indexOf('.td-canvas-env-card:hover .td-env-wx-metrics') === -1
+      && !/@media\s*\(hover:\s*none\)[\s\S]{0,200}?\.td-env-wx-metrics/.test(htmlSrc),
+      'and nothing reveals it on hover any more, because there is nothing left to reveal');
     // The pair uses the ROW, not three rows of height (user request: "use the
     // full width available instead of making the cells with more rows"). Left
     // to their content the tiles occupied 183px of a 968px row while their
@@ -12548,8 +12574,8 @@ async function runTests() {
     t.assert(htmlSrc.indexOf('.td-env-band:hover .td-env-band-more') === -1
       && htmlSrc.indexOf('.td-env-weather-grid:hover') === -1
       && htmlSrc.indexOf('.td-nowcast:hover .td-nowcast-detail') === -1,
-      'no per-strip reveal trigger survives: the band line, the wind/rain metrics and the '
-        + 'nowcast line are all disclosed by the same card hover');
+      'no per-strip reveal trigger survives: the band line and the nowcast line are both '
+        + 'disclosed by the same card hover');
     t.assert(/\.td-canvas-env-card:hover \.td-env-band-more[\s\S]{0,200}?opacity:\s*1/.test(htmlSrc),
       'the band secondary line rides the CARD hover too (one target, not one per band)');
     t.assert(/\.td-canvas-env-card:hover \.td-env-band--plan \.td-nowcast-detail[\s\S]{0,120}?opacity:\s*1/.test(htmlSrc),
@@ -12579,10 +12605,12 @@ async function runTests() {
     t.assert(htmlSrc.indexOf('#td-canvas-env:hover') === -1
       && htmlSrc.indexOf('td-briefing-env') === -1,
       'the card trigger names the CLASS only — both mounts (canvas + Briefing clone) share it');
-    t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,120}?\.td-env-wx-metrics\s*\{[\s\S]{0,120}?opacity:\s*1/.test(htmlSrc),
-      'a device with no pointer states the metrics instead of hiding them behind a hover it cannot do');
-    t.assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,120}?\.td-env-wx-metrics\s*\{\s*transition:\s*none/.test(htmlSrc),
-      'reduced motion drops the reveal transition');
+    // Nothing about the pair is conditional on the input device or on motion any
+    // more: it is plain content in the banner, so there is no reveal to fall back
+    // from and no transition to suppress.
+    t.assert(!/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,120}?\.td-env-wx-metrics/.test(htmlSrc)
+      && !/\.td-env-wx-metrics\s*\{[^}]*transition:/.test(htmlSrc),
+      'the pair carries no transition to reduce — it is stated, not revealed');
 
     // ── Behaviour ───────────────────────────────────────────────────────────
     const i18n = minimalI18nDict();
@@ -21473,7 +21501,7 @@ async function runTests() {
     // (c) The swap is a RE-RENDER from the one markup owner, in place: the band
     //     is still on the head row, inside the lead group, with the tools after
     //     it \u2014 a splice that lost the wrapper would show up here.
-    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><\/div><section class="designer-card"/.test(sb.canvas._innerHTML),
+    t.assert(/class="canvas-head-lead">[\s\S]*?id="td-prep-steps"[\s\S]*?<\/div><\/div>\s*<section class="designer-card"/.test(sb.canvas._innerHTML),
       'the swapped band is still the lead group\u2019s child, and the start band still follows it');
 
     // (d) …and it is not one-way: an unanswered required field puts the trip

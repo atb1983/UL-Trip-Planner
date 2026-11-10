@@ -1451,15 +1451,14 @@
     letter-spacing: 0.4px;
   }
   /* Wind + rain, UNDER the temperature reading (user request 2026-10-18: the
-     right-hand inline pair made the banner busy). COLLAPSED at rest — no
-     height, no opacity — so the resting banner is icon + temperature +
-     feels-like and the hidden row leaves no gap; hovering (or focusing inside)
-     the CARD expands it beneath the temperature. The reveal target is the same
-     card trigger every other hidden line in this card rides.
-
-     The nodes stay in the accessibility tree while collapsed: this is a
-     disclosure, not a removal. A pointerless device states them instead of
-     waiting for a hover it cannot perform. */
+     right-hand inline pair made the banner busy). STATED AT REST since the
+     2026-11-10 audit: these are the two numbers a trip buys weather for, and
+     the hover disclosure that used to carry them hid both from a resting
+     pointer and from a keyboard reader who had not focused inside the card —
+     the reading a decision needs was waiting on a gesture. They cost one row
+     beneath the temperature; the whole-route envelope keeps the card's
+     hover/focus line (`.td-env-band-more`), which is the detail that is worth
+     keeping without the vertical space. */
   .td-env-wx-metrics {
     display: flex;
     flex-wrap: wrap;
@@ -1469,32 +1468,7 @@
     gap: 6px;
     width: 100%;
     min-width: 0;
-    max-height: 0;
-    margin-top: 0;
-    opacity: 0;
-    overflow: hidden;
-    transition: max-height 0.18s ease, opacity 0.18s ease, margin-top 0.18s ease;
-    pointer-events: none;
-  }
-  .td-canvas-env-card:hover .td-env-wx-metrics,
-  .td-canvas-env-card:focus-within .td-env-wx-metrics {
-    max-height: 200px;
     margin-top: 6px;
-    opacity: 1;
-    pointer-events: auto;
-  }
-  /* No pointer to hover with: state the readings rather than hiding them behind
-     a gesture the device cannot make. */
-  @media (hover: none) {
-    .td-env-wx-metrics {
-      max-height: 200px;
-      margin-top: 6px;
-      opacity: 1;
-      pointer-events: auto;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .td-env-wx-metrics { transition: none; }
   }
   .td-env-wx-cond-txt {
     min-width: 0;
