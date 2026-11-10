@@ -551,14 +551,9 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
       var banner = canvasEl.querySelector('#td-presets-banner');
       if (banner && banner.classList && banner.classList.contains('collapsed')) return;
       var presetId = presets[i].getAttribute('data-preset');
-      if (presetId === 'ai') {
-        // The trip-idea tile is a DOOR, not a generator: it opens the
-        // Inspiration ideas engine (the one surface that owns themes and
-        // featured places). The old Surprise Me mood modal was removed so the
-        // app has one ideas engine, not two. Base feature — no plugin guard.
-        if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
-        return;
-      }
+      // The 🪄 trip-idea tile's `ai` branch is gone with the tile (user
+      // request: hide it); Inspiration is reached from the ideas row's
+      // More-ideas chip, which owns that door now.
       // Single-select across BOTH groups: clear every main preset AND every
       // suggested chip (picking Custom must also drop a suggested pick).
       for (let j = 0; j < presets.length; j++) {
