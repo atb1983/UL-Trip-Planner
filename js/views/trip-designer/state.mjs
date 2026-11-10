@@ -64,8 +64,9 @@ globalThis.HEADER_TEMPLATE = `
       </div>
       <!-- The live now-clock was REMOVED (user request): the current date +
            time belongs to the shared shell footer pill (#footer-datetime),
-           never duplicated in the designer hero. -->
-      ${TD_HERO_RING_MARKUP}
+           never duplicated in the designer hero. The completion ring is not
+           here either: it measures the same required fields the deploy bar's
+           hint names, so it lives in that bar (see .td-sticky-lead below). -->
     </div>
   </div>
 </section>
@@ -1400,7 +1401,14 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         DETAILS_TEMPLATE +
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<div class="td-sticky-head">' +
+            /* Progress sits WITH the verdict it belongs to. The ring measures
+               the same five required fields the hint below names, and it used
+               to sit up in the identity band where it read as trip progress
+               and competed with the journey band beside it. */
+            '<div class="td-sticky-lead">' +
             '<span class="td-sticky-label" data-i18n="designer.sticky.label">Your trip</span>' +
+            TD_HERO_RING_MARKUP +
+            '</div>' +
             // The ✨ Triggers control is GONE from here (user request): it had
             // moved into the Details section, and is now removed outright —
             // the Details condition strip states the same rows as pills

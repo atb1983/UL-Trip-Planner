@@ -3424,8 +3424,7 @@
   /* ── Hero Day + Time badge (right of the trip preview/name) ── */
   /* Pretty green→cyan pill fed by tdRefreshHeroStart from state.startDate
      (same surface the Active Trip hero reuses). Hidden until a start is
-     set. Sits at the right edge of row1 inside the .td-hero-end cluster
-     (next to the completion ring). */
+     set. Sits at the right edge of row1 inside the .td-hero-end cluster. */
   .td-hero-end {
     margin-left: auto;
     display: flex;
@@ -3433,6 +3432,8 @@
     gap: 12px;
     flex-shrink: 0;
   }
+  /* The completion ring is NOT in this cluster any more — it moved to the
+     deploy bar, beside the readiness hint it agrees with. */
   .td-hero-start {
     display: flex;
     align-items: center;
@@ -3490,13 +3491,28 @@
     .td-hero-start { display: none; }
   }
 
-  /* ── Hero completion ring ──────────────────────────────────── */
+  /* ── Completion ring (deploy bar) ───────────────────────────── */
   /* Canonical markup + styles: src/components/HeroRing.mjs + the shared
-     .hr-* rules in _hero-ring.css (rebuilt via npm run sync:styles). The
-     only designer-specific bit is pushing the ring to the right edge of
-     row1. */
-  .designer-card .row1 .hr-ring {
-    margin-left: auto;
+     .hr-* rules in _hero-ring.css. The designer only sizes it down here: the
+     shared ring is 88px (a hero tile), and this one rides a 44px deploy-bar
+     row beside the label and the Reset/pin controls. Its inner 'required'
+     caption is hidden at this size — it does not fit 44px and the ring's own
+     aria-label/title already say "N of 5 required fields complete", while
+     #td-sticky-hint names the fields that are actually missing. */
+  .td-sticky-lead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .td-sticky-lead .hr-ring {
+    --hr-size: 44px;
+  }
+  .td-sticky-lead .hr-label {
+    display: none;
+  }
+  .td-sticky-head {
+    min-height: 52px;
   }
 
   .designer-card .quick-acts {
