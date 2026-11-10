@@ -400,34 +400,29 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     } catch (_) { return ''; }
   }
 
-  /** Open the read-only place-details sheet for the place this card shows.
-   *  The name comes from the same selection the meta line printed (trip
-   *  selection on a trip surface, else the home base), and the coordinates
-   *  only when they belong to THAT place — the sheet draws a map from them. */
+  /** Open the home-base/set-location flow, matching the topbar location badge. */
   function _openPlaceDetails(slotEl) {
+    void slotEl;
     try {
-      if (typeof window === 'undefined' || typeof window.globalOpenPlaceDetails !== 'function') return;
-      var name = '';
-      var lat = null, lon = null;
-      var tripAware = slotEl ? _resolveTripSurface(slotEl) : false;
-      var sel = tripAware ? _tripForecastLoc() : null;
-      if (sel) {
-        name = sel.label || sel.name || '';
-        if (typeof sel.lat === 'number' && typeof sel.lon === 'number') { lat = sel.lat; lon = sel.lon; }
+      if (typeof window === 'undefined') return;
+      if (typeof window.globalHandleLocationBadgeClick === 'function') {
+        window.globalHandleLocationBadgeClick();
+        return;
       }
-      if (!name) {
-        var home = getHomeLocation();
-        if (home) {
-          name = home.name || '';
-          if (typeof home.lat === 'number' && typeof home.lon === 'number') { lat = home.lat; lon = home.lon; }
-        }
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('set-location');
+        return;
       }
-      if (!name && slotEl) {
-        var nameEl = slotEl.querySelector('[data-bind="fc-meta-loc"]');
-        name = nameEl ? String(nameEl.textContent || '').trim() : '';
+      var sheet = (typeof document !== 'undefined' && document.getElementById)
+        ? document.getElementById('sheet-set-location')
+        : null;
+      if (sheet) {
+        sheet.removeAttribute('hidden');
+        sheet.classList.add('open');
+        sheet.style.display = '';
+        return;
       }
-      window.globalOpenPlaceDetails({ name: name, lat: lat, lon: lon });
-    } catch (_) { /* best-effort: an inert pill beats a throwing widget */ }
+    } catch (_) { /* best-effort */ }
   }
 
   function _tempGradeClass(t) {
