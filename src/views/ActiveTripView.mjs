@@ -10131,6 +10131,25 @@ function atHydrateDeployBtn(canvas) {
         && !(state !== 'active' && wxConfirmed && ackSummary && !gearHintActive);
       hintRow.classList.toggle('has-current-loc', bandLive && slotIsGuidanceOnly);
       hintRow.classList.toggle('has-safety-copy', bandLive && !slotIsGuidanceOnly);
+      var _hintActionable = false;
+      if (state === 'pre-deploy') {
+        var _wxSatisfiedHint = atWeatherStepSatisfied();
+        var _yellowOnlyHint = !redPending && warnCounts.med > 0 && warnCounts.high === 0 && !_wxSatisfiedHint;
+        _hintActionable = redPending || _yellowOnlyHint || !_wxSatisfiedHint;
+      }
+      var _hasInnerHintBtn = !!(hint && typeof hint.querySelector === 'function' && hint.querySelector('.hint-ack-btn, .hint-gear-btn, .hint-live-btn'));
+      hintRow.classList.toggle('is-actionable', _hintActionable && !_hasInnerHintBtn);
+      if (_hintActionable && !_hasInnerHintBtn) {
+        hintRow.setAttribute('role', 'button');
+        hintRow.setAttribute('tabindex', '0');
+        hintRow.style.cursor = 'pointer';
+      } else {
+        if (hintRow.getAttribute && hintRow.getAttribute('role') === 'button' && hintRow.getAttribute('data-wired-footer-hint') === '1') {
+          hintRow.removeAttribute('role');
+          hintRow.removeAttribute('tabindex');
+        }
+        hintRow.style.cursor = '';
+      }
     }
   }
   if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : (gearHintActive ? '🎒' : ((state === 'active' && liveWx) ? (liveWx.kind === 'rain' ? '🌧️' : '💨') : ((state !== 'active' && wxConfirmed && ackSummary) ? '✅' : '👉'))));
@@ -12575,6 +12594,62 @@ function atWireFooterHydrationBtn(canvas) {
   });
 }
 
+function atFooterHintAction(canvas) {
+  if (!canvas) return;
+  var state = atDeriveTripState();
+  if (state !== 'pre-deploy') return;
+  var current = tdTripConfirmState || atLoadConfirmState();
+  var counts = atWeatherWarningCounts();
+  var redPending = atHazardsNeedAcknowledgement(current);
+  var yellowOnly = !redPending && counts.med > 0 && counts.high === 0;
+  if (redPending) {
+    try { atReviewHazards(); } catch (_) {}
+  } else if (yellowOnly) {
+    if (typeof window.globalConfirmWeather === 'function') {
+      try { window.globalConfirmWeather(); } catch (_) {}
+    }
+    if (typeof window.globalDeployMission === 'function') {
+      try { window.globalDeployMission(); } catch (_) {}
+    }
+  } else {
+    if (typeof window.globalConfirmWeather === 'function') {
+      try { window.globalConfirmWeather(); } catch (_) {}
+    }
+  }
+  try { atHydrateDeployBtn(canvas); } catch (_) {}
+}
+
+function atWireFooterHint(canvas) {
+  if (!canvas) return;
+  var hint = canvas.querySelector('#at-footer-hint');
+  if (!hint || typeof hint.getAttribute !== 'function' || hint.getAttribute('data-wired-footer-hint') !== null) return;
+  hint.setAttribute('data-wired-footer-hint', '1');
+  function isInteractiveChild(target) {
+    return !!(target && typeof target.closest === 'function' && target.closest('#at-hero-current-loc, .hint-ack-btn, .hint-gear-btn, .hint-live-btn, #at-footer-warn-btn, #at-footer-gear-btn, #at-footer-hydration-btn, button, a, input, select, textarea, [role="button"]'));
+  }
+  function actionable() {
+    var state = atDeriveTripState();
+    if (state !== 'pre-deploy') return false;
+    var cs = tdTripConfirmState || atLoadConfirmState();
+    var counts = atWeatherWarningCounts();
+    var redPending = atHazardsNeedAcknowledgement(cs);
+    var wxSatisfied = atWeatherStepSatisfied();
+    var yellowOnly = !redPending && counts.med > 0 && counts.high === 0 && !wxSatisfied;
+    return redPending || yellowOnly || !wxSatisfied;
+  }
+  function onActivate(ev) {
+    if (isInteractiveChild(ev && ev.target)) return;
+    if (!actionable()) return;
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    atFooterHintAction(canvas);
+  }
+  hint.addEventListener('click', onActivate);
+  hint.addEventListener('keydown', function (ev) {
+    if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+    onActivate(ev);
+  });
+}
+
 // ── Pre-departure checks cluster ──────────────────────────────────────────
 // The persisted EXPANSION of the optional-review list. An absent record is a
 // first visit and answers `true` (the list mounts open); anything unreadable
@@ -12954,6 +13029,8 @@ function globalActiveTripOnModeChange(mode) {
   // Footer hydration & nutrition caution (user request): the row between the
   // weather and gear check → the hydration-and-nutrition panel (pick meals).
   atWireFooterHydrationBtn(canvas);
+  // Footer hint row tap → same action as the confirm-weather CTA when actionable.
+  atWireFooterHint(canvas);
   // Pre-departure checks cluster (user request): ONE chip for those three
   // optional reviews, expanding inline beneath the footer row. The wire also
   // re-arms the persisted-expansion flag for this fresh canvas (a repaint of
