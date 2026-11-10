@@ -259,13 +259,16 @@ var TP_CSS = ''
   // hit area, and the strip is pointer-first on a desktop shell.
   // 3-Pip Waypoint Stepper
   + '.tp-pip-stepper{display:flex;align-items:center;justify-content:space-between;position:relative;padding:2px 6px}'
-  + '.tp-resupply-cell{display:flex;align-items:center;gap:5px;padding:6px 8px;border-radius:9px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);color:#fde68a;font-size:9.5px;line-height:1.35;flex:0 0 auto}'
-  + '.tp-resupply-cell::before{content:"⚠️";flex:0 0 auto}'
-  + '.tp-resupply-cell[hidden]{display:none}'
+  // Resupply is its OWN row under the live-metrics strip (user request 2026-11:
+  // "it takes too much height and duplicated icons"). As a cell inside that
+  // strip it stretched every sibling to its two-line height, and it carried an
+  // inline ⚠️ next to the one the stylesheet already drew. One glyph, one tight
+  // row; the legs wrap inside it instead of forcing a column.
+  + '.tp-resupply-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;margin-top:5px;padding:4px 8px;border-radius:8px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.28);color:#fde68a;font-size:9.5px;line-height:1.3}'
+  + '.tp-resupply-row::before{content:"⚠️";flex:0 0 auto;font-size:9px;line-height:1.2}'
+  + '.tp-resupply-row[hidden]{display:none}'
   + '.tp-resupply-cell-title{text-transform:uppercase;letter-spacing:.5px;font-size:8.5px;font-weight:800;color:#fde68a}'
-  + '.tp-resupply-cell--multi{flex-direction:column;align-items:flex-start;padding:7px 9px;gap:4px}'
-  + '.tp-resupply-cell--multi .tp-resupply-cell-title{font-size:9px}'
-  + '.tp-resupply-leg{font-size:9px;color:#fde68a;line-height:1.35;padding-left:2px;white-space:nowrap}'
+  + '.tp-resupply-leg{font-size:9px;color:#fde68a;line-height:1.3;white-space:normal}'
   + '.tp-resupply-leg::before{content:"●";color:#fbbf24;margin-right:4px}'
   + '.tp-pip-line{position:absolute;top:50%;left:12px;right:12px;height:2px;background:rgba(255,255,255,0.1);z-index:1;transform:translateY(-50%)}'
   + '.tp-pip-line-fill{height:100%;background:linear-gradient(90deg,var(--success,#10b981),var(--accent,#06b6d4));width:50%;transition:width 0.4s}'
@@ -4981,10 +4984,18 @@ function mountTripDialerWidget(slotEl, props) {
         + '<button type="button" class="tp-btn-ghost tp-break-live-btn" id="tp-act-break-end">' + _esc(_t(locale, 'dashboard.widget.tripDialer.actEndBreak', '☕ End break')) + '</button>'
         + '</div>'
       : '';
+    // Resupply renders UNDER the strip, not inside it (user request 2026-11:
+    // too much height, duplicated icons). The warning glyph comes from the row's
+    // ::before, so the markup adds none, and the legs wrap inside the row
+    // instead of stretching the water/elapsed/sunset cells to two lines.
+    var resupplyRowHtml = resupplyNote
+      ? '<div class="tp-resupply-row" role="note" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyAria', 'Resupply plan')) + '">'
+        + resupplyNote + (resupplyMdRows || '')
+        + '</div>'
+      : '';
     trackerHtml = '<div class="tp-tracker-box">'
       + trackHtml
       + '<div class="tp-metrics tp-live-metrics">'
-      + (resupplyNote ? (resupplyMdRows ? '<div class="tp-metric-item tp-resupply-cell tp-resupply-cell--multi" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyAria', 'Resupply plan')) + '"><span aria-hidden="true">⚠️</span> ' + resupplyNote + resupplyMdRows + '</div>' : '<div class="tp-metric-item tp-resupply-cell" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyAria', 'Resupply plan')) + '"><span aria-hidden="true">⚠️</span> ' + resupplyNote + '</div>') : '')
       // The water figure is the HYDRATION plugin's number, so the cell goes
       // with the plugin: a user who switched Hydration & Nutrition off must not
       // be shown a bare "0.7L" for a feature they do not have (same rule the
@@ -4996,6 +5007,7 @@ function mountTripDialerWidget(slotEl, props) {
       // astronomy reading for a surface they do not have (user report 2026-11).
       + (isPluginEnabled('weather') ? '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + sunState.ico + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>' : '')
       + '</div>'
+      + resupplyRowHtml
       + breakBarHtml
       + '</div>';
   } else { // wrap
