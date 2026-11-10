@@ -9479,11 +9479,14 @@ function _gpRunPackAll(names, opts) {
       // faint count in parentheses instead of a filled mono badge. overflow-y
       // is stated `hidden`: horizontal scrolling only, by contract.
       '.gp-category-tabs { display:flex; align-items:center; gap:6px; background:none; border:0; box-shadow:none; border-radius:0; padding:7px 0; margin:-7px 0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; } ' +
-      '.cat-tab { position:relative; min-height:30px; padding:4px 10px; border:1px solid rgba(255,255,255,0.10); border-radius:999px; background:rgba(255,255,255,0.03); color:var(--text-secondary,#94a3b8); font-size:10.5px; font-weight:700; font-family:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; transition:background .15s ease,border-color .15s ease,color .15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
+      // TONED DOWN (user request 2026-11): the filter row is wayfinding, not a
+      // control panel. Same 30px pill and 44px tap expander, but a hairline edge
+      // on a 2% wash and a lighter label so the catalogue below leads.
+      '.cat-tab { position:relative; min-height:30px; padding:4px 10px; border:1px solid rgba(255,255,255,0.07); border-radius:999px; background:rgba(255,255,255,0.02); color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:650; font-family:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; transition:background .15s ease,border-color .15s ease,color .15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
       '.cat-tab:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.07); } ' +
       '.cat-tab:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.cat-tab.active { background:rgba(6,182,212,0.10); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.45); box-shadow:none; } ' +
-      '.cat-tab .tab-count { font-size:9.5px; font-family:inherit; opacity:0.9; background:none; padding:0; border-radius:0; } ' +
+      '.cat-tab .tab-count { font-size:9.5px; font-family:inherit; opacity:0.7; background:none; padding:0; border-radius:0; } ' +
       '.cat-tab .tab-count::before { content:"("; } ' +
       '.cat-tab .tab-count::after { content:")"; } ' +
       // The actions row right-justifies (margin-left:auto absorbs the

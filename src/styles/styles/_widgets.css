@@ -1462,6 +1462,14 @@
     border-radius: 0;
 }
 
+/* The card puts a photo behind four lines of copy, so the wash is toned down and
+   a scrim does the legibility work (user request 2026-11: "tone down the bg a
+   bit"). The scrim is heaviest at the foot, where the chips and the CTA sit,
+   and barely there at the top, so the image still reads as a place. */
+.insp-widget .insp-hero::after {
+    background: linear-gradient(180deg, rgba(3, 7, 18, 0.18) 0%, rgba(3, 7, 18, 0.10) 34%, rgba(3, 7, 18, 0.82) 100%);
+}
+
 .insp-widget .insp-content {
     position: relative;
     z-index: 1;

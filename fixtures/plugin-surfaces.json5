@@ -610,7 +610,10 @@
     // the Inspiration Card dashboard widget, and its config panel — split
     // from `locations` so each product surface is gated by one toggle.
     id: 'discovery',
-    tier: 'pro',
+    // Basic (user request 2026-11): the Inspiration card is a first-run
+    // discovery surface, not a paid tool, so a basic account gets it without
+    // flipping a toggle. The rest of the plugin's surfaces come with it.
+    tier: 'basic',
     offlineCapability: 'cached-readonly',
     category: 'Location Services',
     label: 'Discovery',

@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-10T09:12:02.251Z
+  Generated: 2026-11-10T09:29:20.123Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -2623,8 +2623,8 @@ button, input, select, textarea, label, form { margin: 0; }
   overflow: hidden;
   background:
     linear-gradient(135deg, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.55) 100%),
-    radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.25) 0%, transparent 60%),
-    radial-gradient(circle at 80% 70%, rgba(6, 182, 212, 0.25) 0%, transparent 60%),
+    radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.16) 0%, transparent 60%),
+    radial-gradient(circle at 80% 70%, rgba(6, 182, 212, 0.16) 0%, transparent 60%),
     var(--bg, #0b0f19);
   display: flex;
   align-items: flex-end;
@@ -2636,8 +2636,8 @@ button, input, select, textarea, label, form { margin: 0; }
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 1px, transparent 1px, transparent 28px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 1px, transparent 1px, transparent 28px);
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 28px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 28px);
 }
 
 .insp-hero::after {
@@ -5843,6 +5843,14 @@ button, input, select, textarea, label, form { margin: 0; }
 .insp-widget .insp-hero {
     margin: 0;
     border-radius: 0;
+}
+
+/* The card puts a photo behind four lines of copy, so the wash is toned down and
+   a scrim does the legibility work (user request 2026-11: "tone down the bg a
+   bit"). The scrim is heaviest at the foot, where the chips and the CTA sit,
+   and barely there at the top, so the image still reads as a place. */
+.insp-widget .insp-hero::after {
+    background: linear-gradient(180deg, rgba(3, 7, 18, 0.18) 0%, rgba(3, 7, 18, 0.10) 34%, rgba(3, 7, 18, 0.82) 100%);
 }
 
 .insp-widget .insp-content {
