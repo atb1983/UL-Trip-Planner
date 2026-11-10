@@ -60,7 +60,7 @@
     }
     .head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .ico { font-size: 16px; line-height: 1; }
+    .ico { font-size: 14px; line-height: 1; opacity: .7; filter: saturate(.6); }
     .title { font-size: 13px; font-weight: 700; margin: 0; }
     .sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -102,7 +102,7 @@
 
     .cond { display: grid; gap: 8px; }
     .cond-main { display: flex; align-items: center; gap: 10px; }
-    .cond-ico { font-size: 28px; line-height: 1; }
+    .cond-ico { font-size: 24px; line-height: 1; opacity: .85; filter: saturate(.75); }
     .temp { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
     .feel { font-size: 12px; color: var(--muted); }
     .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -163,7 +163,7 @@
         <header class="head">
           <div class="head-row">
             <div class="title-wrap">
-              <span class="ico" aria-hidden="true">☀️</span>
+              <span class="ico" aria-hidden="true">☀</span>
               <div>
                 <h1 class="title">Trip conditions</h1>
                 <div class="sub">For selected scope</div>
@@ -235,7 +235,7 @@
           <!-- Progressive disclosure -->
           <details open>
             <summary>
-              <span class="sum-left">🚩 Risks <span class="count">2</span></span>
+              <span class="sum-left">Risks & advisories <span class="count">2</span></span>
               <span class="sum-meta">Top issues <span class="chev" aria-hidden="true">▾</span></span>
             </summary>
             <div class="detail-body">
@@ -246,7 +246,7 @@
 
           <details>
             <summary>
-              <span class="sum-left">📊 Trip score <span class="count good">76/100</span></span>
+              <span class="sum-left">Trip score <span class="count good">76/100</span></span>
               <span class="sum-meta">Some caution <span class="chev" aria-hidden="true">▾</span></span>
             </summary>
             <div class="detail-body">
@@ -257,7 +257,7 @@
 
           <details>
             <summary>
-              <span class="sum-left">🧭 More details</span>
+              <span class="sum-left">More details</span>
               <span class="sum-meta">Envelope/route <span class="chev" aria-hidden="true">▾</span></span>
             </summary>
             <div class="detail-body">
