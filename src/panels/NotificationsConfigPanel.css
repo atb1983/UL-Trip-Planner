@@ -140,9 +140,7 @@
   box-shadow: none;
 }
 .notif-cfg-summary-text {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.45;
+  display: none !important;
 }
 
 /* ── Intro (one line, no paragraph block) ─────────────────────────── */
