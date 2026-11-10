@@ -23,7 +23,7 @@
       // label and description are unchanged; the accent follows the plugin's
       // declared tint (`amber-light`, #fbbf24) because
       // panel-content.tests.js holds every catalogue accent to its fixture tint.
-      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#fbbf24', category: 'planning', type: 'grid', pluginId: 'travelHelper', desc: 'Rotating preparation and planning tips for the dashboard.' },
+      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#fbbf24', category: 'planning', type: 'grid', pluginId: 'travelHelper', hideDefault: true, desc: 'Rotating preparation and planning tips for the dashboard.' },
       // Travel Helper has NO gallery entry (user request 2026-10-17: "remove the
       // travelhelperwidget it is not in used"). Its card surfaces — the
       // dashboard slot and the Active Trip alias — are retired with the module,
