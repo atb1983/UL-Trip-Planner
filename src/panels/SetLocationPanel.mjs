@@ -396,10 +396,26 @@
       + (place.category ? '<div style="display:inline-block;margin-top:6px;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--accent,#06b6d4);border:1px solid rgba(6,182,212,0.3);border-radius:999px;padding:2px 8px;">' + _escPh(place.category) + '</div>' : '')
       + '</div>';
 
-    // Photo — present only when the place actually has one.
-    if (place.photo) {
-      html += '<img src="' + _escPh(place.photo) + '" alt="' + _escPh(place.photoAlt) + '" loading="lazy"'
-        + ' style="width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--border-mockup,rgba(255,255,255,0.06));margin-bottom:10px;display:block;"/>';
+    // Location info card (Wikipedia thumbnail + summary) — same structure
+    // as SetLocationPicker's sl-location-info card, populated with the
+    // resolved place data. Replaces separate photo/wiki blocks to avoid
+    // duplication when rich info is available.
+    var hasLocationInfo = !!(place.extract || place.wikipediaUrl || place.photo);
+    if (hasLocationInfo) {
+      html += '<div class="sl-location-info" style="display:block;margin-bottom:10px;">'
+        + '<div class="sl-location-info-inner">'
+        + (place.photo
+            ? '<img class="sl-location-info-img" alt="" loading="lazy" src="' + _escPh(place.photo) + '"/>'
+            : '<img class="sl-location-info-img" alt="" loading="lazy" style="display:none"/>')
+        + '<div class="sl-location-info-body">'
+        + '<div class="sl-location-info-title">' + _escPh(place.name) + '</div>'
+        + (place.extract ? '<div class="sl-location-info-summary">' + _escPh(place.extract) + '</div>' : '')
+        + (place.wikipediaUrl
+            ? '<a class="sl-location-info-link" href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer">' + _escPh(_t('placeDetails.openWikipedia', 'Wikipedia')) + ' ↗</a>'
+            : '')
+        + '</div>'
+        + '</div>'
+        + '</div>';
     }
 
     // Map — the CANONICAL compact read-only preview host, when the In-App Map
@@ -414,16 +430,6 @@
     // nothing but the picture.
     if (place.hasCoords && place.mapEnabled) {
       html += _placeMapPreviewHostHtml();
-    }
-
-    // Wikipedia — one extract, one link.
-    if (place.extract || place.wikipediaUrl) {
-      html += '<div style="' + CARD + '">'
-        + '<div style="' + K + '">' + _escPh(_t('placeDetails.wikipedia', 'Wikipedia')) + '</div>'
-        + (place.extract ? '<p style="' + V + '">' + _escPh(place.extract) + '</p>' : '')
-        + (place.wikipediaUrl ? '<a href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:var(--accent,#06b6d4);text-decoration:none;">'
-            + _escPh(_t('placeDetails.openWikipedia', 'Read on Wikipedia')) + ' ↗</a>' : '')
-        + '</div>';
     }
 
     // Notes — the user's own words on the matching saved favourite.
