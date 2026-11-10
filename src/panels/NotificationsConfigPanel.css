@@ -155,16 +155,7 @@
 
 /* ── Search ───────────────────────────────────────────────────────── */
 .notif-cfg-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 0 10px 0 12px;
-  margin-bottom: 10px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  display: none;
 }
 .notif-cfg-search:focus-within {
   border-color: rgba(6, 182, 212, 0.45);
