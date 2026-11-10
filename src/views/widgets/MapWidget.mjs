@@ -54,9 +54,14 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     // drawn by renderLocationPreview, styled once in MapPanel.css (a shell
     // include). This card used to carry its own cyan dot + CSS tail and a
     // monogram inside it — a second pin vocabulary to keep in sync.
-    + '.dash-map-loc{font-family:Sora,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:2px;line-height:1.3}'
-    + '.dash-map-coords{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-variant-numeric:tabular-nums}'
-    + '.dash-map-summary{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+    // The meta block under the preview is ONE line (user request 2026-11:
+    // reskin). The name and the coordinate pair used to stack as two
+    // full-width rows, so the card spent two lines saying one place; they sit
+    // side by side now, name first, pair as quiet punctuation — the same
+    // strings, bound by the same data-bind hooks.
+    + '.dash-map-loc{display:inline-block;font-family:var(--font-display,Sora,sans-serif);font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);line-height:1.35;vertical-align:baseline}'
+    + '.dash-map-coords{display:inline-block;margin-left:8px;font-size:9.5px;font-weight:600;letter-spacing:0.2px;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums;vertical-align:baseline}'
+    + '.dash-map-summary{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin:3px 0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
     + '.dash-map-empty{text-align:center;padding:14px 6px 8px}'
     + '.dash-map-empty-ico{width:52px;height:52px;margin:0 auto 10px;border-radius:16px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.1));border:1px solid rgba(6,182,212,0.3);display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 20px rgba(6,182,212,0.15)}'
     + '.dash-map-empty-title{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:4px}'

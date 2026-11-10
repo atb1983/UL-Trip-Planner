@@ -2575,11 +2575,23 @@
       + '</div>'
       + '<div class="panel-mini-stats">'
       + '<div class="panel-mini-stat"><div class="v v--accent">' + c.all + '</div><div class="l">' + _esc(_t('panel.calendar.statTrips', 'Trips')) + '</div></div>'
-      + '<div class="panel-mini-stat"><div class="v">' + c.future + '</div><div class="l">' + _esc(_t('panel.calendar.future', 'Upcoming')) + '</div></div>'
+      // A trip in progress is the digest's live subject, not a future one: the
+      // stat read "Upcoming 0" beside a row that said "Current" (user request
+      // 2026-11: detect current trips separately from next up). Both labels are
+      // the panel's existing, localized status words — no new key, no
+      // colour-only claim.
+      + (c.current > 0
+        ? '<div class="panel-mini-stat"><div class="v v--accent">' + c.current + '</div><div class="l">' + _esc(_statusLabel('current')) + '</div></div>'
+        : '<div class="panel-mini-stat"><div class="v">' + c.future + '</div><div class="l">' + _esc(_t('panel.calendar.future', 'Upcoming')) + '</div></div>')
       + '<div class="panel-mini-stat"><div class="v">' + c.past + '</div><div class="l">' + _esc(_t('panel.calendar.past', 'Past')) + '</div></div>'
       + '</div>'
       + '<div class="panel-featured">'
-      + '<div class="panel-featured-title">' + _esc(_t('panel.calendar.nextUp', 'Next up')) + '</div>';
+      // What the featured row IS: a trip running today is "Current", anything
+      // ahead is "Next up" (user request 2026-11). The digest sorts current
+      // trips first, so the heading follows the first row rather than guessing.
+      + '<div class="panel-featured-title">' + _esc(rows.length && _classify(rows[0], _todayMs()) === 'current'
+        ? _statusLabel('current')
+        : _t('panel.calendar.nextUp', 'Next up')) + '</div>';
     if (rows.length) {
       for (var i = 0; i < rows.length && i < COND_ROWS; i++) html += _digestRowHtml(rows[i]);
       if (rows.length > COND_ROWS) {

@@ -1813,7 +1813,13 @@ function _countUpcomingPlannedTrips(records, todayIso) {
   for (var i = 0; i < records.length; i++) {
     var row = records[i];
     if (!row || typeof row.startDate !== 'string') continue;
-    if (row.startDate > today) upcoming++;
+    // A trip that has STARTED but not finished is still the calendar's live
+    // subject. Counting `startDate > today` only left the rail badge at 0
+    // while the user was on a trip (user request 2026-11: "as in this case
+    // there is an active trip"). `endDate` is the trip's last day, so a trip
+    // ending today still counts; a record without one falls back to its start.
+    var endDate = (typeof row.endDate === 'string' && row.endDate) ? row.endDate : row.startDate;
+    if (endDate >= today) upcoming++;
   }
   return upcoming;
 }

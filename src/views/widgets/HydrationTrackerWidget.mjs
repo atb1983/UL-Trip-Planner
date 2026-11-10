@@ -104,8 +104,8 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '[data-widget-state="mini"] .ht-body{display:none!important}'
     // ── Compact visual summary ──
     + '.ht-body{padding-top:2px}'
-    + '.ht-visual{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:14px;min-height:112px}'
-    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:108px;height:108px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.28),transparent 17%),linear-gradient(145deg,rgba(96,165,250,0.22),rgba(14,116,144,0.18));border:1px solid rgba(96,165,250,0.42);box-shadow:inset 0 0 22px rgba(14,165,233,0.16),0 8px 24px rgba(14,116,144,0.18);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
+    + '.ht-visual{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:14px;min-height:96px}'
+    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:94px;height:94px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.28),transparent 17%),linear-gradient(145deg,rgba(96,165,250,0.22),rgba(14,116,144,0.18));border:1px solid rgba(96,165,250,0.42);box-shadow:inset 0 0 22px rgba(14,165,233,0.16),0 8px 24px rgba(14,116,144,0.18);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
     + '.ht-water-orb::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none;transition:border-color .35s ease}'
     + '.ht-water-fill{position:absolute;left:-12%;right:-12%;bottom:-22%;height:var(--ht-water-pct);border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.82),rgba(14,116,144,0.94));box-shadow:0 -5px 18px rgba(56,189,248,0.25);z-index:1;animation:ht-water-rise 1.1s cubic-bezier(0.22,1,0.36,1) both;transition:height .5s cubic-bezier(.22,1,.36,1),transform .5s cubic-bezier(.22,1,.36,1)}'
     // User request: make the water orb feel alive on hover — gentle scale-up,
@@ -118,7 +118,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-water-orb:hover .ht-water-content{transform:translateY(-2px);text-shadow:0 2px 10px rgba(7,10,19,0.6)}'
     + '.ht-water-fill::before{content:"";position:absolute;top:-7px;left:0;width:100%;height:14px;border-radius:50%;background:rgba(186,230,253,0.4);animation:ht-wave 2.8s ease-in-out infinite;transition:height .35s ease,background .35s ease}'
     + '.ht-water-content{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;color:#f0f9ff;text-shadow:0 2px 8px rgba(7,10,19,0.45);transition:transform .35s cubic-bezier(.22,1,.36,1),text-shadow .35s ease}'
-    + '.ht-amt{font-family:Sora,sans-serif;font-weight:850;font-size:26px;line-height:0.95;letter-spacing:-0.7px}'
+    + '.ht-amt{font-family:Sora,sans-serif;font-weight:850;font-size:23px;line-height:0.95;letter-spacing:-0.7px}'
     + '.ht-unit{font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;opacity:0.82}'
     + '.ht-orb-label{font-size:8px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;opacity:0.72;margin-top:5px}'
     + '.ht-fuel{min-width:0}'
@@ -189,6 +189,15 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // panel where those meals live; its box comes from the shared row rule, so
     // the two doorways read as peers.
     + '.ht-meals:hover{background:rgba(251,146,60,0.1);border-color:rgba(251,146,60,0.36)}'
+    // Meals belong to the FUEL half, not to a stack of its own (user request
+    // 2026-11: "integrate better the information about meals", "the widget
+    // should be simple and minimalistic"). The line renders inside .ht-fuel as
+    // a quiet caption under the calorie bar — no second box, no second icon
+    // column, and the doorway behaviour (chevron + click) is unchanged.
+    + '.ht-fuel .ht-meals{margin-top:9px;padding:0;border:0;background:none;border-radius:0;color:var(--text-secondary,#94a3b8);font-size:9.5px}'
+    + '.ht-fuel .ht-meals:hover{background:none;border:0;color:#fdba74}'
+    + '.ht-fuel .ht-meals.is-planned{background:none;border:0;color:#6ee7b7}'
+    + '.ht-fuel .ht-meals.is-empty{background:none;border:0;color:#fcd34d}'
     + '.ht-meals:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ht-meals.is-planned{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     + '.ht-meals.is-empty{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
@@ -965,12 +974,13 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           // unit is the fact; the fill is the gauge (user request: "improve
           // this version").
           + '<div class="ht-fuel-caption"><span>' + (scenTotals ? _t('widget.hydration.kcalTotal', 'kcal · total') : _t('widget.hydration.kcalPerDay', 'kcal / day')) + '</span></div>'
+          // The FOOD half sits WITH the fuel it belongs to (user request
+          // 2026-11): the panel's own progress figure, rendered as a caption
+          // line under the calorie bar instead of a third stacked box.
+          + mealPlanLineHtml(brief, _t, _esc)
         + '</div>'
       + '</div>'
       + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'
-      // The FOOD half: the panel's own progress figure, stated here (it used to
-      // be invisible on the card). '' when no plan can be built — never a zero.
-      + mealPlanLineHtml(brief, _t, _esc)
       + _buildPackStatusHtml()
       // ── HNP consumption (PR 3) ─────────────────────────────────────────
       // On-trip: consumption chip "X of Y items consumed today".
