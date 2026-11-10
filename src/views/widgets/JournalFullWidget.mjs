@@ -354,133 +354,134 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
   var hydrationNotes = dayData.hydrationNotes || '';
 
   function _numVal(v) { return v != null ? v : ''; }
+  var _jft = function(k, fb) { try { return (typeof window !== 'undefined' && window.globalT && window.globalT(k, fb)) || fb; } catch (_) { return fb; } };
 
   var html = '<div class="jf-card journal-full-widget jf-trip-summary jfs-edit-mode">' +
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
         '<span class="icon">✏️</span>' +
-        '<h3>Edit Trip Log</h3>' +
+        '<h3>' + _esc(_jft('widget.journal.editTripLog', 'Edit Trip Log')) + '</h3>' +
       '</div>' +
       '<div class="drawer-actions">' +
-        '<button type="button" class="drawer-btn" data-jfe-action="cancel">✕ Cancel</button>' +
+        '<button type="button" class="drawer-btn" data-jfe-action="cancel">✕ ' + _esc(_jft('common.cancel', 'Cancel')) + '</button>' +
       '</div>' +
     '</div>' +
     '<div class="drawer-content" style="padding:14px;">' +
       '<form id="jfe-form" style="display:flex; flex-direction:column; gap:12px;">' +
         '<div class="jfe-field-group">' +
-          '<label class="jfe-label">Trail Mood & Morale</label>' +
-          '<input type="text" class="jfe-input" name="mood" value="' + _esc(moodStr) + '" placeholder="e.g. Epic, Tired, Energized" />' +
+          '<label class="jfe-label">' + _esc(_jft('widget.journal.field.trailMoodMorale', 'Trail Mood & Morale')) + '</label>' +
+          '<input type="text" class="jfe-input" name="mood" value="' + _esc(moodStr) + '" placeholder="' + _esc(_jft('widget.journal.ph.mood', 'e.g. Epic, Tired, Energized')) + '" />' +
         '</div>' +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Rating (1-5)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.rating15', 'Rating (1-5)')) + '</label>' +
             '<input type="number" class="jfe-input" name="rating" min="0" max="5" step="0.5" value="' + _numVal(ratingVal) + '" />' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Sleep (hrs)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.sleepHrs', 'Sleep (hrs)')) + '</label>' +
             '<input type="number" class="jfe-input" name="sleep" min="0" max="24" step="0.5" value="' + _numVal(_formatNumber(sleepStr)) + '" placeholder="8" />' +
           '</div>' +
         '</div>' +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Energy (0-10)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.energy010', 'Energy (0-10)')) + '</label>' +
             '<input type="number" class="jfe-input" name="energy" min="0" max="10" step="1" value="' + _numVal(_formatNumber(energyVal)) + '" placeholder="8" />' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Moving Time (hrs)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.movingTimeHrs', 'Moving Time (hrs)')) + '</label>' +
             '<input type="number" class="jfe-input" name="movingTime" min="0" step="0.1" value="' + _numVal(movingNum) + '" placeholder="5.5" />' +
           '</div>' +
         '</div>' +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Distance (km)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.distanceKm', 'Distance (km)')) + '</label>' +
             '<input type="number" class="jfe-input" name="distance" min="0" step="0.1" value="' + _numVal(distNum) + '" placeholder="14.2" />' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Elevation (m)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.elevationM', 'Elevation (m)')) + '</label>' +
             '<input type="number" class="jfe-input" name="elevation" min="0" value="' + _numVal(elevNum) + '" placeholder="650" />' +
           '</div>' +
         '</div>' +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Planned Wt (kg)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.plannedWtKg', 'Planned Wt (kg)')) + '</label>' +
             '<input type="number" class="jfe-input" name="plannedWeight" min="0" step="0.1" value="' + _numVal(plannedWt) + '" placeholder="5.8" />' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Actual Pack (kg)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.actualPackKg', 'Actual Pack (kg)')) + '</label>' +
             '<input type="number" class="jfe-input" name="actualWeight" min="0" step="0.1" value="' + _numVal(actualWt) + '" placeholder="7.2" />' +
           '</div>' +
         '</div>' +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Water (L)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.waterL', 'Water (L)')) + '</label>' +
             '<input type="number" class="jfe-input" name="waterConsumed" min="0" step="0.1" value="' + _numVal(waterNum) + '" placeholder="2.5" />' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Electrolytes (tabs)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.electrolytesTabs', 'Electrolytes (tabs)')) + '</label>' +
             '<input type="number" class="jfe-input" name="electrolytes" min="0" step="1" value="' + _numVal(electroNum) + '" placeholder="4" />' +
           '</div>' +
         '</div>' +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Calories (kcal)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.caloriesKcal', 'Calories (kcal)')) + '</label>' +
             '<input type="number" class="jfe-input" name="nutritionCalories" min="0" step="50" value="' + _numVal(calNum) + '" placeholder="2400" />' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Protein (g)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.proteinG', 'Protein (g)')) + '</label>' +
             '<input type="number" class="jfe-input" name="nutritionProtein" min="0" step="5" value="' + _numVal(protNum) + '" placeholder="70" />' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Food weight (kg)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.foodWeightKg', 'Food weight (kg)')) + '</label>' +
             '<input type="number" class="jfe-input" name="nutritionFoodKg" min="0" step="0.1" value="' + _numVal(foodNum) + '" placeholder="1.2" />' +
           '</div>' +
         '</div>' +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Weather Condition</label>' +
-            '<input type="text" class="jfe-input" name="weatherCondition" value="' + _esc(weatherCond) + '" placeholder="Clear, Rain" />' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.weatherCondition', 'Weather Condition')) + '</label>' +
+            '<input type="text" class="jfe-input" name="weatherCondition" value="' + _esc(weatherCond) + '" placeholder="' + _esc(_jft('widget.journal.ph.weatherCondition', 'Clear, Rain')) + '" />' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Crew Morale</label>' +
-            '<input type="text" class="jfe-input" name="crewMorale" value="' + _esc(crewMorale) + '" placeholder="Great, Tired" />' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.crewMorale', 'Crew Morale')) + '</label>' +
+            '<input type="text" class="jfe-input" name="crewMorale" value="' + _esc(crewMorale) + '" placeholder="' + _esc(_jft('widget.journal.ph.crewMorale', 'Great, Tired')) + '" />' +
           '</div>' +
         '</div>' +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Max Temp (°C)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.maxTempC', 'Max Temp (°C)')) + '</label>' +
             '<input type="number" class="jfe-input" name="actualMaxTemp" step="1" value="' + _numVal(maxTemp) + '" placeholder="18" />' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Min Temp (°C)</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.minTempC', 'Min Temp (°C)')) + '</label>' +
             '<input type="number" class="jfe-input" name="actualMinTemp" step="1" value="' + _numVal(minTemp) + '" placeholder="4" />' +
           '</div>' +
         '</div>' +
         '<div class="jfe-field-group">' +
-          '<label class="jfe-label">Field Reflections & Notes</label>' +
+          '<label class="jfe-label">' + _esc(_jft('widget.journal.field.fieldReflections', 'Field Reflections & Notes')) + '</label>' +
           '<textarea class="jfe-input" name="notes" rows="4" style="resize:vertical;">' + _esc(notesStr) + '</textarea>' +
         '</div>' +
         '<div class="jfe-field-group">' +
-          '<label class="jfe-label">Crew Notes</label>' +
+          '<label class="jfe-label">' + _esc(_jft('widget.journal.field.crewNotes', 'Crew Notes')) + '</label>' +
           '<textarea class="jfe-input" name="crewNotes" rows="2" style="resize:vertical;">' + _esc(crewNotes) + '</textarea>' +
         '</div>' +
         (props._gearOn !== false ? '<div class="jfe-field-group">' +
-          '<label class="jfe-label">Gear Notes</label>' +
+          '<label class="jfe-label">' + _esc(_jft('widget.journal.field.gearNotes', 'Gear Notes')) + '</label>' +
           '<textarea class="jfe-input" name="gearNotes" rows="2" style="resize:vertical;">' + _esc(gearNotes) + '</textarea>' +
         '</div>' : '') +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">Weather Notes</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.field.weatherNotes', 'Weather Notes')) + '</label>' +
             '<textarea class="jfe-input" name="weatherNotes" rows="2" style="resize:vertical;">' + _esc(weatherNotes) + '</textarea>' +
           '</div>' +
           '<div class="jfe-field-group">' +
-            '<label class="jfe-label">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.hydrationNotes', 'Hydration Notes')) || 'Hydration Notes') + '</label>' +
+            '<label class="jfe-label">' + _esc(_jft('widget.journal.hydrationNotes', 'Hydration Notes')) + '</label>' +
             '<textarea class="jfe-input" name="hydrationNotes" rows="2" style="resize:vertical;">' + _esc(hydrationNotes) + '</textarea>' +
           '</div>' +
         '</div>' +
         '<div class="jfe-actions">' +
-          '<button type="submit" class="jf-btn jf-btn-primary" data-jfe-action="save">💾 ' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.saveChanges', 'Save Changes')) || 'Save Changes') + '</button>' +
-          '<button type="button" class="jf-btn jf-btn-secondary" data-jfe-action="cancel">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
-          '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 ' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.exportJournal', 'Export journal')) || 'Export journal') + '</button>' +
+          '<button type="submit" class="jf-btn jf-btn-primary" data-jfe-action="save">💾 ' + _esc(_jft('widget.journal.saveChanges', 'Save Changes')) + '</button>' +
+          '<button type="button" class="jf-btn jf-btn-secondary" data-jfe-action="cancel">' + _esc(_jft('common.cancel', 'Cancel')) + '</button>' +
+          '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 ' + _esc(_jft('widget.journal.exportJournal', 'Export journal')) + '</button>' +
         '</div>' +
       '</form>' +
     '</div>' +

@@ -1932,12 +1932,12 @@ function mountJournalWidget(slotEl, props) {
     : ('<!-- ── Finish Trip Action Banner (Active Trip Step 4) ── -->' +
       '<div class="jw-finish-trip-strip" style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 182, 212, 0.08) 100%); border:1px solid rgba(16, 185, 129, 0.35); border-radius:10px; margin-top:12px;">' +
         '<div>' +
-          '<strong style="font-size:12px; color:#fff; display:block;">🏁 Ready to wrap up?</strong>' +
-          '<span style="font-size:10.5px; color:var(--text-secondary,#94a3b8);">Finalize logbook entries &amp; view complete trip debrief.</span>' +
+          '<strong style="font-size:12px; color:#fff; display:block;">🏁 ' + _esc(_tt('Ready to wrap up?', '¿Listo para terminar?')) + '</strong>' +
+          '<span style="font-size:10.5px; color:var(--text-secondary,#94a3b8);">' + _esc(_tt('Finalize logbook entries & view complete trip debrief.', 'Finaliza las entradas del diario y consulta el resumen completo del viaje.')) + '</span>' +
         '</div>' +
         '<button type="button" class="jw-finish-btn" id="jw-finish-mission-btn" style="padding:8px 14px; border-radius:8px; font-weight:800; font-size:11.5px; color:#fff; background:linear-gradient(135deg,#10b981,#059669); border:1px solid #34d399; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(16,185,129,0.25);">' +
           '<span>🏁</span>' +
-          '<span>Finish Trip</span>' +
+          '<span>' + _esc(_tt('Finish Trip', 'Finalizar viaje')) + '</span>' +
         '</button>' +
       '</div>');
 
@@ -1946,29 +1946,29 @@ function mountJournalWidget(slotEl, props) {
     '<div class="jw-mini-view">' +
       '<div class="jw-mini-top-row">' +
         '<span class="jw-mini-trip-title">' + _esc(state.tripName || title) + '</span>' +
-        '<span class="jw-mini-day-badge">' + _esc(_dayLabel(activeDayKey)) + ' Active</span>' +
+        '<span class="jw-mini-day-badge">' + _esc(_dayLabel(activeDayKey)) + ' ' + _esc(_tt('Active', 'Activo')) + '</span>' +
       '</div>' +
       '<div class="jw-mini-stat-grid">' +
         '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.rating) + '</div><div class="jw-mini-stat-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '--') + '</div></div>' +
         '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.distance) + '</div><div class="jw-mini-stat-val accent">' + _esc(_formatUnit(dayData.distance, 'km', '--')) + '</div></div>' +
         '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.elevation) + '</div><div class="jw-mini-stat-val">' + _esc(_formatElevation(dayData.elevation, '--')) + '</div></div>' +
-        '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">Delta</div><div class="jw-mini-stat-val green">' + _esc(deltaVal || '--') + '</div></div>' +
+        '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(_tt('Delta', 'Delta')) + '</div><div class="jw-mini-stat-val green">' + _esc(deltaVal || '--') + '</div></div>' +
       '</div>' +
       '<div class="jw-mini-recent-moment">' +
-        '<span>📍</span><span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (latestMoment ? _esc(latestMoment.text + ' (' + latestMoment.time + ')') : 'No moments logged yet') + '</span>' +
+        '<span>📍</span><span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (latestMoment ? _esc(latestMoment.text + ' (' + latestMoment.time + ')') : _esc(_tt('No moments logged yet', 'Aún no hay momentos registrados'))) + '</span>' +
       '</div>' +
     '</div>' +
 
     '<!-- 2. Trip Header Banner (Editable Title, Desc & Photo URL) -->' +
     '<div class="jw-trip-banner-box">' +
-      '<div class="jw-trip-photo-preview" id="trip-cover-preview" title="Trip Cover Photo">' + coverHtml + '</div>' +
+      '<div class="jw-trip-photo-preview" id="trip-cover-preview" title="' + _esc(_tt('Trip Cover Photo', 'Foto de portada del viaje')) + '">' + coverHtml + '</div>' +
       '<div class="jw-trip-info-fields">' +
-        '<input type="text" class="jw-trip-name-input" id="trip-name-input" value="' + _esc(state.tripName || '') + '" placeholder="Trip Name..." aria-label="Trip Title" />' +
-        '<textarea class="jw-trip-desc-input" id="trip-desc-input" placeholder="Trip description, objectives, strategy...">' + _esc(state.tripDesc || '') + '</textarea>' +
+        '<input type="text" class="jw-trip-name-input" id="trip-name-input" value="' + _esc(state.tripName || '') + '" placeholder="' + _esc(_tt('Trip Name...', 'Nombre del viaje...')) + '" aria-label="' + _esc(_tt('Trip Title', 'Título del viaje')) + '" />' +
+        '<textarea class="jw-trip-desc-input" id="trip-desc-input" placeholder="' + _esc(_tt('Trip description, objectives, strategy...', 'Descripción del viaje, objetivos, estrategia...')) + '">' + _esc(state.tripDesc || '') + '</textarea>' +
         '<div class="jw-trip-photo-row">' +
           '<label for="trip-photo-url-input" class="jw-photo-label">' + _esc(dict.coverPhotoLabel) + '</label>' +
-          '<input type="text" class="jw-trip-photo-input" id="trip-photo-url-input" value="' + _esc(state.tripPhotoUrl || '') + '" placeholder="Paste image URL (https://images.unsplash.com/...)" />' +
-          '<button type="button" class="jw-photo-random-btn" id="trip-photo-random-btn" title="Random cover photo" aria-label="Random cover photo">🎲</button>' +
+          '<input type="text" class="jw-trip-photo-input" id="trip-photo-url-input" value="' + _esc(state.tripPhotoUrl || '') + '" placeholder="' + _esc(_tt('Paste image URL (https://images.unsplash.com/...)', 'Pega la URL de la imagen (https://images.unsplash.com/...)')) + '" />' +
+          '<button type="button" class="jw-photo-random-btn" id="trip-photo-random-btn" title="' + _esc(_tt('Random cover photo', 'Foto de portada aleatoria')) + '" aria-label="' + _esc(_tt('Random cover photo', 'Foto de portada aleatoria')) + '">🎲</button>' +
         '</div>' +
       '</div>' +
     '</div>' +
@@ -1984,7 +1984,7 @@ function mountJournalWidget(slotEl, props) {
         '<!-- Top Day Nav Bar -->' +
         '<div class="jw-top-bar">' +
           '<div class="jw-topbar-left">' +
-            '<div class="jw-top-bar-title" id="active-day-display-title">📅 Active Day Log (' + _esc(_dayLabel(activeDayKey)) + ')</div>' +
+            '<div class="jw-top-bar-title" id="active-day-display-title">📅 ' + _esc(_tt('Active Day Log', 'Registro del día activo')) + ' (' + _esc(_dayLabel(activeDayKey)) + ')</div>' +
             autofillBtnHtml +
           '</div>' +
           '<div class="day-nav" id="jw-day-nav-container">';
@@ -2012,7 +2012,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">1</span><span class="icon">📸</span><h3>' + _esc(dict.sec3Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + (moments.length > 0 ? 'done' : '') + '" id="moments-count-badge">' + (moments.length > 0 ? moments.length + ' logged' : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (moments.length > 0 ? 'done' : '') + '" id="moments-count-badge">' + (moments.length > 0 ? _esc(_tt('{n} logged', '{n} registrados').replace('{n}', String(moments.length))) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -2024,7 +2024,7 @@ function mountJournalWidget(slotEl, props) {
             '<div id="moments-container">';
 
   if (moments.length === 0) {
-    bodyHtml += '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No trail moments logged yet. Tap a 1-Tap Log chip above or add below.</div>';
+    bodyHtml += '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">' + _esc(_tt('No trail moments logged yet. Tap a 1-Tap Log chip above or add below.', 'Aún no hay momentos registrados. Toca un chip de registro rápido arriba o añade uno abajo.')) + '</div>';
   } else {
     for (var mi = 0; mi < moments.length; mi++) {
       var m = moments[mi];
