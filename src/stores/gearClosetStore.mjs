@@ -414,3 +414,16 @@ export default gearClosetStore;
 // exists for). Measured on the served app: the global is undefined before this
 // move and the store object after it.
 try { if (typeof window !== 'undefined') window.gearClosetStore = gearClosetStore; } catch (_) { /* noop */ }
+
+// Session revalidation (user report 2026-11: a closet changed on the phone or
+// another computer stayed invisible after a reload until the Gear Closet panel
+// was opened, because the panel was the only caller of `getGearLibraryFull`).
+// The domain-sync registry runs this at boot and when the tab returns to the
+// foreground; it goes through `refresh()` so the mutation epoch and tombstones
+// stay in charge. Optional: the store works without the registry.
+try {
+  if (typeof window !== 'undefined' && window.appDataStore
+      && typeof window.appDataStore.registerDomain === 'function') {
+    window.appDataStore.registerDomain({ id: 'gear', hydrate: refresh });
+  }
+} catch (_) { /* boot sync is progressive — the closet still reads locally */ }

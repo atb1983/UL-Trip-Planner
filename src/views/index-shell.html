@@ -2377,6 +2377,14 @@
             if (window.appDataStore && typeof window.appDataStore.preloadAppData === 'function') {
               window.appDataStore.preloadAppData();
             }
+            // Session-level revalidation: the boot pass asks the server for every
+            // registered domain (gear, favourites, planned trips), so a change
+            // made on another device or in the mobile app lands without opening
+            // the owning panel. Never blocks the mount — the device copy paints
+            // first and each domain announces its own update.
+            if (window.appDataStore && typeof window.appDataStore.startDomainSync === 'function') {
+              window.appDataStore.startDomainSync();
+            }
           } catch (_) { /* best-effort — panel falls back to empty state */ }
           return fontsReady.then(() => {
             // One-time reconcile of a stored trip's residue route association
