@@ -127,10 +127,14 @@ globalThis.tdFormatRouteDist = function tdFormatRouteDist(km) {
  * different kilometres for the same trip.
  *
  * Order: the trip's own `state.distance` first — the Details picker, the
- * suggested presets and an applied route all write it — then the MANUAL chain,
- * measured through `RouteUiHelpers.orderedTripPoints` (the same resolver the map
- * card and the offline area use, so this cannot disagree with the map about
- * which points the trip declares). Both paths format through
+ * manual pick in the Details popover (`distanceSource === 'manual'`) and an
+ * applied saved route (`routeId`) own the number — then the CHAIN measured from
+ * the located points, which outranks a STALE estimate: a preset's "15 km" used
+ * to outlive the destination that made the trip 160 km, so the Summary row read
+ * 15,0 km beside a map overlay reading 160.3 km (user report 2026-11-10). The
+ * chain is measured through `RouteUiHelpers.orderedTripPoints` (the same
+ * resolver the map card and the offline area use, so this cannot disagree with
+ * the map about which points the trip declares), and both paths format through
  * `tdFormatRouteDist`, so the unit preference applies to a manual trip too.
  * Returns '' when the trip has no distance at all — the caller decides which
  * empty-state copy fits ("Optional" in the summary, "No distance set" on the
@@ -143,22 +147,32 @@ globalThis.tdTripDistanceLabel = function tdTripDistanceLabel(state) {
       ? tdFormatRouteDist(km)
       : (Number(km).toFixed(1) + ' km');
   };
-  if (typeof state.distance === 'number' && state.distance > 0) return fmt(state.distance);
+  var own = (typeof state.distance === 'number' && isFinite(state.distance) && state.distance > 0)
+    ? state.distance : 0;
+  // A number the user typed, or one a route actually measured, is an answer —
+  // not an estimate — so it wins even when the chain could be measured too.
+  if (own > 0 && (state.distanceSource === 'manual' || state.routeId)) return fmt(own);
   var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
-  if (!RU || typeof RU.orderedTripPoints !== 'function'
-      || typeof RU.haversineKm !== 'function') return '';
-  var pts = [];
-  try { pts = RU.orderedTripPoints(state) || []; } catch (_) { pts = []; }
-  pts = pts.filter(function (p) {
-    return p && typeof p.lat === 'number' && typeof p.lon === 'number'
-      && isFinite(p.lat) && isFinite(p.lon);
-  });
-  if (pts.length < 2) return '';
-  var totalKm = 0;
-  for (var i = 1; i < pts.length; i++) {
-    totalKm += RU.haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+  if (RU && typeof RU.orderedTripPoints === 'function'
+      && typeof RU.haversineKm === 'function') {
+    var pts = [];
+    try { pts = RU.orderedTripPoints(state) || []; } catch (_) { pts = []; }
+    pts = pts.filter(function (p) {
+      return p && typeof p.lat === 'number' && typeof p.lon === 'number'
+        && isFinite(p.lat) && isFinite(p.lon);
+    });
+    if (pts.length >= 2) {
+      var totalKm = 0;
+      for (var i = 1; i < pts.length; i++) {
+        totalKm += RU.haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+      }
+      // A chain of coincident points measures 0 km, which is no answer at all:
+      // fall through to the trip's own number instead of printing "0 km".
+      if (totalKm > 0) return fmt(totalKm);
+    }
   }
-  return fmt(totalKm);
+  if (own > 0) return fmt(own);
+  return '';
 };
 
 /**
@@ -375,6 +389,7 @@ globalThis.tdClearForm = function tdClearForm(canvasEl) {
   state.durationSource = '';
   state.tripName = '';
   state.distance = 0;
+  state.distanceSource = '';
   state.packWeight = 0;
   state.notes = '';
   state.forecastSource = '';

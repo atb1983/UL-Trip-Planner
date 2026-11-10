@@ -3211,18 +3211,29 @@ async function runTests() {
 
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const kids = (container && container._children) || [];
+    // The verbs live in ONE group, so the lookup walks into it.
     const byClass = function (n) {
-      return kids.filter(function (c) { return String(c.className || '').indexOf(n) !== -1; });
+      var out = [];
+      (function walk(nodes) {
+        (nodes || []).forEach(function (c) {
+          var tokens = String(c.className || '').split(/\s+/);
+          if (tokens.indexOf(n) !== -1) out.push(c);
+          walk(c._children);
+        });
+      })(kids);
+      return out;
     };
-    const moreBtns = byClass('td-suggested-more');
+    const actionGroups = byClass('td-suggested-actions');
     const refreshBtns = byClass('td-suggested-refresh');
-    t.assert(kids.length > 0 && moreBtns.length === 1,
-      'the row renders its chips and one More-ideas door (got ' + kids.length + ' children)');
-    t.assert(kids[kids.length - 1] === moreBtns[0],
-      'More ideas is the LAST control — it sits at the right edge');
+    const configBtns = byClass('td-suggested-config');
+    t.assert(kids.length > 0 && actionGroups.length === 1,
+      'the row renders its chips and ONE verbs group (got ' + kids.length + ' children)');
+    t.assert(kids[kids.length - 1] === actionGroups[0],
+      'the verbs group is the LAST control — it sits at the right edge');
     t.assert(refreshBtns.length === 1, 'the refresh control is rendered (got ' + refreshBtns.length + ')');
-    t.assert(refreshBtns[0] && kids.indexOf(refreshBtns[0]) === kids.length - 2,
-      'refresh sits immediately before More ideas, after the chips');
+    t.assert(configBtns.length === 1
+      && String(configBtns[0].getAttribute('aria-label') || '').length > 0,
+      'the ideas-settings door is an ICON with an accessible name, not a second "More ideas" label');
 
     const isChip = function (c) { return !!(c.getAttribute && c.getAttribute('data-suggested')); };
     const descOf = function (chip) {
@@ -3263,9 +3274,15 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const row2 = sb2.canvas.querySelector('#td-suggested-presets');
     const kids2 = (row2 && row2._children) || [];
-    t.assert(kids2.filter(function (c) {
-      return String(c.className || '').indexOf('td-suggested-refresh') !== -1;
-    }).length === 0,
+    const refreshIn2 = (function walk(nodes) {
+      var out = [];
+      (nodes || []).forEach(function (c) {
+        if (String(c.className || '').indexOf('td-suggested-refresh') !== -1) out.push(c);
+        out = out.concat(walk(c._children));
+      });
+      return out;
+    })(kids2);
+    t.assert(refreshIn2.length === 0,
       'one saved place → nothing to re-deal → no refresh control');
   });
 
@@ -3357,10 +3374,16 @@ async function runTests() {
     // Deferred init renders the ideas row.
     await new Promise(function (r) { setTimeout(r, 10); });
     const row = sb.canvas.querySelector('#td-suggested-presets');
-    const doorBtn = row && row._children && row._children.filter(function (c) {
-      return String(c.className || '').indexOf('td-suggested-more') !== -1;
-    })[0];
-    t.assert(!!doorBtn, 'the 💡 More-ideas door is rendered as the row entry point');
+    const doorBtn = (function find(nodes) {
+      for (var i = 0; i < (nodes || []).length; i++) {
+        var c = nodes[i];
+        if (String(c.className || '').indexOf('td-suggested-config') !== -1) return c;
+        var hit = find(c._children);
+        if (hit) return hit;
+      }
+      return null;
+    })(row && row._children);
+    t.assert(!!doorBtn, 'the ⚙ ideas-settings door is rendered as the row entry point');
 
     const beforeActivity = st.activity;
     const beforeDestination = st.destination;
@@ -3383,7 +3406,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
     i18n['designer.preset.suggest.relax'] = { en: 'Relaxing Getaway', es: 'Escapada relajante' };
     i18n['designer.what.activity.walk'] = { en: 'Walk', es: 'Caminar' };
-    i18n['designer.presets.moreIdeas'] = { en: 'More ideas', es: 'Mas ideas' };
+    i18n['designer.presets.configAria'] = { en: 'Idea settings', es: 'Ajustes de ideas' };
 
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     // One favourite place with a theme tag: the exact field chain Inspiration's
@@ -3401,18 +3424,20 @@ async function runTests() {
     const kids = (container && container._children) || [];
     t.assert(kids.length > 0, 'the idea row mounted chips');
     const last = kids[kids.length - 1];
-    t.assert(last && String(last.className || '').indexOf('td-suggested-more') !== -1,
-      'More ideas trails the row (last child is the ideas entry point)');
-    const ico = ((last && last._children) || []).filter(function (c) {
-      return String(c.className || '').indexOf('td-suggested-more-ico') !== -1;
+    t.assert(last && String(last.className || '').indexOf('td-suggested-actions') !== -1,
+      'the verbs group trails the row (last child is the ideas entry point)');
+    const configBtn = ((last && last._children) || []).filter(function (c) {
+      return String(c.className || '').indexOf('td-suggested-config') !== -1;
     })[0];
-    t.assert(ico && String(ico.textContent || ico._text || '') === '💡',
-      'the entry point wears the Inspiration glyph');
-    const moreLabel = ((last && last._children) || []).filter(function (c) {
-      return String(c.className || '').indexOf('td-suggested-more-label') !== -1;
+    t.assert(configBtn, 'the ideas-settings door sits in that group');
+    const ico = ((configBtn && configBtn._children) || []).filter(function (c) {
+      return String(c.className || '').indexOf('td-suggested-config-ico') !== -1;
     })[0];
-    t.assert(moreLabel && String(moreLabel.textContent || moreLabel._text || '') === 'Mas ideas',
-      'the entry point is localized');
+    t.assert(ico && String(ico.textContent || ico._text || '') === '⚙️',
+      'the entry point is a configuration icon, not an ideas label');
+    t.assert(String(configBtn.getAttribute('aria-label') || '') === 'Ajustes de ideas',
+      'the icon carries a localized accessible name (got '
+        + String(configBtn.getAttribute('aria-label')) + ')');
 
     // (b) The chip carries the place's theme AND the place.
     const chip = kids.filter(function (c) {
@@ -4005,11 +4030,19 @@ async function runTests() {
       'and never just disappears (the row stays on screen)');
     let opened = null;
     sb.sandbox.window.globalOpenWidgetFullPanel = function (id) { opened = id; };
-    const more = byClass('td-suggested-more')[0];
-    t.assert(more, 'the empty row offers More ideas');
+    const more = (function find(nodes) {
+      for (var i = 0; i < (nodes || []).length; i++) {
+        var c = nodes[i];
+        if (String(c.className || '').indexOf('td-suggested-config') !== -1) return c;
+        var hit = find(c._children);
+        if (hit) return hit;
+      }
+      return null;
+    })(container()._children);
+    t.assert(more, 'the empty row offers the ideas-settings door');
     (more._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(opened === 'Inspiration',
-      'More ideas opens the Inspiration surface rather than a second idea generator (got ' + opened + ')');
+      'the ⚙ door opens the Inspiration surface rather than a second idea generator (got ' + opened + ')');
   });
 
   // Group 22b — the quick-preset popover describes the trip in LABELS.
@@ -4688,7 +4721,7 @@ async function runTests() {
     const chips = (container && container._children) || [];
     const chipEls = chips.filter(function (c) { return c.getAttribute && c.getAttribute('data-suggested'); });
     t.assert(chipEls.length === 6, '6 suggested chips render with personalization data present (got ' + chipEls.length + ')');
-    t.assert(chips[chips.length - 1] && String(chips[chips.length - 1].className || '').indexOf('td-suggested-more') !== -1,
+    t.assert(chips[chips.length - 1] && String(chips[chips.length - 1].className || '').indexOf('td-suggested-actions') !== -1,
       'the ideas entry point trails the row');
     // Chips sort with the user's trip-count order (hike×3) first: the two
     // leading hike archetypes challenge + scenic, then the other activities,
@@ -12631,6 +12664,37 @@ async function runTests() {
     st.distance = 160.5;
     t.assert(label() === '161 km', 'the trip\u2019s own distance wins (got ' + label() + ')');
 
+    // (a2) The REPORTED bug (2026-11-10): a preset left the estimate at 15 km,
+    //      the reader then picked a destination 160 km away, and the Summary
+    //      row kept saying 15,0 km while the map overlay measured 160.3 km.
+    //      With a located chain, a stale estimate loses.
+    st.origin = 'Madrid';
+    st.originLat = 40.4168;
+    st.originLon = -3.7038;
+    st.destination = 'Toledo';
+    st.destinationLat = 39.8628;
+    st.destinationLon = -4.0273;
+    st.distance = 15;
+    t.assert(label() !== '15 km' && /^[\d.,]+ km$/.test(label()),
+      'a stale estimate does not outlive the chain (got ' + label() + ')');
+    const chainKm = sb.sandbox.window.RouteUiHelpers
+      .haversineKm(40.4168, -3.7038, 39.8628, -4.0273);
+    const fmtKm = (typeof sb.sandbox.tdFormatRouteDist === 'function')
+      ? sb.sandbox.tdFormatRouteDist(chainKm) : (chainKm.toFixed(1) + ' km');
+    t.assert(label() === fmtKm,
+      'the chain measurement is the answer (got ' + label() + ' vs ' + fmtKm + ')');
+    // A distance the reader TYPED is an override, not an estimate.
+    st.distanceSource = 'manual';
+    t.assert(label() === sb.sandbox.tdFormatRouteDist(15),
+      'a manual distance still outranks the chain (got ' + label() + ')');
+    st.distanceSource = '';
+    // An applied saved route measured its own distance — keep it.
+    st.distance = 12.4;
+    st.routeId = 'route-1';
+    t.assert(label() === '12.4 km', 'an applied route keeps its routed distance (got ' + label() + ')');
+    st.routeId = '';
+    st.distance = 0;
+
     // (b) A MANUAL trip (state.distance 0, the designer's default): measured
     //     from the declared chain, in the same unit formatter as (a).
     st.distance = 0;
@@ -20244,7 +20308,7 @@ async function runTests() {
       'both When chip groups carry a keyed aria-label');
     for (const k of ['designer.when.group.start', 'designer.when.group.duration',
       'designer.when.seg.startAria', 'designer.when.seg.durationAria',
-      'designer.presets.moreIdeas',
+      'designer.presets.configAria',
       'designer.who.add', 'designer.who.addAria', 'designer.who.selected']) {
       t.assert(!!viewDict[k] && typeof viewDict[k].es === 'string' && viewDict[k].es.length > 1,
         k + ' exists in both locales (view dict)');
