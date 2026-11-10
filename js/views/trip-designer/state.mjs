@@ -970,17 +970,17 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          comparison instead of two blocks. Buttons, not tiles: the 44px touch
          target is kept, the card chrome is not. -->
     <div class="td-env-actions" id="td-env-actions" hidden>
-      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time" data-i18n-aria-label="designer.env.applyRecStart">
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply Best Start" data-i18n-aria-label="designer.env.applyRecStart">
         <span class="td-env-pill-ico" aria-hidden="true">🕘</span>
         <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Best Start</span>
           <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
         </span>
       </button>
-      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time" data-i18n-aria-label="designer.env.applyRecReturn">
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply Best Return" data-i18n-aria-label="designer.env.applyRecReturn">
         <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
         <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended return</span>
+          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Best Return</span>
           <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
         </span>
       </button>
