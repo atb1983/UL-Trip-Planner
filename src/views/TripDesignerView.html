@@ -3137,8 +3137,11 @@
     color: var(--td-text-tertiary, #64748b);
     align-self: center;
   }
-  .td-suggested-more {
+  .td-suggested-more,
+  .td-suggested-refresh {
     display: inline-flex;
+    flex: 0 0 auto;
+    white-space: nowrap;
     align-items: center;
     gap: 6px;
     margin: 0;
@@ -3156,12 +3159,14 @@
   }
   /* The 💡 is the Inspiration surface's own badge glyph — the entry point
      wears the destination's mark, so the promise and the place read as one. */
-  .td-suggested-more-ico {
+  .td-suggested-more-ico,
+  .td-suggested-refresh-ico {
     font-size: 13px;
     line-height: 1;
     font-variant-emoji: emoji;
   }
-  .td-suggested-more:focus-visible {
+  .td-suggested-more:focus-visible,
+  .td-suggested-refresh:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
   }
@@ -10544,6 +10549,8 @@
     'designer.presets.noneAvailable': { en: 'No ideas for your active activities', es: 'No hay ideas para tus actividades activas' },
     'designer.presets.noPlaces': { en: 'Ideas start from a place you save', es: 'Las ideas parten de un lugar que guardes' },
     'designer.presets.moreIdeas': { en: 'More ideas', es: 'Más ideas' },
+    'designer.presets.refreshIdeas': { en: 'New ideas', es: 'Nuevas ideas' },
+    'designer.presets.refreshIdeasAria': { en: 'Show other trip ideas', es: 'Mostrar otras ideas de viaje' },
     'designer.presets.pickPlace': { en: 'pick a place', es: 'elige un lugar' },
     'designer.preset.info.trip': { en: 'Trip: ', es: 'Viaje: ' },
     'designer.preset.info.dest': { en: 'Destination: ', es: 'Destino: ' },

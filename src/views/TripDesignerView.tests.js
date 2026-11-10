@@ -3194,6 +3194,81 @@ async function runTests() {
       'named custom activity renders its own name + intensity (got: ' + namedCustom + ')');
   });
 
+  // The row's verbs trail the ideas (user request: More ideas to the right),
+  // and one of them re-deals them: 🔄 shows OTHER ideas from the same saved
+  // places without touching the trip being built.
+  await tester.group('Idea row: verbs trail the chips; refresh re-deals the places', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage.setItem('td_favourite_places', JSON.stringify([
+      { id: 'f1', name: 'Alpine Meadow' },
+      { id: 'f2', name: 'River Loop' },
+      { id: 'f3', name: 'Ridge Ramble' },
+    ]));
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const kids = (container && container._children) || [];
+    const byClass = function (n) {
+      return kids.filter(function (c) { return String(c.className || '').indexOf(n) !== -1; });
+    };
+    const moreBtns = byClass('td-suggested-more');
+    const refreshBtns = byClass('td-suggested-refresh');
+    t.assert(kids.length > 0 && moreBtns.length === 1,
+      'the row renders its chips and one More-ideas door (got ' + kids.length + ' children)');
+    t.assert(kids[kids.length - 1] === moreBtns[0],
+      'More ideas is the LAST control — it sits at the right edge');
+    t.assert(refreshBtns.length === 1, 'the refresh control is rendered (got ' + refreshBtns.length + ')');
+    t.assert(refreshBtns[0] && kids.indexOf(refreshBtns[0]) === kids.length - 2,
+      'refresh sits immediately before More ideas, after the chips');
+
+    const isChip = function (c) { return !!(c.getAttribute && c.getAttribute('data-suggested')); };
+    const descOf = function (chip) {
+      const d = ((chip && chip._children) || []).filter(function (c) {
+        return String(c.className || '') === 'pd';
+      })[0];
+      return d ? String(d.textContent || d._text || '') : '';
+    };
+    const beforeNodes = kids.filter(isChip);
+    const before = beforeNodes.map(descOf);
+    const lenBefore = kids.length;
+    const st = sb.sandbox.window.__tripDesignerState;
+    const beforeActivity = st.activity;
+    const beforeDestination = st.destination;
+
+    (refreshBtns[0]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+
+    const rowAfter = sb.canvas.querySelector('#td-suggested-presets');
+    const kidsAfter = (rowAfter && rowAfter._children) || [];
+    const fresh = kidsAfter.length > lenBefore ? kidsAfter.slice(lenBefore) : kidsAfter;
+    const afterNodes = fresh.filter(isChip);
+    const after = afterNodes.map(descOf);
+    t.assert(afterNodes.length === beforeNodes.length,
+      'the re-deal keeps one chip per shape (' + beforeNodes.length + ' → ' + afterNodes.length + ')');
+    t.assert(before.join('|') !== after.join('|'),
+      'the re-deal dresses the shapes with OTHER places (before: ' + before.join(' | ')
+        + ' / after: ' + after.join(' | ') + ')');
+    t.assert(st.activity === beforeActivity && st.destination === beforeDestination,
+      'the re-deal never touches the trip being built');
+
+    // One place is nothing to re-deal: the control is not offered.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb2.sandbox.window.localStorage.setItem('td_favourite_places', JSON.stringify([
+      { id: 'f1', name: 'Alpine Meadow' },
+    ]));
+    runDesigner(sb2);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const row2 = sb2.canvas.querySelector('#td-suggested-presets');
+    const kids2 = (row2 && row2._children) || [];
+    t.assert(kids2.filter(function (c) {
+      return String(c.className || '').indexOf('td-suggested-refresh') !== -1;
+    }).length === 0,
+      'one saved place → nothing to re-deal → no refresh control');
+  });
+
   // 1 preset remains: Custom. The 🪄 trip-idea tile was retired (user request),
   // and dayhike, quickfix, weekend, backcountry, thruhike were removed earlier.
   // Covers:
@@ -3301,10 +3376,10 @@ async function runTests() {
       'source: the modal module and its markup are gone, not merely unused');
   });
 
-  // The idea row: the entry point LEADS it, wears the Inspiration glyph, and
-  // every chip carries the theme + place it is dressed with — and all of that
-  // speaks the active locale.
-  await tester.group('Idea row: More ideas leads, chips carry theme + place, localized', async (t) => {
+  // The idea row: the entry point TRAILS it (user request: More ideas belongs
+  // at the right), wears the Inspiration glyph, and every chip carries the
+  // theme + place it is dressed with — and all of that speaks the locale.
+  await tester.group('Idea row: More ideas trails, chips carry theme + place, localized', async (t) => {
     const i18n = minimalI18nDict();
     i18n['designer.preset.suggest.relax'] = { en: 'Relaxing Getaway', es: 'Escapada relajante' };
     i18n['designer.what.activity.walk'] = { en: 'Walk', es: 'Caminar' };
@@ -3321,19 +3396,19 @@ async function runTests() {
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
     await new Promise(function (r) { setTimeout(r, 10); });
 
-    // (a) The entry point is FIRST in the row and carries the 💡 mark.
+    // (a) The entry point TRAILS the row and carries the 💡 mark.
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const kids = (container && container._children) || [];
     t.assert(kids.length > 0, 'the idea row mounted chips');
-    const first = kids[0];
-    t.assert(first && String(first.className || '').indexOf('td-suggested-more') !== -1,
-      'More ideas leads the row (first child is the ideas entry point)');
-    const ico = ((first && first._children) || []).filter(function (c) {
+    const last = kids[kids.length - 1];
+    t.assert(last && String(last.className || '').indexOf('td-suggested-more') !== -1,
+      'More ideas trails the row (last child is the ideas entry point)');
+    const ico = ((last && last._children) || []).filter(function (c) {
       return String(c.className || '').indexOf('td-suggested-more-ico') !== -1;
     })[0];
     t.assert(ico && String(ico.textContent || ico._text || '') === '💡',
       'the entry point wears the Inspiration glyph');
-    const moreLabel = ((first && first._children) || []).filter(function (c) {
+    const moreLabel = ((last && last._children) || []).filter(function (c) {
       return String(c.className || '').indexOf('td-suggested-more-label') !== -1;
     })[0];
     t.assert(moreLabel && String(moreLabel.textContent || moreLabel._text || '') === 'Mas ideas',
@@ -4613,8 +4688,8 @@ async function runTests() {
     const chips = (container && container._children) || [];
     const chipEls = chips.filter(function (c) { return c.getAttribute && c.getAttribute('data-suggested'); });
     t.assert(chipEls.length === 6, '6 suggested chips render with personalization data present (got ' + chipEls.length + ')');
-    t.assert(chips[0] && String(chips[0].className || '').indexOf('td-suggested-more') !== -1,
-      'the ideas entry point leads the row');
+    t.assert(chips[chips.length - 1] && String(chips[chips.length - 1].className || '').indexOf('td-suggested-more') !== -1,
+      'the ideas entry point trails the row');
     // Chips sort with the user's trip-count order (hike×3) first: the two
     // leading hike archetypes challenge + scenic, then the other activities,
     // and the third hike shape (expedition) DEMOTED to the end — the
