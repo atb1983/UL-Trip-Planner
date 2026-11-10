@@ -330,6 +330,19 @@ function buildWidgetHtml(props) {
         + '<span class="wc-today-name">' + _actGlyph(current.activity) + _esc(current.name) + '</span>'
         + '<span class="wc-today-when">' + _esc(_progress(current, todayMs) + ' \u00b7 ' + _endsIn(current, todayMs)) + '</span>'
         + '</button>';
+      // A trip is RUNNING right now (user request 2026-11: "if there is an
+      // active trip we can resume it from here"). The today block opens the
+      // panel; this is the other thing a live trip affords — going back to it.
+      // It is a sibling button, never a nested one, so both stay valid targets.
+      // The label is the DASHBOARD's own resume string (declared in both
+      // locales), so the card and the hero name the same action with the same
+      // words instead of growing a second, half-translated key.
+      body += '<div class="wc-actions">'
+        + '<button type="button" class="wc-resume" data-wc-action="resume">'
+        + '<span class="wc-resume-ico" aria-hidden="true">▶</span>'
+        + _esc(_t('dashboard.hero.action.resumeAria', 'Resume your active trip'))
+        + '</button>'
+        + '</div>';
     } else {
       body += '<div class="wc-today wc-today--none">'
         + '<span class="wc-today-top"><span class="wc-today-k">' + _esc(_t('widget.calendar.today', 'Today')) + '</span></span>'
@@ -377,11 +390,31 @@ function mountCalendarWidget(slotEl, props) {
       if (!el) return;
       var action = el.getAttribute('data-wc-action');
       // 'add' runs the panel's own add flow (the create gate + the designer
-      // seam live there); 'open' just opens the panel.
+      // seam live there); 'resume' hands the shell back to the running trip;
+      // 'open' just opens the panel.
+      if (action === 'resume') { _resumeCurrentTrip(); return; }
       _openPanel(action === 'add' ? { openAdd: true } : undefined);
     };
     slotEl.addEventListener('click', slotEl._wcOnClick);
   }
+}
+
+/**
+ * Go back to the trip that is running: flipping the shell to 'deployed' is the
+ * SAME transition the dashboard hero's Resume and the designer's CREATE TRIP
+ * use, so the Active Trip canvas mounts through one owner rather than a
+ * private mount here. No shell on the page (unit sandbox) → open the panel,
+ * which is the card's ordinary route and never a dead tap.
+ */
+function _resumeCurrentTrip() {
+  try {
+    if (typeof window !== 'undefined' && window.globalShellMode &&
+        typeof window.globalShellMode.set === 'function') {
+      window.globalShellMode.set('deployed');
+      return;
+    }
+  } catch (_) { /* fall through to the panel */ }
+  _openPanel();
 }
 
 function unmountCalendarWidget(slotEl) {

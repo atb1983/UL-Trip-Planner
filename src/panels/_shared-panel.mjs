@@ -1798,8 +1798,48 @@ function _tripDetailNum(trip, keys) {
    * that this label is NOT the app's Start Trip — that one lives on the Active
    * Trip hero (`at.cta.startTrip`) and flips the trip to active on trail.
    */
+  /**
+   * Is this trip RUNNING today? The calendar's own classification compares the
+   * local calendar day against the trip's range and an explicit `inProgress`
+   * marker, so the trip-detail CTA states the same fact the digest row states
+   * (user request 2026-11: "if detecting current trip here instead of start it
+   * should say resume, and allow us to resume the trip").
+   */
+  function _tripIsCurrent(trip) {
+    if (!trip) return false;
+    if (trip.status === 'inProgress' || trip.status === 'active') return true;
+    var start = typeof trip.startDate === 'string' ? trip.startDate : '';
+    if (!start) return false;
+    var end = (typeof trip.endDate === 'string' && trip.endDate) ? trip.endDate : start;
+    var d = new Date();
+    var today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return start <= today && end >= today;
+  }
+
+  /**
+   * Resume the trip that is already running: hand the shell back to 'deployed',
+   * the SAME transition the dashboard hero's Resume uses, so the Active Trip
+   * canvas mounts through its one owner. Returns false when the shell bridge is
+   * absent, and the caller keeps its ordinary behaviour.
+   */
+  function _resumeRunningTrip() {
+    try {
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('deployed');
+        if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+          window.globalRightInspector.closeSubPanel();
+        }
+        return true;
+      }
+    } catch (_) { /* the caller falls through to the old action */ }
+    return false;
+  }
+
   function _tripDetailReplan(trip) {
     if (!trip || typeof window === 'undefined') return;
+    // A trip that is ALREADY RUNNING is not replanned or started again: the
+    // button resumes it (user request 2026-11).
+    if (_tripIsCurrent(trip) && _resumeRunningTrip()) return;
     // THE GATE. Beyond the forecast window there is nothing to start a trip
     // against, so refuse in words rather than opening a designer for a departure
     // no forecast can describe.
@@ -1822,7 +1862,13 @@ function _tripDetailNum(trip, keys) {
     html += '<div class="trip-detail-actions">'
       + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-calendar" data-trip-detail-calendar="1">📅 ' + t('panel.history.calendar', 'Add to Google Calendar') + '</button>'
       + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-share" data-trip-detail-share="1">📤 ' + t('panel.history.share', 'Share') + '</button>'
-      + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">🔁 ' + t('panel.history.replan', 'Start trip') + '</button>'
+      + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">'
+        + (_tripIsCurrent(trip)
+          // Same words the dashboard hero uses for the same action, so the
+          // label is localized in both locales without a second key.
+          ? '▶ ' + t('dashboard.hero.action.resumeAria', 'Resume your active trip')
+          : '🔁 ' + t('panel.history.replan', 'Start trip'))
+      + '</button>'
       + '</div>';
     var inspector = window.globalRightInspector;
     if (!inspector || typeof inspector.openSubPanel !== 'function') return null;
