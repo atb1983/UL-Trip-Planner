@@ -256,6 +256,23 @@
     });
   }
 
+  // Read-only seam for surfaces that want to offer the SAME ideas this engine
+  // generates (the Trip Designer's suggested row). Returns badge names + icons,
+  // never images or place data; the caller owns whatever it prefills.
+  window.globalGetInspirationCategories = function globalGetInspirationCategories() {
+    return _InspirationCategories.map(function (c) {
+      var enabled = false;
+      try { enabled = !!c.isEnabled(); } catch (_e) { enabled = false; }
+      return {
+        key: c.key,
+        label: c.label,
+        icon: c.icon,
+        badges: (c.badges || []).slice(),
+        enabled: enabled
+      };
+    });
+  };
+
   // Lazily creates a singleton body-appended popover. The element is
   // reused across opens so we don't leak DOM nodes across re-renders.
   function _inspirationEnsurePopoverEl() {

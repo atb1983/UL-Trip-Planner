@@ -3399,6 +3399,109 @@ async function runTests() {
       'source: the modal module and its markup are gone, not merely unused');
   });
 
+  // The suggested row follows the INSPIRATION engine when it is on the page
+  // (user report 2026-11-10: "I usually get the same ideas, bike tour,
+  // expedition lite, peak challenge … the inspiration widget provides more
+  // ideas"). The six archetypes are only the fallback for surfaces without it.
+  await tester.group('Idea row: drawn from the Inspiration engine when it is present', async (t) => {
+    const i18n = minimalI18nDict();
+    i18n['panel.inspirationConfig.celestial.title'] = { en: 'Celestial Windows', es: 'Ventanas celestes' };
+    i18n['panel.inspirationConfig.moon.title'] = { en: 'Moon Phases', es: 'Fases lunares' };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // The engine's read-only seam (inspirationWidget.js).
+    sb.sandbox.window.globalGetInspirationCategories = function () {
+      return [
+        { key: 'celestial', label: 'Celestial Windows', icon: '🌌', badges: ['CELESTIAL WINDOW'], enabled: true },
+        { key: 'moon', label: 'Moon Phases', icon: '🌙', badges: ['NEW MOON', 'FULL MOON', 'QUARTER MOON'], enabled: true },
+        { key: 'photo', label: 'Photography', icon: '📸', badges: ['GOLDEN HOUR'], enabled: true }
+      ];
+    };
+    sb.sandbox.window.localStorage.setItem('td_favourite_places', JSON.stringify([
+      { name: 'Alpine Meadow', tags: ['Waterfall'] },
+      { name: 'River Bend' }
+    ]));
+    sb.sandbox.window.__tripDesignerLocale = 'es';
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
+    await new Promise(function (r) { setTimeout(r, 10); });
+
+    const row = sb.canvas.querySelector('#td-suggested-presets');
+    const kids = (row && row._children) || [];
+    const isChip = function (c) { return !!(c.getAttribute && c.getAttribute('data-suggested')); };
+    const chips = kids.filter(isChip);
+    const ids = chips.map(function (c) { return c.getAttribute('data-suggested'); });
+    t.assert(ids.length === 3 && ids.indexOf('insp-celestial') !== -1
+      && ids.indexOf('insp-moon') !== -1,
+      'one idea per enabled category (got ' + ids.join(', ') + ')');
+    t.assert(ids.indexOf('relax') === -1 && ids.indexOf('biketour') === -1,
+      'the static archetypes are the fallback, not the menu (got ' + ids.join(', ') + ')');
+
+    const textIn = function (chip, cls) {
+      const el = ((chip && chip._children) || []).filter(function (c) {
+        return String(c.className || '').indexOf(cls) !== -1;
+      })[0];
+      return el ? String(el.textContent || el._text || '') : '';
+    };
+    const chipById = function (list, id) {
+      return list.filter(function (c) { return c.getAttribute('data-suggested') === id; })[0];
+    };
+    const moon = chipById(chips, 'insp-moon');
+    t.assert(textIn(moon, 'pn') === 'Fases lunares',
+      'the chip borrows the Configuration panel localized label (got ' + textIn(moon, 'pn') + ')');
+    t.assert(textIn(moon, 'pd').indexOf('FULL MOON') !== -1,
+      'the caption leads with the engine badge (got ' + textIn(moon, 'pd') + ')');
+    t.assert(textIn(moon, 'pd').indexOf('River Bend') !== -1,
+      'and still names the place it is dressed with (got ' + textIn(moon, 'pd') + ')');
+
+    const findCls = function (nodes, cls) {
+      for (var i = 0; i < (nodes || []).length; i++) {
+        var c = nodes[i];
+        if (String(c.className || '').split(/\s+/).indexOf(cls) !== -1) return c;
+        var hit = findCls(c._children, cls);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const refresh = findCls(kids, 'td-suggested-refresh');
+    t.assert(!!refresh, 'the re-deal control is offered');
+    const lenBefore = kids.length;
+    (refresh._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const rowAfter = sb.canvas.querySelector('#td-suggested-presets');
+    const afterKids = (rowAfter && rowAfter._children) || [];
+    const fresh = afterKids.length > lenBefore ? afterKids.slice(lenBefore) : afterKids;
+    const moonAfter = chipById(fresh.filter(isChip), 'insp-moon');
+    t.assert(!!moonAfter && textIn(moonAfter, 'pd').indexOf('FULL MOON') === -1,
+      'the engine badge rotates with the deal (got ' + textIn(moonAfter, 'pd') + ')');
+  });
+
+  // The Plan band is ONE card (user request 2026-11-10: combine the nowcast
+  // with Quick Risks): the nowcast sits above the collapsible risk rows, and
+  // the card is on screen while EITHER of them has something to say.
+  await tester.group('Plan band: the nowcast and Quick Risks are one card', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    t.assert(/data-env-band-needs="td-env-risks"/.test(stateSrc),
+      'the band is gated by the ONE plan card');
+    t.assert(/id="td-env-risks"[\s\S]*?id="td-nowcast"[\s\S]*?id="td-env-risks-body"/.test(stateSrc),
+      'the nowcast is a row of the card, above its collapsible body');
+    const cardEl = { hidden: true, _tdRiskCount: 0 };
+    const nowcastEl = { hidden: false };
+    const fake = { querySelector: function (sel) {
+      if (sel === '#td-env-risks') return cardEl;
+      if (sel === '#td-nowcast') return nowcastEl;
+      return null;
+    } };
+    sb.sandbox.tdEnvSyncPlanCard(fake);
+    t.assert(cardEl.hidden === false, 'a nowcast alone keeps the card on screen');
+    nowcastEl.hidden = true;
+    sb.sandbox.tdEnvSyncPlanCard(fake);
+    t.assert(cardEl.hidden === true, 'nothing to say → the card is hidden');
+    cardEl._tdRiskCount = 2;
+    sb.sandbox.tdEnvSyncPlanCard(fake);
+    t.assert(cardEl.hidden === false, 'risk rows keep it on screen');
+  });
+
   // The idea row: the entry point TRAILS it (user request: More ideas belongs
   // at the right), wears the Inspiration glyph, and every chip carries the
   // theme + place it is dressed with — and all of that speaks the locale.

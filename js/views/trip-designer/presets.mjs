@@ -343,10 +343,73 @@ function _tdPresetCrewText(crew) {
   return '';
 }
 
+// The row's ideas when the Inspiration engine is on the page: one per ENABLED
+// category (the reader's own Preferences decide which), titled with the
+// category and dressed with that category's current badge. This is why the row
+// no longer answers "Peak Challenge / Bike Tour" every time — those are the
+// fallback shapes, used only when the engine is absent.
+function _tdReadInspirationIdeas(deal) {
+  // The structure a chip can prefill, per category. The ideas themselves —
+  // which themes the reader enabled, which badge is current — belong to the
+  // Inspiration engine; the designer owns only activity · duration · distance
+  // · pack. Local data keeps this seam out of the global namespace.
+  var shapes = {
+    celestial: { activity: 'walk', durationDays: 2, distance: 10, packWeight: 5 },
+    moon:      { activity: 'walk', durationDays: 1, distance: 8,  packWeight: 4 },
+    discover:  { activity: 'hike', durationDays: 2, distance: 20, packWeight: 8 },
+    adventure: { activity: 'hike', durationDays: 3, distance: 25, packWeight: 10 },
+    photo:     { activity: 'walk', durationDays: 2, distance: 12, packWeight: 6 },
+    routes:    { activity: 'hike', durationDays: 2, distance: 30, packWeight: 7 }
+  };
+  // The Configuration panel's own title for each category (the engine's keys
+  // are not all its config keys: `discover` is `discovery`, `adventure` is
+  // `activities`, `routes` is `savedRoutes`). Photography has no config row.
+  var labelKeys = {
+    celestial: 'panel.inspirationConfig.celestial.title',
+    moon: 'panel.inspirationConfig.moon.title',
+    discover: 'panel.inspirationConfig.discovery.title',
+    adventure: 'panel.inspirationConfig.activities.title',
+    photo: 'designer.preset.idea.photo',
+    routes: 'panel.inspirationConfig.savedRoutes.title'
+  };
+  var fn = (typeof window !== 'undefined'
+    && typeof window.globalGetInspirationCategories === 'function')
+    ? window.globalGetInspirationCategories : null;
+  if (typeof fn !== 'function') return [];
+  var cats = [];
+  try { cats = fn() || []; } catch (_) { return []; }
+  var out = [];
+  for (var i = 0; i < cats.length; i++) {
+    var c = cats[i] || {};
+    var shape = shapes[c.key];
+    if (!shape || c.enabled === false || !c.badges || !c.badges.length) continue;
+    out.push({
+      id: 'insp-' + c.key,
+      // Reuse the Configuration panel's own labels, so the row and the panel a
+      // reader configures it from name the same idea. Falls back to the
+      // engine's label, then the key.
+      ideaKey: labelKeys[c.key] || '',
+      icon: c.icon || '🌍',
+      name: c.label || c.key,
+      // The category's ideas rotate with the deal: 'Golden Hour' one press,
+      // 'Blue Hour' the next — the engine's own badges, not new copy.
+      badge: c.badges[((deal || 0) + i) % c.badges.length],
+      activity: shape.activity,
+      durationDays: shape.durationDays,
+      crew: 'solo',
+      distance: shape.distance,
+      packWeight: shape.packWeight,
+      tripName: c.label || c.key
+    });
+  }
+  return out;
+}
+
 // The ONE definition of the six archetype trips. The suggested chips are built
-// from this list, so every shape the row offers has exactly one definition
-// (user report: two surfaces used to offer the same four trips twice, with
-// different numbers and one of them hardcoded English).
+// from this list when the Inspiration engine is not available, so every shape
+// the row offers has exactly one definition (user report: two surfaces used to
+// offer the same four trips twice, with different numbers and one of them
+// hardcoded English).
 globalThis.TD_SUGGESTION_ARCHETYPES = [
   { id: 'relax',      icon: '🏕️', name: 'Relaxing Getaway', desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo', distance: 8,  packWeight: 5,  tripName: 'Relaxing Getaway' },
   { id: 'challenge',  icon: '⛰️', name: 'Peak Challenge',   desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'solo', distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
@@ -413,7 +476,9 @@ function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
     var ico = document.createElement('span');
     ico.className = 'td-suggested-refresh-ico';
     ico.setAttribute('aria-hidden', 'true');
-    ico.textContent = '🔄';
+    // A typographic arrow, not an emoji: the colour emoji rendered at a
+    // different weight from every other control in the row (user report).
+    ico.textContent = '↻';
     btn.appendChild(ico);
     var label = document.createElement('span');
     label.className = 'td-suggested-refresh-label';
@@ -495,6 +560,13 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // the row is built from archetypes the user has switched off. If nothing
   // is available the row renders empty and hides (below); an empty row is
   // honest, an unavailable chip is not.
+  // The row follows the INSPIRATION engine whenever it is on the page: one
+  // idea per enabled category, named after that category and dressed with its
+  // current badge. The archetypes below are the fallback (engine absent) — not
+  // the menu, which is why the row stopped answering "Peak Challenge / Bike
+  // Tour" every time (user report 2026-11-10).
+  var inspirationIdeas = _tdReadInspirationIdeas(_tdIdeasDeal);
+  if (inspirationIdeas.length >= 2) suggestions = inspirationIdeas;
   suggestions = suggestions.filter(function (s) {
     return tdActivityAvailable(s.activity);
   });
@@ -612,7 +684,9 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // The place's THEME (inspiration's own tag for it). A chip that carries a
     // place also carries what that place is FOR, so the row reads as ideas and
     // not as a row of identical shapes (user request 2026-11-10).
-    sug.theme = destPick ? (destPick.theme || '') : '';
+    // The engine's own badge leads the caption when the place has no theme of
+    // its own: an idea chip should read as the idea, not only as a shape.
+    sug.theme = (destPick && destPick.theme) || sug.badge || '';
     tdTuneSuggestionShape(sug, history);
     if (personalCrew) sug.crew = personalCrew;
     if (sug.activity === 'custom') {
@@ -658,7 +732,7 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // name is NOT pinned to it any more — the trip's own naming rule below
     // generates it from activity + destination.
     if (s.activity !== 'custom') {
-      s.name = tdResolveBadgeText('designer.preset.suggest.' + s.id, s.name);
+      s.name = tdResolveBadgeText(s.ideaKey || ('designer.preset.suggest.' + s.id), s.name);
       s.tripName = s.name;
     }
     var btn = document.createElement('button');
