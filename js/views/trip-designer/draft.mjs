@@ -303,7 +303,6 @@ globalThis.resetDraft = function resetDraft(canvasEl) {
   // user picks a starting point (preset / custom / surprise me) afresh.
   tdSetStartingPoint(canvasEl, false);
   tdSetPresetsBanner(canvasEl, false);
-  tdShowPickedPreset(canvasEl, null);
   // User request: reset also clears the highlighted preset chip(s) — both
   // the main #td-presets buttons (.active / aria-pressed) and the suggested
   // chips (.td-active). Without this the previous pick stays highlighted
@@ -317,6 +316,10 @@ globalThis.resetDraft = function resetDraft(canvasEl) {
       p.removeAttribute('data-suggested-picked');
     }
   }
+  // Custom is the default MODE of a new trip (user decision 2026-11-10): the
+  // chip is selected and the header says Custom, but no form value is written
+  // and the roadmap stays closed. A selection, never a pick.
+  try { tdSelectCustomPreset(canvasEl); } catch (_) { /* presentation only */ }
   // Blank-slate reset lands back at the top of the designer with the
   // Quick Presets banner pulsing so the user sees the next action.
   tdFlashPresetsBanner(canvasEl);

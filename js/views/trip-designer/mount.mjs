@@ -501,6 +501,12 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       var resumeWork = !finishedDraftDiscarded && explicitRestore;
       tdSetStartingPoint(canvasEl, resumeWork,
         resumeWork ? { expand: TD_FORM_SECTION_IDS.slice() } : undefined);
+      // A NEW trip opens as CUSTOM (user decision 2026-11-10): Custom is a
+      // starting POINT, so this is a selection — it writes no form values,
+      // leaves the roadmap closed and does not mark the gate chosen.
+      if (!resumeWork && typeof tdSelectCustomPreset === 'function') {
+        try { tdSelectCustomPreset(canvasEl); } catch (_) { /* presentation only */ }
+      }
 
   // Mark as mounted synchronously — the DOM is wired and ready.
   if (typeof window !== 'undefined') {
@@ -1146,7 +1152,10 @@ function _wireDesignerModeMount() {
             if (!hasStateWork) {
               tdSetStartingPoint(canvasEl, false);
               tdSetPresetsBanner(canvasEl, false);
-              tdShowPickedPreset(canvasEl, null);
+              // A new trip defaults to Custom, as a selection (see the fresh
+              // mount above) — never "— Not set" with no first choice.
+              if (typeof tdSelectCustomPreset === 'function') tdSelectCustomPreset(canvasEl);
+              else tdShowPickedPreset(canvasEl, null);
             }
           } catch (_) { /* best-effort presentation reset */ }
         }

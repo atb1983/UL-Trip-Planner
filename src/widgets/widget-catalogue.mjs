@@ -220,7 +220,7 @@
       'weather': 'Weather',
       'history': 'History',
       'lifetime': 'Lifetime Stats',
-      'discovery': 'Discovery',
+      'discovery': 'Trip Ideas',
       // `tips` is GONE from this map: the plugin was retired into `travelHelper`
       // (2026-10-18), and a key that names no declared plugin is unreachable
       // data that reads as coverage (audit-widget-plugins check 7).

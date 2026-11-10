@@ -491,8 +491,44 @@ function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
   container.appendChild(group);
 }
 
+// The Trip Ideas plugin (id `discovery`) owns the ideas row AND the whole
+// presets banner (user decision 2026-11-10). The banner exists to pick a
+// STARTING POINT; with the ideas engine off there is nothing to pick, and a
+// substitute row of archetypes was the bug (it ignored the reader's enabled
+// categories). The gate is read on every render, not cached, because first
+// paint can run before PluginsManager defines it — the plugin-sync pass
+// re-renders this row, so an "unknown" first paint does not decide once.
+globalThis.tdIdeasGateState = function tdIdeasGateState() {
+  if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+    try { return window.globalIsPluginEnabled('discovery') ? 'on' : 'off'; } catch (_) { return 'off'; }
+  }
+  return 'unknown';
+};
+
+globalThis.tdApplyIdeasGate = function tdApplyIdeasGate(canvasEl) {
+  if (!canvasEl) return 'unknown';
+  var state = globalThis.tdIdeasGateState();
+  var banner = canvasEl.querySelector('#td-presets-banner');
+  var sep = canvasEl.querySelector('#td-suggested-sep');
+  var container = canvasEl.querySelector('#td-suggested-presets');
+  var config = canvasEl.querySelector('#td-presets-config');
+  if (state === 'off') {
+    // The "Start here" hint is INSIDE the banner, so hiding the banner hides
+    // it too — the badge is only ever shown with the choices it points at.
+    if (banner) banner.hidden = true;
+    if (sep) sep.style.display = 'none';
+    if (config) config.hidden = true;
+    if (container) { container.innerHTML = ''; container.style.display = 'none'; }
+  } else if (state === 'on') {
+    if (banner) banner.hidden = false;
+    if (config) config.hidden = false;
+  }
+  return state;
+};
+
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
   if (!canvasEl) return;
+  if (globalThis.tdApplyIdeasGate(canvasEl) === 'off') return;
   var container = canvasEl.querySelector('#td-suggested-presets');
   if (!container) return;
   // Clear previous chips.
@@ -514,13 +550,23 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // A COPY of the shared archetypes: this row personalizes every chip in place
   // (destination, tuned duration, crew), so it must never mutate the definition
   // the Surprise Me modal reads.
-  var suggestions = tdSuggestionArchetypes().map(function (a) {
+  // ONE product source: the Inspiration engine's enabled categories (user
+  // decision 2026-11-10). The archetypes are NOT a fallback for "plugin on but
+  // nothing enabled" — that configuration renders the note below. They survive
+  // only where there is no gate to ask at all (`unknown`: a partial mount whose
+  // shell has not defined globalIsPluginEnabled yet), which in the shipped app
+  // is a first-paint window, not a configuration.
+  var inspirationIdeas = _tdReadInspirationIdeas(_tdIdeasDeal);
+  var suggestions;
+  if (inspirationIdeas.length) suggestions = inspirationIdeas;
+  else if (globalThis.tdIdeasGateState() === 'unknown') suggestions = tdSuggestionArchetypes().map(function (a) {
     return {
       id: a.id, icon: a.icon, name: a.name, desc: a.desc, activity: a.activity,
       durationDays: a.durationDays, crew: a.crew, distance: a.distance,
       packWeight: a.packWeight, tripName: a.tripName
     };
   });
+  else suggestions = [];
 
   // Quick presets are activity-aware (user request): with the activities
   // customization plugin ON, chips whose activity the user has disabled
@@ -537,13 +583,9 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // the row is built from archetypes the user has switched off. If nothing
   // is available the row renders empty and hides (below); an empty row is
   // honest, an unavailable chip is not.
-  // The row follows the INSPIRATION engine whenever it is on the page: one
-  // idea per enabled category, named after that category and dressed with its
-  // current badge. The archetypes below are the fallback (engine absent) — not
-  // the menu, which is why the row stopped answering "Peak Challenge / Bike
-  // Tour" every time (user report 2026-11-10).
-  var inspirationIdeas = _tdReadInspirationIdeas(_tdIdeasDeal);
-  if (inspirationIdeas.length >= 2) suggestions = inspirationIdeas;
+  // ONE enabled category is already a real idea (user decision 2026-11-10):
+  // requiring two used to hand the row back to the archetype fallback, which
+  // read as a different feature. Zero categories renders the note below.
   suggestions = suggestions.filter(function (s) {
     return tdActivityAvailable(s.activity);
   });
