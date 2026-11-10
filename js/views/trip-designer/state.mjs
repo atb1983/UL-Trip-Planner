@@ -1292,6 +1292,7 @@ globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-
     </span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
+  <div class="td-env-lunar-copy" data-bind="env-lunar-copy">—</div>
   <div class="td-env-lunar-body" id="td-env-lunar-body">
     <div class="td-env-lunar-visual">
       <span class="td-lunar-disc-wrap" data-bind="env-lunar-disc" aria-hidden="true">🌙</span>
@@ -1300,7 +1301,6 @@ globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-
         <span class="td-env-lunar-illum-lg" data-bind="env-lunar-illum-lg">—</span>
       </span>
     </div>
-    <div class="td-env-lunar-copy" data-bind="env-lunar-copy">—</div>
     <!-- Best-to-see line (user request 2026-09): shown only when the trip
          window actually holds a dark, bright-moon night — the meta names
          the first dark moment inside the window + a cloud-derived clarity
