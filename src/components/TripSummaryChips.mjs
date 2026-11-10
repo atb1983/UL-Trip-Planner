@@ -420,11 +420,11 @@
       return { icon: '', label: _chipT('designer.when.duration.overnight', '🌙 Overnight'), statesLength: false };
     }
     if (typeof days !== 'number' || days <= 0) return null;
-    if (days < 1) return { icon: '⚡', label: 'Quick Trip', statesLength: false };
-    if (days <= 1) return { icon: '🥾', label: 'Day Trip', statesLength: true };
-    if (days <= 2) return { icon: '⛺', label: '2-Day Trip', statesLength: true };
-    if (days <= 4) return { icon: '🏔️', label: 'Multi-Day Trek', statesLength: false };
-    return { icon: '🧭', label: 'Extended Trek', statesLength: false };
+    if (days < 1) return { icon: '⚡', label: _chipT('designer.chip.tripType.quick', 'Quick Trip'), statesLength: false };
+    if (days <= 1) return { icon: '🥾', label: _chipT('designer.chip.tripType.day', 'Day Trip'), statesLength: true };
+    if (days <= 2) return { icon: '⛺', label: _chipT('designer.chip.tripType.twoDay', '2-Day Trip'), statesLength: true };
+    if (days <= 4) return { icon: '🏔️', label: _chipT('designer.chip.tripType.multiDay', 'Multi-Day Trek'), statesLength: false };
+    return { icon: '🧭', label: _chipT('designer.chip.tripType.extended', 'Extended Trek'), statesLength: false };
   }
 
   /** Build the ordered chip list for the present values.
