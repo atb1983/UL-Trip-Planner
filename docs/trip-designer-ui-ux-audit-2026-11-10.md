@@ -192,8 +192,9 @@ Trip Designer has a capable planning model: staged form sections, readiness/prog
 The goal is **progressive clarity, not feature removal**: show what users need to decide *now*, keep everything else one obvious interaction away, and ensure every fact/action has a single clear home.
 
 **Companion artifacts (static HTML mockups):**
-- `proposal/trip-designer-conditions-surface-sidebar-mockup.html` — **primary reference for implementation**: narrow right-rail layout (420px max column, usable ~280–320px) with single-column flow, stacked/full-width actions, compact/wrap-safe controls, and touch-friendly targets. Includes a **multi-day, multi-location** example.
-- `proposal/trip-designer-conditions-surface-mockup.html` — wide/layout exploration of the same hierarchy.
+- `proposal/trip-designer-conditions-surface-sidebar-mockup.html` — **primary reference for the current right-rail placement**: narrow rail layout (420px max column, usable ~280–320px) with single-column flow, stacked/full-width actions, compact/wrap-safe controls, and touch-friendly targets. Includes a **multi-day, multi-location** example.
+- `proposal/trip-designer-conditions-surface-fullwidth-mockup.html` — **full-width responsive variant** of the same hierarchy: uses available screen width when space allows (context/core/recommendations side-by-side, detail sections in columns) and stacks cleanly on narrow widths. Useful if Conditions is shown in a wider/main surface or to validate that the design is not “sidebar-only”.
+- `proposal/trip-designer-conditions-surface-mockup.html` — earlier wide/layout exploration of the same hierarchy.
 
 ### 1) Apply a strict information hierarchy (what is essential?)
 
