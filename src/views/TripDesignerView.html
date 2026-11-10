@@ -9530,12 +9530,18 @@
      display (flex/grid) gets an explicit [hidden] guard, otherwise the UA
      [hidden] rule loses to the display property (the mockup audit caught
      exactly this class of bug). */
+  /* ONE ROW, ONE HEIGHT (audit 2026-11-10): the bar mixed a 44px dashed CTA
+     with 32px action buttons and a wrapped hint line, so it read as three
+     different controls stacked. --td-route-row-h is the shared height —
+     compact for a mouse, 44px (the touch minimum) where the pointer is a
+     finger. */
   .td-route-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
+    gap: 6px;
+    margin-bottom: 6px;
+    --td-route-row-h: 36px;
   }
 
   .td-route-trigger {
@@ -9551,9 +9557,9 @@
        actions beside it instead of forcing them onto the next line. */
     flex: 1 1 220px;
     min-width: 0;
-    min-height: 44px;
-    padding: 9px 14px;
-    font-size: 11px;
+    min-height: var(--td-route-row-h, 36px);
+    padding: 5px 10px;
+    font-size: 10.5px;
     font-weight: 700;
     font-family: inherit;
     color: var(--td-text-secondary, #94a3b8);
@@ -9597,7 +9603,7 @@
   }
   .td-route-hint {
     margin-left: auto;
-    font-size: 9.5px;
+    font-size: 9px;
     font-weight: 600;
     color: var(--td-text-tertiary, #64748b);
     white-space: nowrap;
@@ -9624,7 +9630,7 @@
   .td-route-bar--manual .td-route-lbl--quiet {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--td-route-row-h, 36px);
     margin-left: auto;
     font-size: 10.5px;
     font-weight: 600;
@@ -9642,7 +9648,7 @@
      dead band (measured: 25.5px from the link's text to the pills row — "it got
      too much bottom gap"). The dashed CTA over an empty chain still owes that
      separator, so it is scoped off here rather than removed. */
-  .td-route-bar--manual { margin-top: -12px; margin-bottom: 0; }
+  .td-route-bar--manual { margin-top: -8px; margin-bottom: 0; }
 
   /* Route lifecycle actions — Calculate + Save to Routes. They live IN the
      route bar (user request), beside the library entry point, instead of a
@@ -9666,8 +9672,8 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    min-height: 32px;
-    padding: 6px 12px;
+    min-height: var(--td-route-row-h, 36px);
+    padding: 0 12px;
     border-radius: 8px;
     font-family: inherit;
     font-size: 10.5px;
@@ -9707,7 +9713,8 @@
   }
   @media (prefers-reduced-motion: reduce) { .td-route-action { transition: none; } }
   @media (max-width: 720px), (pointer: coarse) {
-    .td-route-action { min-height: 44px; padding: 10px 14px; font-size: 11px; }
+    .td-route-bar { --td-route-row-h: 44px; }
+    .td-route-action { padding: 0 14px; font-size: 11px; }
   }
 
   /* Applied chip — shows the loaded route's name + info. The info row is

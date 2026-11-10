@@ -24,6 +24,46 @@
 // throw in a real browser ESM module.
 import { orderedTripPoints } from '../../route-ui-helpers.mjs';
 
+// ── Routing key ──────────────────────────────────────────────────────────
+// Calculate is a provider call (OpenRouteService), so the key is what makes it
+// work at all (user report 2026-11-10: "in order to make that calculate route
+// to work it needs the api key"). Both readers are the sources the rest of the
+// app already uses: the router's own hasKey() and, for a sandbox that mounts
+// without that module, the status-only DTO.
+function routingKeyReady() {
+  var r = (typeof window !== 'undefined') ? window.MapRouter : null;
+  if (r && typeof r.hasKey === 'function') {
+    try { return !!r.hasKey(); } catch (_) { /* fall through to the DTO */ }
+  }
+  var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+  return !!(status.openrouteservice && status.openrouteservice.configured);
+}
+
+// The prompt is the app's existing one, not a new dialog: DemoDataDialog says
+// live data needs a key and opens Preferences → API Keys focused on this
+// provider, with the same Preferences fallback MapPanel uses when the dialog
+// module is absent.
+function openRoutingKeyPrompt() {
+  var d = (typeof window !== 'undefined') ? window.DemoDataDialog : null;
+  if (d && typeof d.open === 'function') {
+    try {
+      d.open({
+        providerKey: 'openrouteservice',
+        titleKey: 'widget.demoData.dialog.title',
+        titleFallback: 'Demo data',
+        bodyKey: 'widget.demoData.dialog.body',
+        bodyFallback: 'This is a preview, not live data, because an API key isn’t connected yet. Add your free key to unlock live data.',
+        actionKey: 'widget.demoData.dialog.action.apiKey',
+        actionFallback: 'Add API key'
+      });
+      return;
+    } catch (_) { /* fall through to Preferences */ }
+  }
+  if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+    try { window.globalOpenPreferencesModal('apikeys'); } catch (_) { /* best-effort */ }
+  }
+}
+
 // The applied route lives on the canvas ELEMENT, and `canvasEl._tdRoute` IS "a
 // route is loaded" for every route surface (the map card and its pins, the
 // WHERE chip and its bar mode, the section peek, the offline card's bbox and
@@ -127,6 +167,7 @@ globalThis.tdCalculateRoute = function tdCalculateRoute(canvasEl, btn) {
   // One in-flight calculation per button: a second tap while routing would
   // race two applies and land the slower response last.
   if (btn && btn._tdBusy) return;
+
   if (btn) {
     btn._tdBusy = true;
     if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-busy', 'true');
@@ -137,11 +178,23 @@ globalThis.tdCalculateRoute = function tdCalculateRoute(canvasEl, btn) {
     if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-busy');
   };
   var state = (typeof tdGetState === 'function') ? tdGetState() : null;
-  Promise.resolve(api.calculateRoute(state, {})).then(function (route) {
+  // Returned so a caller can wait for the settle; the button's own contract
+  // stays "fire, then apply inline".
+  return Promise.resolve(api.calculateRoute(state, {})).then(function (route) {
     done();
     // calculateRoute never fabricates geometry — no chain, no router or a
     // failed request all resolve null (and it has already toasted), so an
     // absent route is not an apply.
-    if (route) tdApplyCalculatedRoute(canvasEl, route);
-  }, function () { done(); });
+    if (route) {
+      tdApplyCalculatedRoute(canvasEl, route);
+      return;
+    }
+    // Nothing came back AND the provider has no key: that is the one failure a
+    // toast cannot explain away, so ask for the key where the button was
+    // pressed (user report 2026-11-10).
+    if (!routingKeyReady()) openRoutingKeyPrompt();
+  }, function () {
+    done();
+    if (!routingKeyReady()) openRoutingKeyPrompt();
+  });
 };
