@@ -700,10 +700,12 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // The place rides ON the chip too (user request: a chip should carry theme
     // and place, not just shape). Theme first — it is the part that makes a
     // shape an idea — then the shape, then the place it is dressed with.
+    // Skip generic/empty themes like "Other".
+    var themeToShow = (sug.theme && String(sug.theme).trim().toLowerCase() !== 'other') ? sug.theme : '';
     if (sug.dest) {
-      sug.desc = (sug.theme ? sug.theme + ' · ' : '') + sug.desc + ' · ' + sug.dest;
-    } else if (sug.theme) {
-      sug.desc = sug.theme + ' · ' + sug.desc;
+      sug.desc = (themeToShow ? themeToShow + ' · ' : '') + sug.desc + ' · ' + sug.dest;
+    } else if (themeToShow) {
+      sug.desc = themeToShow + ' · ' + sug.desc;
     }
     // A chip with no destination is a SHAPE, not an idea: say so on the chip
     // itself, not only in its popover (user report 2026-11-10).
