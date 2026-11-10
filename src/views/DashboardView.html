@@ -588,6 +588,23 @@
     color: var(--palette-cyan, #06b6d4);
   }
 
+  /* The always-on stat row is a set of FACTS, not actions (user request
+     2026-11: "tone down" the stat chips). Slightly smaller type, tighter
+     padding and the secondary text colour keep the pills from competing with
+     the hero headline; the number keeps the primary colour so the reading
+     stays legible at a glance. */
+  .dashboard-stat-chips .trip-chip {
+    padding: 2px 6px;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .dashboard-stat-chips .trip-chip .num {
+    font-size: 10px;
+    font-weight: 750;
+    color: var(--text-primary, #e2e8f0);
+  }
+
   /* B10 — [hidden] override: .trip-chip sets display:inline-flex, which
      would override the UA's [hidden] { display:none } — re-assert hiding
      so status chips that aren't relevant to the current state stay gone. */
