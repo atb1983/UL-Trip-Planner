@@ -490,3 +490,16 @@ if (typeof window !== 'undefined') {
     subscribe: subscribe,
   });
 }
+
+// Session revalidation (user report 2026-11): the future-trip list is
+// server-owned, but only a CalendarPanel mount ever called refresh(), so after a
+// reload the device copy could stay stale until the calendar was opened. The
+// appDataStore registry runs this at boot and when the tab becomes visible /
+// comes back online; `refresh()` keeps the unconfirmed + outbox merge rules in
+// charge. Optional — the store works without the registry.
+try {
+  if (typeof window !== 'undefined' && window.appDataStore
+      && typeof window.appDataStore.registerDomain === 'function') {
+    window.appDataStore.registerDomain({ id: 'planned-trips', hydrate: refresh });
+  }
+} catch (_) { /* boot sync is progressive — the calendar still reads locally */ }

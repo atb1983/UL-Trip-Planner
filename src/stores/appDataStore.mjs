@@ -71,34 +71,61 @@ var appDataStore = (function () {
    *
    * @returns {Promise<void>}
    */
+  async function _fetchFavouritePlaces() {
+    try {
+      // Primary: FavoritePlacesRepository singleton (P5.x canonical).
+      // getAll() is async (MongoDB-backed); we await it properly instead of
+      // calling it synchronously (which always fell through to localStorage).
+      var repo = null;
+      if (typeof window !== 'undefined') {
+        repo = window.FavoritePlacesRepository;
+      }
+      if (repo && typeof repo.getAll === 'function') {
+        var all = await repo.getAll();
+        return Array.isArray(all) ? all : [];
+      }
+      return _readLocalStorageFallback();
+    } catch (e) {
+      console.warn('[appDataStore] favorites read failed, falling back to localStorage:', e && e.message ? e.message : e);
+      return _readLocalStorageFallback();
+    }
+  }
+
   async function preloadAppData() {
     if (_favourites !== null) return;       // already loaded
     if (_loadPromise) return _loadPromise;  // load in-flight — return shared promise so concurrent await-ers resolve together
 
     _loadPromise = (async function () {
-      try {
-        // Primary: FavoritePlacesRepository singleton (P5.x canonical).
-        // getAll() is async (MongoDB-backed); we await it properly instead of
-        // calling it synchronously (which always fell through to localStorage).
-        var repo = null;
-        if (typeof window !== 'undefined') {
-          repo = window.FavoritePlacesRepository;
-        }
-        if (repo && typeof repo.getAll === 'function') {
-          var all = await repo.getAll();
-          _favourites = Array.isArray(all) ? all : [];
-        } else {
-          _favourites = _readLocalStorageFallback();
-        }
-      } catch (e) {
-        console.warn('[appDataStore] preloadAppData — repo.getAll failed, falling back to localStorage:', e && e.message ? e.message : e);
-        _favourites = _readLocalStorageFallback();
-      }
-
+      _favourites = await _fetchFavouritePlaces();
       notify('favourites');
     })();
 
     // Clear the in-flight reference on settle so a subsequent refresh() can re-load.
+    _loadPromise = _loadPromise.then(function () { _loadPromise = null; }, function () { _loadPromise = null; });
+    return _loadPromise;
+  }
+
+  /**
+   * Re-fetch favourites from the server and swap them in.
+   *
+   * Unlike the old implementation this does NOT null the cache first: every
+   * reader (the panel, the dashboard card, the rail badge) calls
+   * getFavourites() synchronously, and a null cache makes that getter kick a
+   * SECOND load and paint [] until the answer lands — a blank flash in the
+   * middle of a background revalidation the user never asked for. The current
+   * list stays on screen until the new one is ready.
+   *
+   * Shares the in-flight promise, so a boot preload, the domain-sync boot pass
+   * and a panel save all collapse into one request.
+   *
+   * @returns {Promise<void>}
+   */
+  async function refresh() {
+    if (_loadPromise) return _loadPromise;
+    _loadPromise = (async function () {
+      _favourites = await _fetchFavouritePlaces();
+      notify('favourites');
+    })();
     _loadPromise = _loadPromise.then(function () { _loadPromise = null; }, function () { _loadPromise = null; });
     return _loadPromise;
   }
@@ -156,17 +183,6 @@ var appDataStore = (function () {
       var idx = list.indexOf(fn);
       if (idx !== -1) list.splice(idx, 1);
     };
-  }
-
-  /**
-   * Re-run preloadAppData() (useful after a user adds/removes a favourite).
-   * Invalidates the cache so the next getFavourites() triggers a fresh load.
-   *
-   * @returns {Promise<void>}
-   */
-  async function refresh() {
-    _favourites = null;  // invalidate
-    return preloadAppData();
   }
 
   /**
@@ -593,10 +609,119 @@ var appDataStore = (function () {
     return 0;
   }
 
+  // ── Domain sync: revalidate server-owned domains per SESSION ────────────
+  //
+  // Hydration used to be MOUNT-driven: a reload painted the device mirror and
+  // nothing asked the server until the owning panel opened, so a change made in
+  // the mobile app or on another computer stayed invisible until then (user
+  // report 2026-11: gear closet; same shape wherever a panel is the only
+  // caller of a list RPC). Favourites had a boot preload; the rest did not.
+  //
+  // Every server-owned domain registers ONE hydrate function here. The registry
+  // runs them at boot and again when the tab becomes visible / the browser
+  // comes back online / the window regains focus, with a per-domain floor so a
+  // focus storm cannot become a request storm. Hydration goes through the
+  // OWNING store's refresh (gearClosetStore.refresh, PlannedTrips.refresh, this
+  // store's refresh), which keeps that domain's mutation guards, tombstones and
+  // announcements in charge — this module never writes a domain's data.
+  //
+  // Local-only domains do NOT belong here: discovery places (`td_discovery_places`)
+  // and saved routes (`td_saved_routes`) have no server list to re-read.
+  var _domains = {};
+  var _syncStarted = false;
+  var _lastFocusRun = 0;
+  var FOREGROUND_MIN_INTERVAL_MS = 5 * 60 * 1000;
+  var FOCUS_DEBOUNCE_MS = 30 * 1000;
+
+  /**
+   * Register a server-owned domain for session revalidation.
+   * @param {{id: string, hydrate: Function, minIntervalMs?: number}} domain
+   * @returns {boolean} true when the domain was accepted
+   */
+  function registerDomain(domain) {
+    if (!domain || !domain.id || typeof domain.hydrate !== 'function') return false;
+    _domains[domain.id] = {
+      hydrate: domain.hydrate,
+      minIntervalMs: Number(domain.minIntervalMs) > 0 ? Number(domain.minIntervalMs) : FOREGROUND_MIN_INTERVAL_MS,
+      lastAttempt: 0,
+      inflight: null
+    };
+    return true;
+  }
+
+  function _isOnline() {
+    try { return typeof navigator === 'undefined' || navigator.onLine !== false; } catch (_) { return true; }
+  }
+
+  /**
+   * Revalidate ONE domain. Boot ignores the floor (it runs once per page); the
+   * foreground triggers respect it. A hydrate failure is contained to its own
+   * domain and never rejects the batch — being offline must not break the app.
+   */
+  function refreshDomain(id, reason) {
+    var d = _domains[id];
+    if (!d) return Promise.resolve(false);
+    if (reason !== 'boot' && Date.now() - d.lastAttempt < d.minIntervalMs) return Promise.resolve(false);
+    if (d.inflight) return d.inflight;
+    if (!_isOnline()) return Promise.resolve(false);
+    d.lastAttempt = Date.now();
+    d.inflight = Promise.resolve()
+      .then(function () { return d.hydrate(); })
+      .then(function (result) { d.inflight = null; return result; }, function () { d.inflight = null; return false; });
+    return d.inflight;
+  }
+
+  /** Revalidate every registered domain (boot / foreground / online). */
+  function refreshDomains(reason) {
+    var ids = Object.keys(_domains);
+    if (!ids.length) return Promise.resolve([]);
+    return Promise.all(ids.map(function (id) { return refreshDomain(id, reason); }));
+  }
+
+  /**
+   * Start the session-level revalidation triggers. Idempotent; safe to call
+   * before authentication has resolved — the device copy is already painted and
+   * each domain's hydrate is best-effort.
+   */
+  function startDomainSync() {
+    if (_syncStarted) return;
+    _syncStarted = true;
+    // Boot pass: fills the mirror gap left by ANOTHER device before the user
+    // opens anything. Deliberately not awaited by the mount path.
+    refreshDomains('boot');
+    try {
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('visibilitychange', function () {
+          if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') return;
+          refreshDomains('foreground');
+        });
+      }
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('online', function () { refreshDomains('online'); });
+        window.addEventListener('focus', function () {
+          // Returning to the tab fires focus constantly (every click between
+          // windows), so debounce the fan-out; visibilitychange/online still
+          // carry the important transitions.
+          if (Date.now() - _lastFocusRun < FOCUS_DEBOUNCE_MS) return;
+          _lastFocusRun = Date.now();
+          refreshDomains('foreground');
+        });
+      }
+    } catch (_) { /* the boot pass already ran; listeners are progressive */ }
+  }
+
+  // Favourites is this store's own domain, registered here so the boot pass has
+  // at least one real revalidation even before the other stores load.
+  registerDomain({ id: 'favourites', hydrate: refresh });
+
   // ── Frozen API ───────────────────────────────────────────────────────────
 
   return {
     preloadAppData: preloadAppData,
+    registerDomain: registerDomain,
+    refreshDomain: refreshDomain,
+    refreshDomains: refreshDomains,
+    startDomainSync: startDomainSync,
     getFavourites: getFavourites,
     getGearList: getGearList,
     healGearTags: healGearTags,
