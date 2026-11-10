@@ -7286,6 +7286,12 @@
     font-size: 15px;
     width: 20px;
     text-align: center;
+    /* Tone the icon DOWN (user request 2026-11-10): the row reads label →
+       value, and a full-colour emoji beside every line competed with both.
+       The grey wash keeps the glyph recognisable without a second colour
+       story; the inline SVG glyphs inherit `color` and take the same tone. */
+    color: var(--td-text-tertiary, #94a3b8);
+    filter: grayscale(0.9) saturate(0.35) opacity(0.75);
   }
 
   .td-insp-summary-row .sr-name {
