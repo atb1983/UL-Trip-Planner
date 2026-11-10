@@ -327,7 +327,7 @@ function _renderRows(notes) {
       + '</span>'
       + '</span>'
       + '<button type="button" class="nt-edit-btn" data-nt-edit-btn="' + _esc(n.id) + '" aria-label="' + _esc(_t('widget.notes.editAria', 'Edit note')) + '" title="' + _esc(_t('widget.notes.editTitle', 'Edit note')) + '">✎</button>'
-      + '<button type="button" class="nt-del" data-nt-del="' + _esc(n.id) + '" aria-label="' + _esc(_t('widget.notes.removeAria', 'Remove note')) + '" title="Remove">×</button>'
+      + '<button type="button" class="nt-del" data-nt-del="' + _esc(n.id) + '" aria-label="' + _esc(_t('widget.notes.removeAria', 'Remove note')) + '" title="' + _esc(_t('widget.notes.removeAria', 'Remove note')) + '">×</button>'
       + '</div>';
   }
   return '<div class="nt-list" id="nt-list">' + html + '</div>';

@@ -263,7 +263,7 @@
       + '<span class="nt-priority-badge ' + pri + '">' + priLabel + '</span>'
       + '</span>'
       + '</span>'
-      + '<button type="button" class="nt-del" data-nt-del="' + _esc(n.id) + '" aria-label="' + _esc(_t('widget.notes.removeAria', 'Remove note')) + '" title="Remove">×</button>'
+      + '<button type="button" class="nt-del" data-nt-del="' + _esc(n.id) + '" aria-label="' + _esc(_t('widget.notes.removeAria', 'Remove note')) + '" title="' + _esc(_t('widget.notes.removeAria', 'Remove note')) + '">×</button>'
       + '</div>';
   }
 
