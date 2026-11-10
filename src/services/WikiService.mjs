@@ -38,6 +38,7 @@ var wikiCache = _createTtlCache ? _createTtlCache() : {
   clear() {}
 };
 var wikiSummaryInFlight = Object.create(null);
+var wikiThumbInFlight = Object.create(null);
 
 // ── Persistence: the summary cache outlives the page ────────────────────
 // `createTtlCache` is memory-only, so every reload asked Wikipedia again for
@@ -48,8 +49,10 @@ var wikiSummaryInFlight = Object.create(null);
 //
 // Key/owner/shape (AGENTS §4.3): `td_wiki_summary_v1`, owned by this service,
 // shape `{ [cacheKey]: { t: epochMs, v: {summary,thumbnail,url} | MISS } }`,
-// 24h TTL, oldest entries evicted past WIKI_LS_MAX. A server runtime has no
-// localStorage and simply skips the mirror; the memory cache still works.
+// 24h TTL, oldest entries evicted past WIKI_LS_MAX. `thumbnail` may be a remote
+// URL or an inlined data URL so the image works offline once cached. A server
+// runtime has no localStorage and simply skips the mirror; the memory cache
+// still works.
 var WIKI_LS_KEY = 'td_wiki_summary_v1';
 var WIKI_LS_MAX = 80;
 var _lsStore = null;
@@ -279,6 +282,7 @@ export const WikiService = {
     // reason to retry the same page on every widget render.
     const sharedRequest = Promise.resolve()
       .then(doFetch)
+      .then(_inlineSummaryThumbnail)
       .then(function(result) {
         wikiCache.put(cacheKey, result || WIKI_SUMMARY_MISS, WIKI_CACHE_TTL_S);
         _lsPut(cacheKey, result || WIKI_SUMMARY_MISS);
@@ -363,4 +367,39 @@ function _parseSummary(data) {
     thumbnail: (data.thumbnail && data.thumbnail.source) || '',
     url: (data.content_urls && data.content_urls.desktop && data.content_urls.desktop.page) || ''
   };
+}
+
+function _inlineSummaryThumbnail(result) {
+  if (!result || !result.thumbnail || typeof result.thumbnail !== 'string') return result;
+  var src = result.thumbnail;
+  if (src.indexOf('data:') === 0) return result;
+  // Offline/cached reuse: keep the remote URL rather than failing the summary.
+  if (typeof fetch !== 'function' || typeof FileReader === 'undefined' || typeof Blob === 'undefined') return result;
+  if (wikiThumbInFlight[src]) return wikiThumbInFlight[src].then(function (dataUrl) {
+    if (!dataUrl) return result;
+    return { summary: result.summary || '', thumbnail: dataUrl, url: result.url || '' };
+  }).catch(function () { return result; });
+  wikiThumbInFlight[src] = Promise.resolve().then(function () {
+    return fetch(src, { mode: 'cors', credentials: 'omit' });
+  }).then(function (res) {
+    if (!res || !res.ok) throw new Error('thumb ' + (res && res.status));
+    return res.blob();
+  }).then(function (blob) {
+    if (!blob || !blob.size || blob.size > 300000) return null;
+    return new Promise(function (resolve) {
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(typeof fr.result === 'string' ? fr.result : null); };
+        fr.onerror = function () { resolve(null); };
+        fr.readAsDataURL(blob);
+      } catch (_) { resolve(null); }
+    });
+  }).catch(function () { return null; }).then(function (dataUrl) {
+    try { delete wikiThumbInFlight[src]; } catch (_) {}
+    return dataUrl || null;
+  });
+  return wikiThumbInFlight[src].then(function (dataUrl) {
+    if (!dataUrl) return result;
+    return { summary: result.summary || '', thumbnail: dataUrl, url: result.url || '' };
+  }).catch(function () { return result; });
 }
