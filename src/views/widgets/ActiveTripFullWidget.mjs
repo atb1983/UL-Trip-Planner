@@ -1301,10 +1301,6 @@ function _injectActiveTripStyles() {
     // (No route-preview rules here — this panel draws no route geometry at
     // all; see the routeStopsLabel comment below.)
 
-    // My Notes mirror inside the briefing pane (card chrome ships from
-    // ActiveTripView.html .at-brief-notes — only the gap is neutralized).
-    '.atf-notes-host .at-brief-notes { margin-top:0; }' +
-
     // Completed-trip pack summary (no interactive checklist left).
     '.atf-wrap-box { display:flex; flex-direction:column; gap:6px; padding:12px 14px; border-radius:12px; background:rgba(8, 14, 28, 0.55); border:1px solid rgba(255, 255, 255, 0.08); font-size:11px; line-height:1.5; color:var(--text-secondary, #94a3b8); }' +
     '.atf-wrap-box b { color:#e2e8f0; font-size:12px; }' +
@@ -4493,12 +4489,6 @@ function mountActiveTripFull(slotEl, props) {
             '</div>' +
 
           '</div>' : '') +
-          // My Notes mirror (user request): the same canonical notes card
-          // the Briefing side panel shows rides with the mission panel in
-          // EVERY state — pre-trip to-dos AND the on-trail/after list the
-          // user can still consult while the trip panel is open.
-          '<div class="atf-notes-host"></div>' +
-
         '</div>' +
 
         // TAB 2: INTERACTIVE GEAR PACK / DEAD WEIGHT AUDIT
@@ -5485,34 +5475,6 @@ function mountActiveTripFull(slotEl, props) {
     });
   }
 
-  // My Notes mirror (pre-deploy briefing pane, user request): renders the
-  // SAME notes card the Briefing side panel shows (canonical .at-brief-notes
-  // chrome + td_notes data) through the shared ActiveTripView seam, and
-  // re-renders when notes change while this panel is open. Cleanup merges
-  // with the ticker cleanup above so unmount/re-mount never leaks.
-  try {
-    var notesHost = (slotEl.querySelector && typeof slotEl.querySelector === 'function') ? slotEl.querySelector('.atf-notes-host') : null;
-    var _prevCleanup = (typeof slotEl.__atfCleanup === 'function') ? slotEl.__atfCleanup : null;
-    var notesListener = null;
-    if (notesHost && typeof window !== 'undefined' && typeof window.atRenderBriefingNotesInto === 'function') {
-      try { window.atRenderBriefingNotesInto(notesHost); } catch (_) {}
-      if (typeof window.addEventListener === 'function') {
-        notesListener = function () {
-          try {
-            if (notesHost && window.atRenderBriefingNotesInto) window.atRenderBriefingNotesInto(notesHost);
-          } catch (_) {}
-        };
-        window.addEventListener('notes:changed', notesListener);
-      }
-    }
-    slotEl.__atfCleanup = function () {
-      if (notesListener && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-        try { window.removeEventListener('notes:changed', notesListener); } catch (_) {}
-      }
-      if (typeof _prevCleanup === 'function') { try { _prevCleanup(); } catch (_) {} }
-      slotEl.__atfCleanup = null;
-    };
-  } catch (_) { /* best-effort — notes host may be absent in stubs */ }
 
   // Conditions card re-render on late weather (user report: after an app
   // restart the bridge kicks an async fill, and once real data lands the

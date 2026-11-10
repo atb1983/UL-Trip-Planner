@@ -3061,29 +3061,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'All (no pill) keeps the live path — the day-scoped strip does not leak into it');
   });
 
-  await tester.group('pre-deploy pane hosts the My Notes mirror and calls the shared render seam', (t) => {
-    const sb = buildSandbox({
-      storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }) },
-    });
-    const renderCalls = { count: 0, host: null };
-    const listeners = {};
-    sb.sandbox.window.atRenderBriefingNotesInto = function (host) { renderCalls.count++; renderCalls.host = host; };
-    sb.sandbox.window.addEventListener = function (type, fn) { listeners[type] = fn; };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    // Rich slot: resolve the notes host so the seam actually gets called.
-    const fakeNotesHost = { _wired: 0, innerHTML: '' };
-    slot._els['.atf-notes-host'] = fakeNotesHost;
-    sb.sandbox.window.mountActiveTripFull(slot, {});
-    const html = slot._innerHTML;
-    t.assert(html.indexOf('atf-notes-host') !== -1,
-      'pre-deploy briefing pane includes the My Notes host');
-    t.assert(renderCalls.count === 1 && renderCalls.host === fakeNotesHost,
-      'mount renders the notes card through the shared seam exactly once');
-    t.assert(typeof listeners['notes:changed'] === 'function',
-      'notes:changed listener is wired while the panel is open');
-  });
-
   await tester.group('quick log became a card in the briefing column above My Notes (no tab)', (t) => {
     // User request: atf-pane-quicklog was a second TAB hiding the journal
     // quick-log behind a click; it is now a card in the Briefing pane,
@@ -3102,7 +3079,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    slot._els['.atf-notes-host'] = { innerHTML: '' };
     sb.sandbox.window.mountActiveTripFull(slot, {});
     const html = slot._innerHTML;
     t.assert(html.indexOf('atf-pane-quicklog') === -1,
@@ -3115,9 +3091,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'moments + add-moment input render in the card');
     t.assert(html.indexOf('atf-ql-open-journal') !== -1,
       'Open Full Journal CTA still present in the card');
-    t.assert(html.indexOf('atf-notes-host') > html.indexOf('Quick Log'),
-      'quick-log card renders ABOVE the My Notes host');
-
     // User request: "separate a bit the journal completion parts from the
     // moments so it is clear to the user that there are 2 things" — the card
     // states each subject in its OWN labelled group, and the way into the
@@ -3141,8 +3114,7 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the card carries TWO labelled groups (moments, then journal progress)');
     t.assert(addRowAt > momentsLabelAt && addRowAt < journalLabelAt,
       'the moments list + its add-row are inside the FIRST group');
-    t.assert(openJournalAt > journalLabelAt
-      && openJournalAt < html.indexOf('atf-notes-host', quickLogAt),
+    t.assert(openJournalAt > journalLabelAt,
       'the journal CTA sits WITH the journal group — not between the moments and their add-row');
 
     // No duplicated completion copy: the head states no figure of its own and
@@ -3195,7 +3167,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     let addFn = null;
     let enterFn = null;
     const slot = buildMockSlot();
-    slot._els['.atf-notes-host'] = { innerHTML: '' };
     slot._els['.atf-ql-glabel'] = journalLabel;
     slot._els['#atf-ql-moments'] = momentsEl;
     slot._els['#atf-ql-add'] = { addEventListener(type, fn) { if (type === 'click') addFn = fn; } };
@@ -3245,7 +3216,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       addEventListener(type, fn) { if (type === 'click') fired[key] = fn; },
     });
     const slot = buildMockSlot();
-    slot._els['.atf-notes-host'] = { innerHTML: '' };
     slot._els['#atf-ql-open-journal'] = makeBtn('cta');
     slot._els['#atf-ql-ring'] = makeBtn('ring');
     sb.sandbox.window.mountActiveTripFull(slot, {});
@@ -3271,7 +3241,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // arbitrary place: no target, so it stays the readout it is.
     delete sb.sandbox.window.JournalService;
     const slot2 = buildMockSlot();
-    slot2._els['.atf-notes-host'] = { innerHTML: '' };
     slot2._els['#atf-ql-open-journal'] = makeBtn('cta');
     slot2._els['#atf-ql-ring'] = makeBtn('ring');
     sb.sandbox.window.mountActiveTripFull(slot2, {});
@@ -3317,8 +3286,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
         };
       },
     };
-    const renderCalls = { count: 0 };
-    sb.sandbox.window.atRenderBriefingNotesInto = function () { renderCalls.count++; };
     // The strip's floor is "two hours still ahead today" — with a cell at
     // now+60min, the window only empties in the last hour before midnight
     // (when there is genuinely nothing left of today to show). Skewed system
@@ -3326,7 +3293,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const hoursLeftForStrip = new Date().getHours() < 23;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    slot._els['.atf-notes-host'] = { innerHTML: '' };
     sb.sandbox.window.mountActiveTripFull(slot, { draft: draft, state: 'active' });
     const html = slot._innerHTML;
     t.assert(html.indexOf('Live Conditions') !== -1,
@@ -3360,8 +3326,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the toggle, its wiring and its stored view mode are removed from the source');
     t.assert(mjsSrc.indexOf('_atfLiveHourlyHtml(draft, wData)') !== -1,
       'the strip builder takes no view mode (one live row, no second branch)');
-    t.assert(html.indexOf('atf-notes-host') !== -1 && renderCalls.count === 1,
-      'My Notes mirror hosts the ACTIVE briefing pane + renders through the seam');
+    t.assert(html.indexOf('atf-notes-host') === -1,
+      'My Notes mirror removed from the ACTIVE briefing pane');
   });
 
   await tester.group('live window runs to the end of TODAY, not to the planned sub-day end', (t) => {
@@ -3400,11 +3366,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'no start date \u2192 no live window');
   });
 
-  await tester.group('completed trip: conditions recap card + My Notes host render (weather no longer hidden)', (t) => {
+  await tester.group('completed trip: conditions recap card renders (weather no longer hidden)', (t) => {
     // User request: completed trips keep the weather card as a recap —
     // trip-day hi/lo/wind/rain from the start day's real slots, no "now"
-    // hero, no hazard review CTA (nothing left to gate). The notes mirror
-    // stays reachable after the trip too.
+    // hero, no hazard review CTA (nothing left to gate).
     const sb = buildSandbox({ storage: { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'complete' }) } });
     sb.sandbox.window.__tdWeatherService = {
       getWeatherData: function () {
@@ -3420,15 +3385,12 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
         };
       },
     };
-    const renderCalls = { count: 0 };
-    sb.sandbox.window.atRenderBriefingNotesInto = function () { renderCalls.count++; };
     sb.sandbox.window.atDeriveWeatherOnlyAdvisories = function () {
       return [{ icon: '💨', title: 'High winds — gusts to 45 km/h', severity: 'high' }];
     };
     sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    slot._els['.atf-notes-host'] = { innerHTML: '' };
     sb.sandbox.window.mountActiveTripFull(slot, {
       draft: { name: 'Sierra Loop', origin: 'Sierra', startDate: new Date().toISOString(), durationDays: 1 },
       state: 'complete',
@@ -3442,8 +3404,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'recap wind reads the trip DAY peak (22 km/h), not the post-trip now reading');
     t.assert(html.indexOf('atf-review-hazards-btn') === -1 && html.indexOf('atf-haz-row') === -1,
       'no hazard review rows on the completed recap (already acknowledged)');
-    t.assert(html.indexOf('atf-notes-host') !== -1 && renderCalls.count === 1,
-      'My Notes mirror hosts the completed briefing pane');
+    t.assert(html.indexOf('atf-notes-host') === -1,
+      'My Notes mirror removed from the completed briefing pane');
   });
 
   await tester.group('complete recap re-renders in place on a late weather fill', (t) => {
@@ -3682,8 +3644,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(html.indexOf('atf-companion-host') !== -1 && html.indexOf('br-card--tripprep') !== -1,
       'companion card rendered inside the atf-body briefing column');
     t.assert(html.indexOf('companion telemetry') !== -1, 'the canonical card markup is embedded');
-    t.assert(html.indexOf('atf-companion-host') < html.indexOf('atf-notes-host'),
-      'companion card sits above the My Notes host in the briefing pane');
+    t.assert(html.indexOf('atf-companion-host') !== -1,
+      'companion card sits in the briefing pane');
     t.assert(collectOpts.length === 1 && collectOpts[0] && typeof collectOpts[0].isPluginEnabled === 'function',
       'the shared collector receives the plugin gate (one source of truth for the inputs)');
     t.assert(collectOpts.length === 1 && collectOpts[0].state === 'pre-deploy',
@@ -4019,8 +3981,7 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       sb.sandbox.window.__tdWeatherService = { getWeatherData: liveWeather };
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
-      slot._els['.atf-notes-host'] = { innerHTML: '' };
-      slot._els['[data-atf-card="conditions"]'] = cond.card;
+        slot._els['[data-atf-card="conditions"]'] = cond.card;
       sb.sandbox.window.mountActiveTripFull(slot, { draft: liveDraft, state: 'active' });
       return { sb: sb, slot: slot, html: slot._innerHTML };
     };
@@ -4159,14 +4120,13 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const ql = mkQuickLogCard();
     const slot = buildMockSlot();
-    slot._els['.atf-notes-host'] = { innerHTML: '' };
     slot._els['[data-atf-card="quicklog"]'] = ql.card;
     sb.sandbox.window.mountActiveTripFull(slot, {});
     const html = slot._innerHTML;
 
     const qlAt = html.indexOf('data-atf-card="quicklog"');
     const headEnd = html.indexOf('atf-ql-group', qlAt);
-    const cardEnd = html.indexOf('atf-notes-host', qlAt);
+    const cardEnd = html.length;
     t.assert(qlAt !== -1 && headEnd > qlAt, 'the Quick Log card renders with its head before the groups');
     t.assert(/data-atf-card="quicklog"[^>]*--atf-acc:var\(--accent-purple, #a855f7\)/.test(html),
       'the card takes the PURPLE accent (token-first, hex fallback)');
@@ -4198,7 +4158,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const ql2 = mkQuickLogCard();
     const slot2 = buildMockSlot();
-    slot2._els['.atf-notes-host'] = { innerHTML: '' };
     slot2._els['[data-atf-card="quicklog"]'] = ql2.card;
     sb2.sandbox.window.mountActiveTripFull(slot2, {});
     t.assert(ql2.toggle.textContent === '▸' && ql2.children[1].style.display === 'none',
