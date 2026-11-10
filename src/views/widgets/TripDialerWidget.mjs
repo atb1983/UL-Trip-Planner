@@ -284,7 +284,8 @@ var TP_CSS = ''
   + '.tp-pip.current .tp-pip-dot{background:var(--accent,#06b6d4);border-color:#fff;box-shadow:0 0 8px var(--accent,#06b6d4)}'
   + '.tp-pip.tp-pip--resupply .tp-pip-dot{box-shadow:0 0 0 2px rgba(251,191,36,0.5)}'
   + '.tp-pip-resupply{display:inline-block;margin-left:3px;padding:0 2px;border-radius:999px;background:rgba(251,191,36,0.22);color:#fbbf24;font-size:8px;line-height:1}'
-  + '.tp-pip-txt{font-size:9.5px;font-weight:700;color:var(--text-muted,#64748b);max-width:65px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tp-pip-txt{font-size:9.5px;font-weight:700;color:var(--text-muted,#64748b);max-width:88px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tp-pip.done .tp-pip-txt{color:var(--text-secondary,#94a3b8)}'
   + '.tp-pip.current .tp-pip-txt{color:#fff;font-weight:800}'
   // Telemetry Metrics Strip
   + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
@@ -4877,6 +4878,7 @@ function mountTripDialerWidget(slotEl, props) {
       // (user request).
     }
     var _doneCount = 0;
+    var _currentIdx = -1;
     var pipHtml = '';    var resupplyWpIndices = (scen && scen.resupply && Array.isArray(scen.resupply.legsNeedingResupply) && scen.resupply.legsNeedingResupply.length > 0)
       ? scen.resupply.legsNeedingResupply.map(function (leg) { return leg.leg; })
       : null;
@@ -4921,6 +4923,7 @@ function mountTripDialerWidget(slotEl, props) {
       else if (p === 1 && _startLogged) pip.state = 'current';
       else pip.state = '';
       if (pip.state === 'done') _doneCount++;
+      if (pip.state === 'current') _currentIdx = p;
       var dotIco = pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : (pip.camp ? '🏕️' : '○');
       var resupplyMark = '';
       if (pip.wpIdx != null && pip.wpIdx >= 0 && resupplyWpBadges && resupplyWpBadges.indexOf(pip.wpIdx) !== -1) {
@@ -4929,12 +4932,17 @@ function mountTripDialerWidget(slotEl, props) {
       if (pip.destIdx != null && pip.destIdx >= 0 && resupplyWpBadges && resupplyWpBadges.indexOf(pip.destIdx) !== -1 && !resupplyMark) {
         resupplyMark = '<span class="tp-pip-resupply" aria-hidden="true" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String(pip.destIdx + 1))) + '">⬡</span>';
       }
-      pipHtml += '<button type="button" class="tp-pip ' + pip.state + (resupplyMark ? ' tp-pip--resupply' : '') + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointAria', 'Waypoint {n}: {label}').replace('{n}', String(p + 1)).replace('{label}', pip.label) + (resupplyMark ? ' · ' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String((pip.wpIdx != null && pip.wpIdx >= 0) ? pip.wpIdx + 1 : pip.destIdx + 1))) : '')) + '">'
+      pipHtml += '<button type="button" class="tp-pip ' + pip.state + (resupplyMark ? ' tp-pip--resupply' : '') + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointAria', 'Waypoint {n}: {label}').replace('{n}', String(p + 1)).replace('{label}', pip.label) + (resupplyMark ? ' · ' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String((pip.wpIdx != null && pip.wpIdx >= 0) ? pip.wpIdx + 1 : pip.destIdx + 1))) : '')) + '"' + (pip.state === 'current' ? ' aria-current="step"' : '') + '>'
         + '<span class="tp-pip-dot">' + dotIco + '</span>'
         + '<span class="tp-pip-txt">' + _esc(pip.label) + '</span>'
         + resupplyMark + '</button>';
     }
-    var _fillPct = Math.round((_doneCount / pips.length) * 100);
+    // Fill to the pip being walked TO (user request 2026-11: the stepper read as
+    // dead at 0% for the whole first leg). Nothing current → fall back to the
+    // logged fraction, which is what a finished chain shows.
+    var _fillPct = _currentIdx > 0
+      ? Math.round((_currentIdx / Math.max(1, pips.length - 1)) * 100)
+      : Math.round((_doneCount / pips.length) * 100);
     // Live on-trail metrics — real data when available, '—' otherwise (never
     // a fabricated pace/sun/water reading).
     var sunState = readSunState(wData, locale);
