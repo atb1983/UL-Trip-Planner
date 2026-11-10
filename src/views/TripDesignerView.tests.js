@@ -1444,6 +1444,12 @@ async function runTests() {
       'load-route trigger takes the shared row height');
     t.assert(/@media \(max-width: 720px\), \(pointer: coarse\) \{\s*\.td-route-bar \{ --td-route-row-h: 44px; \}/.test(htmlSrc),
       'and the shared height is the 44px touch minimum where the pointer is a finger');
+    // The Trip Designer's conditions card is the COMPACT one (user request
+    // 2026-11-10): trip-wide weather only — no location chips, no day tabs. The
+    // full card stays for Active Trip and the Briefing, which mount the same
+    // markup without the class.
+    t.assert(/\.td-env-compact #td-env-day-row,\s*\.td-env-compact \.td-env-loc-row-inner \{ display: none; \}/.test(htmlSrc),
+      'the compact conditions card hides the day and location switchers');
   });
 
   // Group 3c — Post-create handoff: the toast must tell the user the trip
@@ -10652,6 +10658,11 @@ async function runTests() {
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
+    // These cases are about the FULL card's chip presentation — the one Active
+    // Trip and the Briefing mount. The designer mounts the COMPACT variant (no
+    // chips, no day tabs; user request 2026-11-10), so take its class off to
+    // exercise the component those hosts still use.
+    sb.canvas.querySelector('#td-canvas-env').classList.remove('td-env-compact');
     sb.sandbox.window.globalLocationStore = {
       getHomeLocationFlat: function () { return { lat: 40.4168, lon: -3.7038, name: 'Madrid' }; },
     };
@@ -12895,6 +12906,11 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
+    // These cases are about the FULL card's chip presentation — the one Active
+    // Trip and the Briefing mount. The designer mounts the COMPACT variant (no
+    // chips, no day tabs; user request 2026-11-10), so take its class off to
+    // exercise the component those hosts still use.
+    sb.canvas.querySelector('#td-canvas-env').classList.remove('td-env-compact');
     sb.sandbox.window.globalLocationStore = {
       getHomeLocationFlat: function () { return { lat: 40.4168, lon: -3.7038, name: 'Madrid' }; },
     };
@@ -13013,6 +13029,9 @@ async function runTests() {
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
+    // The chip-presentation contract belongs to the FULL card (Active Trip /
+    // Briefing); the designer's is compact (user request 2026-11-10).
+    sb.canvas.querySelector('#td-canvas-env').classList.remove('td-env-compact');
     const freshText = () => {
       const el = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
       return el ? el.textContent : null;
@@ -20704,6 +20723,9 @@ async function runTests() {
       runDesigner(sb);
       sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
       const st = sb.sandbox.window.__tripDesignerState;
+      // Chip badges are the FULL card's contract (Active Trip / Briefing); the
+      // designer's is compact (user request 2026-11-10).
+      sb.canvas.querySelector('#td-canvas-env').classList.remove('td-env-compact');
       st.origin = '38.9839,-3.9298';
       st.originLat = 38.9839;
       st.originLon = -3.9298;
@@ -21868,6 +21890,14 @@ async function runTests() {
     await sb.sandbox.tdCalculateRoute(sb.canvas, calcBtn);
     t.assert(askedKey === 'apikeys',
       'a Calculate that comes back empty with no routing key asks for the key (got ' + askedKey + ')');
+
+    // The designer mounts the COMPACT conditions card (user request
+    // 2026-11-10): trip-wide weather, with nothing to browse by place or day.
+    const envCard = sb.canvas.querySelector('#td-canvas-env');
+    t.assert(envCard && envCard.classList.contains('td-env-compact'),
+      'the designer conditions card is the compact one');
+    t.assert(/classList\.add\('td-env-compact'\)/.test(mjsSrc),
+      'and the mount is what applies it (never the shared template)');
 
     // Labels alone cannot be routed: the reveal is gated on LOCATED points,
     // which is the shared card's rule (actionState), not a second copy.
