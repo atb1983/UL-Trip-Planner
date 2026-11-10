@@ -2556,10 +2556,10 @@
   }
 
   /* ── Grid children: explicit placement so side panel stays in column 2 ── */
-  .td-canvas-grid > .presets-banner {
-    grid-column: 1;
-    grid-row: 1;
-  }
+  /* The Quick Presets banner is NOT a grid child any more: the start band emits
+     it immediately before .td-canvas-grid so it can share a card edge with the
+     identity row above. It leads the form by document order now, not by
+     claiming row 1 — which is why the rail below belongs in row 1 again. */
   .td-canvas-forms {
     display: flex;
     flex-direction: column;
@@ -2578,17 +2578,15 @@
     gap: 12px;
     min-width: 0;
     grid-column: 2;
-    /* ROW 2 ONLY — it used to be `1 / 3`, which spanned the banner's row and
-       the forms' row. A spanning item taller than the rows it covers makes the
-       grid distribute its extra height across BOTH spanned tracks, so a tall
-       side column inflated row 1 and left a huge dead band between the presets
-       banner and the first form section (user report 2026-11, and "sometimes"
-       because it only happened while the sections were collapsed — an expanded
-       form row was already taller than the rail, so there was no extra space to
-       distribute). Starting at row 2 sizes row 1 to the banner alone; the rail
-       now begins level with the first form section, which is the content it
-       describes. */
-    grid-row: 2;
+    /* ROW 1, SHARED WITH THE FORM. This was `2` while the Quick Presets banner
+       was the grid's row 1; the start band moved that banner OUT of the grid, so
+       pinning the rail to row 2 auto-placed it into an empty second row — BELOW
+       the whole form column, which reads as "the sidebar is gone" (regression
+       report). It also must not span `1 / 3`: a spanning item taller than the
+       rows it covers makes the grid distribute its extra height across BOTH
+       tracks, which opened a dead band whenever the sections were collapsed.
+       One row, top-aligned with the form column via align-items: start. */
+    grid-row: 1;
     position: relative;
   }
   /* ── Sidebar collapse toggle ─────────────────────────────── */
@@ -2709,9 +2707,12 @@
       grid-template-columns: 1fr;
     }
 
-    /* Phone order (audit §1): presets gate (row 1, unchanged — it is the
-       preset-first flow's first screen) → Trip Summary (row 2) → the form
-       (row 3) → the remaining preview cards (auto-placed after it).
+    /* Phone order (audit §1): Trip Summary (row 1) → the form (row 2) → the
+       remaining preview cards (auto-placed after it). The presets gate is the
+       first screen either way, but it is no longer a GRID item: it is emitted
+       before the grid, so it leads by document order instead of holding row 1.
+       The stack therefore starts at row 1 — numbering it 2/3 would leave an
+       empty track whose row-gap is still paid.
 
        The complaint was a long column between the user and the sticky CTA:
        the rail used to stack BELOW the form, so the Conditions card (weather
@@ -2731,12 +2732,12 @@
 
     .td-summary-card {
       grid-column: 1;
-      grid-row: 2;
+      grid-row: 1;
     }
 
     .td-canvas-forms {
       grid-column: 1;
-      grid-row: 3;
+      grid-row: 2;
     }
 
     .td-side-collapse-btn,
@@ -10668,7 +10669,10 @@
     'designer.where.endPoint': { en: 'End point', es: 'Punto final' },
     'designer.sticky.toastPin': { en: '📌 Create Trip bar pinned', es: '📌 Barra de Crear viaje fijada' },
     'designer.sticky.toastUnpin': { en: '📌 Create Trip bar unpinned — scrolls with the form', es: '📌 Barra de Crear viaje sin fijar — se desplaza con el formulario' },
-    'designer.action.back':   { en: '← Dashboard',    es: '← Panel' },
+    // NO arrow glyph: the button renders a decorative ← in its own span (see
+    // TripDesignerView.tests' back-button contract), so a value that carried one
+    // drew a second arrow beside it. Matches the flat catalog in js/i18n-dict.mjs.
+    'designer.action.back':   { en: 'Dashboard',      es: 'Tablero' },
     'designer.action.close':  { en: 'Close',          es: 'Cerrar' },
 
     // ── Canvas-side Map Preview placeholder (P3.x) ──────────────
