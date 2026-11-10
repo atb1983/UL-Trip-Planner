@@ -39,6 +39,16 @@ function _packEscapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function _capT(key, fb) {
+  try { if (typeof window !== 'undefined' && window.globalT) { var v = window.globalT(key, fb); if (v != null && v !== key) return v; } } catch (_) {}
+  return fb || key;
+}
+function _capTf(key, fb, vars) {
+  var s = _capT(key, fb);
+  if (vars) for (var k in vars) if (Object.prototype.hasOwnProperty.call(vars, k)) s = String(s).split('{' + k + '}').join(String(vars[k]));
+  return s;
+}
+
 /** Saved active pill shown above the create form. */
 function _packBuildSaved(hasCustom, name, intensity) {
   if (!hasCustom) return '';
@@ -48,8 +58,8 @@ function _packBuildSaved(hasCustom, name, intensity) {
       '<span class="act-cfg-custom-pill-ico" aria-hidden="true">✏️</span>' +
       '<span class="act-cfg-custom-pill-name" id="actpack-saved-name">' + _packEscapeHtml(name) + '</span>' +
       '<span class="act-cfg-custom-pill-int act-cfg-custom-pill-int--' + intensity + '">' + meta.label + '</span>' +
-      '<button type="button" class="act-cfg-custom-pill-edit" id="actpack-begin-edit" aria-label="Edit custom activity" title="Edit custom activity">✏️</button>' +
-      '<button type="button" class="act-cfg-custom-pill-del" id="actpack-remove-btn" aria-label="Remove custom activity" title="Remove custom activity">' + ((window.UL_ICONS || {}).svgTrash || '') + '</button>' +
+      '<button type="button" class="act-cfg-custom-pill-edit" id="actpack-begin-edit" aria-label="' + _packEscapeHtml(_capT('panel.customActivityPack.editAria', 'Edit custom activity')) + '" title="' + _packEscapeHtml(_capT('panel.customActivityPack.editAria', 'Edit custom activity')) + '">✏️</button>' +
+      '<button type="button" class="act-cfg-custom-pill-del" id="actpack-remove-btn" aria-label="' + _packEscapeHtml(_capT('panel.customActivityPack.removeAria', 'Remove custom activity')) + '" title="' + _packEscapeHtml(_capT('panel.customActivityPack.removeAria', 'Remove custom activity')) + '">' + ((window.UL_ICONS || {}).svgTrash || '') + '</button>' +
     '</div>';
 }
 
@@ -59,20 +69,20 @@ function _packBuildForm(nameValue, intensityValue, hasCustom) {
     '<div class="act-cfg-custom-form td-custom-pack-form" id="actpack-form"' + (hasCustom ? ' hidden' : '') + '>' +
       '<div class="act-cfg-custom-row">' +
         '<span class="td-custom-input-icon" aria-hidden="true">🎯</span>' +
-        '<input type="text" id="actpack-name-input" class="act-cfg-input td-custom-name-input" placeholder="e.g. Kayaking, Paddleboard, Snowshoe" autocomplete="off" spellcheck="false" value="' + _packEscapeHtml(nameValue) + '" aria-label="Custom activity name" />' +
-        '<button type="button" class="td-custom-input-clear" id="actpack-clear-btn" aria-label="Clear activity name" title="Clear activity name">✕</button>' +
+        '<input type="text" id="actpack-name-input" class="act-cfg-input td-custom-name-input" placeholder="' + _packEscapeHtml(_capT('panel.activitiesConfig.customNamePlaceholder', 'e.g. Kayaking, Paddleboard, Snowshoe')) + '" autocomplete="off" spellcheck="false" value="' + _packEscapeHtml(nameValue) + '" aria-label="' + _packEscapeHtml(_capT('panel.activitiesConfig.customNameAria', 'Custom activity name')) + '" />' +
+        '<button type="button" class="td-custom-input-clear" id="actpack-clear-btn" aria-label="' + _packEscapeHtml(_capT('panel.customActivityPack.clearAria', 'Clear activity name')) + '" title="' + _packEscapeHtml(_capT('panel.customActivityPack.clearAria', 'Clear activity name')) + '">✕</button>' +
       '</div>' +
       '<div class="act-cfg-custom-row">' +
-        '<label class="td-field-label" for="actpack-intensity">Target Intensity</label>' +
-        '<div class="td-intensity-panel" id="actpack-intensity" role="radiogroup" aria-label="Custom activity intensity profile">' +
+        '<label class="td-field-label" for="actpack-intensity">' + _packEscapeHtml(_capT('panel.customActivityPack.intensityLabel', 'Target Intensity')) + '</label>' +
+        '<div class="td-intensity-panel" id="actpack-intensity" role="radiogroup" aria-label="' + _packEscapeHtml(_capT('panel.activitiesConfig.intensityAria', 'Custom activity intensity profile')) + '">' +
           _packIntensityPills(intensityValue) +
         '</div>' +
       '</div>' +
       '<div class="td-custom-pack-buttons">' +
-        '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="actpack-save-btn">💾 Save custom activity</button>' +
-        '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm" id="actpack-remove-btn2">🗑️ Remove</button>' +
+        '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="actpack-save-btn">💾 ' + _packEscapeHtml(_capT('panel.customActivityPack.save', 'Save custom activity')) + '</button>' +
+        '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm" id="actpack-remove-btn2">🗑️ ' + _packEscapeHtml(_capT('panel.customActivityPack.remove', 'Remove')) + '</button>' +
       '</div>' +
-      '<div class="act-cfg-custom-hint">Name your activity, pick the closest intensity profile, then save — hydration, energy, and gear calculations use this multiplier.</div>' +
+      '<div class="act-cfg-custom-hint">' + _packEscapeHtml(_capT('panel.customActivityPack.hint', 'Name your activity, pick the closest intensity profile, then save — hydration, energy, and gear calculations use this multiplier.')) + '</div>' +
     '</div>';
 }
 
@@ -165,7 +175,7 @@ function CustomActivityPackPanelMount(slotEl) {
   function commitSave() {
     var name = nameInput ? nameInput.value.trim() : '';
     if (!name) {
-      _packToast('Enter a name for your custom activity before saving.', 'error');
+      _packToast(_capT('panel.customActivityPack.nameRequired', 'Enter a name for your custom activity before saving.'), 'error');
       if (nameInput) nameInput.focus();
       return;
     }
@@ -179,7 +189,7 @@ function CustomActivityPackPanelMount(slotEl) {
         && typeof window.CustomActivity.save === 'function') {
       window.CustomActivity.save(name, intensityVal);
     }
-    _packToast('✅ ' + name + ' saved as a custom activity.', 'success');
+    _packToast('✅ ' + _capTf('panel.customActivityPack.saved', '{name} saved as a custom activity.', { name: name }), 'success');
     // Collapse into the saved pill view.
     CustomActivityPackPanelMount(slotEl);
   }
@@ -192,20 +202,20 @@ function CustomActivityPackPanelMount(slotEl) {
         && typeof window.CustomActivity.save === 'function') {
       window.CustomActivity.save(null);
     }
-    _packToast('Custom activity removed.', 'success');
+    _packToast(_capT('panel.customActivityPack.removed', 'Custom activity removed.'), 'success');
     CustomActivityPackPanelMount(slotEl);
   }
 
   function requestRemove() {
-    var label = (nameInput && nameInput.value && nameInput.value.trim()) || (current && current.name) || 'this custom activity';
+    var label = (nameInput && nameInput.value && nameInput.value.trim()) || (current && current.name) || _capT('panel.activitiesConfig.customTitle', 'Custom activity');
     if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
       window.globalShowConfirmDialogV2({
-        title: 'Remove custom activity?',
+        title: _capT('panel.customActivityPack.removeTitle', 'Remove custom activity?'),
         // The dialog escStr()'s `message` (no messageHtml), so pass plain
         // text — no pre-escaping (would double-escape).
-        message: 'Remove \u201C' + label + '\u201D? Hydration, energy, and gear calculations will fall back to the standard activity profiles.',
-        confirmLabel: 'Remove',
-        cancelLabel: 'Cancel',
+        message: _capTf('panel.customActivityPack.removeMessage', 'Remove “{name}”? Hydration, energy, and gear calculations will fall back to the standard activity profiles.', { name: label }),
+        confirmLabel: _capT('panel.customActivityPack.removeConfirm', 'Remove'),
+        cancelLabel: _capT('common.cancel', 'Cancel'),
         type: 'danger',
         onConfirm: doRemove
       });

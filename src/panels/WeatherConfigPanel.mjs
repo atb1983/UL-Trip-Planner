@@ -43,13 +43,19 @@ var _WEATHCFG_SOURCES = [
 // Refresh intervals offered in the picker (label, seconds). Default is the
 // app's current 6h value; the rest give "a few more options" around it.
 var _WEATHCFG_OPTIONS = [
-  { label: '30 minutes', ttl: 1800 },
-  { label: '1 hour', ttl: 3600 },
-  { label: '3 hours', ttl: 10800 },
-  { label: '6 hours (default)', ttl: 21600 },
-  { label: '12 hours', ttl: 43200 },
-  { label: '24 hours', ttl: 86400 }
+  { labelKey: 'panel.weather.ttl.30m', labelFallback: '30 minutes', ttl: 1800 },
+  { labelKey: 'panel.weather.ttl.1h', labelFallback: '1 hour', ttl: 3600 },
+  { labelKey: 'panel.weather.ttl.3h', labelFallback: '3 hours', ttl: 10800 },
+  { labelKey: 'panel.weather.ttl.6h', labelFallback: '6 hours (default)', ttl: 21600 },
+  { labelKey: 'panel.weather.ttl.12h', labelFallback: '12 hours', ttl: 43200 },
+  { labelKey: 'panel.weather.ttl.24h', labelFallback: '24 hours', ttl: 86400 }
 ];
+
+function _weathcfgTtlLabel(ttl) {
+  var opt = _WEATHCFG_OPTIONS.find(function (o) { return o.ttl === ttl; });
+  if (opt) return _weathcfgT(opt.labelKey, opt.labelFallback);
+  return String(ttl) + 's';
+}
 
 // Resolve an i18n string at CALL time (not at include-evaluation time): the
 // dict is published by a deferred module script, so an early capture would
@@ -178,8 +184,7 @@ function _weathcfgWireTtl(slotEl) {
       var ttl = parseInt(input.value, 10);
       try { localStorage.setItem(WEATHER_CACHE_TTL_KEY, String(ttl)); } catch (_) {}
       var currentEl = slotEl.querySelector('[data-weathcfg-current]');
-      var sel = (_WEATHCFG_OPTIONS.find(function (o) { return o.ttl === ttl; }) || {});
-      if (currentEl) currentEl.textContent = sel.label || (ttl + ' seconds');
+      if (currentEl) currentEl.textContent = _weathcfgTtlLabel(ttl);
       // Notify the runtime so any in-flight weather surfaces re-read the TTL.
       if (typeof window !== 'undefined' && window.globalAppEventBus && typeof window.globalAppEventBus.emit === 'function') {
         window.globalAppEventBus.emit('weather:cache-ttl', { ttl: ttl });
@@ -192,14 +197,14 @@ function _weathcfgWireTtl(slotEl) {
 function weatherConfigPanelMount(slotEl) {
   if (!slotEl) return;
   var currentTtl = _weathcfgReadTtl();
-  var currentTtlLabel = (_WEATHCFG_OPTIONS.find(function (o) { return o.ttl === currentTtl; }) || {}).label || (currentTtl + ' seconds');
+  var currentTtlLabel = _weathcfgTtlLabel(currentTtl);
   var currentSource = _weathcfgReadSource();
 
   var optionsHtml = _WEATHCFG_OPTIONS.map(function (o) {
     var checked = o.ttl === currentTtl ? ' checked' : '';
     return '<label class="weathcfg-option">'
       + '<input type="radio" name="weathcfg-ttl" value="' + o.ttl + '"' + checked + '>'
-      + '<span class="weathcfg-option-pill">' + o.label + '</span>'
+      + '<span class="weathcfg-option-pill">' + _weathcfgEsc(_weathcfgT(o.labelKey, o.labelFallback)) + '</span>'
       + '</label>';
   }).join('');
 
@@ -209,11 +214,11 @@ function weatherConfigPanelMount(slotEl) {
     +   '<div class="weathcfg-head">'
     +     '<span class="weathcfg-head-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span>'
     +     '<div class="weathcfg-head-copy">'
-    +       '<div class="weathcfg-head-kicker">Weather Forecast</div>'
-    +       '<div class="weathcfg-head-title">Weather settings</div>'
+    +       '<div class="weathcfg-head-kicker">' + _weathcfgEsc(_weathcfgT('panel.weather.kicker', 'Weather Forecast')) + '</div>'
+    +       '<div class="weathcfg-head-title">' + _weathcfgEsc(_weathcfgT('panel.weather.title', 'Weather settings')) + '</div>'
     +     '</div>'
     +   '</div>'
-    +   '<div class="weathcfg-intro">Choose where the forecast comes from and how often the app re-checks it. A shorter interval refreshes conditions faster but uses more of your API quota and data.</div>'
+    +   '<div class="weathcfg-intro">' + _weathcfgEsc(_weathcfgT('panel.weather.intro', 'Choose where the forecast comes from and how often the app re-checks it. A shorter interval refreshes conditions faster but uses more of your API quota and data.')) + '</div>'
     +   '<div class="weathcfg-card">'
     +     '<div class="weathcfg-card-title">' + _weathcfgEsc(_weathcfgT('panel.weather.source.title', 'Weather source')) + '</div>'
     +     '<div class="weathcfg-card-desc">' + _weathcfgEsc(_weathcfgT('panel.weather.source.desc', 'The service that supplies your forecasts. Options marked “Not configured” are not available on this server.')) + '</div>'
@@ -222,9 +227,9 @@ function weatherConfigPanelMount(slotEl) {
     +     '</div>'
     +   '</div>'
     +   '<div class="weathcfg-card" style="margin-top:12px">'
-    +     '<div class="weathcfg-card-title">Data refresh interval</div>'
-    +     '<div class="weathcfg-card-desc">Currently refresh every <strong data-weathcfg-current>' + currentTtlLabel + '</strong>. Weather for an active trip is always fetched fresh.</div>'
-    +     '<div class="weathcfg-options" role="radiogroup" aria-label="Weather refresh interval">' + optionsHtml + '</div>'
+    +     '<div class="weathcfg-card-title">' + _weathcfgEsc(_weathcfgT('panel.weather.refresh.title', 'Data refresh interval')) + '</div>'
+    +     '<div class="weathcfg-card-desc">' + _weathcfgEsc(_weathcfgT('panel.weather.refresh.current', 'Currently refresh every {label}. Weather for an active trip is always fetched fresh.')).replace('{label}', '<strong data-weathcfg-current>' + _weathcfgEsc(currentTtlLabel) + '</strong>') + '</div>'
+    +     '<div class="weathcfg-options" role="radiogroup" aria-label="' + _weathcfgEsc(_weathcfgT('panel.weather.refreshIntervalAria', 'Weather refresh interval')) + '">' + optionsHtml + '</div>'
     +   '</div>'
     + '</div>';
 
