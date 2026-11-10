@@ -225,6 +225,38 @@ async function main() {
     assert(await pending === false, '…and it really is false');
   }
 
+  // ── 8. Cross-tab change signal ──────────────────────────────────────────
+  {
+    const { store, listeners } = makeSandbox();
+    let count = 0;
+    store.registerDomain({ id: 'gear', hydrate: () => { count++; }, minIntervalMs: 60_000 });
+    store.startDomainSync();
+    await tick();
+    assert(count === 1, 'boot hydrates the gear domain once');
+
+    const handlers = listeners.window['td:domain-changed'] || [];
+    assert(handlers.length === 1,
+      'startDomainSync must listen for a change another tab wrote (got ' + handlers.length + ' listeners)');
+
+    fire(listeners, 'document', 'visibilitychange');
+    await tick();
+    assert(count === 1, 'precondition: an immediate foreground pass is still floored');
+
+    handlers.forEach((fn) => fn({ detail: { domain: 'gear' } }));
+    await tick();
+    assert(count === 2,
+      'a change announced by another tab must hydrate the mapped domain despite the floor (got ' +
+      (count - 1) + ' extra hydration(s))');
+
+    handlers.forEach((fn) => fn({ detail: { domain: 'savedRoutes' } }));
+    await tick();
+    assert(count === 2, 'a domain that is not registered here is ignored');
+
+    handlers.forEach((fn) => fn({}));
+    await tick();
+    assert(count === 2, 'a signal without a domain is ignored');
+  }
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   if (failed) {
     failures.forEach((f) => console.log('  - ' + f));

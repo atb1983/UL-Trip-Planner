@@ -633,6 +633,17 @@ var appDataStore = (function () {
   //
   // Local-only domains do NOT belong here: discovery places
   // (`td_discovery_places`) have no server list to re-read.
+  // The server's revision names and this registry's ids differ for the
+  // multi-word domains, and the cross-tab signal speaks the SERVER's names
+  // (`server/rpc/sync-revisions.js`). One map, so a change announced by a
+  // mutation in another tab lands on the hydrate that owns it.
+  var CROSS_TAB_DOMAINS = {
+    gear: 'gear',
+    favourites: 'favourites',
+    plannedTrips: 'planned-trips',
+    crew: 'crew',
+    savedRoutes: 'saved-routes'
+  };
   var _domains = {};
   var _domainRevisions = {}; // domain id → revision actually hydrated
   var _syncStarted = false;
@@ -700,7 +711,10 @@ var appDataStore = (function () {
   function refreshDomain(id, reason) {
     var d = _domains[id];
     if (!d) return Promise.resolve(false);
-    if (reason !== 'boot' && Date.now() - d.lastAttempt < d.minIntervalMs) return Promise.resolve(false);
+    // `cross-tab` bypasses the floor like `boot` does: the change has already
+    // happened elsewhere, so waiting out a foreground interval would keep this
+    // tab's mirror wrong for minutes.
+    if (reason !== 'boot' && reason !== 'cross-tab' && Date.now() - d.lastAttempt < d.minIntervalMs) return Promise.resolve(false);
     if (d.inflight) return d.inflight;
     if (!_isOnline()) return Promise.resolve(false);
     d.lastAttempt = Date.now();
@@ -768,6 +782,17 @@ var appDataStore = (function () {
         });
       }
       if (typeof window !== 'undefined' && window.addEventListener) {
+        // Another tab wrote to the account: refresh ONLY the domain it named,
+        // through the same registered hydrate a foreground pass uses (so the
+        // owning store's tombstones, epoch and announcements stay in charge).
+        window.addEventListener('td:domain-changed', function (event) {
+          var detail = event && event.detail;
+          var domain = detail && detail.domain;
+          if (!domain) return;
+          var id = CROSS_TAB_DOMAINS[domain] || domain;
+          if (!_domains[id]) return;
+          refreshDomain(id, 'cross-tab');
+        });
         window.addEventListener('online', function () { refreshDomains('online'); });
         window.addEventListener('focus', function () {
           // Returning to the tab fires focus constantly (every click between

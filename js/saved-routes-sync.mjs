@@ -206,7 +206,14 @@ async function hydrateSavedRoutes() {
  */
 function pushSavedRoutes(routes) {
   const api = _api();
-  const list = (Array.isArray(routes) ? routes : []).map(normalizeRoute).filter(Boolean);
+  // A route whose delete is still OWED must never be uploaded: the writers'
+  // `saved-routes:save-requested` also fires from surfaces that still hold a
+  // pre-delete list (a bulk save re-emitting every route it can see), and
+  // uploading one of those would recreate the account copy the tombstone exists
+  // to keep deleted.
+  const tombstoned = new Set(readTombstones().map((t) => String(t.id)));
+  const list = (Array.isArray(routes) ? routes : []).map(normalizeRoute).filter(Boolean)
+    .filter((route) => !tombstoned.has(String(route.id)));
   if (!api || !list.length) return Promise.resolve(false);
   let chain = Promise.resolve();
   for (const route of list) {
