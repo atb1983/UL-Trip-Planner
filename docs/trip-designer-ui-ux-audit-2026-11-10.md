@@ -445,8 +445,9 @@ Markup as rendered (`TRIPDESIGNER_TEMPLATE` in `state.mjs`):
 - `.canvas-title` is a `<p>`, so the trip's name is the surface's only `h1`.
 - Back button: 11px label, 44px box inside a head that sizes to it, no negative margins, and no hand-written `aria-label` — the arrow is `aria-hidden` and the translated visible label is the accessible name. `designer.action.back` lost its arrow glyph in both locales because the glyph is now a separate hidden span.
 - **Correction to finding 1:** as noted above, the hero `h1` is the trip's name, not a second name for the surface. The finding that survived was the heading level, and that is what changed.
+- **The readiness units now sit together:** the ring (required fields) moved out of the identity band into the deploy bar's `.td-sticky-lead` cluster, at 44px and with its ids unchanged, right beside `#td-sticky-hint` (which names the missing fields); the journey band keeps the trip's stage. Its inner "required" caption is hidden at that size because `aria-label` / `title` already say "N of 5 required fields complete".
 
-Deliberately not done: the completion ring still lives in the identity row rather than next to the sticky bar (moving it is a layout change inside the sticky bar with its own test surface), and the P2/P3 work above is untouched.
+Still open: the P2/P3 work above — the Conditions card hierarchy, a single freshness home, demoting Sun/Lunar/Offline, and the terminology/i18n sweep.
 
 ## Verification notes for whoever implements this
 
