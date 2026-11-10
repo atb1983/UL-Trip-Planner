@@ -1233,10 +1233,11 @@
     flex: 1 1 0;
     width: auto;
     margin: 0;
-    /* Height: the pills drive the row's height — vertical padding was
-       bumped 4px → 7px → 11px (user request: "increase the height");
-       taller tap targets + roomier 2-line label/value copy. */
-    padding: 11px 9px;
+    /* Compact chrome, 44px target (user request 2026-11-10: compress them but
+       keep the touch target). Label and value now share ONE baseline, so the
+       pill no longer needs 11px of vertical padding to look balanced. */
+    padding: 4px 9px;
+    min-height: 44px;
     border-radius: 8px;
     font-size: 9px;
     font-weight: 800;
@@ -1267,13 +1268,13 @@
   .td-env-pill-ico { font-size: 11px; line-height: 1; }
   .td-env-pill-copy {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 5px;
     line-height: 1.1;
   }
   .td-env-pill-label {
-    font-size: 7px;
+    font-size: 8.5px;
     font-weight: 800;
     letter-spacing: 0.5px;
     text-transform: uppercase;
