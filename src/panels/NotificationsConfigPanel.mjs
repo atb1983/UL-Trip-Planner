@@ -216,11 +216,11 @@ function _buildGroupedSections() {
     if (!_isPluginEnabled(pid)) continue;
     ordered.push(pid);
   }
-  // Sort by render order (unknown plugins go last)
+  // Sort groups by plugin name (fallback to id) for predictable grouping.
   ordered.sort(function (a, b) {
-    var oa = _PLUGIN_RENDER_ORDER[a] !== undefined ? _PLUGIN_RENDER_ORDER[a] : 99;
-    var ob = _PLUGIN_RENDER_ORDER[b] !== undefined ? _PLUGIN_RENDER_ORDER[b] : 99;
-    return oa - ob;
+    var la = String((pluginMap[a] && pluginMap[a].label) || a || '');
+    var lb = String((pluginMap[b] && pluginMap[b].label) || b || '');
+    return la.localeCompare(lb);
   });
 
   return { groups: groups, ordered: ordered, pluginMap: pluginMap };
@@ -283,6 +283,10 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
 
     var sectionHtml = ''
       + '<div class="notif-cfg-group" data-notif-group="' + pid + '">'
+      +   '<div class="notif-cfg-plugin-header">'
+      +     '<span class="notif-cfg-plugin-icon" aria-hidden="true">' + (plugin.icon || '🔔') + '</span>'
+      +     '<span class="notif-cfg-plugin-name">' + (plugin.label || pid) + '</span>'
+      +   '</div>'
       // User request: per-group bulk toggle — Select all / Unselect all
       // below the plugin header so a whole group can be flipped in one tap.
       // Groups whose only types are not-yet-active (groupTotal 0) get no
