@@ -206,7 +206,7 @@ async function runTests() {
       'locale=es: empty state renders Spanish via data-i18n');
   });
 
-  await tester.group('populated state shows stats tiles, weight bar, and category chips', (t) => {
+  await tester.group('populated state shows compact stats, mixed-type weight breakdown, and category chips', (t) => {
     const i18n = minimalI18nDict();
     const items = [
       { name: 'Hyperlite Mountain Gear Pack', weight: 950, category: 'Pack', weightType: 0 },
@@ -227,8 +227,11 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('2.9kg') || slot._innerHTML.includes('2855g'), 'total weight displayed');
     t.assert(!slot._innerHTML.includes('2855 g') && !slot._innerHTML.includes('2.9 kg'),
       'weight unit is not separated by a space');
-    t.assert(slot._innerHTML.includes('Pack') && slot._innerHTML.includes('Shelter'), 'category chips rendered');
-    t.assert(slot._innerHTML.includes('Weight breakdown'), 'weight distribution section rendered');
+    t.assert(slot._innerHTML.includes('>Items<') || slot._innerHTML.includes('Items</span>'), 'items stat tile rendered');
+    t.assert(slot._innerHTML.includes('>Total<') || slot._innerHTML.includes('Total</span>'), 'total stat tile rendered');
+    t.assert(slot._innerHTML.includes('Pack') && slot._innerHTML.includes('Shelter'), 'top category chips rendered');
+    t.assert(slot._innerHTML.includes('gc-chip-more'), 'overflow chip rendered when more than 4 categories');
+    t.assert(slot._innerHTML.includes('Weight breakdown'), 'weight breakdown shown for mixed weight types');
   });
 
   await tester.group('empty state shows the Open Gear Closet CTA (panel mount)', (t) => {
