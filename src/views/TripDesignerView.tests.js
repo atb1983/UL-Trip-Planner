@@ -4108,6 +4108,61 @@ async function runTests() {
     t.assert(custom.getAttribute('aria-pressed') === 'false', 'reset: custom chip deactivated');
   });
 
+  // Group 22b1 — the ideas row NEVER disappears without saying why, and a chip
+  // that carries no place says so (user report 2026-11-10: "the quick presets
+  // got a limitation that doesn't tell you if there is not a suggested
+  // destination", and the row used to hide itself entirely).
+  await tester.group('Suggested ideas: explicit empty states and one ideas entry point', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+
+    const container = () => sb.canvas.querySelector('#td-suggested-presets');
+    const kids = () => (container() && container()._children) || [];
+    const byClass = (cls) => kids().filter(function (c) {
+      return c && typeof c.className === 'string' && c.className.indexOf(cls) !== -1;
+    });
+    // The mock keeps every child it ever appended (innerHTML='' does not clear
+    // _children), so reset the list the way the real DOM does.
+    const render = () => {
+      const el = container();
+      if (el) el._children = [];
+      sb.sandbox.tdRenderSuggestedPresets(sb.canvas);
+    };
+
+    // (a) No saved place: the chips are still offered as SHAPES, and the row
+    //     says where ideas come from instead of leaving a silent gap.
+    sb.sandbox.tdReadSuggestionDestinationPool = function () { return []; };
+    render();
+    t.assert(byClass('td-suggested-note').length === 1,
+      'without saved places the row states why (got ' + byClass('td-suggested-note').length + ' notes)');
+    const noDestChip = kids().filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
+    })[0];
+    const noDestDesc = noDestChip && noDestChip._children && noDestChip._children[2]
+      && noDestChip._children[2]._text;
+    t.assert(/pick a place/.test(String(noDestDesc)),
+      'a chip with no destination says so on the chip (got "' + noDestDesc + '")');
+
+    // (b) Nothing available at all: the row stays on screen and names the
+    //     reason, with the one link to the real ideas surface.
+    sb.sandbox.tdActivityAvailable = function () { return false; };
+    render();
+    const notes = byClass('td-suggested-note');
+    t.assert(notes.length === 1 && /No ideas/.test(String(notes[0].textContent)),
+      'an empty row names the reason (got "' + (notes[0] && notes[0].textContent) + '")');
+    t.assert(container().style.display !== 'none',
+      'and never just disappears (the row stays on screen)');
+    let opened = null;
+    sb.sandbox.window.globalOpenWidgetFullPanel = function (id) { opened = id; };
+    const more = byClass('td-suggested-more')[0];
+    t.assert(more, 'the empty row offers More ideas');
+    (more._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(opened === 'Inspiration',
+      'More ideas opens the Inspiration surface rather than a second idea generator (got ' + opened + ')');
+  });
+
   // Group 22b — the quick-preset popover describes the trip in LABELS.
   // The suggested chips carry the crew the trip was SAVED with — the storage
   // encoding, not a label ('__self__,prt-…') — and the info popover printed it
@@ -4866,11 +4921,11 @@ async function runTests() {
     const expedition = byId['expedition'];
     if (expedition) {
       const desc = expedition._children && expedition._children[2] && expedition._children[2]._text;
-      // This chip ran past the pool, so it has NO destination. The desc states
-      // only the shape — the "📍 pick destination" hint was noise on a chip
-      // that already reveals its fields on hover (user request) and is gone.
-      t.assert(desc === 'Hike · 6d · 60km',
-        'expedition chip: pace-scaled distance, no destination hint (got: ' + desc + ')');
+      // This chip ran past the pool, so it has NO destination: the desc says
+      // so ("pick a place") — a shape, not an idea, stated where the chip is
+      // read (user report 2026-11-10).
+      t.assert(desc === 'Hike · 6d · 60km · pick a place',
+        'expedition chip: pace-scaled distance + the pick-a-place hint (got: ' + desc + ')');
     }
     // relax (walk): base 2d/8km → tuned 3d; the favourite place is the pool's
     // next unused entry; distance scaled by the 4km/d pace → 12 → rounded 10.
@@ -21213,11 +21268,17 @@ async function runTests() {
     t.assert(sep.style.display === '',
       'a plugin sync leaves the separator alone (got "' + sep.style.display + '")');
 
-    // …and when the row IS empty, BOTH go — one owner, both directions.
+    // …and when the row IS empty it stays on screen and says why, with the one
+    // link to the real ideas surface — it used to vanish without a word (user
+    // report 2026-11-10: "it doesn't tell you if there is not a suggested
+    // destination").
     sb.sandbox.tdActivityAvailable = function () { return false; };
     sb.sandbox.tdRenderSuggestedPresets(sb.canvas);
-    t.assert(row.style.display === 'none' && sep.style.display === 'none',
-      'an empty row hides itself AND its separator (row "' + row.style.display + '", sep "' + sep.style.display + '")');
+    const rowText = ((row._children || []).map(function (c) { return c && c.textContent; }).join(' ')) || '';
+    t.assert(row.style.display !== 'none' && sep.style.display !== 'none',
+      'an empty row stays on screen with its separator (row "' + row.style.display + '", sep "' + sep.style.display + '")');
+    t.assert(/No ideas/.test(rowText),
+      '…and names the reason instead of disappearing (got "' + rowText + '")');
 
     // ── (2) The elevation summary row no longer ships the START row's
     //        past-date class. `.td-insp-summary-row.past-start` paints the row
