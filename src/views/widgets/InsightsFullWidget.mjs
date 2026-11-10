@@ -63,7 +63,7 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
             // low-severity advisories there are, matching the widget card.
             '<span style="color:#10b981;" id="at-insp-low-count" data-bind="at-insp-low-count">--</span>' +
           '</div>' +
-          '<div id="at-insp-insights-sub" data-bind="at-insp-insights-sub" style="font-size:11px;color:var(--text-secondary,#94a3b8);">Loading advisories\u2026</div>' +
+          '<div id="at-insp-insights-sub" data-bind="at-insp-insights-sub" style="font-size:11px;color:var(--text-secondary,#94a3b8);">' + (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.insights.loading', 'Loading advisories…')) || 'Loading advisories…')) + '</div>' +
         '</div>' +
         // Trip-window badge (user request): the analysis covers the trip's
         // own range — start → start + duration — and the badge states it

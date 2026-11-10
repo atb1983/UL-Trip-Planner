@@ -31,7 +31,7 @@ import { CelestialCatalogue } from '/js/services/CelestialCatalogue.mjs';
       '</div>' +
       // User request: constellation & visibility summary line — which
       // constellations are up for the trip month + a moonlight grade.
-      '<div class="ov-celestial-const" data-bind="ov-celestial-const">Loading constellations\u2026</div>' +
+      '<div class="ov-celestial-const" data-bind="ov-celestial-const">' + (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.celestial.loadingConstellations', 'Loading constellations…')) || 'Loading constellations…')) + '</div>' +
       // Mini version (data-widget-state="mini") — compact stat row shown
       // when the widget is collapsed via the ⋯ menu. Hidden by default.
       '<div class="widget-mini-preview celestial-mini">' +

@@ -47,13 +47,13 @@ import { CelestialCatalogue } from '/js/services/CelestialCatalogue.mjs';
           '<span class="at-insp-celestial-const-grade" data-bind="at-insp-celestial-const-grade">--</span>' +
         '</div>' +
         '<div class="at-insp-celestial-const-list" id="at-insp-celestial-const-list">' +
-          '<div class="at-insp-celestial-const-row"><span>Loading constellations\u2026</span></div>' +
+          '<div class="at-insp-celestial-const-row"><span>' + (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.celestial.loadingConstellations', 'Loading constellations…')) || 'Loading constellations…')) + '</span></div>' +
         '</div>' +
         '<div class="at-insp-celestial-const-note" data-bind="at-insp-celestial-const-note">--</div>' +
       '</div>' +
       '<div class="at-insp-celestial-note" id="at-insp-celestial-note" data-bind="at-insp-celestial-note">' +
         '<strong data-bind="at-insp-celestial-note-title">Best night:</strong>' +
-        '<span data-bind="at-insp-celestial-note-body">Loading celestial data\u2026</span>' +
+        '<span data-bind="at-insp-celestial-note-body">' + (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.celestial.loadingData', 'Loading celestial data…')) || 'Loading celestial data…')) + '</span>' +
       '</div>' +
     '</div>';
 

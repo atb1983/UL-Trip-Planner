@@ -1034,7 +1034,7 @@ function _tierWord(which) {
       _detailPopover({
         name: mName,
         badgeHtml: '',
-        closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
+        closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">\u2715</button>',
         photoHtml: _itemVisual(it, mCatKey),
         url: it.url,
         tagsHtml: gHasRealTags ? _tagChips(it, mSub) : '',
@@ -1928,7 +1928,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             _detailPopover({
               name: match ? (match.name || match.item) : m._name,
               badgeHtml: badgeHtml,
-              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
+              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">\u2715</button>',
               photoHtml: match ? _itemVisual(match, mCatKey) : m._thumb,
               url: match && match.url,
               // Subcategory moved OUT of the unowned tags row into the
@@ -2193,7 +2193,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             _detailPopover({
               name: g._name,
               badgeHtml: badgeHtml,
-              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
+              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">\u2715</button>',
               photoHtml: _itemVisual(g, gCatKey, { icon: planIco }),
               url: g.url,
               tagsHtml: gHasRealTags ? _tagChips(g, subTxt) : '',
