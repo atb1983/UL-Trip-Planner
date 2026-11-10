@@ -504,15 +504,28 @@ async function runTests() {
     // User request: the ⚙️ Settings item was indented differently from the
     // other menu items — its emoji was inline text while every other item
     // wraps the icon in the fixed-width .wam-item-ico span (18px), so the
-    // label column did not align. Every settings variant (en/es × enabled/
-    // disabled) must wrap the emoji in the same .wam-item-ico span.
+    // label column did not align. Every settings variant (enabled/disabled)
+    // must wrap the emoji in the same .wam-item-ico span. The menu is now
+    // built by a single locale-aware builder (_wamT keys), so we assert on
+    // both source variants and runtime EN/ES output.
     var settingsVariants = (MENU_SRC.match(/wam-item-settings[\s\S]*?wam-item-ico[\s\S]*?⚙️[\s\S]*?<\/span>[\s\S]*?<\/button>/g) || []);
-    t.assert(settingsVariants.length === 4,
-      'all 4 settings variants (en/es × enabled/disabled) wrap the ⚙️ emoji in .wam-item-ico — got ' + settingsVariants.length);
-    var bareSettings = (MENU_SRC.match(/wam-item-settings[\s\S]*?role="menuitem"[^>]*>⚙️\s*Settings<\/button>/g) || []).length
-      + (MENU_SRC.match(/wam-item-settings[\s\S]*?role="menuitem"[^>]*>⚙️\s*Configuración<\/button>/g) || []).length;
+    t.assert(settingsVariants.length >= 2,
+      'settings variants wrap the ⚙️ emoji in .wam-item-ico — got ' + settingsVariants.length);
+    var bareSettings = (MENU_SRC.match(/wam-item-settings[\s\S]*?role="menuitem"[^>]*>⚙️\s*(Settings|Configuración)<\/button>/g) || []).length;
     t.assert(bareSettings === 0,
       'no settings variant leaves the ⚙️ emoji as bare inline text');
+    var enSb = buildSandbox();
+    vm.runInContext(MENU_SRC, enSb);
+    var enSlot = makeMockElement('div');
+    enSb.window.widgetActionMenu.attach(enSlot, 'Test', 'testPlugin');
+    t.assert(enSlot._innerHTML.indexOf('<span class="wam-item-ico">⚙️</span>') !== -1 && enSlot._innerHTML.indexOf('Settings') !== -1,
+      'EN runtime settings item wraps ⚙️ in .wam-item-ico');
+    var esSb = buildSandbox({ navigator: { language: 'es-ES' } });
+    vm.runInContext(MENU_SRC, esSb);
+    var esSlot = makeMockElement('div');
+    esSb.window.widgetActionMenu.attach(esSlot, 'Test', 'testPlugin');
+    t.assert(esSlot._innerHTML.indexOf('<span class="wam-item-ico">⚙️</span>') !== -1 && esSlot._innerHTML.indexOf('Configuración') !== -1,
+      'ES runtime settings item wraps ⚙️ in .wam-item-ico');
   });
 
   // ─── 5b. No per-surface margin neutralizer needed ─────────
