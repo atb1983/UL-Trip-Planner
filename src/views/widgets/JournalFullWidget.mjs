@@ -3502,7 +3502,7 @@ function mountJournalFull(slotEl, props) {
     '<div class="jf-moments-list" id="jf-moments-list-el">';
 
   if (!moments.length) {
-    html += '<div class="jf-moment-row" style="color:var(--text-tertiary,#64748b); font-style:italic;">No moments logged for this day yet.</div>';
+    html += '<div class="jf-moment-row" style="color:var(--text-tertiary,#64748b); font-style:italic;">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.noMomentsForDay', 'No moments logged for this day yet.')) || 'No moments logged for this day yet.')) + '</div>';
   } else {
     for (var mIdx = 0; mIdx < moments.length; mIdx++) {
       var m = moments[mIdx];

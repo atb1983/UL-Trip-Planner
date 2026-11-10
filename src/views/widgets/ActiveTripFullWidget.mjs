@@ -3930,7 +3930,7 @@ function mountActiveTripFull(slotEl, props) {
   var gearTotalWt = gear.baseG + gear.wornG + gear.consG;
   var groupKeys = Object.keys(gear.groups);
   if (groupKeys.length === 0) {
-    gearGroupsHtml = '<div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">No gear items yet — plan your pack in the Gear Pack step.</div>';
+    gearGroupsHtml = '<div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.activeTrip.noGearItemsYet', 'No gear items yet — plan your pack in the Gear Pack step.')) || 'No gear items yet — plan your pack in the Gear Pack step.')) + '</div>';
   } else {
     for (var gki = 0; gki < groupKeys.length; gki++) {
       var gk = groupKeys[gki];
@@ -3982,7 +3982,7 @@ function mountActiveTripFull(slotEl, props) {
     return gear.groups[k].some(function (it) { return it.packed; });
   });
   if (packedGroupKeys.length === 0 && packedItems.length === 0) {
-    packedGroupsHtml = '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>';
+    packedGroupsHtml = '<div class="gp2-empty">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.activeTrip.noItemsPackedYet', 'No items packed yet — tap rows below to add them to your pack.')) || 'No items packed yet — tap rows below to add them to your pack.')) + '</div>';
   } else {
     for (var pgi = 0; pgi < packedGroupKeys.length; pgi++) {
       var pgk = packedGroupKeys[pgi];
@@ -4144,7 +4144,7 @@ function mountActiveTripFull(slotEl, props) {
       '<div class="gp2-metrics" style="--gp2-cols:' + _gp2MetricCols(activeMetricTiles) + '">' + activeMetricTiles +
       '</div>' +
       (missingItems.length > 0 ? '<div class="gp2-section missing">Missing — REQUIRED</div>' + missingItemsHtml : '') +
-      '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>') + '</div>' +
+      '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.activeTrip.noItemsPackedYet', 'No items packed yet — tap rows below to add them to your pack.')) || 'No items packed yet — tap rows below to add them to your pack.')) + '</div>') + '</div>' +
       '<div class="gp2-actions">' +
         // (No "✓ Pack All" button here: removed at the user's request. The
         // active pane is a summary — packing happens on the Gear Pack surface,
@@ -4432,7 +4432,7 @@ function mountActiveTripFull(slotEl, props) {
               '<div class="atf-ql-glabel">' + _esc(_t('widget.activeTrip.quickLog.momentsGroup', 'Moments')) + ' (' + _jMoments.length + ')</div>' +
               '<div id="atf-ql-moments" class="atf-ql-moments">' +
                 (_jMoments.length === 0
-                  ? '<div class="atf-ql-empty">No moments yet. Add one below.</div>'
+                  ? '<div class="atf-ql-empty">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.activeTrip.noMomentsYet', 'No moments yet. Add one below.')) || 'No moments yet. Add one below.')) + '</div>'
                   : (function () {
                       var h = '';
                       var start = Math.max(0, _jMoments.length - 5);
@@ -4450,7 +4450,7 @@ function mountActiveTripFull(slotEl, props) {
               // Add moment input
               '<div class="atf-ql-addrow">' +
                 '<input type="text" id="atf-ql-input" class="atf-ql-input" placeholder="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.activeTrip.logMoment', 'Log a moment...')) || 'Log a moment...') + '" />' +
-                '<button type="button" id="atf-ql-add" class="atf-ql-add">+ Add</button>' +
+                '<button type="button" id="atf-ql-add" class="atf-ql-add">+ ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('common.add', 'Add')) || 'Add')) + '</button>' +
               '</div>' +
             '</div>' +
 

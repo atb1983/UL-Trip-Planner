@@ -362,7 +362,7 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         '</div>';
     }
   } else {
-    momentsHtml = '<div class="dsc-empty">No specific waypoints logged.</div>';
+    momentsHtml = '<div class="dsc-empty">' + (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.tripSummary.noWaypointsLogged', 'No specific waypoints logged.')) || 'No specific waypoints logged.')) + '</div>';
   }
 
   var html = '<style>' + JF_PRINT_CSS + JF_CARE_CSS + '</style>' +
