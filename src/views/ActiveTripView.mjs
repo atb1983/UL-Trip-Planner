@@ -2480,17 +2480,6 @@ var AT_CANVAS_TEMPLATE =
         '<div id="at-canvas-inspector"></div>' +
         '<div class="at-side-briefing-copy" id="at-side-briefing-content"></div>' +
       '</div>' +
-      // Offline & freshness (user request: the Designer's card "in the active
-      // trip as well"). ONE template and ONE owner: window.OFFLINE_READINESS_TEMPLATE
-      // plus the offline.mjs seams (tdWireOfflineReadiness /
-      // tdRestoreOfflineCardState / tdRefreshOfflineReadiness) are mounted
-      // against THIS canvas, so the collapse key (td_offline_collapsed), the
-      // rows and the cache actions keep a single implementation. Its CSS
-      // (.td-insp-card / .td-off-*) lives in TripDesignerView.html, which
-      // index-shell always includes — the same cross-host arrangement
-      // TripMapPreviewCard already uses on this surface.
-      ((typeof window !== 'undefined' && window.OFFLINE_READINESS_TEMPLATE)
-        ? window.OFFLINE_READINESS_TEMPLATE : '') +
       // Active Trip side panel — mounts the mockup-matched ActiveTripFullWidget
       '<div class="at-side-panel at-side-activetrip" id="at-side-activetrip-panel" style="display:none;">' +
         '<div id="at-canvas-inspector-activetrip"></div>' +
@@ -2539,7 +2528,11 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-card at-side-collapsible" id="at-side-gear-hydration" style="border-top:3px solid #38bdf8;">' +
           '<button type="button" class="at-side-collapse-btn" data-at-collapse="hydration" aria-expanded="true" aria-controls="at-side-hydration-content" data-i18n-aria-label="at.side.collapseHydration" data-i18n-title="common.collapse" aria-label="Collapse Hydration &amp; Nutrition Planner" title="Collapse">▾</button>' +
           '<div id="at-side-hydration-content"></div>' +
-        '</div>' +      '</div>' +
+        '</div>' +
+      '</div>' +
+      // Offline & freshness — last card in the side panel (user request).
+      ((typeof window !== 'undefined' && window.OFFLINE_READINESS_TEMPLATE)
+        ? window.OFFLINE_READINESS_TEMPLATE : '') +
     '</aside>' +
     // The visible label names the panel the reader lands on, and it is REWRITTEN
     // per panel by atSetSideTabLabel (`data-at-side-tab-label` is the stable hook
