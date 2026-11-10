@@ -283,10 +283,6 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
 
     var sectionHtml = ''
       + '<div class="notif-cfg-group" data-notif-group="' + pid + '">'
-      +     '<div class="notif-cfg-plugin-header">'
-      +       '<span class="notif-cfg-plugin-icon" aria-hidden="true">' + (plugin.icon || '🔔') + '</span>'
-      +       '<span class="notif-cfg-plugin-name">' + (plugin.label || pid) + '</span>'
-      +     '</div>'
       // User request: per-group bulk toggle — Select all / Unselect all
       // below the plugin header so a whole group can be flipped in one tap.
       // Groups whose only types are not-yet-active (groupTotal 0) get no
