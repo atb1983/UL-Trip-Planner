@@ -4048,6 +4048,31 @@ async function runTests() {
       'delete: intensity badge hidden');
   });
 
+  // Dedupe (user request 2026-11-10: "remove duplication"): the trip-range
+  // line already states the planned start/return, so a recommendation that is
+  // IDENTICAL to the plan printed the same two clock times twice in one band —
+  // and offered "apply" for values already applied. A differing window is
+  // still offered.
+  await tester.group('Conditions: the recommended row stands down when it repeats the plan', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+    const same = sandbox.tdEnvRecommendedRepeatsPlan;
+    t.assert(typeof same === 'function', 'the comparison is a seam');
+    t.assert(same('2026-11-10T13:11:00', '15:35', '13:11', '15:35') === true,
+      'identical start and return → the row would repeat the plan');
+    t.assert(same('2026-11-10T13:11:00', '15:35', '13:16', '15:35') === false,
+      'a five-minute difference is a real recommendation');
+    t.assert(same('2026-11-10T13:11:00', 'Nov 10, 15:35', 'tomorrow 13:11', 'Nov 10 15:35') === true,
+      'day prefixes do not defeat the comparison');
+    t.assert(same('2026-11-10T13:11:00', '3:35 PM', '13:11', '15:35') === false,
+      'an unparseable plan label keeps the row (safe direction)');
+    const renderersSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'renderers.mjs'), 'utf8');
+    t.assert(/tdEnvRecommendedRepeatsPlan\(\s*state\.startDate/.test(renderersSrc),
+      'the pill row uses the seam instead of printing the plan twice');
+  });
+
   // Group 22 — Progressive-disclosure roadmap: full starting-point lifecycle.
   // Covers the approved preset-first flow (landed 2026-08-08): on a fresh
   // mount NO preset is selected and the form renders as a compact numbered

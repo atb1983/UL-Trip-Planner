@@ -1047,6 +1047,24 @@ globalThis.tdEnvRefreshControls = function tdEnvRefreshControls(available, stale
   };
 };
 
+/**
+ * Does the recommended window merely restate the plan? Compares the 24h clock
+ * times only — a label may carry a day prefix ("tomorrow 13:11") and the plan's
+ * return arrives as a display label. A 12h plan label ("3:35 PM") does not match
+ * and the row stays: for a dedupe, showing a redundant row is the safe failure.
+ */
+globalThis.tdEnvRecommendedRepeatsPlan = function tdEnvRecommendedRepeatsPlan(planStartISO, planReturnLabel, recDepartLabel, recArriveLabel) {
+  var hhmm = function (v) {
+    var m = /(\d{1,2}):(\d{2})/.exec(String(v || ''));
+    return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
+  };
+  var pStart = hhmm(planStartISO);
+  var pRet = hhmm(planReturnLabel);
+  var rStart = hhmm(recDepartLabel);
+  var rRet = hhmm(recArriveLabel);
+  return !!(pStart && pRet && rStart && rRet && pStart === rStart && pRet === rRet);
+};
+
 globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun, canvasEl) {
   // Thread the canvas root onto the card so the pill tap handlers can run
   // the full post-apply refresh chain (tdApplyStartISO) on it. Resolved
@@ -1279,6 +1297,23 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   var arriveDay = tdEnvRelativeDayLabel(arriveIso || departIso || (state && state.startDate));
   if (departDay) departLabel = departDay + ' ' + departLabel;
   if (arriveDay) arriveLabel = arriveDay + ' ' + arriveLabel;
+  // Dedupe (user request 2026-11-10: "remove duplication"): the trip-range
+  // line right above already states the planned start and return, so a
+  // recommendation IDENTICAL to the plan printed the same two clock times
+  // twice in one band — and offered "apply" for values already applied. When
+  // both slots match the plan there is nothing to say or do, so the row stands
+  // down; a window that differs is still offered in full.
+  // The comparison is a pure seam (tdEnvRecommendedRepeatsPlan) so the rule
+  // can be asserted without a sun/time model.
+  if (departLabelKey === 'designer.env.recDepartLabel' && state
+      && typeof tdEnvRecommendedRepeatsPlan === 'function'
+      && tdEnvRecommendedRepeatsPlan(
+        state.startDate,
+        (typeof tdCurrentReturnLabel === 'function') ? tdCurrentReturnLabel(state) : '',
+        departLabel, arriveLabel)) {
+    actions.hidden = true;
+    return;
+  }
   var departEl = card.querySelector('#td-env-pill-depart');
   var arriveEl = card.querySelector('#td-env-pill-arrive');
   // Tapping either pill updates the trip exactly like the 🛡️ Recommended
