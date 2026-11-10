@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "25580f43e6f07f54",
+      "dest": "216abe4c27b59844",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -51,7 +51,7 @@
         "src/components/PluginCatalog.generated.html": "eff743c132f32dfa",
         "src/components/PluginsManager.html": "d75ff293e48c945f",
         "src/components/PreferencesPanel.html": "57a498a81e40fb97",
-        "src/components/PrepSteps.mjs": "db567af7f9c1891c",
+        "src/components/PrepSteps.mjs": "6bb1ba852219e5ad",
         "src/components/RecentLocations.html": "45fe15fabd67cc8f",
         "src/components/SetLocationPicker.css": "21039738c6c26452",
         "src/components/SetLocationPicker.mjs": "9ca9edb27a75a0fb",
@@ -134,8 +134,8 @@
         "src/panels/NetworkConfigPanel.mjs": "613460af037bc27c",
         "src/panels/NotificationFeedPanel.css": "9553b57a4a0106d1",
         "src/panels/NotificationFeedPanel.mjs": "55624427451efa6e",
-        "src/panels/NotificationsConfigPanel.css": "a4faf63e3769f90e",
-        "src/panels/NotificationsConfigPanel.mjs": "a64859c23254c75f",
+        "src/panels/NotificationsConfigPanel.css": "54a308e920073b22",
+        "src/panels/NotificationsConfigPanel.mjs": "163ea055ef34bc1d",
         "src/panels/PitchGuidePanel.css": "0eb5976982589256",
         "src/panels/PitchGuidePanel.mjs": "bc53263ebcbaee6c",
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
@@ -170,7 +170,7 @@
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
         "src/shell/InspectorSlot.mjs": "684b23c058a4b27e",
         "src/shell/TripDialedBridge.mjs": "4fea11049ff14b8a",
-        "src/shell/chrome/ChromeMounts.mjs": "7b2048ea4d47937b",
+        "src/shell/chrome/ChromeMounts.mjs": "18531c0ecee048d3",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
         "src/shell/chrome/Footer.html": "9db83ef327431eae",
         "src/shell/chrome/OfflineBlockedModal.mjs": "9a2bab935fe534b3",
@@ -180,7 +180,7 @@
         "src/shell/chrome/RailMounts.mjs": "91f8a60339b3ab64",
         "src/shell/chrome/Shell.html": "e5ceb5db0220a831",
         "src/shell/chrome/SidebarState.mjs": "601893d62577258a",
-        "src/shell/chrome/Topbar.html": "e55e964df341eae3",
+        "src/shell/chrome/Topbar.html": "09726773ec00f136",
         "src/shell/globalMountShell.mjs": "ffae0577a82b89e3",
         "src/shell/registry.mjs": "ba1b0e5f37cb265f",
         "src/shell/shellMode.mjs": "8f69655db1c3fb41",
@@ -189,7 +189,7 @@
         "src/stores/pendingDeletes.mjs": "521ebefd2695494a",
         "src/stores/userPreferencesStore.js": "7da7ce32f09149ce",
         "src/styles/JournalWidget.css": "d1fadaa7221af0b0",
-        "src/styles/Styles.html": "5376cec23d96f709",
+        "src/styles/Styles.html": "371d9abaff314fe7",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
         "src/styles/styles/_animations.css": "af9f207e2bb6ea2a",
         "src/styles/styles/_base.css": "ccb553f8e732410a",
@@ -220,7 +220,7 @@
         "src/styles/styles/_tooltips.css": "b2ae4d1a80e843af",
         "src/styles/styles/_utilities.css": "bac798a7c35784cb",
         "src/styles/styles/_weather.css": "91ea07ed8aeb8fbf",
-        "src/styles/styles/_widgets.css": "cd54768b55925967",
+        "src/styles/styles/_widgets.css": "4726c30220205ea1",
         "src/utils/AnimationEffects.html": "7bdbefd5d182f460",
         "src/utils/ClientUtils.html": "e3b0c44298fc1c14",
         "src/utils/GearDataImporter.html": "b1014e10f2b00068",
@@ -235,22 +235,22 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "98f5f5df8dd57395",
+        "src/utils/ver.html": "648fba9a1e526096",
         "src/views/ActiveTripView.html": "a906b7ab7713a6ea",
         "src/views/ActiveTripView.mjs": "6c2e7b6efc532952",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
-        "src/views/DashboardView.html": "a9807d5d1e34f718",
+        "src/views/DashboardView.html": "97ddca4a396430ef",
         "src/views/DashboardView.mjs": "ab3de908a1531457",
         "src/views/EnvironmentView.html": "ee471406643407be",
         "src/views/JournalView.html": "ea566ead41a9da6a",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "2f688e5abc4ea2ee",
+        "src/views/TripDesignerView.html": "0dab5d501af52134",
         "src/views/active-trip/calculations.mjs": "a4379e1259a4e161",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
         "src/views/index-shell.html": "d7d22d31be8b3305",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "36406e800fdc4e5a",
-        "src/widgets/widget-catalogue.mjs": "0ba0bb0b3aa7ea81",
+        "src/widgets/widget-catalogue.mjs": "3d2b77298152fe57",
         "src/widgets/widget-persistence.mjs": "3c8a4c9e99baa4ba",
         "src/widgets/widget-renderer.mjs": "936d9f643eed3f7d"
       }
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "8eb6bf400c9996c2",
+      "dest": "058a154d179eae34",
       "inputs": {
         "src/views/Landing.html": "0d5de5205e3fe17f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "9fd0ed2f360952a4",
+      "dest": "0849d5480f28620a",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
@@ -337,7 +337,7 @@
     "src/styles/Styles.html": {
       "kind": "generated",
       "fix": "npm run sync:styles",
-      "dest": "5376cec23d96f709",
+      "dest": "371d9abaff314fe7",
       "inputs": {
         "scripts/rebuild-styles.mjs": "27539ca4c3d90fdf",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
@@ -370,7 +370,7 @@
         "src/styles/styles/_tooltips.css": "b2ae4d1a80e843af",
         "src/styles/styles/_utilities.css": "bac798a7c35784cb",
         "src/styles/styles/_weather.css": "91ea07ed8aeb8fbf",
-        "src/styles/styles/_widgets.css": "cd54768b55925967"
+        "src/styles/styles/_widgets.css": "4726c30220205ea1"
       }
     },
     "src/components/PluginCatalog.generated.html": {

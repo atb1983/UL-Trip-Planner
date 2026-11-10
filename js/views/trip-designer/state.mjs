@@ -989,8 +989,13 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     </div>
 
     <div class="td-env-band td-env-band--conditions" data-env-band="conditions" data-env-band-needs="td-env-weather-grid td-env-envelope">
-      <div class="td-env-band-cap td-env-cond-cap" hidden>
-        <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
+      <!-- The caption is a STATIC band label (user request 2026-11-10): it used
+           to carry the condition itself, so the card's heading repeated what the
+           icon tile beside it already said. The condition WORD now lives with
+           the reading it describes, visually hidden (the icon states it), and a
+           one-day scope updates it there. -->
+      <div class="td-env-band-cap td-env-cond-cap">
+        <span class="td-env-band-lbl" data-bind="env-cond-cap" data-i18n="designer.env.band.conditions">Conditions</span>
       </div>
       <div class="td-env-band-body">
     <!-- Weather detail rows (v2 — user request): banner + stat tiles merged
@@ -1001,6 +1006,9 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid" hidden>
       <div class="td-env-wx-banner td-env-wx-hero" id="td-env-wx-banner">
         <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgThermometer || ''}</span>
+        <!-- The condition WORD is announced with the reading (the icon above is
+             decorative), never used as the band's heading. -->
+        <span class="sr-only" data-bind="env-cond"></span>
         <span class="td-env-wx-main">
           <span class="td-env-wx-temp" data-bind="env-temp-now">—</span>
           <span class="td-env-wx-feel" data-bind="env-feel"></span>

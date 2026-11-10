@@ -1456,36 +1456,27 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setText('env-feel', '');
     setText('env-cond', '');
     setText('env-cond-ico', '🌡️');
-    var condCapNoData = card.querySelector('.td-env-cond-cap');
-    if (condCapNoData) condCapNoData.hidden = true;
     setGrad('env-temp-now', '', null);
     setGrad('env-wind', '', null);
     setGrad('env-rain', '', null);
   }
-  // The banner CAPTION follows the scope (user request): the All chip states
-  // "Variable conditions across the window" (one caption cannot describe 3
-  // days), while ONE selected day states that day's OWN condition instead of
-  // the payload's current weather. Skipped when the card shows no data for the
-  // selected location (wxAll null), so a cached payload for ANOTHER place can
-  // never masquerade as the selected window.
+  // The condition WORD follows the scope, but it is no longer the band's
+  // heading (user request 2026-11-10: the caption repeated the condition tile).
+  // The cap is a static "Conditions" label; the word stays on the reading it
+  // describes (visually hidden — the icon states it). A ONE-day scope restates
+  // that day's own condition; the window has no single condition to claim, so
+  // the word is cleared rather than printing a sentence about variability.
   var wxCondEl = q('[data-bind="env-cond"]');
-  var condCap = card.querySelector('.td-env-cond-cap');
   if (scopeAgg && wxCondEl) {
     if (scopeAgg.days > 1) {
-      wxCondEl.textContent = tdI18nText('designer.env.window.variable', 'Variable conditions across the window');
-      // The ICON is deliberately left as the payload's own here: the caption
+      // The ICON is deliberately left as the payload's own here: the reading
       // is about the window, not about one condition.
+      wxCondEl.textContent = '';
     } else if (scopeAgg.condition) {
       wxCondEl.textContent = scopeAgg.condition;
       var wxCondIcoEl = q('[data-bind="env-cond-ico"]');
       if (wxCondIcoEl) wxCondIcoEl.textContent = tdEnvCondIcon(scopeAgg.condition);
     }
-    if (condCap) condCap.hidden = false;
-  } else if (condCap) {
-    // No aggregate (a 1-day trip, or the NOW scope): no scope owns the caption,
-    // so the cap is hidden. Its TEXT is NOT cleared — with no aggregate the
-    // current condition written above is the right thing for it to say.
-    condCap.hidden = true;
   }
   // Weather grid visibility: a live card must have a real payload for the
   // selected location before its data grid is shown. Sun times alone are
