@@ -388,60 +388,65 @@ function _tdAppendIdeasNote(container, key, fallback) {
   container.appendChild(note);
 }
 
-// The row's entry point to the ideas engine. It sits FIRST in the row (user
-// request 2026-11-10): a reader who wants an idea, not a shape, should not have
-// to scan six chips to find the way out. The 💡 is the Inspiration surface's
-// own badge glyph, so the promise and the destination read as one thing.
-function _tdAppendMoreIdeas(container, canvasEl) {
-  var btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'td-suggested-more';
-  var ico = document.createElement('span');
-  ico.className = 'td-suggested-more-ico';
-  ico.setAttribute('aria-hidden', 'true');
-  ico.textContent = '💡';
-  btn.appendChild(ico);
-  var label = document.createElement('span');
-  label.className = 'td-suggested-more-label';
-  label.textContent = (typeof tdI18nText === 'function')
-    ? tdI18nText('designer.presets.moreIdeas', 'More ideas') : 'More ideas';
-  btn.appendChild(label);
-  btn.addEventListener('click', function () {
+// The row's TWO verbs in ONE group, pinned to its right edge:
+//   🔄 asks the row for OTHER ideas (it re-deals the shapes AND the places);
+//   ⚙ opens the Inspiration engine, which owns the ideas themselves.
+//
+// The ⚙ is an ICON and has no "More ideas" label: the control is a
+// configuration door, and the old label promised a second idea generator the
+// app deliberately does not have (user request 2026-11-10). The two live in
+// one sticky group because the strip scrolls horizontally — a verb at the far
+// end of the scroller is a verb the reader cannot see, which is exactly why
+// "New ideas" seemed not to work.
+function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
+  var group = document.createElement('div');
+  group.className = 'td-suggested-actions';
+  if (withRefresh) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'td-suggested-refresh';
+    var aria = (typeof tdI18nText === 'function')
+      ? tdI18nText('designer.presets.refreshIdeasAria', 'Show other trip ideas')
+      : 'Show other trip ideas';
+    btn.setAttribute('aria-label', aria);
+    btn.setAttribute('title', aria);
+    var ico = document.createElement('span');
+    ico.className = 'td-suggested-refresh-ico';
+    ico.setAttribute('aria-hidden', 'true');
+    ico.textContent = '🔄';
+    btn.appendChild(ico);
+    var label = document.createElement('span');
+    label.className = 'td-suggested-refresh-label';
+    label.textContent = (typeof tdI18nText === 'function')
+      ? tdI18nText('designer.presets.refreshIdeas', 'New ideas') : 'New ideas';
+    btn.appendChild(label);
+    btn.addEventListener('click', function () {
+      _tdIdeasDeal++;
+      if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
+      // Show the re-dealt row from its first chip: the reader may have
+      // scrolled to this control, and the new leading chip is the answer.
+      var strip = canvasEl.querySelector('.presets-banner .td-presets');
+      if (strip) { try { strip.scrollLeft = 0; } catch (_) { /* not scrollable */ } }
+    });
+    group.appendChild(btn);
+  }
+  var config = document.createElement('button');
+  config.type = 'button';
+  config.className = 'td-suggested-config';
+  var configAria = (typeof tdI18nText === 'function')
+    ? tdI18nText('designer.presets.configAria', 'Idea settings') : 'Idea settings';
+  config.setAttribute('aria-label', configAria);
+  config.setAttribute('title', configAria);
+  var configIco = document.createElement('span');
+  configIco.className = 'td-suggested-config-ico';
+  configIco.setAttribute('aria-hidden', 'true');
+  configIco.textContent = '⚙️';
+  config.appendChild(configIco);
+  config.addEventListener('click', function () {
     if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
   });
-  container.appendChild(btn);
-}
-
-// The row's second verb: ask for OTHER ideas. It re-deals the same saved
-// places across the same shapes — a different pairing of place and trip, not
-// a second generator and never a change to the form the user is building.
-// Only rendered when there is more than one place to deal (see the tail of
-// tdRenderSuggestedPresets): a control that cannot change anything is worse
-// than no control.
-function _tdAppendRefreshIdeas(container, canvasEl) {
-  var btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'td-suggested-refresh';
-  var aria = (typeof tdI18nText === 'function')
-    ? tdI18nText('designer.presets.refreshIdeasAria', 'Show other trip ideas')
-    : 'Show other trip ideas';
-  btn.setAttribute('aria-label', aria);
-  btn.setAttribute('title', aria);
-  var ico = document.createElement('span');
-  ico.className = 'td-suggested-refresh-ico';
-  ico.setAttribute('aria-hidden', 'true');
-  ico.textContent = '🔄';
-  btn.appendChild(ico);
-  var label = document.createElement('span');
-  label.className = 'td-suggested-refresh-label';
-  label.textContent = (typeof tdI18nText === 'function')
-    ? tdI18nText('designer.presets.refreshIdeas', 'New ideas') : 'New ideas';
-  btn.appendChild(label);
-  btn.addEventListener('click', function () {
-    _tdIdeasDeal++;
-    if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
-  });
-  container.appendChild(btn);
+  group.appendChild(config);
+  container.appendChild(group);
 }
 
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
@@ -519,7 +524,7 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     container.style.display = '';
     _tdAppendIdeasNote(container, 'designer.presets.noneAvailable',
       'No ideas for your active activities');
-    _tdAppendMoreIdeas(container, canvasEl);
+    _tdAppendIdeasActions(container, canvasEl, false);
     return;
   }
 
@@ -578,6 +583,15 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // regenerated from the values that actually land on the chip. With no
   // history, routes, favourites or discoveries every chip renders exactly as
   // before — the pool simply has nothing to offer.
+  // A re-deal must not read as "nothing happened": rotating the PLACES alone
+  // left the same six shape titles in the same order, so the row looked
+  // unchanged unless the reader compared every caption. The deal rotates the
+  // shapes too, so each press leads with a different trip (user report
+  // 2026-11-10: "if I click on new ideas it doesn't seem to work").
+  if (_tdIdeasDeal && suggestions.length > 1) {
+    var _shapeRot = _tdIdeasDeal % suggestions.length;
+    suggestions = suggestions.slice(_shapeRot).concat(suggestions.slice(0, _shapeRot));
+  }
   var destPool = tdReadSuggestionDestinationPool();
   // A re-deal (the row's 🔄) rotates the place pool, so the SAME shapes are
   // dressed with the NEXT places: a different idea, not a different
@@ -875,8 +889,7 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // screen, then the way out to the ideas engine. The re-deal is offered only
   // when the pool holds another place to deal (one place would redraw the
   // identical row).
-  if (destPool.length > 1) _tdAppendRefreshIdeas(container, canvasEl);
-  _tdAppendMoreIdeas(container, canvasEl);
+  _tdAppendIdeasActions(container, canvasEl, destPool.length > 1);
 
   // Show the suggested separator. THIS function is its one owner: the empty
   // branch above hides it and this line shows it, so the rule always follows

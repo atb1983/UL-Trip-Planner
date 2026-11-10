@@ -1079,6 +1079,9 @@ globalThis.tdMountInlineDetailPicker = function tdMountInlineDetailPicker(canvas
       onConfirm: function (km) {
         var s2 = tdGetState();
         s2.distance = typeof km === 'number' ? km : 0;
+        // A typed distance is the reader's own answer: it outranks the chain
+        // measurement in the shared label (tdTripDistanceLabel, form.mjs).
+        s2.distanceSource = 'manual';
         tdCloseDetailPopover(canvasEl);
         tdRefreshDetailPillLabels(canvasEl);
         tdScheduleInspectorRefresh(canvasEl);

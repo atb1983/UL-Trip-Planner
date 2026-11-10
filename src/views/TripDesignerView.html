@@ -3175,36 +3175,52 @@
     color: var(--td-text-tertiary, #64748b);
     align-self: center;
   }
-  .td-suggested-more,
-  .td-suggested-refresh {
+  /* The row's two verbs share ONE group pinned to its right edge: 🔄 re-deals
+     the ideas, ⚙ opens the Inspiration engine that owns them (user request
+     2026-11-10). Sticky because the strip scrolls horizontally — the old
+     refresh sat past the visible chips, so pressing it looked impossible. */
+  .td-suggested-actions {
+    position: sticky;
+    right: 0;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    margin-left: 4px;
+    padding-left: 8px;
+    align-self: stretch;
+    background: color-mix(in srgb, var(--td-surface, #0d1524) 92%, transparent);
+  }
+  .td-suggested-refresh,
+  .td-suggested-config {
     display: inline-flex;
     flex: 0 0 auto;
     white-space: nowrap;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     margin: 0;
     width: auto;
+    min-width: 44px;
     min-height: 44px;
     padding: 4px 10px;
     border-radius: 8px;
-    border: 1px dashed color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
-    background: transparent;
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
     color: var(--td-accent, #06b6d4);
     font-family: inherit;
     font-size: 10px;
     font-weight: 800;
     cursor: pointer;
   }
-  /* The 💡 is the Inspiration surface's own badge glyph — the entry point
-     wears the destination's mark, so the promise and the place read as one. */
-  .td-suggested-more-ico,
-  .td-suggested-refresh-ico {
+  .td-suggested-refresh-ico,
+  .td-suggested-config-ico {
     font-size: 13px;
     line-height: 1;
     font-variant-emoji: emoji;
   }
-  .td-suggested-more:focus-visible,
-  .td-suggested-refresh:focus-visible {
+  .td-suggested-refresh:focus-visible,
+  .td-suggested-config:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
   }
@@ -10586,7 +10602,7 @@
     'designer.badge.pastTime': { en: '⏰ Past • ', es: '⏰ Pasado • ' },
     'designer.presets.noneAvailable': { en: 'No ideas for your active activities', es: 'No hay ideas para tus actividades activas' },
     'designer.presets.noPlaces': { en: 'Ideas start from a place you save', es: 'Las ideas parten de un lugar que guardes' },
-    'designer.presets.moreIdeas': { en: 'More ideas', es: 'Más ideas' },
+    'designer.presets.configAria': { en: 'Idea settings', es: 'Ajustes de ideas' },
     'designer.presets.refreshIdeas': { en: 'New ideas', es: 'Nuevas ideas' },
     'designer.presets.refreshIdeasAria': { en: 'Show other trip ideas', es: 'Mostrar otras ideas de viaje' },
     'designer.presets.pickPlace': { en: 'pick a place', es: 'elige un lugar' },

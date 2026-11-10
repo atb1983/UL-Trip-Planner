@@ -22,6 +22,9 @@ globalThis._createTdStateStore = function _createTdStateStore() {
       forecastSource: '',
       tripName: '',
       distance: 0,
+      // 'manual' when the reader typed the distance (the Details popover), so
+      // the shared label lets it outrank the measured chain (form.mjs).
+      distanceSource: '',
       notes: '',
       completeFields: {},
     };
