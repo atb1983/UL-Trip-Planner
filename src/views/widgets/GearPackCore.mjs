@@ -6239,11 +6239,11 @@ function _scanTripTemps(dayArr, draft) {
   // weather but no active trigger, a neutral 'Conditions Nominal' pill is
   // shown; with no weather and no trip triggers the strip is omitted (the
   // amber unavailable banner already covers that case).
-  // Min Temp LEADS both strips (user request): the checklist is generated
+  // COLDEST LEADS both strips (user request): the checklist is generated
   // from the overnight low, so the cool-temp chip is the most important
   // reading and never sits behind Max/activity. Full strip order is
   // Min → Activity → Max → triggers; when the Hot trigger fires it ALREADY
-  // states the day's high, so Max Temp is dropped (same number twice —
+  // states the day's high, so WARMEST is dropped (same number twice —
   // user: "do not show HOT and MAX at the same time"). The mini
   // (collapsed) row states Min, Activity, Companion, Max, then Windy/Rainy
   // when they fire — a six-pill reading budget, not a single clipped line,
@@ -7327,7 +7327,7 @@ function _scanTripTemps(dayArr, draft) {
     // trip's whole tiered set — a tent, a bag, a stove and every layer the
     // overnight low asks for, not a sun-protection subset — and the chain
     // named the day's high as the driver of a trip whose checklist is built
-    // from the overnight low (the reason Min Temp leads the strip above it).
+    // from the overnight low (the reason COLDEST leads the strip above it).
     // Worse, the chain was MUTUALLY EXCLUSIVE: a cold, rainy, windy trip could
     // only ever say one of the three things that were true, so a windbreaker
     // or a rain shell the plan had genuinely added was never accounted for at
