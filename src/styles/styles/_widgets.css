@@ -1465,9 +1465,13 @@
 /* The card puts a photo behind four lines of copy, so the wash is toned down and
    a scrim does the legibility work (user request 2026-11: "tone down the bg a
    bit"). The scrim is heaviest at the foot, where the chips and the CTA sit,
-   and barely there at the top, so the image still reads as a place. */
+   while the top stays light enough for the image to read as a place — but a
+   photo that happens to be bright at the top (a sunlit view) still washed the
+   tag out, so the whole scrim is now one step darker (user request 2026-11:
+   "make the bg a bit darker"). This rule also outranks the widget's own
+   injected `.insp-hero::after` by specificity, so it is the one that paints. */
 .insp-widget .insp-hero::after {
-    background: linear-gradient(180deg, rgba(3, 7, 18, 0.18) 0%, rgba(3, 7, 18, 0.10) 34%, rgba(3, 7, 18, 0.82) 100%);
+    background: linear-gradient(180deg, rgba(3, 7, 18, 0.30) 0%, rgba(3, 7, 18, 0.22) 34%, rgba(3, 7, 18, 0.90) 100%);
 }
 
 .insp-widget .insp-content {
