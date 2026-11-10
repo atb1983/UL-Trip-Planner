@@ -18078,6 +18078,13 @@ async function runTests() {
     const badgeEl = sb.canvas.querySelector('#td-env-score-badge');
     t.assert(badgeEl && /\d+\/100/.test(badgeEl.textContent || ''),
       'score badge shows numeric X/100 readiness');
+    // The badge carries the grade the dial ring used to state (the dial was
+    // removed, so the number's colour is the only at-a-glance grade left).
+    const badgeGrade = (badgeEl && badgeEl.style) ? badgeEl.style['--sc-badge-c'] : '';
+    t.assert(/^#(10b981|f59e0b|ef4444)$/.test(String(badgeGrade || '')),
+      'score badge carries its band colour (got "' + badgeGrade + '")');
+    t.assert(/\.td-score-val-badge\s*\{[^}]*--sc-badge-c/.test(htmlSrc),
+      'the badge reads its colour from --sc-badge-c (CSS owns the tint)');
     t.assert(sb.canvas.querySelector('#td-env-score-dial') === null
       && sb.canvas.querySelector('#td-env-score-num') === null
       && sb.canvas.querySelector('#td-env-score-verdict') === null,
