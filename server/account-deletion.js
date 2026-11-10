@@ -51,6 +51,12 @@ const USER_OWNED_COLLECTIONS = [
   // export archive must include them, which is exactly what being listed here
   // means for both flows.
   { name: 'planned_trips', filter: (userId) => ({ userId }) },
+  // The account-backed saved-route library (the browser's td_saved_routes is a
+  // device mirror of this). Account deletion must remove it; export includes it.
+  { name: 'saved_routes', filter: (userId) => ({ userId }) },
+  // Per-domain sync revision counters — derived state, but user-scoped and
+  // meaningless after the account is gone.
+  { name: 'sync_revisions', filter: (userId) => ({ userId }) },
   { name: 'mission_states', filter: (userId) => ({ userId }) },
   // Global POIs (map markers) — user-owned places, independent of any route.
   { name: 'poi_places', filter: (userId) => ({ userId }) },

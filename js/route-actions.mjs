@@ -127,6 +127,16 @@ export function createRouteActions(host) {
         window.TripDialedStorage.set(ROUTE_STORAGE_KEY, routes);
       }
     } catch (_) {}
+    // Account sync (js/saved-routes-sync.mjs) uploads changed routes. The
+    // action layer and the module stay decoupled; no global is introduced.
+    try {
+      if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function'
+          && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('saved-routes:save-requested', {
+          detail: { routes: routes || [] },
+        }));
+      }
+    } catch (_) { /* sync is progressive */ }
   }
 
   function _findRoute(id) {
@@ -774,6 +784,16 @@ export function createRouteActions(host) {
         return String(r2 && r2.id == null ? '' : r2.id) !== wantedId;
       });
       _saveRoutes(routes2);
+      // Tombstone + server delete are owned by the sync module; the id is
+      // enough because the local list above is already the user's intent.
+      try {
+        if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function'
+            && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new window.CustomEvent('saved-routes:delete-requested', {
+            detail: { id: wantedId },
+          }));
+        }
+      } catch (_) { /* sync is progressive */ }
       if (host.setSelectedRouteId) host.setSelectedRouteId(null);
       if (host.rerender) host.rerender();
       if (host.refreshSidebarBadge) host.refreshSidebarBadge();

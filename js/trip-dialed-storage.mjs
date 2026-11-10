@@ -83,6 +83,10 @@
     'td_fav_pending_sync',
     'saved_favorite_places',
     'td_saved_routes',
+    // Saved-route delete tombstones (js/saved-routes-sync.mjs): device-side
+    // bookkeeping for a delete the server has not confirmed. A leftover
+    // tombstone would suppress the NEXT account's route with the same id.
+    'td_saved_routes_deleted',
     'td_fav_view_mode',
     'td_fav_sort_order',
     'td_fav_group_by',

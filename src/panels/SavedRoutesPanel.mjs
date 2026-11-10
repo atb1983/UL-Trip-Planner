@@ -644,6 +644,17 @@
         window.PluginEventBus.emit('saved-routes', 'data:updated', { routes: routes || [] });
       }
     } catch (_) {}
+    // Account sync (js/saved-routes-sync.mjs) listens for this and uploads the
+    // routes whose payload changed. A DOM event keeps the classic panel and
+    // the ESM sync module decoupled — no new window global, no import edge.
+    try {
+      if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function'
+          && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('saved-routes:save-requested', {
+          detail: { routes: routes || [] },
+        }));
+      }
+    } catch (_) { /* sync is progressive */ }
   }
 
   function _loadSidebarState() {

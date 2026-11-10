@@ -165,7 +165,56 @@ async function main() {
     assert(bad === 2, 'a failed hydrate is retried on the next pass (in-flight flag cleared)');
   }
 
-  // ── 5. Registration guards ──────────────────────────────────────────────
+  // ── 5. Revision gating ──────────────────────────────────────────────────
+  {
+    const env = makeSandbox();
+    let revisions = { crew: 1 };
+    let revCalls = 0;
+    let hydrations = 0;
+    env.sandbox.API = {
+      rpc(method) {
+        if (method === 'getSyncRevisions') { revCalls++; return Promise.resolve(revisions); }
+        return Promise.resolve(null);
+      },
+    };
+    env.store.registerDomain({
+      id: 'crew-probe',
+      revisionKey: 'crew',
+      minIntervalMs: 1,
+      hydrate: () => { hydrations++; },
+    });
+
+    env.store.startDomainSync();
+    await tick();
+    assert(hydrations === 1, 'boot hydrates the revision-keyed domain');
+    assert(revCalls >= 1, 'boot reads the revisions for a baseline');
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await env.store.refreshDomains('foreground');
+    assert(hydrations === 1, 'an unchanged revision skips the hydrate');
+
+    revisions = { crew: 2 };
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await env.store.refreshDomains('foreground');
+    assert(hydrations === 2, 'a moved revision hydrates that domain');
+
+    env.sandbox.API.rpc = () => Promise.reject(new Error('revisions down'));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await env.store.refreshDomains('foreground');
+    assert(hydrations === 3, 'a failed revision read hydrates all (fail-open)');
+  }
+
+  // ── 6. Late registration (module scripts after the classic boot block) ──
+  {
+    const { store } = makeSandbox();
+    let count = 0;
+    store.startDomainSync();
+    store.registerDomain({ id: 'late-module', hydrate: () => { count++; } });
+    await tick();
+    assert(count === 1, 'a domain registered after startDomainSync still gets its boot hydration');
+  }
+
+  // ── 7. Registration guards ──────────────────────────────────────────────
   {
     const { store } = makeSandbox();
     assert(store.registerDomain({ id: 'no-fn' }) === false, 'a domain without hydrate is rejected');
