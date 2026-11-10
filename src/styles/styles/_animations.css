@@ -578,8 +578,8 @@
   overflow: hidden;
   background:
     linear-gradient(135deg, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.55) 100%),
-    radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.25) 0%, transparent 60%),
-    radial-gradient(circle at 80% 70%, rgba(6, 182, 212, 0.25) 0%, transparent 60%),
+    radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.16) 0%, transparent 60%),
+    radial-gradient(circle at 80% 70%, rgba(6, 182, 212, 0.16) 0%, transparent 60%),
     var(--bg, #0b0f19);
   display: flex;
   align-items: flex-end;
@@ -591,8 +591,8 @@
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 1px, transparent 1px, transparent 28px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 1px, transparent 1px, transparent 28px);
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 28px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 28px);
 }
 
 .insp-hero::after {
