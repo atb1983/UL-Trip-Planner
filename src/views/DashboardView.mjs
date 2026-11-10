@@ -3041,11 +3041,20 @@ function globalMountDashboardView(canvasEl, props) {
             var hintParts = [];
             // Day stat
             var dayNum = atDraft && atDraft.todayDay != null ? atDraft.todayDay : null;
-            if (dayNum != null) hintParts.push('Day ' + dayNum);
+            if (dayNum != null) {
+              var _dayLbl = (typeof window !== 'undefined' && window.globalT) ? window.globalT('common.dayN', 'Day {n}') : 'Day {n}';
+              if (_dayLbl === 'common.dayN') _dayLbl = 'Day {n}';
+              hintParts.push(String(_dayLbl).replace('{n}', String(dayNum)));
+            }
             if (tripChipValues.activity) {
-              var actLabel = tripChipValues.activity === 'custom'
-                ? (tripChipValues.customActivityName || 'Custom')
-                : String(tripChipValues.activity);
+              var actLabel = '';
+              if (tripChipValues.activity === 'custom') {
+                actLabel = tripChipValues.customActivityName || ((typeof window !== 'undefined' && window.globalT && window.globalT('designer.chip.activity.custom', 'adventure')) || 'adventure');
+              } else if (window.TripSummaryChips && typeof window.TripSummaryChips.formatActivity === 'function') {
+                actLabel = window.TripSummaryChips.formatActivity(tripChipValues.activity, tripChipValues.customActivityName);
+              } else {
+                actLabel = String(tripChipValues.activity);
+              }
               if (actLabel) hintParts.push(actLabel);
             }
             if (tripChipValues.crew) {
@@ -3097,8 +3106,9 @@ function globalMountDashboardView(canvasEl, props) {
         const intensityVal = (_eg && typeof _eg.effortGrade === 'function')
           ? _eg.effortGrade(atDraft || {})
           : ((typeof window.tdIntensityFor === 'function') ? window.tdIntensityFor(atDraft || {}) : '');
-        window.atHydrateHeroStat(heroRoot, 'intensity', intensityVal
-          ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
+        var _intKey = ({ low: 'designer.what.intensity.low', mod: 'designer.what.intensity.mod', high: 'designer.what.intensity.high', veryHigh: 'designer.what.intensity.veryHigh', 'very-high': 'designer.what.intensity.veryHigh' })[intensityVal] || '';
+        var _intLabel = intensityVal ? (((typeof window !== 'undefined' && window.globalT && _intKey && window.globalT(_intKey, null)) || '') !== _intKey && _intKey ? window.globalT(_intKey, intensityVal) : (intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1))) : '';
+        window.atHydrateHeroStat(heroRoot, 'intensity', _intLabel);
         // Same label as the Active Trip hero's chip — the shared seam rounds
         // the stored precision off (a computed route printed
         // "209.32070000000002 km") and applies the user's distance unit. The

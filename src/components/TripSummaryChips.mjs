@@ -53,6 +53,13 @@
     cycle: 'bike ride',
     custom: 'adventure'
   };
+  var ACTIVITY_KEYS = {
+    walk: 'designer.chip.activity.walk',
+    hike: 'designer.chip.activity.hike',
+    run: 'designer.chip.activity.run',
+    cycle: 'designer.chip.activity.cycle',
+    custom: 'designer.chip.activity.custom'
+  };
 
   // ─── Shared display formatters ─────────────────────────────────────────
   function formatLocation(value, fallback) {
@@ -71,8 +78,11 @@
 
   function formatActivity(activityId, customName) {
     if (!activityId) return '';
-    if (activityId === 'custom') return (customName && String(customName).trim()) ? String(customName).trim() : ACTIVITY_DISPLAY.custom;
-    return ACTIVITY_DISPLAY[activityId] || String(activityId);
+    if (activityId === 'custom') {
+      return (customName && String(customName).trim()) ? String(customName).trim() : _chipT(ACTIVITY_KEYS.custom, ACTIVITY_DISPLAY.custom);
+    }
+    var fb = ACTIVITY_DISPLAY[activityId] || String(activityId);
+    return _chipT(ACTIVITY_KEYS[activityId] || '', fb);
   }
 
   // Localized label lookup with an English fallback (same shape as the other
@@ -207,14 +217,29 @@
     return _chipT('designer.chip.crewWithPets', '{people} + {pets}', { people: people, pets: pets });
   }
 
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function _chipLocale() {
+    try {
+      var l = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
+      return l === 'es' ? 'es-ES' : 'en-US';
+    } catch (_) { return 'en-US'; }
+  }
+  function _fmtMonthDay(d) {
+    try {
+      var s = d.toLocaleDateString(_chipLocale(), { month: 'short', day: 'numeric' });
+      // normalize spaces and remove periods in some locales for compactness
+      return String(s || '').replace(/\./g, '').replace(/\s+/g, ' ').trim();
+    } catch (_) {
+      var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return MONTHS[d.getMonth()] + ' ' + d.getDate();
+    }
+  }
 
   function formatStart(value) {
     if (!value) return '';
     try {
       var d = new Date(value);
       if (isNaN(d.getTime())) return String(value);
-      return MONTHS[d.getMonth()] + ' ' + d.getDate();
+      return _fmtMonthDay(d);
     } catch (_) { return String(value); }
   }
 
@@ -247,7 +272,7 @@
     // ("Aug 30 – Sep 1"); otherwise just the day ("Aug 23 – Aug 25" →
     // render as "Aug 23 – 25").
     if (end.getMonth() !== start.getMonth() || end.getFullYear() !== start.getFullYear()) {
-      return s + ' – ' + MONTHS[end.getMonth()] + ' ' + end.getDate();
+      return s + ' – ' + _fmtMonthDay(end);
     }
     return s + ' – ' + end.getDate();
   }
@@ -266,18 +291,27 @@
       var dStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
       var diffDays = Math.round((dStart - dayStart) / 86400000);
       var day;
-      if (diffDays === 0) day = 'Today';
-      else if (diffDays === 1) day = 'Tomorrow';
+      var loc = _chipLocale();
+      if (diffDays === 0) day = _chipT('widget.forecast.today', 'Today');
+      else if (diffDays === 1) day = _chipT('widget.common.tomorrow', 'Tomorrow');
       else {
-        var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
-        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+        try { day = d.toLocaleDateString(loc, { weekday: 'short', month: 'short', day: 'numeric' }).replace(/\./g, ''); }
+        catch (_) {
+          var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+          var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+        }
       }
-      var h = d.getHours();
-      var ampm = h >= 12 ? 'PM' : 'AM';
-      var h12 = h % 12 || 12;
-      var mins = String(d.getMinutes()).padStart(2, '0');
-      return { day: day, time: h12 + ':' + mins + ' ' + ampm };
+      var time = '';
+      try { time = d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' }); }
+      catch (_) {
+        var h = d.getHours();
+        var ampm = h >= 12 ? 'PM' : 'AM';
+        var h12 = h % 12 || 12;
+        var mins = String(d.getMinutes()).padStart(2, '0');
+        time = h12 + ':' + mins + ' ' + ampm;
+      }
+      return { day: day, time: time };
     } catch (_) { return null; }
   }
 
@@ -299,7 +333,7 @@
   // inline fallback, so the "shared vocabulary" it documented was one copy.)
   function formatDuration(days) {
     if (typeof days !== 'number' || !isFinite(days) || days <= 0) return '';
-    if (days < 1) return Math.round(days * 24) + 'h';
+    if (days < 1) return Math.round(days * 24) + _chipT('designer.chip.durationHourUnit', 'h');
     var whole = Math.round(days);
     return whole === 1
       ? _chipT('designer.chip.durationDay', '1 day')

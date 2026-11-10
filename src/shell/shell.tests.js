@@ -3669,14 +3669,15 @@ async function runTests() {
       'Travel Helper is painted in the pinned footer block, not in the scrollable tools list');
     t.assert(helperIdx !== -1 && prefsIdx !== -1 && helperIdx < prefsIdx,
       'and it sits directly above the Preferences button');
-    // The footer's items are a fixed 48/52px tall, so the moved tab drops its
-    // subtext (a second line would be clipped by that height). The label's
-    // data-i18n hook has to survive the swap or the rail loses its Spanish name.
+    // Footer tool tabs keep their localized subtext in labels mode (footer
+    // height is relaxed in CSS), so Travel Helper shows its one-line description.
     const helperMarkup = html.slice(helperIdx, html.indexOf('</button>', helperIdx));
     t.assert(helperMarkup.indexOf('data-i18n="sidebar.tab.travelHelper"') !== -1,
       'the pinned tab keeps its data-i18n label hook');
-    t.assert(helperMarkup.indexOf('rail-tab-subtext') === -1,
-      'and drops the subtext, which the footer\u2019s fixed height cannot hold');
+    t.assert(helperMarkup.indexOf('rail-tab-subtext') !== -1,
+      'and keeps its subtext in the footer (localized description)');
+    t.assert(helperMarkup.indexOf('data-i18n="sidebar.tab.travelHelper.sub"') !== -1,
+      'the subtext is wired to its i18n key');
     t.assert(helperMarkup.indexOf('\u{1F198}') !== -1,
       'it wears the \u{1F198} HELP/emergency mark, not the retired lightbulb');
     for (const goneId of ['td-back', 'exit-dashboard']) {
@@ -3785,7 +3786,7 @@ async function runTests() {
       'and it sits directly above the Preferences button');
 
     // The same button the deployed rail paints: the HELP mark, the badge hook,
-    // the localized label — and no subtext, which the footer's fixed height clips.
+    // the localized label — and a subtext description in labels mode.
     const helperMarkup = html.slice(helperIdx, html.indexOf('</button>', helperIdx));
     t.assert(helperMarkup.indexOf('\u{1F198}') !== -1,
       'it wears the \u{1F198} HELP/emergency mark, not the retired lightbulb');
@@ -3795,8 +3796,10 @@ async function runTests() {
       'and its accessible name is localized too');
     t.assert(helperMarkup.indexOf('data-badge-for="travelHelper"') !== -1,
       'it keeps the badge hook the dashboard rail updates');
-    t.assert(helperMarkup.indexOf('rail-tab-subtext') === -1,
-      'and drops the subtext, which the footer\u2019s fixed 48/52px height cannot hold');
+    t.assert(helperMarkup.indexOf('rail-tab-subtext') !== -1,
+      'and keeps its subtext in the footer (localized description)');
+    t.assert(helperMarkup.indexOf('data-i18n="sidebar.tab.travelHelper.sub"') !== -1,
+      'the subtext is wired to its i18n key');
 
     // (c) PINNED, because a footer slot cannot honour a drag handle or a hide
     // toggle: the customize menu offers those for every non-pinned tab.
