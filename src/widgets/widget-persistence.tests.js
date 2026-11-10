@@ -54,15 +54,15 @@ function makeSandbox(store, catalogue) {
   return win;
 }
 
-const TIPS = { id: 'slot-tips', pluginId: 'travelHelper', type: 'grid' };
+const TIPS = { id: 'slot-tips', pluginId: 'travelHelper', type: 'grid', hideDefault: true };
 const HIDDEN = { id: 'slot-hidden', pluginId: 'travelHelper', type: 'grid', hideDefault: true };
 const CATALOGUE = [TIPS, HIDDEN];
 
-// 1. Absent key → catalogue default (the Travel Tips case).
+// 1. Absent key → catalogue default (slot-tips is hidden by default for new users).
 {
   const win = makeSandbox(makeStore({}), CATALOGUE);
-  assert(win.__wg.isVisibleOnSurface(TIPS, 'dash', {}) === true,
-    'an absent dashboard key follows the catalogue default (slot-tips is ON without a persisted entry)');
+  assert(win.__wg.isVisibleOnSurface(TIPS, 'dash', {}) === false,
+    'an absent dashboard key follows the catalogue default (slot-tips is OFF without a persisted entry)');
   assert(win.__wg.isVisibleOnSurface(HIDDEN, 'dash', {}) === false,
     'hideDefault:true still resolves to OFF when the key is absent');
 }
@@ -80,7 +80,7 @@ const CATALOGUE = [TIPS, HIDDEN];
 {
   const win = makeSandbox(makeStore({}), CATALOGUE);
   const vis = win.__wg.loadVis();
-  assert(vis['slot-tips'] === true, 'loadVis seeds slot-tips ON for an enabled plugin');
+  assert(vis['slot-tips'] === false, 'loadVis seeds slot-tips OFF (hideDefault)');
   assert(vis['slot-hidden'] === false, 'loadVis seeds hideDefault widgets OFF');
 }
 

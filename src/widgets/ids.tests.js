@@ -409,16 +409,17 @@ function makeSandbox(store, catalogue) {
   }
 
   // Enabled at the plugin level (or absent) → nothing to carry over.
+  // slot-tips is now hideDefault for new users, so absent state resolves hidden.
   {
     const store = makeStore({ plugin_tips: 'true' });
-    const win = makeSandbox(store, []);
-    assert(win.WidgetPersistence.load()['slot-tips'] === true,
-      'v2→v3: an enabled retired plugin leaves the carousel visible');
+    const win = makeSandbox(store, [{ id: 'slot-tips', hideDefault: true }]);
+    assert(win.WidgetPersistence.load()['slot-tips'] === false,
+      'v2→v3: an enabled retired plugin key is cleaned up and default visibility applies (hidden by default)');
     assert(store.getItem('plugin_tips') === null, 'v2→v3: its key is cleaned up either way');
   }
   {
     const store = makeStore();
-    const win = makeSandbox(store, []);
+    const win = makeSandbox(store, [{ id: 'slot-tips', hideDefault: true }]);
     win.WidgetPersistence.load();
     assert(store.getItem('plugin_tips') === null, 'v2→v3: no stale key is created');
     assert(store.getItem('td_widget_visibility_version') === '4', 'the store version is 4');
