@@ -1607,7 +1607,7 @@
      pattern, same as the form sections / env card header). Reuses
      .td-insp-card chrome but with a tighter compact padding. */
   .td-risk-card {
-    padding: 8px 10px 10px;
+    padding: 8px 10px;
     margin-top: 10px;
   }
   .td-risk-card[hidden] { display: none; }
@@ -1669,11 +1669,14 @@
      severity tint — that colour is the reading — but gives up its own frame
      and outer margin. */
   .td-risk-card #td-nowcast {
-    margin: 8px 0 0;
+    margin: 6px 0 0;
     padding: 6px 8px;
     border: 0;
     border-radius: 6px;
   }
+  /* No hazard rows → no body: the empty list used to add margin + padding
+     under the nowcast for nothing. */
+  .td-risk-card-body[hidden] { display: none; }
   .br-risks-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
