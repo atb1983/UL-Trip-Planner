@@ -4623,13 +4623,20 @@ tester.group('Group 17-D — the "worst on route" hour is inside the trip window
     'and it is stamped at that hour');
 });
 
-tester.group('Group 17-D2 — a window the forecast cannot answer is unscored, never 100', function () {
+tester.group('Group 17-D2 — the block COVERING a sub-day window is its reading (never the current slot)', function () {
   // User report 2026-11: "how can we have 100 score if its raining???". A
   // sub-day window whose 3-hourly rows all fall OUTSIDE it left the aggregate
-  // with no in-window day, so it returned the payload untouched and the ring
+  // with nothing in-window, so it returned the payload untouched and the ring
   // graded the payload's CURRENT slot (calm) while the Conditions card beside
-  // it showed that same payload's 87% rain peak. The honest answer is "no
-  // forecast in this window", not a perfect score.
+  // it showed that same payload's 87% rain peak.
+  //
+  // Then the honest-gap fix over-corrected (user report 2026-11: "the trip
+  // score is not working, even if I have the forecast"): a 07:19–09:43 trip
+  // sits BETWEEN the 07:00 and 10:00 blocks, so requiring a block STAMP inside
+  // the window reported "No forecast in this trip window" beside that day's
+  // 15–18 °C. A contiguous series covers the hours between two samples, so the
+  // block that starts at or before the trip (bounded by the next sample) is the
+  // window's reading. Only a window outside the series stays unanswered.
   const day = function (y, m, d, hourly) {
     return { dt: Math.floor(new Date(y, m, d).getTime() / 1000), hourly: hourly };
   };
@@ -4688,12 +4695,25 @@ tester.group('Group 17-D2 — a window the forecast cannot answer is unscored, n
       at(2026, 10, 9, 15, { temp: 20, rain: 85, wind: 12 }),
     ]),
   ]);
-  tester.assert(unanswered && unanswered.score === null,
-    'no in-window forecast → score:null, never a fabricated 100 (got ' + JSON.stringify(unanswered && unanswered.score) + ')');
-  tester.assert(unanswered && unanswered.noWindowForecast === true,
-    'and the result says WHICH unavailable state it is');
-  tester.assert(unanswered && unanswered.hasLiveWeather === false,
-    'the current reading is not substituted for the trip window');
+  tester.assert(unanswered && typeof unanswered.score === 'number' && unanswered.score < 100,
+    'the covering 09:00 block is graded — never a fabricated 100 (got ' + JSON.stringify(unanswered && unanswered.score) + ')');
+  tester.assert(unanswered && !unanswered.noWindowForecast,
+    'a window covered by a block is not reported as "no forecast in this window"');
+  tester.assert(unanswered && unanswered.hasLiveWeather === true,
+    'the number is weather, not an intensity heuristic');
+  tester.assert(unanswered && unanswered.deductions.some(function (d) { return d && d.icon === '🌧️'; }),
+    'and it charges the covering block\'s 87% rain (not the calm current slot)');
+
+  // The genuinely unanswered shape: the window sits BEFORE the series starts,
+  // so no block brackets it and nothing describes those hours.
+  const beforeSeries = run(shortTrip, [
+    day(2026, 10, 9, [
+      at(2026, 10, 9, 15, { temp: 14, rain: 87, wind: 10 }),
+      at(2026, 10, 9, 18, { temp: 19, rain: 20, wind: 8 }),
+    ]),
+  ]);
+  tester.assert(beforeSeries && beforeSeries.score === null && beforeSeries.noWindowForecast === true,
+    'a window entirely before the series stays unscored and says so (got ' + JSON.stringify(beforeSeries && beforeSeries.score) + ')');
 
   // Control: the same window answered by its own day-level slots scores and
   // charges the rain, so the null above is about coverage and not about rain

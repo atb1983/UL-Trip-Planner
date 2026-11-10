@@ -573,6 +573,59 @@ function _forecastDayStartMs(day, index) {
   return null;
 }
 
+// Epoch ms of ONE hourly entry, or null when the payload states no time for
+// it. Mirrors WeatherHazards.resolveSlotWhen (the bridge's own resolver) with a
+// local fallback, because the skip/bracket decisions in atAggregateWeather must
+// agree with the filter that placed the other rows: a row the filter could
+// place must never be counted here as "no time at all".
+function _atHourlyEntryMs(entry, dayKey) {
+  try {
+    if (!entry) return null;
+    var wh = (typeof window !== 'undefined') ? window.WeatherHazards : null;
+    if (wh && typeof wh.resolveSlotWhen === 'function') {
+      var bridged = wh.resolveSlotWhen(entry, dayKey);
+      if (bridged != null && isFinite(Number(bridged))) return Number(bridged);
+    }
+    var s = (typeof entry === 'object' && entry.slot && typeof entry.slot === 'object') ? entry.slot : entry;
+    if (s && s.whenMs != null && isFinite(Number(s.whenMs))) return Number(s.whenMs);
+    if (s && s.dt != null && isFinite(Number(s.dt))) return Number(s.dt) * 1000;
+    if (entry && entry.dt != null && isFinite(Number(entry.dt))) return Number(entry.dt) * 1000;
+    var t = (s && s.time != null) ? s.time : (entry && entry.time);
+    if (typeof t === 'number' && isFinite(t)) return t;
+    if (typeof t === 'string' && t.trim() && dayKey) {
+      var hm = /^(\d{1,2}):(\d{2})/.exec(t.trim());
+      if (hm) {
+        var hh = hm[1].length < 2 ? '0' + hm[1] : hm[1];
+        var parsedDay = new Date(dayKey + 'T' + hh + ':' + hm[2] + ':00');
+        if (!isNaN(parsedDay.getTime())) return parsedDay.getTime();
+      }
+      var parsed = Date.parse(t);
+      if (!isNaN(parsed)) return parsed;
+    }
+  } catch (_) { /* unplaceable → null */ }
+  return null;
+}
+
+// Every PLACEABLE hourly entry of one day, in payload order, as { ms, slot }.
+// `stated` is the difference between "this payload says the window is outside
+// its hours" (stated: true, nothing in range) and "this payload does not state
+// a time at all" (stated: false) — two facts that must not be conflated when
+// deciding whether a sub-day window was answered.
+function _atPlacedHourly(rows, dayKey) {
+  var out = { stated: false, rows: [] };
+  if (!Array.isArray(rows) || !rows.length) return out;
+  for (var i = 0; i < rows.length; i++) {
+    var ms = _atHourlyEntryMs(rows[i], dayKey);
+    if (ms == null) continue;
+    out.stated = true;
+    out.rows.push({
+      ms: ms,
+      slot: (rows[i] && rows[i].slot && typeof rows[i].slot === 'object') ? rows[i].slot : rows[i]
+    });
+  }
+  return out;
+}
+
 function atTripWindowDays(days, draft) {
   try {
     if (!Array.isArray(days) || !days.length) return days;
@@ -745,6 +798,48 @@ function atAggregateWeather(wData, draft) {
     }
     var _whB = (typeof window !== 'undefined') ? window.WeatherHazards : null;
     var _tripWin = (_whB && typeof _whB.tripWindowFromDraft === 'function') ? _whB.tripWindowFromDraft(draft) : null;
+    // ── A SUB-DAY WINDOW BETWEEN TWO BLOCKS IS STILL ANSWERED ──────────────
+    // Forecasts stamp 3-hourly blocks on the hour: … 07:00, 10:00 … A
+    // 07:19–09:43 trip therefore contains no block START even though the 07:00
+    // block covers every minute of it. Requiring a stamp INSIDE the window
+    // declared "No forecast in this trip window" while the Conditions card
+    // beside it printed that same day's 15–18 °C (user report 2026-11). The
+    // series is contiguous, so a window lying between two samples is inside the
+    // span the payload covers: the block starting at or before the trip is its
+    // reading — claimed only when the next sample lands at or after the
+    // window's end, since a series that jumps over the whole window cannot
+    // describe it. A window before the first sample or after the last stays
+    // unanswered (the `!best` branch below states that gap).
+    var _bracketSlot = null;
+    var _bracketDayIdx = -1;
+    if (_tripWin && _tripWin.subDay && _tripWin.endMs > _tripWin.startMs) {
+      var _brBefore = null;
+      var _brAfterMs = null;
+      var _brInside = false;
+      for (var _bi = 0; _bi < days.length && !_brInside; _bi++) {
+        var _bDay = days[_bi];
+        if (!_bDay || !Array.isArray(_bDay.hourly) || !_bDay.hourly.length) continue;
+        var _bKey = (_whB && typeof _whB.dateKeyOfDate === 'function' && typeof _bDay.dt === 'number')
+          ? _whB.dateKeyOfDate(new Date(_bDay.dt * 1000))
+          : _tripWin.startKey;
+        var _bPlaced = _atPlacedHourly(_bDay.hourly, _bKey);
+        for (var _br = 0; _br < _bPlaced.rows.length; _br++) {
+          var _row = _bPlaced.rows[_br];
+          if (_row.ms >= _tripWin.startMs && _row.ms < _tripWin.endMs) { _brInside = true; break; }
+          if (_row.ms <= _tripWin.startMs) {
+            if (!_brBefore || _row.ms >= _brBefore.ms) {
+              _brBefore = { ms: _row.ms, slot: _row.slot, idx: _bi };
+            }
+          } else if (_row.ms >= _tripWin.endMs && (_brAfterMs == null || _row.ms < _brAfterMs)) {
+            _brAfterMs = _row.ms;
+          }
+        }
+      }
+      if (!_brInside && _brBefore && _brAfterMs != null) {
+        _bracketSlot = _brBefore.slot;
+        _bracketDayIdx = _brBefore.idx;
+      }
+    }
     var best = null;
     var bestTotal = -1;
     for (var di = 0; di < days.length; di++) {
@@ -796,8 +891,27 @@ function atAggregateWeather(wData, draft) {
           consider(hItem && hItem.slot && typeof hItem.slot === 'object' ? hItem.slot : hItem);
         }
       } else if (_tripWin && _tripWin.subDay && Array.isArray(d.hourly) && d.hourly.length) {
-        // Sub-day trip has hourly forecast data for this day, but zero slots inside the window — skip out-of-window day
-        continue;
+        // A sub-day window whose hours are not stamped on any row.
+        //
+        // TWO different facts hide here. (a) Every row states a time and none
+        // falls inside the window — the payload really does not cover those
+        // hours, so the day is skipped and the caller is told the gap. (b) The
+        // rows state no time that can be placed (no time field, or a clock
+        // string the day key cannot resolve), so nothing here says "outside" —
+        // they cannot be PLACED. Skipping on (b) declared a forecast the
+        // Conditions card was rendering to be missing (user report 2026-11:
+        // "No forecast in this trip window" beside 15–18 °C), so it falls
+        // through to the day's own start/peak/cold slots below.
+        var _placedRows = _atPlacedHourly(d.hourly, dKey);
+        if (!_placedRows.stated) {
+          // (b) — no time stated anywhere: use the day-level fallback below.
+        } else if (_bracketDayIdx === di && _bracketSlot) {
+          // The block that starts at or before the trip covers the window
+          // (see the bracket pre-pass): that is the window's reading.
+          consider(_bracketSlot);
+        } else {
+          continue; // (a) — stamped, and outside the window
+        }
       } else {
         // Day-key-level fallback (no in-window hourly slots): only slots
         // whose OWN timestamp falls inside the trip window count — a 38°C
