@@ -1864,9 +1864,7 @@ function _tripDetailNum(trip, keys) {
       + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-share" data-trip-detail-share="1">📤 ' + t('panel.history.share', 'Share') + '</button>'
       + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">'
         + (_tripIsCurrent(trip)
-          // Same words the dashboard hero uses for the same action, so the
-          // label is localized in both locales without a second key.
-          ? '▶ ' + t('dashboard.hero.action.resumeAria', 'Resume your active trip')
+          ? '▶ ' + t('panel.history.resumeTrip', 'Resume trip')
           : '🔁 ' + t('panel.history.replan', 'Start trip'))
       + '</button>'
       + '</div>';

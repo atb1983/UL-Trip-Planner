@@ -334,13 +334,10 @@ function buildWidgetHtml(props) {
       // active trip we can resume it from here"). The today block opens the
       // panel; this is the other thing a live trip affords — going back to it.
       // It is a sibling button, never a nested one, so both stay valid targets.
-      // The label is the DASHBOARD's own resume string (declared in both
-      // locales), so the card and the hero name the same action with the same
-      // words instead of growing a second, half-translated key.
       body += '<div class="wc-actions">'
-        + '<button type="button" class="wc-resume" data-wc-action="resume">'
+        + '<button type="button" class="wc-resume" data-wc-action="resume" data-i18n="widget.calendar.resumeTrip">'
         + '<span class="wc-resume-ico" aria-hidden="true">▶</span>'
-        + _esc(_t('dashboard.hero.action.resumeAria', 'Resume your active trip'))
+        + _esc(_t('widget.calendar.resumeTrip', 'Resume trip'))
         + '</button>'
         + '</div>';
     } else {
