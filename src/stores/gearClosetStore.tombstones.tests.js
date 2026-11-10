@@ -246,6 +246,41 @@ const DAY = 24 * 60 * 60 * 1000;
       'without GearNameKey the filtered read must return the closet untouched');
   });
 
+  await tester.group('refresh() cannot write back a row whose delete is still owed', async (t) => {
+    // User report: a 104-item bulk delete showed the success toast and the
+    // gear table/grid still listed every item until a reload. The delete and
+    // the server were fine; a domain refresh landed BETWEEN the local prune and
+    // the server commit and wrote the pre-delete answer back. Its tombstone
+    // filter looked names up unmormalized, so it matched nothing.
+    const seed = {
+      td_gear_closet: JSON.stringify([]),
+      td_gear_closet_tombstones: JSON.stringify({ rainshell: Date.now() }),
+    };
+    const { store, sandbox } = loadStore(seed);
+    sandbox.GearNameKey = {
+      normGearName: (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''),
+    };
+    sandbox.API = {
+      rpc: () => Promise.resolve([{ name: 'Rain Shell' }, { name: 'Puffy Jacket' }]),
+    };
+    const ok = await store.refresh();
+    t.assert(ok === true, 'refresh() still applies the rows it may keep');
+    const kept = store.read();
+    t.assert(kept.length === 1 && kept[0].name === 'Puffy Jacket',
+      'refresh() wrote back a row whose delete is still owed (got ' + kept.map((i) => i.name).join(',') +
+      ') — an answer issued between the local prune and the server commit resurrects deleted items');
+
+    // The filter must not become "never apply a refresh": a closet with nothing
+    // owed still takes the server's answer whole.
+    const clean = loadStore({ td_gear_closet: JSON.stringify([]) });
+    clean.sandbox.GearNameKey = sandbox.GearNameKey;
+    clean.sandbox.API = {
+      rpc: () => Promise.resolve([{ name: 'Tent' }, { name: 'Rope' }]),
+    };
+    t.assert(await clean.store.refresh() === true && clean.store.read().length === 2,
+      'a refresh with nothing owed must still write the server answer through');
+  });
+
   await tester.group('malformed, absent and hostile storage all read as "nothing owed"', (t) => {
     for (const bad of ['', 'not json', '[]', '"a string"', 'null', '42']) {
       const { store } = loadStore({ td_gear_closet_tombstones: bad });
