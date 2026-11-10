@@ -552,12 +552,11 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
       if (banner && banner.classList && banner.classList.contains('collapsed')) return;
       var presetId = presets[i].getAttribute('data-preset');
       if (presetId === 'ai') {
-        // Surprise Me is a BASE-plugin feature (always on, enabled by
-        // default) — the Discovery extension is no longer required, so no
-        // plugin guard here (previously gated on plugin_discovery).
-        if (typeof window.__tdOpenSurpriseModal === 'function') {
-          window.__tdOpenSurpriseModal();
-        }
+        // The trip-idea tile is a DOOR, not a generator: it opens the
+        // Inspiration ideas engine (the one surface that owns themes and
+        // featured places). The old Surprise Me mood modal was removed so the
+        // app has one ideas engine, not two. Base feature — no plugin guard.
+        if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
         return;
       }
       // Single-select across BOTH groups: clear every main preset AND every
@@ -596,8 +595,6 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
   //  · it drove aria-checked on a disclosure that declares aria-expanded;
   //  · it wrote '1'/'0' into td_presets_collapsed while the live owner reads
   //    and writes 'true'/'' — two encodings of one key.
-  tdSetupAiModal(canvasEl);
-
 };;
 
 globalThis.tdAddExtraDestination = function tdAddExtraDestination(canvasEl) {

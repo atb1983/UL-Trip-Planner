@@ -98,7 +98,12 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
       <span class="pd" data-i18n="designer.preset.custom.d">Set it all yourself</span>
     </button>
-    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" data-preset-info="Activity: smart pick\nDuration: 1-5d\nDistance: 8-50km\nCrew: solo\nPack: 5-15kg">
+    <!-- A DOOR to the Inspiration ideas engine, not a generator of its own
+         (user request 2026-11-10: one ideas engine). The popover therefore
+         states what the destination surface offers — a theme and a real place
+         drawn from the user's saved places — instead of a numeric range that
+         would describe a second generator this tile no longer owns. -->
+    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" data-preset-info="Source: Inspiration ideas\nTheme: your choice\nDuration: your choice\nDistance: your choice">
       <span class="pi" aria-hidden="true">🪄</span>
       <span class="pn" data-i18n="designer.preset.surprise">Trip idea</span>
       <span class="pd" data-i18n="designer.preset.surprise.d">From your saved places</span>
@@ -1492,11 +1497,10 @@ globalThis.DURATION_MAX = 7;
 globalThis.DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
 globalThis.tdEditModeActive = false;
 globalThis.TD_STICKY_DEPLOY_KEY = 'td_sticky_deploy';
-// SURPRISE_FAVORITE_CHANCE is gone: Surprise Me weighted the user's favourite
-// activity by a flat ~1-in-4 dice roll, which is now the frequency weighting in
-// ai-modal.mjs (the activity they actually take most often is the likeliest
-// pick, with the mood's archetype keeping a residual weight). Nothing read the
-// chance any more, so it is retired rather than left as a knob that does nothing.
+// SURPRISE_FAVORITE_CHANCE is gone: the retired Surprise Me draw weighted the
+// user's favourite activity by a flat ~1-in-4 dice roll. Nothing reads the
+// chance any more (the idea chips are shapes, the themes live in Inspiration),
+// so it is retired rather than left as a knob that does nothing.
 // The activity → effort grade table MOVED to js/services/EffortGrade.mjs
 // (ACTIVITY_GRADE): it was a private copy here plus another in
 // conditions.mjs, and the Active Trip's hero badge and hydration graded the

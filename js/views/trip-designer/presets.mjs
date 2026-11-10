@@ -343,11 +343,10 @@ function _tdPresetCrewText(crew) {
   return '';
 }
 
-// The ONE definition of the six archetype trips. The Surprise Me modal renders
-// its mood options from this list too (ai-modal.mjs), so the two surfaces can
-// never disagree about what "Peak Challenge" means (user report: the moods and
-// the suggested chips offered the same four trips twice, with different
-// numbers and one of them hardcoded English).
+// The ONE definition of the six archetype trips. The suggested chips are built
+// from this list, so every shape the row offers has exactly one definition
+// (user report: two surfaces used to offer the same four trips twice, with
+// different numbers and one of them hardcoded English).
 globalThis.TD_SUGGESTION_ARCHETYPES = [
   { id: 'relax',      icon: '🏕️', name: 'Relaxing Getaway', desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo', distance: 8,  packWeight: 5,  tripName: 'Relaxing Getaway' },
   { id: 'challenge',  icon: '⛰️', name: 'Peak Challenge',   desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'solo', distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
@@ -366,14 +365,11 @@ globalThis.tdSuggestionArchetypes = function tdSuggestionArchetypes() {
 // themselves — themes, sky events, featured places — live in the Inspiration
 // engine. This is the seam that sends a reader there instead of growing a
 // second, weaker generator in the designer (user report 2026-11-10: "the trip
-// idea and the quick presets are doing the same job"). The Surprise modal stays
-// the fallback for a build that has no full-panel seam.
+// idea and the quick presets are doing the same job"). The Surprise Me mood
+// modal was REMOVED with this seam: one ideas engine, one entry point.
 globalThis.tdOpenIdeas = function tdOpenIdeas(canvasEl) {
   if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
     try { window.globalOpenWidgetFullPanel('Inspiration'); return; } catch (_) { /* fall through */ }
-  }
-  if (typeof window !== 'undefined' && typeof window.__tdOpenSurpriseModal === 'function') {
-    try { window.__tdOpenSurpriseModal(); } catch (_) { /* best-effort */ }
   }
 };
 
@@ -387,12 +383,24 @@ function _tdAppendIdeasNote(container, key, fallback) {
   container.appendChild(note);
 }
 
+// The row's entry point to the ideas engine. It sits FIRST in the row (user
+// request 2026-11-10): a reader who wants an idea, not a shape, should not have
+// to scan six chips to find the way out. The 💡 is the Inspiration surface's
+// own badge glyph, so the promise and the destination read as one thing.
 function _tdAppendMoreIdeas(container, canvasEl) {
   var btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'td-suggested-more';
-  btn.textContent = (typeof tdI18nText === 'function')
+  var ico = document.createElement('span');
+  ico.className = 'td-suggested-more-ico';
+  ico.setAttribute('aria-hidden', 'true');
+  ico.textContent = '💡';
+  btn.appendChild(ico);
+  var label = document.createElement('span');
+  label.className = 'td-suggested-more-label';
+  label.textContent = (typeof tdI18nText === 'function')
     ? tdI18nText('designer.presets.moreIdeas', 'More ideas') : 'More ideas';
+  btn.appendChild(label);
   btn.addEventListener('click', function () {
     if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
   });
@@ -472,9 +480,9 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     var emptySep = canvasEl.querySelector('#td-suggested-sep');
     if (emptySep) emptySep.style.display = '';
     container.style.display = '';
+    _tdAppendMoreIdeas(container, canvasEl);
     _tdAppendIdeasNote(container, 'designer.presets.noneAvailable',
       'No ideas for your active activities');
-    _tdAppendMoreIdeas(container, canvasEl);
     return;
   }
 
@@ -543,6 +551,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     var destPick = destPool[si] || null;
     sug.dest = destPick ? destPick.name : '';
     sug.destDistance = destPick ? destPick.distance : 0;
+    // The place's THEME (inspiration's own tag for it). A chip that carries a
+    // place also carries what that place is FOR, so the row reads as ideas and
+    // not as a row of identical shapes (user request 2026-11-10).
+    sug.theme = destPick ? (destPick.theme || '') : '';
     tdTuneSuggestionShape(sug, history);
     if (personalCrew) sug.crew = personalCrew;
     if (sug.activity === 'custom') {
@@ -552,6 +564,14 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
       sug.desc = sug.durationDays + 'd · ' + sug.distance + 'km';
     } else {
       sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
+    }
+    // The place rides ON the chip too (user request: a chip should carry theme
+    // and place, not just shape). Theme first — it is the part that makes a
+    // shape an idea — then the shape, then the place it is dressed with.
+    if (sug.dest) {
+      sug.desc = (sug.theme ? sug.theme + ' · ' : '') + sug.desc + ' · ' + sug.dest;
+    } else if (sug.theme) {
+      sug.desc = sug.theme + ' · ' + sug.desc;
     }
     // A chip with no destination is a SHAPE, not an idea: say so on the chip
     // itself, not only in its popover (user report 2026-11-10).
@@ -567,6 +587,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   if (userLoc) {
     homeOrigin = userLoc.locationName || userLoc.name || 'My Location';
   }
+
+  // The entry point leads the row (user request): More ideas is the first
+  // thing a reader sees, ahead of the shapes.
+  _tdAppendMoreIdeas(container, canvasEl);
 
   // Build and append each suggestion chip.
   for (var i = 0; i < suggestions.length; i++) {
@@ -591,6 +615,7 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // the browser tooltip would duplicate it without icons or line breaks.
     var infoLines = [];
     if (s.tripName) infoLines.push('Trip: ' + s.tripName);
+    if (s.theme) infoLines.push('Theme: ' + s.theme);
     if (s.dest) infoLines.push('Destination: ' + s.dest);
     else infoLines.push('Destination: (pick on map)');
     // The activity line names the activity the way the chip's own

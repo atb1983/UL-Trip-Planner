@@ -3110,9 +3110,6 @@ async function runTests() {
     // Suggested-trip chip fill.
     t.assert(/globalThis\.tdSuppressFlash = true;[\s\S]*?if \(typeof tdRefreshCompletion === 'function'\) \{/.test(mjsSrc),
       'suggested-trip chip fill suppresses the amber flash');
-    // Surprise Me (AI trip) fill.
-    t.assert(/globalThis\.tdSuppressFlash = true;[\s\S]*?tdRefreshCompletion\(el, state\);[\s\S]*?globalThis\.tdSuppressFlash = false;/.test(mjsSrc),
-      'Surprise Me fill suppresses the amber flash');
     // Draft restore.
     t.assert(/globalThis\.tdSuppressFlash = true;[\s\S]*?tdRefreshCompletion\(canvasEl, st\);[\s\S]*?globalThis\.tdSuppressFlash = false;/.test(mjsSrc),
       'draft restore suppresses the amber flash');
@@ -3204,7 +3201,8 @@ async function runTests() {
   //       state (ai off, Custom on).
   //   (b) Clicking a preset toggles aria-pressed across all chips (single-select).
   //   (c) Custom click is a no-op return — preserves the last applied state.
-  //   (d) Surprise Me (ai) opens a modal — no state fill via PRESETS.
+  //   (d) The trip idea (ai) tile is a DOOR: it opens the Inspiration ideas
+  //       engine and never fills the form itself.
   await tester.group('T.11 Quick preset chips: 2 remaining presets (ai, custom)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -3255,345 +3253,116 @@ async function runTests() {
       'custom click expands Details too (approved: all sections expand)');
   });
 
-  // Group 12b — Surprise Me activity WEIGHTING (user request): the activity is
-  // picked by the user's trip-count frequency, with the mood's own archetype
-  // activity keeping a residual weight of 1 (so a long history can never make
-  // the chosen mood meaningless) and activities the user cannot take excluded
-  // outright. Replaces the old flat ~1-in-4 favourite dice roll.
-  // Drives the real modal flow: ai chip → __tdOpenSurpriseModal → stubbed
-  // globalShowSharedModal overlay → option click → Generate → state.
-  await tester.group('Surprise Me: activity weighted by trip-count frequency + mood residual', async (t) => {
-    const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    // The generate handler resolves the canvas via document.getElementById('tripdesigner-view').
-    sb.sandbox.document.getElementById = function (id) {
-      return (id === 'shell-canvas' || id === 'tripdesigner-view') ? sb.canvas : null;
-    };
-    // Seed trip history: hike is the most-used activity (3 hikes vs 1 cycle).
-    sb.sandbox.window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
-      { missionParams: { activity: 'hike', durationDays: 2, crew: 'alex' } },
-      { missionParams: { activity: 'hike', durationDays: 1, crew: 'alex' } },
-      { missionParams: { activity: 'hike', durationDays: 3, crew: 'alex' } },
-      { missionParams: { activity: 'cycle', durationDays: 1, crew: 'alex' } }
-    ]));
-    // Stub the shared modal: returns a fresh mock overlay (4 mood options +
-    // a Generate button) on every open — rebuilt per run so click handlers
-    // never accumulate across surprise generations (each run drives a
-    // clean modal).
-    const makeOverlayBtn = (preset) => ({
-      _preset: preset, _clickHandlers: {}, style: {},
-      addEventListener(type, fn) {
-        if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
-        this._clickHandlers[type].push(fn);
-      },
-      getAttribute(name) { return name === 'data-preset' ? this._preset : null; },
-      setAttribute() {},
-      classList: {
-        _set: {},
-        add(c) { this._set[c] = true; },
-        remove(c) { delete this._set[c]; },
-        toggle(c, on) {
-          const enable = (on !== undefined) ? !!on : !this._set[c];
-          if (enable) this._set[c] = true; else delete this._set[c];
-          return enable;
-        },
-        contains(c) { return !!this._set[c]; },
-      },
-    });
-    let opts, genBtn;
-    sb.sandbox.window.globalShowSharedModal = function () {
-      opts = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'].map(makeOverlayBtn);
-      genBtn = makeOverlayBtn('__gen__');
-      return {
-        querySelectorAll(sel) { return sel === '.ai-smc-option' ? opts : []; },
-        querySelector(sel) { return sel === '.ai-smc-generate' ? genBtn : null; },
-      };
-    };
+  // The trip-idea tile is a DOOR to the Inspiration ideas engine (user request
+  // 2026-11-10: delete the Surprise Me mood modal). One ideas engine, one entry
+  // point: the tile opens the full Inspiration panel and never fills the form
+  // itself, so it also never leaves a half-applied trip behind.
+  await tester.group('Trip idea tile opens the Inspiration surface (Surprise Me modal removed)', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    let opened = 0, openedName = '';
+    sb.sandbox.window.globalOpenWidgetFullPanel = function (name) { opened++; openedName = name; };
 
-    const runSurprise = (rand) => {
-      // Control Math.random inside the vm: the mix gate is `Math.random() < 0.25`.
-      sb.sandbox.Math = Object.create(Math);
-      sb.sandbox.Math.random = function () { return rand; };
-      // Open the modal via the ai preset chip (rebuilds opts/genBtn), then
-      // select the relaxing-weekend mood + generate.
-      const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
-      (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-      (opts[0]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-      (genBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-      return sb.sandbox.window.__tripDesignerState;
-    };
+    const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
+    t.assert(!!aiChip, 'the trip idea tile is present');
+    t.assert(aiChip && aiChip.getAttribute('aria-pressed') === 'false',
+      'the tile starts unselected (it is a door, not a starting point)');
 
-    // The draw is ONE weighted roll over the candidate pool. For the relaxing-
-    // weekend mood (archetype walk) with hike×3 + cycle×1 history the weights
-    // are walk 1 (the mood's residual), hike 3, cycle 1 — and run is not even a
-    // candidate: no history and no residual. Total weight 5 → roll = rand × 5.
-    const stA = runSurprise(0);        // roll 0    → walk (first candidate)
-    t.assert(stA && stA.activity === 'walk',
-      'roll 0: the mood archetype walk wins its band (got: ' + (stA && stA.activity) + ')');
+    const beforeActivity = st.activity;
+    const beforeDestination = st.destination;
+    (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
 
-    const stB = runSurprise(0.5);      // roll 2.5  → hike (weight 3)
-    t.assert(stB && stB.activity === 'hike',
-      'roll 2.5: the user most-taken activity hike wins the draw (got: ' + (stB && stB.activity) + ')');
+    t.assert(opened === 1 && openedName === 'Inspiration',
+      "clicking the tile opens Inspiration (got '" + openedName + "' x" + opened + ')');
+    t.assert(aiChip.getAttribute('aria-pressed') === 'false',
+      'the tile never becomes the active preset (no fake selection)');
+    t.assert(st.activity === beforeActivity && st.destination === beforeDestination,
+      'the form is untouched — Inspiration owns the idea, the designer owns the trip');
 
-    const stC = runSurprise(0.99);     // roll 4.95 → cycle (weight 1)
-    t.assert(stC && stC.activity === 'cycle',
-      'roll 4.95: a lesser-used activity is still possible (got: ' + (stC && stC.activity) + ')');
+    // The deleted modal must not come back: it was a second, weaker generator
+    // of the same thing, which is what this change removes.
+    let modalCalls = 0;
+    sb.sandbox.window.__tdOpenSurpriseModal = function () { modalCalls++; };
+    (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(modalCalls === 0, 'the Surprise Me modal seam is never called');
+    t.assert(!/ai-smc-/.test(mjsSrc) && !/ai-modal\.mjs/.test(mjsSrc),
+      'source: the modal module and its markup are gone, not merely unused');
   });
 
-  // Group 12c — Surprise Me personalization (user request): the destination is
-  // drawn from the ONE stored-place pool (saved routes → favourite places →
-  // discovered places) and stays EMPTY when the pool is — the old mood
-  // placeholders are gone; the trip name is generated from the trip's own
-  // activity + destination; the duration/distance come from the user's own
-  // pace; and the start time is the app's safest-departure rule (sunrise + the
-  // activity's buffer, pulled earlier when the forecast is hot) rather than a
-  // second hand-rolled weekday rule.
-  await tester.group('Surprise Me: destination from stored places, generated name, safest-departure start', async (t) => {
-    const i18n = minimalI18nDict();
-    const makeHarness = (seedFn) => {
-      const s = buildSandbox({ overrides: { i18nDict: i18n } });
-      if (seedFn) seedFn(s);
-      // The generate handler resolves the canvas via document.getElementById('tripdesigner-view').
-      s.sandbox.document.getElementById = function (id) {
-        return (id === 'shell-canvas' || id === 'tripdesigner-view') ? s.canvas : null;
-      };
-      const mkBtn = (preset) => ({
-        _preset: preset, _clickHandlers: {}, style: {},
-        addEventListener(type, fn) {
-          (this._clickHandlers[type] = this._clickHandlers[type] || []).push(fn);
-        },
-        getAttribute(name) { return name === 'data-preset' ? this._preset : null; },
-        setAttribute() {},
-        classList: {
-          _set: {},
-          add(c) { this._set[c] = true; },
-          remove(c) { delete this._set[c]; },
-          toggle(c, on) {
-            const enable = (on !== undefined) ? !!on : !this._set[c];
-            if (enable) this._set[c] = true; else delete this._set[c];
-            return enable;
-          },
-          contains(c) { return !!this._set[c]; },
-        },
-      });
-      let opts, genBtn;
-      // A fresh overlay per open, so click handlers never accumulate.
-      s.sandbox.window.globalShowSharedModal = function () {
-        opts = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'].map(mkBtn);
-        genBtn = mkBtn('__gen__');
-        return {
-          querySelectorAll(sel) { return sel === '.ai-smc-option' ? opts : []; },
-          querySelector(sel) { return sel === '.ai-smc-generate' ? genBtn : null; },
-        };
-      };
-      runDesigner(s);
-      s.sandbox.window.globalMountTripDesignerView(s.canvas);
-      return {
-        sb: s,
-        generate(rand, moodIndex) {
-          // Control Math.random inside the vm: ONE roll picks the activity,
-          // the next picks the destination.
-          s.sandbox.Math = Object.create(Math);
-          s.sandbox.Math.random = function () { return rand; };
-          const aiChip = s.canvas.querySelector('[data-preset="ai"]');
-          (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-          (opts[moodIndex || 0]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-          (genBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-          return s.sandbox.window.__tripDesignerState;
-        },
-      };
-    };
-
-    // (a) No stored places at all: the destination stays EMPTY (the app never
-    //     invents a place), and the start comes from the safest-departure rule.
-    const hA = makeHarness(null);
-    let recSaw = null;
-    hA.sb.sandbox.tdRecommendedStartInfo = function (st) {
-      // Capture the FIRST ask — the Surprise Me generate path (later repaints
-      // may re-ask for the When summary).
-      if (!recSaw) recSaw = st;
-      return { iso: '2030-06-01T06:30:00.000Z', reason: 'test' };
-    };
-    const stA = hA.generate(0.99);
-    t.assert(stA && stA.destination === '',
-      'no stored places → destination stays EMPTY, no invented place (got: ' + (stA && stA.destination) + ')');
-    t.assert(stA && !!stA.tripName && stA.tripName.indexOf('Trailhead') < 0,
-      'no invented place in the name either (got: ' + (stA && stA.tripName) + ')');
-    // tdGetState() hands out a Proxy over the raw store object, so the ask is
-    // checked by the trip it described rather than by identity.
-    t.assert(stA && stA.startDate === '2030-06-01T06:30:00.000Z' && recSaw && recSaw.activity === 'walk',
-      'the safest-departure rule supplies the start time for THIS trip (got: ' + (stA && stA.startDate) + ')');
-
-    // (b) A saved route, a favourite and a discovered place form the pool; two
-    //     hike trips (avg 4 days) weight the activity draw.
-    const hB = makeHarness((s) => {
-      s.sandbox.window.localStorage.setItem('td_saved_routes', JSON.stringify([
-        { id: 'r1', name: 'River Loop', distance: 42 }
-      ]));
-      s.sandbox.window.localStorage.setItem('td_favourite_places', JSON.stringify([
-        { id: 'f1', name: 'Alpine Meadow' }
-      ]));
-      s.sandbox.window.localStorage.setItem('td_discovery_places', JSON.stringify([
-        { name: 'Blue Pool', category: 'Water' }
-      ]));
-      s.sandbox.window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
-        { missionParams: { activity: 'hike', durationDays: 4, crew: 'alex' } },
-        { missionParams: { activity: 'hike', durationDays: 4, crew: 'alex' } }
-      ]));
-    });
-    // roll 0 → the first candidate band (the mood's walk) and the first pool
-    // entry (the saved route). avgDuration 4 tunes the mood's 2 days to 3, and
-    // the route's own 42km wins over the archetype distance (rounded to 40).
-    const stB = hB.generate(0);
-    t.assert(stB && stB.activity === 'walk',
-      'roll 0: the mood archetype walk is still a candidate (got: ' + (stB && stB.activity) + ')');
-    t.assert(stB && stB.destination === 'River Loop',
-      'the saved route is the Surprise Me destination (got: ' + (stB && stB.destination) + ')');
-    t.assert(stB && stB.tripName && stB.tripName.indexOf('River Loop') >= 0,
-      'the name is generated from the trip own activity + destination (got: ' + (stB && stB.tripName) + ')');
-    t.assert(stB && stB.durationDays === 3 && stB.distance === 40,
-      'duration tuned by the user average + distance from the route measurement (got: '
-        + (stB && stB.durationDays) + 'd / ' + (stB && stB.distance) + 'km)');
-
-    // A weighted draw can land on the history activity, and the destination
-    // follows the pool wherever the roll points (here the discovered place).
-    const stC = hB.generate(0.9);
-    t.assert(stC && stC.activity === 'hike',
-      'a weighted draw can land on the history activity (got: ' + (stC && stC.activity) + ')');
-    t.assert(stC && stC.destination === 'Blue Pool',
-      'the pool covers discoveries too (got: ' + (stC && stC.destination) + ')');
-  });
-
-  // Group 12e — Surprise Me review step + localized preset copy (user request):
-  // the draw is STATED before the modal closes (activity / destination /
-  // duration / distance / start, with an honest "pick one on the map"), with
-  // Try another and Done; the suggested chips + their popovers speak the
-  // active locale; and the Surprise Me chip advertises the range its moods can
-  // actually produce (it claimed 1-3d / 10-30km while a mood makes 5d / 50km).
-  await tester.group('Surprise Me result panel + localized preset copy', async (t) => {
+  // The idea row: the entry point LEADS it, wears the Inspiration glyph, and
+  // every chip carries the theme + place it is dressed with — and all of that
+  // speaks the active locale.
+  await tester.group('Idea row: More ideas leads, chips carry theme + place, localized', async (t) => {
     const i18n = minimalI18nDict();
     i18n['designer.preset.suggest.relax'] = { en: 'Relaxing Getaway', es: 'Escapada relajante' };
-    i18n['designer.ai.resultTitle'] = { en: 'Your trip is ready', es: 'Tu viaje está listo' };
-    i18n['designer.ai.tryAnother'] = { en: 'Try another', es: 'Probar otra' };
-    i18n['designer.ai.sameDraw'] = { en: 'Nothing else to draw', es: 'No hay más combinaciones' };
-    i18n['designer.ai.done'] = { en: 'Done', es: 'Hecho' };
-    i18n['designer.ai.pickOnMap'] = { en: 'Pick one on the map', es: 'Elige uno en el mapa' };
-    i18n['designer.ai.noHome'] = { en: 'No home location saved', es: 'No hay ubicación de casa guardada' };
     i18n['designer.what.activity.walk'] = { en: 'Walk', es: 'Caminar' };
+    i18n['designer.presets.moreIdeas'] = { en: 'More ideas', es: 'Mas ideas' };
 
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    sb.sandbox.document.getElementById = function (id) {
-      return (id === 'shell-canvas' || id === 'tripdesigner-view') ? sb.canvas : null;
-    };
-    const mkBtn = (preset) => ({
-      _preset: preset, _clickHandlers: {},
-      addEventListener(type, fn) { (this._clickHandlers[type] = this._clickHandlers[type] || []).push(fn); },
-      getAttribute(name) { return name === 'data-preset' ? this._preset : null; },
-      setAttribute() {}, style: {},
-      classList: { add() {}, remove() {}, toggle() {} },
-    });
-    const mkAction = () => ({
-      _clickHandlers: {}, _focused: false,
-      addEventListener(type, fn) { (this._clickHandlers[type] = this._clickHandlers[type] || []).push(fn); },
-      focus() { this._focused = true; },
-    });
-    let optsRef = null, genBtnRef = null, retryBtn = null, doneBtn = null;
-    let bodyInner = null;
-    let closed = 0;
-    sb.sandbox.window.globalCloseSharedModal = function () { closed++; };
-    sb.sandbox.window.globalShowSharedModal = function () {
-      optsRef = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'].map(mkBtn);
-      genBtnRef = mkAction();
-      genBtnRef.setAttribute = function () {};
-      genBtnRef.style = {};
-      retryBtn = mkAction();
-      doneBtn = mkAction();
-      const body = {
-        set innerHTML(v) { bodyInner = v; },
-        get innerHTML() { return bodyInner; },
-        querySelector(sel) {
-          if (sel === '.ai-smc-retry') return retryBtn;
-          if (sel === '.ai-smc-done') return doneBtn;
-          return null;
-        },
-      };
-      return {
-        querySelectorAll(sel) { return sel === '.ai-smc-option' ? optsRef : []; },
-        querySelector(sel) {
-          if (sel === '.ai-smc-generate') return genBtnRef;
-          if (sel === '.ai-smc-body') return body;
-          return null;
-        },
-      };
-    };
+    // One favourite place with a theme tag: the exact field chain Inspiration's
+    // formatPlace() reads (tags → category → region).
+    sb.sandbox.window.localStorage.setItem('td_favourite_places', JSON.stringify([
+      { name: 'Alpine Meadow', tags: ['Waterfall'] }
+    ]));
     sb.sandbox.window.__tripDesignerLocale = 'es';
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
     await new Promise(function (r) { setTimeout(r, 10); });
 
-    // (a) Preset copy follows the active locale — the chip's title, the trip
-    //     name it advertises, and the activity word all translate.
+    // (a) The entry point is FIRST in the row and carries the 💡 mark.
     const container = sb.canvas.querySelector('#td-suggested-presets');
-    const chip = ((container && container._children) || []).filter(function (c) {
+    const kids = (container && container._children) || [];
+    t.assert(kids.length > 0, 'the idea row mounted chips');
+    const first = kids[0];
+    t.assert(first && String(first.className || '').indexOf('td-suggested-more') !== -1,
+      'More ideas leads the row (first child is the ideas entry point)');
+    const ico = ((first && first._children) || []).filter(function (c) {
+      return String(c.className || '').indexOf('td-suggested-more-ico') !== -1;
+    })[0];
+    t.assert(ico && String(ico.textContent || ico._text || '') === '💡',
+      'the entry point wears the Inspiration glyph');
+    const moreLabel = ((first && first._children) || []).filter(function (c) {
+      return String(c.className || '').indexOf('td-suggested-more-label') !== -1;
+    })[0];
+    t.assert(moreLabel && String(moreLabel.textContent || moreLabel._text || '') === 'Mas ideas',
+      'the entry point is localized');
+
+    // (b) The chip carries the place's theme AND the place.
+    const chip = kids.filter(function (c) {
       return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
     })[0];
     t.assert(chip !== undefined, 'suggestion chip mounted for relax');
+    const descEl = ((chip && chip._children) || []).filter(function (c) {
+      return String(c.className || '') === 'pd';
+    })[0];
+    const descText = descEl ? String(descEl.textContent || descEl._text || '') : '';
+    t.assert(descText.indexOf('Waterfall') !== -1,
+      'the chip states the place theme (got: ' + descText + ')');
+    t.assert(descText.indexOf('Alpine Meadow') !== -1,
+      'the chip states the place itself (got: ' + descText + ')');
+    t.assert(descText.indexOf('Caminar') !== -1,
+      'the chip still states its shape in the active locale (got: ' + descText + ')');
+
+    // (c) The popover repeats both, plus the localized trip name.
     const chipInfo = chip ? String(chip.getAttribute('data-preset-info')) : '';
     t.assert(chipInfo.indexOf('Escapada relajante') !== -1,
       'the chip popover states the localized trip name (got: ' + chipInfo + ')');
     t.assert(chipInfo.indexOf('Caminar') !== -1,
       'the chip popover names the activity in the active locale (got: ' + chipInfo + ')');
+    t.assert(chipInfo.indexOf('Theme: Waterfall') !== -1 && chipInfo.indexOf('Destination: Alpine Meadow') !== -1,
+      'the popover states theme + destination (got: ' + chipInfo + ')');
     t.assert(chipInfo.indexOf('Relaxing Getaway') === -1 && chipInfo.indexOf('Walk') === -1,
       'no English preset title/activity survives in the Spanish row');
 
-    // (b) The Surprise Me chip advertises what its moods can produce.
+    // (d) The tile advertises the destination it opens, not a deleted range.
     const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
     const aiInfo = String(aiChip.getAttribute('data-preset-info'));
-    t.assert(aiInfo.indexOf('1-5d') !== -1 && aiInfo.indexOf('8-50km') !== -1
-      && aiInfo.indexOf('1-3d') === -1 && aiInfo.indexOf('10-30km') === -1,
-      'the chip range matches the moods (got: ' + aiInfo + ')');
-
-    // (c) Generating shows a review step instead of closing silently.
-    (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    (optsRef[0]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    (genBtnRef._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(closed === 0, 'generate does NOT close the modal (the draw is stated first)');
-    t.assert(bodyInner !== null, 'the body is replaced by the result panel');
-    t.assert(bodyInner && bodyInner.indexOf('Tu viaje está listo') !== -1,
-      'the result title renders in the active locale');
-    t.assert(bodyInner && bodyInner.indexOf('Caminar') !== -1,
-      'the chosen activity is stated (localized)');
-    t.assert(bodyInner && bodyInner.indexOf('Elige uno en el mapa') !== -1,
-      'an empty destination is stated honestly, not implied');
-    t.assert(bodyInner && bodyInner.indexOf('Probar otra') !== -1
-      && bodyInner.indexOf('Hecho') !== -1,
-      'the panel carries Try another + Done');
-    t.assert(retryBtn && retryBtn._focused, 'focus moves to Try another for keyboard users');
-
-    // (d) Try another re-rolls the SAME mood; Done is the one close.
-    const beforeRetry = bodyInner;
-    (retryBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(bodyInner !== null && bodyInner.indexOf('Tu viaje está listo') !== -1,
-      'Try another re-renders the result (got: ' + String(beforeRetry).slice(0, 40) + '…)');
-    t.assert(closed === 0, 'Try another keeps the modal open');
-    // A re-roll used to silently repaint the same facts when the saved-place /
-    // activity pool held one option, so the button read as broken. It now goes
-    // through one draw path that avoids repeating the last pick and can state
-    // when nothing else is available.
-    t.assert(mjsSrc.indexOf('function draw(avoidPrevious)') !== -1
-      && mjsSrc.indexOf('draw(true)') !== -1,
-      'Try another and Generate share the one draw path (re-roll marked as such)');
-    t.assert(/avoid && avoid\.activity/.test(mjsSrc) && /avoid\.destination/.test(mjsSrc),
-      'the re-roll avoids the previous activity and destination when alternatives exist');
-    t.assert(mjsSrc.indexOf('designer.ai.sameDraw') !== -1,
-      'an unchanged draw is stated instead of looking dead');
-    (doneBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    // The mock reuses one button object across re-renders (the real DOM
-    // replaces the node), so a re-render can stack listeners — >= 1 is the
-    // contract that matters: Done closes the modal.
-    t.assert(closed >= 1, 'Done closes the modal (got ' + closed + ' close calls)');
+    t.assert(aiInfo.indexOf('Inspiration') !== -1,
+      'the tile states where it goes (got: ' + aiInfo + ')');
+    t.assert(aiInfo.indexOf('1-5d') === -1 && aiInfo.indexOf('8-50km') === -1,
+      "the tile no longer advertises the deleted generator's range");
   });
 
   // Group 13 — T.12: Reset CTA + 2-step confirm UX + resetDraft
@@ -4805,50 +4574,6 @@ async function runTests() {
       'activity availability: the plugin-off fallback activity is hike (got '
       + sbP.sandbox.tdFirstAvailableActivity() + ')');
 
-    // (e) Surprise remap: a mood whose archetype activity is disabled
-    //     generates with the first available activity instead. Plugin on,
-    //     hike off → the peak-challenge mood (hike) remaps to walk.
-    const sbS = buildSandbox({ overrides: { i18nDict: i18n } });
-    sbS.sandbox.document.getElementById = function (id) {
-      return (id === 'shell-canvas' || id === 'tripdesigner-view') ? sbS.canvas : null;
-    };
-    sbS.sandbox.window.localStorage.setItem('plugin_activities', 'true');
-    sbS.sandbox.window.localStorage.setItem('activity_Hike', 'false');
-    const makeOverlayBtn = (preset) => ({
-      _preset: preset, _clickHandlers: {}, style: {},
-      addEventListener(type, fn) {
-        if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
-        this._clickHandlers[type].push(fn);
-      },
-      getAttribute(name) { return name === 'data-preset' ? this._preset : null; },
-      setAttribute() {},
-      classList: {
-        _set: {},
-        add(c) { this._set[c] = true; },
-        remove(c) { delete this._set[c]; },
-        toggle(c, on) { const e = (on !== undefined) ? !!on : !this._set[c]; if (e) this._set[c] = true; else delete this._set[c]; return e; },
-        contains(c) { return !!this._set[c]; },
-      },
-    });
-    let opts, genBtn;
-    sbS.sandbox.window.globalShowSharedModal = function () {
-      opts = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'].map(makeOverlayBtn);
-      genBtn = makeOverlayBtn('__gen__');
-      return {
-        querySelectorAll(sel) { return sel === '.ai-smc-option' ? opts : []; },
-        querySelector(sel) { return sel === '.ai-smc-generate' ? genBtn : null; },
-      };
-    };
-    runDesigner(sbS);
-    sbS.sandbox.window.globalMountTripDesignerView(sbS.canvas);
-    const aiChip = sbS.canvas.querySelector('[data-preset="ai"]');
-    (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    // Pick the peak-challenge mood (hike archetype) + generate.
-    (opts[1]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    (genBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    const stS = sbS.sandbox.window.__tripDesignerState;
-    t.assert(stS && stS.activity === 'walk',
-      'Surprise remap: peak-challenge mood (hike disabled) generates walk instead (got: ' + (stS && stS.activity) + ')');
   });
 
   // Group 23a3 — Suggested chips are PERSONALIZED (user request): with trip
@@ -4881,7 +4606,10 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const chips = (container && container._children) || [];
-    t.assert(chips.length === 6, '6 suggested chips render with personalization data present');
+    const chipEls = chips.filter(function (c) { return c.getAttribute && c.getAttribute('data-suggested'); });
+    t.assert(chipEls.length === 6, '6 suggested chips render with personalization data present (got ' + chipEls.length + ')');
+    t.assert(chips[0] && String(chips[0].className || '').indexOf('td-suggested-more') !== -1,
+      'the ideas entry point leads the row');
     // Chips sort with the user's trip-count order (hike×3) first: the two
     // leading hike archetypes challenge + scenic, then the other activities,
     // and the third hike shape (expedition) DEMOTED to the end — the
@@ -4901,8 +4629,8 @@ async function runTests() {
       // Children: [icon, name, desc] — the history ✨ badge was removed
       // (user request) so the description sits at index 2.
       const desc = challenge._children && challenge._children[2] && challenge._children[2]._text;
-      t.assert(desc === 'Hike · 2d · 40km',
-        'challenge chip: desc regenerated from tuned duration + route distance (got: ' + desc + ')');
+      t.assert(desc === 'Hike · 2d · 40km · River Loop',
+        'challenge chip: desc = the shape + the place it is dressed with (got: ' + desc + ')');
       t.assert(!(challenge._children || []).some(function (c) {
         return c.className === 'td-preset-sugg-badge' || c.className === 'td-preset-sugg-sr';
       }),
@@ -4912,8 +4640,8 @@ async function runTests() {
     const scenic = byId['scenic'];
     if (scenic) {
       const desc = scenic._children && scenic._children[2] && scenic._children[2]._text;
-      t.assert(desc === 'Hike · 4d · 30km',
-        'scenic chip: second route distance applied (got: ' + desc + ')');
+      t.assert(desc === 'Hike · 4d · 30km · Ridge Ramble',
+        'scenic chip: second route distance applied + its place stated (got: ' + desc + ')');
     }
     // expedition (now the demoted third hike chip, past the pool's 3 entries):
     // no destination, distance scaled from the archetype pace
@@ -4933,8 +4661,8 @@ async function runTests() {
     t.assert(relax, 'relax chip rendered');
     if (relax) {
       const desc = relax._children && relax._children[2] && relax._children[2]._text;
-      t.assert(desc === 'Walk · 3d · 10km',
-        'relax chip: desc regenerated from tuned duration (got: ' + desc + ')');
+      t.assert(desc === 'Walk · 3d · 10km · Alpine Meadow',
+        'relax chip: desc regenerated from tuned duration + its place (got: ' + desc + ')');
       // Click applies the personalized values to the form. Picking a
       // starting point collapses the presets banner (by design) — the
       // challenge click below is a second pick, so re-expand the banner
@@ -4993,7 +4721,7 @@ async function runTests() {
     t.assert(relax, 'relax chip rendered without history');
     if (relax) {
       const desc = relax._children && relax._children[2] && relax._children[2]._text;
-      t.assert(desc === 'Walk · 2d · 40km',
+      t.assert(desc === 'Walk · 2d · 40km · River Loop',
         'relax chip: route destination/distance, archetype duration kept (got: ' + desc + ')');
       (relax._clickHandlers.click || []).forEach(function (fn) { fn({}); });
       const st = sb.sandbox.window.__tripDesignerState;
@@ -10320,8 +10048,8 @@ async function runTests() {
     // The pack-weight STATE still rides along (presets seed it, the trip
     // handoff persists it) even though the Details UI is gone.
     t.assert(/packWeight: 5,/.test(mjsSrc), 'suggested presets carry pack-weight goals');
-    t.assert(/state\.packWeight = presetData\.packWeight \|\| 0;/.test(mjsSrc),
-      'Surprise Me preset fill seeds state.packWeight');
+    t.assert(/state\.packWeight = suggest\.packWeight \|\| 0;/.test(mjsSrc),
+      'the suggested chip apply seeds state.packWeight');
     // Honesty guard (user request): presets must never fabricate a demo
     // crew ('alex,sam' was surfacing in the Active Trip hero as if it were
     // the user's crew). Every preset crew defaults to 'solo'.
@@ -14403,16 +14131,17 @@ async function runTests() {
       'Discovery off: recommended DURATION chip stays visible after re-sync');
 
     // (d) The ai-preset click handler no longer guards on discovery: with
-    //     the plugin off, clicking Surprise Me still opens the modal.
-    let surpriseCalls = 0;
-    sb.sandbox.window.__tdOpenSurpriseModal = function () { surpriseCalls++; };
+    //     the plugin off, clicking the trip idea tile still opens Inspiration.
+    let ideaCalls = 0;
+    sb.sandbox.window.globalOpenWidgetFullPanel = function () { ideaCalls++; };
     const banner = sb.canvas.querySelector('#td-presets-banner');
     if (banner && banner.classList && banner.classList.contains('collapsed')) {
       sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
     }
     (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(surpriseCalls === 1,
-      'Discovery off: clicking Surprise Me still opens the modal (got ' + surpriseCalls + ' calls)');    // (e) Source contract: no discovery gate remains in the designer
+    t.assert(ideaCalls === 1,
+      'Discovery off: clicking the trip idea tile still opens Inspiration (got ' + ideaCalls + ' calls)');
+    // (e) Source contract: no discovery gate remains in the designer
     //     (both the sync-gate and the click-handler guard are gone).
     t.assert(!/tdIsPluginEnabled\('discovery'\)/.test(mjsSrc),
       'source: no plugin_discovery gate remains in TripDesignerView.mjs');
@@ -15083,7 +14812,7 @@ async function runTests() {
     t.assert(chip.getAttribute('aria-pressed') === 'false' && !chip.classList.contains('td-active'),
       'Custom press clears the suggested chip selection');
     t.assert(aiBtn.getAttribute('aria-pressed') === 'false' && !aiBtn.classList.contains('active'),
-      'Custom press also clears the other main preset (Surprise Me)');
+      'Custom press also clears the other main preset (trip idea)');
     t.assert(customBtn.getAttribute('aria-pressed') === 'true' && customBtn.classList.contains('active'),
       'Custom becomes the active preset');
 
@@ -15093,19 +14822,19 @@ async function runTests() {
     //     banner is expanded again.
     t.assert(banner && banner.classList.contains('collapsed'),
       'banner collapsed after the suggested pick (setup for the guard check)');
-    var surpriseCalls = 0;
-    sb.sandbox.window.__tdOpenSurpriseModal = function () { surpriseCalls++; };
+    var ideaCalls = 0;
+    sb.sandbox.window.globalOpenWidgetFullPanel = function () { ideaCalls++; };
     (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(surpriseCalls === 0,
-      'collapsed: Surprise Me click is ignored');
+    t.assert(ideaCalls === 0,
+      'collapsed: trip idea click is ignored');
     (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(chip.getAttribute('aria-pressed') === 'false',
       'collapsed: suggested chip click is ignored');
 
     sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
     (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(surpriseCalls === 1,
-      'expanded: Surprise Me click fires again (guard released)');
+    t.assert(ideaCalls === 1,
+      'expanded: trip idea click fires again (guard released)');
   });
 
   // Group — Start-chosen gate lifecycle (user request: remove the number
@@ -20332,15 +20061,15 @@ async function runTests() {
       'both When chip groups carry a keyed aria-label');
     for (const k of ['designer.when.group.start', 'designer.when.group.duration',
       'designer.when.seg.startAria', 'designer.when.seg.durationAria',
-      'designer.ai.desc', 'designer.ai.opt.weekendRelax', 'designer.ai.generate',
+      'designer.presets.moreIdeas',
       'designer.who.add', 'designer.who.addAria', 'designer.who.selected']) {
       t.assert(!!viewDict[k] && typeof viewDict[k].es === 'string' && viewDict[k].es.length > 1,
         k + ' exists in both locales (view dict)');
     }
 
-    // ── (2) Behaviour: the mounted chips carry those keys, the Surprise-Me
-    //        body is rebuilt per open in the ACTIVE locale, and the Crew cards
-    //        render their localized copy into the Who list.
+    // ── (2) Behaviour: the mounted chips carry those keys, the idea row states
+    //        itself in the ACTIVE locale, and the Crew cards render their
+    //        localized copy into the Who list.
     const i18n = minimalI18nDict();
     i18n['designer.when.chip.soon'] = { en: '⚡ SOON', es: '⚡ PRONTO' };
     i18n['designer.when.chip.today'] = { en: '☀️ TODAY', es: '☀️ HOY' };
@@ -20348,23 +20077,15 @@ async function runTests() {
     i18n['designer.when.group.start'] = { en: 'Trip Start', es: 'Inicio del viaje' };
     i18n['designer.when.group.duration'] = { en: 'Trip Duration', es: 'Duración del viaje' };
     i18n['designer.when.seg.startAria'] = { en: 'Quick start', es: 'Inicio rápido' };
-    i18n['designer.ai.desc'] = { en: 'Pick a mood and we will set up a trip suited to it.', es: 'Elige un estilo y prepararemos un viaje a tu medida.' };
     i18n['designer.preset.suggest.relax'] = { en: 'Relaxing Getaway', es: 'Escapada relajante' };
-    i18n['designer.ai.generate'] = { en: 'Generate Trip', es: 'Generar viaje' };
     i18n['designer.who.add'] = { en: 'Add', es: 'Añadir' };
     i18n['designer.who.addAria'] = { en: 'Add person or pet companion', es: 'Añadir persona o mascota' };
     i18n['designer.who.selected'] = { en: 'selected', es: 'en el equipo' };
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
     sb.sandbox.window.__tripDesignerLocale = 'es';
-    let aiBody = null;
-    sb.sandbox.window.globalShowSharedModal = function (cfg) {
-      aiBody = cfg && cfg.bodyHtml;
-      return {
-        querySelectorAll() { return []; },
-        querySelector() { return null; }
-      };
-    };
+    let ideaOpened = 0;
+    sb.sandbox.window.globalOpenWidgetFullPanel = function () { ideaOpened++; };
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
 
     // The mount's presets/crew wiring runs in its deferred setTimeout — flush
@@ -20447,25 +20168,10 @@ async function runTests() {
       'a hook with no fallback attribute is left completely alone (got ' + noFallback + ')');
 
     const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
-    t.assert(!!aiChip, 'the Surprise Me chip is mounted');
+    t.assert(!!aiChip, 'the trip idea tile is mounted');
     if (aiChip) (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(!!aiBody, 'opening Surprise Me produced a modal body');
-    if (aiBody) {
-      // The mood options are the SHARED preset archetypes, so the modal and
-      // the suggested chips name the same trip with the same localized word.
-      t.assert(aiBody.indexOf('Elige un estilo') !== -1 && aiBody.indexOf('Escapada relajante') !== -1
-        && aiBody.indexOf('Generar viaje') !== -1,
-        'the Surprise-Me body is Spanish (desc + archetype names + CTA)');
-      t.assert(aiBody.indexOf('A relaxing weekend') === -1 && aiBody.indexOf('Relaxing Getaway') === -1
-        && aiBody.indexOf('Generate Trip') === -1,
-        'no English mood/CTA string survives in the Spanish body');
-      t.assert((aiBody.match(/aria-pressed="(true|false)"/g) || []).length === 4,
-        'each mood option carries aria-pressed (single-select state is not colour-only)');
-      // One mood starts selected, so the modal opens with a usable primary
-      // action instead of a disabled Generate the user has to unlock.
-      t.assert((aiBody.match(/aria-pressed="true"/g) || []).length === 1,
-        'and exactly one mood is selected on open');
-    }
+    t.assert(ideaOpened === 1,
+      'the trip idea tile opens the Inspiration surface from the Spanish render (got ' + ideaOpened + ')');
 
     // ── (3) The dead presets-banner toggle must not come back: the live owner
     //        is presets.mjs (aria-expanded + .collapsed on the banner).

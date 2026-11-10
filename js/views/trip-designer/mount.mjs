@@ -13,7 +13,6 @@ import './i18n.mjs';
 import './wiring.mjs';
 import './tripname.mjs';
 import './popover.mjs';
-import './ai-modal.mjs';
 import './environment.mjs';
 import './envelope.mjs';
 import './misc-utils.mjs';

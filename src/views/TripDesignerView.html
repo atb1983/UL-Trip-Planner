@@ -3138,6 +3138,9 @@
     align-self: center;
   }
   .td-suggested-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     margin: 0;
     width: auto;
     min-height: 44px;
@@ -3150,6 +3153,13 @@
     font-size: 10px;
     font-weight: 800;
     cursor: pointer;
+  }
+  /* The 💡 is the Inspiration surface's own badge glyph — the entry point
+     wears the destination's mark, so the promise and the place read as one. */
+  .td-suggested-more-ico {
+    font-size: 13px;
+    line-height: 1;
+    font-variant-emoji: emoji;
   }
   .td-suggested-more:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
@@ -7652,272 +7662,6 @@
       background: color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
       border-color: var(--td-accent, #06b6d4);
       box-shadow: 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
-    }
-
-    /* ── AI modal — Surprise Me option cards ──────────────────────── */
-    .ai-smc-body {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    /* ONE short line: the mood grid is the content, and this is the only
-       explanation it needs. */
-    .ai-smc-body-desc {
-      margin: 0;
-      font-size: 12px;
-      color: var(--td-text-secondary);
-      line-height: 1.5;
-    }
-
-    /* Surprise Me review step: the draw result is stated before the modal
-       closes (a generated trip used to close silently). */
-    .ai-smc-note {
-      font-size: 11px;
-      line-height: 1.5;
-      color: var(--td-warning, #f59e0b);
-      background: color-mix(in srgb, var(--td-warning, #f59e0b) 12%, transparent);
-      border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 30%, transparent);
-      border-radius: 8px;
-      padding: 8px 10px;
-    }
-
-    .ai-smc-result {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    /* The draw's identity first: the mood's own icon and name, then the title,
-       so "your trip is ready" says WHICH trip without a second heading. */
-    .ai-smc-result-head {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .ai-smc-result-emoji {
-      display: grid;
-      place-items: center;
-      flex: 0 0 auto;
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      font-size: 22px;
-      line-height: 1;
-      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
-      border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
-    }
-
-    .ai-smc-result-head-txt {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-
-    .ai-smc-result-title {
-      font-family: 'Sora', sans-serif;
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--td-text-primary);
-    }
-
-    .ai-smc-result-mood {
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--td-text-secondary);
-    }
-
-    /* The facts are ONE card with hairline separators, not five floating
-       lines: a label/value table reads at a glance, and a long destination
-       wraps inside its own value instead of shoving the label off the row. */
-    .ai-smc-result-rows {
-      margin: 0;
-      display: flex;
-      flex-direction: column;
-      padding: 2px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      background: rgba(255, 255, 255, 0.03);
-    }
-
-    .ai-smc-result-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      padding: 8px 0;
-      font-size: 12px;
-    }
-
-    .ai-smc-result-row + .ai-smc-result-row {
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .ai-smc-result-row dt {
-      flex: 0 0 auto;
-      font-size: 11px;
-      color: var(--td-text-secondary);
-    }
-
-    .ai-smc-result-row dd {
-      margin: 0;
-      color: var(--td-text-primary);
-      font-weight: 650;
-      text-align: right;
-      overflow-wrap: anywhere;
-    }
-
-    /* Two actions, one primary: Done fills the row, Try another keeps its own
-       width. Both are 44px targets. */
-    .ai-smc-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    .ai-smc-retry {
-      flex: 0 0 auto;
-      min-height: 44px;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--td-text-primary);
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      cursor: pointer;
-    }
-
-    .ai-smc-retry:hover {
-      background: rgba(255, 255, 255, 0.10);
-    }
-
-    .ai-smc-retry:focus-visible {
-      outline: 2px solid var(--td-accent, #06b6d4);
-      outline-offset: 2px;
-    }
-
-    .ai-smc-actions .ai-smc-generate {
-      flex: 1 1 auto;
-      min-height: 44px;
-    }
-
-    .ai-smc-opt-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    /* ICON | name + what the mood produces | check. The second line answers
-       the only real question the four cards raise — what do I get — in two
-       words, and the check is the selected state's non-colour cue. */
-    .ai-smc-option {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) 16px;
-      align-items: center;
-      gap: 10px;
-      min-height: 58px;
-      padding: 9px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--td-text-primary);
-      cursor: pointer;
-      text-align: left;
-      font-family: inherit;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-
-    .ai-smc-option:hover {
-      background: rgba(255, 255, 255, 0.07);
-      border-color: rgba(255, 255, 255, 0.2);
-    }
-
-    .ai-smc-option:focus-visible {
-      outline: 2px solid var(--td-accent, #06b6d4);
-      outline-offset: 2px;
-    }
-
-    .ai-smc-option.selected {
-      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
-      border-color: var(--td-accent, #06b6d4);
-    }
-
-    .ai-smc-option-emoji {
-      font-size: 20px;
-      line-height: 1;
-    }
-
-    .ai-smc-option-txt {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-
-    .ai-smc-option-name {
-      font-size: 12.5px;
-      font-weight: 700;
-      line-height: 1.3;
-    }
-
-    .ai-smc-option-meta {
-      font-size: 10.5px;
-      font-weight: 600;
-      color: var(--td-text-secondary);
-    }
-
-    .ai-smc-option-check {
-      justify-self: end;
-      opacity: 0;
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--td-accent, #06b6d4);
-    }
-
-    .ai-smc-option.selected .ai-smc-option-check {
-      opacity: 1;
-    }
-
-    @media (max-width: 420px) {
-      .ai-smc-opt-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    /* ONE full-width primary action: the step the modal exists for. */
-    .ai-smc-generate {
-      width: 100%;
-      min-height: 46px;
-      padding: 11px 20px;
-      font-size: 13px;
-      font-weight: 750;
-      letter-spacing: 0.2px;
-      border-radius: 10px;
-      border: none;
-      cursor: pointer;
-      font-family: inherit;
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #fff;
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
-      transition: filter 0.15s ease, transform 0.15s ease;
-    }
-
-    .ai-smc-generate:focus-visible {
-      outline: 2px solid var(--td-accent, #06b6d4);
-      outline-offset: 2px;
-    }
-
-    .ai-smc-generate:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .ai-smc-generate:not(:disabled):hover {
-      filter: brightness(1.1);
-      transform: translateY(-1px);
     }
 
     /* ── Reset confirm cancel link ────────────────────────────────── */
