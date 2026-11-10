@@ -1883,7 +1883,13 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   // No forecast → no fabricated score (user request 2026-09): the card
   // shows an honest unavailable state instead of a made-up number.
   if (scoreUnavailable) {
-    if (badgeEl) badgeEl.textContent = '—';
+    if (badgeEl) {
+      badgeEl.textContent = '—';
+      // No number, no grade: the badge drops back to the neutral tone.
+      if (badgeEl.style && typeof badgeEl.style.setProperty === 'function') {
+        badgeEl.style.setProperty('--sc-badge-c', 'var(--text-tertiary,#64748b)');
+      }
+    }
     if (numEl) numEl.textContent = '—';
     if (dialEl && dialEl.style && typeof dialEl.style.setProperty === 'function') {
       dialEl.style.setProperty('--sc-pct', 0);
@@ -1911,9 +1917,13 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   if (numEl) numEl.textContent = String(score);
 
   var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
-  // Grade the center number with the same color as the dial ring + verdict
-  // (user report 2026-09: the number stayed default white while the ring
-  // turned amber/red — the grade must read at a glance).
+  // Grade the badge, the centre number and the verdict from ONE colour, so a
+  // green 81 can never sit beside an amber ring (user report 2026-09). With
+  // the dial retired (audit 2026-11-10) the badge is the number's only home,
+  // so it must carry the grade the ring used to.
+  if (badgeEl && badgeEl.style && typeof badgeEl.style.setProperty === 'function') {
+    badgeEl.style.setProperty('--sc-badge-c', dialColor);
+  }
   if (numEl) numEl.style.color = dialColor;
   if (dialEl && dialEl.style && typeof dialEl.style.setProperty === 'function') {
     dialEl.style.setProperty('--sc-pct', score);

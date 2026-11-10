@@ -1782,8 +1782,15 @@
     font-weight: 800;
     padding: 1px 6px;
     border-radius: 99px;
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--td-text-primary, #f8fafc);
+    /* The badge is the score's ONLY surface since the dial and the verdict
+       line were removed (audit 2026-11-10), so it carries the grade the dial
+       ring used to: green / amber / red from --sc-badge-c (set by the
+       renderer), with a faint tint so the grade reads as a badge rather than
+       oddly-coloured text. Fallback = neutral until a score lands. */
+    --sc-badge-c: var(--td-text-primary, #f8fafc);
+    color: var(--sc-badge-c);
+    background: color-mix(in srgb, var(--sc-badge-c) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sc-badge-c) 32%, transparent);
     letter-spacing: 0.2px;
   }
   .td-score-summary {
