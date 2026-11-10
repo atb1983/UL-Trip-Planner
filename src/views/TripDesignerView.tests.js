@@ -20618,8 +20618,14 @@ async function runTests() {
       const view = viewDict[spec[1]];
       t.assert(!!view, spec[1] + ' is in the view dict');
       if (!view) continue;
-      t.assert(view.en === hit[1],
-        spec[1] + ' EN value is byte-identical to the chip label (got dict "' + view.en + '" vs markup "' + hit[1] + '")');
+      // The dict value must keep the markup's label. Text chips are byte-
+      // identical; the two 🪄 chips prefix WHAT they recommend ("Best start
+      // 🪄"), so their dict value keeps the glyph as its last token instead.
+      const keepsGlyph = hit[1] === '🪄'
+        && view.en.slice(-2) === '🪄'
+        && view.en.slice(0, -2).trim().length > 0;
+      t.assert(view.en === hit[1] || keepsGlyph,
+        spec[1] + ' EN value keeps the chip label (got dict "' + view.en + '" vs markup "' + hit[1] + '")');
       t.assert(typeof view.es === 'string' && view.es.length > 1, spec[1] + ' has a Spanish value');
       const bvs = bridgeValues[spec[1]] || [];
       t.assert(bvs.indexOf(view.en) !== -1 && bvs.indexOf(view.es) !== -1,
@@ -21587,11 +21593,12 @@ async function runTests() {
     t.assert(/<div class="td-insp-summary-row[^"]*" data-field="start"/.test(mjsSrc),
       'and the start row is still a summary row (the class is not vacuous in the inspector)');
 
-    // ── (3) The 🪄 Recommended chips' visible label is the glyph ALONE (an icon
-    //        left in the markup is stripped by the i18n walker, so it lives in
-    //        the dict value) — which left the control with no text name at all.
-    //        The name now comes from a keyed aria-label; the why stays on the
-    //        hover/focus tooltip, so no title attribute joins it.
+    // ── (3) The recommended chips spell out WHAT they recommend before the wand
+    //        ("Best start 🪄 Tomorrow 08:53" / "Best return 🪄 Quick Trip"). The
+    //        markup keeps the bare glyph as the pre-i18n fallback, because an
+    //        icon left in the markup is stripped by the walker; the words live
+    //        in the dict value. The accessible name matches the visible text and
+    //        the why stays on the hover/focus tooltip, so no title joins it.
     const startChipTag = (mjsSrc.match(/<button[^>]*data-start-segment="recommended"[^>]*>/) || [''])[0];
     const durChipTag = (mjsSrc.match(/<button[^>]*data-duration-days="recommended"[^>]*>/) || [''])[0];
     t.assert(/data-i18n-aria-label="designer\.when\.rec\.startAria"/.test(startChipTag),
@@ -21602,7 +21609,7 @@ async function runTests() {
       'neither chip ships a title attribute (the rich tooltip is the hover/focus story)');
     const startChipLabel = (mjsSrc.match(/<button[^>]*data-start-segment="recommended"[^>]*>([^<]*)</) || ['', ''])[1];
     t.assert(startChipLabel === '🪄',
-      'the visible label is still the glyph alone (the byte-identity check in the When-chips group holds; got "' + startChipLabel + '")');
+      'the markup fallback is still the bare glyph — the dict supplies the words before it (got "' + startChipLabel + '")');
     const recDictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
     for (const key of ['designer.when.rec.startAria', 'designer.when.rec.durationAria']) {
       const hits = recDictSrc.split("'" + key + "'").length - 1;
@@ -21611,6 +21618,15 @@ async function runTests() {
     t.assert(/'designer\.when\.rec\.startAria': 'Best Start'/.test(recDictSrc)
       && /'designer\.when\.rec\.startAria': 'Mejor inicio'/.test(recDictSrc),
       'the name is TEXT in both locales, not the glyph again');
+    t.assert(/'designer\.when\.rec\.start': 'Best start 🪄'/.test(recDictSrc)
+      && /'designer\.when\.rec\.start': 'Mejor inicio 🪄'/.test(recDictSrc),
+      'the start chip names the best start before the wand (EN + ES)');
+    t.assert(/'designer\.when\.rec\.duration': 'Best return 🪄'/.test(recDictSrc)
+      && /'designer\.when\.rec\.duration': 'Mejor regreso 🪄'/.test(recDictSrc),
+      'the duration chip reads as the best return (EN + ES)');
+    t.assert(/'designer\.when\.rec\.durationAria': 'Best return'/.test(recDictSrc)
+      && /'designer\.when\.rec\.durationAria': 'Mejor regreso'/.test(recDictSrc),
+      'its accessible name matches the visible words (label in name)');
 
     // ── (4) The Next-step strip's trailing arrow no longer borrows the
     //        EXPANDER's chevron. In this banner `▾` is the section-header /
