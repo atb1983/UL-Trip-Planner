@@ -190,8 +190,8 @@ Trip Designer has a capable planning model: staged form sections, readiness/prog
 The goal is **progressive clarity, not feature removal**: show what users need to decide *now*, keep everything else one obvious interaction away, and ensure every fact/action has a single clear home.
 
 **Companion artifacts (static HTML mockups):**
+- `proposal/trip-designer-conditions-surface-sidebar-mockup.html` — **primary reference for implementation**: narrow right-rail layout (420px max column, usable ~280–320px) with single-column flow, stacked/full-width actions, compact/wrap-safe controls, and touch-friendly targets. Includes a **multi-day, multi-location** example.
 - `proposal/trip-designer-conditions-surface-mockup.html` — wide/layout exploration of the same hierarchy.
-- `proposal/trip-designer-conditions-surface-sidebar-mockup.html` — **primary reference for implementation**: optimized for the right preview rail (420px column max in 2-col layout, but content must remain usable narrower, ~280–320px) with single-column layout, stacked/full-width actions, compact/wrap-safe scope controls, and touch-friendly targets. The Conditions surface lives in a sidebar, so width is constrained and multi-column panels must be avoided.
 
 ### 1) Apply a strict information hierarchy (what is essential?)
 
@@ -234,10 +234,11 @@ The goal is **progressive clarity, not feature removal**: show what users need t
 - **Interaction rules:** one obvious toggle target (entire header/chevron button), clear `aria-expanded`/`aria-controls`, keyboard operable, and **no essential content only on hover**. Show counts/status in collapsed headers (e.g. “Risks (2)”, “Score 76/100”).
 
 ### 4) Simplify controls and remove duplication (without removing capability)
-- **One refresh story:** a single visible refresh affordance for the state (e.g. stale indicator/button or primary refresh) plus consistent behavior; avoid multiple redundant refresh buttons at once unless scopes are clearly different.
-- **One scope selector:** Now / Day / Trip (and day choice when relevant) in one place; avoid repeating the selected value in multiple labels.
-- **One location statement:** clearly state the place being forecast; show location choices only when there is a real choice.
-- **Preserve all actions:** full forecast view, apply recommendations, view risks/score/details, change scope/day/location remain available, just prioritized.
+- **One refresh story:** a single visible refresh affordance for the state (e.g. stale indicator/button or primary refresh) with consistent behavior; avoid redundant refresh buttons unless scopes are clearly different.
+- **One scope selector:** **Now / Trip / Day (D1, D2…)** in one place. For multi-day trips use compact, scrollable day chips and do not repeat the selected value elsewhere.
+- **One location statement:** clearly state the selected forecast location. For multi-location routes use compact, scrollable location chips (Start/Stop/End) and make it explicit that the main readout applies to the **current selection**.
+- **No repetition across scales (multi-day/multi-location):** show a selection-driven readout plus one summarized “by location & day”/envelope/risk summary. Do not duplicate per-day/per-point details in multiple places.
+- **Preserve all actions:** full forecast, apply recommendations, and access to risks/score/details/scope/day/location remain available, just prioritized.
 
 ### 5) Rail-level density guidance (Trip Designer overall)
 - **Design for sidebar width (critical):** the preview rail is narrow (~320–420px), so Conditions and other cards must use **single-column flow**, stacked blocks, and wrap-safe controls. Avoid multi-column hero panels; keep metrics in a compact 2-up grid only if legible, otherwise stack; use **full-width/stacked action buttons** (e.g. Apply start/return), compact segmented scope controls, short labels, and truncation/wrapping for long place names.
@@ -264,7 +265,7 @@ If space is constrained, preserve these first:
 ### P1 — Simplify presets and rail hierarchy
 4. **Preset framing:** label groups/intent clearly (Custom / Suggested for you / Trip idea), explain prefilled fields, and provide a helpful empty state when suggestions are unavailable.
 5. **Rail card prioritization:** keep **Summary, Conditions, Map** primary; present **Sun, Lunar, Offline & freshness** as secondary/collapsible context with clear relevance.
-6. **Reduce Conditions density using the hierarchy above:** context + core conditions + key recommendations always visible; risks/score/envelope/route details progressively disclosed; one refresh/freshness story (see `proposal/trip-designer-conditions-surface-mockup.html` and the essential-elements checklist).
+6. **Reduce Conditions density using the hierarchy above:** context + core conditions + key recommendations always visible; risks/score/envelope/route details progressively disclosed; one refresh/freshness story; handle multi-day/multi-location with selection-driven readouts and one summary (no duplicated details). See `proposal/trip-designer-conditions-surface-sidebar-mockup.html` and the essential-elements checklist.
 
 ### P1 — Sidebar behavior/defaults
 7. **Keep expanded-by-default on desktop, but adaptive:** preserve persisted user preference; auto-collapse or stack intelligently on narrow viewports; consider remembering per breakpoint/context if needed.
@@ -303,7 +304,7 @@ If space is constrained, preserve these first:
 
 ## Future validation plan (when implementation is requested)
 
-- **Task flows:** fresh create (Custom), start via Suggested preset, start via Trip idea, multi-stop route planning, resolve blockers (past start/missing required data), edit existing trip, plan with missing/stale/offline forecast.
+- **Task flows:** fresh create (Custom), start via Suggested preset, start via Trip idea, multi-stop/multi-day route planning, resolve blockers (past start/missing required data), edit existing trip, plan with missing/stale/offline forecast, and switch forecast location/day scope without losing context.
 - **Rail behavior:** desktop expanded default + persisted collapse, narrow-width behavior, rail-to-form “fix” navigation, card collapse discoverability.
 - **Accessibility:** keyboard-only completion, focus order/return, screen-reader labels/states/live updates, 44×44 touch targets, reduced motion.
 - **i18n/responsiveness:** long EN/ES strings and place names, 320/375px widths, date/time/unit consistency, overflow handling.
@@ -312,4 +313,4 @@ If space is constrained, preserve these first:
 
 ## Bottom line
 
-Trip Designer is **functionally rich and directionally solid**, but users will benefit most from **clarity work, not more features**: simplify the primary path, make blockers and recommendations explicit, keep the preview rail (expanded by default on desktop with persisted control/adaptive behavior) while prioritizing its cards, and tighten presets/conditions terminology and state messaging. Reduce density by **layering and progressive disclosure** (not removal): show essential context/conditions/trust/recommendations/urgent risks by default, and keep score, full risks, and envelope/route details one clear expand away (see `proposal/trip-designer-conditions-surface-mockup.html`). The current rail elements are largely useful — especially **Summary, Conditions, and Map** — while **Sun, Lunar, and Offline/freshness** should play clearer secondary, relevance-aware roles.
+Trip Designer is **functionally rich but dense**. The highest-value UX work is clarity: a simpler primary path, explicit blockers/recovery, and a rail that prioritizes **Summary, Conditions, Map** (with **Sun, Lunar, Offline & freshness** secondary/relevance-aware). Reduce density through **progressive disclosure, not removal**—keep essential context/conditions/trust/recommendations/urgent risks visible, move details one expand away, and for multi-day/multi-location trips use selection-driven readouts plus one summary (no repeated per-day/per-point info). Primary reference: `proposal/trip-designer-conditions-surface-sidebar-mockup.html`.

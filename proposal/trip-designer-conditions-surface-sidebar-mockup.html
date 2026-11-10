@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Trip Conditions Surface — Sidebar/Rail Mockup (Proposal)</title>
+  <title>Trip Conditions Surface — Sidebar/Rail Mockup (Multi-day, Multi-location)</title>
   <style>
     :root {
       --bg: #0b1220;
@@ -15,8 +15,6 @@
       --text: #e5edf8;
       --muted: #94a3b8;
       --soft: #64748b;
-      --accent: #67e8f9;
-      --good: #34d399;
       --warn: #fbbf24;
       --warn-bg: rgba(251, 191, 36, 0.12);
       --risk-bg: rgba(251, 113, 133, 0.12);
@@ -42,7 +40,7 @@
     .intro ul { margin: 8px 0 0 18px; padding: 0; }
     .intro li { margin: 3px 0; }
 
-    /* Simulated right rail: narrow/actual-feeling width (content must work ~280–420px) */
+    /* Narrow rail: 420px max column, must work ~280–320px */
     .rail-demo { width: 320px; max-width: 100%; }
 
     .card {
@@ -52,19 +50,14 @@
       overflow: hidden;
       box-shadow: 0 10px 28px rgba(2,6,23,.35);
     }
-    .head {
-      padding: 8px 9px;
-      border-bottom: 1px solid var(--line);
-      display: grid;
-      gap: 6px;
-    }
+    .head { padding: 8px 9px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
     .head-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .ico { font-size: 13px; line-height: 1; opacity: .7; filter: saturate(.6); }
     .title { font-size: 12px; font-weight: 700; margin: 0; }
     .sub { font-size: 10px; color: var(--muted); margin-top: 1px; }
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .btn, .seg button {
+    .btn, .chip {
       font: inherit; cursor: pointer; border: 1px solid var(--line-strong); color: var(--text);
       background: rgba(255,255,255,0.03);
     }
@@ -72,33 +65,38 @@
       border-radius: 8px; padding: 6px 8px; font-size: 11px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px;
     }
-    .btn:hover { background: rgba(255,255,255,0.06); border-color: rgba(148,163,184,.45); }
+    .btn:hover, .chip:hover { background: rgba(255,255,255,0.06); border-color: rgba(148,163,184,.45); }
     .btn.warn { background: #fcd34d; color: #3b2a04; border-color: transparent; }
     .btn.primary { background: linear-gradient(180deg, #67e8f9, #22d3ee); color: #082f49; border-color: transparent; }
-    .btn:focus-visible, .seg button:focus-visible, summary:focus-visible { outline: none; box-shadow: var(--focus); }
-    .pill {
-      font-size: 10px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase;
-      padding: 3px 7px; border-radius: 999px; white-space: nowrap;
-    }
+    .btn:focus-visible, .chip:focus-visible, summary:focus-visible { outline: none; box-shadow: var(--focus); }
+    .pill { font-size: 10px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; padding: 3px 7px; border-radius: 999px; white-space: nowrap; }
     .pill.stale { background: #fcd34d; color: #3b2a04; }
-    .pill.live { background: #6ee7b7; color: #052e2b; }
 
     .body { padding: 8px; display: grid; gap: 6px; }
     .block { border: 1px solid var(--line); border-radius: var(--rs); background: var(--panel); padding: 8px; }
     .label { font-size: 10px; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; font-weight: 800; }
-    .place { font-size: 12px; font-weight: 700; margin-top: 2px; }
     .meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
-    .seg {
-      margin-top: 7px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
-      padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,0.02);
+    .value { font-size: 12px; font-weight: 700; margin-top: 2px; color: var(--text); }
+    .hint { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+    /* Multi-location / multi-day selectors: horizontal scroll pills (fit narrow rail) */
+    .chip-row {
+      margin-top: 6px; display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 1px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
     }
-    .seg button {
-      border: 0; border-radius: 7px; background: transparent; color: var(--muted);
-      font-size: 10px; font-weight: 700; padding: 6px 2px; min-height: 30px;
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto; border-radius: 999px; padding: 5px 9px; font-size: 10px; font-weight: 700;
+      min-height: 28px; white-space: nowrap; color: var(--muted);
     }
-    .seg button[aria-pressed="true"] { color: #082f49; background: #67e8f9; }
-    .range { margin-top: 6px; font-size: 10px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
-    .range b { color: var(--text); font-weight: 600; }
+    .chip[aria-pressed="true"] { color: #082f49; background: #67e8f9; border-color: transparent; }
+    .chip small { font-weight: 700; opacity: .9; }
+    .context-line { margin-top: 6px; font-size: 10px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+    .context-line b { color: var(--text); font-weight: 600; }
+    .sel-note {
+      margin-top: 6px; font-size: 10px; color: #cffafe; background: rgba(34,211,238,.1);
+      border: 1px solid rgba(34,211,238,.22); border-radius: 8px; padding: 6px 7px;
+    }
 
     .cond { display: grid; gap: 7px; }
     .cond-main { display: flex; align-items: center; gap: 8px; }
@@ -119,11 +117,7 @@
     .reco-v { font-size: 12px; font-weight: 700; color: var(--text); }
     .reco-s { font-size: 10px; color: var(--muted); }
     .reco-item .btn { justify-content: center; width: 100%; min-height: 30px; }
-
-    .note {
-      font-size: 10px; color: #fde68a; background: var(--warn-bg); border: 1px solid rgba(251,191,36,.25);
-      border-radius: 8px; padding: 6px 7px;
-    }
+    .note { font-size: 10px; color: #fde68a; background: var(--warn-bg); border: 1px solid rgba(251,191,36,.25); border-radius: 8px; padding: 6px 7px; }
 
     details { border: 1px solid var(--line); border-radius: var(--rs); background: var(--panel); overflow: hidden; }
     summary {
@@ -140,9 +134,10 @@
     .detail-body { padding: 0 8px 8px; display: grid; gap: 5px; }
     .risk { font-size: 10px; color: #ffe4e6; background: var(--risk-bg); border: 1px solid rgba(251,113,133,.25); border-radius: 8px; padding: 7px; }
     .risk b { color: #fff1f2; }
-    .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: start; padding: 6px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
-    .kv .k { font-size: 10px; color: var(--muted); }
-    .kv .v { font-size: 10px; color: var(--text); font-weight: 700; text-align: right; }
+    .row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: start; padding: 6px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+    .row .k { font-size: 10px; color: var(--muted); }
+    .row .v { font-size: 10px; color: var(--text); font-weight: 700; text-align: right; }
+    .row .v.left { text-align: left; font-weight: 600; }
     .foot { font-size: 10px; color: var(--soft); }
     @media (max-width: 340px) { .metrics { grid-template-columns: 1fr; } .actions { grid-template-columns: 1fr; } .sum-meta { display: none; } }
   </style>
@@ -150,12 +145,12 @@
 <body>
   <main class="page">
     <section class="intro" aria-label="Mockup notes">
-      <strong>Sidebar/rail-width proposal (narrow rail, shown at ~320px): Trip Conditions with same functionality, lower density.</strong>
+      <strong>Sidebar mockup (narrow rail, ~320px): multi-day + multi-location, lower density, no repeated info.</strong>
       <ul>
-        <li><strong>Designed for constrained width:</strong> actual preview rail is ~420px max in 2-col layout but content must remain usable much narrower; this mockup prioritizes ~280–320px-safe layout (single column, stacked/wrap-safe controls).</li>
-        <li><strong>Always visible:</strong> context (place/scope/window), core conditions, trust+refresh, key recommendations, urgent risk summary.</li>
-        <li><strong>Progressive disclosure:</strong> full risks, score details, envelope/route specifics in compact expanders.</li>
-        <li><strong>Touch-friendly:</strong> tap-sized controls, stacked/full-width actions, no hover-only essentials.</li>
+        <li><strong>Multiple locations:</strong> compact scrollable location chips (Start/Stops/End). Numbers below always describe the <em>selected</em> location.</li>
+        <li><strong>Multiple days:</strong> compact scrollable scope/day chips (Now, Trip, D1–D3). “Trip” = overall window; day chips = that day at selected location.</li>
+        <li><strong>No repetition:</strong> one context statement (“Showing: Stop 1 · Day 2”), one freshness/trust state, one refresh action, summaries instead of duplicated lists.</li>
+        <li><strong>All functionality preserved:</strong> change location/day scope, refresh, full forecast, apply recommendations, view risks/score/envelope/route details.</li>
       </ul>
     </section>
 
@@ -167,7 +162,7 @@
               <span class="ico" aria-hidden="true">☀</span>
               <div>
                 <h1 class="title">Trip conditions</h1>
-                <div class="sub">For selected scope</div>
+                <div class="sub">Selected scope</div>
               </div>
             </div>
             <span class="pill stale">Stale</span>
@@ -179,96 +174,109 @@
         </header>
 
         <div class="body">
-          <!-- Context: always visible -->
+          <!-- Context: multi-location + multi-day (always visible) -->
           <section class="block" aria-label="Forecast context">
-            <div class="label">Forecast for</div>
-            <div class="place">Ciudad Real (trip start)</div>
-            <div class="meta">Updated 2h ago · Cached · tap Refresh for latest</div>
-            <div class="seg" role="group" aria-label="Scope">
-              <button type="button" aria-pressed="false">Now</button>
-              <button type="button" aria-pressed="true">Trip</button>
-              <button type="button" aria-pressed="false">Day 1</button>
+            <div class="label">Location</div>
+            <div class="chip-row" role="group" aria-label="Forecast location">
+              <button type="button" class="chip" aria-pressed="false">Start · Ciudad Real</button>
+              <button type="button" class="chip" aria-pressed="true">Stop 1 · Valdepeñas</button>
+              <button type="button" class="chip" aria-pressed="false">End · Almagro</button>
             </div>
-            <div class="range"><span>📅 <b>Nov 10, 10:30</b></span><span>→</span><span>🏁 <b>12:54</b></span><span>· 1d</span></div>
+
+            <div class="label" style="margin-top:8px">Scope</div>
+            <div class="chip-row" role="group" aria-label="Condition scope">
+              <button type="button" class="chip" aria-pressed="false">Now</button>
+              <button type="button" class="chip" aria-pressed="false">Trip</button>
+              <button type="button" class="chip" aria-pressed="false">D1 <small>Nov 10</small></button>
+              <button type="button" class="chip" aria-pressed="true">D2 <small>Nov 11</small></button>
+              <button type="button" class="chip" aria-pressed="false">D3 <small>Nov 12</small></button>
+            </div>
+
+            <div class="context-line"><span>📅 <b>Nov 10–12</b></span><span>· 3 days</span><span>· 3 points</span></div>
+            <div class="meta">Updated 2h ago · Cached · refresh for latest</div>
+            <div class="sel-note" role="status"><b>Showing:</b> Stop 1 (Valdepeñas) · Day 2 (Nov 11)</div>
           </section>
 
-          <!-- Core conditions: always visible -->
+          <!-- Core conditions for selected location + day -->
           <section class="block cond" aria-label="Core conditions">
             <div class="cond-main">
-              <div class="cond-ico" aria-hidden="true">🌧️</div>
+              <div class="cond-ico" aria-hidden="true">🌦</div>
               <div>
-                <div class="temp">15–18°C</div>
-                <div class="feel">Feels 15°C · Rain likely</div>
+                <div class="temp">14–17°C</div>
+                <div class="feel">Feels 13°C · Showers possible</div>
               </div>
             </div>
             <div class="metrics" aria-label="Key metrics">
               <div class="metric">
                 <div class="k">Wind</div>
-                <div class="v">20–26 km/h</div>
-                <div class="s">Gusts 49 km/h</div>
+                <div class="v">18–24 km/h</div>
+                <div class="s">Gusts 42 km/h</div>
               </div>
               <div class="metric">
                 <div class="k">Rain</div>
-                <div class="v">13–92%</div>
-                <div class="s">~0.9 mm / 3h peak</div>
+                <div class="v">20–70%</div>
+                <div class="s">~0.6 mm / 3h peak</div>
               </div>
             </div>
           </section>
 
-          <!-- Recommendations: always visible, stacked for narrow width -->
+          <!-- Recommendations (kept concise, tied to selection) -->
           <section class="block" aria-label="Recommendations">
-            <h2 class="reco-title">Plan adjustments</h2>
+            <h2 class="reco-title">Plan adjustments (Day 2)</h2>
             <div class="reco">
               <div class="reco-item">
-                <div class="reco-top"><span class="reco-k">Start</span><span class="reco-v">10:25</span></div>
-                <div class="reco-s">Better window before higher rain risk</div>
+                <div class="reco-top"><span class="reco-k">Start</span><span class="reco-v">08:40</span></div>
+                <div class="reco-s">Drier window at Stop 1</div>
                 <button type="button" class="btn primary">Apply start</button>
               </div>
               <div class="reco-item">
-                <div class="reco-top"><span class="reco-k">Return</span><span class="reco-v">12:49</span></div>
-                <div class="reco-s">Avoid later gust peak</div>
+                <div class="reco-top"><span class="reco-k">Return</span><span class="reco-v">15:10</span></div>
+                <div class="reco-s">Before evening gusts</div>
                 <button type="button" class="btn primary">Apply return</button>
               </div>
             </div>
-            <div class="note" role="status" style="margin-top:7px">Heads up: rain likely in ~2h 40m (92%). Pack rain protection.</div>
+            <div class="note" style="margin-top:6px">Rain risk rises mid-afternoon at this stop (70%).</div>
           </section>
 
-          <!-- Progressive disclosure -->
+          <!-- Progressive disclosure: summarized, no duplicate detail -->
           <details open>
             <summary>
-              <span class="sum-left">Risks & advisories <span class="count">2</span></span>
-              <span class="sum-meta">Top issues <span class="chev" aria-hidden="true">▾</span></span>
+              <span class="sum-left">Risks & advisories <span class="count">3</span></span>
+              <span class="sum-meta">Trip summary <span class="chev" aria-hidden="true">▾</span></span>
             </summary>
             <div class="detail-body">
-              <div class="risk"><b>High gusts (49 km/h)</b> — exposed sections uncomfortable; secure layers/shelter.</div>
-              <div class="risk"><b>Rain window likely</b> — probability rises later; waterproof layers recommended.</div>
+              <div class="risk"><b>Day 2 · Stop 1:</b> gusts to 42 km/h on exposed sections.</div>
+              <div class="risk"><b>Day 2 afternoon:</b> rain probability up to 70%.</div>
+              <div class="risk"><b>Day 3 · End:</b> cooler morning (feels 9°C).</div>
             </div>
           </details>
 
           <details>
             <summary>
-              <span class="sum-left">Trip score <span class="count good">76/100</span></span>
+              <span class="sum-left">Trip score <span class="count good">74/100</span></span>
               <span class="sum-meta">Some caution <span class="chev" aria-hidden="true">▾</span></span>
             </summary>
             <div class="detail-body">
-              <div class="kv"><span class="k">Verdict</span><span class="v" style="color:#fbbf24">Some caution needed</span></div>
-              <div class="kv"><span class="k">Summary</span><span class="v" style="font-weight:600;text-align:left">Good overall; review advisories before departure.</span></div>
+              <div class="row"><span class="k">Verdict</span><span class="v" style="color:#fbbf24">Some caution needed</span></div>
+              <div class="row"><span class="k">Why</span><span class="v left">Mixed conditions across days/points; check Day 2 risks before departure.</span></div>
             </div>
           </details>
 
           <details>
             <summary>
-              <span class="sum-left">More details</span>
+              <span class="sum-left">By location & day</span>
               <span class="sum-meta">Envelope/route <span class="chev" aria-hidden="true">▾</span></span>
             </summary>
             <div class="detail-body">
-              <div class="kv"><span class="k">Envelope</span><span class="v">12°C → 19°C · wind 49 km/h</span></div>
-              <div class="kv"><span class="k">Route</span><span class="v">Start → 1 stop → End</span></div>
-              <div class="kv"><span class="k">Confidence</span><span class="v">Cached (stale)</span></div>
+              <div class="row"><span class="k">Trip envelope</span><span class="v">9–19°C · wind 42 km/h · rain possible D2</span></div>
+              <div class="row"><span class="k">Start · Ciudad Real</span><span class="v">D1 15–19°C · low risk</span></div>
+              <div class="row"><span class="k">Stop 1 · Valdepeñas</span><span class="v">D2 14–17°C · showers/gusts</span></div>
+              <div class="row"><span class="k">End · Almagro</span><span class="v">D3 9–16°C · cool AM</span></div>
+              <div class="row"><span class="k">Confidence</span><span class="v">Cached (stale) · mixed coverage</span></div>
             </div>
           </details>
 
-          <div class="foot">All functionality retained: context/scope, refresh, full forecast, recommendations, risks, score, envelope/route — prioritized for ~360px rail width.</div>
+          <div class="foot">Selection drives the main readout; summaries cover all days/points once (no duplicate lists).</div>
         </div>
       </section>
     </div>
