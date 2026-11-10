@@ -32,6 +32,8 @@ Trip Designer has a capable planning model: staged form sections, readiness/prog
 - **Quick presets are directionally good but currently minimal/static in a specific way:** only **Custom** and **Trip idea** are fixed buttons now; former static presets (dayhike/quickfix/weekend/backcountry/thruhike) are removed. **Suggested presets** are generated dynamically (context-aware, relevance-ordered, capped/deduped) — valuable, but their quality/clarity depends on available user data and labeling.
 - **Rail cards need prioritization:** Summary, Conditions, and Map/route context are high-value; Sun/Lunar/Offline are useful but should be secondary, clearly scoped, and easier to scan/collapse by relevance.
 
+> **Second pass (2026-11-10, same day):** the addendum at the end of this document re-checks the audit above, answers whether the hero should be cut or merged with Quick Presets, and audits the `.canvas-head` row (back button · surface title · journey band · tools slot). Read it before implementing anything from this summary — its density conclusion differs from §"How to reduce density".
+
 ---
 
 ## Verified current-state notes (accuracy pass)
@@ -314,3 +316,130 @@ If space is constrained, preserve these first:
 ## Bottom line
 
 Trip Designer is **functionally rich but dense**. The highest-value UX work is clarity: a simpler primary path, explicit blockers/recovery, and a rail that prioritizes **Summary, Conditions, Map** (with **Sun, Lunar, Offline & freshness** secondary/relevance-aware). Reduce density through **progressive disclosure, not removal**—keep essential context/conditions/trust/recommendations/urgent risks visible, move details one expand away, and for multi-day/multi-location trips use selection-driven readouts plus one summary (no repeated per-day/per-point info). Primary reference: `proposal/trip-designer-conditions-surface-sidebar-mockup.html`.
+
+---
+
+# Addendum — canvas head, the hero, and where the density actually is
+
+**Date:** 2026-11-10 (second pass)  
+**Trigger:** re-check of this audit + a request to judge the hero/Quick-Presets duplication and the `.canvas-head` row  
+**Method:** code inspection of `js/views/trip-designer/state.mjs` (`TRIPDESIGNER_TEMPLATE`, `HEADER_TEMPLATE`, `PRESETS_BANNER_TEMPLATE`), `src/components/PrepSteps.mjs`, `src/views/TripDesignerView.html` (`.canvas-head*`, `.designer-card`, `.presets-banner*`, `.td-qa-btn-back`), `src/styles/styles/_shared-ui.css` (`.prep-*`). No browser was available for this pass, so no pixel measurements are claimed; the vertical figures below are derived from the CSS box model and are labelled as estimates.
+
+## Is the audit above sound?
+
+**Yes where it looks, no where it matters most.** Its structural claims check out against the source: the rail order is Summary → Conditions → Sun → Lunar → Map → Offline & freshness; the five static presets really are gone and only Custom + Trip idea + dynamic Suggested remain; collapse state really is `td_designer_side_collapsed`, expanded by default. The rail recommendations (keep it, persist the user's choice, auto-collapse on narrow widths, one authoritative freshness home, conditions split into context/plan/assessment) are all defensible and should stand.
+
+Four gaps worth naming, because they change what to do first:
+
+1. **The lens is the rail, but the rail is not the densest thing on the screen.** Everything above the first form section — canvas head, hero card, Quick Presets banner — is where a user spends their first five seconds, and the audit never looks at it.
+2. **Its density answer is "progressive disclosure".** That is the right tool *inside* a card. Above the fold the problem is not hidden detail, it is **three stacked headers answering two questions**: *what trip is this?* (head title + hero) and *how do I start it?* (presets). Disclosure cannot fix a duplicate; deletion or merge can.
+3. **Two progress models are treated as one.** The journey band (4 trip stages) and the hero ring (*n*/5 required fields) both live in the header, ~60px apart, and the sticky bar then shows a third readiness statement plus the missing-field names. The audit's P0 "single readiness/blockers pattern" is right but it never identifies these three as the duplication.
+4. **One companion link is stale.** `proposal/trip-designer-conditions-surface-mockup.html` is no longer in the tree; only the sidebar mockup remains. The sidebar mockup is the reference that shipped, so this is a citation fix, not a design loss.
+
+Also: the audit's own note ("static, code-inspected, no runtime captures") is honest and should stay. Several of its statements are inferences about behaviour (e.g. "users may not understand Custom vs Trip idea") that no test or capture supports — they are reasonable hypotheses, not findings. Keep them in a hypothesis section if this doc is used to prioritise work.
+
+## Where the density actually is
+
+Current order, top to bottom, before the user reaches a single field:
+
+| Block | What it says | Approx. desktop height (CSS-derived) |
+|---|---|---|
+| `.canvas-head` | ← Dashboard · **Trip Designer** · Plan → Brief → On Trail → Wrap · (empty tools slot) | ~54px |
+| `.designer-card` (hero) | 64px robot tile · **YOUR NEXT ADVENTURE** · trip preview line · hover-revealed chips row + hint · Departing badge · completion ring | ~125px + 14px margin |
+| `.presets-banner` | ⚡ Quick Presets · `— Not set` pill · chevron · Custom / Trip idea / Suggested chips | ~86px + 16px grid gap |
+| `#td-sec-where` | the first thing you can actually fill in | — |
+
+So roughly **250–280px of chrome**, and on a 375px-wide phone it grows: `.canvas-head` wraps to two rows below 640px (`flex-basis: 100%` on the lead group) and `.presets-banner-h` lifts to a 44px touch row.
+
+That budget is defensible only if each band says something the others cannot. Today three of the four restate "where am I / what am I doing":
+- the head names the surface and draws the journey;
+- the hero names the surface *again* (in marketing voice) and echoes the trip;
+- the banner offers a starting point, then repeats the chosen one as a pill and, once picked, adds a "Next — fill the highlighted sections" strip.
+
+## Should the hero be sacrificed, or merged with the presets?
+
+**Both, in this order: sacrifice the decoration, merge the information.**
+
+The hero is two things wearing one card:
+
+- **Decoration** — the 64px robot tile, the 22px gradient `h1` slogan, and the hover-reveal chips apparatus (`.td-hero-chips` at `opacity: 0` until `:hover`/`:focus-within`, with `.td-chips-hint` swapped in underneath, plus a `@media (hover: none)` escape hatch that shows the chips outright). None of it is unique information: the chips duplicate the trip preview and the section peeks, and hover-only content is exactly what §5.2 warns against — desktop keyboard users see a three-dot hint until they focus something, touch users see the chips, mouse users see them on hover, so three readers get three different header heights and three different amounts of information.
+- **Information** — the live trip preview (what you have actually set), the Departing badge, and the completion ring. That is genuinely useful, and it belongs next to the thing that *creates* the state it describes.
+
+Quick Presets is already that thing. It is a card with a header, a state pill (`— Not set` / `✓ picked`), and the choices — i.e. the skeleton of an identity band that happens to only carry the preset name today.
+
+### Recommended: one "start band" (hero information + presets, one card)
+
+- **Row 1 (identity):** trip preview text (or the trip name once set) · Departing badge · completion ring. No slogan, no tile.
+- **Row 2 (choice):** Custom · Trip idea · Suggested chips — unchanged.
+- **Header:** keep ⚡ Quick Presets + the picked/not-set pill; that pill becomes the *only* place the chosen starting point is stated (it already replaces the old confirmation toast).
+- **Gate hint / next-step strip:** unchanged behaviour, but they now attach to the one band instead of to a second card.
+- **Net effect:** one card removed (~125px + 14px), one surface name removed, one hover-reveal apparatus removed, no capability lost. Everything the hero said it still says, in the place where it is actionable.
+
+### Fallback if a structural merge is too much for one pass
+
+Keep the hero card, delete the decoration: drop the tile and the `h1`, turn the row into a single 44px strip (trip preview · Departing · ring), and show the chips inline at `opacity: 1` instead of on hover. That is ~70px and one hover-dependency gone with almost no contract churn.
+
+### Where the surface name goes
+
+One name, in the head, as the `h1` — see the head audit below. "Your Next Adventure" is copy, not a page title; if it is worth keeping at all it belongs in an empty-state line inside the start band ("Ready when you are"), not as the document's only `h1`.
+
+### What not to do
+
+- Do not add another card, badge, or "insight" strip to compensate for removing one.
+- Do not make Quick Presets a modal or a drawer: it is the first decision, and a first decision behind a click is worse than a dense row.
+- Do not collapse the presets by default for new users. The banner is collapsed only after a pick; a blank planner with a collapsed starting point would hide the one affordance that saves the blank-slate problem.
+
+## Audit: `.canvas-head`
+
+Markup as rendered (`TRIPDESIGNER_TEMPLATE` in `state.mjs`):
+
+```html
+<div class="canvas-head">
+  <button id="td-btn-back" class="td-qa-btn td-qa-btn-back" aria-label="Back to Dashboard" data-i18n="designer.action.back">← Dashboard</button>
+  <div class="canvas-head-lead">
+    <h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>
+    <div class="prep-steps" data-prep-steps id="td-prep-steps" role="list" aria-label="Trip preparation steps" data-i18n-aria-label="designer.steps.title" data-prep-stage="plan">…</div>
+  </div>
+  <div class="canvas-tools" id="td-canvas-tools"></div>
+</div>
+```
+
+**What is right**
+- The back control is a real `<button>` with a translated visible label and a name that contains the visible text (WCAG 2.5.3 Label in Name holds).
+- The journey band's semantics are the strongest thing in the head: `role="list"` + translated name, `aria-current="step"` on the current stage, a visible ✓ plus `.sr-only` "completed" for done stages, and ordinals/arrows `aria-hidden`. Below 420px the numbers drop and the labels stay — the correct trade.
+- Moving the band out of the collapsible preview panel (where collapsing the rail used to take the trip's stages with it) was right, and scoping refresh lookups to `.canvas-head-lead` rather than an id is right.
+
+**Findings, in priority order**
+
+1. **Two names for one surface, 40px apart.** The head says "Trip Designer" (12px, uppercase, secondary colour) and the hero says "YOUR NEXT ADVENTURE" (22px gradient). The user is told the name of the screen twice and neither is the name the sidebar uses. Pick one; with the start-band merge this resolves itself (head keeps the name).
+2. **Heading order is inverted.** `.canvas-head` is emitted *before* `HEADER_TEMPLATE`, so the `<h2>` lands before the `<h1>` in DOM order: a screen-reader heading list opens at level 2 and then jumps back to 1, and neither heading names the surface a keyboard user just arrived at. Fix: make the surface name the `h1` in the head and demote the slogan to a paragraph — or, after the merge, delete the slogan and promote the head title.
+3. **`#td-canvas-tools` is an empty slot with no writer.** Repo-wide, `td-canvas-tools` appears only in `TRIPDESIGNER_TEMPLATE` (plus tests asserting its position); the Dashboard and Active Trip use their own `#dashboard-canvas-tools` / `#at-canvas-tools`, which do carry a Customize control. On this surface it renders as a zero-width flex child under `justify-content: space-between` with an 8px gap, i.e. dead space that also pulls the lead group off the row's centre. Two honest options: delete it (and update the two template-adjacency assertions in `TripDesignerView.tests.js` and `PrepSteps.tests.js`), or give it the job the other canvases give theirs — which is where the preview-rail collapse control *should* live, instead of being a 28px button inside the panel it collapses (currently a documented touch-target exception). The second option removes an exception; the first removes a slot.
+4. **The back button's hit box overflows the header it sits in.** `.td-qa-btn-back` sets `padding: 6px 10px; font-size: 9px;` and then `margin: -4px 0 -6px 0` to "visually fill the full canvas-head height". The negative margins cancel the head's 4/6px padding, so the row's border box is ~34px while the button's own `min-height: 44px` still applies — the control is 44px tall inside a 34px header and hangs over the dashed divider. It also makes the back label the smallest type on the screen (9px, against 11px for every other `.td-qa-btn`). Fix: keep the 44px floor, drop the negative margins, let the head size to it, and bring the label to 11px.
+5. **The back button's accessible name does not translate.** It carries `aria-label="Back to Dashboard"` and `data-i18n="designer.action.back"` on the visible text, but no `data-i18n-aria-label`; in Spanish the visible label switches and the announced name stays English (§5.5 requires translated accessible labels). Add the key — or better, drop the hand-written `aria-label` and use an `.sr-only` "Back to" so the visible text is the name.
+6. **"Trip Designer" is styled like a label but marked up as a heading.** 12px uppercase, secondary colour, `padding-left: 6px`, `flex: 0 0 auto` — visually it reads as an eyebrow above the band, semantically it is the page's `h2`. Whatever survives of the merge, decide which it is: a heading (then size it like one) or a label (then it is a `<p>` and the `h1` lives elsewhere).
+7. **Three readiness statements within one viewport.** Band (stage), ring (required fields), sticky bar (`#td-sticky-hint` + `#td-sticky-next`). They measure different things and that is legitimate, but they are not labelled as different things anywhere. Cheap fix, no layout change: name the units — band "Plan · Brief · On Trail · Wrap" is the trip's stage; the ring is "required fields"; the sticky hint names what is missing. Put the ring beside the sticky bar it agrees with rather than in a header band it competes with.
+8. **The band is not a control and must not become one.** Worth recording because it sits in a row with a button and a (dead) tools slot, and a future "make the stages clickable" change would turn chrome into navigation. The component comment already says so; keep that decision.
+
+## Revised priority order (supersedes the P-lists above where they disagree)
+
+**P0 — delete/merge before disclosure**
+1. Remove the empty `#td-canvas-tools` slot (or move the rail collapse control into it and delete the in-panel 28px control).
+2. Merge hero information + Quick Presets into one start band; delete the tile, the slogan `h1`, and the hover-reveal chips.
+3. One `h1` for the surface, in the head; heading order corrected.
+
+**P1 — head and progress hygiene**
+4. Back button: 44px box inside a header that fits it, 11px label, translated accessible name.
+5. Name the readiness units (stage vs required fields vs missing fields) and move the ring next to the sticky bar.
+
+**P2 — the rail work this audit already specifies**
+6. Conditions hierarchy, single freshness home, secondary Sun/Lunar/Offline — unchanged from above.
+
+**P3 — copy and i18n sweep**
+7. Terminology (start/end/stop, scope/freshness) and EN/ES parity for composed strings — unchanged.
+
+## Verification notes for whoever implements this
+
+- Removing `#td-canvas-tools` touches two template-adjacency assertions (`src/views/TripDesignerView.tests.js` around the `canvas-head-lead` → `canvas-tools` regex, and `src/components/PrepSteps.tests.js`). Those tests assert *structure*, not behaviour; update them with the markup, do not weaken the head/band assertions they sit beside.
+- The merge changes markup ownership (hero into the presets banner), so the i18n walker, the flash selectors scoped to `.canvas-head-lead`, and `tdRefreshHeroStart` / ring refresh all need to keep resolving. The band's refresh is already scoped by container; the hero's is not — check `tdRefreshHeroStart` before moving the Departing badge.
+- `designer.header.title` ("YOUR NEXT ADVENTURE") has EN + ES values; deleting its only consumer leaves a dead dictionary key, which `audit:i18n-dict-parse` will not flag but a reviewer should.
+- Nothing here has been validated in a browser. Before shipping the merge, check 320 / 375 / 768 / 1280px, the collapsed-banner state with a picked label, the gate hint overlay position (it is absolutely positioned against the banner's top edge), and reduced-motion.
