@@ -173,25 +173,18 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       // User request: a past start reads as a distinct error state on the
       // When badge (⏰ In the past) instead of the generic Required label.
       const whenPast = sec === 'when' && tdWhenStartIsPast(state);
+      // A badge states an EXCEPTION, never a success. "✓ Set" / "✓ Origin
+      // set" / "2 selected" were four green pills down one column restating
+      // what the reader can already see three other ways: the section's own
+      // green accent bar, the peek beside the title, and the row in the rail's
+      // Plan Review. The two states left are the ones that need an action — a
+      // required field still missing, and a start that is in the past (with its
+      // Fix button right beside it).
       let badgeText = '';
       if (whenPast) {
         badgeText = tdResolveBadgeText('designer.badge.pastStart', '\u23F0 In the past');
       } else if (attentionOn) {
         badgeText = tdResolveBadgeText('designer.badge.required', 'Required');
-      } else if (sec === 'who') {
-        // Section 3 (Who) partial state: crew count shown once selected.
-        const count = state.crew ? state.crew.split(',').filter(Boolean).length : 0;
-        badgeText = count > 0
-          ? ('✓ ' + count + ' ' + tdResolveBadgeText('designer.who.selected', 'selected'))
-          : '';
-      } else if (sec === 'where' && state.routeId) {
-        // Loaded route: the chain is hidden, so the badge reads "✓ Route"
-        // (the route fills origin + stops + end point together).
-        badgeText = tdResolveBadgeText('designer.where.badge.route', '✓ Route');
-      } else if (sec === 'where' && on && !filled.destination) {
-        badgeText = tdResolveBadgeText('designer.where.badge.originOnly', '✓ Origin set');
-      } else if (on) {
-        badgeText = tdResolveBadgeText('designer.badge.set', '✓ Set');
       }
       // User request: a section with NO data must not carry a fake "Set"
       // badge — empty badges are hidden entirely (the peek + red accent
@@ -230,14 +223,15 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       }
     }
   }
-  // Details (optional) badge — only shows once something is entered.
+  // Details is optional, so it has no required state to report and therefore no
+  // badge: the peek already shows the trip name ("Outing in ciudad real"). The
+  // span stays as the section's badge slot (the header layout reserves it) and
+  // is kept empty.
   const detailsBadge = canvasEl.querySelector('[data-badge="details"]');
   if (detailsBadge) {
-    const hasDetails = !!(state.tripName || state.notes
-      || (state.distance != null && String(state.distance).length > 0));
-    detailsBadge.textContent = hasDetails ? tdResolveBadgeText('designer.badge.set', '✓ Set') : '';
-    detailsBadge.style.display = hasDetails ? '' : 'none';
-    detailsBadge.classList.toggle('complete', hasDetails);
+    detailsBadge.textContent = '';
+    detailsBadge.style.display = 'none';
+    detailsBadge.classList.remove('complete');
   }
   // Progress bar + count.
   const complete = tdRequiredComplete(state);
@@ -2183,22 +2177,14 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
       });
     }
   } catch (_) {}
-  // Counter pill at the top of the summary card.
+  // The count of required fields has ONE home: the completion ring beside the
+  // deploy CTA, which is sticky and on screen whatever the form is doing. The
+  // rows below state WHICH fields are pending ("Activity — Pending"), which is
+  // the question this card answers; repeating "4/5 required" in its header put
+  // the same number on screen twice, beside a rail that scrolls away.
   var done = tdRequiredComplete(state);
   var totalReq = tdGetActiveRequiredFields().length;
   var allFilled = done >= totalReq;
-  var counterEl = rootEl.querySelector('[data-bind="insp-summary-counter"]');
-  if (counterEl) {
-    // REQUIRED fields only (user request: "do not show the optionals here").
-    // The counter answers "how much of this trip is still unfilled", and an
-    // optional field is not unfilled work — quoting it here put a second,
-    // unrelated number in the completeness readout ("3/3 REQ'D · 1 OPTIONAL",
-    // which never changes and so reads as an unfinished task). Which fields are
-    // optional is stated where it belongs: on the row's own "Optional" status.
-    counterEl.textContent = allFilled
-      ? (done + '/' + totalReq + " REQ'D")
-      : (done + '/' + totalReq + ' required');
-  }
   // A2 of the preset-first flow: the whole summary card gets the green
   // border + ✓ check treatment once every required field is set. Also
   // toggled synchronously from tdRefreshCompletion for the canvas-side

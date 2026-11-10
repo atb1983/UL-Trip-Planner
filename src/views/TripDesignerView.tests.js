@@ -2682,7 +2682,7 @@ async function runTests() {
   // Group 10 — Trip Summary (P3.5-refresh): the canvas-side summary card
   // (#td-canvas-summary with data-bind="canvas-summary-*") was removed; the
   // Trip Summary now lives in the inspector card (SUMMARY_TEMPLATE → rows
-  // #td-insp-summary with data-bind="insp-sum-*" + insp-summary-counter),
+  // #td-insp-summary with its data-bind="insp-sum-*" rows),
   // populated by tdRefreshTripSummary(rootEl, state). This group verifies
   // the template contract statically and exercises the refresh function
   // directly against a mock root hosting the summary rows (the mock does not
@@ -2695,8 +2695,10 @@ async function runTests() {
       t.assert(new RegExp('data-bind="' + bind + '"').test(mjsSrc),
         'SUMMARY_TEMPLATE declares data-bind="' + bind + '"');
     }
-    t.assert(/data-bind="insp-summary-counter"/.test(mjsSrc),
-      'SUMMARY_TEMPLATE declares insp-summary-counter');
+    // The count has ONE home — the completion ring beside the deploy CTA — so
+    // the card header carries no counter pill of its own.
+    t.assert(!/data-bind="insp-summary-counter"/.test(mjsSrc),
+      'SUMMARY_TEMPLATE declares no counter pill (the ring owns the count)');
     t.assert(!/id="td-canvas-summary"/.test(mjsSrc),
       'canvas-side #td-canvas-summary removed (summary moved to inspector)');
     // The Weather Map inspector card was removed (user request 2026-09) — the
@@ -2788,15 +2790,11 @@ async function runTests() {
     const startNode = sb.canvas.querySelector('[data-bind="insp-sum-start"]');
     t.assert(startNode && startNode.textContent !== 'Pending' && startNode.textContent.length > 0,
       'insp-sum-start resolved (got: ' + (startNode && startNode.textContent) + ')');
-    // Counter pill: 5/5 REQUIRED filled. The optional count is NOT here (user
-    // request: "do not show the optionals here") — it is a fixed number that
-    // never moves, so quoting it in the completeness readout reads as work left.
+    // No second count anywhere: the summary pass writes NO counter pill, so the
+    // fixture's own span is left exactly as it was (the ring owns the count).
     const counterNode = sb.canvas.querySelector('[data-bind="insp-summary-counter"]');
-    t.assert(counterNode && counterNode.textContent === "5/5 REQ'D",
-      'insp-summary-counter reads "5/5 REQ\'D" after all 5 required filled (got: ' +
-      (counterNode && counterNode.textContent) + ')');
-    t.assert(counterNode && String(counterNode.textContent).indexOf('OPTIONAL') === -1,
-      '...and never names the optional field (got: ' + (counterNode && counterNode.textContent) + ')');
+    t.assert(!counterNode || !/[0-9]+\/[0-9]+/.test(String(counterNode.textContent)),
+      'the summary pass writes no count into a counter pill (the ring owns the count)');
   });
 
   // Group 10b — the section rules the 2026-09-19 served-app audit turned up.
@@ -2863,16 +2861,11 @@ async function runTests() {
     t.assert(namelessRow && namelessRow.textContent === 'Pending',
       'an unnamed custom activity leaves its row at Pending (got "' + (namelessRow && namelessRow.textContent) + '")');
     // origin + crew + start + duration are set; only the activity is missing.
-    const counter0 = sb.canvas.querySelector('[data-bind="insp-summary-counter"]');
-    t.assert(counter0 && /^4\/5/.test(String(counter0.textContent)),
-      'the counter counts 4/5 for that trip (got "' + (counter0 && counter0.textContent) + '")');
+    // The row is the readout here — there is no counter pill to compare it to.
     sb.sandbox.tdRefreshTripSummary(sb.canvas, namedSt);
     const namedRow = sb.canvas.querySelector('[data-bind="insp-sum-activity"]');
     t.assert(namedRow && /Kayaking/.test(String(namedRow.textContent)),
       'naming it makes the row state it (got "' + (namedRow && namedRow.textContent) + '")');
-    const counter1 = sb.canvas.querySelector('[data-bind="insp-summary-counter"]');
-    t.assert(counter1 && /^5\/5/.test(String(counter1.textContent)),
-      'and the counter agrees there is one fewer missing field (got "' + (counter1 && counter1.textContent) + '")');
 
     // ── (d) Cancelling the custom drawer leaves NOTHING selected ─────────
     const st = sb.sandbox.window.__tripDesignerState;
@@ -14142,13 +14135,12 @@ async function runTests() {
     t.assert(ring && ring.title.indexOf(' of 4 ') !== -1,
       'hero ring title reflects 4 active required (got ' + (ring && ring.title) + ')');
 
-    // Summary-card counter pill (refreshed the same way the debounced
-    // inspector path does).
+    // …and there is no second readout to disagree with it: the summary card
+    // header has no counter pill (the ring above is the one count).
     sb.sandbox.tdRefreshTripSummary(sb.canvas, st);
     const counter = sb.canvas.querySelector('[data-bind="insp-summary-counter"]');
-    t.assert(counter && /\/4 required$/.test(counter.textContent),
-      'summary counter reads x/4 required with adventureTeam off (got ' +
-      (counter && counter.textContent) + ')');
+    t.assert(counter === null,
+      'no summary counter pill exists to restate the ring\u2019s count');
 
     // (b) Toggle adventureTeam back ON while mounted → re-sync restores
     //     the Who section and the 5-field total.
@@ -14161,9 +14153,8 @@ async function runTests() {
     t.assert(ring.title.indexOf(' of 5 ') !== -1,
       're-enable: hero ring title reflects 5 active required');
     sb.sandbox.tdRefreshTripSummary(sb.canvas, st);
-    t.assert(counter && /\/5 required$/.test(counter.textContent),
-      're-enable: summary counter back to x/5 required (got ' +
-      (counter && counter.textContent) + ')');
+    t.assert(sb.canvas.querySelector('[data-bind="insp-summary-counter"]') === null,
+      're-enable: still no summary counter pill \u2014 the ring is the only count');
 
     // (b2) Live toggle-off with an existing crew selection PRESERVES it
     //      (non-destructive): 'alex,sam' must survive the toggle, so
@@ -20347,9 +20338,11 @@ async function runTests() {
       'the Crew Add card renders the localized label');
     t.assert(mounted.indexOf('aria-label="Añadir persona o mascota"') !== -1,
       'the Crew Add card renders the localized aria-label');
+    // The badge is exception-only now: a filled crew is not an exception, so
+    // the span stays empty (it used to read "✓ 2 en el equipo").
     const whoBadge = sb.canvas.querySelector('[data-badge="who"]');
-    t.assert(String(whoBadge.textContent).indexOf('en el equipo') !== -1,
-      'the Who badge word localizes (got "' + whoBadge.textContent + '")');
+    t.assert(whoBadge && String(whoBadge.textContent).trim() === '',
+      'the Who badge stays empty for a filled crew (got "' + (whoBadge && whoBadge.textContent) + '")');
 
     // Attribute hooks on this view's own markup resolve in the designer's
     // TEMPLATE pass (tdApplyI18n) — a host that mounts the designer after the

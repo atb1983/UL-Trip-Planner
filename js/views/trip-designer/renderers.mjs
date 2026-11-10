@@ -249,17 +249,11 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
 
   container.innerHTML = html;
 
-  // Update badge
-  const badge = canvasEl.querySelector('[data-badge="who"]');
-  if (badge) {
-    // tdResolveBadgeText is the badge seam (the inspector's own badge state
-    // machine writes this same span — one key, one resolver for both writers),
-    // and that machine is the badge's OWNER: an empty roster leaves the count
-    // claim to it (it writes the amber Required state, or nothing) rather than
-    // this render adding a second opinion to the same span.
-    badge.textContent = '✓ ' + selectedIds.size + ' ' + tdResolveBadgeText('designer.who.selected', 'selected');
-    badge.classList.toggle('complete', selectedIds.size > 0);
-  }
+  // The badge is NOT this render's to write: it is the exception slot owned by
+  // the inspector's badge state machine (missing required / past start). A
+  // roster with people on it is a success, so it says nothing here — the crew
+  // names in the peek already state who is coming, and "✓ 2 selected" was a
+  // green pill restating them.
 
   // Deselecting the leader is refused the same way the last-member guard
   // works — a brief shake + the aria-live hint, no toast/dialog — so the

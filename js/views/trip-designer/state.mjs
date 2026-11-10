@@ -38,7 +38,13 @@ globalThis.HEADER_TEMPLATE = `
       <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
       <!-- The "Tell us where, when, and how" sub-line was REMOVED (user request) —
            the hero chips + trip preview below already say what the trip needs. -->
-      <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
+      <!-- The preview sentence ("A trip from ciudad real starting Nov 10 ·
+           starts soon") repeated the chips below it AND the Departing pill to
+           its right, so it is visually hidden now: the chips say where, when and
+           how in scannable form, the pill says how soon. It stays in the DOM as
+           the start band's live region — that is what announces a change for a
+           screen reader, and the chips do not. -->
+      <div class="trip-preview sr-only" id="trip-preview" aria-live="polite"></div>
       <!-- The chips are the trip's summary and they are ALWAYS visible now.
            They used to be revealed on card hover, with a three-dot "Set
            location and dates" hint swapped in underneath for everyone else —
@@ -641,7 +647,10 @@ globalThis.SUMMARY_TEMPLATE = `
       <span class="title" data-i18n="designer.insp.summary.title">Plan Review</span>
     </div>
     <span class="td-summary-head-right">
-      <span class="ic accent" data-bind="insp-summary-counter">0/5 required</span>
+      <!-- No "4/5 required" pill: the completion ring beside the deploy CTA
+           owns that number (it is sticky; this card scrolls with the rail).
+           The rows below say WHICH fields are pending, which is this card's
+           own question. -->
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
   </div>
