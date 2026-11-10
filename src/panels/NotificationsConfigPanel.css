@@ -325,7 +325,8 @@
 }
 
 /* ── Switches (self-contained track + knob) ───────────────────────── */
-.notif-cfg-row .pref-switch {
+.notif-cfg-row .pref-switch,
+.notif-cfg-head-actions .pref-switch {
   grid-column: 3;
   justify-self: end;
   width: var(--notif-control-size);
@@ -335,7 +336,8 @@
   margin: 0;
   flex: 0 0 var(--notif-control-size);
 }
-.notif-cfg-row .notif-cfg-switch {
+.notif-cfg-row .notif-cfg-switch,
+.notif-cfg-head-actions .notif-cfg-switch {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -347,7 +349,8 @@
   cursor: pointer;
   transition: opacity 0.2s, filter 0.2s;
 }
-.notif-cfg-row .notif-cfg-switch::before {
+.notif-cfg-row .notif-cfg-switch::before,
+.notif-cfg-head-actions .notif-cfg-switch::before {
   content: '';
   position: absolute;
   top: 10px;
@@ -361,10 +364,12 @@
   transition: background-color 0.25s, border-color 0.25s;
   pointer-events: none;
 }
-.notif-cfg-row .notif-cfg-switch:hover::before {
+.notif-cfg-row .notif-cfg-switch:hover::before,
+.notif-cfg-head-actions .notif-cfg-switch:hover::before {
   border-color: rgba(255, 255, 255, 0.22);
 }
-.notif-cfg-row .notif-cfg-switch::after {
+.notif-cfg-row .notif-cfg-switch::after,
+.notif-cfg-head-actions .notif-cfg-switch::after {
   content: '';
   position: absolute;
   top: 13px;
@@ -376,11 +381,13 @@
   transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
   pointer-events: none;
 }
-.notif-cfg-row .notif-cfg-switch[aria-checked="true"]::before {
+.notif-cfg-row .notif-cfg-switch[aria-checked="true"]::before,
+.notif-cfg-head-actions .notif-cfg-switch[aria-checked="true"]::before {
   background: rgba(16, 185, 129, 0.18);
   border-color: rgba(16, 185, 129, 0.6);
 }
-.notif-cfg-row .notif-cfg-switch[aria-checked="true"]::after {
+.notif-cfg-row .notif-cfg-switch[aria-checked="true"]::after,
+.notif-cfg-head-actions .notif-cfg-switch[aria-checked="true"]::after {
   content: '✓';
   display: flex;
   align-items: center;
@@ -394,12 +401,14 @@
   transform: translateX(20px);
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
 }
-.notif-cfg-row .notif-cfg-switch[disabled] {
+.notif-cfg-row .notif-cfg-switch[disabled],
+.notif-cfg-head-actions .notif-cfg-switch[disabled] {
   opacity: 0.35;
   cursor: not-allowed;
   filter: grayscale(1);
 }
-.notif-cfg-row .notif-cfg-switch:focus-visible {
+.notif-cfg-row .notif-cfg-switch:focus-visible,
+.notif-cfg-head-actions .notif-cfg-switch:focus-visible {
   outline: 2px solid rgba(6, 182, 212, 0.55);
   outline-offset: 2px;
 }
