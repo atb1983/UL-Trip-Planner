@@ -5698,6 +5698,15 @@
      hidden by atSyncTripChips / atHydrateHeroStat, so the row never shows
      placeholder dashes. */
   .ha-stat[hidden] { display: none; }
+  /* Base weight is a reference number, not a headline (user request 2026-11:
+     "tone down" the BPW chip). It keeps the pill, the 🎒 glyph and its
+     tooltip, but reads in the row's secondary voice instead of pulling the
+     eye away from the trip's own facts. */
+  .ha-stat[data-stat="bpw"] .trip-chip-txt {
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 600;
+    letter-spacing: 0;
+  }
   /* The hero’s Gear / Journal tool chips were REMOVED (user request:
      "we have them already in the sidebar"). Their whole cascade went with
      them — the cluster, its vertical separator, the chip states
