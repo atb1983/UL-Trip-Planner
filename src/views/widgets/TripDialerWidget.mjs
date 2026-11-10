@@ -3085,7 +3085,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
       push({
         cls: 'tp-tint-sky', icon: '🔑', id: 'tp-dash-sug-apikey',
         html: _t(locale, apiKeyCopyKey, apiKeyCopy),
-        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', '🔑 Connect API Key'), actionId: 'tp-dash-act-apikey',
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', '🔑 Connect API Key'), actionId: 'tp-dash-act-apikey',
         dismissId: 'tp-dash-dsm-apikey', rule: 'api_key_missing',
         // TODO 16: for new users the missing key is the most important first
         // task — the card leads the feed above the setup-gap cards (100) and
