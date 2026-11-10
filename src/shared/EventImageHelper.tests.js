@@ -63,7 +63,7 @@ async function run() {
   {
     const ctx = loadHelper();
     var meteor = await ctx.helper.resolveEventImage('Perseid meteor shower', 'Perseid meteor shower astronomy');
-    assert.strictEqual(isLocalAsset(meteor), true, 'meteor shower resolves to /assets/svg/meteor.svg');
+    assert.strictEqual(isLocalAsset(meteor), true, 'meteor shower resolves to /assets/svg/celestial/meteor-shower.svg');
     assert.strictEqual(ctx.wikiCalls.length, 0, 'meteor local SVG does not call Wikipedia');
   }
 
@@ -108,10 +108,10 @@ async function run() {
       ['Orion Nebula', '/assets/svg/celestial/telescope.svg'],
       // Meteor showers the app can produce but the original list omitted:
       // the regex named 5 of the 9, so the other 4 hit the placeholder too.
-      ['Ursids', '/assets/svg/meteor.svg'],
-      ['Eta Aquariids', '/assets/svg/meteor.svg'],
-      ['Delta Aquariids', '/assets/svg/meteor.svg'],
-      ['Orionids', '/assets/svg/meteor.svg']
+      ['Ursids', '/assets/svg/celestial/meteor-shower.svg'],
+      ['Eta Aquariids', '/assets/svg/celestial/meteor-shower.svg'],
+      ['Delta Aquariids', '/assets/svg/celestial/meteor-shower.svg'],
+      ['Orionids', '/assets/svg/celestial/meteor-shower.svg']
     ];
     for (const [name, expected] of cases) {
       const ctx = loadHelper({});
