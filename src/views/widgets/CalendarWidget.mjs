@@ -252,6 +252,36 @@ function _upcoming(list) {
   return out;
 }
 
+/** Seven day cells for the week containing today, Monday first (ISO — the
+ *  order the Spanish half of the catalogue reads in). A trip's dates are a
+ *  RANGE, and a range does not say "the trail is tomorrow": the strip is the
+ *  glanceable form of the same events the rows below list, read from the SAME
+ *  `_upcoming` set, never a second reader of the trip keys (AGENTS.md §4.3).
+ *  Decorative emphasis only — every fact it hints at is stated in text by the
+ *  today block or the rows, so the cells are not the sole carrier of it. */
+function _weekStripHtml(list, todayMs) {
+  var dow = new Date(todayMs).getDay();                     // 0 = Sunday
+  var weekStart = todayMs - ((dow + 6) % 7) * 86400000;     // back to Monday
+  var cells = '';
+  for (var i = 0; i < 7; i++) {
+    var dayMs = weekStart + i * 86400000;
+    var dayNum = new Date(dayMs).getDate();
+    var isToday = dayMs === todayMs;
+    var onTrip = false;
+    for (var k = 0; k < list.length; k++) {
+      if (dayMs >= _startOfDay(list[k].startMs) && dayMs <= _lastDay(list[k])) { onTrip = true; break; }
+    }
+    cells += '<span class="wc-day' + (isToday ? ' is-today' : '') + (onTrip ? ' is-trip' : '') + '"'
+      + ' title="' + _esc(_dow(dayMs) + ' ' + dayNum) + '">'
+      + '<span class="wc-day-k">' + _esc(_dow(dayMs)) + '</span>'
+      + '<span class="wc-day-n">' + _esc(String(dayNum)) + '</span>'
+      + (onTrip ? '<span class="wc-day-dot" aria-hidden="true"></span>' : '')
+      + '</span>';
+  }
+  return '<div class="wc-week" role="group" aria-label="'
+    + _esc(_t('widget.calendar.weekAria', 'This week')) + '">' + cells + '</div>';
+}
+
 function buildWidgetHtml(props) {
   void props;
   var list = _events();
@@ -320,7 +350,7 @@ function buildWidgetHtml(props) {
     // line now carries, plus the progress a date range alone cannot state
     // ("Day 3 of 5" — user request 2026-10). The line is a button: with the
     // retired footer CTA it is one of the card's two routes into the panel.
-    body = '';
+    body = _weekStripHtml(up, todayMs);
     if (current) {
       body += '<button type="button" class="wc-today" data-wc-action="open">'
         + '<span class="wc-today-top">'
