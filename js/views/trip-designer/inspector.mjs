@@ -1312,8 +1312,15 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var dispFeel = (subDayAgg && subDayAgg.feel != null)
       ? subDayAgg.feel
       : wxAll.feel;
-    setText('env-feel', dispFeel !== null
-      ? tdI18nText('designer.env.feel', 'feels like') + ' ' + Math.round(dispFeel) + '°C'
+    // Only when it differs from the temperature the line above states: "16°C
+    // · feels like 16°C" is the same number twice (audit 2026-11-10). A degree
+    // or more of wind chill / humidity is information; zero is noise.
+    var feelNum = (typeof dispFeel === 'number') ? Math.round(dispFeel) : null;
+    var statedTemp = (subDayAgg && subDayAgg.temp != null)
+      ? Math.round(subDayAgg.temp)
+      : (typeof wxAll.temp === 'number' ? Math.round(wxAll.temp) : null);
+    setText('env-feel', (feelNum !== null && (statedTemp === null || feelNum !== statedTemp))
+      ? tdI18nText('designer.env.feel', 'feels like') + ' ' + feelNum + '°C'
       : '');
     // Rain = precipitation PROBABILITY % (user request: "Rain 0 mm — it is
     // better to use rain probability"). The realtime "current" slot always

@@ -8909,9 +8909,12 @@ async function runTests() {
       };
     };
     const riskHtml = (sb) => sb.canvas._innerHTML || '';
+    // The badge is the score's only surface now (audit 2026-11-10): read the
+    // number out of "34/100".
     const scoreNum = (sb) => {
-      const el = sb.canvas.querySelector('#td-env-score-num');
-      return el ? el.textContent : '';
+      const el = sb.canvas.querySelector('#td-env-score-badge');
+      const m = /^(\d+)\/100$/.exec(String((el && el.textContent) || ''));
+      return m ? m[1] : '';
     };
 
     // (a) Hike (mod → severe 34°), range 11:00–16:00: the 17:00 34° spike
@@ -17753,28 +17756,19 @@ async function runTests() {
     t.assert(scoreCard && !scoreCard.hidden,
       'score card is revealed when start date is set and insights plugin is enabled');
 
-    // Assert dial, badge, verdict, and deductions
+    // The score is stated ONCE: the head badge (audit 2026-11-10). The dial
+    // and the verdict line both repeated it — the dial the number, the verdict
+    // its own sub-line — so the body keeps the actionable sentence only.
     const badgeEl = sb.canvas.querySelector('#td-env-score-badge');
-    const numEl = sb.canvas.querySelector('#td-env-score-num');
-    const verdictEl = sb.canvas.querySelector('#td-env-score-verdict');
-    const dialEl = sb.canvas.querySelector('#td-env-score-dial');
     t.assert(badgeEl && /\d+\/100/.test(badgeEl.textContent || ''),
       'score badge shows numeric X/100 readiness');
-    t.assert(numEl && /^\d+$/.test(numEl.textContent || ''),
-      'score dial shows numeric score value');
-    // The number carries the SAME grade color as the dial ring + verdict
-    // (user report 2026-09: the number stayed default white while the ring
-    // turned amber/red — the grade must read at a glance).
-    const numColor = numEl && (numEl.style ? numEl.style.color : (numEl._style ? numEl._style.color : null));
-    const dialStyle = dialEl && (dialEl.style || dialEl._style || {});
-    const dialColor = dialStyle['--sc-color']
-      || (typeof dialStyle.getPropertyValue === 'function' ? dialStyle.getPropertyValue('--sc-color') : null);
-    t.assert(numColor && numColor === dialColor,
-      'score number color matches the dial grade color (got ' + numColor + ' vs ' + dialColor + ')');
-    t.assert(verdictEl && verdictEl.textContent.length > 0,
-      'score verdict is displayed');
-    t.assert(dialEl && dialEl.style && (dialEl.style['--sc-pct'] !== undefined || dialEl.style.getPropertyValue),
-      'score dial style property --sc-pct is set');
+    t.assert(sb.canvas.querySelector('#td-env-score-dial') === null
+      && sb.canvas.querySelector('#td-env-score-num') === null
+      && sb.canvas.querySelector('#td-env-score-verdict') === null,
+      'no dial, centre number or verdict line restates the badge');
+    const subEl = sb.canvas.querySelector('#td-env-score-sub');
+    t.assert(subEl && String(subEl.textContent || '').length > 0,
+      'the body states the actionable sentence (got "' + (subEl && subEl.textContent) + '")');
 
     // v2 (user request: five bands, "nested collapsibles in the body 2 → 0"):
     // the score is a ROW inside the Assessment band — it does not nest another
@@ -18216,12 +18210,17 @@ async function runTests() {
       'the score is computed from the payload the card displays, not a second fetch (got '
         + JSON.stringify(receivedWx.map(function (wx) { return wx && wx.temp; })) + ')');
     const badge = sb.canvas.querySelector('#td-env-score-badge');
-    const num = sb.canvas.querySelector('#td-env-score-num');
-    const before = num ? num.textContent : null;
+    // The badge is the score's only surface now (audit 2026-11-10), so read it
+    // in the shape it prints: "55/100".
+    const readScore = function (el) {
+      var m = /^(\d+)\/100$/.exec(String((el && el.textContent) || ''));
+      return m ? m[1] : null;
+    };
+    const before = readScore(badge);
     t.assert(received.length === 1, 'canonical scorer called once on the first render');
     t.assert(received[0] && received[0].startDate === st.startDate && received[0].durationDays === 1 && received[0].activity === 'hike',
       'first draft carries the LIVE trip values (got ' + JSON.stringify(received[0]) + ')');
-    t.assert(before && /^\d+$/.test(before), 'score rendered (got "' + before + '")');
+    t.assert(before !== null, 'score rendered (got "' + before + '")');
 
     // Change the trip values (windy day falls OUT of the window by moving
     // the start date forward) and re-render.
@@ -18233,11 +18232,11 @@ async function runTests() {
     t.assert(received.length === 2, 'canonical scorer re-invoked on the value change');
     t.assert(received[1] && received[1].startDate === st.startDate && received[1].durationDays === 2 && received[1].activity === 'walk',
       'second draft carries the NEW live trip values (got ' + JSON.stringify(received[1]) + ')');
-    const after = num ? num.textContent : null;
-    t.assert(after && before !== after,
+    const after = readScore(badge);
+    t.assert(after !== null && before !== after,
       'score badge follows the new window (before ' + before + ' → after ' + after + ')');
-    t.assert(badge && badge.textContent === after + '/100',
-      'badge text tracks the new score (got ' + (badge && badge.textContent) + ')');
+    t.assert(sb.canvas.querySelector('#td-env-score-num') === null,
+      'no second surface restates the score');
   });
 
   // pick-a-location instruction is reserved for the truly empty case (and

@@ -210,23 +210,19 @@
      `!important`, so a band the sync pass turns off cannot be kept on screen by
      this block's `display`. */
   .td-env-band { display: block; }
-  .td-env-band + .td-env-band { margin-top: 12px; }
+  .td-env-band + .td-env-band { margin-top: 9px; }
   .td-env-band-cap {
     display: flex;
     align-items: baseline;
     gap: 6px;
     flex-wrap: wrap;
-    margin-bottom: 6px;
-    padding-bottom: 2px;
-    border-bottom: 1px solid transparent;
+    margin-bottom: 4px;
+    padding-bottom: 0;
   }
-  /* Only a band that HAS a secondary line gets the dotted affordance. The
-     class is applied by tdEnvSyncBands from what is actually inside the
-     line, so a caption can never promise detail that is not there. */
-  .td-env-band--has-more .td-env-band-cap {
-    border-bottom-style: dotted;
-    border-bottom-color: rgba(255, 255, 255, 0.14);
-  }
+  /* The dotted underline that told the reader "there is more if you hover" is
+     gone with the hover disclosures (audit 2026-11-10): every line is printed
+     now, so an affordance promising hidden detail would be a lie. */
+  .td-env-band--has-more .td-env-band-cap { border-bottom: 0; }
   .td-env-band-lbl {
     font-size: 8.5px;
     font-weight: 800;
@@ -1144,6 +1140,23 @@
      be over the card, so the recommendation the section exists to offer was the
      hardest thing in it to press. They follow reading order (start, then
      return) and cost one row. */
+  /* Compact chrome (audit 2026-11-10): two recommended clock times are a
+     readout, not two cards — label and value sit on ONE baseline, and the
+     44px touch target stays (a smaller tap target is not the space to save). */
+  .td-env-pill { padding: 4px 9px; border-radius: 8px; gap: 6px; }
+  .td-env-pill-copy {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .td-env-pill-label { font-size: 8.5px; letter-spacing: 0.5px; text-transform: uppercase; }
+  .td-env-pill-val { font-size: 12.5px; }
+  /* The scope strip is a two-chip control but wore the full day-tab height:
+     it spent a row before the first reading. Keep the touch target, trim the
+     chrome. */
+  .td-env-day-strip { gap: 4px; }
+  .td-env-day-chip { padding: 2px 10px; font-size: 10px; }
   /* Nowcast row — next 60–120 min weather changes at a glance */
   .td-nowcast {
     display: flex;
