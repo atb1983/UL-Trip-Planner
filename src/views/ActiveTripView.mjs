@@ -1324,8 +1324,8 @@ var AT_OV_SCORE_MARKUP =
         ariaLabel: _atT('at.score.missionAriaFallback','Mission score 0 of 100'), title: _atT('at.score.missionAriaFallback','Mission score 0 of 100'),
         valueBind: 'at-ov-score-value'
       })
-    : '<div class="hr-ring" id="at-ov-score" role="img" aria-label="' + _atT('at.score.missionAriaFallback','Mission score 0 of 100') + '" title="' + _atT('at.score.missionAriaFallback','Mission score 0 of 100') + '" data-hr-ring="1">' +
-        '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">' +
+    : '<div class="hr-ring" id="at-ov-score" role="img" aria-label="' + _atT('at.score.missionAriaFallback','Mission score 0 of 100') + '" title="' + _atT('at.score.missionAriaFallback','Mission score 0 of 100') + '" data-hr-ring="1" style="display:none">' +
+        '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true" style="display:none">' +
           '<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />' +
           '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" class="hr-fill" id="at-ov-score-fill" transform="rotate(-90 50 50)" />' +
         '</svg>' +
@@ -1559,7 +1559,7 @@ var AT_HERO_TEMPLATE = `
            this surface can act on. -->
       <div class="ha-tel-cell ha-tel-wx">
         <div class="ha-wx-row">
-          <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" data-i18n-aria-label="at.hero.wx.aria">
+          <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" data-i18n-aria-label="at.hero.wx.aria" hidden style="display:none">
             <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
             <div class="wx-main">
               <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag" data-i18n="at.hero.wx.now">Now</span> <span class="wx-temp-val">--°C</span></div>
@@ -4993,11 +4993,9 @@ function atHydrateOverview(canvas, draft) {
   var scoreRing = canvas.querySelector('#at-ov-score');
   var scoreNum = canvas.querySelector('#at-ov-score-num');
   if (scoreRing) {
-    // Trip Score is insights-owned (user request 2026-08): the hero ring
-    // hides with the insights plugin off (same gate as the score widget).
+    // Hero score ring hidden by user request (kept in DOM for existing hooks/tests).
     if (scoreRing.style) {
-      // …and the finished page retires it (see atHeroControlsRetired).
-      scoreRing.style.display = (insightsOn && !atHeroControlsRetired()) ? '' : 'none';
+      scoreRing.style.display = 'none';
     }
     if (!scoreAvailable) {
       // No forecast → no number, no hazard color (user request 2026-09):
@@ -14585,11 +14583,11 @@ function atHydrateHeroWeather(canvas, draft) {
 
   var wxEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-weather') : null;
   if (wxEl && wxEl.style) {
-    wxEl.style.display = (wxPluginOn && !atHeroControlsRetired()) ? '' : 'none';
+    wxEl.style.display = 'none';
   }
   var sepEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.ha-telemetry-sep') : null;
   if (sepEl && sepEl.style) {
-    sepEl.style.display = (wxPluginOn && !atHeroControlsRetired()) ? '' : 'none';
+    sepEl.style.display = 'none';
   }
   // Trip Score is insights-owned (user request 2026-08): the hero score
   // ring hides with the insights plugin off; the weather plugin does NOT
@@ -14597,7 +14595,7 @@ function atHydrateHeroWeather(canvas, draft) {
   // off). Same gate as the score widget + slot.
   var scoreEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-ov-score') : null;
   if (scoreEl && scoreEl.style) {
-    scoreEl.style.display = (atIsPluginEnabled('insights') && !atHeroControlsRetired()) ? '' : 'none';
+    scoreEl.style.display = 'none';
   }
 
   var wxTempEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp-now') : null;

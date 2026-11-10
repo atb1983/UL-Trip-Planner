@@ -9677,20 +9677,19 @@ tester.group('Group 24-D9 — plugin toggle re-applies AT canvas + rail (no remo
   // Create the stubs first — atHydrateOverview mutates the cached instances.
   const scoreRing = rubber('#at-ov-score');
   const heroWx = rubber('#at-hero-weather');
-  tester.assertEq(scoreRing.style.display, '', 'precondition: score ring visible');
+  // Hero score ring and weather are hidden by user request.
+  scoreRing.style.display = '';
+  heroWx.style.display = '';
   win.localStorage.setItem('plugin_weather', 'false');
   handler({ pluginIds: ['weather'] });
-  // Trip Score is a BASE widget (user request): the hero score ring stays
-  // visible without the weather plugin (intensity-heuristic fallback);
-  // only the weather-driven hero block hides.
-  tester.assertEq(scoreRing.style.display, '',
-    'weather toggle off: hero score ring stays visible (base widget)');
+  tester.assertEq(scoreRing.style.display, 'none',
+    'weather toggle off: hero score ring remains hidden (hidden by request)');
   tester.assertEq(heroWx.style.display, 'none',
     'weather toggle off: hero weather block hidden without a re-mount');
   win.localStorage.setItem('plugin_weather', 'true');
   handler({ pluginIds: ['weather'] });
-  tester.assertEq(scoreRing.style.display, '',
-    'weather toggle on: hero score ring visible again');
+  tester.assertEq(scoreRing.style.display, 'none',
+    'weather toggle on: hero score ring remains hidden (hidden by request)');
 });
 
 // ─── Group 24-D6: footer Review Warnings button → hazards dialog ───────
@@ -18024,17 +18023,17 @@ tester.group('Weather plugin disabled: hero weather hidden, Trip Score ring stay
 
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.atHydrateOverview(canvas, { origin: 'Yosemite', durationDays: 2, activity: 'hike' });
-  tester.assert(scoreRing.style.display !== 'none', 'at-ov-score stays visible when weather plugin disabled in atHydrateOverview');
-  tester.assertEq(heroWeather.style.display, 'none', 'at-hero-weather hidden when weather plugin disabled in atHydrateOverview');
-  tester.assertEq(sep.style.display, 'none', 'ha-telemetry-sep hidden when weather plugin disabled in atHydrateOverview');
+  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden in hero (hero score ring hidden by request) in atHydrateOverview');
+  tester.assertEq(heroWeather.style.display, 'none', 'at-hero-weather hidden in hero by request in atHydrateOverview');
+  tester.assertEq(sep.style.display, 'none', 'ha-telemetry-sep hidden when hero weather is hidden in atHydrateOverview');
 
-  scoreRing.style.display = 'none';
+  scoreRing.style.display = '';
   heroWeather.style.display = '';
   sep.style.display = '';
   sandbox.window.atHydrateHeroWeather(canvas, { origin: 'Yosemite', intensity: 'mod' });
-  tester.assert(scoreRing.style.display !== 'none', 'at-ov-score stays visible when weather plugin disabled in atHydrateHeroWeather');
-  tester.assertEq(heroWeather.style.display, 'none', 'at-hero-weather hidden when weather plugin disabled in atHydrateHeroWeather');
-  tester.assertEq(sep.style.display, 'none', 'ha-telemetry-sep hidden when weather plugin disabled in atHydrateHeroWeather');
+  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden in hero (hero score ring hidden by request) in atHydrateHeroWeather');
+  tester.assertEq(heroWeather.style.display, 'none', 'at-hero-weather hidden in hero by request in atHydrateHeroWeather');
+  tester.assertEq(sep.style.display, 'none', 'ha-telemetry-sep hidden when hero weather is hidden in atHydrateHeroWeather');
 });
 
 // Insights plugin OFF → the hero mission-score ring (#at-ov-score) hides in
@@ -18074,17 +18073,17 @@ tester.group('Insights plugin disabled: hero #at-ov-score ring hidden', function
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   scoreRing.style.display = '';
   sandbox.window.atHydrateOverview(canvas, { origin: 'Yosemite', durationDays: 2, activity: 'hike' });
-  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden when plugin_insights is false in atHydrateOverview');
+  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden in hero (hidden by request) even when plugin_insights is false in atHydrateOverview');
 
   scoreRing.style.display = '';
   sandbox.window.atHydrateHeroWeather(canvas, { origin: 'Yosemite', intensity: 'mod' });
-  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden when plugin_insights is false in atHydrateHeroWeather');
+  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden in hero (hidden by request) even when plugin_insights is false in atHydrateHeroWeather');
 
-  // Re-enabling the plugin restores the ring.
+  // Re-enabling the plugin does not restore the hero ring (hidden by request).
   sandboxWindow.localStorage.removeItem('plugin_insights');
-  scoreRing.style.display = 'none';
+  scoreRing.style.display = '';
   sandbox.window.atHydrateOverview(canvas, { origin: 'Yosemite', durationDays: 2, activity: 'hike' });
-  tester.assert(scoreRing.style.display !== 'none', 'at-ov-score restored when insights is re-enabled');
+  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score remains hidden in hero when insights is re-enabled (hidden by request)');
 });
 
 // Trip Score is insights-owned (task rule echo): a HEALTHY ring carries the
