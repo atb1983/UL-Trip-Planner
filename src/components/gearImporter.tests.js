@@ -93,6 +93,12 @@ async function runCountContract() {
     '…and it still seeds the server row matrix it always did');
   assert.ok(seen.length > 0 && seen.some(([, m]) => /imported/i.test(m)),
     '…and drives the caller\'s progress bar when given onProgress');
+  assert.equal(seen.filter(([p]) => p === 100).length, 1,
+    'completion is reported exactly once');
+  assert.equal(seen[seen.length - 1][0], 100,
+    '…and it is the LAST report, so the caller can paint 100 before the closet refresh');
+  assert.ok(seen.some(([p]) => p === 96),
+    'a finishing milestone precedes completion instead of leaving the bar to creep');
 
   // A failed import must NOT report a count. Swallowing the error painted a
   // green "Import Completed / 0 items" result for an import that never ran.

@@ -204,14 +204,26 @@
           }
         } catch (_) { /* the cache must never break the import */ }
 
-        report(95, _t('panel.gearCloset.defaultsFinishing', 'Finishing up…'));
-        if (typeof window.loadAllGearManager === 'function') {
-          window.loadAllGearManager();
-        } else if (window.parent && typeof window.parent.loadAllGearManager === 'function') {
-          window.parent.loadAllGearManager();
-        } else if (typeof window.invalidateAllGearCache === 'function') {
-          window.invalidateAllGearCache();
-        }
+        report(96, _t('panel.gearCloset.defaultsFinishing', 'Finishing up…'));
+        // The full closet repaint is BEHIND the dialog and used to be awaited
+        // here, before the caller could paint 100%: that second reload is what
+        // parked the progress bar in the high nineties for seconds after the
+        // import itself had finished. The rows are already durable on device
+        // and seeded on the server by this point, so schedule the repaint and
+        // let the caller report completion now (user report 2026-11).
+        var _refreshTheCloset = function () {
+          try {
+            if (typeof window.loadAllGearManager === 'function') {
+              window.loadAllGearManager();
+            } else if (window.parent && typeof window.parent.loadAllGearManager === 'function') {
+              window.parent.loadAllGearManager();
+            } else if (typeof window.invalidateAllGearCache === 'function') {
+              window.invalidateAllGearCache();
+            }
+          } catch (_) { /* the caller repaints on completion too */ }
+        };
+        if (typeof setTimeout === 'function') setTimeout(_refreshTheCloset, 0);
+        else _refreshTheCloset();
 
         report(100, _t('panel.gearCloset.defaultsSuccess', 'Gear Closet successfully imported!'), 'success');
         return safeMasterData.length;

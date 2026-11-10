@@ -106,6 +106,8 @@ async function main() {
   assert.ok(get('onboarding-preview-list').innerHTML.includes('Tent')
     && get('onboarding-preview-list').innerHTML.includes('Sleeping bag'),
     'the preview lists the generated items that will be created');
+  assert.equal(get('onboarding-preview-list').innerHTML.includes('🎒'), false,
+    'gear rows are not stamped with the same backpack emoji regardless of item type');
   assert.equal(get('onboarding-preview-back').style.display, 'none',
     'defaults mode has no Back-to-upload control');
   assert.equal(get('onboarding-merge-options').style.display, 'none',
