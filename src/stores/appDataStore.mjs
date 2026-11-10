@@ -625,9 +625,16 @@ var appDataStore = (function () {
   // store's refresh), which keeps that domain's mutation guards, tombstones and
   // announcements in charge — this module never writes a domain's data.
   //
-  // Local-only domains do NOT belong here: discovery places (`td_discovery_places`)
-  // and saved routes (`td_saved_routes`) have no server list to re-read.
+  // A domain may declare a `revisionKey` (gear, favourites, plannedTrips,
+  // crew, savedRoutes). Foreground passes read the server's per-domain
+  // revisions first and hydrate only domains whose counter moved; boot still
+  // hydrates everything (a fresh page has no trustworthy baseline). A failed
+  // revision read falls back to hydrating all — correctness before traffic.
+  //
+  // Local-only domains do NOT belong here: discovery places
+  // (`td_discovery_places`) have no server list to re-read.
   var _domains = {};
+  var _domainRevisions = {}; // domain id → revision actually hydrated
   var _syncStarted = false;
   var _lastFocusRun = 0;
   var FOREGROUND_MIN_INTERVAL_MS = 5 * 60 * 1000;
@@ -635,18 +642,50 @@ var appDataStore = (function () {
 
   /**
    * Register a server-owned domain for session revalidation.
-   * @param {{id: string, hydrate: Function, minIntervalMs?: number}} domain
+   * @param {{id: string, hydrate: Function, minIntervalMs?: number, revisionKey?: string}} domain
    * @returns {boolean} true when the domain was accepted
    */
   function registerDomain(domain) {
     if (!domain || !domain.id || typeof domain.hydrate !== 'function') return false;
     _domains[domain.id] = {
       hydrate: domain.hydrate,
+      revisionKey: typeof domain.revisionKey === 'string' ? domain.revisionKey : '',
       minIntervalMs: Number(domain.minIntervalMs) > 0 ? Number(domain.minIntervalMs) : FOREGROUND_MIN_INTERVAL_MS,
       lastAttempt: 0,
       inflight: null
     };
+    // Module scripts (`planned-trips`, `saved-routes-sync`) evaluate AFTER the
+    // classic boot block that calls startDomainSync(), so their registration
+    // is late. A started registry still owes them their boot pass — otherwise
+    // they would only hydrate on the first foreground trigger.
+    if (_syncStarted) refreshDomain(domain.id, 'boot');
     return true;
+  }
+
+  /**
+   * The server's per-domain mutation counters, or null when the transport is
+   * not there yet / the call failed. Null means "hydrate everything": a stale
+   * mirror is worse than an extra request.
+   */
+  function _fetchRevisions() {
+    var api = (typeof window !== 'undefined' && window.API) || null;
+    if (!api || typeof api.rpc !== 'function') return Promise.resolve(null);
+    try {
+      return Promise.resolve(api.rpc('getSyncRevisions')).then(
+        function (result) {
+          return result && typeof result === 'object' && !Array.isArray(result) ? result : null;
+        },
+        function () { return null; }
+      );
+    } catch (_) { return Promise.resolve(null); }
+  }
+
+  /** True when this domain has no recorded revision or the server's moved. */
+  function _revisionChanged(id, revisions) {
+    var d = _domains[id];
+    if (!d || !d.revisionKey) return true;
+    if (!Object.prototype.hasOwnProperty.call(revisions, d.revisionKey)) return true;
+    return _domainRevisions[id] !== revisions[d.revisionKey];
   }
 
   function _isOnline() {
@@ -671,11 +710,43 @@ var appDataStore = (function () {
     return d.inflight;
   }
 
-  /** Revalidate every registered domain (boot / foreground / online). */
+  /**
+   * Revalidate the registered domains (boot / foreground / online).
+   * Boot hydrates all and records the revisions it saw; every later pass asks
+   * for revisions first and skips the domains that did not move.
+   */
   function refreshDomains(reason) {
     var ids = Object.keys(_domains);
     if (!ids.length) return Promise.resolve([]);
-    return Promise.all(ids.map(function (id) { return refreshDomain(id, reason); }));
+    var hasRevisions = ids.some(function (id) { return !!_domains[id].revisionKey; });
+    if (!hasRevisions) {
+      return Promise.all(ids.map(function (id) { return refreshDomain(id, reason); }));
+    }
+
+    return _fetchRevisions().then(function (revisions) {
+      var runIds = [];
+      var runs = [];
+      ids.forEach(function (id) {
+        if (reason !== 'boot' && revisions && !_revisionChanged(id, revisions)) return;
+        runIds.push(id);
+        runs.push(refreshDomain(id, reason));
+      });
+      return Promise.all(runs).then(function (results) {
+        if (!revisions) return results;
+        results.forEach(function (result, index) {
+          var id = runIds[index];
+          var d = _domains[id];
+          // Only a hydrate that actually ran and did not fail counts as a
+          // baseline — otherwise the next foreground pass would skip the
+          // domain whose refresh failed.
+          if (!d || !d.revisionKey || result === false) return;
+          if (Object.prototype.hasOwnProperty.call(revisions, d.revisionKey)) {
+            _domainRevisions[id] = revisions[d.revisionKey];
+          }
+        });
+        return results;
+      });
+    });
   }
 
   /**

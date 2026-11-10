@@ -511,26 +511,53 @@
     }
   }
 
+  /**
+   * Apply a server roster through the ONE normalization + cache path. Used by
+   * the mount loader and by the session-revalidation domain below, so a crew
+   * change made on another device lands with the same ordering, self-member
+   * sync and local-cache write as a normal mount.
+   */
+  function _applyServerMembers(members) {
+    if (!Array.isArray(members) || !members.length) return false;
+    _allMembers = members;
+    // Ensure the default user is always present
+    var explorers = _ensureDefaultUser(_allMembers.filter(function (m) { return m.type === 'explorer'; }));
+    explorers = _syncSelfMember(explorers);
+    var partners = _allMembers.filter(function (m) { return m.type === 'partner'; });
+    // Sort within each group, then keep explorers before partners.
+    explorers.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+    partners.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+    _allMembers = explorers.concat(partners);
+    // Persist server data to localStorage as cache
+    _saveLocal(explorers, partners);
+    _initialLoadDone = true;
+    // The panel may not be mounted (boot/foreground revalidation): the badge
+    // and the store still get the fresh roster, while _softRefresh no-ops.
+    _softRefresh();
+    _updateCrewBadge();
+    return true;
+  }
+
+  /**
+   * Session revalidation (appDataStore domain `crew`). Without this, the only
+   * `getCrewMembers` caller was a CrewPanel mount, so a member added on the
+   * phone or another computer stayed invisible until the panel was opened.
+   */
+  function syncFromServer() {
+    if (!window.API || typeof window.API.rpc !== 'function') return Promise.resolve(false);
+    return window.API.rpc('getCrewMembers').then(function (members) {
+      return _applyServerMembers(members);
+    }).catch(function () { return false; });
+  }
+
   function _loadMembers(callback) {
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('getCrewMembers').then(function (members) {
-        if (members && members.length) {
-          _allMembers = members;
-          // Ensure the default user is always present
-          var explorers = _ensureDefaultUser(_allMembers.filter(function (m) { return m.type === 'explorer'; }));
-          explorers = _syncSelfMember(explorers);
-          var partners = _allMembers.filter(function (m) { return m.type === 'partner'; });
-          // Sort within each group, then keep explorers before partners.
-          explorers.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
-          partners.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
-          _allMembers = explorers.concat(partners);
-          // Persist server data to localStorage as cache
-          _saveLocal(explorers, partners);
-          _initialLoadDone = true;
-          // BUGFIX: trigger re-render so server data actually appears in the UI
-          _softRefresh();
+        if (_applyServerMembers(members)) {
           if (callback) callback();
         } else {
+          // An empty server answer keeps the local roster (it may hold a
+          // member created before the account copy existed).
           _loadFromLocal();
           if (callback) callback();
         }
@@ -2322,5 +2349,16 @@
   if (typeof window !== 'undefined') {
     window.CrewPanel = CrewPanel;
     window.globalOpenCrewMemberEditor = globalOpenCrewMemberEditor;
+    // Register the roster as a server-owned domain: boot + foreground passes
+    // re-read it, and the revision check keeps a no-op pass to one tiny RPC.
+    try {
+      if (window.appDataStore && typeof window.appDataStore.registerDomain === 'function') {
+        window.appDataStore.registerDomain({
+          id: 'crew',
+          revisionKey: 'crew',
+          hydrate: syncFromServer
+        });
+      }
+    } catch (_) { /* the panel still loads the roster on mount */ }
   }
 })();

@@ -10,6 +10,30 @@
 
 ---
 
+## 0. Device ↔ account sync (2026-11)
+
+Saved routes used to be device-only (`td_saved_routes`), so the library did
+not follow the account: a route drawn on a laptop was invisible on a phone and
+in another browser. It now follows the account **without changing the render
+path** — every surface still reads the synchronous device store.
+
+| Concern | Owner |
+| --- | --- |
+| Device store (every surface reads it) | `td_saved_routes` |
+| Account copy | `server/rpc/saved-routes.js` → `saved_routes` collection |
+| Reconciliation | `js/saved-routes-sync.mjs` (appDataStore domain `saved-routes`) |
+| Delete safety | `td_saved_routes_deleted` tombstones, retried on the next hydration |
+| Foreground check | `getSyncRevisions` (`server/rpc/sync-revisions.js`) — only domains whose counter moved re-hydrate |
+| Write trigger | `saved-routes:save-requested` / `saved-routes:delete-requested` DOM events from the panel and action writers |
+
+Merge rules: server fields win for the same id; local-only metadata (offline
+map cache hints, transient UI state) survives; routes the account does not have
+are uploaded once (first-device seed); a tombstoned id is never re-added from a
+stale server read. The server stores the client-generated route id, so a
+replayed save is an upsert, not a duplicate.
+
+---
+
 ## 1. Scope & method
 
 ### Surfaces audited

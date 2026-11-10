@@ -1858,6 +1858,10 @@
       // outstanding save/delete record — a pending save would be pushed into
       // the next account's list)
       'td_favourite_places', 'td_fav_pending_sync', 'saved_favorite_places', 'td_saved_routes',
+      // Saved-route delete tombstones (js/saved-routes-sync.mjs) — device-side
+      // bookkeeping for an unconfirmed delete, so the next account does not
+      // inherit a suppression for a route id it may legitimately own.
+      'td_saved_routes_deleted',
       'td_fav_view_mode', 'td_fav_sort_order', 'td_fav_group_by',
       // home / destination / location
       'td_home_location', 'td_dest_location', 'dest_location_coords',

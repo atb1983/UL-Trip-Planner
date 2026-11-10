@@ -236,6 +236,36 @@ const plannedTrip = z.strictObject({
 });
 const savePlannedTrip = z.tuple([plannedTrip]);
 const deletePlannedTrip = z.tuple([plannedTripId]);
+// ── saved routes (account-backed library) ──────────────────────────
+// A route can be large (1k waypoints, GPX text, GeoJSON line); `/api/rpc`
+// carries a 5 MB body limit for that reason. Each field is bounded here, and
+// the handler persists an explicit allowlist, so `.passthrough()` input does
+// not become stored fields.
+const savedRouteId = z.string().trim().min(1).max(160);
+const savedRoutePayload = z.object({
+  id: savedRouteId,
+  name: z.string().trim().min(1).max(200),
+  activity: z.string().max(80).optional(),
+  customActivityName: z.string().max(120).nullable().optional(),
+  difficulty: z.union([z.number(), z.string().max(40)]).nullable().optional(),
+  distance: z.number().finite().min(0).max(100000).optional(),
+  duration: z.number().finite().min(0).max(100000000).optional(),
+  ascent: z.number().finite().min(0).max(100000).optional(),
+  descent: z.number().finite().min(0).max(100000).nullable().optional(),
+  transportMode: z.string().max(40).optional(),
+  createdAt: z.number().finite().optional(),
+  statsSource: z.string().max(40).nullable().optional(),
+  waypoints: z.array(z.object({}).passthrough()).max(1000).optional(),
+  routeFeature: z.object({}).passthrough().nullable().optional(),
+  gpx: z.string().max(2000000).nullable().optional(),
+}).passthrough();
+const listSavedRoutes = z.tuple([]);
+const saveSavedRoute = z.tuple([savedRoutePayload]);
+const deleteSavedRoute = z.tuple([savedRouteId]);
+// Per-domain revision read — the browser registry uses it to hydrate only the
+// domains that changed since the last foreground pass.
+const getSyncRevisions = z.tuple([]);
+
 const listPlannedTrips = z.tuple([]);
 const saveMissionState = z.tuple([looseObj]);
 const getMissionState = z.tuple([]);
@@ -473,6 +503,12 @@ const rpcSchemas = {
   listPlannedTrips,
   savePlannedTrip,
   deletePlannedTrip,
+
+  // ── saved routes (account-backed device library) ────────────────────
+  listSavedRoutes,
+  saveSavedRoute,
+  deleteSavedRoute,
+  getSyncRevisions,
   saveMissionState,
   getMissionState,
   toggleMultipleItemsPacked,

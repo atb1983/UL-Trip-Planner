@@ -52,6 +52,17 @@ const { createTripStateHandler } = require('./rpc/trip-state');
 // its own, so a draft reset or a trip-log archive cannot delete a trip the
 // user is still planning to take (`server/rpc/planned-trips.js`).
 const { createPlannedTripsHandler } = require('./rpc/planned-trips');
+// The account-backed saved-route library (the device copy is `td_saved_routes`,
+// reconciled by js/saved-routes-sync.mjs).
+const { createSavedRoutesHandler } = require('./rpc/saved-routes');
+// Per-domain revision counters: what the browser asks before refetching a
+// domain on a foreground pass (`getSyncRevisions`), bumped after a successful
+// mutation by the /api/rpc middleware below.
+const {
+  createSyncRevisionsHandler,
+  bumpSyncRevision,
+  mutationDomainFor,
+} = require('./rpc/sync-revisions');
 const { createGearLogicHandler } = require('./rpc/gear-logic');
 // PR-A8 — astro domain handler: getLunarForecastData migrated out of the
 // legacy VM-context bridge (it was inventoried as `missing` — only the
@@ -305,6 +316,8 @@ const favouritesHandler = createFavouritesHandler({
 const poisHandler = createPoisHandler({ getDb: () => db });
 const tripStateHandler = createTripStateHandler({ getDb: () => db });
 const plannedTripsHandler = createPlannedTripsHandler({ getDb: () => db });
+const savedRoutesHandler = createSavedRoutesHandler({ getDb: () => db });
+const syncRevisionsHandler = createSyncRevisionsHandler({ getDb: () => db });
 const gearLogicHandler = createGearLogicHandler({
   getDb: () => db,
   getGearLogicService: () => context.GearLogicService || globalThis.GearLogicService,
@@ -2749,7 +2762,31 @@ app.get('/src/presenters/PluginsPresenter.js', ensureAuthenticated, (req, res) =
 // `context[method](...args)` pattern which could be probed by any
 // client (or `curl` bot) that knew a function name registered by
 // `loadScripts()`.
-app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
+app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, (req, res, next) => {
+  // Bump the domain revision AFTER a successful mutation so the browser can
+  // ask "what changed?" instead of refetching every domain on every foreground
+  // pass. The dispatcher reports failures as HTTP 200 + { error }, so this
+  // watches the body rather than trusting the status alone.
+  const sendJson = res.json.bind(res);
+  let succeeded = false;
+  res.json = (body) => {
+    if (!(body && body.error)) succeeded = true;
+    return sendJson(body);
+  };
+  res.on('finish', () => {
+    if (!succeeded || res.statusCode !== 200) return;
+    try {
+      const method = req.body && req.body.method;
+      const domain = mutationDomainFor(method);
+      const userId = req.user && req.user._id ? String(req.user._id) : '';
+      if (!domain || !userId || !db) return;
+      bumpSyncRevision(db, userId, domain).catch((e) => {
+        console.warn('[sync-revisions] revision bump failed:', e && e.message ? e.message : e);
+      });
+    } catch (_) { /* a counter is not worth breaking the response */ }
+  });
+  next();
+}, async (req, res) => {
   const { method, args } = req.body || {};
   const userId = req.user._id.toString();
   // PR-R1.8: build the per-request user context ONCE and bind it with
@@ -3165,6 +3202,28 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
       } catch (e) {
         const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
         return res.json({ error: e.message, code });
+      }
+    }
+
+    // Saved routes — the account-backed copy of the device library. The
+    // browser store stays canonical for synchronous/offline rendering.
+    if (savedRoutesHandler.canHandle(method)) {
+      try {
+        const result = await savedRoutesHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
+        return res.json({ error: e.message, code });
+      }
+    }
+
+    // Sync revisions — a read of the user's per-domain mutation counters.
+    if (syncRevisionsHandler.canHandle(method)) {
+      try {
+        const result = await syncRevisionsHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
       }
     }
 

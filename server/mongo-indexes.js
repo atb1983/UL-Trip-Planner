@@ -94,6 +94,29 @@ const INDEX_DEFINITIONS = [
     options: {},
     purpose: 'planned-trip listing order (soonest first) + account-deletion filter',
   },
+  // Account-backed saved-route library. (userId, id) is unique because that is
+  // the upsert key a client-generated route id replays against; createdAt
+  // backs the newest-first list read.
+  {
+    collection: 'saved_routes',
+    spec: { userId: 1, id: 1 },
+    options: { unique: true },
+    purpose: 'saved-route upsert key (userId, id) — replayed saves update one row',
+  },
+  {
+    collection: 'saved_routes',
+    spec: { userId: 1, createdAt: -1 },
+    options: {},
+    purpose: 'saved-route listing (newest first) + account-deletion filter',
+  },
+  // One revision document per user; the browser reads it to decide which
+  // domain mirrors to revalidate on a foreground pass.
+  {
+    collection: 'sync_revisions',
+    spec: { userId: 1 },
+    options: { unique: true },
+    purpose: 'one per-user sync revision document',
+  },
   {
     collection: 'poi_places',
     spec: { userId: 1, id: 1 },

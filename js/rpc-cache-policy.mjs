@@ -157,6 +157,11 @@ export const NOT_CACHEABLE = {
   getShortAdventureNarrative: 'generated prose per request; a cached copy would read as the current story',
   getWeatherSources: 'a server-config capability probe; a cached copy could hide a source that was'
     + ' just configured (and it is a tiny call made once when the Weather settings panel mounts)',
+  listSavedRoutes: 'js/saved-routes-sync.mjs owns the merge into td_saved_routes (one store every surface'
+    + ' renders from, synchronously and offline); a second AppCache copy would let the two disagree and would'
+    + ' replay the merge against the wrong baseline',
+  getSyncRevisions: 'a per-domain change counter — caching it would defeat the entire point of asking whether'
+    + ' a foreground pass needs to refetch anything',
   listPlannedTrips: 'js/planned-trips.mjs owns the device copy (its own versioned storage key, so it'
     + ' renders synchronously AND offline) and refreshes it from this read; a second copy in AppCache'
     + ' would let the two disagree about the same list — and the merge that keeps an offline-created'

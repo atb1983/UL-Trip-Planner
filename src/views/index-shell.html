@@ -525,6 +525,12 @@
        calendar panel is an INLINED include and reads the bridge at CALL time, so
        this imposes no include order on it. -->
   <script type="module" src="/js/planned-trips.mjs"></script>
+  <!-- Saved-route account sync (js/saved-routes-sync.mjs): the device store
+       td_saved_routes stays canonical for every surface, and this module
+       merges the account-backed library into it at boot / foreground and
+       uploads saves + tombstoned deletes. Registered with appDataStore, no
+       window global; classic writers announce through DOM events. -->
+  <script type="module" src="/js/saved-routes-sync.mjs"></script>
   <!-- Packing math: what the kcal target weighs PACKED, and which gas canister
        covers the trip (js/packing-math.mjs → window.PackingMath). Pure maths
        over NUTRITION_CONFIG.packingMath; read at call time, so it imposes no
