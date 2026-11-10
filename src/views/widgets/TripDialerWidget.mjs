@@ -134,7 +134,7 @@ var TP_CSS = ''
   // The nav counter + prev/next read the suggestion accent so the whole card
   // feels like one surface (user request: tints are the widget identity).
   + '.tp-sug-box .tp-sug-title{color:var(--tp-sug-c)}'
-  + '.tp-sug-box .tp-sug-counter{border-color:rgba(var(--tp-sug-mix),0.35);color:var(--tp-sug-c)}'
+  + '.tp-sug-box .tp-sug-counter{border-color:rgba(255,255,255,0.08);color:var(--text-tertiary,#64748b);background:rgba(255,255,255,0.04)}'
   + '.tp-sug-box.tp-sug-warn .tp-sug-title{color:var(--text-warning,#fbbf24)}'
   + '.tp-sug-box.tp-sug-red .tp-sug-title{color:var(--critical,#ef4444)}'
   + '.tp-sug-head{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}'
