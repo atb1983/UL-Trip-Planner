@@ -8077,9 +8077,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.when.group.duration': 'Trip Duration',
     'designer.when.seg.startAria': 'Quick start',
     'designer.when.seg.durationAria': 'Quick duration',
-    // The 🪄 chips' accessible names (their visible label is the icon).
+    // The recommended chips name WHAT they recommend before the wand ("Best
+    // start 🪄 Tomorrow 08:53", "Best return 🪄 Quick Trip"), and the accessible
+    // name matches the visible words — the emoji is not the control's name.
     'designer.when.rec.startAria': 'Best Start',
-    'designer.when.rec.durationAria': 'Recommended duration',
+    'designer.when.rec.durationAria': 'Best return',
     // ✨ Triggers rows (js/views/trip-designer/triggers.mjs). The view dict in
     // src/views/TripDesignerView.html carries the same keys — keep in step.
     'designer.triggers.btn': '✨ Triggers',
@@ -8124,8 +8126,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.triggers.tagCold': 'Cold',
     'designer.triggers.tagRain': 'Rain',
     'designer.triggers.tagWind': 'Wind',
-    'designer.when.rec.duration': '🪄',
-    'designer.when.rec.start': '🪄',
+    'designer.when.rec.duration': 'Best return 🪄',
+    'designer.when.rec.start': 'Best start 🪄',
     'designer.where.addStop': 'Add stop',
     'designer.where.stopCapSoft': 'Many stops — consider splitting this into two days.',
     'designer.where.stopCapHard': 'Maximum {n} route stops.',
@@ -17591,7 +17593,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.when.seg.startAria': 'Inicio rápido',
     'designer.when.seg.durationAria': 'Duración rápida',
     'designer.when.rec.startAria': 'Mejor inicio',
-    'designer.when.rec.durationAria': 'Duración recomendada',
+    'designer.when.rec.durationAria': 'Mejor regreso',
     'designer.triggers.btn': '✨ Factores',
     'designer.triggers.title': 'Qué está impulsando este viaje',
     'designer.triggers.listAria': 'Factores del viaje',
@@ -17629,8 +17631,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.triggers.tagCold': 'Frío',
     'designer.triggers.tagRain': 'Lluvia',
     'designer.triggers.tagWind': 'Viento',
-    'designer.when.rec.duration': '🪄',
-    'designer.when.rec.start': '🪄',
+    'designer.when.rec.duration': 'Mejor regreso 🪄',
+    'designer.when.rec.start': 'Mejor inicio 🪄',
     'designer.where.addStop': 'Añadir parada',
     'designer.where.stopCapSoft': 'Muchas paradas: considera dividir la ruta en dos días.',
     'designer.where.stopCapHard': 'Máximo {n} paradas de ruta.',
