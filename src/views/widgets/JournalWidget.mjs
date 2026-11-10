@@ -1143,10 +1143,10 @@ function _tocNavHtml(dict, dayData, deltaVal) {
     : TOC_ORDER;
 
   var html = '<!-- Chromatic Mini-TOC Sidebar (Collapsible) -->' +
-    '<nav class="jw-toc-sidebar" id="jw-toc-sidebar-el" aria-label="Journal sections">' +
+    '<nav class="jw-toc-sidebar" id="jw-toc-sidebar-el" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.sectionsAria', 'Journal sections')) || 'Journal sections')) + '">' +
       '<div class="jw-toc-head">' +
         '<span>' + _esc(dict.progressiveToc) + '</span>' +
-        '<button type="button" class="jw-toc-collapse-toggle" id="jw-toc-collapse-btn" aria-label="Toggle TOC Sidebar" title="Collapse / Expand TOC">▾</button>' +
+        '<button type="button" class="jw-toc-collapse-toggle" id="jw-toc-collapse-btn" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.toggleTocAria', 'Toggle TOC Sidebar')) || 'Toggle TOC Sidebar')) + '" title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.toggleTocTitle', 'Collapse / Expand TOC')) || 'Collapse / Expand TOC')) + '">▾</button>' +
       '</div>';
   for (var i = 0; i < order.length; i++) {
     var key = order[i];
@@ -1384,7 +1384,7 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
   var highlightText = dayData.notes || (moments.length > 0 ? moments[moments.length - 1].text : 'Field log summary active. Tap to inspect details in the side panel.');
   var highlightTime = (moments.length > 0 && moments[moments.length - 1].time) ? moments[moments.length - 1].time : 'Logged';
 
-  var html = '<div class="journal-summary-card" id="jsc-card-root" role="region" aria-label="Trail Journal Summary">' +
+  var html = '<div class="journal-summary-card" id="jsc-card-root" role="region" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.trailJournalSummaryAria', 'Trail Journal Summary')) || 'Trail Journal Summary')) + '">' +
     '<!-- Photo Banner Header -->' +
     '<div class="jsc-cover-banner" style="background-image:url(\'' + _esc(tripPhoto) + '\');">' +
       '<div class="jsc-cover-overlay"></div>' +
@@ -1393,12 +1393,12 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
           '<div class="jsc-icon-badge">📓</div>' +
           '<div class="jsc-banner-titles">' +
             '<h3>' + _esc(tripName) + '</h3>' +
-            '<p>' + _esc(_dayLabel(activeDayKey)) + ' · Trip Summary</p>' +
+            '<p>' + _esc(_dayLabel(activeDayKey)) + ' · ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripSummary', 'Trip Summary')) || 'Trip Summary')) + '</p>' +
           '</div>' +
         '</div>' +
         '<div style="display:flex; align-items:center; gap:6px;">' +
-          (isHistorical ? '' : '<button type="button" class="jsc-btn-edit" data-jsc-action="edit" title="Edit Log" style="background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.25); color:#fff; border-radius:99px; padding:3px 9px; font-size:10.5px; font-weight:700; cursor:pointer;">✏️ Edit</button>') +
-          '<div class="jsc-status-pill"><span>★</span><span>Summary</span></div>' +
+          (isHistorical ? '' : '<button type="button" class="jsc-btn-edit" data-jsc-action="edit" title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.editLog', 'Edit Log')) || 'Edit Log')) + '" style="background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.25); color:#fff; border-radius:99px; padding:3px 9px; font-size:10.5px; font-weight:700; cursor:pointer;">✏️ ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('common.edit', 'Edit')) || 'Edit')) + '</button>') +
+          '<div class="jsc-status-pill"><span>★</span><span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.summary', 'Summary')) || 'Summary')) + '</span></div>' +
         '</div>' +
       '</div>' +
     '</div>' +
@@ -1932,12 +1932,12 @@ function mountJournalWidget(slotEl, props) {
     : ('<!-- ── Finish Trip Action Banner (Active Trip Step 4) ── -->' +
       '<div class="jw-finish-trip-strip" style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 182, 212, 0.08) 100%); border:1px solid rgba(16, 185, 129, 0.35); border-radius:10px; margin-top:12px;">' +
         '<div>' +
-          '<strong style="font-size:12px; color:#fff; display:block;">🏁 ' + _esc(_tt('Ready to wrap up?', '¿Listo para terminar?')) + '</strong>' +
-          '<span style="font-size:10.5px; color:var(--text-secondary,#94a3b8);">' + _esc(_tt('Finalize logbook entries & view complete trip debrief.', 'Finaliza las entradas del diario y consulta el resumen completo del viaje.')) + '</span>' +
+          '<strong style="font-size:12px; color:#fff; display:block;">🏁 ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.finish.readyTitle', 'Ready to wrap up?')) || 'Ready to wrap up?')) + '</strong>' +
+          '<span style="font-size:10.5px; color:var(--text-secondary,#94a3b8);">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.finish.readyDesc', 'Finalize logbook entries & view complete trip debrief.')) || 'Finalize logbook entries & view complete trip debrief.')) + '</span>' +
         '</div>' +
         '<button type="button" class="jw-finish-btn" id="jw-finish-mission-btn" style="padding:8px 14px; border-radius:8px; font-weight:800; font-size:11.5px; color:#fff; background:linear-gradient(135deg,#10b981,#059669); border:1px solid #34d399; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(16,185,129,0.25);">' +
           '<span>🏁</span>' +
-          '<span>' + _esc(_tt('Finish Trip', 'Finalizar viaje')) + '</span>' +
+          '<span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.finish.action', 'Finish Trip')) || 'Finish Trip')) + '</span>' +
         '</button>' +
       '</div>');
 
@@ -1946,29 +1946,29 @@ function mountJournalWidget(slotEl, props) {
     '<div class="jw-mini-view">' +
       '<div class="jw-mini-top-row">' +
         '<span class="jw-mini-trip-title">' + _esc(state.tripName || title) + '</span>' +
-        '<span class="jw-mini-day-badge">' + _esc(_dayLabel(activeDayKey)) + ' ' + _esc(_tt('Active', 'Activo')) + '</span>' +
+        '<span class="jw-mini-day-badge">' + _esc(_dayLabel(activeDayKey)) + ' ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.active', 'Active')) || 'Active')) + '</span>' +
       '</div>' +
       '<div class="jw-mini-stat-grid">' +
         '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.rating) + '</div><div class="jw-mini-stat-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '--') + '</div></div>' +
         '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.distance) + '</div><div class="jw-mini-stat-val accent">' + _esc(_formatUnit(dayData.distance, 'km', '--')) + '</div></div>' +
         '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.elevation) + '</div><div class="jw-mini-stat-val">' + _esc(_formatElevation(dayData.elevation, '--')) + '</div></div>' +
-        '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(_tt('Delta', 'Delta')) + '</div><div class="jw-mini-stat-val green">' + _esc(deltaVal || '--') + '</div></div>' +
+        '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.delta', 'Delta')) || 'Delta')) + '</div><div class="jw-mini-stat-val green">' + _esc(deltaVal || '--') + '</div></div>' +
       '</div>' +
       '<div class="jw-mini-recent-moment">' +
-        '<span>📍</span><span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (latestMoment ? _esc(latestMoment.text + ' (' + latestMoment.time + ')') : _esc(_tt('No moments logged yet', 'Aún no hay momentos registrados'))) + '</span>' +
+        '<span>📍</span><span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (latestMoment ? _esc(latestMoment.text + ' (' + latestMoment.time + ')') : _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.noMomentsYet', 'No moments logged yet')) || 'No moments logged yet'))) + '</span>' +
       '</div>' +
     '</div>' +
 
     '<!-- 2. Trip Header Banner (Editable Title, Desc & Photo URL) -->' +
     '<div class="jw-trip-banner-box">' +
-      '<div class="jw-trip-photo-preview" id="trip-cover-preview" title="' + _esc(_tt('Trip Cover Photo', 'Foto de portada del viaje')) + '">' + coverHtml + '</div>' +
+      '<div class="jw-trip-photo-preview" id="trip-cover-preview" title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripCoverPhoto', 'Trip Cover Photo')) || 'Trip Cover Photo')) + '">' + coverHtml + '</div>' +
       '<div class="jw-trip-info-fields">' +
-        '<input type="text" class="jw-trip-name-input" id="trip-name-input" value="' + _esc(state.tripName || '') + '" placeholder="' + _esc(_tt('Trip Name...', 'Nombre del viaje...')) + '" aria-label="' + _esc(_tt('Trip Title', 'Título del viaje')) + '" />' +
-        '<textarea class="jw-trip-desc-input" id="trip-desc-input" placeholder="' + _esc(_tt('Trip description, objectives, strategy...', 'Descripción del viaje, objetivos, estrategia...')) + '">' + _esc(state.tripDesc || '') + '</textarea>' +
+        '<input type="text" class="jw-trip-name-input" id="trip-name-input" value="' + _esc(state.tripName || '') + '" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripNamePlaceholder', 'Trip Name...')) || 'Trip Name...')) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripTitle', 'Trip Title')) || 'Trip Title')) + '" />' +
+        '<textarea class="jw-trip-desc-input" id="trip-desc-input" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripDescPlaceholder', 'Trip description, objectives, strategy...')) || 'Trip description, objectives, strategy...')) + '">' + _esc(state.tripDesc || '') + '</textarea>' +
         '<div class="jw-trip-photo-row">' +
           '<label for="trip-photo-url-input" class="jw-photo-label">' + _esc(dict.coverPhotoLabel) + '</label>' +
-          '<input type="text" class="jw-trip-photo-input" id="trip-photo-url-input" value="' + _esc(state.tripPhotoUrl || '') + '" placeholder="' + _esc(_tt('Paste image URL (https://images.unsplash.com/...)', 'Pega la URL de la imagen (https://images.unsplash.com/...)')) + '" />' +
-          '<button type="button" class="jw-photo-random-btn" id="trip-photo-random-btn" title="' + _esc(_tt('Random cover photo', 'Foto de portada aleatoria')) + '" aria-label="' + _esc(_tt('Random cover photo', 'Foto de portada aleatoria')) + '">🎲</button>' +
+          '<input type="text" class="jw-trip-photo-input" id="trip-photo-url-input" value="' + _esc(state.tripPhotoUrl || '') + '" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.imageUrlPlaceholder', 'Paste image URL (https://images.unsplash.com/...)')) || 'Paste image URL (https://images.unsplash.com/...)')) + '" />' +
+          '<button type="button" class="jw-photo-random-btn" id="trip-photo-random-btn" title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.randomCoverPhoto', 'Random cover photo')) || 'Random cover photo')) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.randomCoverPhoto', 'Random cover photo')) || 'Random cover photo')) + '">🎲</button>' +
         '</div>' +
       '</div>' +
     '</div>' +
@@ -1984,7 +1984,7 @@ function mountJournalWidget(slotEl, props) {
         '<!-- Top Day Nav Bar -->' +
         '<div class="jw-top-bar">' +
           '<div class="jw-topbar-left">' +
-            '<div class="jw-top-bar-title" id="active-day-display-title">📅 ' + _esc(_tt('Active Day Log', 'Registro del día activo')) + ' (' + _esc(_dayLabel(activeDayKey)) + ')</div>' +
+            '<div class="jw-top-bar-title" id="active-day-display-title">📅 ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.activeDayLog', 'Active Day Log')) || 'Active Day Log')) + ' (' + _esc(_dayLabel(activeDayKey)) + ')</div>' +
             autofillBtnHtml +
           '</div>' +
           '<div class="day-nav" id="jw-day-nav-container">';
@@ -2012,7 +2012,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">1</span><span class="icon">📸</span><h3>' + _esc(dict.sec3Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + (moments.length > 0 ? 'done' : '') + '" id="moments-count-badge">' + (moments.length > 0 ? _esc(_tt('{n} logged', '{n} registrados').replace('{n}', String(moments.length))) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (moments.length > 0 ? 'done' : '') + '" id="moments-count-badge">' + (moments.length > 0 ? _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.loggedCount', '{n} logged')) || '{n} logged').replace('{n}', String(moments.length))) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -2024,7 +2024,7 @@ function mountJournalWidget(slotEl, props) {
             '<div id="moments-container">';
 
   if (moments.length === 0) {
-    bodyHtml += '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">' + _esc(_tt('No trail moments logged yet. Tap a 1-Tap Log chip above or add below.', 'Aún no hay momentos registrados. Toca un chip de registro rápido arriba o añade uno abajo.')) + '</div>';
+    bodyHtml += '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.noTrailMomentsYet', 'No trail moments logged yet. Tap a 1-Tap Log chip above or add below.')) || 'No trail moments logged yet. Tap a 1-Tap Log chip above or add below.')) + '</div>';
   } else {
     for (var mi = 0; mi < moments.length; mi++) {
       var m = moments[mi];
@@ -2244,13 +2244,13 @@ function mountJournalWidget(slotEl, props) {
               '<button type="button" class="pill-btn ' + (fcPill === 'Gusts' ? 'active' : '') + '" data-actual-weather="Gusts"><span class="pill-emo">💨</span>' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.weather.gusts', 'Gusts')) || 'Gusts')) + '</button>' +
             '</div>' +
             '<div class="picker-row">' +
-              '<span class="picker-lbl">Min Temp</span>' +
-              '<input type="range" class="slider-ctl" id="jw-min-temp-slider" min="-10" max="30" step="1" value="' + (fcMinNum != null ? fcMinNum : 0) + '" aria-label="Min temp" />' +
+              '<span class="picker-lbl">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.minTemp', 'Min Temp')) || 'Min Temp')) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-min-temp-slider" min="-10" max="30" step="1" value="' + (fcMinNum != null ? fcMinNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.minTempAria', 'Min temp')) || 'Min temp')) + '" />' +
               '<span class="slider-val">' + _esc(_formatUnit(fcMin, '°C', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="picker-row">' +
-              '<span class="picker-lbl">Max Temp</span>' +
-              '<input type="range" class="slider-ctl" id="jw-max-temp-slider" min="0" max="45" step="1" value="' + (fcMaxNum != null ? fcMaxNum : 0) + '" aria-label="Max temp" />' +
+              '<span class="picker-lbl">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.maxTemp', 'Max Temp')) || 'Max Temp')) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-max-temp-slider" min="0" max="45" step="1" value="' + (fcMaxNum != null ? fcMaxNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.maxTempAria', 'Max temp')) || 'Max temp')) + '" />' +
               '<span class="slider-val">' + _esc(_formatUnit(fcMax, '°C', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="jw-gear-delta-box jw-hyd-delta">' +
@@ -2260,7 +2260,7 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n7" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n7">' +
-            '<textarea id="jw-weather-notes" placeholder="Sky clarity / wind observations…">' + _esc(dayData.weatherNotes || '') + '</textarea>' +
+            '<textarea id="jw-weather-notes" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.weatherNotesPlaceholder', 'Sky clarity / wind observations…')) || 'Sky clarity / wind observations…')) + '">' + _esc(dayData.weatherNotes || '') + '</textarea>' +
           '</div>' +
         '</article>' +
 
@@ -2283,7 +2283,7 @@ function mountJournalWidget(slotEl, props) {
             // weight is the day's own measurement.
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.actual) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-actual-weight-slider" min="0" max="15" step="0.1" value="' + (actualWeightNum != null ? actualWeightNum : 0) + '" aria-label="Actual kg" />' +
+              '<input type="range" class="slider-ctl" id="jw-actual-weight-slider" min="0" max="15" step="0.1" value="' + (actualWeightNum != null ? actualWeightNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.actualKgAria', 'Actual kg')) || 'Actual kg')) + '" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.actualWeight, 'kg', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="jw-gear-delta-box jw-hyd-delta">' +
@@ -2293,7 +2293,7 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n8" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n8">' +
-            '<textarea id="jw-gear-notes" placeholder="Gear MVP & dead weight lessons…">' + _esc(dayData.gearNotes || '') + '</textarea>' +
+            '<textarea id="jw-gear-notes" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.gearLessonsPlaceholder', 'Gear MVP & dead weight lessons…')) || 'Gear MVP & dead weight lessons…')) + '">' + _esc(dayData.gearNotes || '') + '</textarea>' +
           '</div>' +
         '</article>' +
 
@@ -2310,12 +2310,12 @@ function mountJournalWidget(slotEl, props) {
             hydMealsHtml +
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.water) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-water-slider" min="0" max="6" step="0.1" value="' + (waterNum != null ? waterNum : 0) + '" aria-label="Water liters" />' +
+              '<input type="range" class="slider-ctl" id="jw-water-slider" min="0" max="6" step="0.1" value="' + (waterNum != null ? waterNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.waterLitersAria', 'Water liters')) || 'Water liters')) + '" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.waterConsumed, 'L', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.electrolytes) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-electrolytes-slider" min="0" max="10" step="1" value="' + (electroNum != null ? electroNum : 0) + '" aria-label="Electrolyte tabs" />' +
+              '<input type="range" class="slider-ctl" id="jw-electrolytes-slider" min="0" max="10" step="1" value="' + (electroNum != null ? electroNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.electrolyteTabsAria', 'Electrolyte tabs')) || 'Electrolyte tabs')) + '" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.electrolytes, 'tabs', dict.notSet)) + '</span>' +
             '</div>' +
             // Plan vs logged, the same box the Gear card uses — the plan's water
@@ -2327,17 +2327,17 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jw-nutrition-kicker">' + _esc(_tt('Nutrition', 'Nutrición')) + '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.calories) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-calories-slider" min="0" max="4000" step="50" value="' + (calNum != null ? calNum : 0) + '" aria-label="Calories kcal" />' +
+              '<input type="range" class="slider-ctl" id="jw-calories-slider" min="0" max="4000" step="50" value="' + (calNum != null ? calNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.caloriesKcalAria', 'Calories kcal')) || 'Calories kcal')) + '" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionCalories, 'kcal', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.protein) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-protein-slider" min="0" max="300" step="5" value="' + (protNum != null ? protNum : 0) + '" aria-label="Protein grams" />' +
+              '<input type="range" class="slider-ctl" id="jw-protein-slider" min="0" max="300" step="5" value="' + (protNum != null ? protNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.proteinGramsAria', 'Protein grams')) || 'Protein grams')) + '" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionProtein, 'g', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.food) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-food-slider" min="0" max="6" step="0.1" value="' + (foodNum != null ? foodNum : 0) + '" aria-label="Food weight kg" />' +
+              '<input type="range" class="slider-ctl" id="jw-food-slider" min="0" max="6" step="0.1" value="' + (foodNum != null ? foodNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.foodWeightKgAria', 'Food weight kg')) || 'Food weight kg')) + '" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionFoodKg, 'kg', dict.notSet)) + '</span>' +
             '</div>' +
             // …and the same comparison for the day's energy, since calories are
@@ -2351,7 +2351,7 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n9" title="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.addNote', 'Add note')) || 'Add note') + '">+</button>' +
           '<div class="note-drawer" id="n9">' +
-            '<textarea id="jw-hydration-notes" placeholder="Water source flow reliability notes…">' + _esc(dayData.hydrationNotes || '') + '</textarea>' +
+            '<textarea id="jw-hydration-notes" placeholder="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.waterSourceNotesPlaceholder', 'Water source flow reliability notes…')) || 'Water source flow reliability notes…')) + '">' + _esc(dayData.hydrationNotes || '') + '</textarea>' +
           '</div>' +
         '</article>' +
         _pitchMarkup(dayData, dict) +
