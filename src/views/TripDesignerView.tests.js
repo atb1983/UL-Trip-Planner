@@ -14581,8 +14581,14 @@ async function runTests() {
       'wiring: the retired tile has no click branch');
     // (e) Source contract: no discovery gate remains in the designer
     //     (both the sync-gate and the click-handler guard are gone).
-    t.assert(!/tdIsPluginEnabled\('discovery'\)/.test(mjsSrc),
-      'source: no plugin_discovery gate remains in TripDesignerView.mjs');
+    // (The ONE discovery read that remains is the section-expansion rule in
+    // starting.mjs — a layout decision, not a gate over the recommended chips
+    // or the retired tile. Pin its home so a second gate cannot creep back in.)
+    const startingSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'starting.mjs'), 'utf8');
+    t.assert(!/tdIsPluginEnabled\('discovery'\)/.test(mjsSrc.replace(startingSrc, '')),
+      'source: no discovery gate on the preset/chip surfaces remains');
+    t.assert(/tdIsPluginEnabled\('discovery'\)/.test(startingSrc),
+      'the only discovery read is the section-expansion rule (starting.mjs)');
   });
 
   // User request: the 🪄 recommended START / DURATION WHEN chips derive
@@ -15310,6 +15316,51 @@ async function runTests() {
     const whenSec = sb.canvas.querySelector('#td-sec-when');
     t.assert(whenSec && !whenSec.classList.contains('collapsed'),
       'filled When EXPANDS after the suggested pick (user request)');
+  });
+
+  // User request: with the Trip Ideas plugin OFF the designer opens with every
+  // section EXPANDED. There is no presets banner and no ideas row to guide a
+  // reader through a collapsed roadmap, so the form shows itself instead of
+  // five headlines — and Reset keeps the same rule, because it passes through
+  // the same starting-point seam. With the plugin on, the compact roadmap
+  // stays the default (the contrast assertion at the end).
+  await tester.group('TripDesignerView: no Trip Ideas plugin → every section opens on entry', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.win.localStorage.setItem('plugin_discovery', 'false');
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    for (const id of ['where', 'what', 'who', 'when', 'details']) {
+      const sec = sb.canvas.querySelector('#td-sec-' + id);
+      const hdr = sec && sec.querySelector('.sec-h');
+      t.assert(sec && !sec.classList.contains('collapsed'),
+        'Trip Ideas off: ' + id + ' opens on mount');
+      t.assert(hdr && hdr.getAttribute('aria-expanded') === 'true',
+        'Trip Ideas off: ' + id + ' header says expanded (class + aria agree)');
+    }
+    const formsHost = sb.canvas.querySelector('.td-canvas-forms');
+    t.assert(formsHost && formsHost.classList.contains('td-start-chosen'),
+      'Trip Ideas off: the roadmap gate is released (the form is open, not a roadmap)');
+    // Reset passes through the same seam — a fresh trip in this configuration
+    // is still fully shown, never a collapsed roadmap.
+    sb.sandbox.tdSetStartingPoint(sb.canvas, false);
+    const whereReset = sb.canvas.querySelector('#td-sec-where');
+    const whereResetHdr = whereReset && whereReset.querySelector('.sec-h');
+    t.assert(whereReset && !whereReset.classList.contains('collapsed'),
+      'Trip Ideas off: Reset keeps the sections open');
+    t.assert(whereResetHdr && whereResetHdr.getAttribute('aria-expanded') === 'true',
+      'Trip Ideas off: Reset keeps the header aria in step');
+
+    // Contrast: with the plugin on, the compact roadmap is still the default.
+    const sbOn = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbOn);
+    sbOn.sandbox.window.globalMountTripDesignerView(sbOn.canvas);
+    const whereOn = sbOn.canvas.querySelector('#td-sec-where');
+    const whereOnHdr = whereOn && whereOn.querySelector('.sec-h');
+    t.assert(whereOn && whereOn.classList.contains('collapsed'),
+      'Trip Ideas on: the compact roadmap stays the default');
+    t.assert(whereOnHdr && whereOnHdr.getAttribute('aria-expanded') === 'false',
+      'Trip Ideas on: the collapsed header says collapsed');
   });
 
   // Group — Roadmap spine measurement (user request: a nice vertical rail

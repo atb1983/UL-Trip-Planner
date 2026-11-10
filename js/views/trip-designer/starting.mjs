@@ -10,16 +10,33 @@ globalThis.tdSetStartingPoint = function tdSetStartingPoint(canvasEl, chosen, op
   // whose required fields are still missing. Custom / fresh roadmap /
   // Reset pass attention:false (or omit it).
   globalThis.tdAttentionEnabled = !!(opts && opts.attention);
+  // With the Trip Ideas engine OFF there is no presets banner, no ideas row
+  // and no suggested trip to guide a reader through a collapsed roadmap, so
+  // the form opens fully EXPANDED instead (user request). Read here because
+  // this function is the ONE seam that collapses the roadmap — mount entry and
+  // Reset both pass through it, so the two can never disagree.
+  var ideasOff = false;
+  try {
+    ideasOff = (typeof tdIsPluginEnabled === 'function') && tdIsPluginEnabled('discovery') === false;
+  } catch (_) { ideasOff = false; }
   for (var i = 0; i < TD_FORM_SECTION_IDS.length; i++) {
     var sec = canvasEl.querySelector(TD_FORM_SECTION_IDS[i]);
     if (!sec) continue;
     if (!tdStartingPointChosen) {
       // Compact roadmap: no starting point chosen yet — collapse every
-      // section body so the form reads as a numbered overview.
-      sec.classList.add('collapsed');
+      // section body so the form reads as a numbered overview. Without the
+      // Trip Ideas plugin the roadmap has nothing to point at, so it opens.
+      sec.classList.toggle('collapsed', !ideasOff);
     } else if (opts && opts.expand && opts.expand.indexOf(TD_FORM_SECTION_IDS[i]) !== -1) {
       // Reveal exactly the sections the chosen starting point filled.
       sec.classList.remove('collapsed');
+    }
+    // aria-expanded mirrors the class here too: the headers are wired BEFORE
+    // this runs on mount, so a state applied only here would leave the
+    // disclosure saying the opposite of what is on screen.
+    var secHdr = sec.querySelector('.sec-h');
+    if (secHdr && secHdr.setAttribute) {
+      secHdr.setAttribute('aria-expanded', sec.classList.contains('collapsed') ? 'false' : 'true');
     }
   }
   // Fresh roadmap / Reset (no starting point) dismisses every open inline
@@ -34,7 +51,10 @@ globalThis.tdSetStartingPoint = function tdSetStartingPoint(canvasEl, chosen, op
   // by the preset stay collapsed, and their badges must NOT keep glowing.
   var formsHost = canvasEl.querySelector('.td-canvas-forms');
   if (formsHost && formsHost.classList) {
-    formsHost.classList.toggle('td-start-chosen', !!tdStartingPointChosen);
+    // `ideasOff` also releases the gate: the pulse/attention treatment belongs
+    // to the collapsed roadmap, and with every section open there is no roadmap
+    // left to point at.
+    formsHost.classList.toggle('td-start-chosen', !!tdStartingPointChosen || ideasOff);
   }
   // Keep the When summary bar in step with the seeded values (mount with a
   // draft, preset fills, Reset) — no timing-panel input exists to mirror.
