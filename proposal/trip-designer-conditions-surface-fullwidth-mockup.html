@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Trip Conditions Surface — Full-width Responsive Mockup (Proposal)</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #121b2f;
+      --panel: rgba(255,255,255,0.02);
+      --panel2: rgba(15,23,42,0.45);
+      --line: rgba(148,163,184,0.18);
+      --line2: rgba(148,163,184,0.28);
+      --text: #e5edf8;
+      --muted: #94a3b8;
+      --soft: #64748b;
+      --warn: #fbbf24;
+      --warn-bg: rgba(251,191,36,0.12);
+      --risk-bg: rgba(251,113,133,0.12);
+      --focus: 0 0 0 2px rgba(103,232,249,.45);
+      --r: 14px; --rs: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 20px;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text); line-height: 1.35;
+      background: radial-gradient(1200px 520px at 15% -10%, #13203a 0%, var(--bg) 55%);
+    }
+    .page { max-width: 1200px; margin: 0 auto; display: grid; gap: 14px; }
+    .intro {
+      color: var(--muted); font-size: 13px; border: 1px solid var(--line); border-radius: 12px;
+      padding: 12px 14px; background: rgba(255,255,255,0.03);
+    }
+    .intro strong { color: var(--text); }
+    .intro ul { margin: 8px 0 0 18px; padding: 0; }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)), var(--card);
+      border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
+      box-shadow: 0 10px 28px rgba(2,6,23,.28);
+    }
+    .head {
+      padding: 12px 14px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .title-wrap { display: flex; align-items: center; gap: 8px; }
+    .ico { font-size: 14px; opacity: .7; filter: saturate(.6); }
+    .title { margin: 0; font-size: 15px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn, .chip {
+      font: inherit; cursor: pointer; border: 1px solid var(--line2); color: var(--text); background: rgba(255,255,255,0.03);
+    }
+    .btn { border-radius: 10px; padding: 7px 11px; font-size: 12px; font-weight: 700; min-height: 36px; display: inline-flex; align-items: center; gap: 6px; }
+    .btn.warn { background: #fcd34d; color: #3b2a04; border-color: transparent; }
+    .btn.primary { background: linear-gradient(180deg,#67e8f9,#22d3ee); color:#082f49; border-color: transparent; }
+    .btn:hover, .chip:hover { background: rgba(255,255,255,0.06); border-color: rgba(148,163,184,.45); }
+    .btn:focus-visible, .chip:focus-visible, summary:focus-visible { outline: none; box-shadow: var(--focus); }
+    .pill { font-size: 10px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; }
+    .pill.stale { background: #fcd34d; color: #3b2a04; }
+
+    .body { padding: 14px; display: grid; gap: 12px; }
+    .top-grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; }
+    @media (max-width: 980px) { .top-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 720px) { .top-grid { grid-template-columns: 1fr; } .head { align-items: flex-start; } }
+
+    .block { border: 1px solid var(--line); border-radius: var(--rs); background: var(--panel); padding: 12px; display: grid; gap: 8px; align-content: start; }
+    .label { font-size: 10px; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; font-weight: 800; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .value { font-size: 13px; font-weight: 700; }
+    .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { border-radius: 999px; padding: 6px 10px; font-size: 11px; font-weight: 700; color: var(--muted); min-height: 32px; }
+    .chip[aria-pressed="true"] { color: #082f49; background: #67e8f9; border-color: transparent; }
+    .sel-note { font-size: 12px; color: #cffafe; background: rgba(34,211,238,.1); border: 1px solid rgba(34,211,238,.22); border-radius: 8px; padding: 8px 10px; }
+
+    .cond-main { display: flex; align-items: center; gap: 12px; }
+    .cond-ico { font-size: 30px; line-height: 1; opacity: .85; filter: saturate(.75); }
+    .temp { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+    .feel { font-size: 13px; color: var(--muted); }
+    .metrics { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+    .metric { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: var(--panel2); }
+    .metric .k { font-size: 10px; color: var(--soft); text-transform: uppercase; letter-spacing: .04em; font-weight: 800; }
+    .metric .v { font-size: 14px; font-weight: 700; margin-top: 3px; }
+    .metric .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .reco-title { margin: 0; font-size: 13px; font-weight: 700; }
+    .reco { display: grid; gap: 8px; }
+    .reco-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--panel2); display: grid; gap: 8px; }
+    .reco-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .reco-k { font-size: 10px; color: var(--soft); text-transform: uppercase; letter-spacing: .04em; font-weight: 800; }
+    .reco-v { font-size: 14px; font-weight: 700; }
+    .reco-s { font-size: 12px; color: var(--muted); }
+    .note { font-size: 12px; color: #fde68a; background: var(--warn-bg); border: 1px solid rgba(251,191,36,.25); border-radius: 10px; padding: 8px 10px; }
+
+    .details-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+    @media (max-width: 980px) { .details-grid { grid-template-columns: 1fr; } }
+    details { border: 1px solid var(--line); border-radius: var(--rs); background: var(--panel); overflow: hidden; }
+    summary { list-style: none; cursor: pointer; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
+    summary::-webkit-details-marker { display: none; }
+    .sum-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sum-meta { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .count { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; color: #fecdd3; background: rgba(251,113,133,.18); border: 1px solid rgba(251,113,133,.35); }
+    .count.good { color: #bbf7d0; background: rgba(52,211,153,.15); border-color: rgba(52,211,153,.3); }
+    .chev { color: var(--soft); transition: transform .15s ease; }
+    details[open] .chev { transform: rotate(180deg); }
+    .detail-body { padding: 0 12px 12px; display: grid; gap: 8px; }
+    .risk { font-size: 12px; color: #ffe4e6; background: var(--risk-bg); border: 1px solid rgba(251,113,133,.25); border-radius: 10px; padding: 9px 10px; }
+    .risk b { color: #fff1f2; }
+    .row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+    .row .k { font-size: 12px; color: var(--muted); }
+    .row .v { font-size: 12px; color: var(--text); font-weight: 700; text-align: right; }
+    .row .v.left { text-align: left; font-weight: 600; }
+    .foot { font-size: 12px; color: var(--soft); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="intro" aria-label="Mockup notes">
+      <strong>Full-width responsive mockup:</strong> same improved Trip Conditions hierarchy (progressive clarity, no repetition, multi-day/multi-location aware) using available screen width. Adapts down to narrow layouts.
+      <ul>
+        <li><strong>Wide screens:</strong> context, core conditions, and recommendations share the top row; detailed sections can expand side-by-side when space allows.</li>
+        <li><strong>Narrow screens:</strong> stacks cleanly into a single column (rail/mobile friendly) without losing functionality.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-label="Trip conditions">
+      <header class="head">
+        <div class="title-wrap">
+          <span class="ico" aria-hidden="true">☀</span>
+          <div>
+            <h1 class="title">Trip conditions</h1>
+            <div class="sub">Selected scope · selection-driven readout (no duplicated details)</div>
+          </div>
+        </div>
+        <div class="actions">
+          <span class="pill stale">Stale · updated 2h ago</span>
+          <button type="button" class="btn warn">↻ Refresh</button>
+          <button type="button" class="btn">⛶ Full forecast</button>
+        </div>
+      </header>
+
+      <div class="body">
+        <div class="top-grid">
+          <section class="block" aria-label="Context">
+            <div class="label">Location</div>
+            <div class="chip-row" role="group" aria-label="Forecast location">
+              <button type="button" class="chip" aria-pressed="false">Start · Ciudad Real</button>
+              <button type="button" class="chip" aria-pressed="true">Stop 1 · Valdepeñas</button>
+              <button type="button" class="chip" aria-pressed="false">End · Almagro</button>
+            </div>
+            <div class="label" style="margin-top:4px">Scope</div>
+            <div class="chip-row" role="group" aria-label="Scope">
+              <button type="button" class="chip" aria-pressed="false">Now</button>
+              <button type="button" class="chip" aria-pressed="false">Trip</button>
+              <button type="button" class="chip" aria-pressed="false">D1 Nov 10</button>
+              <button type="button" class="chip" aria-pressed="true">D2 Nov 11</button>
+              <button type="button" class="chip" aria-pressed="false">D3 Nov 12</button>
+            </div>
+            <div class="meta">Trip window: <b style="color:var(--text)">Nov 10–12</b> · 3 days · 3 points</div>
+            <div class="sel-note"><b>Showing:</b> Stop 1 (Valdepeñas) · Day 2 (Nov 11)</div>
+          </section>
+
+          <section class="block" aria-label="Core conditions">
+            <div class="cond-main">
+              <div class="cond-ico" aria-hidden="true">🌦</div>
+              <div>
+                <div class="temp">14–17°C</div>
+                <div class="feel">Feels 13°C · Showers possible</div>
+              </div>
+            </div>
+            <div class="metrics" aria-label="Key metrics">
+              <div class="metric"><div class="k">Wind</div><div class="v">18–24 km/h</div><div class="s">Gusts 42 km/h</div></div>
+              <div class="metric"><div class="k">Rain</div><div class="v">20–70%</div><div class="s">~0.6 mm / 3h peak</div></div>
+            </div>
+            <div class="foot">Essential metrics for the selected location/day. Extended detail below on demand.</div>
+          </section>
+
+          <section class="block" aria-label="Recommendations">
+            <h2 class="reco-title">Plan adjustments (Day 2)</h2>
+            <div class="reco">
+              <div class="reco-item">
+                <div class="reco-top"><span class="reco-k">Start</span><span class="reco-v">08:40</span></div>
+                <div class="reco-s">Drier window at Stop 1 before rain risk rises</div>
+                <button type="button" class="btn primary">Apply start</button>
+              </div>
+              <div class="reco-item">
+                <div class="reco-top"><span class="reco-k">Return</span><span class="reco-v">15:10</span></div>
+                <div class="reco-s">Return before evening gusts on exposed sections</div>
+                <button type="button" class="btn primary">Apply return</button>
+              </div>
+            </div>
+            <div class="note">Rain risk rises mid-afternoon at this stop (70%).</div>
+          </section>
+        </div>
+
+        <div class="details-grid" aria-label="Supporting details">
+          <details open>
+            <summary>
+              <span class="sum-left">Risks & advisories <span class="count">3</span></span>
+              <span class="sum-meta">Trip summary <span class="chev" aria-hidden="true">▾</span></span>
+            </summary>
+            <div class="detail-body">
+              <div class="risk"><b>Day 2 · Stop 1:</b> gusts to 42 km/h on exposed sections.</div>
+              <div class="risk"><b>Day 2 afternoon:</b> rain probability up to 70%.</div>
+              <div class="risk"><b>Day 3 · End:</b> cooler morning (feels 9°C).</div>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <span class="sum-left">Trip score <span class="count good">74/100</span></span>
+              <span class="sum-meta">Some caution <span class="chev" aria-hidden="true">▾</span></span>
+            </summary>
+            <div class="detail-body">
+              <div class="row"><span class="k">Verdict</span><span class="v" style="color:#fbbf24">Some caution needed</span></div>
+              <div class="row"><span class="k">Why</span><span class="v left">Mixed conditions across days/points; check Day 2 risks before departure.</span></div>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <span class="sum-left">By location & day</span>
+              <span class="sum-meta">Envelope/route <span class="chev" aria-hidden="true">▾</span></span>
+            </summary>
+            <div class="detail-body">
+              <div class="row"><span class="k">Trip envelope</span><span class="v">9–19°C · wind 42 km/h · rain possible D2</span></div>
+              <div class="row"><span class="k">Start · Ciudad Real</span><span class="v">D1 15–19°C · low risk</span></div>
+              <div class="row"><span class="k">Stop 1 · Valdepeñas</span><span class="v">D2 14–17°C · showers/gusts</span></div>
+              <div class="row"><span class="k">End · Almagro</span><span class="v">D3 9–16°C · cool AM</span></div>
+              <div class="row"><span class="k">Confidence</span><span class="v">Cached (stale) · mixed coverage</span></div>
+              <div class="foot">One summary for all days/points — main readout above stays selection-specific.</div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
