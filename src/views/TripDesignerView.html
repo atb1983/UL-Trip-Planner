@@ -223,6 +223,18 @@
      gone with the hover disclosures (audit 2026-11-10): every line is printed
      now, so an affordance promising hidden detail would be a lie. */
   .td-env-band--has-more .td-env-band-cap { border-bottom: 0; }
+
+  /* COMPACT CARD IN THE TRIP DESIGNER (user request 2026-11-10).
+     The designer is where the trip is being DEFINED, so its conditions card
+     states the trip-wide weather and offers nothing to browse: no location
+     chips and no day tabs. The full card — chips, per-day scope — stays for
+     Active Trip and the Briefing, which mount this same markup; the class is
+     added by globalMountTripDesignerView, never by the shared template, so a
+     host that wants the switchers keeps them. Hiding (not removing) is what
+     keeps the one renderer honest: the chips and day row are still painted by
+     their owners, they just are not offered on this surface. */
+  .td-env-compact #td-env-day-row,
+  .td-env-compact .td-env-loc-row-inner { display: none; }
   .td-env-band-lbl {
     font-size: 8.5px;
     font-weight: 800;

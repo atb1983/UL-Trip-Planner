@@ -172,6 +172,18 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   if (typeof canvasEl.setAttribute === 'function') canvasEl.setAttribute('data-td-booting', '');
   canvasEl.innerHTML = localized;
 
+  // COMPACT CONDITIONS CARD (user request 2026-11-10): the designer states the
+  // trip-wide weather and offers nothing to browse — no location chips, no day
+  // tabs. The class is added HERE, not in the shared template: Active Trip and
+  // the Briefing mount the same markup, keep both switchers, and must not
+  // inherit this. `.td-env-compact` hides the two rows (TripDesignerView.html)
+  // and the freshness line then names the place itself, because the chip that
+  // used to state it is not on screen.
+  (function () {
+    var envCard = canvasEl.querySelector('#td-canvas-env');
+    if (envCard && envCard.classList) envCard.classList.add('td-env-compact');
+  })();
+
   // Navigation transition (user request): entering the Trip Designer
   // derives its direction from the previous mode — deployed → back (slide
   // in from the left), dashboard → forward (slide in from the right).

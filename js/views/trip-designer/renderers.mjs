@@ -930,7 +930,14 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     // accessible name (designer.env.loc.aria). Without a choice there is no
     // chip, so the line keeps the place: a bare "—" beside a temperature reads
     // as a loaded card with no location.
-    var hasChoice = (typeof tdEnvLocHasChoice === 'function') ? tdEnvLocHasChoice(state) : false;
+    // The TRIP DESIGNER mounts this card in its compact form (no chips — the
+    // designer is where the trip is being defined, not where you browse
+    // places), so the place has to be stated on the status line again: with a
+    // choice the pressed chip says it, and there is no chip on that surface.
+    var compactEnv = !!(card.classList && typeof card.classList.contains === 'function'
+      && card.classList.contains('td-env-compact'));
+    var hasChoice = !compactEnv
+      && ((typeof tdEnvLocHasChoice === 'function') ? tdEnvLocHasChoice(state) : false);
     // Missing-forecast badge on the STATUS line for the single-location case
     // (no chip to carry it). With a choice each chip badges its own place, so
     // a second badge here would restate the pressed chip. Cleared by the next
