@@ -10165,8 +10165,12 @@ function _gpRunPackAll(names, opts) {
       '.gp-sub-sec { padding:4px 8px 2px; } ' +
       '.gp-sub-sec + .gp-sub-sec { border-top:1px dashed rgba(255,255,255,0.05); margin-top:4px; } ' +
       '.gp-sub-empty-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:5px 10px 7px; } ' +
-      '.gp-sub-chip { font-size:9.5px; font-weight:750; letter-spacing:0.3px; padding:3px 10px; border-radius:99px; border:1px dashed rgba(16,185,129,0.32); background:rgba(16,185,129,0.06); color:var(--success,#10b981); cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
-      '.gp-sub-chip:hover { background:rgba(16,185,129,0.16); border-style:solid; border-color:rgba(16,185,129,0.55); transform:translateY(-1px); } ' +
+      // Quiet "add" affordance (user request: grey it down): these chips are a
+      // SUGGESTION for an empty sub-group, not an action competing with the
+      // green gear rows above them, so they take neutral border/surface/text
+      // instead of the success accent. The ✚ glyph inherits the same tone.
+      '.gp-sub-chip { font-size:9.5px; font-weight:750; letter-spacing:0.3px; padding:3px 10px; border-radius:99px; border:1px dashed rgba(148,163,184,0.32); background:rgba(148,163,184,0.06); color:var(--text-tertiary,#64748b); cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
+      '.gp-sub-chip:hover { background:rgba(148,163,184,0.16); border-style:solid; border-color:rgba(148,163,184,0.50); color:var(--text-secondary,#94a3b8); transform:translateY(-1px); } ' +
       '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
       '.gp-item { display:flex; align-items:center; gap:9px; padding:8px 12px; min-height:40px; margin:2px 4px; border-radius:10px; border:1px solid transparent; cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
       // The card's lower edge is not a row's edge: without this the last row sat
