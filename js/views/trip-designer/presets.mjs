@@ -361,6 +361,44 @@ globalThis.tdSuggestionArchetypes = function tdSuggestionArchetypes() {
   return globalThis.TD_SUGGESTION_ARCHETYPES;
 };
 
+// The ONE ideas surface. The quick chips are SHAPES (activity · duration ·
+// distance) dressed with a real place when the user has one; the ideas
+// themselves — themes, sky events, featured places — live in the Inspiration
+// engine. This is the seam that sends a reader there instead of growing a
+// second, weaker generator in the designer (user report 2026-11-10: "the trip
+// idea and the quick presets are doing the same job"). The Surprise modal stays
+// the fallback for a build that has no full-panel seam.
+globalThis.tdOpenIdeas = function tdOpenIdeas(canvasEl) {
+  if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+    try { window.globalOpenWidgetFullPanel('Inspiration'); return; } catch (_) { /* fall through */ }
+  }
+  if (typeof window !== 'undefined' && typeof window.__tdOpenSurpriseModal === 'function') {
+    try { window.__tdOpenSurpriseModal(); } catch (_) { /* best-effort */ }
+  }
+};
+
+// Two statements the row can make about itself — a note and the one link to
+// the real ideas surface. Local functions, not globals: they exist only while
+// the row is being built.
+function _tdAppendIdeasNote(container, key, fallback) {
+  var note = document.createElement('span');
+  note.className = 'td-suggested-note';
+  note.textContent = (typeof tdI18nText === 'function') ? tdI18nText(key, fallback) : fallback;
+  container.appendChild(note);
+}
+
+function _tdAppendMoreIdeas(container, canvasEl) {
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'td-suggested-more';
+  btn.textContent = (typeof tdI18nText === 'function')
+    ? tdI18nText('designer.presets.moreIdeas', 'More ideas') : 'More ideas';
+  btn.addEventListener('click', function () {
+    if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
+  });
+  container.appendChild(btn);
+}
+
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
   if (!canvasEl) return;
   var container = canvasEl.querySelector('#td-suggested-presets');
@@ -425,10 +463,18 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   }
   // Nothing available (every activity switched off): hide the row entirely
   // rather than resurrecting an unavailable chip.
+  // AN EMPTY ROW MUST SAY WHY (user report 2026-11-10: the row "doesn't tell
+  // you if there is not a suggested destination"). It used to vanish without a
+  // word, which reads as a broken feature. Now it states the reason and offers
+  // the surface that can actually answer it — the Inspiration ideas engine —
+  // instead of resurrecting a chip for an activity the user switched off.
   if (suggestions.length === 0) {
     var emptySep = canvasEl.querySelector('#td-suggested-sep');
-    if (emptySep) emptySep.style.display = 'none';
-    container.style.display = 'none';
+    if (emptySep) emptySep.style.display = '';
+    container.style.display = '';
+    _tdAppendIdeasNote(container, 'designer.presets.noneAvailable',
+      'No ideas for your active activities');
+    _tdAppendMoreIdeas(container, canvasEl);
     return;
   }
 
@@ -506,6 +552,12 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
       sug.desc = sug.durationDays + 'd · ' + sug.distance + 'km';
     } else {
       sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
+    }
+    // A chip with no destination is a SHAPE, not an idea: say so on the chip
+    // itself, not only in its popover (user report 2026-11-10).
+    if (!sug.dest) {
+      sug.desc += ' \u00B7 ' + ((typeof tdI18nText === 'function')
+        ? tdI18nText('designer.presets.pickPlace', 'pick a place') : 'pick a place');
     }
   }
 
@@ -731,6 +783,15 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     })(s, homeOrigin, btn));
 
     container.appendChild(btn);
+  }
+
+  // No saved place to build an idea on: the chips above are shapes, and the
+  // row says so once (user report 2026-11-10) instead of leaving the reader to
+  // guess why none of them carries a destination.
+  if (destPool.length === 0) {
+    _tdAppendIdeasNote(container, 'designer.presets.noPlaces',
+      'Ideas start from a place you save');
+    _tdAppendMoreIdeas(container, canvasEl);
   }
 
   // Show the suggested separator. THIS function is its one owner: the empty
