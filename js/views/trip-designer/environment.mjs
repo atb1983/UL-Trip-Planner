@@ -716,17 +716,33 @@ globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
     : function (key, fallback) { return fallback || key; };
   var sum = (typeof tdTripEnvelopeSummary === 'function') ? tdTripEnvelopeSummary(env) : null;
   if (!sum) { row.hidden = true; return; }
-  var parts = [
-    '\uD83E\uDDED ' + t('designer.env.envelope.title', 'Whole trip'),
-    sum.tempText,
-    '\uD83D\uDCA8 ' + sum.windText
-  ];
-  // Peak precipitation AMOUNT on the route, beside the wind it falls with —
-  // mm per 3h block, the same unit the Conditions tile and the risk rows use.
-  // Omitted entirely when no reading states one (never "0 mm").
-  if (sum.precipText) parts.push('\uD83D\uDCA7 ' + sum.precipText);
-  if (sum.basis !== 'forecast') parts.splice(1, 0, sum.basisLabel);
-  if (sum.reanchored) parts.push('\uD83D\uDCCD ' + sum.reanchoredLabel);
+  // WHICH SCOPE this line is speaking to. On the WHOLE-TRIP scope the hero row
+  // directly above already states that window's temp range, peak wind and rain
+  // amount, so repeating them here made one band state one fact twice (user
+  // request 2026-11-10: "remove duplication"). The envelope is the only place
+  // that can state the basis, the samples beyond the horizon, the reused
+  // forecasts, the near-day band and a remaining-route re-anchor — so on that
+  // scope it keeps those notes and drops the readings. Nothing of its own left
+  // = pure repetition, so the row is hidden.
+  var _scopeState = card.__tdEnvState || null;
+  var _windowScope = false;
+  if (_scopeState && typeof tdEnvPreviewIsNow === 'function'
+      && typeof tdEnvPreviewDayIndex === 'function') {
+    _windowScope = !tdEnvPreviewIsNow(_scopeState) && tdEnvPreviewDayIndex(_scopeState) < 0;
+  }
+  var parts = ['\uD83E\uDDED ' + t('designer.env.envelope.title', 'Whole trip')];
+  // Any fact the hero cannot state makes this line worth keeping on the
+  // window scope; without one it is a restatement of the row above.
+  var _hasNote = false;
+  if (!_windowScope) {
+    parts.push(sum.tempText, '\uD83D\uDCA8 ' + sum.windText);
+    // Peak precipitation AMOUNT on the route, beside the wind it falls with —
+    // mm per 3h block, the same unit the Conditions tile and the risk rows use.
+    // Omitted entirely when no reading states one (never "0 mm").
+    if (sum.precipText) parts.push('\uD83D\uDCA7 ' + sum.precipText);
+  }
+  if (sum.basis !== 'forecast') { parts.splice(1, 0, sum.basisLabel); _hasNote = true; }
+  if (sum.reanchored) { parts.push('\uD83D\uDCCD ' + sum.reanchoredLabel); _hasNote = true; }
   // The envelope's HAZARDS are deliberately NOT printed here (v2 dedupe):
   // tdEnvDeriveRisks already folds every one of them into the ONE warning
   // list (with its own "… on the route" copy), so joining them onto this
@@ -737,12 +753,14 @@ globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
   if (sum.outOfRange > 0 && sum.basis !== 'complete') {
     text += ' \u00B7 ' + t('designer.env.envelope.outOfRange', '{n} beyond forecast')
       .replace('{n}', String(sum.outOfRange));
+    _hasNote = true;
   }
   // The reuse rule is stated, not silent: when places are close enough to
   // share one forecast the footnote says so, because a range computed from a
   // single place's weather looks identical to one computed from four.
   if (sum.shared > 0 && sum.basis !== 'complete') {
     text += ' \u00B7 ' + sum.sharedLabel;
+    _hasNote = true;
   }
   // …and so is the confidence tier, but only where it changes what a reader
   // would do: when the far days sit outside the near-window band, the range
@@ -750,6 +768,14 @@ globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
   // difference between a stated limitation and a silent one.
   if (sum.farWider) {
     text += ' \u00B7 ' + sum.nearLabel;
+    _hasNote = true;
+  }
+  if (_windowScope && !_hasNote) {
+    // Notes are the whole content on this scope; with none there is nothing to
+    // say that the hero has not already said.
+    list.textContent = '';
+    row.hidden = true;
+    return;
   }
   list.textContent = text;
   row.hidden = false;

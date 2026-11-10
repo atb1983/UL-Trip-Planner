@@ -9545,8 +9545,15 @@ async function runTests() {
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const wxCond = sb.canvas.querySelector('[data-bind="env-cond"]');
     const wxTemp = sb.canvas.querySelector('[data-bind="env-temp-now"]');
-    t.assert(wxCond && wxCond.textContent === 'Variable conditions across the window',
-      'multi-day: banner cond becomes the window aggregate (got "' + (wxCond && wxCond.textContent) + '")');
+    // The condition WORD is no longer the band heading (user request
+    // 2026-11-10): a multi-day window has no single condition, so it states
+    // none, and the static band label says what the numbers are.
+    const capLbl = sb.canvas.querySelector('[data-bind="env-cond-cap"]');
+    t.assert(wxCond && wxCond.textContent === '',
+      'multi-day: no single condition is claimed for the window (got "'
+        + (wxCond && wxCond.textContent) + '")');
+    t.assert(capLbl && mjsSrc.indexOf('data-bind="env-cond-cap" data-i18n="designer.env.band.conditions"') !== -1,
+      'multi-day: the band caption is the static Conditions label');
     t.assert(!sb.canvas.querySelector('#td-env-wx-range'),
       'multi-day: the old window range line is removed (user request)');
     t.assert(wxTemp && wxTemp.textContent === '4–18°C',
@@ -11938,8 +11945,10 @@ async function runTests() {
         + JSON.stringify(winAgg && { lo: winAgg.lo, hi: winAgg.hi, days: winAgg.days }) + ')');
     t.assert(bindText('env-temp-now') === '11–36°C',
       'ALL: the banner states the WINDOW range (got ' + bindText('env-temp-now') + ')');
-    t.assert(bindText('env-cond') === 'Variable conditions across the window',
-      'ALL: the caption says the window is variable (got ' + bindText('env-cond') + ')');
+    t.assert(mjsSrc.indexOf('data-bind="env-cond-cap" data-i18n="designer.env.band.conditions"') !== -1,
+      'ALL: the band caption is the static label, not a restatement of the condition');
+    t.assert(bindText('env-cond') === '',
+      'ALL: no single condition is claimed for a window (got ' + bindText('env-cond') + ')');
     t.assert(bindText('env-temp-range') === null,
       'ALL: the retired lo/hi pair states nothing beside the banner range (got '
         + bindText('env-temp-range') + ')');
@@ -11965,7 +11974,7 @@ async function runTests() {
       'day tap: the banner states the day\u2019s own range, not the window\u2019s (got '
         + bindText('env-temp-now') + ')');
     t.assert(bindText('env-cond') === 'Rain' && bindText('env-cond-ico') === '🌧️',
-      'day tap: the caption + icon are THAT day\u2019s condition (got '
+      'day tap: the condition word + icon are THAT day\u2019s own (got '
         + bindText('env-cond') + ' / ' + bindText('env-cond-ico') + ')');
     const dayRisks = sb.sandbox.tdEnvWeatherRisks(st, wx) || [];
     t.assert(dayRisks.length === 1 && dayRisks[0].icon === '💨' && dayRisks[0].day === '',
@@ -12556,8 +12565,8 @@ async function runTests() {
       'NOW: the banner states the CURRENT reading, not the window range (got ' + bindText('env-temp-now') + ')');
     t.assert(bindText('env-temp-range') === null,
       'NOW: the retired lo/hi pair has no node to fabricate a pair into (got ' + bindText('env-temp-range') + ')');
-    t.assert(bindText('env-cond') !== 'Variable conditions across the window',
-      'NOW: the caption does not claim the window (got ' + bindText('env-cond') + ')');
+    t.assert(mjsSrc.indexOf('data-bind="env-cond-cap" data-i18n="designer.env.band.conditions"') !== -1,
+      'NOW: the band caption stays the static label');
     t.assert(sb.sandbox.tdEnvBandScopeText(sb.canvas.querySelector('#td-briefing-env') || sb.canvas, st) === 'Now',
       'NOW: the band caption names the scope');
     t.assert(st.startDate === isoOf(t0),
@@ -12611,7 +12620,10 @@ async function runTests() {
     // caption scopes it.
     t.assert(mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') !== -1
       && mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') < mainIdx,
-      'the caption moved OUT of the banner into the band cap (the scope attribution)');
+      'the band cap is the static caption, outside the banner');
+    t.assert(mjsSrc.indexOf('data-bind="env-cond-cap"') !== -1
+      && /designer\.env\.band\.conditions/.test(mjsSrc),
+      'and it is a static band label (designer.env.band.conditions), not the condition');
     // The wind/rain pair is VISIBLE AT REST (audit 2026-11-10). It used to ride
     // the card's hover/focus trigger, which a resting pointer never performs and
     // a keyboard reader only reaches by focusing INSIDE the card — so the two
@@ -18786,6 +18798,11 @@ async function runTests() {
       'envelope aggregate: freeze/wind/rain hazards flagged (got ' + hz + ')');
 
     // Card: the strip renders the envelope summary, not a per-waypoint forecast.
+    // Read on the NOW scope: with the Trip scope on screen the hero above states
+    // that window's range/wind/rain and the envelope drops those readings (see the
+    // dedupe group below), so this group states the summary's own content.
+    sb.sandbox._tdEnvPreviewNow = true;
+    sb.sandbox._tdEnvPreviewDay = null;
     sb.sandbox.window.__tdTripEnvelope = env;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const strip = sb.canvas.querySelector('#td-env-envelope');
@@ -18972,6 +18989,57 @@ async function runTests() {
       'lead tier: the strip says which range the near days asked for (got "'
         + (list && list.textContent) + '")');
     w.window.__tdTripEnvelope = null;
+  });
+
+  // User request 2026-11-10 ("remove duplication"): with the TRIP scope on
+  // screen, the hero above the envelope already states that window's temp range,
+  // peak wind and rain amount. The envelope is the only place that can state the
+  // BASIS, the samples beyond the horizon, the reused forecasts and the near-day
+  // band — so on that scope it keeps those notes and drops the readings, and a
+  // line with no notes at all is hidden instead of restating the hero.
+  await tester.group('Conditions: the envelope stops repeating the trip-scope hero', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    const w = sb.sandbox;
+    sb.canvas && w.window.globalMountTripDesignerView(sb.canvas);
+    const st = w.window.__tripDesignerState;
+    st.startDate = '2026-11-10T09:00:00';
+    st.durationDays = 3;
+    const env = w.tdTripEnvelopeAggregate([
+      { dayIndex: 0, reading: { low: 4, high: 18, wind: 20, rain: 10 } },
+      { dayIndex: 1, reading: { low: -2, high: 12, wind: 48, rain: 70 } },
+      { dayIndex: 3, reading: null },
+    ]);
+    w._tdEnvPreviewDay = null;
+    w._tdEnvPreviewNow = false;
+    w.window.__tdTripEnvelope = env;
+    w.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const row = sb.canvas.querySelector('#td-env-envelope');
+    const list = sb.canvas.querySelector('#td-env-envelope-list');
+    const text = list ? String(list.textContent) : '';
+    t.assert(row && row.hidden === false,
+      'a window-scope envelope that has notes is still stated');
+    t.assert(text.indexOf('beyond forecast') !== -1,
+      'the note the hero cannot state is kept (got "' + text + '")');
+    t.assert(text.indexOf('-2\u201318\u00b0C') === -1 && text.indexOf('48 km/h') === -1,
+      'the readings the hero already states are dropped (got "' + text + '")');
+
+    // NOW shows ONE current reading, so the route-wide range stops being a
+    // repeat and the envelope readings return. A fresh sandbox: the mock keeps
+    // the previous render's nodes, so a re-query would read the old list.
+    const sb2 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb2);
+    sb2.canvas && sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    st2.startDate = '2026-11-10T09:00:00';
+    st2.durationDays = 3;
+    sb2.sandbox._tdEnvPreviewNow = true;
+    sb2.sandbox.window.__tdTripEnvelope = env;
+    sb2.sandbox.window.tdRefreshEnvironmentPreview(sb2.canvas, st2);
+    const list2 = sb2.canvas.querySelector('#td-env-envelope-list');
+    t.assert(list2 && String(list2.textContent).indexOf('-2\u201318\u00b0C') !== -1,
+      'on the Now scope the envelope readings come back (got "'
+        + (list2 && list2.textContent) + '")');
   });
 
   // User report 2026-10-18 ("slot-score-at and td-env-score-toggle are again
