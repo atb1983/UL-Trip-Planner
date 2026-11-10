@@ -16972,7 +16972,7 @@ async function runTests() {
 
     // Every state is MEASURED, never inferred from a capability badge.
     t.assert(/from '\.\.\/\.\.\/offline-readiness\.mjs'/.test(offlineSrc)
-      && /readForecast\(params\)/.test(offlineSrc)
+      && /_readTripForecast\(params\)/.test(offlineSrc)
       && /readMapArea\(bbox\)/.test(offlineSrc),
       'the card reads the measured seams (store entry / tile coverage)');
     t.assert(!/offlineCapability|offline-ready|isDeveloper/.test(offlineSrc),
@@ -17575,6 +17575,75 @@ async function runTests() {
     const titleNoWin = rowNoWin && rowNoWin.getAttribute ? rowNoWin.getAttribute('title') : null;
     t.assert(!!titleNoWin && titleNoWin.indexOf('Madrid') !== -1 && titleNoWin.indexOf('·') === -1,
       'without a trip window the tooltip states the place alone (got ' + JSON.stringify(titleNoWin) + ')');
+  });
+
+  // User report 2026-11-10: "cache everything button doesn't work. it shows
+  // [not saved] but I do have forecast." The press fetched `getCurrentWeather`,
+  // a method this path never fetches, so it stored nothing the card could
+  // read; the card also measured only that method, not the `getWeatherForecast`
+  // entry the Conditions card actually writes.
+  await tester.group('TripDesignerView: Cache everything stores the forecast the card reads', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    const store = new Map();
+    const keyOf = function (method, params) {
+      return method + '::' + JSON.stringify(params || null);
+    };
+    sb.sandbox.window['AppCache'] = {
+      peek: function (method, params) {
+        const hit = store.get(keyOf(method, params));
+        return hit ? { ts: hit.ts, ttl: hit.ttl, data: hit.data } : null;
+      },
+      put: function (method, params, data, ttl) {
+        store.set(keyOf(method, params), { ts: Date.now(), ttl: ttl, data: data });
+      },
+      get: function (method, params) {
+        const hit = store.get(keyOf(method, params));
+        return hit ? hit.data : null;
+      }
+    };
+    const calls = [];
+    sb.sandbox.window['cachedRpc'] = function (method, loc) {
+      calls.push(method);
+      const payload = { temp: 18, days: [{ date: '2026-11-10' }] };
+      sb.sandbox.window.AppCache.put(method, loc, payload, 21600);
+      return Promise.resolve(payload);
+    };
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+    const st = sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.originLat = 40.41; st.originLon = -3.70;
+    st.destination = 'Toledo';
+    st.destinationLat = 39.86; st.destinationLon = -4.02;
+    st.startDate = '2026-11-10T08:00';
+    st.durationDays = 1;
+    sandbox.tdRenderOfflineReadiness(sb.canvas, st);
+    const chip = sb.canvas.querySelector('[data-bind="td-off-forecast-state"]');
+    t.assert(chip.getAttribute('data-state') === 'none',
+      'precondition: nothing stored reads as not saved (got ' + chip.textContent + ')');
+
+    const saved = await sandbox.tdCacheEverything(sb.canvas);
+    t.assert(calls.indexOf('getWeatherForecast') !== -1,
+      'the press fetches the method the designer writes (got ' + calls.join(', ') + ')');
+    t.assert(calls.indexOf('getCurrentWeather') === -1,
+      'and never a method this path does not fetch (got ' + calls.join(', ') + ')');
+    t.assert(saved === 2, 'both trip places end up stored (got ' + saved + ')');
+    const after = sb.canvas.querySelector('[data-bind="td-off-forecast-state"]');
+    t.assert(after.getAttribute('data-state') === 'saved',
+      'the row reads the device copy after the press (got ' + after.textContent + ')');
+
+    // The READ side alone: an entry written only under getWeatherForecast (the
+    // Conditions card's own fetch) must not read as missing.
+    store.clear();
+    sb.sandbox.window.AppCache.put('getWeatherForecast', { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      { temp: 17, days: [] }, 21600);
+    st.destination = '';
+    st.destinationLat = null; st.destinationLon = null;
+    sandbox.tdRenderOfflineReadiness(sb.canvas, st);
+    const readOnly = sb.canvas.querySelector('[data-bind="td-off-forecast-state"]');
+    t.assert(readOnly.getAttribute('data-state') === 'saved',
+      'a getWeatherForecast entry is measured as the device copy (got ' + readOnly.textContent + ')');
   });
 
   // User request: with the map plugin off, the Offline & freshness card drops

@@ -26,7 +26,8 @@ import {
   formatBytes,
   verdict,
   ageParts,
-  FORECAST_METHOD
+  FORECAST_METHOD,
+  FORECAST_DAYS_METHOD
 } from '../../offline-readiness.mjs';
 
 /** Resolve a designer i18n key with {var} interpolation. */
@@ -168,16 +169,31 @@ function _tripLocations(state) {
   return locations;
 }
 
+/**
+ * The device copy of a place's forecast, whichever method wrote it.
+ *
+ * The designer fetches `getWeatherForecast` (the one call carrying both
+ * `current` and `days`) and mirrors it into `getCurrentWeather`; other surfaces
+ * write that sibling directly. Measuring only ONE of the two made this card
+ * report "Not saved yet — needs a connection" over a forecast the Conditions
+ * card was displaying (user report 2026-11-10: "it shows [not saved] but I do
+ * have forecast"). Newest entry wins — the same rule for every reader.
+ */
+function _readTripForecast(params) {
+  var days = readForecast(params, { method: FORECAST_DAYS_METHOD });
+  var current = readForecast(params, { method: FORECAST_METHOD });
+  if (days.state === 'none') return current;
+  if (current.state === 'none') return days;
+  return (Number(days.ts) || 0) >= (Number(current.ts) || 0) ? days : current;
+}
+
 /** Count how many of the trip's locations have a cached forecast on this device. */
 function _countCachedForecasts(state) {
   var locations = _tripLocations(state);
   var count = 0;
-  var w = (typeof window !== 'undefined') ? window : null;
-  if (!w || !w.AppCache || typeof w.AppCache.peek !== 'function') return 0;
   for (var j = 0; j < locations.length; j++) {
     try {
-      var entry = w.AppCache.peek(FORECAST_METHOD, locations[j]);
-      if (entry && typeof entry.ts === 'number') count++;
+      if (_readTripForecast(locations[j]).state !== 'none') count++;
     } catch (_) { /* skip unreadable entries */ }
   }
   return count;
@@ -360,7 +376,7 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   // reads is the key the fetch wrote (AppCache keys on the params object).
   var params = (typeof tdResolveForecastLocation === 'function' && state)
     ? tdResolveForecastLocation(state) : null;
-  var fc = readForecast(params);
+  var fc = _readTripForecast(params);
   var fcChip, fcSub;
   if (fc.state === 'none') {
     fcChip = { state: 'none', label: _t('designer.offline.state.none', 'Needs signal') };
@@ -504,7 +520,7 @@ globalThis.tdOfflineCacheSummary = function tdOfflineCacheSummary(state, canvasE
     try { params = tdResolveForecastLocation(state); } catch (_) { params = null; }
     // No coordinates → nothing can have been stored for this location, which is
     // the same 'none' the card reports (never a fabricated 'saved').
-    out.forecast = _payloadHasCoords(params) ? (readForecast(params).state || 'none') : 'none';
+    out.forecast = _payloadHasCoords(params) ? (_readTripForecast(params).state || 'none') : 'none';
   }
   var mapOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('map') : true;
   if (!mapOn) return out;
@@ -565,16 +581,26 @@ globalThis.tdCacheEverything = function tdCacheEverything(canvasEl) {
   var tasks = [];
   if (typeof window.cachedRpc === 'function') {
     for (var i = 0; i < locations.length; i++) {
+      // The method the designer ACTUALLY fetches: one call carries `current`
+      // and `days`, and the client cache policy persists it. The old call used
+      // `getCurrentWeather`, which nothing on this path fetches — so the press
+      // stored nothing the card could read and reported "Saved 0 locations"
+      // (user report 2026-11-10: "cache everything button doesn't work").
       tasks.push(
-        window.cachedRpc(FORECAST_METHOD, locations[i], 'auto', false, { forceRefresh: true })
+        window.cachedRpc(FORECAST_DAYS_METHOD, locations[i], 'auto', false, { forceRefresh: true })
           .then(function () { return true; }, function () { return false; })
       );
     }
   }
   var mapBtn = card ? card.querySelector('#td-cache-readiness-action') : null;
-  return Promise.all(tasks).then(function (results) {
+  return Promise.all(tasks).then(function () {
+    // Count what the DEVICE now holds, not what resolved: a successful RPC the
+    // card cannot read back is not an offline copy (and was the difference
+    // between "Saved 2 locations" and a card still saying it had none).
     var ok = 0;
-    for (var i = 0; i < results.length; i++) if (results[i]) ok++;
+    for (var i = 0; i < locations.length; i++) {
+      try { if (_readTripForecast(locations[i]).state !== 'none') ok++; } catch (_) { /* unreadable */ }
+    }
     if (ok && mapBtn && !mapBtn.hidden) {
       try { mapBtn.click(); } catch (_) { /* the forecast is still stored */ }
     }
