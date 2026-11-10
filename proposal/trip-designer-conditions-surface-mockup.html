@@ -66,7 +66,7 @@
       border-bottom: 1px solid var(--line);
     }
     .title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .title-ico { font-size: 18px; }
+    .title-ico { font-size: 16px; opacity: .75; filter: saturate(.65); }
     .title { font-size: 15px; font-weight: 700; margin: 0; }
     .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
@@ -118,7 +118,7 @@
     }
     .hero-main { display: grid; gap: 8px; }
     .cond-row { display: flex; align-items: center; gap: 12px; }
-    .cond-ico { font-size: 34px; line-height: 1; }
+    .cond-ico { font-size: 30px; line-height: 1; opacity: .85; filter: saturate(.75); }
     .temp { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
     .feel, .cond-text { font-size: 13px; color: var(--muted); }
     .metrics { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-top: 4px; }
@@ -180,7 +180,7 @@
     <section class="card" aria-label="Trip conditions">
       <header class="card-head">
         <div class="title-wrap">
-          <span class="title-ico" aria-hidden="true">☀️</span>
+          <span class="title-ico" aria-hidden="true">☀</span>
           <div>
             <h1 class="title">Trip conditions</h1>
             <div class="subtitle">Decision-ready summary for your selected scope</div>
@@ -269,7 +269,7 @@
         <!-- 3) Secondary/risk layer: collapsed by relevance, not all open -->
         <details open>
           <summary>
-            <span class="sum-left">🚩 Risks & advisories <span class="count">2</span></span>
+            <span class="sum-left">Risks & advisories <span class="count">2</span></span>
             <span class="sum-meta">Top issue visible below <span class="chev" aria-hidden="true">▾</span></span>
           </summary>
           <div class="detail-body">
@@ -281,7 +281,7 @@
         <!-- 4) Supporting detail: collapsed by default -->
         <details>
           <summary>
-            <span class="sum-left">📊 Trip score & assessment <span class="count good">76/100</span></span>
+            <span class="sum-left">Trip score & assessment <span class="count good">76/100</span></span>
             <span class="sum-meta">Some caution needed <span class="chev" aria-hidden="true">▾</span></span>
           </summary>
           <div class="detail-body">
@@ -293,7 +293,7 @@
 
         <details>
           <summary>
-            <span class="sum-left">🧭 More condition details</span>
+            <span class="sum-left">More condition details</span>
             <span class="sum-meta">Envelope, route/weather specifics <span class="chev" aria-hidden="true">▾</span></span>
           </summary>
           <div class="detail-body">
