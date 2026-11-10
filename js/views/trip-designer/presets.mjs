@@ -711,11 +711,16 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
           tdScheduleInspectorRefresh(canvasEl);
         }
         // Preset-first: a suggested trip is a starting point — the values
-        // land in state + the Trip Summary card, and any still-missing
-        // required sections expand with an amber attention highlight so the
-        // user knows exactly what to fill next (A1). The presets banner
-        // steps aside (collapses) to give the form room.
-        tdSetStartingPoint(canvasEl, true, { expand: [], attention: true });
+        // land in state + the Trip Summary card. EVERY form section opens
+        // (user request: after picking a trip idea the Where / What / Who /
+        // When sections must be expanded, not left as a collapsed roadmap),
+        // and any still-missing required ones keep the amber attention
+        // highlight so the user knows exactly what to fill next (A1). The
+        // presets banner steps aside (collapses) to give the form room.
+        tdSetStartingPoint(canvasEl, true, {
+          expand: TD_FORM_SECTION_IDS.slice(),
+          attention: true
+        });
         tdRevealMissingRequired(canvasEl, tdGetState());
         tdSetPresetsBanner(canvasEl, true);
 

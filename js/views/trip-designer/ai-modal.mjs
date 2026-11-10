@@ -381,10 +381,14 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         globalThis.tdSuppressFlash = false;
         tdScheduleInspectorRefresh(el);
         // Preset-first: the AI-generated trip is a starting point — values
-        // land in state + the summary, and any still-missing required
-        // sections expand with the amber attention highlight (A1). The
-        // presets banner steps aside (collapses).
-        tdSetStartingPoint(el, true, { expand: [], attention: true });
+        // land in state + the summary. EVERY form section opens (user
+        // request: picking a trip idea expands Where / What / Who / When),
+        // and any still-missing required ones keep the amber attention
+        // highlight (A1). The presets banner steps aside (collapses).
+        tdSetStartingPoint(el, true, {
+          expand: TD_FORM_SECTION_IDS.slice(),
+          attention: true
+        });
         tdRevealMissingRequired(el, tdGetState());
         tdSetPresetsBanner(el, true);
         // Inline picked-preset label (replaces the toast that floated over
