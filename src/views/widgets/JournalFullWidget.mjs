@@ -1377,7 +1377,7 @@ function _jfBriefDayTabsHtml(trip, mp, briefDay) {
   if (keys.length <= 1) return '';
   var zero = _jfZeroBasedDayKeys(keys);
   var active = (briefDay && briefDay !== '__all') ? briefDay : null;
-  var html = '<div class="jfs-day-pills jfc-brief-pills" role="group" aria-label="Trip day tabs">';
+  var html = '<div class="jfs-day-pills jfc-brief-pills" role="group" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripDayTabs', 'Trip day tabs')) || 'Trip day tabs')) + '">';
   html += '<button type="button" class="jfs-pill-btn' + (!active ? ' active' : '') + '" data-jfd-bday="__all">All</button>';
   for (var i = 0; i < keys.length; i++) {
     var k = keys[i];
@@ -1544,7 +1544,7 @@ function _jfRouteMapSvg(pts) {
           if (!m || typeof m.x !== 'number' || typeof m.y !== 'number') continue;
           dots += '<circle cx="' + m.x.toFixed(1) + '" cy="' + m.y.toFixed(1) + '" r="3" fill="var(--accent,#06b6d4)"/>';
         }
-        return '<svg class="jfd-map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Route map preview">'
+        return '<svg class="jfd-map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.routeMapPreview', 'Route map preview')) || 'Route map preview')) + '">'
           + '<path d="' + proj.pathD + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
           + dots + '</svg>';
       }
@@ -1563,7 +1563,7 @@ function _jfRouteMapSvg(pts) {
   for (var di = 0; di < pts.length; di++) {
     dotHtml += '<circle cx="' + (pts[di].x * scale + ox).toFixed(1) + '" cy="' + (oy - pts[di].y * scale).toFixed(1) + '" r="3" fill="var(--accent,#06b6d4)"/>';
   }
-  return '<svg class="jfd-map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Route map preview">'
+  return '<svg class="jfd-map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.routeMapPreview', 'Route map preview')) || 'Route map preview')) + '">'
     + '<polyline points="' + poly + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round"/>' + dotHtml + '</svg>';
 }
 
@@ -3452,7 +3452,7 @@ function mountJournalFull(slotEl, props) {
     '<div class="jf-header">' +
       '<div class="jf-header-left">' +
         '<span class="emoji">📓</span>' +
-        '<h3 class="title">Trip Journal Companion</h3>' +
+        '<h3 class="title">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripJournalCompanion', 'Trip Journal Companion')) || 'Trip Journal Companion')) + '</h3>' +
       '</div>' +
       '<div style="display:flex; gap:6px; align-items:center;">' +
         '<span class="jf-badge ' + (status.completedCount === status.total ? 'success' : (status.completedCount > 0 ? '' : 'warning')) + '">' +
@@ -4547,11 +4547,11 @@ function _openJournalEditModal(slotEl, props, opener) {
     '<div class="je-em-head">' +
       '<div class="je-em-title"><span class="je-em-ico" aria-hidden="true">📓</span> Edit Journal</div>' +
       '<div class="je-em-head-note">Edits save to your journal instantly.</div>' +
-      '<button type="button" class="je-em-close" data-je-em-close aria-label="Close edit journal">✕</button>' +
+      '<button type="button" class="je-em-close" data-je-em-close aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.closeEditJournal', 'Close edit journal')) || 'Close edit journal')) + '">✕</button>' +
     '</div>' +
     '<div class="je-em-body">' +
       '<div class="je-em-main" data-je-em-main></div>' +
-      '<aside class="je-em-side" aria-label="Trip Journal Companion">' +
+      '<aside class="je-em-side" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripJournalCompanion', 'Trip Journal Companion')) || 'Trip Journal Companion')) + '">' +
         '<div class="je-em-side-card" data-je-em-side></div>' +
       '</aside>' +
     '</div>' +
