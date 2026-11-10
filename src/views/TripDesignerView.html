@@ -8623,6 +8623,13 @@
       transition: all 0.15s ease;
       white-space: nowrap;
     }
+  /* Quick-start glyphs read as quiet lead-ins, the same treatment the summary
+     rows got: text presentation renders each emoji as a monochrome glyph in
+     the chip's own grey instead of a full-colour sticker beside the label.
+     The Recommended chip is exempt — it is the one the row points at. */
+  .td-when-segments .td-when-chip:not(.td-when-chip-rec) {
+    font-variant-emoji: text;
+  }
   .td-when-chip:hover {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.20);
