@@ -1904,7 +1904,9 @@ async function runTests() {
     // interactive topbar-weather-pill (sunrise/sunset/temp + sync) and the
     // clickable location badge.
     t.assert(topbarHtml.includes('topbar-weather-pill'), 'topbar has weather pill (sunrise/sunset/temp)');
-    t.assert(topbarHtml.includes('tw-live-dot'), 'live weather pill leads with the live dot');
+    // The pill is temperature-only now (user request 2026-11): the pulsing live
+    // dot was part of "the rest" and must not come back with the pill.
+    t.assert(!topbarHtml.includes('tw-live-dot'), 'temperature-only pill has no live dot');
     t.assert(topbarHtml.includes('tw-temp-ico'), 'live weather pill temperature icon carries the temp class');
     // UX pass: location is now a clickable badge (button) that opens the
     // set-location panel, not a read-only context chip.
@@ -1970,10 +1972,9 @@ async function runTests() {
         'runtime helper restores location badge when geolocation is re-enabled');
     }
 
-    // Sync status is rendered as #tw-sync inside the weather pill (no
-    // standalone topbar-sync element; the ChromeMounts markup documents the
-    // merge with a `<!-- Sync status merged into #topbar-weather pill -->`).
-    t.assert(topbarHtml.includes('tw-sync'), 'topbar sync status lives inside the weather pill');
+    // The sync label was retired with the sunrise/sunset readouts: the pill
+    // shows the current temperature and nothing else.
+    t.assert(!topbarHtml.includes('tw-sync'), 'the pill carries no sync label (temperature only)');
     t.assert(topbarHtml.includes('topbar-user-pill'), 'topbar has user pill');
     t.assert(topbarHtml.includes('topbar-user-avatar'), 'topbar user pill has avatar circle');
 
@@ -2392,20 +2393,24 @@ async function runTests() {
     }
   });
 
-  // ─── 18a. Topbar weather readout: parked for every reader ────────────────
-  // The sunrise/sunset/temp/sync pill is chrome the user did not ask for
-  // (user request: hide it — "it is too distracting"). It was opt-in keyed on
-  // an explicit stored plugin_weather=true, but that is the same key enabling
-  // the Weather plugin writes, so the pill came back for every weather user.
-  // It now never paints, regardless of the plugin state.
-  await tester.group('Topbar weather pill is parked — hidden even when the weather plugin is on', (t) => {
+  // ─── 18a. Topbar weather pill: back, temperature only ──────────────────────
+  // User request 2026-11: "put the topbar weather pill back, but only show the
+  // current temp — we don't need the rest". Sunrise/sunset, the sync label, the
+  // pulsing dot and the amber CTA states are gone; with nothing to read the pill
+  // hides instead of nagging, and the template ships `hidden` so the '—°'
+  // placeholder never flashes before the fetch lands.
+  await tester.group('Topbar weather pill is back and temperature-only', (t) => {
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
     const topbarCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Topbar.html'), 'utf8');
 
     t.assert(/class="topbar-weather-pill"[^>]*\shidden(\s|>)/.test(chromeSrc),
-      'the pill ships hidden in the topbar template');
+      'the pill ships hidden so the placeholder cannot flash before the reading lands');
     t.assert(/#shell-topbar\s+\.topbar-weather-pill\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(topbarCss),
       'CSS lets the hidden attribute beat the pill display rule');
+    t.assert(!/id="tw-sunrise"/.test(chromeSrc) && !/id="tw-sunset"/.test(chromeSrc)
+      && !/id="tw-sync"/.test(chromeSrc),
+      'the pill markup carries no sunrise, sunset or sync spans (temperature only)');
+    t.assert(/<span id="tw-temp">/.test(chromeSrc), 'the temperature readout is the pill content');
 
     const sb = buildSandbox({
       window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
@@ -2413,40 +2418,78 @@ async function runTests() {
     vm.runInContext(combined, sb);
     sb.window.globalIsPluginEnabled = function () { return true; };
 
-    t.assert(sb._isTopbarWeatherOptedIn() === false,
-      'plugin on but nothing stored → the pill stays off (weather data still works)');
-    sb.window.localStorage.setItem('plugin_weather', 'true');
-    t.assert(sb._isTopbarWeatherOptedIn() === false,
-      'an explicit plugin_weather=true no longer brings the readout back (user request: hide it)');
+    t.assert(sb._isTopbarWeatherOptedIn() === true,
+      'the readout is back on by default');
     sb.window.globalIsPluginEnabled = function () { return false; };
-    t.assert(sb._isTopbarWeatherOptedIn() === false,
-      'a disabled weather plugin keeps the pill hidden even with a stored opt-in');
+    t.assert(sb._isTopbarWeatherOptedIn() === true,
+      'the opt-in gate stays open; the weather plugin gate lives in the renderer');
 
-    // The gate must apply BEFORE any state paints, so a hidden pill never
-    // flashes its previous CTA/live content on a location or plugin refresh.
-    const sb2 = buildSandbox({
+    // A pill mock whose `#tw-temp` starts at the placeholder and becomes real
+    // only when the renderer or test writes it — so the hide/unhide contract is
+    // measured, not assumed.
+    function makePill() {
+      const temp = { textContent: '—°' };
+      const pill = {
+        hidden: true,
+        _attrs: {},
+        _classes: new Set(),
+        style: {},
+        classList: {
+          add: (...names) => names.forEach((name) => pill._classes.add(name)),
+          remove: (...names) => names.forEach((name) => pill._classes.delete(name)),
+          contains: (name) => pill._classes.has(name),
+        },
+        set innerHTML(_v) { temp.textContent = '—°'; },
+        get innerHTML() { return ''; },
+        querySelector: (sel) => (sel === '#tw-temp' ? temp : null),
+        setAttribute: (name, value) => { pill._attrs[name] = String(value); },
+        getAttribute: (name) => (Object.prototype.hasOwnProperty.call(pill._attrs, name) ? pill._attrs[name] : null),
+        removeAttribute: (name) => { delete pill._attrs[name]; },
+      };
+      return { pill, temp };
+    }
+    const render = (sbx, pill) => sbx._renderTopbarWeatherState({
+      querySelector: (sel) => (sel === '#topbar-weather' ? pill : null),
+    });
+
+    // (a) No home base → nothing to read, so no amber CTA: the pill stays out of
+    //     sight and out of the accessibility tree.
+    const sbNo = buildSandbox({
       window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
     });
-    vm.runInContext(combined, sb2);
-    sb2.window.globalIsPluginEnabled = function () { return true; };
-    const pill = {
-      hidden: false,
-      _attrs: {},
-      _classes: new Set(),
-      style: {},
-      classList: {
-        add: (...names) => names.forEach((name) => pill._classes.add(name)),
-        remove: (...names) => names.forEach((name) => pill._classes.delete(name)),
-        contains: (name) => pill._classes.has(name),
-      },
-      setAttribute: (name, value) => { pill._attrs[name] = String(value); },
-      getAttribute: (name) => (Object.prototype.hasOwnProperty.call(pill._attrs, name) ? pill._attrs[name] : null),
-      removeAttribute: (name) => { delete pill._attrs[name]; },
+    vm.runInContext(combined, sbNo);
+    sbNo.window.globalIsPluginEnabled = function () { return true; };
+    sbNo.window.globalLocationStore = { getHomeLocationFlat: () => null };
+    const noHome = makePill();
+    render(sbNo, noHome.pill);
+    t.assert(noHome.pill.hidden === true && noHome.pill.getAttribute('aria-hidden') === 'true'
+      && noHome.pill.getAttribute('tabindex') === '-1',
+      'no home base → no pill (the set-location CTA is gone)');
+
+    // (b) Home + key, reading not landed yet → still hidden (no '—°' flash).
+    const sbHome = buildSandbox({
+      window: buildMockWindow({ search: '?shell=new', localStorageState: { pref_apikey_openweather: '1' } }),
+    });
+    vm.runInContext(combined, sbHome);
+    sbHome.window.globalIsPluginEnabled = function () { return true; };
+    sbHome.window.globalLocationStore = {
+      getHomeLocationFlat: () => ({ lat: 38.9838, lon: -3.9305, name: 'Ciudad Real' }),
     };
-    sb2._renderTopbarWeatherState({ querySelector: (sel) => (sel === '#topbar-weather' ? pill : null) });
-    t.assert(pill.hidden === true && pill.getAttribute('aria-hidden') === 'true'
-      && pill.getAttribute('tabindex') === '-1',
-      'the renderer hides a non-opted-in pill and removes it from the accessibility tree');
+    const pending = makePill();
+    render(sbHome, pending.pill);
+    t.assert(pending.pill.hidden === true,
+      'home + key but no reading yet → the pill stays hidden instead of flashing —°');
+
+    // (c) The reading is in → the pill paints, and only the temperature exists.
+    const live = makePill();
+    live.temp.textContent = '18°';
+    live.pill.setAttribute('data-w-state', 'live');
+    render(sbHome, live.pill);
+    t.assert(live.pill.hidden === false && live.pill.getAttribute('aria-hidden') === null
+      && live.pill.getAttribute('tabindex') === null,
+      'a real reading brings the pill back and removes it from the hidden tab order');
+    t.assert(live.pill._classes.has('w-live') && !live.pill._classes.has('w-cta'),
+      'the live pill carries the live chrome, not a CTA state');
   });
 
   // ─── 18b. Topbar location badge: coordinate-only home base reads
