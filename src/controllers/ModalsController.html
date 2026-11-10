@@ -1425,7 +1425,7 @@
           '<div class="clp-fav-bulk" id="clp-fav-bulk">' +
             '<span class="clp-fav-bulk-count" id="clp-fav-bulk-count"></span>' +
             '<button type="button" class="clp-fav-bulk-btn" id="clp-fav-bulk-delete" title="Delete all selected favourites">🗑️ Delete Selected</button>' +
-            '<button type="button" class="clp-fav-bulk-cancel" id="clp-fav-bulk-cancel">Cancel</button>' +
+            '<button type="button" class="clp-fav-bulk-cancel" id="clp-fav-bulk-cancel" data-i18n="common.cancel">Cancel</button>' +
           '</div>' +
           // table — body is populated by JS; the wrap provides overflow-x
           '<div class="clp-fav-table-wrap">' +
@@ -1903,7 +1903,7 @@
           '<div class="clp-fav-bulk" id="fav2-bulk">' +
             '<span class="clp-fav-bulk-count" id="fav2-bulk-count"></span>' +
             '<button type="button" class="clp-fav-bulk-btn" id="fav2-bulk-delete" title="Delete all selected favourites">🗑️ Delete Selected</button>' +
-            '<button type="button" class="clp-fav-bulk-cancel" id="fav2-bulk-cancel">Cancel</button>' +
+            '<button type="button" class="clp-fav-bulk-cancel" id="fav2-bulk-cancel" data-i18n="common.cancel">Cancel</button>' +
           '</div>' +
           // table — body is populated by globalInitClpFavouritesTable('fav2').
           '<div class="clp-fav-table-wrap">' +
@@ -4404,7 +4404,7 @@ window.globalOpenAccountDialog = function(type) {
           <p id="signout-modal-message" style="margin:8px 0 0;font-size:13px;color:#9ca3af;line-height:1.5;">You'll need to sign back in to access your trips, gear lists, and crew data.</p>
         </div>
         <div style="display:flex;gap:10px;margin-top:20px;">
-          <button type="button" id="signout-cancel-btn" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#ccc;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)';this.style.color='#ccc';">Cancel</button>
+          <button type="button" id="signout-cancel-btn" data-i18n="common.cancel" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#ccc;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)';this.style.color='#ccc';">Cancel</button>
           <button type="button" id="signout-confirm-btn" style="flex:1;background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:none;color:#fff;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(59,130,246,0.3);transition:all 0.2s;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 20px rgba(59,130,246,0.45)';" onmouseout="this.style.transform='none';this.style.boxShadow='0 4px 14px rgba(59,130,246,0.3)';">Sign Out</button>
         </div>
       </div>
