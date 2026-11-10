@@ -15,6 +15,40 @@ import { readForecast } from '../../offline-readiness.mjs';
 // TTL as the entry it copies (never a second, hand-written number).
 import { ttlFor } from '../../rpc-cache-policy.mjs';
 
+// ── Shared escaping / identity helpers ──────────────────────────────
+// These four lived in the retired Surprise Me modal, which happened to be the
+// only module that defined them while the preset popover and the crew renderers
+// were their real callers. They belong here, with the other shared helpers, so
+// deleting a surface can never delete an escaping primitive out from under the
+// ones that remain.
+globalThis._tdPopEsc = function _tdPopEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+};;
+
+globalThis._tdMemberId = function _tdMemberId(m) {
+  // Normalize the member id across shapes: CrewPanel members carry
+  // memberId (exp-*/prt-*), legacy designer entries carried id. Name is the
+  // last-resort key (self entry: '__self__' → name).
+  return m.memberId || m.id || m.name;
+};;
+
+globalThis._tdEsc = function _tdEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+};;
+
+globalThis._tdSafeBg = function _tdSafeBg(bg) {
+  if (typeof bg !== 'string') return '';
+  var trimmed = bg.trim();
+  if (!trimmed) return '';
+  if (trimmed.indexOf('linear-gradient(') !== 0 && trimmed.indexOf('radial-gradient(') !== 0) return '';
+  if (/["'\\<]/.test(trimmed)) return '';
+  return trimmed;
+};;
+
 globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state, opts) {
   if (!canvasEl) return;
   var activitiesOn = tdIsPluginEnabled('activities');
@@ -191,17 +225,61 @@ globalThis.tdReadDiscoverySuggestionNames = function tdReadDiscoverySuggestionNa
  * names, not routes), which the shape tuner reads as "scale from the
  * archetype's own pace".
  */
+// The THEME Inspiration would print on a place — the same field chain its own
+// formatPlace() walks (tags → category → region), so a chip's theme and the
+// Inspiration hero's tag can never disagree about the same saved place.
+function _tdPlaceTheme(p) {
+  if (!p || typeof p !== 'object') return '';
+  var tags = Array.isArray(p.tags) ? p.tags.filter(function (t) {
+    return typeof t === 'string' && !!t.trim();
+  }) : [];
+  var theme = tags.length ? tags.slice(0, 2).join(' · ') : (p.category || p.region || '');
+  return String(theme || '').trim();
+}
+
+// name (lowercased) → theme, for the places the suggestion row may dress chips
+// with. Read from the same keys Inspiration's getPlaces() feeds from; saved
+// routes carry no theme (a route is a measurement, not a place idea).
+globalThis.tdReadSuggestionPlaceThemes = function tdReadSuggestionPlaceThemes() {
+  var themes = {};
+  var keys = ['td_favourite_places', 'td_discovery_places'];
+  for (var k = 0; k < keys.length; k++) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) continue;
+      var raw = window.localStorage.getItem(keys[k]);
+      if (!raw) continue;
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) continue;
+      for (var i = 0; i < arr.length; i++) {
+        var p = arr[i];
+        var name = (p && typeof p.name === 'string') ? p.name.trim() : '';
+        if (!name) continue;
+        var key = name.toLowerCase();
+        if (themes[key]) continue;
+        var theme = _tdPlaceTheme(p);
+        if (theme) themes[key] = theme;
+      }
+    } catch (_) { /* malformed storage: no themes, chips keep their shape */ }
+  }
+  return themes;
+};
+
 globalThis.tdReadSuggestionDestinationPool = function tdReadSuggestionDestinationPool() {
   var pool = [];
   var seen = {};
-  function _push(name, distance) {
+  var themes = (typeof tdReadSuggestionPlaceThemes === 'function') ? tdReadSuggestionPlaceThemes() : {};
+  function _push(name, distance, theme) {
     var n = (typeof name === 'string') ? name.trim() : '';
     if (!n) return;
     if (typeof tdIsJunkWaypointName === 'function' && tdIsJunkWaypointName(n)) return;
     var key = n.toLowerCase();
     if (seen[key]) return;
     seen[key] = true;
-    pool.push({ name: n, distance: (typeof distance === 'number' && distance > 0) ? distance : 0 });
+    pool.push({
+      name: n,
+      distance: (typeof distance === 'number' && distance > 0) ? distance : 0,
+      theme: String(theme || themes[key] || '').trim()
+    });
   }
   var routes = (typeof tdReadSavedSuggestionRoutes === 'function') ? tdReadSavedSuggestionRoutes() : [];
   for (var r = 0; r < routes.length; r++) {
