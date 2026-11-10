@@ -126,22 +126,22 @@ function _activitiesConfigBuildBodyHtml() {
       + '</div>'
     : '';
   var customForm = ''
-    + '<div class="act-cfg-preview" id="actcfg-custom-preview" aria-live="polite">Preview: hydration, energy, and gear calculations use the selected intensity.</div>'
+    + '<div class="act-cfg-preview" id="actcfg-custom-preview" aria-live="polite">' + _actEsc(_actT('panel.activitiesConfig.preview', 'Preview: hydration, energy, and gear calculations use the selected intensity.')) + '</div>'
     + '<div class="act-cfg-custom-form" id="actcfg-custom-form"' + (hasCustom ? ' hidden' : '') + '>'
     +   '<div class="act-cfg-custom-row">'
-    +     '<input type="text" id="actcfg-custom-name" class="act-cfg-input" placeholder="e.g. Kayaking, Paddleboard, Snowshoe" autocomplete="off" spellcheck="false" value="' + customName.replace(/"/g, '&quot;') + '" aria-label="Custom activity name" />'
+    +     '<input type="text" id="actcfg-custom-name" class="act-cfg-input" placeholder="' + _actEsc(_actT('panel.activitiesConfig.customNamePlaceholder', 'e.g. Kayaking, Paddleboard, Snowshoe')) + '" autocomplete="off" spellcheck="false" value="' + customName.replace(/"/g, '&quot;') + '" aria-label="' + _actEsc(_actT('panel.activitiesConfig.customNameAria', 'Custom activity name')) + '" />'
     +   '</div>'
-    +   '<div class="act-cfg-intensity" id="actcfg-custom-intensity" role="radiogroup" aria-label="Custom activity intensity profile">' + intensityPills + '</div>'
-    +   '<button type="button" class="act-cfg-save" id="actcfg-custom-save">💾 Save custom activity</button>'
-    +   '<div class="act-cfg-custom-hint">Name your activity, pick the closest intensity profile, then save — hydration, energy, and gear calculations use this multiplier.</div>'
+    +   '<div class="act-cfg-intensity" id="actcfg-custom-intensity" role="radiogroup" aria-label="' + _actEsc(_actT('panel.activitiesConfig.intensityAria', 'Custom activity intensity profile')) + '">' + intensityPills + '</div>'
+    +   '<button type="button" class="act-cfg-save" id="actcfg-custom-save">💾 ' + _actEsc(_actT('panel.activitiesConfig.saveCustom', 'Save custom activity')) + '</button>'
+    +   '<div class="act-cfg-custom-hint">' + _actEsc(_actT('panel.activitiesConfig.customHint', 'Name your activity, pick the closest intensity profile, then save — hydration, energy, and gear calculations use this multiplier.')) + '</div>'
     + '</div>';
 
   return ''
     + '<div class="act-cfg">'
-    +   '<div class="act-cfg-intro">Show activity options on the stepper. At least 1 must remain enabled.</div>'
+    +   '<div class="act-cfg-intro">' + _actEsc(_actT('panel.activitiesConfig.intro', 'Show activity options on the stepper. At least 1 must remain enabled.')) + '</div>'
     +   '<div class="act-cfg-grid">' + rows + '</div>'
     +   '<div class="act-cfg-custom">'
-    +     '<div class="act-cfg-custom-title">✏️ Custom activity</div>'
+    +     '<div class="act-cfg-custom-title">✏️ ' + _actEsc(_actT('panel.activitiesConfig.customTitle', 'Custom activity')) + '</div>'
     +     customPill
     +     customForm
     +   '</div>'
@@ -227,13 +227,13 @@ function activitiesConfigPanelMount(slotEl) {
           });
         }
       };
-      var savedName = (customPillName && customPillName.textContent) ? customPillName.textContent : 'this custom activity';
+      var savedName = (customPillName && customPillName.textContent) ? customPillName.textContent : _actT('panel.activitiesConfig.customTitle', 'Custom activity');
       if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
         window.globalShowConfirmDialogV2({
-          title: 'Delete custom activity?',
-          message: 'Remove \u201C' + savedName + '\u201D? Hydration, energy, and gear calculations will fall back to the standard activity profiles.',
-          confirmLabel: 'Delete',
-          cancelLabel: 'Cancel',
+          title: _actT('panel.activitiesConfig.deleteTitle', 'Delete custom activity?'),
+          message: _actTf('panel.activitiesConfig.deleteMessage', 'Remove “{name}”? Hydration, energy, and gear calculations will fall back to the standard activity profiles.', { name: savedName }),
+          confirmLabel: _actT('panel.activitiesConfig.deleteConfirm', 'Delete'),
+          cancelLabel: _actT('panel.activitiesConfig.cancel', 'Cancel'),
           type: 'danger',
           onConfirm: doDelete
         });
