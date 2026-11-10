@@ -597,8 +597,11 @@
     font-size: 9.5px;
     font-weight: 500;
     color: var(--text-tertiary, #64748b);
-    background: rgba(255, 255, 255, 0.015);
-    border-color: rgba(148, 163, 184, 0.10);
+    /* A grey WASH, not a tinted glass (user request: "grey" the row): the
+       pill now reads as a neutral grey surface with a grey border, so no
+       variant colour leaks through from the shared .trip-chip chrome. */
+    background: rgba(148, 163, 184, 0.10);
+    border-color: rgba(148, 163, 184, 0.22);
     box-shadow: none;
     /* The glyphs follow the label into the grey (user request: "more
        greyish"): text presentation renders 📌/📜/🏆/✨ as monochrome marks

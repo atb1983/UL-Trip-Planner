@@ -10686,7 +10686,10 @@
     'designer.badge.set': { en: '✓ Set', es: '✓ Configurado' },
     'designer.badge.pastTime': { en: '⏰ Past • ', es: '⏰ Pasado • ' },
     'designer.presets.noneAvailable': { en: 'No ideas for your active activities', es: 'No hay ideas para tus actividades activas' },
-    'designer.presets.noPlaces': { en: 'Ideas start from a place you save', es: 'Las ideas parten de un lugar que guardes' },
+    // Ideas are not saved-place-bound (user correction): the engine builds
+    // them around the home base too, and only SOME shapes need a saved route
+    // or favourite to name a destination.
+    'designer.presets.noPlaces': { en: 'Ideas build on your home base and saved places', es: 'Las ideas parten de tu base y de tus lugares guardados' },
     'designer.presets.configAria': { en: 'Idea settings', es: 'Ajustes de ideas' },
     'designer.presets.refreshIdeas': { en: 'New ideas', es: 'Nuevas ideas' },
     'designer.presets.refreshIdeasAria': { en: 'Show other trip ideas', es: 'Mostrar otras ideas de viaje' },
@@ -11102,12 +11105,12 @@
     // 🛡️ Recommended chips — safest departure/duration (sunrise-aware +
     // weather-aware). Placeholders ({time}/{sunrise}/{sunset}/{buffer}/
     // {temp}/{hours}/{label}) are substituted in JS at runtime.
-    // The two recommendation chips name WHAT they recommend before the wand:
-    // "Best start 🪄 Tomorrow 08:53" / "Best return 🪄 Quick Trip". The label is
-    // the visible text and the accessible name (the #[aria-label] keys match),
-    // so the wand reads as decoration on a named control, not its only name.
-    'designer.when.rec.start': { en: 'Best start 🪄', es: 'Mejor inicio 🪄' },
-    'designer.when.rec.duration': { en: 'Best return 🪄', es: 'Mejor regreso 🪄' },
+    // The two recommendation chips state their recommendation as a label:
+    // "Best start: Tomorrow 08:53" / "Best return: Quick Trip". The colon ends
+    // the label and the computed value follows it, so the words ARE the visible
+    // text and the accessible name (the aria-label keys match).
+    'designer.when.rec.start': { en: 'Best start:', es: 'Mejor inicio:' },
+    'designer.when.rec.duration': { en: 'Best return:', es: 'Mejor regreso:' },
     'designer.when.rec.startTitle': { en: 'Why this start?', es: '¿Por qué este inicio?' },
     'designer.when.rec.durTitle': { en: 'Why this duration?', es: '¿Por qué esta duración?' },
     'designer.when.rec.startDefault': { en: 'Safest departure {time} — sunrise {sunrise} + {buffer}min of full daylight, sunset {sunset}.', es: 'Salida más segura {time} — amanecer {sunrise} + {buffer}min de luz diurna completa, atardecer {sunset}.' },

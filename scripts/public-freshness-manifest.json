@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "8ef2e22ab3d0d24d",
+      "dest": "ad13e4dbb803d73c",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -235,16 +235,16 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "c386691c0ce2e5ec",
+        "src/utils/ver.html": "16bf9901d70dee30",
         "src/views/ActiveTripView.html": "a906b7ab7713a6ea",
         "src/views/ActiveTripView.mjs": "6c2e7b6efc532952",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
-        "src/views/DashboardView.html": "47d4cf2baee0af71",
+        "src/views/DashboardView.html": "a47f15c44aec2e03",
         "src/views/DashboardView.mjs": "ab3de908a1531457",
         "src/views/EnvironmentView.html": "ee471406643407be",
         "src/views/JournalView.html": "ea566ead41a9da6a",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "f0e10a693bbf10ea",
+        "src/views/TripDesignerView.html": "59f21d1de2382482",
         "src/views/active-trip/calculations.mjs": "a4379e1259a4e161",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
         "src/views/index-shell.html": "d7d22d31be8b3305",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "dc73744c778c192b",
+      "dest": "e8c5bce78ce0bdf1",
       "inputs": {
         "src/views/Landing.html": "d370d30355b9c05d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "f6ed2996e9593941",
+      "dest": "456b58287b35f3d7",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

@@ -316,10 +316,10 @@ globalThis.resetDraft = function resetDraft(canvasEl) {
       p.removeAttribute('data-suggested-picked');
     }
   }
-  // Custom is the default MODE of a new trip (user decision 2026-11-10): the
-  // chip is selected and the header says Custom, but no form value is written
-  // and the roadmap stays closed. A selection, never a pick.
-  try { tdSelectCustomPreset(canvasEl); } catch (_) { /* presentation only */ }
+  // Reset leaves NO starting-point pick (user decision 2026-11-10, revised):
+  // the chips stay unpressed and the header states "— Not set", so a blank plan
+  // never wears a preset the user did not choose.
+  try { if (typeof tdShowPickedPreset === 'function') tdShowPickedPreset(canvasEl, null); } catch (_) { /* presentation only */ }
   // Blank-slate reset lands back at the top of the designer with the
   // Quick Presets banner pulsing so the user sees the next action.
   tdFlashPresetsBanner(canvasEl);

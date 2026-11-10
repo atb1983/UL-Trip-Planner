@@ -465,14 +465,12 @@ globalThis.WHEN_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label" data-i18n="designer.when.group.start">Trip Start</div>
         <div class="td-when-segments" role="group" aria-label="Quick start" data-i18n-aria-label="designer.when.seg.startAria">
-          <!-- The chip's visible label is the 🪄 icon (an icon in the markup
-               would be stripped by the i18n walker, so it lives in the dict
-               value) — which leaves the control with NO text name. The
-               accessible name therefore comes from the keyed aria-label
-               below, not from the glyph: "Recommended start" is what a
-               screen reader announces, and the hover/focus tooltip adds the
-               why. No title attribute: the chip already shows the rich tip. -->
-          <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.startAria" data-i18n="designer.when.rec.start">🪄</button>
+          <!-- The chip states its recommendation in words — "Best start:" —
+               and the computed time follows it. The label lives in the dict
+               value because the i18n walker rewrites this node's text; the
+               accessible name matches those words, and the hover/focus tooltip
+               adds the why. No title attribute: the chip shows the rich tip. -->
+          <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.startAria" data-i18n="designer.when.rec.start">Best start:</button>
           <!-- Chip labels are i18n'd (user report: Spanish users saw English
                chips). The icon belongs in the DICT VALUE, not the markup —
                a [data-i18n] node is rewritten to textContent, so an icon
@@ -487,7 +485,7 @@ globalThis.WHEN_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label" data-i18n="designer.when.group.duration">Trip Duration</div>
         <div class="td-when-segments" role="group" aria-label="Quick duration" data-i18n-aria-label="designer.when.seg.durationAria">
-          <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.durationAria" data-i18n="designer.when.rec.duration">🪄</button>
+          <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.durationAria" data-i18n="designer.when.rec.duration">Best return:</button>
           <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false" data-i18n="designer.when.chip.quick">⚡ Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false" data-i18n="designer.when.chip.daytrip">🥾 Day Trip</button>
           <!-- Overnight (user request): back as soon as the NEXT day's sun is
