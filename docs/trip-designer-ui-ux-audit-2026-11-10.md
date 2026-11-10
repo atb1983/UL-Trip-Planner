@@ -189,7 +189,9 @@ Trip Designer has a capable planning model: staged form sections, readiness/prog
 
 The goal is **progressive clarity, not feature removal**: show what users need to decide *now*, keep everything else one obvious interaction away, and ensure every fact/action has a single clear home.
 
-**Companion artifact:** `proposal/trip-designer-conditions-surface-mockup.html` (static HTML mockup of an improved Trip Conditions surface applying the hierarchy below).
+**Companion artifacts (static HTML mockups):**
+- `proposal/trip-designer-conditions-surface-mockup.html` — wide/layout exploration of the same hierarchy.
+- `proposal/trip-designer-conditions-surface-sidebar-mockup.html` — **primary reference for implementation**: optimized for the right preview rail (~320–420px, e.g. ~360px) with single-column layout, stacked actions, compact scope controls, and touch-friendly targets. The Conditions surface lives in a sidebar, so width is constrained and multi-column panels must be avoided.
 
 ### 1) Apply a strict information hierarchy (what is essential?)
 
@@ -238,6 +240,7 @@ The goal is **progressive clarity, not feature removal**: show what users need t
 - **Preserve all actions:** full forecast view, apply recommendations, view risks/score/details, change scope/day/location remain available, just prioritized.
 
 ### 5) Rail-level density guidance (Trip Designer overall)
+- **Design for sidebar width (critical):** the preview rail is narrow (~320–420px), so Conditions and other cards must use **single-column flow**, stacked blocks, and wrap-safe controls. Avoid multi-column hero panels; keep metrics in a compact 2-up grid only if legible, otherwise stack; use **full-width/stacked action buttons** (e.g. Apply start/return), compact segmented scope controls, short labels, and truncation/wrapping for long place names.
 - **Keep right rail useful and expanded by default on desktop** (persist user choice; adapt/collapse on narrow viewports).
 - **Prioritize rail cards:** **Trip Summary, Conditions, Map** = primary. **Sun, Lunar, Offline & freshness** = secondary/collapsible and relevance-aware.
 - **Demote, don’t delete:** move secondary diagnostics into collapsed sections/cards with meaningful summary headers.
