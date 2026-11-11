@@ -120,12 +120,21 @@
     // sync with aria-expanded. The 44px summary / CTA heights are the touch
     // baseline, not a decoration.
     + '.htfp-dash-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}'
-    + '.htfp-dash-stat{min-width:0;padding:9px 6px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(0,0,0,.13);text-align:center}'
-    + '.htfp-dash-stat .ico{display:block;font-size:12px;line-height:1;margin-bottom:3px}'
-    + '.htfp-dash-stat .v{display:block;font:850 15px/1.1 Sora,Inter,sans-serif;color:#e0f2fe}'
-    + '.htfp-dash-stat .k{display:block;margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8.5px;font-weight:750;line-height:1.15}'
-    + '.htfp-dash-sec{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:12px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.018))}'
-    + '.htfp-dash-sec>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 11px;cursor:pointer;list-style:none;border-radius:12px;color:var(--text-primary,#f8fafc);font:800 11px/1.2 Sora,Inter,sans-serif}'
+    // Each tile owns its accent through --tile: the icon sits in a tinted chip
+    // (an emoji and a 13px SVG otherwise have different optical weights and
+    // baselines in the same slot), and a 2px top edge names the metric without
+    // colouring the number itself.
+    + '.htfp-dash-stat{--tile:#38bdf8;min-width:0;padding:9px 6px 8px;border:1px solid rgba(255,255,255,.07);border-top:2px solid color-mix(in srgb,var(--tile) 42%,transparent);border-radius:10px;background:linear-gradient(180deg,color-mix(in srgb,var(--tile) 8%,transparent),rgba(0,0,0,.13));text-align:center}'
+    + '.htfp-dash-stat--amber{--tile:#fbbf24}'
+    + '.htfp-dash-stat--green{--tile:#34d399}'
+    + '.htfp-dash-stat .ico{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-bottom:4px;border-radius:8px;background:color-mix(in srgb,var(--tile) 14%,transparent);color:var(--tile);font-size:12px;line-height:1}'
+    + '.htfp-dash-stat .ico svg{display:block;width:13px;height:13px}'
+    + '.htfp-dash-stat .v{display:block;font:900 16px/1.1 Sora,Inter,sans-serif;color:#e0f2fe;font-variant-numeric:tabular-nums}'
+    + '.htfp-dash-stat .k{display:block;margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8.5px;font-weight:800;letter-spacing:.04em;line-height:1.15}'
+    + '.htfp-dash-sec{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:12px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.018));transition:border-color .15s ease}'
+    + '.htfp-dash-sec:hover{border-color:rgba(255,255,255,.14)}'
+    + '.htfp-dash-sec>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 11px;cursor:pointer;list-style:none;border-radius:12px;color:var(--text-primary,#f8fafc);font:800 11px/1.2 Sora,Inter,sans-serif;transition:background .15s ease}'
+    + '.htfp-dash-sec>summary:hover{background:rgba(255,255,255,.035)}'
     + '.htfp-dash-sec>summary::-webkit-details-marker{display:none}'
     // The shared gear sheet still ships a bare `summary::after` chevron, so
     // every <details> on the page got a second one beside the widget's own
@@ -135,25 +144,27 @@
     + '.htfp-dash-sec>summary::after{content:none;display:none}'
     + '.htfp-dash-sec>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.htfp-dash-sec-ico{flex-shrink:0;font-size:13px;line-height:1}'
-    + '.htfp-dash-sec-count{margin-left:auto;color:#bae6fd;font:800 10px Inter,system-ui,sans-serif;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.28);border-radius:99px;padding:1px 8px}'
+    + '.htfp-dash-sec-count{margin-left:auto;min-width:20px;padding:1px 8px;border-radius:99px;color:#bae6fd;font:800 10px Inter,system-ui,sans-serif;text-align:center;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.28);font-variant-numeric:tabular-nums}'
     // The disclosure mark is the app's own chevron chip (WidgetsPanel's
     // `.wg-sec-chevron` shape): a 24px round chip that rotates with the open
     // state, so a collapsed section reads as collapsed before you click it.
     // `<details>` already announces the state; the chip is the visual half.
-    + '.htfp-dash-chev{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;line-height:1;color:var(--accent,#06b6d4);background:rgba(6,182,212,.12);border:1px solid rgba(6,182,212,.3);transition:transform .2s ease}'
+    + '.htfp-dash-chev{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;line-height:1;color:#7dd3fc;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.3);transition:transform .2s ease,background .15s ease,border-color .15s ease}'
     + '.htfp-dash-sec[open] > summary .htfp-dash-chev{transform:rotate(180deg)}'
-    + '.htfp-dash-sec > summary:hover .htfp-dash-chev{background:rgba(6,182,212,.25)}'
+    + '.htfp-dash-sec > summary:hover .htfp-dash-chev{background:rgba(56,189,248,.24);border-color:rgba(56,189,248,.48)}'
     + '@media (prefers-reduced-motion:reduce){.htfp-dash-chev{transition:none}}'
     + '.htfp-dash-sec-body{padding:0 11px 9px}'
     + '.htfp-dash-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.06);font-size:10px}'
     + '.htfp-dash-ico{flex-shrink:0;font-size:12px;line-height:1}'
     + '.htfp-dash-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}'
     + '.htfp-dash-meta{flex-shrink:0;color:var(--text-secondary,#94a3b8);font-size:9px;white-space:nowrap}'
-    + '.htfp-dash-empty{padding:8px 0;color:var(--text-secondary,#94a3b8);font-size:9.5px;line-height:1.4}'
+    + '.htfp-dash-empty{margin-top:2px;padding:10px;border:1px dashed rgba(255,255,255,.13);border-radius:9px;background:rgba(255,255,255,.015);color:var(--text-secondary,#94a3b8);font-size:9.5px;line-height:1.45}'
     + '.htfp-dash-more{padding-top:6px;color:var(--text-tertiary,#64748b);font-size:8.5px}'
     + '.htfp-dash-foot{padding-top:7px;margin-top:2px;border-top:1px dashed rgba(255,255,255,.1);color:var(--text-tertiary,#64748b);font-size:8.5px}'
-    + '.htfp-dash-cta{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;margin:0;padding:10px 12px;border-radius:11px;border:1px solid rgba(251,191,36,.42);background:rgba(251,191,36,.14);color:#fde68a;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease}'
-    + '.htfp-dash-cta:hover{background:rgba(251,191,36,.24)}'
+    + '.htfp-dash-cta{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;margin:0;padding:10px 12px;border-radius:11px;border:1px solid rgba(251,191,36,.45);background:linear-gradient(180deg,rgba(251,191,36,.2),rgba(251,191,36,.11));color:#fde68a;box-shadow:0 6px 18px rgba(251,191,36,.1);font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease,box-shadow .15s ease}'
+    + '.htfp-dash-cta:hover{background:linear-gradient(180deg,rgba(251,191,36,.3),rgba(251,191,36,.16));box-shadow:0 8px 22px rgba(251,191,36,.18)}'
+    + '.htfp-dash-cta:active{transform:translateY(1px)}'
+    + '@media (prefers-reduced-motion:reduce){.htfp-dash-sec,.htfp-dash-sec>summary,.htfp-dash-chev,.htfp-dash-cta{transition:none}.htfp-dash-cta:active{transform:none}}'
     + '.htfp-dash-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '@media (max-width:390px){.htfp-pickers{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-picker--wide{grid-column:1/-1}.htfp-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-result-head{align-items:flex-start;flex-direction:column}.htfp-total{text-align:left}.htfp-member{grid-template-columns:auto 28px minmax(0,1fr) 58px auto}.htfp-member-weight{width:58px}}'
     + '@media (prefers-reduced-motion:reduce){.htfp-fuel-fill,.htfp-results{animation:none!important}}'
@@ -1369,7 +1380,9 @@
     return '<details class="htfp-dash-sec" data-htfp-dash-sec="' + id + '"' + (open ? ' open' : '') + '>'
       + '<summary><span class="htfp-dash-sec-ico" aria-hidden="true">' + _esc(icon) + '</span>'
       + '<span class="htfp-dash-sec-title">' + _esc(title) + '</span>'
-      + '<span class="htfp-dash-sec-count">' + _esc(String(count)) + '</span>'
+      // A zero pill beside two sections that are both empty is noise: the
+      // count appears only when there is something to count.
+      + (count > 0 ? '<span class="htfp-dash-sec-count">' + _esc(String(count)) + '</span>' : '')
       + '<span class="htfp-dash-chev" aria-hidden="true">\u25BE</span></summary>'
       + '<div class="htfp-dash-sec-body">' + bodyHtml + '</div>'
       + '</details>';
@@ -1430,9 +1443,9 @@
       // mark the Meals stage wears and strokes with `currentColor`, so it
       // follows the tile's colour. The emoji stays as the fallback for a
       // surface that never loaded the UiKit registry.
-      + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS.svgMeal : '') || '\u{1F37D}\uFE0F') + '</span><span class="v">' + _esc(String(meals.mine.length)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashMyMeals', 'My meals')) + '</span></div>'
-      + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u2B50</span><span class="v">' + _esc(String(meals.favCount)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashFavourites', 'Favourites')) + '</span></div>'
-      + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u{1F6D2}</span><span class="v">' + _esc(String(meals.counts.toBuy)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashToBuy', 'To buy')) + '</span></div>'
+      + '<div class="htfp-dash-stat htfp-dash-stat--sky"><span class="ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS.svgMeal : '') || '\u{1F37D}\uFE0F') + '</span><span class="v">' + _esc(String(meals.mine.length)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashMyMeals', 'My meals')) + '</span></div>'
+      + '<div class="htfp-dash-stat htfp-dash-stat--amber"><span class="ico" aria-hidden="true">\u2B50</span><span class="v">' + _esc(String(meals.favCount)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashFavourites', 'Favourites')) + '</span></div>'
+      + '<div class="htfp-dash-stat htfp-dash-stat--green"><span class="ico" aria-hidden="true">\u{1F6D2}</span><span class="v">' + _esc(String(meals.counts.toBuy)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashToBuy', 'To buy')) + '</span></div>'
       + '</div>'
       + _dashSection('mine', '\u{1F4DA}', _t('widget.hydration.dashMyMealsSection', 'My meals'), meals.mine.length, secOpen.mine !== undefined ? secOpen.mine : false, mineBody)
       + _dashSection('shop', '\u{1F9FE}', _t('widget.hydration.dashShopping', 'Shopping list'), meals.counts.toBuy, secOpen.shop !== undefined ? secOpen.shop : shopDefault, shopBody)
