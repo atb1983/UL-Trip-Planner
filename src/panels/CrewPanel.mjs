@@ -899,25 +899,30 @@
     // ═══ CONDENSED VIEW ══════════════════════════════════════════════
     html += '<div class="sheet-condensed">';
 
-    // Hero card
-    html += '<div class="cv2-hero panel-hero-tinted panel-hero-tint--navy">' +
+    // Hero card — CONDENSED DIGEST. The full hero keeps the glyph, subtitle,
+    // divider and one pill per fact; the narrow rail sheet only has room for
+    // the three numbers that answer "who is coming, how much does it weigh":
+    // active / explorers / pets + total weight as one quiet stat line, with
+    // Plan Trip beside the title. The leader is already the crowned first card
+    // in the strip directly below, so repeating the name here was redundant.
+    // This keeps every fact readable without five competing capsules or a
+    // horizontally scrolling stats row (user: "the condensed version is a
+    // bit busy (the hero banner)").
+    html += '<div class="cv2-hero cv2-hero--condensed panel-hero-tinted panel-hero-tint--navy">' +
+      '<div class="cv2-hero-top">' +
+      '<div class="cv2-hero-heading">' +
       '<div class="cv2-hero-glyph" aria-hidden="true"><img src="assets/svg/adventure crew/adventure crew - robot and pet.svg" alt="" /></div>' +
-      '<div class="cv2-hero-body">' +
       '<div class="cv2-hero-title">' + _t('panel.crew.title', 'Adventure Crew') + '</div>' +
-      '<div class="cv2-hero-subtitle">' + _t('panel.crew.subtitle', 'Your trusted team for every adventure') + '</div>' +
-      '<div class="cv2-hero-divider" role="separator"></div>' +
-      '<div class="cv2-hero-stats">' +
-      // Same merged single pill row as the full hero — active / explorers /
-      // partners / total weight / leader (user request: single-row parity).
-      '<span class="cv2-hero-pill"><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
-      '<span class="cv2-hero-pill"><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
-      // Count term = the Pet type-toggle label (user terminology consistency
-      // request: pill previously said "Trail Partners", add button said "Pet").
-      '<span class="cv2-hero-pill"><strong>' + _partners().length + '</strong> ' + _t('panel.crew.pets', 'Pets').toLowerCase() + '</span>' +
-      '<span class="cv2-hero-pill cv2-hero-pill--meta cv2-hero-pill--weight">' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
-      '<span class="cv2-hero-pill cv2-hero-pill--meta">' + _t('panel.crew.leader', 'Leader') + ' ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
       '</div>' +
       '<button type="button" class="cv2-plan-btn" id="crew-condensed-plan-trip">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
+      '</div>' +
+      '<div class="cv2-hero-stats">' +
+      // Keep the first pill + the --weight hook: both are updated in place by
+      // _syncHeroCounts after a membership change.
+      '<span class="cv2-hero-pill"><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
+      '<span class="cv2-hero-pill"><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
+      '<span class="cv2-hero-pill"><strong>' + _partners().length + '</strong> ' + _t('panel.crew.pets', 'Pets').toLowerCase() + '</span>' +
+      '<span class="cv2-hero-pill cv2-hero-pill--meta cv2-hero-pill--weight">' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
       '</div>' +
       '</div>'
 

@@ -222,6 +222,19 @@
    the weight/leader pills keep a subtler tint via --meta. */
 .cv2-hero-pill--meta{min-height:26px;padding:3px 9px;background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.08)}
 .cv2-hero-pill--weight{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.22)}
+/* Condensed digest: title + action share one row and the numbers drop their
+   capsules for one quiet stat line. The full hero keeps the larger glyph,
+   subtitle, divider and pill row. */
+.cv2-hero--condensed{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px;margin-bottom:12px}
+.cv2-hero--condensed .cv2-hero-top{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
+.cv2-hero--condensed .cv2-hero-heading{display:flex;align-items:center;gap:9px;min-width:0;flex:1 1 auto}
+.cv2-hero--condensed .cv2-hero-glyph{width:30px;height:30px;border-radius:9px;font-size:24px;background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.22)}
+.cv2-hero--condensed .cv2-hero-title{font-size:16px;line-height:1.25;margin:0;min-width:0}
+.cv2-hero--condensed .cv2-plan-btn{min-height:44px;margin:0;padding:0 12px;font-size:11.5px;flex:0 0 auto;align-self:center}
+.cv2-hero--condensed .cv2-hero-stats{flex-wrap:wrap;white-space:normal;overflow:visible;gap:6px 14px;padding:0;font-size:10.5px;color:var(--text-secondary,#cbd5e1)}
+.cv2-hero--condensed .cv2-hero-pill{min-height:0;padding:0;gap:4px;border:0;border-radius:0;background:none;color:var(--text-secondary,#cbd5e1)}
+.cv2-hero--condensed .cv2-hero-pill:first-child{background:none;border:0;color:var(--text-secondary,#cbd5e1)}
+.cv2-hero--condensed.panel-hero-tinted .cv2-hero-stats strong{font-size:12px;color:var(--text-primary,#f8fafc)}
 .cv2-hero--full .cv2-plan-btn{display:inline-flex;width:max-content;flex:0 0 auto;margin-left:auto;margin-right:0;align-self:flex-end}
 @media (max-width:640px){
   .cv2-hero--full{align-items:flex-start;flex-wrap:wrap}

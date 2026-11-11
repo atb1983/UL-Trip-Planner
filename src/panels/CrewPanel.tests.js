@@ -221,5 +221,31 @@ function _toAbsoluteAssetUrlMirror(path, origin) {
   tester.assert(source.includes('parsed.origin === window.location.origin'),
     'same-origin URLs normalize back to root-relative paths on save');
 
+  // Condensed hero is the quiet digest, not the full banner squeezed into the
+  // rail: no subtitle/divider, four stat facts (not five capsules), and the
+  // live-update hooks stay in the same order.
+  const condensedHero = source.slice(
+    source.indexOf("html += '<div class=\"sheet-condensed\">'"),
+    source.indexOf('// ═══ FULL VIEW')
+  );
+  tester.assert(condensedHero.includes('cv2-hero cv2-hero--condensed') &&
+    !condensedHero.includes('cv2-hero-subtitle') &&
+    !condensedHero.includes('cv2-hero-divider'),
+    'condensed hero is a digest (no subtitle or divider)');
+  tester.assert((condensedHero.match(/class="cv2-hero-pill/g) || []).length === 4,
+    'condensed hero shows exactly four stat facts instead of five pills');
+  const activePill = "<span class=\"cv2-hero-pill\"><strong>' + activeCount";
+  tester.assert(condensedHero.includes(activePill) &&
+    condensedHero.indexOf(activePill) < condensedHero.indexOf('cv2-hero-pill--weight'),
+    'condensed hero keeps the active-count first pill and weight hook for live updates');
+  tester.assert(condensedHero.includes('id="crew-condensed-plan-trip"'),
+    'condensed hero keeps its Plan Trip action');
+
+  const crewCss = fs.readFileSync(path.join(__dirname, 'CrewPanel.css'), 'utf8');
+  tester.assert(/\.cv2-hero--condensed\{[^}]*flex-direction:column/.test(crewCss) &&
+    /\.cv2-hero--condensed \.cv2-hero-stats\{[^}]*flex-wrap:wrap/.test(crewCss) &&
+    /\.cv2-hero--condensed \.cv2-plan-btn\{[^}]*min-height:44px/.test(crewCss),
+    'condensed hero stacks title/stats and keeps a 44px Plan Trip target');
+
   process.exitCode = tester.report() ? 0 : 1;
 })();
