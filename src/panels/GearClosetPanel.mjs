@@ -778,7 +778,7 @@
         || _catIcon(item.category);
       photo = '<span class="vis-fallback-emoji" aria-hidden="true">' + glyph + '</span>';
     }
-    return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-type="' + t.label + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + t.label + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="vis-photo' + (img ? '' : ' vis-photo--fallback') + '"' + (img ? '' : ' style="background:' + _catGradient(item.category) + '"') + '>'
       +   photo
       +   '<div class="vis-chip-row">'
@@ -810,7 +810,7 @@
     // under the brand/category (user request: it's important info).
     var brandCat = (item.brand ? item.brand + ' · ' : '') + _catLabel(item.category || 'Other');
     var sub = _subLabel(item);
-    return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="gc-card-top">'
       + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + idx + '" />'
       + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _cardVisual(item) + '</div>'
@@ -2082,6 +2082,9 @@
   // the default.
   var _groupBy = 'subcategory';
   var _viewMode = 'visual';
+  // Quick filters from the browse ribbon (td_gc_quick_filters, JSON
+  // { lightweight, heavy, cold }) — same three the optimizer offers.
+  var _gcQuickFilters = { lightweight: false, heavy: false, cold: false };
   // Active sort ({ field, dir }) — module-scoped so a header sort survives the
   // re-render/refresh cycle (mount re-applies it at bind time).
   var _activeTableSort = null;
@@ -2111,6 +2114,19 @@
         var s = JSON.parse(rawSort);
         if (s && (s.field === 'name' || s.field === 'weight' || s.field === 'cat' || s.field === 'temp')) {
           _activeTableSort = { field: s.field, dir: s.dir === 'desc' ? 'desc' : 'asc' };
+        }
+      } catch (_) { }
+    }
+    var rawFlt = _readPref('td_gc_quick_filters');
+    if (rawFlt) {
+      try {
+        var f = JSON.parse(rawFlt);
+        if (f && typeof f === 'object') {
+          _gcQuickFilters = {
+            lightweight: !!f.lightweight,
+            heavy: !!f.heavy,
+            cold: !!f.cold
+          };
         }
       } catch (_) { }
     }
@@ -2492,24 +2508,36 @@
         actChipsHtml += '</div>';
       }
 
-      // Browse controls: search is primary, filters are secondary/organized.
+      // Browse ribbon — ONE row with the optimizer's exact order/metrics:
+      // Activity label + chips · search · ⚡ Quick Filters. The two stacked
+      // rows this replaced pushed the activity chips below the search and had
+      // no quick filters at all.
       html += '<div class="gc-browse-controls">'
-        + '<div class="gc-toolbar-row gc-toolbar-row--search">'
-        +   '<div class="gc-search-wrap">'
-        +     '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
-        +     '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="' + _t('panel.gearCloset.searchPlaceholder', 'Search gear by name, brand, category, or tags…') + '" aria-label="' + _t('panel.gearCloset.searchAria', 'Search gear by name, brand, category, or tags') + '" />'
-        +     '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="' + _t('panel.gearCloset.clearSearch', 'Clear search') + '" hidden>✕</button>'
-        +   '</div>'
-        + '</div>';
+        + '<div class="gc-browse-row">';
       if (actChipsHtml) {
-        html += '<div class="gc-toolbar-row gc-toolbar-row--filters">'
-          + '<span class="gc-filter-label">' + _t('panel.gearCloset.activityFilter', 'Activity') + '</span>'
-          + actChipsHtml
-          + '</div>';
+        html += '<span class="gc-filter-label">' + _t('panel.gearCloset.activityFilter', 'Activity') + '</span>'
+          + actChipsHtml;
       }
-      // Active pill-driven findings filter (hero/modal pill click) — rendered
-      // by _recoApplyFindFilter with a ✕ Clear affordance; hidden by default.
-      html += '<div class="gc-find-filter-bar" id="gc-find-filter-bar" hidden></div>'
+      html += '<div class="gc-search-wrap">'
+        + '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
+        + '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="' + _t('panel.gearCloset.searchPlaceholder', 'Search gear by name, brand, category, or tags…') + '" aria-label="' + _t('panel.gearCloset.searchAria', 'Search gear by name, brand, category, or tags') + '" />'
+        + '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="' + _t('panel.gearCloset.clearSearch', 'Clear search') + '" hidden>✕</button>'
+        + '</div>'
+        + '<div class="gc-filter-wrap" id="gc-filter-wrap">'
+        + '<button type="button" class="gc-filter-pill" id="gc-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '" aria-label="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '">⚡ ' + _t('panel.gearCloset.filters', 'Filters')
+        + '<span class="gc-filter-badge" id="gc-filter-badge"'
+        + (_gcQuickFilters.lightweight || _gcQuickFilters.heavy || _gcQuickFilters.cold ? '>' : ' hidden>')
+        + (Number(!!_gcQuickFilters.lightweight) + Number(!!_gcQuickFilters.heavy) + Number(!!_gcQuickFilters.cold)) + '</span></button>'
+        + '<div class="gc-filter-menu" id="gc-filter-menu" role="group" aria-label="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '" hidden>'
+        + '<div class="gc-filter-item' + (_gcQuickFilters.lightweight ? ' active' : '') + '" data-filter="lightweight" role="checkbox" aria-checked="' + _gcQuickFilters.lightweight + '" tabindex="0"><span>🪶 ' + _t('panel.gearCloset.filterLightweight', 'Lightweight (≤100g)') + '</span><span class="gc-filter-chk">' + (_gcQuickFilters.lightweight ? '☑' : '◻') + '</span></div>'
+        + '<div class="gc-filter-item' + (_gcQuickFilters.heavy ? ' active' : '') + '" data-filter="heavy" role="checkbox" aria-checked="' + _gcQuickFilters.heavy + '" tabindex="0"><span>⚖️ ' + _t('panel.gearCloset.filterHeavy', 'Heavy (&gt;200g)') + '</span><span class="gc-filter-chk">' + (_gcQuickFilters.heavy ? '☑' : '◻') + '</span></div>'
+        + '<div class="gc-filter-item' + (_gcQuickFilters.cold ? ' active' : '') + '" data-filter="cold" role="checkbox" aria-checked="' + _gcQuickFilters.cold + '" tabindex="0"><span>🥶 ' + _t('panel.gearCloset.filterCold', 'Cold-rated (≤8°C)') + '</span><span class="gc-filter-chk">' + (_gcQuickFilters.cold ? '☑' : '◻') + '</span></div>'
+        + '</div>'
+        + '</div>'
+        + '</div>'
+        // Active pill-driven findings filter (hero/modal pill click) — rendered
+        // by _recoApplyFindFilter with a ✕ Clear affordance; hidden by default.
+        + '<div class="gc-find-filter-bar" id="gc-find-filter-bar" hidden></div>'
         + '</div>';
 
       // Category chips — single-line scrolling rail mirroring the optimizer's
@@ -2985,6 +3013,64 @@
     _updateFilterStatus(slotEl);
   }
 
+  // Cold-rated: covers 8°C or colder (the optimizer's own definition).
+  // 'any' explicitly covers cold bands and stays.
+  function _isColdRated(val) {
+    var toks = String(val || 'any').split(';');
+    for (var i = 0; i < toks.length; i++) {
+      var t = toks[i].trim();
+      if (!t || t === 'any') return true;
+      if (_tempRank(t) <= 5) return true; // range_lt0 · range0_2 · range2_5 · range5_8
+    }
+    return false;
+  }
+
+  // ONE predicate for the browse ribbon: search · category · activity · quick
+  // filters, applied to every row copy (card grid, table, photo cards) and
+  // then to the group headers. Keeping all four in one place is what lets
+  // them compose instead of the last control clicked winning.
+  function _applyClosetBrowseFilters(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var si = slotEl.querySelector('#gc-panel-search');
+    var q = si ? String(si.value || '').toLowerCase().trim() : '';
+    var catChip = slotEl.querySelector('.gc-chip.active[data-cat]');
+    var cat = catChip ? String(catChip.getAttribute('data-cat') || 'all') : 'all';
+    // Activity is part of the SAME predicate. The chip handler re-groups via
+    // mount (so cross-tagged items file under the chosen activity) and
+    // _restoreFilters lights the chip, but the visibility decision has to
+    // live here too or this pass would un-hide everything that mount just
+    // filtered out.
+    var actChip = slotEl.querySelector('.gc-chip.active[data-activity]');
+    var act = actChip ? String(actChip.getAttribute('data-activity') || 'all') : 'all';
+    var selectors = ['.gc-card', '.gc-table-row', '.vis-card'];
+    for (var s = 0; s < selectors.length; s++) {
+      var els = slotEl.querySelectorAll(selectors[s]);
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        var ok = true;
+        if (q) {
+          var hay = (typeof el.getAttribute === 'function') ? (el.getAttribute('data-search') || '').toLowerCase() : '';
+          if (hay.indexOf(q) === -1) ok = false;
+        }
+        if (ok && cat !== 'all' && el.getAttribute('data-cat') !== cat) ok = false;
+        if (ok && act !== 'all'
+          && (';' + (el.getAttribute('data-activity') || '') + ';').indexOf(';' + act + ';') === -1) ok = false;
+        var w = parseFloat(el.getAttribute('data-weight'));
+        if (ok && _gcQuickFilters.lightweight && (!isFinite(w) || w > 100)) ok = false;
+        if (ok && _gcQuickFilters.heavy && !(isFinite(w) && w > 200)) ok = false;
+        if (ok && _gcQuickFilters.cold && !_isColdRated(el.getAttribute('data-temp'))) ok = false;
+        el.style.display = ok ? '' : 'none';
+      }
+    }
+    var clearBtn = slotEl.querySelector('#gc-search-clear');
+    if (clearBtn) clearBtn.hidden = !q;
+    // The pill-driven findings lens runs LAST: this predicate resets display
+    // on every row copy, so re-asserting the id-keyed lens here keeps the two
+    // filters composed instead of the browse pass un-hiding its rows.
+    if (_recoFindApplied) _recoApplyFindFilter(slotEl);
+    _syncClosetGroupHeaders(slotEl);
+  }
+
   function mount(slotEl) {
     if (!slotEl) return;
     // The pill-driven findings filter is keyed by ITEM ID, so it survives the
@@ -3009,6 +3095,8 @@
     _applyGroupCollapse(slotEl);
     _restoreFilters(slotEl, _fs);
     _recoApplyFindFilter(slotEl);
+    // Quick filters restore with the view, before anything is read as visible.
+    _applyClosetBrowseFilters(slotEl);
     slotEl._gcPaintSig = _paintSignature(_readItems());
 
     // Fetch data in background. Apply ANY successful resolve — including an
@@ -3038,6 +3126,7 @@
         var fsNow = _snapshotFilters(slotEl);
         slotEl.innerHTML = _buildHtml(fsNow.activity);
         _restoreFilters(slotEl, fsNow);
+        _applyClosetBrowseFilters(slotEl);
         _recoApplyFindFilter(slotEl);
         _bindEvents(slotEl);
         slotEl._gcPaintSig = paintSig;
@@ -3999,44 +4088,69 @@
       _syncClosetGroupHeaders(slotEl);
     }
 
-    // ── Search filter ───────────────────────────────────────────
+    // ── Search + quick filters (ONE predicate) ─────────────────
+    // Search, category and the quick filters all narrow the same rows. They
+    // used to each write display on their own dimension, so the last control
+    // clicked won; _applyClosetBrowseFilters composes them instead.
     var searchInput = slotEl.querySelector('#gc-panel-search');
     if (searchInput) {
       searchInput.addEventListener('input', function () {
-        var q = (searchInput.value || '').toLowerCase().trim();
-        // Haystack: prefer the builder's data-search (name · brand ·
-        // category · tags, lowercased at render time) so tag matches work
-        // even though tags aren't visible on the card; fall back to
-        // textContent for robustness with non-builder rows.
-        function matches(el) {
-          if (!el) return false;
-          var ds = (typeof el.getAttribute === 'function')
-            ? (el.getAttribute('data-search') || '') : '';
-          var hay = ds || (el.textContent || '').toLowerCase();
-          return hay.indexOf(q) !== -1;
-        }
-        var cards = slotEl.querySelectorAll('.gc-card');
-        var rows = slotEl.querySelectorAll('.gc-table-row');
-        var vcards = slotEl.querySelectorAll('.vis-card');
-        for (var i = 0; i < cards.length; i++) {
-          cards[i].style.display = (!q || matches(cards[i])) ? '' : 'none';
-        }
-        for (var j = 0; j < rows.length; j++) {
-          rows[j].style.display = (!q || matches(rows[j])) ? '' : 'none';
-        }
-        for (var v = 0; v < vcards.length; v++) {
-          vcards[v].style.display = (!q || matches(vcards[v])) ? '' : 'none';
-        }
-        var clearBtn = slotEl.querySelector('#gc-search-clear');
-        if (clearBtn) clearBtn.hidden = !q;
-        _syncGroupHeaders();
+        _applyClosetBrowseFilters(slotEl);
       });
       var clearBtn = slotEl.querySelector('#gc-search-clear');
       if (clearBtn) {
         clearBtn.addEventListener('click', function () {
           searchInput.value = '';
-          searchInput.dispatchEvent(new Event('input'));
+          _applyClosetBrowseFilters(slotEl);
+          if (typeof searchInput.focus === 'function') searchInput.focus();
         });
+      }
+    }
+
+    // ── Quick Filters pill (optimizer parity) ──────────────────
+    var filterPill = slotEl.querySelector('#gc-filter-pill');
+    var filterMenu = slotEl.querySelector('#gc-filter-menu');
+    var filterBadge = slotEl.querySelector('#gc-filter-badge');
+    function syncFilterBadge() {
+      var n = Number(!!_gcQuickFilters.lightweight) + Number(!!_gcQuickFilters.heavy) + Number(!!_gcQuickFilters.cold);
+      if (filterBadge) {
+        if (n > 0) { filterBadge.hidden = false; filterBadge.textContent = String(n); }
+        else { filterBadge.hidden = true; filterBadge.textContent = '0'; }
+      }
+    }
+    if (filterPill && filterMenu) {
+      filterPill.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var willOpen = filterMenu.hidden;
+        filterMenu.hidden = !willOpen;
+        filterPill.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+      var filterItems = filterMenu.querySelectorAll('[data-filter]');
+      for (var fi = 0; fi < filterItems.length; fi++) {
+        (function (item) {
+          function toggleFilter() {
+            var key = item.getAttribute('data-filter');
+            if (!(key in _gcQuickFilters)) return;
+            _gcQuickFilters[key] = !_gcQuickFilters[key];
+            item.classList.toggle('active', _gcQuickFilters[key]);
+            item.setAttribute('aria-checked', String(_gcQuickFilters[key]));
+            var chk = item.querySelector('.gc-filter-chk');
+            if (chk) chk.textContent = _gcQuickFilters[key] ? '☑' : '◻';
+            syncFilterBadge();
+            _writePref('td_gc_quick_filters', JSON.stringify(_gcQuickFilters));
+            _applyClosetBrowseFilters(slotEl);
+          }
+          item.addEventListener('click', function (e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            toggleFilter();
+          });
+          item.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggleFilter();
+            }
+          });
+        })(filterItems[fi]);
       }
     }
 
@@ -4052,19 +4166,7 @@
         if (selCat === null) return; // activity chip — handled by its own filter
         for (var x = 0; x < chips.length; x++) chips[x].classList.remove('active');
         this.classList.add('active');
-        var cards = slotEl.querySelectorAll('.gc-card');
-        var rows = slotEl.querySelectorAll('.gc-table-row');
-        var vcards = slotEl.querySelectorAll('.vis-card');
-        for (var i = 0; i < cards.length; i++) {
-          cards[i].style.display = (selCat === 'all' || cards[i].getAttribute('data-cat') === selCat) ? '' : 'none';
-        }
-        for (var j = 0; j < rows.length; j++) {
-          rows[j].style.display = (selCat === 'all' || rows[j].getAttribute('data-cat') === selCat) ? '' : 'none';
-        }
-        for (var v = 0; v < vcards.length; v++) {
-          vcards[v].style.display = (selCat === 'all' || vcards[v].getAttribute('data-cat') === selCat) ? '' : 'none';
-        }
-        _syncGroupHeaders();
+        _applyClosetBrowseFilters(slotEl);
       });
     }
 
