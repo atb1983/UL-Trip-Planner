@@ -3511,6 +3511,9 @@ async function runTests() {
   t.assert(/\.mp-calc-wrap \{[\s\S]{0,200}?border-bottom: 1px dashed/.test(stopCss)
     && /\.mp-calc-wrap\[hidden\] \{ display: none; \}/.test(stopCss),
     'the tool row is separated from the commit block by a dashed hairline (and hides explicitly)');
+  t.assert(/\.mp-sidebar-footer \.mp-calc-route-cta \{[^}]*color: var\(--text-secondary/.test(stopCss)
+    && !/\.mp-sidebar-footer \.mp-calc-route-cta \{[^}]*rgba\(6,182,212/.test(stopCss),
+    'Calculate is a neutral tool (no accent tint) — Save is the footer\u2019s only coloured action');
   t.assert(/\.mp-sidebar-footer \.mp-calc-route-cta \{[\s\S]{0,200}?border-style: dashed;[\s\S]{0,80}?box-shadow: none;/.test(stopCss),
     '...and is OUTLINED rather than filled, without the primary glow');
   t.assert(/\.mp-sidebar-footer \.mp-btn-primary \{\s*\n\s*box-shadow: 0 4px 18px/.test(stopCss),

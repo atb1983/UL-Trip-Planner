@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d2bc1c15d70e130d",
+      "dest": "c1eed4cebbc70ec8",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -129,7 +129,7 @@
         "src/panels/LanguagePanel.mjs": "ab56081aa0e723c0",
         "src/panels/LunarForecastPanel.css": "ed0d927ed200534c",
         "src/panels/LunarForecastPanel.mjs": "d0132fee571257c2",
-        "src/panels/MapPanel.css": "8ec71c78f6d1cd2f",
+        "src/panels/MapPanel.css": "207e23f452bbd5db",
         "src/panels/NetworkConfigPanel.css": "a7aa34b9c7eb1cd0",
         "src/panels/NetworkConfigPanel.mjs": "613460af037bc27c",
         "src/panels/NotificationFeedPanel.css": "9553b57a4a0106d1",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "efd75a0f130e0416",
+        "src/utils/ver.html": "ce3a4f274dc08cd3",
         "src/views/ActiveTripView.html": "4fdfdb67a474d0be",
         "src/views/ActiveTripView.mjs": "d926cde95a6c9dbd",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "59ddaa1cc07e795d",
+      "dest": "ccd3ed12bda7b77c",
       "inputs": {
         "src/views/Landing.html": "d370d30355b9c05d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "debe65d7209d58db",
+      "dest": "b282c13e2dbe2e3c",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
