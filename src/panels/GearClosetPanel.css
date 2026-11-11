@@ -1626,8 +1626,11 @@
   background: var(--gc-group-tint, var(--accent, #06b6d4));
   opacity: 0.6;
 }
-/* Count: reads as "· 3" after the label — a pill with a tinted fill + border
-   per group was the densest element on the card surface. */
+/* Count: a quiet "· 3" that, with the "+", hugs the header's RIGHT edge
+   (user request). A pill with a tinted fill + border per group was the densest
+   element on the card surface. margin-left:auto swallows the free space after
+   the group label, so both controls land flush right; flex-shrink:0 keeps them
+   intact while a long label wraps on a narrow screen. */
 .gc-group-hdr .gc-group-count {
   font-size: 10.5px; font-weight: 600;
   color: var(--text-tertiary, #64748b);
@@ -1635,9 +1638,11 @@
   border: none;
   border-radius: 0;
   padding: 0;
-  margin-left: 2px;
+  margin-left: auto;
+  flex: 0 0 auto;
 }
 .gc-group-hdr .gc-group-count::before { content: '· '; }
+.gc-group-hdr .gc-add-in-group { flex: 0 0 auto; }
 .gc-group-row td { padding: 0 !important; }
 .gc-group-row:hover td { background: transparent !important; box-shadow: none !important; }
 .gc-table tbody tr.gc-group-row:nth-child(even) { background: transparent; }
@@ -1671,14 +1676,14 @@
 }
 .gc-group-hdr-in > .gc-group-count,
 .gc-group-hdr-in > .gc-add-in-group { margin-left: 0 !important; }
-/* …EXCEPT in the table's header cell, where the count pill and the "+" hug the
-   cell's RIGHT edge (user request). The wrapper fills the band and the pill's
-   auto margin swallows the free space, so the label stays where it is while both
-   controls land flush right (cell side padding still keeps them off the card
-   edge). CSS only — the one-row markup contract above is untouched — and scoped
-   to the cell, so the grid/card headers keep their label-followed-by-pill
-   grouping. `flex: 0 0 auto` keeps the two controls from being squeezed out of
-   shape while a long label wraps at narrow widths. */
+/* The table's header cell expresses the same right-aligned pair through its
+   inline-flex wrapper: the wrapper fills the band and the count's auto margin
+   swallows the free space, so the label stays where it is while both controls
+   land flush right (cell side padding still keeps them off the card edge).
+   CSS only — the one-row markup contract above is untouched — and scoped to
+   the cell, because the wrapper is where the table's row alignment lives.
+   `flex: 0 0 auto` keeps the two controls from being squeezed out of shape
+   while a long label wraps at narrow widths. */
 .gc-group-hdr-cell .gc-group-hdr-in { width: 100%; }
 .gc-group-hdr-cell .gc-group-hdr-in > .gc-group-count,
 .gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group { flex: 0 0 auto; }
