@@ -51,6 +51,8 @@
   "panel.gearCloset.kgBase",
   "panel.gearCloset.recoDup",
   "panel.gearCloset.total",
+  "panel.gearFilters.celsius",
+  "panel.gearFilters.grams",
   "panel.gearOptimizer.compareColUltra",
   "panel.gearOptimizer.off",
   "panel.gearOptimizer.on",

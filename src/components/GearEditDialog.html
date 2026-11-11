@@ -763,7 +763,7 @@
   /* Summary chips + focused pickers (gear edit UX density pass) */
   .edit-modal-card .emc-picker-summary-row{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;}
   .edit-modal-card .emc-picker-anchor{flex:1 1 180px;min-width:0;}
-  .edit-modal-card .emc-picker-chip{width:100%;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font:inherit;min-height:38px;box-sizing:border-box;}
+  .edit-modal-card .emc-picker-chip{width:100%;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font:inherit;min-height:44px;box-sizing:border-box;}
   .edit-modal-card .emc-picker-chip:hover{border-color:rgba(6,182,212,0.35);background:rgba(6,182,212,0.06);}
   .edit-modal-card .emc-picker-chip:disabled{opacity:.55;cursor:not-allowed;}
   .edit-modal-card .emc-picker-chip--wide{justify-content:flex-start;}
@@ -777,6 +777,12 @@
   .edit-modal-card .emc-picker-popover .category-sub-row{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;white-space:normal;padding-bottom:0;}
   .edit-modal-card .emc-picker-popover .category-sub-row[hidden]{display:none!important;}
   .edit-modal-card .emc-picker-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.08));}
+  /* Empty picker: a real state (icon + answer + next step), not a bare
+     italic line inside a full-width box. */
+  .edit-modal-card .emc-picker-empty{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px 10px;text-align:center;}
+  .edit-modal-card .emc-picker-empty-ico{font-size:20px;line-height:1;opacity:.85;}
+  .edit-modal-card .emc-picker-empty-title{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);}
+  .edit-modal-card .emc-picker-empty-hint{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;max-width:280px;}
   .edit-modal-card .emc-picker-footer--split{justify-content:space-between;align-items:center;}
 
 
@@ -789,6 +795,13 @@
     padding: 14px;
     z-index: 9999;
     width: 300px;
+    /* Never wider than the viewport (a 320px phone minus the dialog inset),
+       and never taller than the visible area: a picker that grew past the
+       modal edge was unreachable because the card scrolls, not the popover. */
+    max-width: calc(100vw - 40px);
+    max-height: min(70vh, 480px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     display: none;
     flex-direction: column;
     gap: 10px;
@@ -2904,6 +2917,22 @@
     if (initialAuto && !initialSubTokens.includes(initialAuto)) initialSubTokens.push(initialAuto);
     const initialSubcategoryValue = initialSubTokens.join(';');
 
+    // Subcategory picker state. A category with NO subcategories used to open
+    // a popover whose entire body was one italic line ("No subcategories for
+    // this category") — an empty box with a caret. The chip is now disabled in
+    // that case and states the answer itself; the popover keeps a real empty
+    // state for the no-category-yet case.
+    const activeSubList = (activeMainCat && activeMainCat.subs) ? activeMainCat.subs : [];
+    const subPickerDisabled = !activeMainCat || activeSubList.length === 0;
+    const subSummaryLabel = (function () {
+      if (!activeMainCat) return 'Choose category first';
+      if (!activeSubList.length) return 'No subcategories';
+      const tok = (initialSubTokens && initialSubTokens[0]) || (currentSubTokens && currentSubTokens[0]) || '';
+      const subId = tok ? String(tok).split('>').pop() : '';
+      const s = activeSubList.find(x => x.id === subId);
+      return s ? s.label : 'Choose subcategory';
+    })();
+
     const bodyHtml = `
       <div class="edit-modal-card">
         <form id="gear-edit-form">
@@ -2973,12 +3002,12 @@
             <div class="field-label">Category &amp; subcategory</div>
             <div class="emc-picker-summary-row">
               <div class="popover-anchor emc-picker-anchor">
-                <button type="button" class="emc-picker-chip" id="gear-category-chip" data-picker="category" aria-haspopup="dialog" aria-expanded="false">
+                <button type="button" class="emc-picker-chip" id="gear-category-chip" data-picker="category" aria-haspopup="dialog" aria-expanded="false" aria-controls="gear-category-popover">
                   <span class="emc-picker-chip-label">Category</span>
                   <span class="emc-picker-chip-value" id="gear-category-summary">${(activeMainCat && activeMainCat.label) || 'Choose category'}</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
-                <div class="popover-box emc-picker-popover" id="gear-category-popover" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
+                <div class="popover-box emc-picker-popover" id="gear-category-popover" role="dialog" aria-modal="false" aria-label="Choose category" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
                   <div class="popover-header">
                     <span>Category</span>
                     <button type="button" class="popover-close-btn" aria-label="Close category picker">✕</button>
@@ -2990,19 +3019,19 @@
                 </div>
               </div>
               <div class="popover-anchor emc-picker-anchor">
-                <button type="button" class="emc-picker-chip" id="gear-subcategory-chip" data-picker="subcategory" aria-haspopup="dialog" aria-expanded="false" ${activeMainCat ? '' : 'disabled'}>
+                <button type="button" class="emc-picker-chip" id="gear-subcategory-chip" data-picker="subcategory" aria-haspopup="dialog" aria-expanded="false" aria-controls="gear-subcategory-popover" ${subPickerDisabled ? 'disabled' : ''}>
                   <span class="emc-picker-chip-label">Subcategory</span>
-                  <span class="emc-picker-chip-value" id="gear-subcategory-summary">${(function(){ const tok = (initialSubTokens && initialSubTokens[0]) || (currentSubTokens && currentSubTokens[0]) || ''; const subId = tok ? String(tok).split('>').pop() : ''; if (activeMainCat && activeMainCat.subs) { const s = activeMainCat.subs.find(x => x.id === subId); if (s) return s.label; } return activeMainCat ? 'Choose subcategory' : 'Choose category first'; })()}</span>
+                  <span class="emc-picker-chip-value" id="gear-subcategory-summary">${subSummaryLabel}</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
-                <div class="popover-box emc-picker-popover" id="gear-subcategory-popover" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
+                <div class="popover-box emc-picker-popover" id="gear-subcategory-popover" role="dialog" aria-modal="false" aria-label="Choose subcategory" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
                   <div class="popover-header">
                     <span>Subcategory</span>
                     <button type="button" class="popover-close-btn" aria-label="Close subcategory picker">✕</button>
                   </div>
-                  <div class="category-sub-row emc-picker-options" id="categorySubRow">
-                    ${subCatsHtml}
-                  </div>
+                  ${activeSubList.length
+                    ? `<div class="category-sub-row emc-picker-options" id="categorySubRow">${subCatsHtml}</div>`
+                    : `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">🗂️</span><span class="emc-picker-empty-title">${activeMainCat ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMainCat ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`}
                   <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
                 </div>
               </div>
@@ -3157,11 +3186,11 @@
             <div class="field-group" id="best-temp-group">
               <div class="field-label">Best for temp</div>
               <div class="popover-anchor emc-picker-anchor">
-                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-temp-chip" aria-haspopup="dialog" aria-expanded="false">
+                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-temp-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-temp-popover">
                   <span class="emc-picker-chip-value" id="best-temp-summary">🌡️ Any temp</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
-                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-temp-popover" style="left:0; top:calc(100% + 6px); width:min(460px, 94vw);">
+                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-temp-popover" role="dialog" aria-modal="false" aria-label="Best for temperature" style="left:0; top:calc(100% + 6px); width:min(460px, 94vw);">
                   <div class="popover-header">
                     <span>Best for temp</span>
                     <button type="button" class="popover-close-btn" aria-label="Close temperature picker">✕</button>
@@ -3175,7 +3204,7 @@
                     <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'active' : ''}" data-temp="range8_12" data-multi-val="range8_12" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'true' : 'false'}">🌤️ 8–12°C</button>
                     <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}">🍃 12–15°C</button>
                     <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}">☀️ 15–18°C</button>
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}">🔥 &gt;18º</button>
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}">🔥 &gt;18°C</button>
                     <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" title="Selecting this clears specific temperature selections">🌡️ ANY TEMP</button>
                   </div>
                   <div class="emc-picker-footer emc-picker-footer--split">
@@ -3190,11 +3219,11 @@
             <div class="field-group" id="best-activity-group">
               <div class="field-label">Best for activity</div>
               <div class="popover-anchor emc-picker-anchor">
-                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-activity-chip" aria-haspopup="dialog" aria-expanded="false">
+                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-activity-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-activity-popover">
                   <span class="emc-picker-chip-value" id="best-activity-summary">🌟 Any activity</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
-                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-activity-popover" style="left:0; top:calc(100% + 6px); width:min(420px, 94vw);">
+                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-activity-popover" role="dialog" aria-modal="false" aria-label="Best for activity" style="left:0; top:calc(100% + 6px); width:min(420px, 94vw);">
                   <div class="popover-header">
                     <span>Best for activity</span>
                     <button type="button" class="popover-close-btn" aria-label="Close activity picker">✕</button>

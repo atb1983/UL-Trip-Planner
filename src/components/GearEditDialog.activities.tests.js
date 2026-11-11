@@ -666,4 +666,54 @@ function hiddenActivityValue(bodyHtml) {
   assert.ok(fresh.html.indexOf('id="advanced-toggle-trigger"') === -1, 'the collapsible toggle is removed');
 }
 
+// ── Picker popovers: dialog semantics, real empty states, no empty boxes ──
+// Audit findings: the four summary-chip pickers announced aria-haspopup
+// without the dialog role they promised; a category with no subcategories
+// still opened a full-width popover containing one italic line; the popover
+// surface had no height cap (so a tall picker grew past the modal edge) and
+// the >18°C pill shipped a male ordinal (\u00ba) instead of °C.
+{
+  const fresh = openDialog({}, { name: 'x' });
+  const html = fresh.html;
+  assert.ok((html.match(/class="popover-box emc-picker-popover[^"]*"[^>]*role="dialog"/g) || []).length === 4,
+    'all four picker popovers are dialogs (aria-haspopup="dialog" must be true)');
+  assert.ok(/id="gear-category-chip"[^>]*aria-controls="gear-category-popover"/.test(html)
+    && /id="gear-subcategory-chip"[^>]*aria-controls="gear-subcategory-popover"/.test(html)
+    && /id="best-temp-chip"[^>]*aria-controls="best-temp-popover"/.test(html)
+    && /id="best-activity-chip"[^>]*aria-controls="best-activity-popover"/.test(html),
+    'each trigger names the popover it opens');
+  // The default create lands on Clothing, which HAS subcategories — the
+  // popover must carry the real option row and no empty-state block.
+  assert.ok(/id="gear-subcategory-popover"[\s\S]*?id="categorySubRow"/.test(html),
+    'a category with subcategories renders the real subcategory row');
+  assert.ok(!/id="gear-subcategory-popover"[\s\S]*?emc-picker-empty/.test(html),
+    'and no empty-state block is rendered when there is something to pick');
+
+  // Source contract: no-subcategory categories disable the chip and state the
+  // answer instead of opening an empty box.
+  assert.ok(/const subPickerDisabled = !activeMainCat \|\| activeSubList\.length === 0;/.test(DIALOG_SRC),
+    'the subcategory chip state is driven by the subcategory list');
+  assert.ok(/id="gear-subcategory-chip"[\s\S]{0,260}?\$\{subPickerDisabled \? 'disabled' : ''\}/.test(DIALOG_SRC),
+    'and a category with no subcategories disables the trigger');
+  assert.ok(DIALOG_SRC.indexOf("return 'No subcategories'") !== -1,
+    'the summary states \u201cNo subcategories\u201d rather than \u201cChoose subcategory\u201d');
+  assert.ok(/\$\{activeSubList\.length\s*\? `<div class="category-sub-row/.test(DIALOG_SRC)
+    && DIALOG_SRC.indexOf('emc-picker-empty') !== -1,
+    'the popover body is either the option row or a real empty state');
+
+  // Density/affordance floors: 44px triggers, and a popover that cannot grow
+  // past the viewport it lives in.
+  const pickerChipCss = (DIALOG_SRC.match(/\.edit-modal-card \.emc-picker-chip\{[^}]*\}/) || [''])[0];
+  assert.ok(/min-height:44px/.test(pickerChipCss),
+    'picker chips meet the 44px touch-target baseline');
+  const popoverCss = (DIALOG_SRC.match(/\.edit-modal-card \.popover-box \{[\s\S]*?\n  \}/) || [''])[0];
+  assert.ok(/max-width:\s*calc\(100vw - 40px\)/.test(popoverCss)
+    && /max-height:\s*min\(70vh, 480px\)/.test(popoverCss)
+    && /overflow-y:\s*auto/.test(popoverCss),
+    'popovers cap their width/height and scroll inside the viewport');
+
+  assert.ok(DIALOG_SRC.indexOf('🔥 &gt;18°C') !== -1 && DIALOG_SRC.indexOf('&gt;18º') === -1,
+    'the warmest temperature pill reads >18°C (degrees, not a male ordinal)');
+}
+
 console.log('GearEditDialog.activities.tests.js: all assertions passed');
