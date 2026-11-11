@@ -166,6 +166,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // The hourly strip (tall cards + scroll chevron) and the trend chart get
     // extra breathing room top + bottom inside the shell (user requests).
     + '.fcf-module.fcf-hourly-shell{padding-top:14px;padding-bottom:14px;margin-bottom:12px;}'
+    + '.fcf-module.fcf-metrics-shell{margin-bottom:12px;}'
     + '.fcf-module.fcf-trend-shell{padding-top:14px;padding-bottom:14px;}'
     + '.fcf-module-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-2px 0 10px;position:relative;}'
     + '.fcf-module-title{display:flex;align-items:center;}'
