@@ -332,7 +332,7 @@ function globalRenderSharedModal(opts) {
         : `<span class="smc-icon" aria-hidden="true">${_smcEscapeHtml(icon)}</span>`);
 
   return `
-            <div id="${id}" class="${panel ? 'shared-modal-overlay panel' : (initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay')}" data-open="true" role="presentation" style="z-index: 100040;" title="API contract: z-index is derived from stack position at mount (100040 + stackIndex). Layering convention: 100040-100057 = shared-modal stack; 100060 = clothing-layout; 100070 = clothing-tooltip; 1000000 = loading-overlay.">
+            <div id="${id}" class="${panel ? 'shared-modal-overlay panel' : (initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay')}" data-open="true" role="presentation" style="z-index: 100040;">
         <div class="shared-modal-card" role="dialog" aria-modal="true"${title          ? ' aria-label="' + _smcEscapeAttr(title) + '"' : ''}>
                       <div class="smc-header">
               <div class="smc-header-leading">
