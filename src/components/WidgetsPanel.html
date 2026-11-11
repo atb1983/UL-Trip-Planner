@@ -29,7 +29,7 @@
   .wg-gallery {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
-    padding: 18px 20px;
+    padding: 14px 16px;
   }
 
   @media (max-width: 560px) {
@@ -74,7 +74,7 @@
     flex-direction: column;
     gap: 12px;
     margin-bottom: 18px;
-    padding: 18px 20px;
+    padding: 14px 16px;
     background: linear-gradient(135deg, rgba(6, 182, 212, 0.28) 0%, rgba(15, 23, 42, 0.92) 50%, rgba(147, 51, 234, 0.22) 100%);
     border: 1px solid rgba(6, 182, 212, 0.45);
     border-top: 2px solid var(--accent, #06b6d4);
@@ -85,7 +85,7 @@
   .wg-hero-top {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
   }
 
   .wg-hero-top .panel-overflow-wrap { margin-left: auto; }
@@ -118,21 +118,19 @@
   .wg-hero-title {
     font-family: 'Sora', sans-serif;
     font-weight: 850;
-    font-size: 20px;
-    color: #ffffff;
+    font-size: 16px;
+    color: var(--text-primary, #f8fafc);
     letter-spacing: -0.01em;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
-    line-height: 1.15;
+    text-shadow: none;
+    line-height: 1.2;
   }
 
   .wg-hero-desc {
-    font-size: 12.5px;
-    color: rgba(255, 255, 255, 0.9);
-    line-height: 1.5;
+    font-size: 11.5px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.4;
     margin: 0;
-    /* Clamp wrap next to the icon so long translated strings
-       (e.g. ES desc) don't overflow the row */
-    max-width: 52ch;
+    max-width: 62ch;
   }
 
   /* Widget Gallery hero — robot SVG replaces the puzzle emoji. object-fit
@@ -140,10 +138,11 @@
    42px shared .hero-icon--sm default so the robot reads as the hero
    focal point beside the title + description. */
   .wg-gallery .hero-icon--sm.wg-hero-robot-tile {
-    width: 64px;
-    height: 64px;
-    border-radius: 14px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
     flex-shrink: 0;
+    opacity: 0.95;
   }
 
   .wg-gallery .hero-icon--sm img {
@@ -155,10 +154,10 @@
 
   .wg-hero-stats {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
   }
 
   .wg-hero-actions {
@@ -170,22 +169,22 @@
   .wg-hero-stat {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 10px;
-    background: rgba(15, 23, 42, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    font-size: 11px;
-    font-weight: 700;
-    color: #e2e8f0;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+    box-shadow: none;
   }
 
   .wg-hero-stat-value {
     font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    font-size: 13px;
-    color: var(--accent, #06b6d4);
+    font-weight: 750;
+    font-size: 11.5px;
+    color: var(--text-primary, #e2e8f0);
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' on;
     line-height: 1;
@@ -199,13 +198,10 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    padding: 0 0 14px;
-    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-    margin-bottom: 14px;
+    flex-wrap: wrap;
+    padding: 0 0 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    margin-bottom: 10px;
   }
   /* Margin reset per AGENTS.md §4 — consistent vertical alignment */
   .wg-toolbar > * { margin-top: 0; margin-bottom: 0; }
@@ -230,10 +226,10 @@
   .wg-search-wrap {
     position: relative;
     flex: 1;
-    min-width: 180px;
+    min-width: 160px;
     display: flex;
     align-items: center;
-    height: 36px;
+    height: 34px;
   }
 
   /* The search input fills its wrapper */
@@ -522,21 +518,21 @@
   .wg-filter-label {
     display: flex;
     align-items: center;
-    gap: 7px;
-    margin: 0 0 8px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.9px;
+    gap: 6px;
+    margin: 6px 0 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
     text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
-    line-height: 1.3;
+    color: var(--text-tertiary, #64748b);
+    line-height: 1.2;
   }
   .wg-filter-label::before {
     content: '';
-    width: 3px;
-    height: 11px;
+    width: 2px;
+    height: 10px;
     border-radius: 2px;
-    background: var(--accent, #06b6d4);
+    background: rgba(255,255,255,0.18);
     flex: 0 0 auto;
   }
   .wg-filter-label::after {
@@ -546,15 +542,15 @@
   /* ── Surface scope chips (All / On Dashboard / In Active Trip / Hidden) ── */
   .wg-surface-chips {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
-    padding: 0 0 12px;
-    margin-bottom: 4px;
+    padding: 0 0 8px;
+    margin-bottom: 2px;
   }
 
   .wg-surface-chip {
     width: auto;
-    padding: 7px 14px;
+    padding: 5px 10px;
     border-radius: var(--radius-full, 20px);
     font-size: 11px;
     font-weight: 600;
@@ -666,7 +662,7 @@
 
   /* ── Grid section headers ────────────────────────────────────── */
   .wg-grid-section {
-    margin-bottom: 20px;
+    margin-bottom: 12px;
   }
 
   .wg-grid-section:last-child {
@@ -677,8 +673,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 14px;
-    margin-bottom: 12px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.06));
     border-radius: var(--radius-sm, 8px);
@@ -782,15 +778,13 @@
   }
 
   .wg-card {
-    background:
-      radial-gradient(ellipse 140% 60% at 10% 0%, var(--card-accent, rgba(255, 255, 255, 0.03)) 0%, transparent 70%),
-      var(--glass, rgba(15, 23, 42, 0.55));
-    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--surface-card, rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: var(--radius, 12px);
-    padding: 18px;
-    margin-bottom: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
     position: relative;
+    cursor: pointer;
   }
 
   .wg-card:last-child {
@@ -802,24 +796,24 @@
   }
 
   .wg-card:hover {
-    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-hover, 0 6px 24px rgba(0, 0, 0, 0.25));
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255,255,255,0.045);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
   }
 
   .wg-card-head {
     display: flex;
     align-items: flex-start;
-    gap: 14px;
+    gap: 10px;
     margin-bottom: 0;
-    padding-bottom: 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   }
 
   .wg-card-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -864,10 +858,14 @@
   }
 
   .wg-card-desc {
-    font-size: 11px;
+    font-size: 10.5px;
     color: var(--text-tertiary, #64748b);
-    margin-top: 4px;
-    line-height: 1.45;
+    margin-top: 2px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   /* Plugin badge (shows which plugin a widget belongs to) */
@@ -2038,6 +2036,81 @@
     color: var(--text-tertiary, #64748b);
   }
 
+
+  /* ── Selection bar & preview affordances (condensed audit) ────── */
+  .wg-select-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .wg-sel-btn {
+    width: auto;
+    margin: 0;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.03);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 11px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+  .wg-sel-btn:hover:not(:disabled) { background: rgba(255,255,255,0.07); color: var(--text-primary, #f8fafc); }
+  .wg-sel-btn:disabled { opacity: 0.45; cursor: default; }
+  .wg-sel-btn--show:not(:disabled) { color: #34d399; border-color: rgba(52,211,153,0.25); }
+  .wg-sel-btn--hide:not(:disabled) { color: #f87171; border-color: rgba(248,113,113,0.22); }
+  .wg-sel-count { font-size: 11px; color: var(--text-tertiary, #64748b); min-height: 1em; }
+  .wg-sel-spacer { flex: 1 1 auto; }
+
+  .wg-select-check {
+    width: 28px; height: 28px; min-width: 28px;
+    margin: 0 0 0 auto; padding: 0;
+    border: none; background: transparent; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; flex-shrink: 0;
+  }
+  .wg-select-check:hover { background: rgba(255,255,255,0.06); }
+  .wg-select-check-box {
+    width: 16px; height: 16px; border-radius: 5px;
+    border: 1.5px solid rgba(255,255,255,0.22);
+    background: rgba(0,0,0,0.15);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; line-height: 1; color: #fff;
+  }
+  .wg-select-check.is-selected .wg-select-check-box,
+  .wg-select-check[aria-pressed="true"] .wg-select-check-box {
+    background: rgba(6,182,212,0.25);
+    border-color: rgba(6,182,212,0.7);
+  }
+  .wg-select-check.is-selected .wg-select-check-box::after,
+  .wg-select-check[aria-pressed="true"] .wg-select-check-box::after { content: '✓'; font-size: 10px; font-weight: 800; }
+  .wg-card--selected { border-color: rgba(6,182,212,0.35) !important; box-shadow: inset 0 0 0 1px rgba(6,182,212,0.12); }
+
+  .wg-card-preview-hint {
+    margin-top: 4px;
+    font-size: 10px;
+    color: var(--accent, #67e8f9);
+    opacity: 0.8;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .wg-card-preview-ico { font-size: 11px; line-height: 1; }
+
+  .wg-th-sel, .wg-td-sel { width: 34px; text-align: center; }
+  .wg-td-preview-hint { display: block; font-size: 10px; color: var(--accent, #67e8f9); opacity: 0.75; margin-top: 2px; font-weight: 500; }
+  .wg-table tbody tr[data-widget-id] { cursor: pointer; }
+  .wg-table tbody tr[data-widget-id]:hover td { background: rgba(255,255,255,0.03); }
+  .wg-scope-grid { gap: 6px; margin-top: 8px; }
+  .wg-scope { padding: 6px 8px; }
+  .wg-card-info { min-height: 0; }
+
+
 </style>
 
 <script>
@@ -2981,6 +3054,7 @@
         card.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
             if (e.target.closest('.wg-scope-switch')) return;
+            if (e.target.closest('.wg-select-check')) return;
           }
           // Locked (Pro-gated) cards have no preview/toggle — ignore taps.
           if (card.classList.contains('wg-card--locked')) return;
@@ -3035,6 +3109,7 @@
         row.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
             if (e.target.closest('.wg-scope-switch')) return;
+            if (e.target.closest('.wg-select-check')) return;
           }
           _togglePreviewModal(container, widgetId);
         });
@@ -3080,6 +3155,103 @@
           }
         });
       }
+
+      // ── Selection: select widgets for bulk show/hide ──────────
+      if (!window._wgSelected || typeof window._wgSelected.has !== 'function') {
+        window._wgSelected = new Set();
+      }
+      function _wgGetVisibleWidgetIds() {
+        var ids = [];
+        container.querySelectorAll('[data-select-widget]').forEach(function (btn) {
+          var id = btn.getAttribute('data-select-widget');
+          if (id && !btn.disabled) ids.push(id);
+        });
+        return ids;
+      }
+      function _wgSyncSelectionUI() {
+        var sel = window._wgSelected;
+        var count = sel ? sel.size : 0;
+        var countEl = container.querySelector('#wg-sel-count');
+        var showBtn = container.querySelector('#wg-show-selected');
+        var hideBtn = container.querySelector('#wg-hide-selected');
+        if (countEl) countEl.textContent = count ? (count + ' ' + _s('widget.gallery.selected', 'selected')) : '';
+        if (showBtn) showBtn.disabled = !count;
+        if (hideBtn) hideBtn.disabled = !count;
+      }
+      function _wgToggleSelect(id, on) {
+        if (!id) return;
+        if (!window._wgSelected) window._wgSelected = new Set();
+        if (on == null) {
+          if (window._wgSelected.has(id)) window._wgSelected.delete(id);
+          else window._wgSelected.add(id);
+        } else if (on) {
+          window._wgSelected.add(id);
+        } else {
+          window._wgSelected.delete(id);
+        }
+      }
+      function _wgSetVisibilityForSelected(on) {
+        var sel = window._wgSelected;
+        if (!sel || sel.size === 0) return;
+        var vis = _loadVis();
+        var atKeys = [];
+        var enabled = (typeof window.__wg.enabledWidgets === 'function' ? window.__wg.enabledWidgets() : (window.__WIDGETS_CATALOGUE || []));
+        var byId = {};
+        enabled.forEach(function (w) { byId[w.id] = w; });
+        sel.forEach(function (id) {
+          var w = byId[id];
+          if (!w) return;
+          if (typeof window.__wg.isLocked === 'function' && window.__wg.isLocked(w)) return;
+          if (typeof window.__wg.isPluginUnavailable === 'function' && window.__wg.isPluginUnavailable(w)) return;
+          vis[id] = !!on;
+          if (typeof window.__wg.isAtSlot === 'function' && window.__wg.isAtSlot(id)) atKeys.push(id);
+        });
+        _saveVis(vis, atKeys);
+        _applyFloatingVis(vis);
+        _syncDashboard();
+        _render(container, opts);
+        _scrollGalleryToTop(container);
+      }
+
+      container.querySelectorAll('[data-select-widget]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          e.preventDefault();
+          if (btn.disabled) return;
+          var id = btn.getAttribute('data-select-widget');
+          _wgToggleSelect(id);
+          var selected = window._wgSelected && window._wgSelected.has(id);
+          btn.classList.toggle('is-selected', !!selected);
+          btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+          var card = btn.closest('.wg-card[data-widget-id]');
+          if (card) card.classList.toggle('wg-card--selected', !!selected);
+          _wgSyncSelectionUI();
+        });
+      });
+
+      var selAllBtn = container.querySelector('#wg-select-all-visible');
+      if (selAllBtn) {
+        selAllBtn.addEventListener('click', function () {
+          _wgGetVisibleWidgetIds().forEach(function (id) { _wgToggleSelect(id, true); });
+          _render(container, opts);
+        });
+      }
+      var clearSelBtn = container.querySelector('#wg-clear-selection');
+      if (clearSelBtn) {
+        clearSelBtn.addEventListener('click', function () {
+          if (window._wgSelected) window._wgSelected.clear();
+          _render(container, opts);
+        });
+      }
+      var showSelBtn = container.querySelector('#wg-show-selected');
+      if (showSelBtn) {
+        showSelBtn.addEventListener('click', function () { _wgSetVisibilityForSelected(true); });
+      }
+      var hideSelBtn = container.querySelector('#wg-hide-selected');
+      if (hideSelBtn) {
+        hideSelBtn.addEventListener('click', function () { _wgSetVisibilityForSelected(false); });
+      }
+      _wgSyncSelectionUI();
 
       // ── Overflow menu: open/close ─────────────────────────────
       var ovWrap = container.querySelector('#wg-overflow-wrap');

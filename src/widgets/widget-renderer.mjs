@@ -188,20 +188,26 @@
         + '</div>'
         + '</div>'
         + '<div class="wg-hero-stats">'
-        + '<span class="wg-hero-stat">\ud83d\udccb <span class="wg-hero-stat-value">' + available.length + '</span> ' + S.t('widget.gallery.total', 'total') + '</span>'
-        + '<span class="wg-hero-stat">\ud83d\udcc1 <span class="wg-hero-stat-value">' + categories.length + '</span> ' + S.t('widget.gallery.categories', 'categories') + '</span>'
-        + '<span class="wg-hero-stat">\ud83d\udfe2 <span class="wg-hero-stat-value">' + visibleCount + '</span> ' + S.t('widget.gallery.shown', 'shown') + '</span>'
+        + '<span class="wg-hero-stat"><span class="wg-hero-stat-value">' + available.length + '</span> ' + S.t('widget.gallery.total', 'total') + '</span>'
+        + '<span class="wg-hero-stat"><span class="wg-hero-stat-value">' + visibleCount + '</span> ' + S.t('widget.gallery.shown', 'shown') + '</span>'
         + '</div>'
         + '</div>'
-        // ── Toolbar: search only (bulk visibility actions moved into the
-        // ⋯ overflow menu) ──
+        // ── Toolbar: search + selection actions ──
         + '<div class="wg-toolbar">'
         + '<div class="wg-search-wrap">'
         + '<span class="wg-search-icon">\ud83d\udd0d</span>'
         + '<input type="text" class="search-input-canonical" id="wg-search" placeholder="' + S.t('widget.gallery.searchPlaceholder', 'Filter widgets\u2026') + '" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
         + '<button type="button" class="wg-search-clear is-hidden" id="wg-search-clear" aria-label="' + S.t('widget.gallery.clearSearch', 'Clear search') + '">\u2715</button>'
         + '</div>'
+        + '<div class="wg-select-bar" id="wg-select-bar" aria-live="polite">'
+        + '<button type="button" class="wg-sel-btn" id="wg-select-all-visible" title="' + S.t('widget.gallery.selectAllVisible', 'Select visible') + '">' + S.t('widget.gallery.selectAllVisible', 'Select visible') + '</button>'
+        + '<button type="button" class="wg-sel-btn" id="wg-clear-selection" title="' + S.t('widget.gallery.clearSelection', 'Clear selection') + '">' + S.t('widget.gallery.clearSelection', 'Clear selection') + '</button>'
+        + '<span class="wg-sel-count" id="wg-sel-count"></span>'
+        + '<span class="wg-sel-spacer"></span>'
+        + '<button type="button" class="wg-sel-btn wg-sel-btn--show" id="wg-show-selected" disabled>' + S.t('widget.gallery.showSelected', 'Show selected') + '</button>'
+        + '<button type="button" class="wg-sel-btn wg-sel-btn--hide" id="wg-hide-selected" disabled>' + S.t('widget.gallery.hideSelected', 'Hide selected') + '</button>'
         + '</div>'
+        + '</div>
         // ── Category / plugin filter (chips group by the current Group By
         // mode, so the header names the active grouping) ──
         + '<div class="wg-filter-label">' + (groupBy === 'plugin' ? S.t('widget.gallery.plugin', 'Plugin') : S.t('widget.gallery.category', 'Category')) + '</div>'
@@ -321,23 +327,19 @@
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
 
-        // The card OPENS THE PREVIEW (same primary action as table view).
-        // The quick on-dashboard toggle was REMOVED (user request): a stray
-        // click while browsing never hides a widget, and the per-surface
-        // scope switches below (Dashboard / Active Trip) are the explicit
-        // visibility controls.
-        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="' + (locked ? '-1' : '0') + '" role="button" aria-label="' + _escHtml(_wLabel(w)) + ' ' + S.t('widget.gallery.preview', 'Preview') + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">'
+        // Card opens preview; explicit switches control visibility; checkbox selects for bulk actions.
+        var _wgSel = (typeof window !== 'undefined' && window._wgSelected) || null;
+        var isSelected = !!(_wgSel && _wgSel.has(w.id));
+        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + (isSelected ? ' wg-card--selected' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="' + (locked ? '-1' : '0') + '" role="button" aria-label="' + _escHtml(_wLabel(w)) + ' — ' + S.t('widget.gallery.clickToPreview', 'Click to preview') + '">'
           + '<div class="wg-card-head">'
            + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + _pluginIconHtml(w.icon, w.pluginId, w.id) + '</div>'
           + '<div class="wg-card-info">'
           + '<div class="wg-card-name">' + _wLabel(w) + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(_wDesc(w)) + '</div>'
+          + '<div class="wg-card-preview-hint" aria-hidden="true"><span class="wg-card-preview-ico">👁</span> ' + S.t('widget.gallery.clickToPreview', 'Click to preview') + '</div>'
           + '</div>'
+          + '<button type="button" class="wg-select-check' + (isSelected ? ' is-selected' : '') + '" data-select-widget="' + w.id + '" aria-pressed="' + (isSelected ? 'true' : 'false') + '" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(_wLabel(w)) + '" title="' + S.t('widget.gallery.select', 'Select') + '"' + (locked ? ' disabled' : '') + '><span class="wg-select-check-box" aria-hidden="true"></span></button>'
           + '</div>'
-          // Surface scopes — two explicitly-labeled switches (Dashboard /
-          // Active Trip), availability-aware. Unavailable surfaces render
-          // a greyed n/a chip instead of a switch. These offer per-surface
-          // fine control on top of the quick on/off switch above.
           + _buildScopesBlock(w, visState, locked)
           + '</div>';
       }).join('');
@@ -359,6 +361,7 @@
 
       if (activeCat !== 'all') {
         return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
+          + '<th class="wg-th-sel" aria-label="' + S.t('widget.gallery.select', 'Select') + '"></th>'
           + '<th class="wg-th-icon" aria-label="' + S.t('widget.gallery.icon', 'Icon') + '"></th>'
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">' + S.t('widget.gallery.plugin', 'Plugin') + '<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
@@ -370,6 +373,7 @@
 
       if (groupBy === 'none') {
         return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
+          + '<th class="wg-th-sel" aria-label="' + S.t('widget.gallery.select', 'Select') + '"></th>'
           + '<th class="wg-th-icon" aria-label="' + S.t('widget.gallery.icon', 'Icon') + '"></th>'
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">' + S.t('widget.gallery.plugin', 'Plugin') + '<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
@@ -404,6 +408,7 @@
 
       var collapsedGroups = window.__wgSort.collapsedGroups;
       var html = '<thead><tr>'
+        + '<th class="wg-th-sel" aria-label="' + S.t('widget.gallery.select', 'Select') + '"></th>'
         + '<th class="wg-th-icon" aria-label="' + S.t('widget.gallery.icon', 'Icon') + '"></th>'
         + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
         + '<th class="wg-sortable' + (sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">' + S.t('widget.gallery.category', 'Category') + '<span class="wg-sort-arrow">' + catArrow + '</span></th>'
@@ -415,7 +420,7 @@
         var accent = (grp.widgets[0] && grp.widgets[0].accent) || '';
         var accentStyle = accent ? ' style="--gs-accent:' + accent + '"' : '';
         var groupCls = 'wg-group-head' + (collapsed ? ' collapsed' : '');
-        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"' + accentStyle + '><td colspan="5">'
+        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"' + accentStyle + '><td colspan="6">'
           + '<div class="wg-group-head-inner">'
            + '<span class="wg-group-ico">' + _iconHtml(grp.icon) + '</span>'
           + '<span class="wg-group-label">' + grp.label + '</span>'
@@ -433,12 +438,10 @@
 
     function _buildTableRows(widgets, visState, isGrouped) {
       var showPluginCol = !isGrouped;
+      var _wgSel = (typeof window !== 'undefined' && window._wgSelected) || null;
       return widgets.map(function (w) {
         var tierLocked = (typeof window.__wg.isLocked === 'function')
           ? window.__wg.isLocked(w) : false;
-        // The plugin gate lives in _render (available = enabledWidgets), so
-        // this only fires for direct window.__wgRender.* API callers that
-        // pass widgets outside the gated list.
         var dependencyLocked = (typeof window.__wg.isPluginUnavailable === 'function')
           ? window.__wg.isPluginUnavailable(w) : false;
         var locked = tierLocked || dependencyLocked;
@@ -448,8 +451,11 @@
         var proBadge = locked
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
-        return '<td class="wg-td-icon">' + _pluginIconHtml(w.icon, w.pluginId) + '</td>'
-          + '<td class="wg-td-name">' + _wLabel(w) + proBadge + '</td>'
+        var isSelected = !!(_wgSel && _wgSel.has(w.id));
+        var selCell = '<td class="wg-td-sel"><button type="button" class="wg-select-check' + (isSelected ? ' is-selected' : '') + '" data-select-widget="' + w.id + '" aria-pressed="' + (isSelected ? 'true' : 'false') + '" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(_wLabel(w)) + '" title="' + S.t('widget.gallery.select', 'Select') + '"' + (locked ? ' disabled' : '') + '><span class="wg-select-check-box" aria-hidden="true"></span></button></td>';
+        return selCell
+          + '<td class="wg-td-icon">' + _pluginIconHtml(w.icon, w.pluginId) + '</td>'
+          + '<td class="wg-td-name"><span class="wg-td-name-main">' + _wLabel(w) + proBadge + '</span><span class="wg-td-preview-hint">' + S.t('widget.gallery.clickToPreview', 'Click to preview') + '</span></td>'
           + (showPluginCol ? '<td><span class="wg-plugin-label">' + _pluginLabel(w.pluginId) + '</span></td>' : '')
           + '<td><span class="wg-td-cat">' + (CAT_ICONS[w.category] || '') + ' ' + _catLabel(w.category) + '</span></td>'
           + '<td>' + _surfaceSwitchHtml(w, visState, 'dash', locked) + '</td>'

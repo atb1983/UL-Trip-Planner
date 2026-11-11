@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "093d5d1d7465155a",
+      "dest": "439ba618a456ffa7",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -70,7 +70,7 @@
         "src/components/TripSummaryChips.mjs": "5e2f4c139fa8b061",
         "src/components/TripTimePicker.mjs": "55d739c5302aed56",
         "src/components/TripWeightPicker.mjs": "7ae612489c4b5014",
-        "src/components/WidgetsPanel.html": "72f0ccc345e0bbb9",
+        "src/components/WidgetsPanel.html": "f61a531174e7fad3",
         "src/components/component_stats.html": "3149bf28a5530961",
         "src/components/filterEngine.js": "89a2cc6900ca70f9",
         "src/components/gear-detection.mjs": "0461e9528e4330fb",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "45ed2fadea496657",
+        "src/utils/ver.html": "add4ee1eba4c996c",
         "src/views/ActiveTripView.html": "4fdfdb67a474d0be",
         "src/views/ActiveTripView.mjs": "1bd70144541230f8",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -252,13 +252,13 @@
         "src/widgets/ids.mjs": "36406e800fdc4e5a",
         "src/widgets/widget-catalogue.mjs": "933dd4094ba9e51e",
         "src/widgets/widget-persistence.mjs": "3c8a4c9e99baa4ba",
-        "src/widgets/widget-renderer.mjs": "936d9f643eed3f7d"
+        "src/widgets/widget-renderer.mjs": "c7b50d11d9f62814"
       }
     },
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "6b8ad1300c6fc314",
+      "dest": "a5a2be45eb1bc006",
       "inputs": {
         "src/views/Landing.html": "d370d30355b9c05d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "2a45dc869f928c26",
+      "dest": "caf5770a1272495e",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
