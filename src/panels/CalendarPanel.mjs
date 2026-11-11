@@ -2118,8 +2118,24 @@
    *  it is for HistoryPanel — a row that does nothing is a dead control. */
   function _openTripDetail(ev) {
     if (!ev || !ev.trip) return;
+    var opts = {};
     try {
-      if (_S && typeof _S.openTripDetail === 'function' && _S.openTripDetail(ev.trip)) return;
+      var cls = _classify(ev, _todayMs());
+      var canEdit = !!(ev.planned || cls === 'current' || cls === 'future');
+      // Edit only for non-past, editable planned/current/future calendar events.
+      if (canEdit && cls !== 'past') {
+        opts.canEdit = true;
+        opts.onEdit = function () {
+          try {
+            var insp = (typeof window !== 'undefined' && window.globalRightInspector) || null;
+            if (insp && typeof insp.closeSubPanel === 'function') insp.closeSubPanel();
+          } catch (_) {}
+          _openForm(_slotRef, ev, 'edit');
+        };
+      }
+    } catch (_) { opts = {}; }
+    try {
+      if (_S && typeof _S.openTripDetail === 'function' && _S.openTripDetail(ev.trip, opts)) return;
     } catch (_) { /* the detail view reports its own failures */ }
     try {
       var insp = (typeof window !== 'undefined' && window.globalRightInspector) || null;

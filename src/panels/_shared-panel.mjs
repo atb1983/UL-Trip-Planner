@@ -2005,6 +2005,18 @@ function _tripDetailNum(trip, keys) {
     return start <= today && end >= today;
   }
 
+  function _tripIsPast(trip) {
+    if (!trip || typeof trip !== 'object') return false;
+    if (trip.status === 'completed' || trip.status === 'cancelled') return true;
+    if (_tripIsCurrent(trip)) return false;
+    var start = typeof trip.startDate === 'string' ? trip.startDate.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return false;
+    var end = (typeof trip.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trip.endDate.trim())) ? trip.endDate.trim() : start;
+    var d = new Date();
+    var today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return end < today;
+  }
+
   /**
    * Resume the trip that is already running: hand the shell back to 'deployed',
    * the SAME transition the dashboard hero's Resume uses, so the Active Trip
@@ -2044,23 +2056,31 @@ function _tripDetailNum(trip, keys) {
    * Open the shared trip-detail subpanel for a trip object.
    * No-op (returns null) when globalRightInspector is unavailable.
    */
-  function openTripDetail(trip) {
+  function openTripDetail(trip, opts) {
+    opts = opts || {};
     if (!trip || typeof window === 'undefined') return null;
     var html = buildTripDetailHtml(trip);
     if (!html) return null;
     var isCurrent = _tripIsCurrent(trip);
+    var isPast = _tripIsPast(trip);
     var startLabel = isCurrent
       ? '▶ ' + _esc(t('panel.history.resumeTrip', 'Resume trip'))
-      : '🚀 ' + _esc(t('panel.history.replan', 'Start trip'));
+      : (isPast
+        ? '🚀 ' + _esc(t('panel.tripDetail.startSimilarTrip', 'Start similar trip'))
+        : '🚀 ' + _esc(t('panel.history.replan', 'Start trip')));
     var moreLabel = t('panel.tripDetail.moreActions', 'More actions');
+    var canEdit = !!(opts && typeof opts.onEdit === 'function' && opts.canEdit !== false && !isPast);
+    var menuHtml = '';
+    if (canEdit) {
+      menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-edit" data-trip-detail-edit="1" role="menuitem">✏️ ' + _esc(t('panel.tripDetail.editEvent', 'Edit event')) + '</button>';
+    }
+    menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-calendar" data-trip-detail-calendar="1" role="menuitem">📅 ' + _esc(t('panel.history.calendar', 'Add to Google Calendar')) + '</button>';
+    menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-share" data-trip-detail-share="1" role="menuitem">📤 ' + _esc(t('panel.history.share', 'Share')) + '</button>';
     var actionsHtml = '<div class="trip-detail-actions" data-trip-detail-actions="1">'
       + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">' + startLabel + '</button>'
       + '<div class="trip-detail-actions-more">'
       +   '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-more" data-trip-detail-more="1" aria-haspopup="menu" aria-expanded="false" aria-label="' + _esc(moreLabel) + '" title="' + _esc(moreLabel) + '">⋯</button>'
-      +   '<div class="trip-detail-more-menu" data-trip-detail-menu="1" role="menu" aria-label="' + _esc(moreLabel) + '">'
-      +     '<button type="button" class="trip-detail-more-item trip-detail-calendar" data-trip-detail-calendar="1" role="menuitem">📅 ' + _esc(t('panel.history.calendar', 'Add to Google Calendar')) + '</button>'
-      +     '<button type="button" class="trip-detail-more-item trip-detail-share" data-trip-detail-share="1" role="menuitem">📤 ' + _esc(t('panel.history.share', 'Share')) + '</button>'
-      +   '</div>'
+      +   '<div class="trip-detail-more-menu" data-trip-detail-menu="1" role="menu" aria-label="' + _esc(moreLabel) + '">' + menuHtml + '</div>'
       + '</div>'
       + '</div>';
     var inspector = window.globalRightInspector;
@@ -2092,6 +2112,15 @@ function _tripDetailNum(trip, keys) {
           var tEl = e && e.target;
           if (moreWrap && tEl && moreWrap.contains && moreWrap.contains(tEl)) return;
           closeMore();
+        });
+      }
+      var editBtn = overlay.querySelector('.trip-detail-edit');
+      if (editBtn) {
+        editBtn.addEventListener('click', function () {
+          closeMore();
+          try {
+            if (opts && typeof opts.onEdit === 'function') opts.onEdit(trip);
+          } catch (_) { /* caller owns edit flow */ }
         });
       }
       var shareBtn = overlay.querySelector('.trip-detail-share');
