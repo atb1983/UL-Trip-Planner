@@ -150,6 +150,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-day-card.fc-day-today.fc-day-trip{border-color:rgba(16,185,129,0.5);background:linear-gradient(180deg,rgba(6,182,212,0.10),rgba(16,185,129,0.10))}'
     + '.fc-trip-chip{display:inline-flex;align-items:center;gap:2px;margin-top:1px;font-size:7px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--success,#10b981)}'
     + '.fc-grade-freezing{color:#93c5fd}.fc-grade-cold{color:#67e8f9}.fc-grade-mild{color:#6ee7b7}.fc-grade-warm{color:#ffffff}.fc-grade-hot{color:#facc15}.fc-grade-warn{color:#fb923c}.fc-grade-severe{color:#ef4444}.fc-grade-extreme{color:#dc2626}'
+    // The hero's condition word is TEXT (Rain / Clear / Snow), not a
+    // temperature reading: the grade class stays on it for the data contract,
+    // but the colour must not turn the weather into a green/amber signal. The
+    // attribute selector outranks the single-class grade rules above.
+    + '.fc-hero-cond[class*="fc-grade-"]{color:var(--text-primary,#f8fafc)}'
     + '@keyframes fcHeroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}'
     + '@keyframes fcHeroPulse{0%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}50%{transform:scale(1.18);filter:drop-shadow(0 0 22px rgba(6,182,212,0.6))}100%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}}'
     + '@keyframes fcDayBreathe{0%,100%{transform:scale(1);filter:drop-shadow(0 0 4px rgba(6,182,212,0.2))}50%{transform:scale(1.04);filter:drop-shadow(0 0 7px rgba(6,182,212,0.35))}}'

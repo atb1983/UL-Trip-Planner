@@ -5207,6 +5207,114 @@ async function runTests() {
     t.assert(lsStore['td_gc_view'] === 'table', 'View choice persisted to td_gc_view=table');
   });
 
+  // ─── GearClosetPanel browse preferences (view / sort / group) persist ───
+  await tester.group('GearClosetPanel: view, sort and group choices persist across mounts', (t) => {
+    const lsStore = {};
+    const lsSpy = {
+      getItem: (k) => (k in lsStore ? lsStore[k] : null),
+      setItem: (k, v) => { lsStore[k] = String(v); },
+      removeItem: (k) => { delete lsStore[k]; },
+    };
+    // A grouping saved by a previous session: the first paint must already
+    // show it (this is the reported bug — the menu forgot Activity).
+    lsStore['td_gc_group'] = 'activity';
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy,
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter', bestForActivity: 'hiking' },
+        { id: '2', name: 'Pad', weight: 400, category: 'Sleep', bestForActivity: 'hiking' },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const checked = (sel) => {
+      const el = slotEl.querySelector(sel);
+      return !!(el && el.getAttribute('aria-checked') === 'true');
+    };
+    t.assert(checked('.gc-ov-view-visual') && checked('.gc-sort-cat'),
+      'first paint checks the visual and category defaults');
+
+    // Group by Activity persists — the reported bug: reopening the panel fell
+    // back to Subcategory even though the menu had shown Activity checked.
+    t.assert(checked('.gc-group-act'), 'a saved Activity grouping is checked on the first paint');
+    t.assert(slotEl.querySelector('.gc-group-hdr[data-gc-depth="2"]') !== null,
+      'and the first paint is the nested tree, not a flattened Subcategory view');
+
+    // Sort by Weight persists; a remount rebuilds the menu from storage.
+    const wtSort = slotEl.querySelector('.gc-sort-weight');
+    if (wtSort) wtSort.dispatchEvent({ type: 'click' });
+    const savedSort = JSON.parse(lsStore['td_gc_sort'] || 'null');
+    t.assert(savedSort && savedSort.field === 'weight' && savedSort.dir === 'asc',
+      'sort choice persists to td_gc_sort');
+    gcWin.GearClosetPanel.mount(slotEl);
+    const sortSrc = slotEl._innerHTML || '';
+    t.assert(/gc-sort-weight"[^>]*aria-checked="true"/.test(sortSrc),
+      'a remount checks the saved weight sort in the menu');
+
+    // Malformed values fall back instead of breaking the panel.
+    lsStore['td_gc_view'] = 'bogus';
+    lsStore['td_gc_sort'] = '{not json';
+    gcWin.GearClosetPanel.mount(slotEl);
+    t.assert(checked('.gc-ov-view-visual'),
+      'an unknown view value falls back to the Visual default');
+
+    // A fresh session with a bogus grouping also lands on the default.
+    const lsBogus = { td_gc_group: 'bogus' };
+    const gcWin2 = loadPanel('GearClosetPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k in lsBogus ? lsBogus[k] : null),
+        setItem: (k, v) => { lsBogus[k] = String(v); },
+        removeItem: (k) => { delete lsBogus[k]; },
+      },
+      cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter', bestForActivity: 'hiking' }],
+    });
+    const slot2 = gcWin2.document.createElement('div');
+    gcWin2.document.body.appendChild(slot2);
+    gcWin2.GearClosetPanel.mount(slot2);
+    t.assert(slot2.querySelector('.gc-group-subcat').getAttribute('aria-checked') === 'true',
+      'an unknown group value falls back to Subcategory');
+  });
+
+  // ─── GearClosetPanel activity tree: indent contract + fold/unfold ───
+  await tester.group('GearClosetPanel: activity group headers nest, fold and unfold', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Fleece', weight: 300, category: 'Clothing', subcategory: ['Clothing > Midlayer'], bestForActivity: 'hiking' },
+        { id: '2', name: 'Tent', weight: 1200, category: 'Shelter', subcategory: ['Shelter > Tent'], bestForActivity: 'hiking' },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+    gcWin.GearClosetPanel._setGroupBy('activity');
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const top = slotEl.querySelector('.gc-group-hdr[data-gc-depth="1"]');
+    const child = slotEl.querySelector('.gc-group-hdr[data-gc-depth="2"]');
+    t.assert(top !== null && child !== null,
+      'the activity tree renders a depth-1 activity and depth-2 categories');
+    t.assert(child && /^hiking\//.test(child.getAttribute('data-gc-path') || ''),
+      'a nested header carries its parent path (the depth address the CSS indents by)');
+    const toggle = top && top.querySelector('.gc-group-toggle');
+    t.assert(toggle && toggle.getAttribute('aria-expanded') === 'true',
+      'the header ships an expanded fold toggle');
+
+    if (top) top.dispatchEvent({ type: 'click' });
+    t.assert(top && top.classList.contains('gc-group-collapsed'),
+      'clicking the activity header folds it');
+    t.assert(toggle && toggle.getAttribute('aria-expanded') === 'false',
+      'and the toggle reports collapsed to assistive tech');
+    if (top) top.dispatchEvent({ type: 'click' });
+    t.assert(top && !top.classList.contains('gc-group-collapsed'),
+      'clicking it again unfolds it');
+
+    const cssSrc = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(cssSrc.indexOf('.gc-group-toggle') !== -1 && cssSrc.indexOf('.gc-collapsed-child') !== -1,
+      'the fold control and the hidden-descendant rule ship in the panel stylesheet');
+  });
+
   // ─── GearClosetPanel Visual view (photo-first browse) ───────────────
   // Third view option in the ⋯ overflow (◫ Visual): big photo-first cards
   // (fallback gradient + glyph when no photo), grid + per-category
@@ -6558,9 +6666,9 @@ async function runTests() {
     // "+"). Asserted on the rendered markup — the mock DOM's parser does not
     // build td/row nodes, so a querySelector into the table cannot see them.
     const tblHtml = slotEl.innerHTML;
-    t.assert(/<td colspan="8" class="gc-group-hdr-cell" data-gc-depth="\d"><span class="gc-group-hdr-in">/.test(tblHtml)
-      && /<span class="gc-group-hdr-in">[^<]*<span class="gc-group-count">\d+<\/span>/.test(tblHtml),
-      'the table group header wraps label + count + "+" in one centred row');
+    t.assert(/<td colspan="8" class="gc-group-hdr-cell" data-gc-depth="\d"><span class="gc-group-hdr-in"><button[^>]*class="gc-group-toggle"/.test(tblHtml)
+      && /<span class="gc-group-count">\d+<\/span>/.test(tblHtml),
+      'the table group header wraps fold + label + count + "+" in one centred row');
 
     // A search that matches only ONE item of a leaf group → that group's
     // counter reads "visible/total" and the groups with nothing left hide.
@@ -20233,9 +20341,9 @@ async function runTests() {
     t.assert(/\.gc-group-row td \{[^}]*padding:\s*0 !important/.test(gcCss)
       && /^\.gc-group-row td\.gc-group-hdr-cell \{/m.test(gcCss),
       'the depth-1 header cell outranks the group row padding reset (measured 1px inset before)');
-    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*8px 12px 8px 22px/.test(gcCss)
-      && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,120}padding:\s*7px 12px 7px 34px/.test(gcCss),
-      'the nested depths keep the indent ladder, re-based on the 12px side padding');
+    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*8px 12px 8px 36px/.test(gcCss)
+      && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,160}padding:\s*7px 12px 7px 60px/.test(gcCss),
+      'the nested depths keep the indent ladder, re-based on the 12px side padding (36px / 60px)');
     t.assert(/\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*width:\s*4px/.test(gcCss)
       && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*border-radius:\s*50%/.test(gcCss),
       'the depth-3 marker is a small dot INSIDE the centred row, not on the td baseline');

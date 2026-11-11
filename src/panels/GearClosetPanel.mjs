@@ -1884,12 +1884,99 @@
    * `depth` is 1-based; items are only rendered on the LEAVES (a group with
    * subgroups keeps its own `items` for its header count).
    */
-  function _walkGroups(groups, depth, onHead, onItem) {
+  function _walkGroups(groups, depth, onHead, onItem, parentPath) {
     for (var i = 0; i < groups.length; i++) {
       var g = groups[i];
-      if (onHead) onHead(g, depth);
-      if (g.subgroups && g.subgroups.length) _walkGroups(g.subgroups, depth + 1, onHead, onItem);
+      // Path is the group's address in the tree ('hiking/Clothing'), so two
+      // same-named categories under different activities collapse separately.
+      var path = (parentPath ? parentPath + '/' : '') + String(g.key);
+      if (onHead) onHead(g, depth, path);
+      if (g.subgroups && g.subgroups.length) _walkGroups(g.subgroups, depth + 1, onHead, onItem, path);
       else for (var k = 0; k < g.items.length; k++) onItem(g, g.items[k], depth);
+    }
+  }
+
+  // Collapsed groups are a READING state, kept in memory only: reopening the
+  // panel must never hide gear the user has forgotten about. Keyed by the
+  // active mode + tree path.
+  var _collapsedGroups = {};
+  var GC_COLLAPSED_CLASS = 'gc-collapsed-child';
+  function _groupKey(path) { return _groupBy + '|' + path; }
+  function _isGroupCollapsed(path) { return !!_collapsedGroups[_groupKey(path)]; }
+  function _groupToggleHtml(path) {
+    var collapsed = _isGroupCollapsed(path);
+    var lbl = collapsed
+      ? _t('panel.gearCloset.expandGroup', 'Expand group')
+      : _t('panel.gearCloset.collapseGroup', 'Collapse group');
+    return '<button type="button" class="gc-group-toggle" data-gc-group-toggle="' + _esc(path) + '"'
+      + ' aria-expanded="' + (collapsed ? 'false' : 'true') + '"'
+      + ' title="' + _esc(lbl) + '" aria-label="' + _esc(lbl) + '">'
+      + '<span aria-hidden="true">▾</span></button>';
+  }
+  // Hides every header/item below a collapsed header. The whole header is the
+  // hit area (the toggle button is the keyboard/AT affordance, not the only
+  // target), so a 44px touch target is the header row itself.
+  function _applyGroupCollapse(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var conts = [slotEl.querySelector('#gc-view-grid'), slotEl.querySelector('#gc-view-table tbody'), slotEl.querySelector('#gc-view-visual .vis-grid')];
+    for (var c = 0; c < conts.length; c++) {
+      var cont = conts[c];
+      if (!cont) continue;
+      var kids = Array.prototype.slice.call(cont.children || []);
+      var stack = [];
+      for (var i = 0; i < kids.length; i++) {
+        var el = kids[i];
+        var isHdr = el.classList && (el.classList.contains('gc-group-hdr') || el.classList.contains('gc-group-row'));
+        if (!isHdr) {
+          _setCollapsedClass(el, !!(stack.length && stack[stack.length - 1].collapsed));
+          continue;
+        }
+        var depth = Number(el.getAttribute('data-gc-depth')) || 1;
+        while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
+        var parentCollapsed = !!(stack.length && stack[stack.length - 1].collapsed);
+        _setCollapsedClass(el, parentCollapsed);
+        var path = el.getAttribute('data-gc-path') || '';
+        var collapsed = _isGroupCollapsed(path);
+        if (collapsed) el.classList.add('gc-group-collapsed');
+        else el.classList.remove('gc-group-collapsed');
+        var btn = el.querySelector && el.querySelector('.gc-group-toggle');
+        if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        stack.push({ depth: depth, collapsed: collapsed || parentCollapsed });
+      }
+    }
+  }
+  // classList.toggle's second (force) argument is not implemented by every
+  // DOM the panel runs in (the tests' mini-DOM), so state is set explicitly.
+  function _setCollapsedClass(el, hide) {
+    if (!el || !el.classList) return;
+    if (hide) el.classList.add(GC_COLLAPSED_CLASS);
+    else el.classList.remove(GC_COLLAPSED_CLASS);
+  }
+  function _bindGroupCollapse(slotEl) {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    // Two single-selector queries, not one comma list: a comma list is real
+    // DOM syntax, but the harness's mini-DOM only matches a single simple
+    // selector, and a binding that silently matches nothing is worse than two
+    // lookups.
+    var heads = Array.prototype.slice.call(slotEl.querySelectorAll('.gc-group-hdr'));
+    var rows = slotEl.querySelectorAll('.gc-group-row');
+    for (var r = 0; r < rows.length; r++) heads.push(rows[r]);
+    for (var i = 0; i < heads.length; i++) {
+      (function (h) {
+        if (h._gcCollapseBound) return;
+        h._gcCollapseBound = true;
+        h.addEventListener('click', function (e) {
+          var t = e && e.target;
+          // The "+" is the one control inside the header that must NOT fold it.
+          if (t && t.classList && t.classList.contains('gc-add-in-group')) return;
+          var path = h.getAttribute('data-gc-path');
+          if (!path) return;
+          var key = _groupKey(path);
+          if (_collapsedGroups[key]) delete _collapsedGroups[key];
+          else _collapsedGroups[key] = true;
+          _applyGroupCollapse(slotEl);
+        });
+      })(heads[i]);
     }
   }
 
@@ -1909,9 +1996,11 @@
 
   // One grid/card-view group header. `data-gc-depth` is what the depth-aware
   // header sync reads to hide empty groups and count the SHOWN items.
-  function _groupHdrHtml(group, depth) {
-    return '<div class="gc-group-hdr" data-group="' + _esc(group.key) + '" data-gc-depth="' + depth + '"'
+  function _groupHdrHtml(group, depth, path) {
+    return '<div class="gc-group-hdr' + (_isGroupCollapsed(path) ? ' gc-group-collapsed' : '') + '"'
+      + ' data-group="' + _esc(group.key) + '" data-gc-depth="' + depth + '" data-gc-path="' + _esc(path) + '"'
       + (group.tint ? ' style="--gc-group-tint:' + _esc(group.tint) + '"' : '') + '>'
+      + _groupToggleHtml(path)
       + group.iconHtml + ' ' + _esc(group.label)
       + '<span class="gc-group-count">' + group.items.length + '</span>'
       + _groupAddHtml(group, _groupAddOpts(group, depth)) + '</div>';
@@ -1979,14 +2068,53 @@
       + '<span>' + text + '</span></span></th>';
   }
 
-  // Default Group by (user request): Subcategory for new users. The ⋯ menu
-  // still offers the flat Category / Activity modes.
+  // ── Browse preferences (view / sort / group) ────────────────────
+  // Owner: this panel. Three single-purpose, optional keys:
+  //   td_gc_view   'visual' | 'grid' | 'table'   (legacy 'card' → visual,
+  //                                               legacy 'list' → table)
+  //   td_gc_sort   JSON { field: 'name'|'weight'|'cat'|'temp', dir: 'asc'|'desc' }
+  //   td_gc_group  'category' | 'subcategory' | 'activity'
+  // All three are read once per mount BEFORE the first paint
+  // (_hydrateBrowsePrefs), so the ⋯ menu's checked state and the grouping are
+  // correct without a flash. Every value is validated on read; an unreadable
+  // or unknown value falls back to the defaults below and is never written
+  // back over the user's choice. Removal plan: stop reading the key and keep
+  // the default.
   var _groupBy = 'subcategory';
-
-  // Active table sort ({ field, dir }) — module-scoped so a header sort
-  // survives the re-render/refresh cycle (mount re-applies it at bind time),
-  // mirroring how filters/search are preserved across re-renders.
+  var _viewMode = 'visual';
+  // Active sort ({ field, dir }) — module-scoped so a header sort survives the
+  // re-render/refresh cycle (mount re-applies it at bind time).
   var _activeTableSort = null;
+
+  function _readPref(key) {
+    try {
+      return (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem(key) : null;
+    } catch (_) { return null; }
+  }
+  function _writePref(key, val) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(key, val);
+    } catch (_) { }
+  }
+  function _hydrateBrowsePrefs() {
+    var v = _readPref('td_gc_view');
+    _viewMode = (v === 'grid' || v === 'table' || v === 'visual') ? v
+      : (v === 'list') ? 'table'
+        : (v === 'card') ? 'visual'
+          : 'visual';
+    var g = _readPref('td_gc_group');
+    if (g === 'category' || g === 'subcategory' || g === 'activity') _groupBy = g;
+    var rawSort = _readPref('td_gc_sort');
+    if (rawSort) {
+      try {
+        var s = JSON.parse(rawSort);
+        if (s && (s.field === 'name' || s.field === 'weight' || s.field === 'cat' || s.field === 'temp')) {
+          _activeTableSort = { field: s.field, dir: s.dir === 'desc' ? 'desc' : 'asc' };
+        }
+      } catch (_) { }
+    }
+  }
   // Full-view packing-analytics section starts COLLAPSED (audit: the
   // expanded donut + top-categories card pushed the search/list below the
   // fold on open; it's a summary, not the working surface — the toggle
@@ -2254,20 +2382,20 @@
         + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full"><span class="gc-btn-plus" aria-hidden="true">＋</span> ' + _t('panel.gearCloset.addItem', '➕ Add Item').replace(/^[➕＋]\s*/, '') + '</button>'
         + '<button type="button" class="btn-can gc-open-optimizer" title="' + _t('panel.gearCloset.optimizerTitle', 'Open the Gear Optimizer') + '">' + _t('panel.gearCloset.optimizer', '⚖️ Optimizer') + '</button>'
         + '<div class="ov-pos">'
-        + '<button class="ov-btn gc-ov-trigger" type="button" title="' + _t('panel.gearCloset.ovTitle', 'View, sort &amp; options') + '" aria-haspopup="true" aria-expanded="false">⋯</button>'
+        + '<button class="ov-btn gc-ov-trigger" type="button" title="' + _t('panel.gearCloset.ovTitle', 'View, sort &amp; options') + '" aria-label="' + _t('panel.gearCloset.ovTitle', 'View, sort &amp; options') + '" aria-haspopup="true" aria-expanded="false">⋯</button>'
         + '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
         + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.view', 'View') + '</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-ov-view-card gc-ov-view-visual" role="menuitemradio" aria-checked="true">' + _t('panel.gearCloset.card', '🎴 Card') + '</button>'
-        + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="false">' + _t('panel.gearCloset.grid', '▦ Grid') + '</button>'
-        + '<button class="ov-chk gc-ov-view-table gc-ov-view-list" role="menuitemradio" aria-checked="false">' + _t('panel.gearCloset.list', '☰ List') + '</button>'
+        + '<button class="ov-chk gc-ov-view-card gc-ov-view-visual" role="menuitemradio" aria-checked="' + (_viewMode === 'visual' ? 'true' : 'false') + '">' + _t('panel.gearCloset.card', '🎴 Card') + '</button>'
+        + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="' + (_viewMode === 'grid' ? 'true' : 'false') + '">' + _t('panel.gearCloset.grid', '▦ Grid') + '</button>'
+        + '<button class="ov-chk gc-ov-view-table gc-ov-view-list" role="menuitemradio" aria-checked="' + (_viewMode === 'table' ? 'true' : 'false') + '">' + _t('panel.gearCloset.list', '☰ List') + '</button>'
         + '</div>'
         + '</div>'
         + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.sortBy', 'Sort by') + '</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="false">' + _t('panel.gearCloset.name', '🔤 Name') + '</button>'
-        + '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="false">' + _t('panel.gearCloset.weight', '⚖️ Weight') + '</button>'
-        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="true">' + _t('panel.gearCloset.category', '📂 Category') + '</button>'
+        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="' + (!_activeTableSort || _activeTableSort.field === 'name' ? 'true' : 'false') + '">' + _t('panel.gearCloset.name', '🔤 Name') + '</button>'
+        + '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="' + (_activeTableSort && _activeTableSort.field === 'weight' ? 'true' : 'false') + '">' + _t('panel.gearCloset.weight', '⚖️ Weight') + '</button>'
+        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="' + (!_activeTableSort || _activeTableSort.field === 'cat' ? 'true' : 'false') + '">' + _t('panel.gearCloset.category', '📂 Category') + '</button>'
         + '</div>'
         + '</div>'
         + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.groupBy', 'Group by') + '</div>'
@@ -2417,7 +2545,7 @@
       html += '<div id="gc-view-grid" class="gc-grid" style="display:none;">';
       var _gridGroups = _computeGroups(items, _groupBy, groupFilter);
       _walkGroups(_gridGroups, 1,
-        function (grp, depth) { html += _groupHdrHtml(grp, depth); },
+        function (grp, depth, path) { html += _groupHdrHtml(grp, depth, path); },
         function (grp, item) { html += _gcCardHtml(item, items.indexOf(item)); });
       html += '</div>';
 
@@ -2436,10 +2564,12 @@
         + '</tr></thead><tbody>';
       var _tableGroups = _computeGroups(items, _groupBy, groupFilter);
       _walkGroups(_tableGroups, 1,
-        function (grp, depth) {
+        function (grp, depth, path) {
           // The depth lives on the ROW (the header-sync walks rows) and on the
-          // CELL (the depth styling hangs off it).
-          html += '<tr class="gc-group-row" data-group="' + _esc(grp.key) + '" data-gc-depth="' + depth + '"'
+          // CELL (the depth styling hangs off it). The path is the tree address
+          // the collapse state and the indent rail key off.
+          html += '<tr class="gc-group-row' + (_isGroupCollapsed(path) ? ' gc-group-collapsed' : '') + '"'
+            + ' data-group="' + _esc(grp.key) + '" data-gc-depth="' + depth + '" data-gc-path="' + _esc(path) + '"'
             + (grp.tint ? ' style="--gc-group-tint:' + _esc(grp.tint) + '"' : '') + '>'
             + '<td colspan="8" class="gc-group-hdr-cell" data-gc-depth="' + depth + '">'
             // The cell's contents are ONE inline-flex row, so the label, the
@@ -2447,6 +2577,7 @@
             // straddling the text baseline (user request). The td itself stays
             // display:table-cell (a flex td loses its colspan box).
             + '<span class="gc-group-hdr-in">'
+            + _groupToggleHtml(path)
             + grp.iconHtml + ' ' + _esc(grp.label)
             + '<span class="gc-group-count">' + grp.items.length + '</span>'
             + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</span></td></tr>';
@@ -2465,7 +2596,7 @@
         + '<div class="vis-grid">';
       var _visGroups = _computeGroups(items, _groupBy, groupFilter);
       _walkGroups(_visGroups, 1,
-        function (grp, depth) { html += _groupHdrHtml(grp, depth); },
+        function (grp, depth, path) { html += _groupHdrHtml(grp, depth, path); },
         function (grp, item) { html += _visCardHtml(item, items.indexOf(item)); });
       html += '</div></div>'
         + '<div id="gc-visual-carousel-sect" hidden>';
@@ -2805,6 +2936,10 @@
     // DOM (indices may shift on add/delete; the ids don't). _recoFindApplied
     // is reset because this is a fresh DOM (no inline hides to undo).
     _recoFindApplied = false;
+    // Browse prefs (view / sort / group) come from storage BEFORE the paint:
+    // the menu's checked state and the grouping must be the saved ones on the
+    // first frame, not after a restore pass.
+    _hydrateBrowsePrefs();
     // Preserve the user's selected category/activity/search across the
     // re-render below (and the async re-fetch), so editing/saving an item
     // doesn't reset the filters.
@@ -2812,6 +2947,10 @@
     // Store reference for subpanel callbacks (edit button in detail view)
     if (typeof window !== 'undefined' && window.GearClosetPanel) window.GearClosetPanel._slotEl = slotEl;
     slotEl.innerHTML = _buildHtml(_fs.activity);
+    // Group headers fold on click (whole header = hit area); state is rebuilt
+    // from _collapsedGroups so a re-render keeps what the user folded.
+    _bindGroupCollapse(slotEl);
+    _applyGroupCollapse(slotEl);
     _restoreFilters(slotEl, _fs);
     _recoApplyFindFilter(slotEl);
     slotEl._gcPaintSig = _paintSignature(_readItems());
@@ -3111,7 +3250,7 @@
     var gridEl = slotEl.querySelector('#gc-view-grid');
     var tableEl = slotEl.querySelector('#gc-view-table');
     if ((cardViewBtn || gridViewBtn || tableViewBtn) && gridEl && tableEl && visualEl) {
-      function setViewMode(mode) {
+      function setViewMode(mode, persist) {
         var isVisual = (mode === 'card' || mode === 'visual');
         var isGrid = (mode === 'grid');
         var isTable = (mode === 'table' || mode === 'list');
@@ -3119,20 +3258,19 @@
         gridEl.style.display = isGrid ? 'grid' : 'none';
         if (isTable) tableEl.classList.add('gc-table-shown');
         else tableEl.classList.remove('gc-table-shown');
+        _viewMode = isVisual ? 'visual' : isGrid ? 'grid' : 'table';
         if (cardViewBtn) cardViewBtn.setAttribute('aria-checked', isVisual ? 'true' : 'false');
         if (gridViewBtn) gridViewBtn.setAttribute('aria-checked', isGrid ? 'true' : 'false');
         if (tableViewBtn) tableViewBtn.setAttribute('aria-checked', isTable ? 'true' : 'false');
-        try { window.localStorage.setItem('td_gc_view', mode); } catch (_) { }
+        // A restore must not rewrite the stored choice; only a user click does.
+        if (persist !== false) _writePref('td_gc_view', _viewMode);
       }
       if (cardViewBtn) cardViewBtn.addEventListener('click', function () { setViewMode('visual'); });
       if (gridViewBtn) gridViewBtn.addEventListener('click', function () { setViewMode('grid'); });
       if (tableViewBtn) tableViewBtn.addEventListener('click', function () { setViewMode('table'); });
-      try {
-        var savedView = window.localStorage.getItem('td_gc_view');
-        if (savedView === 'table' || savedView === 'list') setViewMode('table');
-        else if (savedView === 'grid') setViewMode('grid');
-        else setViewMode('visual');
-      } catch (_) { }
+      // Already hydrated before the paint; apply the saved mode without
+      // re-writing the key.
+      setViewMode(_viewMode, false);
     }
 
     // ── Sort ────────────────────────────────────────────────────
@@ -3165,7 +3303,11 @@
           : (key === 'temp') ? (_tempRank(va) - _tempRank(vb)) : va.localeCompare(vb);
         return desc ? -r : r;
       };
-      if (key === 'cat') {
+      // Sort by Category reorders FLAT category groups. The nested activity
+      // tree keeps its own order (activities stay count-desc, children stay
+      // taxonomy order): reordering a parent by label would detach it from the
+      // activity it belongs to.
+      if (key === 'cat' && _groupBy !== 'activity') {
         groups.sort(function (a, b) {
           var ga = (a.hdr.getAttribute && a.hdr.getAttribute('data-group')) || '';
           var gb = (b.hdr.getAttribute && b.hdr.getAttribute('data-group')) || '';
@@ -3220,6 +3362,7 @@
     function doSort(field) {
       var dir = (_activeTableSort && _activeTableSort.field === field && _activeTableSort.dir === 'asc') ? 'desc' : 'asc';
       _activeTableSort = { field: field, dir: dir };
+      _writePref('td_gc_sort', JSON.stringify(_activeTableSort));
       applySort(field, dir);
       _syncClosetGroupHeaders(slotEl);
     }
@@ -3254,6 +3397,7 @@
           : this.classList.contains('gc-group-subcat') ? 'subcategory' : 'activity';
         if (_groupBy === key) return;
         _groupBy = key;
+        _writePref('td_gc_group', key);
         mount(slotEl);
       });
     }
