@@ -1935,7 +1935,13 @@
     }
 
     var places = _readPlaces();
-    slotEl.innerHTML = '<div class="disc-data-status" role="status" aria-live="polite">' + _esc(places && places.length ? 'Cached suggestions available' : 'Suggestions unavailable offline') + '</div>' + _buildHtml(places);
+    // Only the offline case is worth a status line: when cached suggestions
+    // exist the banner was pure chrome above the hero. The region still
+    // announces why the list is empty when there is nothing cached.
+    var dataStatus = (places && places.length)
+      ? ''
+      : '<div class="disc-data-status" role="status" aria-live="polite">' + _esc('Suggestions unavailable offline') + '</div>';
+    slotEl.innerHTML = dataStatus + _buildHtml(places);
 
     // ── Fullscreen toggle ──────────────────────────────────────
     S.wireOpenFullBtn(slotEl, 'discovery-panel-open-full');

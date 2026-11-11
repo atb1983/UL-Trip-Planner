@@ -3413,11 +3413,12 @@ async function runTests() {
   });
 
   // ─── Discovery offline status contract ───────────────────────────
-  await tester.group('DiscoveryPanel: cached suggestion status is visible', (t) => {
+  await tester.group('DiscoveryPanel: offline suggestion status is the only banner', (t) => {
     const discoverySrc = readSrc(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
     t.assert(/disc-data-status/.test(discoverySrc), 'Discovery renders an accessible data-status region');
-    t.assert(/Cached suggestions available/.test(discoverySrc), 'Discovery labels cached suggestions');
     t.assert(/Suggestions unavailable offline/.test(discoverySrc), 'Discovery labels offline unavailability');
+    t.assert(!/Cached suggestions available/.test(discoverySrc),
+      'the redundant cached-suggestions banner is not rendered when spots are present');
   });
 
   // ─── Celestial freshness/status contract ─────────────────────────
