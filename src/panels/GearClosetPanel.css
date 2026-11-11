@@ -37,14 +37,22 @@
    only adds Gear Closet layout/motion on top — the hard-coded cyan
    gradient + blue border-top from the pre-tint era were removed because
    they stacked a second (blue) top line under the canonical red strip
-   (user report: "two tinted color top lines, one blue and one red"). */
+   (user report: "two tinted color top lines, one blue and one red").
+
+   Visual tuning (user request): keep the official red tint identity but
+   soften it and replace loud cyan/blue accents with calmer neutral tones so
+   the hero reads quietly instead of red+blue. */
+.gc-hero.panel-hero-tinted.panel-hero-tint--red {
+  --panel-hero-tint: #b97a7a;
+  border-color: rgba(185, 122, 122, 0.22);
+}
 .gc-hero {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 16px 20px;
   border-radius: 18px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 24px rgba(6, 182, 212, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   margin-bottom: 16px;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -56,14 +64,14 @@
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.3), rgba(167, 139, 250, 0.25));
-  border: 1px solid rgba(6, 182, 212, 0.5);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 24px;
-  box-shadow: 0 0 20px rgba(6, 182, 212, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .gc-hero-ico-img {
   /* The gear-closet SVG fills the 48×48 hero tile — the container stays a
@@ -95,7 +103,7 @@
   font-size: 19px;
   letter-spacing: -0.3px;
   color: var(--text-primary, #ffffff);
-  text-shadow: 0 2px 12px rgba(6, 182, 212, 0.35);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
 }
 
 .gc-hero-stats {
@@ -127,8 +135,8 @@
 }
 
 /* Full-hero shortcut to Trip Dialer Recommendations — same pill shape as the
-   findings pills but interactive (accent border + hover lift). Neutralizes
-   the legacy unscoped `button { width: 100% }` leak. */
+   findings pills but interactive. Neutralizes the legacy unscoped
+   `button { width: 100% }` leak. Muted/neutral to avoid loud red+blue clash. */
 .gc-hero-reco-btn {
   display: inline-flex;
   align-items: center;
@@ -136,24 +144,24 @@
   width: fit-content; /* fit to content — the legacy `button { width: 100% }` leak stretches it full-width */
   margin: 0; /* …and its `margin-top: 10px` pushes it down */
   padding: 3px 12px;
-  background: rgba(6, 182, 212, 0.1);
-  border: 1px solid rgba(6, 182, 212, 0.35);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
-  color: var(--text-accent, #22d3ee);
+  color: var(--text-secondary, #cbd5e1);
   font-family: 'Sora', 'Inter', sans-serif;
   font-size: 11.5px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: normal;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 .gc-hero-reco-btn:hover {
-  background: rgba(6, 182, 212, 0.18);
-  border-color: rgba(6, 182, 212, 0.6);
-  box-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--text-primary, #f1f5f9);
 }
 .gc-hero-reco-btn:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4);
+  outline: 2px solid rgba(185, 122, 122, 0.55);
   outline-offset: 2px;
 }
 
@@ -161,19 +169,17 @@
 .gc-hero-stat .num,
 .gc-hero-accent {
   font-family: 'Sora', sans-serif;
-  font-weight: 850;
-  color: var(--text-accent, #22d3ee);
+  font-weight: 800;
+  color: var(--text-primary, #e5e7eb);
   display: inline-block;
   line-height: 1;
   vertical-align: middle;
 }
 
-/* The shared .panel-hero-tinted [class*="hero-stats"] strong rule tints
-   hero stat numbers with the hero's tint color (red here) — the Gear Closet
-   stat values are brand-signature cyan by design (user request: "change the
-   red text color to blue"), so pin them back with a stronger selector. */
+/* Keep stat accents calm/neutral in the softened red-tinted hero (overrides
+   the shared .panel-hero-tinted hero-stats strong tint). */
 .gc-hero.panel-hero-tinted .gc-hero-stats strong.gc-hero-accent {
-  color: var(--text-accent, #22d3ee);
+  color: var(--text-primary, #e5e7eb);
 }
 
 .gc-hero-purple {
@@ -216,6 +222,20 @@
   flex-shrink: 0;
   position: relative;
   z-index: 60;
+}
+
+/* Calm the primary hero action so it doesn't clash with the softened red tint. */
+.gc-hero-actions .btn-can--primary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--text-primary, #f8fafc);
+  box-shadow: none;
+}
+.gc-hero-actions .btn-can--primary:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: none;
+  filter: none;
 }
 
 /* ── Canon button ───────────────────────────────────────────────── */
