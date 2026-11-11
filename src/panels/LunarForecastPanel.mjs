@@ -190,7 +190,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<div class="lunar-hero-phase">' + _esc(selectedPhase)
       + ' <span class="lunar-nav-inline">'
       + '<button class="lunar-nav-btn" id="lunar-day-prev' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.prevDayAria', 'Previous lunar day')) + '"' + (selectedDay <= 0 ? ' disabled' : '') + '>‹</button>'
-      + '<span class="lunar-hero-day-label">' + selectedDateLabel + '</span>''
+      + '<span class="lunar-hero-day-label">' + selectedDateLabel + '</span>'
       + '<button class="lunar-nav-btn" id="lunar-day-next' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.nextDayAria', 'Next lunar day')) + '">›</button>'
       + '</span>'
       + '</div>'
@@ -208,7 +208,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '</div>'
       + '<div class="lunar-hero-plan" aria-label="' + _esc(_lunarT('lunar.tripPlanningAria', 'Trip planning')) + '">' + heroSearch + planTripBtn + '</div>'
       + '</div>') : '')
-      '
       + '</div>';
   }
 
