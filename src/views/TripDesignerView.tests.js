@@ -8335,8 +8335,17 @@ async function runTests() {
     t.assert(sunToggle.getAttribute('aria-expanded') === 'false',
       'collapse sets aria-expanded=false (got ' + sunToggle.getAttribute('aria-expanded') + ')');
     const daylightVal = sb.canvas.querySelector('[data-bind="env-daylight"]');
-    t.assert(daylightVal && daylightVal.textContent !== '',
-      'daylight value stays readable in the collapsed header');
+    const headVal = sb.canvas.querySelector('[data-bind="env-daylight-head"]');
+    // Condensed must show the most important info, not just the title: the
+    // header carries the SAME remaining-time string the (now hidden) body
+    // carries, so the collapsed card answers its own question.
+    t.assert(headVal && daylightVal && headVal.textContent !== ''
+      && headVal.textContent === daylightVal.textContent,
+      'collapsed: header carries the remaining value verbatim (got: '
+        + (headVal && headVal.textContent) + ')');
+    t.assert(/\.td-env-sun-head-val \{[^}]*display: none/.test(htmlSrc)
+      && /\.td-canvas-sun-card\.collapsed \.td-env-sun-head-val \{[^}]*display: inline/.test(htmlSrc),
+      'css: header value appears only while collapsed (no duplicate when expanded)');
     // (b) Enter key → expanded again.
     keydown(sunToggle, 'Enter');
     t.assert(!sunCard.classList.contains('collapsed'),

@@ -976,9 +976,14 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // and shows how much DARKNESS is left until the next sunrise — a dark
     // start is actionable info, not a dead "0h 0m" reading.
     var nightStart = tdRemainingDaylightMinutes(sun, prevDate) === 0;
-    setText('env-daylight', nightStart
+    var daylightText = nightStart
       ? tdFormatDarknessRemaining(sun, prevDate)
-      : tdFormatRemainingDaylight(sun, prevDate));
+      : tdFormatRemainingDaylight(sun, prevDate);
+    setText('env-daylight', daylightText);
+    // Condensed state: the collapsed header keeps the ONE fact the card
+    // exists to answer. Same string, same render pass — the header value and
+    // the body value cannot drift apart.
+    setText('env-daylight-head', daylightText);
     setSunMarker();
     // Night start (at or after sunset — 0 daylight remaining): amber-
     // highlight the row + swap to a moon icon so the dark start stands out.
@@ -1009,15 +1014,17 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setText('env-sunrise', '\u2014');
     setText('env-sunset', '\u2014');
     setText('env-daylight', '\u2014');
+    setText('env-daylight-head', '\u2014');
     if (daylightSubEl) daylightSubEl.hidden = true;
     setNightStart(false);
     setSunMarker();
   }
   // Sun-card collapse toggle (canonical .td-insp-head pattern, user
   // request: "td-env-sun-card needs a header and a collapsable/expandable
-  // toggle"). The daylight value stays in the header, so a collapsed card
-  // still reads the remaining time; the arc + times body hides. Wired once
-  // per element (same _wired guard as the env-card toggle).
+  // toggle"). Collapsed hides the arc + times body; the remaining time is
+  // mirrored into the header (env-daylight-head) so the condensed card still
+  // answers its own title. Wired once per element (same _wired guard as the
+  // env-card toggle).
   var sunToggleEl = q('#td-env-sun-toggle');
   if (sunToggleEl && !sunToggleEl._wired) {
     sunToggleEl._wired = true;

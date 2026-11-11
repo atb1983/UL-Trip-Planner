@@ -2376,8 +2376,8 @@
   /* Sun-path card toggle (collapse/expand) — same canonical pattern as
      the Conditions card: the .td-insp-head is the role=button toggle
      (wired by the sun renderer), .collapsed hides the arc + times body
-     and rotates the chevron. The daylight VALUE stays in the header, so
-     a collapsed card still reads "Daylight left 8h 32m". */
+     and rotates the chevron. The daylight VALUE moves into the header while
+     collapsed (below), so a condensed card reads "Daylight left 8h 32m". */
   .td-canvas-sun-card .td-env-sun-toggle {
     cursor: pointer;
     user-select: none;
@@ -2397,6 +2397,27 @@
   }
   .td-canvas-sun-card.collapsed .td-env-sun-body {
     display: none;
+  }
+  /* Condensed value: with the body hidden, the header carries the one fact
+     worth keeping. The renderer writes the SAME string it writes into the
+     body value, so the two can never disagree; expanded, the body owns it
+     and this span gets out of the way. It leads with the number and
+     ellipsizes the "· until sunrise" tail rather than wrapping the row. */
+  .td-env-sun-head-val {
+    display: none;
+    min-width: 0;
+    margin-left: auto;
+    padding-left: 8px;
+    font-family: 'Sora', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--td-text-secondary, #94a3b8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .td-canvas-sun-card.collapsed .td-env-sun-head-val {
+    display: inline-block;
   }
 
   /* Conditions Preview separator */
