@@ -591,7 +591,13 @@ globalThis.tdEnvRefreshTripForecast = function tdEnvRefreshTripForecast(canvasEl
   var _placeFetches = _placeKeys.map(function (k) {
     return globalThis.tdEnvFetchPlaceForecast(state, k);
   });
-  if ((!cov.total || cov.complete) && !_placeFetches.length) return Promise.resolve(cov);
+  // A COMPLETE coverage is not "nothing to do": the trip-wide envelope — and
+  // the score deductions and route hazards derived from it — is computed from
+  // the same forecast, so a press must re-derive it or the cards beside the
+  // conditions keep grading the previous fetch (user report: "if forecast is
+  // updated, the trip score and risks should be updated too"). Only a trip with
+  // no forecast cells at all has nothing to re-derive.
+  if (!cov.total) return Promise.resolve(cov);
   var fetches = cov.gaps.map(function (cell) {
     return window.cachedRpc('getWeatherForecast', cell.params, 'auto', false, { forceRefresh: true })
       .then(function () { return true; })
