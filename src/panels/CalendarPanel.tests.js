@@ -822,8 +822,9 @@ async function runExclusiveEndTests(t) {
   const { win } = build({
     storage: {
       td_trips: JSON.stringify(ONE_DAY),
-      'calendar.state': { view: 'agenda', status: 'all' },
+      'calendar.state': { view: 'agenda', month: '2099-10', status: 'all' },
     },
+    overrides: { fixedToday: new Date('2099-10-31') },
   });
   const panel = win.CalendarPanel;
   const ev = panel.readEvents()[0];
@@ -1584,8 +1585,10 @@ async function runNavTests(t) {
   t.assert(agendaBody.indexOf('data-cp-today') !== -1 && agendaBody.indexOf('data-cp-picker') !== -1,
     'and the label button + Today it always had');
   t.assert(agendaBody.indexOf('data-cp-agenda-month="2099-06"') !== -1
-    && agendaBody.indexOf('data-cp-agenda-month="2099-08"') !== -1,
-    'each painted month section carries its own numeric key');
+    && agendaBody.indexOf('data-cp-agenda-month="2099-08"') === -1,
+    'agenda shows the cursor month section (2099-06) and filters out other months');
+  t.assert(agendaBody.indexOf('Alpine ascent') !== -1 && agendaBody.indexOf('Desert trek') === -1,
+    'only events touching the selected month are listed in agenda');
   t.assert(agendaBody.indexOf('cp-agenda-row') !== -1,
     'and the agenda itself is still there below the bar');
 
