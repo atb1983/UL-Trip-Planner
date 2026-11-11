@@ -2267,7 +2267,7 @@
     ];
 
     var actionsHtml =
-      '<button type="button" class="panel-btn fav-plan-btn fav-plan-btn--green" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 ' + _t('panel.favourites.detailPlan', 'Plan trip') + '</button>' +
+      '<button type="button" class="panel-btn fav-plan-btn fav-plan-btn--green" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">🧭 ' + _t('panel.favourites.detailPlan', 'Plan trip') + '</button>' +
       '<div class="fav-detail-overflow-wrap">' +
         '<button type="button" class="panel-btn panel-btn-ghost fav-detail-more-btn" id="fav-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="' + _esc(_t('panel.favourites.detailMore', 'More options')) + '">⋯</button>' +
         '<div class="fav-detail-menu" id="fav-detail-menu" role="menu" hidden>' +
