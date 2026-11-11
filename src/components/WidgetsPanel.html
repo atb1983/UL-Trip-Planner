@@ -253,18 +253,9 @@
   .wg-toolbar input,
   .wg-toolbar label { margin: 0; }
 
-  /* Bulk visibility actions now render as ⋯ overflow menu items
-     (.panel-overflow-action). Keep the green/red hover tints so Show all
-     reads positive and Hide all reads destructive at a glance. */
-  #wg-show-all:hover {
-    background: rgba(16, 185, 129, 0.14);
-    border-color: rgba(16, 185, 129, 0.35);
-    color: var(--success, #10b981);
-  }
-  #wg-hide-all:hover {
-    background: rgba(239, 68, 68, 0.12);
-    border-color: rgba(239, 68, 68, 0.3);
-    color: var(--critical, #ef4444);
+  /* Overflow reset action: subtle neutral hover (Show all/Hide all removed). */
+  #wg-reset:hover {
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .wg-search-wrap {
@@ -3224,39 +3215,7 @@
         if (!pw) _pinnedWidget = null; // widget no longer exists
       }
 
-      // ── Bulk visibility: Show all / Hide all ─────────────────────
-      // One-click actions that flip EVERY enabled, non-locked widget in
-      // the persisted visibility map (no selection required). Mirrors
-      // _softToggle's defense-in-depth: Pro-locked and plugin-unavailable
-      // widgets are never flipped, so a Basic user can't reveal Pro
-      // widgets by bulk action.
-      var showAllBtn = container.querySelector('#wg-show-all');
-      if (showAllBtn) {
-        showAllBtn.addEventListener('click', function () {
-          _setAllVisibility(container, opts, true);
-        });
-      }
-      var hideAllBtn = container.querySelector('#wg-hide-all');
-      if (hideAllBtn) {
-        // Hide All is a bulk-destructive sweep (every enabled, non-locked
-        // widget off) whose only recovery is Reset in the ⋯ overflow menu.
-        // Confirm before sweeping so a stray click can't wipe the dashboard.
-        hideAllBtn.addEventListener('click', function () {
-          var doHide = function () { _setAllVisibility(container, opts, false); };
-          if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
-            window.globalShowConfirmDialogV2({
-              title: _s('widget.gallery.hideAllConfirmTitle', 'Hide all widgets?'),
-              message: _s('widget.gallery.hideAllConfirmMsg', 'This hides every widget from the Dashboard and Active Trip. You can bring them back with Reset in the ⋯ menu.'),
-              confirmLabel: _s('widget.gallery.hideAllConfirmAction', 'Hide all'),
-              cancelLabel: _s('widget.gallery.hideAllCancel', 'Cancel'),
-              type: 'warning',
-              onConfirm: doHide
-            });
-          } else {
-            doHide();
-          }
-        });
-      }
+      // Bulk Show all / Hide all removed from overflow menu; reset restores defaults.
 
       // ── Selection: select widgets for bulk show/hide ──────────
       if (!window._wgSelected || typeof window._wgSelected.has !== 'function') {
