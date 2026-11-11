@@ -13,6 +13,10 @@
  *          min/max), g/oz units, API boundary GRAMS (gear closet state).
  *          Built for the create/edit gear dialog's weight popover so small
  *          items (a 200 g sleeping pad) are expressible.
+ *   'l'  — volume (pack capacity): NO presets, whole-litre steppers, slider
+ *          1–200 L, unit 'L', API boundary LITRES. Used by the gear dialog's
+ *          capacity popover so capacity reads exactly like the weight picker
+ *          (steppers, typable readout, ruler) instead of a bare range row.
  *
  * Component contract (mirrors src/components/TripDistancePicker.mjs):
  *   globalGetTripWeightPickerHtml(opts)          → html string
@@ -22,11 +26,11 @@
  * callbacks: { onChange(internal), onConfirm(internal), onCancel() }
  *   `internal` is the API-boundary unit (kg in 'kg' mode, grams in 'g' mode).
  * opts:      { prefix, label, value/initial: internal unit (number),
- *              unitSystem: 'kg'|'g', unit: display unit ('kg'|'lb' for kg,
+ *              unitSystem: 'kg'|'g'|'l', unit: display unit ('kg'|'lb' for kg,
  *              'g'|'oz' for g), min, max, hideFooter, hidePresets,
  *              hideLabel, showTicks, steppers, doc }
  *   min/max are in the INTERNAL unit and default per system:
- *   'kg': 1–40 · 'g': 0–10000. `doc` lets iframe hosts point lookups at the
+ *   'kg': 1–40 · 'g': 0–10000 · 'l': 1–200. `doc` lets iframe hosts point lookups at the
  *   document that actually mounts the picker (defaults to `document`).
  *   steppers: − / + fine-tune buttons flank the readout by default;
  *   pass steppers:false to omit them.
@@ -76,6 +80,8 @@
   var DEFAULT_MAX_KG = 40;
   var GEAR_MIN_G = 0;
   var GEAR_MAX_G = 10000;
+  var VOLUME_MIN_L = 1;
+  var VOLUME_MAX_L = 200;
   // Local alias for the window helper (functions defined below reference it
   // by bare name; hoisted here so they resolve at call time).
   var _tripWeightConvert;
@@ -135,6 +141,7 @@
   /** Convert an INTERNAL value to its display-unit number. */
   function _toDisplay(v, unit, unitSystem) {
     v = Number(v); if (isNaN(v)) v = 0;
+    if (unitSystem === 'l') return v;
     if (unitSystem === 'g') return (unit === 'oz') ? parseFloat((v * OZ_PER_G).toFixed(2)) : v;
     return (unit === 'lb') ? _tripWeightConvert(v, 'kg', 'lb') : v;
   }
@@ -142,6 +149,7 @@
   /** Convert a display-unit number back to the INTERNAL unit. */
   function _toInternal(v, unit, unitSystem) {
     v = Number(v); if (isNaN(v)) v = 0;
+    if (unitSystem === 'l') return v;
     if (unitSystem === 'g') return (unit === 'oz') ? parseFloat((v / OZ_PER_G).toFixed(1)) : v;
     return (unit === 'lb') ? _tripWeightConvert(v, 'lb', 'kg') : v;
   }
@@ -152,6 +160,7 @@
   }
 
   function _stepOf(unitSystem, unit) {
+    if (unitSystem === 'l') return 1;
     return (unitSystem === 'g' && unit === 'oz') ? 0.1 : 1;
   }
 
@@ -164,27 +173,32 @@
 
   /** The hero readout's accessible name (plain text; the caller escapes it). */
   function _wtAriaTxt(r) {
-    return (r.isGear ? 'Item weight' : 'Pack weight') + ' in ' + r.unit;
+    var what = r.isVolume ? 'Capacity' : (r.isGear ? 'Item weight' : 'Pack weight');
+    return what + ' in ' + r.unit;
   }
 
   function _resolveOpts(opts) {
     opts = opts || {};
-    var unitSystem = opts.unitSystem === 'g' ? 'g' : 'kg';
+    var unitSystem = opts.unitSystem === 'g' ? 'g' : (opts.unitSystem === 'l' ? 'l' : 'kg');
     var isGear = unitSystem === 'g';
+    var isVolume = unitSystem === 'l';
     // No inline unit toggle (user request): the display unit resolves from
     // the user's Preferences unit unless the caller forces one explicitly.
     var prefUnit = window._tripWeightPrefUnit();
     var unit;
-    if (isGear) {
+    if (isVolume) {
+      // Capacity has exactly one display unit — no conversion, no preference.
+      unit = 'L';
+    } else if (isGear) {
       unit = (opts.unit === 'oz' || opts.unit === 'g') ? opts.unit : prefUnit;
     } else {
       unit = (opts.unit === 'lb' || opts.unit === 'kg') ? opts.unit : (prefUnit === 'oz' ? 'lb' : 'kg');
     }
-    var min = opts.min !== undefined ? opts.min : (isGear ? GEAR_MIN_G : DEFAULT_MIN_KG);
-    var max = opts.max !== undefined ? opts.max : (isGear ? GEAR_MAX_G : DEFAULT_MAX_KG);
+    var min = opts.min !== undefined ? opts.min : (isVolume ? VOLUME_MIN_L : (isGear ? GEAR_MIN_G : DEFAULT_MIN_KG));
+    var max = opts.max !== undefined ? opts.max : (isVolume ? VOLUME_MAX_L : (isGear ? GEAR_MAX_G : DEFAULT_MAX_KG));
     var internal = typeof opts.value === 'number' ? opts.value
-      : (typeof opts.initial === 'number' ? opts.initial : (isGear ? 0 : 10));
-    return { unitSystem: unitSystem, isGear: isGear, unit: unit, min: min, max: max, internal: internal };
+      : (typeof opts.initial === 'number' ? opts.initial : (isVolume ? 40 : (isGear ? 0 : 10)));
+    return { unitSystem: unitSystem, isGear: isGear, isVolume: isVolume, unit: unit, min: min, max: max, internal: internal };
   }
 
   // ── HTML ──────────────────────────────────────────────────────────────
@@ -230,7 +244,7 @@
     var hideLabel = !!opts.hideLabel;
     var showTicks = !!opts.showTicks;
     // Gear mode has no presets; trips can opt out explicitly too.
-    var hidePresets = !!opts.hidePresets || r.isGear;
+    var hidePresets = !!opts.hidePresets || r.isGear || r.isVolume;
     var displayVal = _toDisplay(r.internal, r.unit, r.unitSystem);
     var displayMin = _toDisplay(r.min, r.unit, r.unitSystem);
     var displayMax = _toDisplay(r.max, r.unit, r.unitSystem);
@@ -255,17 +269,18 @@
       // − / + fine-tune steppers (user request): nudge the value by a small
       // step around the current readout. Hidden when a host opts out
       // (opts.steppers === false).
-      displayHtml = '<div class="twt-steppers" role="group" aria-label="Fine-tune weight">'
-        + '<button type="button" class="twt-step twt-step--minus" id="' + id('step-minus') + '" aria-label="Decrease weight">−</button>'
+      var fineTuneNoun = r.isVolume ? 'capacity' : 'weight';
+      displayHtml = '<div class="twt-steppers" role="group" aria-label="Fine-tune ' + fineTuneNoun + '">'
+        + '<button type="button" class="twt-step twt-step--minus" id="' + id('step-minus') + '" aria-label="Decrease ' + fineTuneNoun + '">−</button>'
         + displayHtml
-        + '<button type="button" class="twt-step twt-step--plus" id="' + id('step-plus') + '" aria-label="Increase weight">+</button>'
+        + '<button type="button" class="twt-step twt-step--plus" id="' + id('step-plus') + '" aria-label="Increase ' + fineTuneNoun + '">+</button>'
       + '</div>';
     }
 
     return '<div class="twt-root" id="' + id('root') + '">'
       + (hideLabel ? '' : '<div class="twt-label">' + label + '</div>')
       + displayHtml
-      + '<input type="range" class="twt-slider" id="' + id('range') + '" min="' + displayMin + '" max="' + displayMax + '" step="' + _stepOf(r.unitSystem, r.unit) + '" value="' + _round(displayVal, r.unitSystem, r.unit) + '" aria-label="' + (r.isGear ? 'Item weight slider' : 'Pack weight slider') + '">'
+      + '<input type="range" class="twt-slider" id="' + id('range') + '" min="' + displayMin + '" max="' + displayMax + '" step="' + _stepOf(r.unitSystem, r.unit) + '" value="' + _round(displayVal, r.unitSystem, r.unit) + '" aria-label="' + (r.isVolume ? 'Capacity slider' : (r.isGear ? 'Item weight slider' : 'Pack weight slider')) + '">'
       + (showTicks ? _tickRulerHtml(prefix, r, displayMin, displayMax) : '')
       + presets
       + (hideFooter ? '' : '<div class="twt-footer">'
@@ -354,6 +369,7 @@
      *  readout: 0.5 lb is the finest step the 0.1 kg storage resolution
      *  can show; 0.1 g would round away in the 1-decimal g readout. */
     function stepSize() {
+      if (unitSystem === 'l') return 1;
       if (unitSystem === 'g') return (unit === 'oz') ? 0.1 : 1;
       return (unit === 'lb') ? 0.5 : 0.1;
     }
