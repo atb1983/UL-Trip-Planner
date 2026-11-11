@@ -1460,14 +1460,6 @@
         + '<option value="dayBefore"' + (_fieldValue('remind') === 'dayBefore' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindDayBefore', 'Day before')) + '</option>'
         + '<option value="morningOf"' + (_fieldValue('remind') === 'morningOf' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindMorningOf', 'Morning of')) + '</option>'
         + '</select></label>'
-        + '<label class="cp-field" for="cp-f-status">'
-        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.status) + '</span>' + _esc(_t('panel.calendar.fieldStatus', 'Status')) + '</span>'
-        + '<select class="cp-input" id="cp-f-status" name="cp-f-status" data-cp-field="status">'
-        + '<option value=""' + (_fieldValue('status') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.statusPlanned', 'Planned')) + '</option>'
-        + '<option value="inProgress"' + (_fieldValue('status') === 'inProgress' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.statusInProgress', 'In progress')) + '</option>'
-        + '<option value="completed"' + (_fieldValue('status') === 'completed' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.statusCompleted', 'Completed')) + '</option>'
-        + '<option value="cancelled"' + (_fieldValue('status') === 'cancelled' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.statusCancelled', 'Cancelled')) + '</option>'
-        + '</select></label>'
         + '<label class="cp-field" for="cp-f-recurrence">'
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.recurrence) + '</span>' + _esc(_t('panel.calendar.fieldRecurrence', 'Repeat')) + '</span>'
         + '<select class="cp-input" id="cp-f-recurrence" name="cp-f-recurrence" data-cp-field="recurrence">'
@@ -1520,7 +1512,7 @@
       durationDays: '1',
       distanceKm: '', elevationGain: '', location: '', notes: '',
       // Explicit colour override; empty means "use the type's default colour".
-      color: '', remind: '', status: '', recurrence: null,
+      color: '', remind: '', status: 'planned', recurrence: null,
     };
   }
   function _draftFromRecord(rec) {
@@ -1788,7 +1780,7 @@
     if (color) record.color = color;
     var remind = String(_fieldValue('remind')).trim();
     if (remind) record.remind = remind;
-    var status = String(_fieldValue('status')).trim();
+    var status = String(_fieldValue('status')).trim() || 'planned';
     if (status) record.status = status;
     var freq = String(_fieldValue('recurrence')).trim();
     if (freq) record.recurrence = { freq: freq };
