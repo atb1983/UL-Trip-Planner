@@ -639,22 +639,25 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state, wxRaw
         }
       } catch (_) { _dayWx = ''; }
     }
-    var _dayAria = TD_ENV_DAY_NAMES[d.getDay()] + ' ' + TD_ENV_MONTH_NAMES[d.getMonth()] + ' ' + d.getDate()
+    // The visible label is ONE word now, so the ordinal and the exact date live
+    // here: "Day 2 · Thu Nov 12 · 92% · 1.1 mm". The ordinal is the same key the
+    // card's own scope caption uses (designer.env.band.scopeDay), so the chip
+    // and the caption cannot name the same day two ways.
+    var _dayNo = (typeof tdI18nFmt === 'function')
+      ? tdI18nFmt('designer.env.band.scopeDay', 'Day {n}', { n: String(i + 1) })
+      : 'Day ' + (i + 1);
+    var _dayAria = _dayNo + ' \u00B7 ' + TD_ENV_DAY_NAMES[d.getDay()] + ' ' + TD_ENV_MONTH_NAMES[d.getMonth()] + ' ' + d.getDate()
       + (_dayWx ? ' \u00B7 ' + _dayWx : '');
     chip.setAttribute('aria-label', _dayAria);
     chip.setAttribute('title', _dayAria);
-    // ONE line, day index + weekday (user request: "for the days just show
-    // D1 WED or D2 THU etc in 1 line" — the month-name + date chips were wide
-    // enough that the row needed more height than the selector earns). The
-    // exact date the chip selects is still stated in its accessible name (and
-    // in the conditions below it), so nothing rides on the short label alone.
-    var idxSpan = document.createElement('span');
-    idxSpan.className = 'td-env-day-idx';
-    idxSpan.textContent = 'D' + (i + 1);
+    // ONE WORD per day chip — the WEEKDAY (user request 2026-11: "we could
+    // condense this a bit"). "D1 WED" said one fact twice: the ordinal is
+    // already the card's own scope caption ("Day 1") the moment that day is
+    // selected, and the exact date rides the accessible name, so the chip
+    // spends its width on the one token only the chip can show at a glance.
     var nameSpan = document.createElement('span');
     nameSpan.className = 'td-env-day-name';
     nameSpan.textContent = TD_ENV_DAY_NAMES[d.getDay()];
-    chip.appendChild(idxSpan);
     chip.appendChild(nameSpan);
     (function (chipEl, dayStr) {
       chipEl.addEventListener('click', function () {
