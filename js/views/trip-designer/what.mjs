@@ -43,6 +43,17 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
       tdScheduleInspectorRefresh(canvasEl);
       return;
     }
+    // Tapping/clicking an already-selected activity clears it (section not set).
+    // Arrow-key navigation (openDrawer === false) keeps selection-follows-focus.
+    if (openDrawer && state.activity === a) {
+      tdSyncActivityGrid(canvasEl, '');
+      state.activity = '';
+      state.intensity = '';
+      tdRefreshCompletion(canvasEl, state);
+      tdScheduleInspectorRefresh(canvasEl);
+      if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
+      return;
+    }
     // aria-checked + the roving tab stop, through the ONE seam (a stale
     // aria-checked is invisible to a screen reader while the trip has moved on).
     tdSyncActivityGrid(canvasEl, a);
