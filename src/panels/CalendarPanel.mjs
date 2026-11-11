@@ -1110,14 +1110,9 @@
   /**
    * A row's second control. WHICH action depends on what the row IS:
    *
-   *   • a trip the user still intends to take (the future-trip store) can be
-   *     EDITED — this panel is its writer, and the form carries its delete;
-   *   • a trip that happened is exported to an external calendar, which is the
-   *     only action this surface has for a completed record.
-   *
-   * One control either way, so a phone-width row keeps two real targets instead
-   * of three cramped ones — and "Add to calendar" is still on the trip detail
-   * every row opens, so nothing became unreachable.
+   *   • a planned/editable trip can be EDITED (future-event form);
+   *   • a logged/history trip gets a shortcut to its trip details/history view;
+   *     export is still available from the trip detail actions.
    */
   function _rowActionHtml(ev, extraClass) {
     var cls = 'cp-icon-btn' + (extraClass ? ' ' + extraClass : '');
@@ -1126,9 +1121,9 @@
       return '<button type="button" class="' + cls + '" data-cp-edit-trip="' + _escAttr(ev.id) + '"'
         + ' title="' + _escAttr(edit) + '" aria-label="' + _escAttr(edit) + '">&#9998;</button>';
     }
-    var label = _t('panel.calendar.exportTrip', 'Add to calendar');
-    return '<button type="button" class="' + cls + '" data-cp-export-trip="' + _escAttr(ev.id) + '"'
-      + ' title="' + _escAttr(label) + '" aria-label="' + _escAttr(label) + '">📅</button>';
+    var details = _t('panel.calendar.viewTripDetails', 'View trip details');
+    return '<button type="button" class="' + cls + '" data-cp-open-trip="' + _escAttr(ev.id) + '"'
+      + ' title="' + _escAttr(details) + '" aria-label="' + _escAttr(details) + '">📖</button>';
   }
   function _emptyHtml() {
     var msg = _events.length
