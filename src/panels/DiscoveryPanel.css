@@ -123,6 +123,76 @@
 /* ⋯ overflow button — pinned to the hero's right (vertically centered) */
 .disc-hero > .panel-overflow-wrap{flex-shrink:0;display:flex;align-items:center;margin-left:auto;align-self:center}
 .disc-hero > .panel-overflow-wrap .panel-overflow-popover{top:calc(100% + 6px);right:0;}
+
+/* ── Discovery ⋯ menu ─────────────────────────────────────────────
+   The shared primitive assumes one-across rows; Discovery stacks a 2-up
+   view switch over a 3-up sort switch, so equal-width cells and a wider
+   surface keep the chips from going ragged. Scoped to this popover so the
+   other panels keep the canonical primitive. */
+#disc-overflow-popover{
+  min-width:min(252px,calc(100vw - 32px));
+  padding:8px;
+  border:1px solid rgba(255,255,255,0.13);
+  border-radius:14px;
+  background:var(--surface-2,#0f1624);
+  box-shadow:0 18px 42px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05);
+}
+#disc-overflow-popover .panel-overflow-section{padding:0;margin:0 0 6px}
+#disc-overflow-popover .panel-overflow-section-label{
+  padding:2px 4px 5px;
+  font-size:9.5px;font-weight:800;letter-spacing:.09em;
+  color:var(--text-tertiary,#94a3b8);
+}
+#disc-overflow-popover .panel-overflow-section .panel-overflow-row{
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+  gap:5px;padding:0;
+}
+#disc-overflow-popover .panel-overflow-chk{
+  display:inline-flex;align-items:center;justify-content:center;gap:3px;
+  min-width:0;height:34px;padding:0 8px;
+  border:1px solid rgba(255,255,255,0.09);border-radius:9px;
+  background:rgba(255,255,255,0.03);
+  color:var(--text-secondary,#cbd5e1);
+  font-family:inherit;font-size:10.5px;font-weight:700;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:background .12s ease,border-color .12s ease,color .12s ease;
+}
+#disc-overflow-popover .panel-overflow-chk:hover{
+  background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.2);
+  color:var(--text-primary,#f8fafc);
+}
+#disc-overflow-popover .panel-overflow-chk.active,
+#disc-overflow-popover .panel-overflow-chk[aria-checked="true"]{
+  background:rgba(249,115,22,0.16);
+  border-color:rgba(249,115,22,0.5);
+  color:#ffedd5;
+  box-shadow:inset 0 0 0 1px rgba(249,115,22,0.10);
+}
+#disc-overflow-popover .panel-overflow-chk:focus-visible{
+  outline:2px solid #fdba74;outline-offset:1px;
+}
+#disc-overflow-popover .panel-overflow-divider{
+  margin:8px 2px 4px;background:rgba(255,255,255,0.09);
+}
+#disc-overflow-popover .panel-overflow-action{
+  display:flex;align-items:center;justify-content:flex-start;gap:8px;
+  width:100%;height:36px;padding:0 9px;
+  border:1px solid transparent;border-radius:9px;
+  color:var(--text-secondary,#cbd5e1);
+  font-family:inherit;font-size:11.5px;font-weight:700;text-align:left;
+}
+#disc-overflow-popover .panel-overflow-action:hover{
+  background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.08);
+  color:var(--text-primary,#f8fafc);
+}
+#disc-overflow-popover .panel-overflow-action:focus-visible{
+  outline:2px solid #fdba74;outline-offset:1px;
+}
+#disc-overflow-popover .panel-overflow-action--danger{color:#fca5a5}
+#disc-overflow-popover .panel-overflow-action--danger:hover{
+  background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.22);color:#fecaca;
+}
+@media(prefers-reduced-motion:reduce){#disc-overflow-popover{animation:none}}
 .disc-hero-slot{min-width:0;flex:1;display:flex;}
 .disc-header .panel-overflow-btn{height:36px}
 .disc-hero > .panel-overflow-btn{height:36px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}

@@ -159,6 +159,14 @@ function run() {
     css.indexOf('border:1px solid rgba(249,115,22,0.45)') !== -1 &&
     css.indexOf('.disc-search-split .disc-hero-add-btn.panel-btn-primary,') !== -1,
     'split search control owns a single outer border (inner buttons carry none)');
+  t.assert(src.indexOf("role=\"menu\" aria-label=\"'") !== -1,
+    'the overflow menu is named for assistive tech');
+  t.assert(/#disc-overflow-popover\{[^}]*min-width:min\(252px/.test(css) &&
+    /#disc-overflow-popover \.panel-overflow-section \.panel-overflow-row\{[^}]*grid-auto-flow:column/.test(css),
+    'discovery overflow menu gives view/sort chips equal-width cells');
+  t.assert(/#disc-overflow-popover \.panel-overflow-chk\[aria-checked="true"\]\{[^}]*rgba\(249,115,22/.test(css) &&
+    css.indexOf('#disc-overflow-popover .panel-overflow-action--danger') !== -1,
+    'active menu option uses the Discovery accent and destructive action stays separated');
   t.assert(css.indexOf('outline-offset:-3px') !== -1 &&
     css.indexOf('.disc-card-item.disc-radius-hidden{display:none !important}') !== -1,
     'focus rings stay visible inside the clipped split control; radius rows hide by class');
