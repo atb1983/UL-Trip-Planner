@@ -456,6 +456,9 @@
 }
 .cp-agenda-row.cp-trip--active:hover { background: rgba(16, 185, 129, 0.07); }
 .cp-action--resume { color: var(--success, #10b981); font-weight: 800; }
+.cp-cond-badge { margin-left: 6px; vertical-align: middle; }
+.cp-cond-item--active .panel-featured-name { font-weight: 800; }
+
 
 .cp-agenda-row.cp-st--past { border-left-color: var(--text-tertiary, #64748b); }
 .cp-agenda-row.cp-st--missed { border-left-color: var(--warning, #f59e0b); }
