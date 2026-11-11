@@ -1721,7 +1721,7 @@ function _celestialPanelBuildBodyHtml(props) {
     +       '</div>'
     +     '</div>'
     +     '<div class="panel-overflow-divider"></div>'
-    +     '<button class="panel-overflow-action" id="cel-add-cal-btn" type="button">' + S.t('panel.celestial.addAllCalendar', '\uD83D\uDCC5 Add all events to calendar') + '</button>'
+    +     '<button class="panel-overflow-action" id="cel-add-cal-btn" type="button">' + S.t('panel.celestial.addAllCalendar', '\uD83D\uDCC5 Export all events to calendar') + '</button>'
     +     '<div class="panel-overflow-divider"></div>'
     +     '<button class="panel-overflow-action" id="cel-refresh-btn" type="button">' + S.t('panel.celestial.refresh', '\uD83D\uDD04 Refresh') + '</button>'
     +   '</div>'
@@ -2600,7 +2600,7 @@ function celestialPanelMount(slotEl, props) {
         });
       }
 
-      // Wire "Add all events to calendar" (exports an .ics download)
+      // Wire "Export all events to calendar" (exports an .ics download)
       var addCalBtn = slotEl.querySelector('#cel-add-cal-btn');
       if (addCalBtn) {
         // Disable if no dated events exist
