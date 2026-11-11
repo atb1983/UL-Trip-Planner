@@ -1284,7 +1284,6 @@ function _celestialPanelTonightHtml(targets, S) {
     +   '<span class="cel-deepsky-toggle-ico" aria-hidden="true">🔭</span>'
     +   '<span class="cel-deepsky-toggle-body">'
     +     '<span class="cel-deepsky-toggle-title">' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + '</span>'
-    +     '<span class="cel-deepsky-toggle-sub">' + _escCele(S.t('panel.celestial.objectsTonight', '{n} objects visible tonight').replace('{n}', targets.length)) + '</span>'
     +   '</span>'
     +   '<span class="cel-deepsky-chevron" aria-hidden="true">⌄</span>'
     + '</summary>'
@@ -1681,11 +1680,10 @@ function _celestialPanelBuildBodyHtml(props) {
     title: S.t('panel.celestial.title', 'Celestial Outlook'),
     subtitle: S.t('panel.celestial.subtitle', 'Upcoming events, meteor showers, and moon moments.'),
     mode: nextEvMode,
-    stats: [
-      { value: events.length, label: S.t('panel.celestial.events', 'Events'), icon: '🌌', accent: true, filter: 'all' },
-      { value: nextEvCount || '—', label: S.t('panel.celestial.nextMainEvent', 'Next main event'), icon: '⭐' },
-      { value: meteorCount, label: S.t('panel.celestial.showers', 'Showers'), icon: '🌠', warning: true, filter: 'meteor' }
-    ],
+    // No stats row: all three figures already sit on screen immediately
+    // below — the event count is the "All" chip, the shower count is the
+    // "Meteors" chip, and the countdown is the Next Up spotlight. The hero
+    // says what this panel is; the controls below carry the numbers.
     // Base-location home pill — renders INSIDE the hero (left of the ⋯
     // button, vertically centered) via buildHeroBanner's sidePill, so it
     // stays anchored to the hero rather than dropping below it. Clicking it
@@ -1903,7 +1901,6 @@ html += '<div id="cel-view-grid-container" class="cel-card-grid">';
     + '<table id="cel-view-table" class="cel-table">'
     + '<thead>'
     + '<tr>'
-    + '<th class="cel-th-icon">' + S.t('panel.celestial.tableIcon', 'Icon') + '</th>'
     + '<th class="cel-sort-th" data-sort="name">' + S.t('panel.celestial.tableName', 'Event Name') + ' ⇅</th>'
     + '<th class="cel-sort-th" data-sort="type">' + S.t('panel.celestial.tableCategory', 'Category') + ' ⇅</th>'
     + '<th class="cel-sort-th" data-sort="date">' + S.t('panel.celestial.tableDate', 'Date') + ' ⇅</th>'
@@ -1914,11 +1911,10 @@ html += '<div id="cel-view-grid-container" class="cel-card-grid">';
     + '<tbody>';
   for (var tmg = 0; tmg < tableGroups.length; tmg++) {
     var tmgp = tableGroups[tmg];
-    html += '<tr class="cel-group-row"><td colspan="6">' + (tmgp.icon || '📅') + ' ' + _escCele(tmgp.label) + ' (' + tmgp.items.length + ')</td></tr>';
+    html += '<tr class="cel-group-row"><td colspan="5">' + (tmgp.icon || '📅') + ' ' + _escCele(tmgp.label) + ' (' + tmgp.items.length + ')</td></tr>';
     for (var tmk = 0; tmk < tmgp.items.length; tmk++) {
       var etm = tmgp.items[tmk];
       html += '<tr class="cel-table-row cel-item-clickable" data-event-idx="' + (events.indexOf(etm)) + '" data-cat="' + _escCele(etm.type) + '">'
-        + '<td class="cel-td-icon">' + _celIcon(etm.type, etm) + '</td>'
         + '<td class="cel-td-name">' + _escCele(etm.name) + '</td>'
         + '<td class="cel-td-cat">' + _escCele(S.t('panel.celestial.type.' + (etm.type || 'other'), etm.type || 'Other')) + '</td>'
         + '<td class="cel-td-date">' + _celEventDateStr(etm, S) + '</td>'
@@ -2793,17 +2789,6 @@ function celestialPanelMount(slotEl, props) {
     })(chips[c]);
   }
 
-  // Hero stats are informational; category filtering is handled only by the
-  // explicit filter chips below.
-  var heroStats = slotEl.querySelectorAll('.cel-hero-stat[data-filter]');
-  for (var hs = 0; hs < heroStats.length; hs++) {
-    (function (btn) {
-      btn.addEventListener('click', function () {
-        _applyCelFilter(btn.getAttribute('data-filter') === 'all' ? 'all' : btn.getAttribute('data-filter'));
-      });
-    })(heroStats[hs]);
-  }
-
   // User request: group-by / range changes re-mount the panel (fresh chips
   // start at "All") — re-apply the category filter the user had active so it
   // survives the re-render. No-op on first mount (_celActiveCat === 'all').
@@ -2976,12 +2961,11 @@ function celestialPanelMount(slotEl, props) {
     var groups = _groupCelEvents(events, S);
     for (var g = 0; g < groups.length; g++) {
       var grp = groups[g];
-      html += '<tr class="cel-group-row"><td colspan="6">' + (grp.icon || '📅') + ' ' + _escCele(grp.label) + ' (' + grp.items.length + ')</td></tr>';
+      html += '<tr class="cel-group-row"><td colspan="5">' + (grp.icon || '📅') + ' ' + _escCele(grp.label) + ' (' + grp.items.length + ')</td></tr>';
       for (var i = 0; i < grp.items.length; i++) {
         var et = grp.items[i];
         var idx = events.indexOf(et);
         html += '<tr class="cel-table-row cel-item-clickable" data-event-idx="' + idx + '" data-cat="' + _escCele(et.type) + '">'
-          + '<td class="cel-td-icon">' + _celIcon(et.type, et) + '</td>'
           + '<td class="cel-td-name">' + _escCele(et.name) + '</td>'
           + '<td class="cel-td-cat">' + _escCele(S.t('panel.celestial.type.' + (et.type || 'other'), et.type || 'Other')) + '</td>'
           + '<td class="cel-td-date">' + (et.date ? _celDateLabel(et.date) : S.t('panel.celestial.upcoming', 'UPCOMING')) + '</td>'

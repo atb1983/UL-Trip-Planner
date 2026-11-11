@@ -108,10 +108,10 @@
 /* ── Full view: toolbar ──────────────────────────────────────────── */
 .cel-full-toolbar {
     display: flex; align-items: center; gap: 8px;
-    margin-bottom: 14px; flex-wrap: wrap;
+    margin-bottom: 10px; flex-wrap: wrap;
     min-height: 36px;
     border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    padding-bottom: 12px;
+    padding-bottom: 10px;
 }
 .cel-search-wrap { position: relative; display: flex; align-items: center; flex: 1; min-width: 120px; height: 36px; }
 .cel-search-icon {
@@ -184,8 +184,8 @@
 .cel-solar-context {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 0 0 12px;
+  gap: 8px;
+  margin: 0 0 10px;
   padding: 10px 12px;
   border: 1px solid rgba(251, 191, 36, .22);
   border-radius: 12px;
@@ -224,7 +224,7 @@
 
 /* ── Full view: category filter chips ────────────────────────────── */
 .cel-filters {
-    display: flex; gap: 6px; margin-bottom: 16px;
+    display: flex; gap: 6px; margin-bottom: 10px;
     flex-wrap: wrap; overflow-x: auto; padding-bottom: 4px;
 }
 .cel-filter-chip {
@@ -306,10 +306,8 @@
 }
 .cel-table th { padding: 10px; }
 .cel-table td { padding: 10px; vertical-align: middle; }
-.cel-table .cel-th-icon { width: 40px; }
 .cel-table .cel-sort-th { cursor: pointer; user-select: none; }
 .cel-table td { border-bottom: 1px solid rgba(255,255,255,0.04); }
-.cel-table .cel-td-icon { font-size: 18px; text-align: center; }
 .cel-table .cel-td-name { font-weight: 700; color: var(--text-primary, #f8fafc); font-family: 'Sora', sans-serif; }
 .cel-table .cel-td-cat { color: var(--text-secondary, #94a3b8); text-transform: capitalize; }
 .cel-table .cel-td-date { color: var(--accent, #06b6d4); font-weight: 700; white-space: nowrap; }
@@ -788,38 +786,6 @@
   font-weight: 600;
   margin-top: -3px;
 }
-.cel-full-root .cel-hero-stats {
-  width: auto;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-
-  gap: 8px 16px;
-  align-items: center;
-  flex-direction: row;
-  flex-wrap: nowrap;
-}
-.cel-full-root .cel-hero-stat {
-  margin: 0;
-  padding: 6px 12px;
-  gap: 6px;
-  white-space: nowrap;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-secondary, #cbd5e1);
-  cursor: default;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.cel-full-root .cel-hero-stat:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: var(--text-secondary, #cbd5e1);
-}
-@media (max-width: 500px) {
-  .cel-full-root .cel-hero-stats { flex-wrap: wrap; }
-}
 .cel-full-root .cel-hero-spotlight {
   margin-top: 0;
   flex: 0 1 auto;
@@ -909,7 +875,6 @@
 }
 .cel-full-root .cel-hero-ico,
 .cel-full-root .cel-hero-body,
-.cel-full-root .cel-hero-stats,
 .cel-full-root .cel-hero-spotlight { position: relative; z-index: 1; }
 
 /* ── Hero: home-base pill inside the hero (sidePill via buildHeroBanner),
