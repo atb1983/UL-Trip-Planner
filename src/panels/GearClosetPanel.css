@@ -800,11 +800,11 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 .gc-hero--full .gc-analytics-toggle {
-  margin: 8px 0 0;
-  padding: 10px 4px;
+  margin: 6px 0 0;
+  padding: 8px 0;
   background: transparent;
   border-top: 1px solid rgba(255,255,255,0.08);
-  border-radius: 8px;
+  border-radius: 0;
   align-items: center;
   line-height: 1;
 }
@@ -815,7 +815,8 @@
   line-height: 1;
 }
 .gc-hero--full .gc-analytics-toggle:hover {
-  background: rgba(255,255,255,0.04);
+  background: transparent;
+  color: var(--text-primary, #ffffff);
 }
 .gc-analytics-toggle:hover { color: var(--text-primary, #ffffff); background: rgba(255,255,255,0.05); }
 .gc-analytics-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px; border-radius: 6px; }
@@ -825,7 +826,7 @@
    specificity otherwise, so the later rule would override display:none. */
 .gc-analytics.gc-analytics--collapsed { display: none; }
 .gc-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 20px 16px; }
-.gc-hero--full .gc-analytics { padding: 10px 0 0; }
+.gc-hero--full .gc-analytics { padding: 4px 0 0; gap: 10px; }
 .gc-analytics-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; transition: all 0.2s ease; }
 .gc-analytics-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }.gc-analytics-donut-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 18px; transition: all 0.2s ease; }
   .gc-analytics-donut-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent); }
