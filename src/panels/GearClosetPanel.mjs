@@ -2175,6 +2175,7 @@
     // Hero banner with embedded stats & toolbar actions (only when closet has items)
     if (totalItems > 0) {
       html += '<div class="gc-hero gc-hero--full panel-hero-tinted panel-hero-tint--red">'
+        + '<div class="gc-hero-main">'
         + '<div class="gc-hero-ico" aria-hidden="true">'
         + '<img class="gc-hero-ico-img" src="assets/svg/plugins/gear closet.svg" alt="" />'
         + '</div>'
@@ -2233,14 +2234,11 @@
         + '<button class="ov-action gc-ov-export" role="menuitem">' + _t('panel.gearCloset.exportData', '📤 Export Data') + '</button>' + '</div>'
         + '</div>'
         + '</div>'
-        + '</div>';
+        + '</div>'; // close gc-hero-main
 
-      // Analytics — directly below the hero banner (before search/chips).
-      // The donut describes the LIBRARY (total weight + category shares),
-      // never a hypothetical trip pack: the closet can hold many items while
-      // a trip carries only a subset.
-      // Analytics is a collapsible section (user request): the toggle header
-      // sits ABOVE the grid and flips aria-expanded + the collapsed class;
+      // Analytics integrated into the hero as a collapsible section (user request).
+      // The donut describes the LIBRARY (total weight + category shares), never a
+      // hypothetical trip pack. Toggle header flips aria-expanded + collapsed class;
       // state lives in _gcAnalyticsCollapsed so a re-mount keeps the choice.
       html += '<button type="button" class="gc-analytics-toggle" id="gc-analytics-toggle" aria-expanded="' + (!_gcAnalyticsCollapsed) + '" aria-controls="gc-analytics-body" title="' + _t('panel.gearCloset.analyticsToggle', 'Expand or collapse the packing analytics') + '">'
         + '<span class="gc-analytics-toggle-title">' + _t('panel.gearCloset.analytics', '📊 Analytics') + '</span>'
@@ -2271,7 +2269,8 @@
           + '<div class="gc-analytics-bar-track"><div class="gc-analytics-bar-fill" style="--bar-c:' + _catColor(c2) + ';width:' + pct2 + '%"></div></div>'
           + '<span class="gc-analytics-bar-val">' + _fmtWeight(categoryWeight[c2]) + '</span></div>';
       }
-      html += '</div></div>';
+      html += '</div></div>'
+        + '</div>'; // close hero
 
       // Activity filter chips — DYNAMIC BY CONTENT, MERGED into the toolbar
       // ribbon (user request: match the Gear Optimizer's gop-act-row, one
