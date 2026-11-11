@@ -5271,9 +5271,9 @@ async function runTests() {
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       localStorage: lsSpy,
       cachedGearItems: [
-        { id: '1', name: 'Headlamp', weight: 80, category: 'Accessories', bestForActivity: 'hiking' },
+        { id: '1', name: 'Headlamp', weight: 80, category: 'Accessories', bestForActivity: 'hiking', isWorn: true },
         { id: '2', name: 'Tent', weight: 1200, category: 'Shelter', bestForTemp: 'range5_8', bestForActivity: 'hiking' },
-        { id: '3', name: 'Mug', weight: 300, category: 'Cook & Hydration', bestForTemp: 'range12_15', bestForActivity: 'walk' },
+        { id: '3', name: 'Mug', weight: 300, category: 'Cook & Hydration', bestForTemp: 'range12_15', bestForActivity: 'walk', isConsumable: true },
       ],
     });
     const slotEl = gcWin.document.createElement('div');
@@ -5319,6 +5319,47 @@ async function runTests() {
     t.assert(visibleCount('.gc-card') === 2,
       'Cold-rated keeps the ≤8°C item and the any-temperature one');
     toggle('cold');
+
+    // Weight class: ONE filter with three mutually exclusive choices. The
+    // badge counts the filter once however it is set, and it composes with
+    // the other quick filters (AND).
+    const classBtn = (key) => slotEl.querySelector('[data-weight-class-opt="' + key + '"]');
+    const toggleClass = (key) => {
+      const el = classBtn(key);
+      if (el) el.dispatchEvent({ type: 'click' });
+    };
+    t.assert(classBtn('carry') && classBtn('worn') && classBtn('consumable'),
+      'the filter menu offers Carry / Worn / Consumable');
+    toggleClass('worn');
+    t.assert(JSON.parse(lsStore['td_gc_quick_filters'] || '{}').weightClass === 'worn',
+      'the chosen weight class persists in td_gc_quick_filters');
+    t.assert(classBtn('worn').getAttribute('aria-pressed') === 'true'
+      && classBtn('carry').getAttribute('aria-pressed') === 'false',
+      'only the chosen class is pressed');
+    t.assert(slotEl.querySelector('#gc-filter-badge').textContent === '1',
+      'the badge counts the weight-class filter once');
+    t.assert(visibleCount('.gc-card') === 1,
+      'Worn keeps only the worn item (got ' + visibleCount('.gc-card') + ')');
+    toggleClass('carry');
+    t.assert(classBtn('carry').getAttribute('aria-pressed') === 'true'
+      && classBtn('worn').getAttribute('aria-pressed') === 'false'
+      && visibleCount('.gc-card') === 1,
+      'choosing Carry moves the one filter instead of stacking a second class');
+    toggleClass('consumable');
+    t.assert(visibleCount('.gc-card') === 1
+      && classBtn('consumable').getAttribute('aria-pressed') === 'true',
+      'Consumable keeps only the consumable item');
+    toggleClass('consumable');
+    t.assert(slotEl.querySelector('#gc-filter-badge').hasAttribute('hidden'),
+      'clearing the class hides the badge again');
+    // Composes with the existing quick filters and counts as one of the two.
+    toggle('lightweight');
+    toggleClass('worn');
+    t.assert(slotEl.querySelector('#gc-filter-badge').textContent === '2'
+      && visibleCount('.gc-card') === 1,
+      'Lightweight + Worn count as two filters and keep the 80g worn item');
+    toggleClass('worn');
+    toggle('lightweight');
 
     // Thresholds are editable where they are used, not hardcoded.
     const thrInputs = Array.prototype.slice.call(slotEl.querySelectorAll('.gc-filter-thr'));
