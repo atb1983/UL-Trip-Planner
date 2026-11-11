@@ -2081,35 +2081,12 @@
   }
 
 
-  /* ── Selection bar & preview affordances (condensed audit) ────── */
-  .wg-select-bar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  .wg-sel-btn {
-    width: auto;
-    margin: 0;
-    padding: 5px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.1);
-    background: rgba(255,255,255,0.03);
-    color: var(--text-secondary, #94a3b8);
-    font-size: 11px;
-    font-weight: 600;
-    font-family: inherit;
-    cursor: pointer;
-    line-height: 1.2;
-  }
-  .wg-sel-btn:hover:not(:disabled) { background: rgba(255,255,255,0.07); color: var(--text-primary, #f8fafc); }
-  .wg-sel-btn:disabled { opacity: 0.45; cursor: default; }
-  .wg-sel-btn--show:not(:disabled) { color: #34d399; border-color: rgba(52,211,153,0.25); }
-  .wg-sel-btn--hide:not(:disabled) { color: #f87171; border-color: rgba(248,113,113,0.22); }
-  .wg-sel-count { font-size: 11px; color: var(--text-tertiary, #64748b); min-height: 1em; }
-  .wg-sel-spacer { flex: 1 1 auto; }
+  /* ── Selection bulk bar & preview affordances (condensed audit) ── */
+  .wg-toolbar--selection { border-bottom: none; padding-bottom: 0; margin-bottom: 8px; }
+  .wg-toolbar--selection .wg-bulk-bar { width: 100%; margin-bottom: 0; }
+  .wg-toolbar--selection .wg-bulk-bar:not(.show) { display: none; }
+  .wg-bulk-actions { margin-left: auto; }
+  .wg-bulk-actions .panel-btn { white-space: nowrap; }
 
   .wg-select-check {
     width: 28px; height: 28px; min-width: 28px;
@@ -3215,10 +3192,12 @@
       function _wgSyncSelectionUI() {
         var sel = window._wgSelected;
         var count = sel ? sel.size : 0;
-        var countEl = container.querySelector('#wg-sel-count');
+        var bar = container.querySelector('#gc-bulk-bar');
+        var countNum = container.querySelector('#wg-sel-count-num');
         var showBtn = container.querySelector('#wg-show-selected');
         var hideBtn = container.querySelector('#wg-hide-selected');
-        if (countEl) countEl.textContent = count ? (count + ' ' + _s('widget.gallery.selected', 'selected')) : '';
+        if (countNum) countNum.textContent = String(count);
+        if (bar) bar.classList.toggle('show', count > 0);
         if (showBtn) showBtn.disabled = !count;
         if (hideBtn) hideBtn.disabled = !count;
       }
