@@ -1491,17 +1491,43 @@
   opacity: 0.9;
 }
 .gc-group-hdr:first-child { padding-top: 4px; }
-/* Nested group headers step IN and step DOWN in size, nothing else: the tint
-   mark carries the family, the indent carries the depth. */
+/* Fold control: the chevron is the keyboard/AT affordance; the whole header is
+   the pointer target (a 44px row), so the 18px button is a documented
+   touch-target exception (AGENTS.md §5.2). */
+.gc-group-toggle {
+  flex: 0 0 auto;
+  width: 18px; height: 18px;
+  margin: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-radius: 4px;
+  color: var(--text-tertiary, #64748b);
+  font-size: 10px; line-height: 1; cursor: pointer;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+.gc-group-toggle:hover { color: var(--text-primary, #f8fafc); background: rgba(255, 255, 255, 0.06); }
+.gc-group-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
+.gc-group-toggle > span { display: block; transition: transform 0.15s ease; }
+.gc-group-collapsed > .gc-group-toggle > span { transform: rotate(-90deg); }
+/* Folded descendants keep existing in the DOM (so filters, counts and
+   selection still see them) and are only hidden from the reader. */
+.gc-collapsed-child { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .gc-group-toggle > span { transition: none; }
+}
+/* Nested headers step IN and step DOWN in size (20px / 40px, was 12px / 26px —
+   the old steps were invisible on a wide screen): the tint mark carries the
+   family, the indent + rail carry the depth. */
 .gc-group-hdr[data-gc-depth="2"] {
   font-size: 11px;
-  padding: 10px 2px 5px 12px;
+  padding: 10px 2px 5px 20px;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
   border-bottom-color: rgba(255, 255, 255, 0.04);
 }
 .gc-group-hdr[data-gc-depth="3"] {
   font-size: 10.5px;
   font-weight: 600;
-  padding: 8px 2px 4px 26px;
+  padding: 8px 2px 4px 40px;
+  border-left: 1px solid rgba(255, 255, 255, 0.05);
   border-bottom: 0;
 }
 .gc-group-hdr[data-gc-depth="3"]::before {
@@ -1568,10 +1594,13 @@
 .gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group { flex: 0 0 auto; }
 .gc-group-hdr-cell .gc-group-hdr-in > .gc-group-count { margin-left: auto !important; }
 /* Same depth ladder for the table view's header rows. */
-.gc-group-hdr-cell[data-gc-depth="2"] { font-size: 11px; padding: 8px 12px 8px 22px !important; }
+/* Same ladder in the table: 36px / 60px from the cell edge (was 22px / 34px),
+   plus a hairline rail so the level reads even at a glance. */
+.gc-group-hdr-cell[data-gc-depth="2"] { font-size: 11px; padding: 8px 12px 8px 36px !important; border-left: 1px solid rgba(255, 255, 255, 0.07) !important; }
 .gc-group-hdr-cell[data-gc-depth="3"] {
   font-size: 10.5px; font-weight: 600;
-  padding: 7px 12px 7px 34px !important;
+  padding: 7px 12px 7px 60px !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.05) !important;
   background: transparent !important;
   border-bottom: none !important;
 }
