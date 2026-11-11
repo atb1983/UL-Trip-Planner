@@ -208,11 +208,17 @@ const getTripDraft = z.tuple([z.string().optional()]);
 // (days → the event span, distance/elevation → its stat cards).
 const plannedTripId = z.string().trim().min(1).max(120);
 const plannedTripStartDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/);
+const plannedTripEndDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/);
 const plannedTrip = z.strictObject({
   id: plannedTripId,
   name: z.string().trim().min(1).max(200),
+  // Event type/category for calendar intent and default presentation.
+  type: z.enum(['trip', 'business', 'race', 'training']).optional(),
   activity: z.string().trim().max(60).optional(),
   startDate: plannedTripStartDate,
+  // End date (inclusive planning input). durationDays remains accepted for
+  // backward compatibility and span consumers.
+  endDate: plannedTripEndDate.optional(),
   // A trip that is months away may be one day or forty; 365 bounds the span
   // `planEvent` will paint across the grid.
   durationDays: z.number().finite().positive().max(365).optional(),
