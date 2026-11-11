@@ -2141,7 +2141,14 @@ function _openCelestialEventDetail(eventObj, opts) {
   }
   detailHtml += '</div>'
     + '</div>'
-    // ── Action buttons ──
+    + '</div>';
+
+  // CTAs live in the canonical pinned sub-panel footer, not at the end of the
+  // scrolling body. The footer slot renders BELOW .insp-subpanel-body (see
+  // InspectorSlot.openSubPanel: the panel's transform + backdrop-filter make
+  // position:sticky unreliable), and one horizontal row keeps both actions in
+  // reach without scrolling past the facts and the resource links.
+  var footerActions = '<div class="cel-detail-actions">'
     + '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar') + '</button>'
     + '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip') + '</button>'
     + '</div>';
@@ -2155,6 +2162,7 @@ function _openCelestialEventDetail(eventObj, opts) {
       // Browsing inside the panel and opening a row does NOT set this: there the
       // condensed view is where the user wants to go back to.
       closeParent: !!(opts && opts.closeParent),
+      footerActions: footerActions,
       props: { html: detailHtml, event: eventObj }
     });
 

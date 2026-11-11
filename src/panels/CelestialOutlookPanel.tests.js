@@ -407,6 +407,23 @@ assert.ok(!panelSrc.includes('cel-deepsky-toggle-sub'),
 assert.match(cssSrc, /\.cel-full-root \.cel-hero\s*\{[\s\S]+?backdrop-filter:\s*blur\(20px\)/,
   'celestial hero banner receives reskinned cosmic glassmorphism styling');
 
+// Detail CTAs follow the canonical inspector pattern: they are NOT the last
+// thing in the scrolling body. The row goes through openSubPanel's
+// footerActions slot (rendered below .insp-subpanel-body), laid out
+// horizontally instead of as two full-width stacked buttons.
+assert.match(panelSrc, /var footerActions = '<div class="cel-detail-actions">'/,
+  'detail CTAs are built as one footer action row');
+assert.match(panelSrc, /footerActions: footerActions,/,
+  'detail passes the row through the canonical pinned footer slot');
+assert.ok(!/class="cel-detail-cta">[^]*?\+ '<button[^]*?class="cel-detail-plan"/.test(panelSrc.slice(panelSrc.indexOf('var detailHtml'), panelSrc.indexOf('var footerActions'))),
+  'the CTAs are no longer emitted inside the scrolling detail body');
+assert.match(cssSrc, /\[data-subpanel="celestial-detail"\] \.insp-subpanel-footer \{[^}]*flex:\s*0 0 auto/,
+  'celestial detail footer is pinned below the scroller');
+assert.match(cssSrc, /\.cel-detail-actions \{[^}]*display:\s*flex[^}]*gap:\s*8px/,
+  'footer CTAs sit in one horizontal row');
+assert.match(cssSrc, /\.cel-detail-cta,\s*\n?\.cel-detail-plan \{[^}]*flex:\s*1 1 0/,
+  'both CTAs share the footer row evenly');
+
 // New UI strings must be present in both canonical locale sections.
 for (const key of [
   'panel.celestial.groupBy',
