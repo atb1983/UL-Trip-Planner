@@ -989,7 +989,7 @@
           '<input class="panel-field-input" id="disc-field-lon" type="number" step="any" placeholder="-3.5984" value="' + (place.lon != null ? place.lon : '') + '">' +
         '</div>' +
       '</div>' +
-      '<button class="panel-btn panel-btn-primary disc-validate-btn" id="disc-validate-btn" type="button">🔍 ' + _discT('panel.discovery.validate', 'Validate location') + '</button>';
+      (alreadyValidated ? '' : '<button class="panel-btn panel-btn-primary disc-validate-btn" id="disc-validate-btn" type="button">🔍 ' + _discT('panel.discovery.validate', 'Validate location') + '</button>');
 
     var step2Html =
       '<div class="panel-field">' +
@@ -1005,27 +1005,24 @@
       '</div>' +
       '<div class="panel-field">' +
         '<label class="panel-field-label" for="disc-field-description">' + _discT('panel.discovery.fieldDesc', 'Description') + '</label>' +
-        '<textarea class="panel-field-input panel-field-textarea disc-desc-input" id="disc-field-description" placeholder="' + _discT('panel.discovery.fieldDescPh', 'Description of this location…') + '" rows="3">' + _esc(place.desc || place.description || '') + '</textarea>' +
+        '<textarea class="panel-field-input panel-field-textarea disc-desc-input" id="disc-field-description" placeholder="' + _discT('panel.discovery.fieldDescPh', 'Description of this location…') + '" rows="2">' + _esc(place.desc || place.description || '') + '</textarea>' +
       '</div>' +
       '<div class="panel-field">' +
         '<label class="panel-field-label" for="disc-field-notes">' + _discT('panel.discovery.fieldNotes', 'Notes') + '</label>' +
-        '<textarea class="panel-field-input panel-field-textarea" id="disc-field-notes" placeholder="' + _discT('panel.discovery.fieldNotesPh', 'Access notes, best season, water sources…') + '">' + _esc(place.notes || '') + '</textarea>' +
+        '<textarea class="panel-field-input panel-field-textarea" id="disc-field-notes" placeholder="' + _discT('panel.discovery.fieldNotesPh', 'Access notes, best season, water sources…') + '" rows="2">' + _esc(place.notes || '') + '</textarea>' +
       '</div>';
 
-    // Same edit-form contract as Favourites: Save + Cancel (localized) +
-    // Delete (existing locations only). The old misleading "✕ Clear"
-    // button was replaced by a canonical localized Cancel that closes the
-    // editor without saving (user request for the Favourites edit form,
-    // mirrored here for parity).
+    // Consistent with favourites edit: Delete (blackish) then Save for existing; Save for new.
     var actionButtonsHtml =
-      '<button class="panel-btn-save" id="disc-edit-save" type="button">💾 Save</button>' +
-      '<button class="panel-btn panel-btn-ghost" id="disc-edit-cancel" type="button">✕ ' + S.t('panel.common.cancel', 'Cancel') + '</button>' +
-      (!isNew ? '<button class="panel-btn panel-btn-danger" id="disc-edit-delete" type="button">🗑️ Delete</button>' : '');
+      (!isNew ? '<button class="panel-btn panel-btn-danger disc-edit-delete-btn" id="disc-edit-delete" type="button">🗑️ Delete</button>' : '') +
+      '<button class="panel-btn-save" id="disc-edit-save" type="button">💾 Save</button>';
 
     return S.buildEditFormLayout({
       isNew: isNew,
       titleText: titleText,
       subText: subText,
+      hideHeader: !isNew,
+      step2HintHtml: '',
       previewStyle: previewStyle,
       previewEmoji: previewEmoji,
       alreadyValidated: alreadyValidated,
@@ -1515,17 +1512,6 @@
     var locBadge = container.querySelector('.panel-loc-badge');
     var _validated = !isNew && placeObj && placeObj.lat != null && placeObj.lon != null;
 
-    var cancelBtn = container.querySelector('#disc-edit-cancel');
-    // Cancel — close the editor subpanel without saving (parity with the
-    // Favourites edit form; closes, does NOT remount, to keep the base
-    // panel untouched).
-    if (cancelBtn) {
-      cancelBtn.addEventListener('click', function () {
-        if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-          try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
-        }
-      });
-    }
 
     S.wireEditFormActions(container, {
       validateBtnId: 'disc-validate-btn',
