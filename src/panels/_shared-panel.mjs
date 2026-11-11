@@ -2127,6 +2127,7 @@ function _tripDetailNum(trip, keys) {
     if (!html) return null;
     var isCurrent = _tripIsCurrent(trip);
     var isPast = _tripIsPast(trip);
+    var isLoggedTrip = !!(opts.isLogged || (trip && (trip._isLoggedTrip || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt || trip.source === 'history' || trip.source === 'trip_log' || trip.source === 'mission_history')));
     var startLabel = isCurrent
       ? '▶ ' + _esc(t('panel.history.resumeTrip', 'Resume trip'))
       : (isPast
@@ -2137,6 +2138,9 @@ function _tripDetailNum(trip, keys) {
     var canEdit = !!(opts && typeof opts.onEdit === 'function' && !isCurrent && (opts.canEdit === true || (opts.canEdit !== false && !isPast)));
     var canDelete = !!(opts && typeof opts.onDelete === 'function' && (opts.canDelete === true || opts.canDelete !== false));
     var menuHtml = '';
+    if (isLoggedTrip) {
+      menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-view-history" data-trip-detail-view-history="1" role="menuitem">📜 ' + _esc(t('panel.tripDetail.viewInHistory', 'View in trip history')) + '</button>';
+    }
     if (canEdit) {
       menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-edit" data-trip-detail-edit="1" role="menuitem">✏️ ' + _esc(t('panel.tripDetail.editEvent', 'Edit event')) + '</button>';
     }
@@ -2181,6 +2185,28 @@ function _tripDetailNum(trip, keys) {
           var tEl = e && e.target;
           if (moreWrap && tEl && moreWrap.contains && moreWrap.contains(tEl)) return;
           closeMore();
+        });
+      }
+      var viewHistoryBtn = overlay.querySelector('.trip-detail-view-history');
+      if (viewHistoryBtn) {
+        viewHistoryBtn.addEventListener('click', function () {
+          closeMore();
+          try {
+            var inspector = window.globalRightInspector;
+            if (inspector && typeof inspector.closeSubPanel === 'function') inspector.closeSubPanel();
+            if (typeof window.globalShowPanel === 'function') {
+              window.globalShowPanel('history');
+            } else if (inspector && typeof inspector.open === 'function') {
+              inspector.open('trip-history');
+            }
+            setTimeout(function () {
+              try {
+                if (window._sharedPanel && typeof window._sharedPanel.openTripDetail === 'function') {
+                  window._sharedPanel.openTripDetail(trip, { isLogged: true });
+                }
+              } catch (_) {}
+            }, 60);
+          } catch (_) { /* best-effort navigation */ }
         });
       }
       var editBtn = overlay.querySelector('.trip-detail-edit');
