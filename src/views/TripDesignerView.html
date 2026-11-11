@@ -2886,8 +2886,8 @@
        the identity card above and this one read as a single surface. */
     border-top: none;
     border-radius: 0 0 var(--td-radius-lg) var(--td-radius-lg);
-    padding: 10px 10px 8px;
-    margin-bottom: 16px;
+    padding: 6px 10px 6px;
+    margin-bottom: 8px;
     /* No margin-bottom: .td-canvas-grid's 16px gap is the ONE owner of the
        vertical space between the banner and the first form section. A margin
        here stacked on top of it and left a dead band above the Where card
@@ -2912,8 +2912,8 @@
     gap: 8px;
     cursor: pointer;
     padding: 0 2px;
-    margin-bottom: 4px;
-    min-height: 28px;
+    margin-bottom: 2px;
+    min-height: 26px;
     user-select: none;
     -webkit-user-select: none;
     transition: color 0.15s ease;
@@ -3057,8 +3057,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 2px;
-    padding: 8px 12px;
+    margin-top: 0;
+    padding: 6px 10px;
     border-radius: 10px;
     background: linear-gradient(135deg,
       color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent),
@@ -3217,7 +3217,7 @@
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 8px;
+    gap: 6px;
     overflow-x: auto;
     /* Strictly horizontal scroller: with overflow-x non-visible, the
        y-axis would otherwise compute to auto and the chip row could
@@ -3229,11 +3229,9 @@
     margin-top: 0;
     /* Animated collapse — the chip row shrinks + fades instead of popping
        out instantly, so the picked-preset reveal reads as a single motion.
-       Height budget: 14px top padding (selection-badge clearance) + 6px
-       bottom + ~75px card (icon 22 + name 13 + desc 12 + card padding 20
-       + gaps 8). The previous 64px clipped the cards, offsetting their
-       content (icon/name/desc misaligned within the button). */
-    max-height: 100px;
+       Height budget: top padding (selection-badge clearance) + bottom +
+       card. Keep enough top padding so the ✓ selection badge isn't clipped. */
+    max-height: 92px;
     opacity: 1;
     transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease, margin 0.3s ease;
     /* Vertically center the cards in the row — the legacy `_forms.css`
@@ -3242,8 +3240,8 @@
     align-items: center;
     /* Top padding so the ✓ selection badge (hangs 7px above the card)
        isn't clipped by the scroll container. */
-    padding-top: 14px;
-    padding-bottom: 6px;
+    padding-top: 10px;
+    padding-bottom: 2px;
   }
 
   .presets-banner .td-presets::-webkit-scrollbar {
@@ -3274,7 +3272,7 @@
     flex: 0 0 auto;
     align-items: center;
     gap: 4px;
-    margin-left: 4px;
+    margin-left: 2px;
     align-self: center;
   }
   .td-suggested-refresh {
@@ -3283,13 +3281,13 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     margin: 0;
     width: auto;
-    min-width: 120px;
-    max-width: 160px;
+    min-width: 104px;
+    max-width: 140px;
     min-height: 44px;
-    padding: 10px 8px;
+    padding: 7px 8px;
     border-radius: 12px;
     border: 1px solid rgba(148, 163, 184, 0.18);
     background: rgba(255, 255, 255, 0.03);
@@ -3331,9 +3329,11 @@
        content instead of being stretched to an equal share of the row
        (AGENTS.md §5.4; same convention as _shared-ui.css). */
     width: auto;
-    min-width: 120px;
-    max-width: 160px;
+    min-width: 116px;
+    max-width: 156px;
     white-space: nowrap;
+    padding: 7px 8px;
+    gap: 1px;
   }
 
   .presets-banner .td-presets-sep {
@@ -4412,7 +4412,7 @@
     background: linear-gradient(160deg, rgba(22, 32, 56, 0.72) 0%, rgba(10, 18, 36, 0.82) 100%);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: var(--td-radius-lg, 16px);
-    padding: 16px 18px;
+    padding: 12px 14px;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
@@ -4522,7 +4522,7 @@
     display: flex;
     align-items: center;
     cursor: pointer;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
     position: relative;
   }
 
@@ -4537,7 +4537,7 @@
   .td-form-section>.td-section-body {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     width: 100%;
     max-height: 800px;
     opacity: 1;
@@ -6223,14 +6223,14 @@
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 8px;
+    gap: 6px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
     /* Top padding makes room for the ✓ selection badge, which hangs
        7px above the pill — a tight padding clips it (AGENTS.md §5.2). */
-    padding: 14px 0 6px;
+    padding: 10px 0 2px;
   }
 
   .td-activity-scroll::-webkit-scrollbar {
@@ -6254,8 +6254,8 @@
   /* ── Activity option pills — match .td-preset chip style ──── */
   .td-activity-opt {
     flex: 0 0 auto;
-    min-width: 90px;
-    max-width: 130px;
+    min-width: 84px;
+    max-width: 124px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -6264,7 +6264,7 @@
        label sits high whenever its own content is a line shorter (the Custom
        tile, whose sub-label is hidden). */
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     /* Reset the legacy unscoped `_forms.css` `button { margin-top:
        25px }` leak — same as .td-int-opt / .td-qa-btn: without this
        the activity pill sits 25px low in its flex row (AGENTS.md
@@ -6274,7 +6274,7 @@
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
-    padding: 14px 8px;
+    padding: 10px 8px;
     cursor: pointer;
     transition: all 0.18s ease;
     color: var(--td-text-primary);
@@ -8316,11 +8316,11 @@
     }
 
     .td-when-group {
-      margin-bottom: 10px;
+      margin-bottom: 6px;
       position: relative; /* anchor for the CUSTOM picker popovers */
     }
     .td-when-group:last-of-type {
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
     .td-when-group-label {
       font-size: 10px;
@@ -8328,7 +8328,7 @@
       letter-spacing: 1px;
       text-transform: uppercase;
       color: var(--td-text-secondary, #94a3b8);
-      margin-bottom: 3px;
+      margin-bottom: 2px;
     }
 
     /* ── Details section (optional: trip name + distance + notes) ── */
@@ -8641,17 +8641,17 @@
   overflow-x: auto;
   /* Top padding so the ✓ selection badge (hangs 7px above the chip)
      isn't clipped by the scroll container. */
-  padding: 14px 0 4px;
+  padding: 10px 0 2px;
 }
   .td-when-chip {
     flex: 1 1 auto;
-    min-height: 44px;
+    min-height: 40px;
     position: relative;
     /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
        leak: the When chips sit in an align-items:center flex row where it pushes
        every pill 25px low (bottom-heavy), same family as .td-int-opt (AGENTS.md §5.2). */
     margin: 0;
-    padding: 8px 10px;
+    padding: 6px 9px;
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.10);
     background: rgba(255, 255, 255, 0.04);
@@ -8801,12 +8801,12 @@
        chip groups above it (audit §8: the pill supersedes them and nothing on
        screen said so). */
     .td-when-range-row {
-      margin-top: 10px;
+      margin-top: 6px;
     }
 
     .td-when-range-or {
       display: block;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
       font-size: 10.5px;
       font-weight: 600;
       letter-spacing: 0.2px;
