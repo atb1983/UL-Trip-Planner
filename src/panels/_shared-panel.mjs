@@ -1267,7 +1267,17 @@ function _tripDetailNum(trip, keys) {
     if (ts === null) return '';
     var d = new Date(ts);
     if (isNaN(d.getTime())) return '';
-    return TRIP_DETAIL_MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+    var label = TRIP_DETAIL_MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+    var st = _tripDetailStartTime(trip);
+    if (st) return label + ' ' + st;
+    // If time came only as part of timestamp (and not ISO startDate field), try to show hh:mm for non-midnight times.
+    try {
+      if (!trip.startDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(trip.startDate).trim())) {
+        var hh = d.getHours(), mm = d.getMinutes();
+        if (hh || mm) label += ' ' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+      }
+    } catch (_) {}
+    return label;
   }
 
   function _tripDetailActivityEmoji(trip) {
@@ -1374,13 +1384,24 @@ function _tripDetailNum(trip, keys) {
   }
 
   function _tripDetailDurationDisplay(trip, hrs) {
+    function fmtHrs(h) {
+      if (!isFinite(h) || h <= 0) return '';
+      var totalMin = Math.round(h * 60);
+      var hh = Math.floor(totalMin / 60);
+      var mm = totalMin % 60;
+      if (hh <= 0) return totalMin + ' min';
+      if (mm === 0) return hh === 1 ? t('panel.calendar.durationOneHour', '1 hr') : (hh + ' ' + t('panel.calendar.durationHours', 'hrs'));
+      return hh + 'h ' + String(mm).padStart(2, '0') + 'm';
+    }
     var explicitDays = _tripDetailNum(trip, ['durationDays']);
     if (explicitDays !== null && explicitDays > 0 && _tripDetailNum(trip, ['durationHrs', 'hours']) === null) {
       var rounded = Math.round(explicitDays);
       if (Math.abs(explicitDays - rounded) < 0.001) {
         return rounded === 1 ? t('panel.calendar.durationOneDay', '1 day') : (rounded + ' ' + t('panel.calendar.durationDays', 'days'));
       }
-      return String(explicitDays) + ' ' + t('panel.calendar.durationDays', 'days');
+      // Sub-day durations (e.g. 0.1 days) are clearer as hours/minutes.
+      if (explicitDays < 1) return fmtHrs(explicitDays * 24) || (String(explicitDays) + ' ' + t('panel.calendar.durationDays', 'days'));
+      return (Math.round(explicitDays * 10) / 10) + ' ' + t('panel.calendar.durationDays', 'days');
     }
     if (hrs === null) return '';
     var h = Math.round(hrs);
@@ -1430,9 +1451,11 @@ function _tripDetailNum(trip, keys) {
     var metaBits = [];
     if (location) metaBits.push(_esc(location));
 
+    var isLogged = !!(trip && (trip._isLoggedTrip || trip.__logged || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt || trip.source === 'history' || trip.source === 'trip_log' || trip.source === 'mission_history'));
     var heroPills = [];
     if (typeLabel) heroPills.push('<span class="trip-detail-pill">' + _esc(typeLabel) + '</span>');
     if (statusLabel) heroPills.push('<span class="trip-detail-pill trip-detail-pill--status">' + _esc(statusLabel) + '</span>');
+    if (isLogged) heroPills.push('<span class="trip-detail-pill trip-detail-pill--logged">' + _esc(t('panel.calendar.logged', 'Logged')) + '</span>');
     if (activity) heroPills.push('<span class="trip-detail-pill">' + _tripDetailActivityEmoji(trip) + ' ' + _esc(activity) + '</span>');
 
     var detailChips = [];
@@ -2040,11 +2063,19 @@ function _tripDetailNum(trip, keys) {
     if (trip.status === 'completed' || trip.status === 'cancelled') return true;
     if (_tripIsCurrent(trip)) return false;
     var start = typeof trip.startDate === 'string' ? trip.startDate.trim() : '';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return false;
-    var end = (typeof trip.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trip.endDate.trim())) ? trip.endDate.trim() : start;
     var d = new Date();
     var today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    return end < today;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+      var end = (typeof trip.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trip.endDate.trim())) ? trip.endDate.trim() : start;
+      return end < today;
+    }
+    // Fallback for logged/history records that only carry timestamps.
+    var ts = _tripDetailTs(trip);
+    if (ts === null) return false;
+    var day = new Date(ts);
+    if (isNaN(day.getTime())) return false;
+    var iso = day.getFullYear() + '-' + String(day.getMonth() + 1).padStart(2, '0') + '-' + String(day.getDate()).padStart(2, '0');
+    return iso < today;
   }
 
   /**
@@ -2089,6 +2120,9 @@ function _tripDetailNum(trip, keys) {
   function openTripDetail(trip, opts) {
     opts = opts || {};
     if (!trip || typeof window === 'undefined') return null;
+    try {
+      if (opts && opts.isLogged && trip && typeof trip === 'object' && !trip._isLoggedTrip) trip._isLoggedTrip = true;
+    } catch (_) {}
     var html = buildTripDetailHtml(trip);
     if (!html) return null;
     var isCurrent = _tripIsCurrent(trip);
