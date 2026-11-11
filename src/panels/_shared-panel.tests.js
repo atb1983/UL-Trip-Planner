@@ -584,8 +584,9 @@ const replanCanvas = { tagName: 'DIV' };
 
 // ─── The trip-detail action labels ───
 // "Add to calendar" became "Add to Google calendar" (the seam opens the Google
-// page) and "Replan Trip" became "Start trip". Pinned because a label is
-// invisible in a diff and a reverted translation is silent.
+// page) and "Replan Trip" became "Start trip"/"Start similar trip" depending on
+// trip timing. Pinned because a label is invisible in a diff and a reverted
+// translation is silent.
 {
   const labels = {};
   win.globalRightInspector = {
@@ -594,8 +595,8 @@ const replanCanvas = { tagName: 'DIV' };
   };
   S.openTripDetail({ name: 'Label Check', startDate: '2026-08-23' });
   delete win.globalRightInspector;
-  assert.ok(/Start trip/.test(labels.html),
-    'the trip-detail primary action is labelled "Start trip"');
+  assert.ok(/Start similar trip/.test(labels.html),
+    'the trip-detail primary action is labelled "Start similar trip" for a past event');
   assert.ok(/Add to Google Calendar/.test(labels.html),
     'the calendar action names Google, which is where the export actually goes');
   assert.ok(!/>\s*Replan Trip\s*</.test(labels.html),
@@ -608,6 +609,22 @@ const replanCanvas = { tagName: 'DIV' };
     'the data hook and class keep their original spelling so the CSS + e2e selectors do not break');
   assert.ok(labels.opts && labels.opts.footerActions && /data-trip-detail-more/.test(labels.opts.footerActions),
     'calendar/share actions live in the footer overflow menu');
+
+  const futureLabels = {};
+  const future = new Date();
+  const futureIso = (() => {
+    const d = new Date(future.getFullYear(), future.getMonth(), future.getDate() + 2);
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  })();
+  win.globalRightInspector = {
+    close() {},
+    openSubPanel: (id, opts) => { futureLabels.html = String(opts.props.html || '') + String(opts.footerActions || ''); return { querySelector: () => null }; },
+  };
+  S.openTripDetail({ name: 'Future Label Check', startDate: futureIso });
+  delete win.globalRightInspector;
+  assert.ok(/Start trip/.test(futureLabels.html) && !/Start similar trip/.test(futureLabels.html),
+    'the trip-detail primary action is labelled "Start trip" for a future/current non-past event');
 }
 // User report: the Hydration & Nutrition planner's "Open full planner" did
 // nothing. Its body is rebuilt on every refresh (`root.innerHTML = …`), which
