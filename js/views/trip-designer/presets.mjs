@@ -1058,6 +1058,47 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     container.appendChild(btn);
   }
 
+  // "More ideas" CTA — opens the Inspiration/ideas surface. Styled as a
+  // suggested preset chip so it reads as part of the ideas row.
+  (function () {
+    var moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'td-preset td-suggested-preset td-suggested-more-ideas';
+    moreBtn.setAttribute('data-suggested', 'more-ideas');
+    var moreAria = (typeof tdI18nText === 'function')
+      ? tdI18nText('designer.presets.moreIdeasAria', 'Browse more trip ideas')
+      : 'Browse more trip ideas';
+    moreBtn.setAttribute('aria-label', moreAria);
+    moreBtn.setAttribute('title', moreAria);
+
+    var mIcon = document.createElement('span');
+    mIcon.className = 'pi';
+    mIcon.setAttribute('aria-hidden', 'true');
+    mIcon.textContent = '💡';
+    moreBtn.appendChild(mIcon);
+
+    var mName = document.createElement('span');
+    mName.className = 'pn';
+    mName.textContent = (typeof tdI18nText === 'function')
+      ? tdI18nText('designer.presets.moreIdeas', 'More ideas')
+      : 'More ideas';
+    moreBtn.appendChild(mName);
+
+    var mDesc = document.createElement('span');
+    mDesc.className = 'pd';
+    mDesc.textContent = (typeof tdI18nText === 'function')
+      ? tdI18nText('designer.presets.moreIdeasDesc', 'Browse inspiration')
+      : 'Browse inspiration';
+    moreBtn.appendChild(mDesc);
+
+    moreBtn.addEventListener('click', function () {
+      var banner = canvasEl.querySelector('#td-presets-banner');
+      if (banner && banner.classList && banner.classList.contains('collapsed')) return;
+      if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
+    });
+    container.appendChild(moreBtn);
+  })();
+
   // No saved place to build an idea on: the chips above are shapes, and the
   // row says so once (user report 2026-11-10) instead of leaving the reader to
   // guess why none of them carries a destination.
