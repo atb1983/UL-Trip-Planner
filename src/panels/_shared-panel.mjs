@@ -1422,7 +1422,11 @@ function _tripDetailNum(trip, keys) {
     var activity = (typeof trip.activity === 'string' && trip.activity) ? trip.activity : '';
     var crew = _tripDetailCrew(trip);
     var typeLabel = _tripDetailTypeLabel(trip.type);
-    var statusLabel = _tripDetailStatusLabel(trip.status);
+    var effectiveStatus = trip.status;
+    if ((trip.status === 'inProgress' || trip.status === 'active') && !_tripIsCurrent(trip) && !_tripIsLikelyLogged(trip)) {
+      effectiveStatus = 'planned';
+    }
+    var statusLabel = _tripDetailStatusLabel(effectiveStatus);
     var remindLabel = _tripDetailRemindLabel(trip.remind);
     var repeatLabel = _tripDetailRepeatLabel(trip.recurrence);
     var startIso = (typeof trip.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trip.startDate.trim())) ? trip.startDate.trim() : '';
@@ -2065,16 +2069,46 @@ function _tripDetailNum(trip, keys) {
    * that this label is NOT the app's Start Trip — that one lives on the Active
    * Trip hero (`at.cta.startTrip`) and flips the trip to active on trail.
    */
+  function _liveActiveTripMatchesRecord(trip) {
+    try {
+      if (typeof window === 'undefined') return false;
+      var mode = window.globalShellMode;
+      var deployed = !!(mode && typeof mode.get === 'function' && mode.get() === 'deployed');
+      if (!deployed) return false;
+      var draft = null;
+      if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
+      else if (typeof window.globalGetDesignerDraft === 'function') draft = window.globalGetDesignerDraft();
+      if (!draft || typeof draft !== 'object') return false;
+      var srcId = String(draft.sourcePlannedTripId || draft.plannedTripId || '').split('@occ@')[0].trim();
+      var srcOcc = String(draft.sourceOccurrenceDate || draft.occurrenceKey || draft.occurrenceDate || '').trim();
+      var evBase = String((trip && (trip.baseId || trip.seriesId || trip.sourcePlannedTripId || trip.plannedTripId || trip.id || trip.tripId || trip._id)) || '').split('@occ@')[0].trim();
+      var evOcc = String((trip && (trip.occurrenceKey || trip.occurrenceDate || trip.sourceOccurrenceDate)) || '').trim();
+      if (srcId && evBase && srcId === evBase) {
+        if (!srcOcc || !evOcc) return true;
+        return srcOcc === evOcc;
+      }
+      var draftId = String(draft.id || draft.tripId || draft._id || '').trim();
+      var tripId = String((trip && (trip.id || trip.tripId || trip._id)) || '').trim();
+      if (draftId && tripId && draftId === tripId) return true;
+      return false;
+    } catch (_) { return false; }
+  }
+  function _tripIsLikelyLogged(trip) {
+    return !!(trip && (trip._isLoggedTrip || trip.__logged || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt || trip.source === 'history' || trip.source === 'trip_log' || trip.source === 'mission_history'));
+  }
   /**
    * Is this trip the actively running/current trip (resumable in Active Trip)?
    * Distinct from a planned event that merely happens today.
    */
   function _tripIsCurrent(trip) {
     if (!trip) return false;
-    // Explicit active/in-progress state means this is the running trip intent.
-    if (trip.status === 'inProgress' || trip.status === 'active' || trip._isActiveTrip) return true;
     // Logged/completed records are not resumable active trips.
-    if (trip._isLoggedTrip || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt) return false;
+    if (_tripIsLikelyLogged(trip)) return false;
+    if (trip.status === 'inProgress' || trip.status === 'active' || trip._isActiveTrip) {
+      // Stale in-progress status can remain after discarding a running trip;
+      // only treat as current/resumable when a live deployed trip matches.
+      return _liveActiveTripMatchesRecord(trip);
+    }
     return false;
   }
 
