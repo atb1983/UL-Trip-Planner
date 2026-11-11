@@ -172,18 +172,8 @@
         + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + S.t('widget.gallery.groupBy', 'Group By') + '</div>'
         + '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="wg-ov-grp-cat" role="menuitemradio" aria-checked="' + (groupBy === 'category' ? 'true' : 'false') + '">\ud83d\udcc2 ' + S.t('widget.gallery.category', 'Category') + '</button><button class="panel-overflow-chk" id="wg-ov-grp-plugin" role="menuitemradio" aria-checked="' + (groupBy === 'plugin' ? 'true' : 'false') + '">\ud83d\udd0c ' + S.t('widget.gallery.plugin', 'Plugin') + '</button><button class="panel-overflow-chk" id="wg-ov-grp-none" role="menuitemradio" aria-checked="' + (groupBy === 'none' ? 'true' : 'false') + '">\u229f ' + S.t('widget.gallery.off', 'Off') + '</button></div>'
         + '</div>'
-        // Bulk visibility (Show all / Hide all) lives in the ⋯ overflow
-        // menu (user request) — the toolbar keeps search only. The section
-        // label names the scope (Dashboard + Active Trip) so the actions'
-        // meaning is self-evident, and each button carries a title tooltip
-        // spelling out exactly what it does. The section keeps an
-        // accessible label so screen readers announce the group.
-        + '<div class="panel-overflow-section" role="group" aria-label="' + S.t('widget.gallery.visibility', 'Visibility') + '"><div class="panel-overflow-section-label">' + S.t('widget.gallery.visibility', 'Visibility') + ' \u00b7 ' + S.t('widget.gallery.visibilityScope', 'Dashboard + Active Trip') + '</div>'
-        + '<button class="panel-overflow-action wg-vis-action" id="wg-show-all" role="menuitem" title="' + S.t('widget.gallery.showAllHint', 'Enable every widget on the Dashboard and in the Active Trip') + '">\ud83d\udc41\uFE0F ' + S.t('widget.gallery.showAll', 'Show all') + '</button>'
-        + '<button class="panel-overflow-action wg-vis-action" id="wg-hide-all" role="menuitem" title="' + S.t('widget.gallery.hideAllHint', 'Hide every widget from the Dashboard and the Active Trip') + '">\ud83d\ude48 ' + S.t('widget.gallery.hideAll', 'Hide all') + '</button>'
-        + '</div>'
         + '<div class="panel-overflow-divider"></div>'
-        + '<button class="panel-overflow-action" id="wg-reset" role="menuitem">\u21ba ' + S.t('widget.gallery.reset', 'Reset') + '</button>'
+        + '<button class="panel-overflow-action" id="wg-reset" role="menuitem" title="' + S.t('widget.gallery.resetHint', 'Restore widget visibility to default values') + '">\u21ba ' + S.t('widget.gallery.reset', 'Reset visibility') + '</button>'
         + '</div>'
         + '</div>'
         + '</div>'

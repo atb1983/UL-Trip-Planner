@@ -246,30 +246,26 @@ present(registryCatalogue, "WR.registerMeta('Pitch'", 'canonical Pitch metadata 
 
 const persistence = read('src/widgets/widget-persistence.mjs');
 const renderer = read('src/widgets/widget-renderer.mjs');
-present(renderer, 'id="wg-show-all"', 'widget-renderer renders the Show all action');
-present(renderer, 'id="wg-hide-all"', 'widget-renderer renders the Hide all action');
-present(renderer, "S.t('widget.gallery.hideAll'", 'widget-renderer labels Hide all via i18n');
-// User request: bulk visibility (Show all / Hide all) moved OUT of the
-// toolbar into the ⋯ overflow menu — the actions must render inside
-// #wg-overflow-popover and the toolbar must no longer carry the
-// wg-vis-actions group.
-present(renderer, 'panel-overflow-action wg-vis-action" id="wg-show-all"', 'widget-renderer renders Show all as an ⋯ overflow menu action');
-present(renderer, 'panel-overflow-action wg-vis-action" id="wg-hide-all"', 'widget-renderer renders Hide all as an ⋯ overflow menu action');
-present(renderer, "aria-label=\"' + S.t('widget.gallery.visibility'", 'widget-renderer labels the visibility menu section for screen readers');
+present(renderer, 'id="wg-reset"', 'widget-renderer renders the Reset visibility action');
+present(renderer, "S.t('widget.gallery.reset'", 'widget-renderer labels Reset via i18n');
+absent(renderer, 'id="wg-show-all"', 'widget-renderer no longer renders Show all in the overflow menu');
+absent(renderer, 'id="wg-hide-all"', 'widget-renderer no longer renders Hide all in the overflow menu');
 absent(renderer, 'wg-vis-actions"', 'widget-renderer no longer renders the toolbar wg-vis-actions group');
 {
-  const showAllIdx = renderer.indexOf('id="wg-show-all"');
+  const resetIdx = renderer.indexOf('id="wg-reset"');
   const popoverIdx = renderer.indexOf('id="wg-overflow-popover"');
-  if (showAllIdx === -1 || popoverIdx === -1 || showAllIdx < popoverIdx) {
-    throw new Error('Show all / Hide all must live inside the ⋯ overflow popover (#wg-overflow-popover), not the toolbar');
+  if (resetIdx === -1 || popoverIdx === -1 || resetIdx < popoverIdx) {
+    throw new Error('Reset visibility must live inside the ⋯ overflow popover (#wg-overflow-popover)');
   }
 }
-absent(renderer, 'wg-bulk-bar', 'widget-renderer');
+absent(renderer, 'wg-bulk-hide', 'widget-renderer');
+absent(renderer, 'wg-bulk-clear', 'widget-renderer');
 absent(renderer, 'wg-select-all-cb', 'widget-renderer');
 absent(renderer, 'panel-card-chk', 'widget-renderer');
 absent(renderer, 'wg-td-chk', 'widget-renderer');
-present(widgetsPanelSource, "container.querySelector('#wg-show-all')", 'WidgetsPanel wires the Show all action');
-present(widgetsPanelSource, "container.querySelector('#wg-hide-all')", 'WidgetsPanel wires the Hide all action');
+absent(widgetsPanelSource, "container.querySelector('#wg-show-all')", 'WidgetsPanel no longer wires Show all');
+absent(widgetsPanelSource, "container.querySelector('#wg-hide-all')", 'WidgetsPanel no longer wires Hide all');
+present(widgetsPanelSource, "container.querySelector('#wg-reset')", 'WidgetsPanel wires the Reset visibility action');
 present(widgetsPanelSource, 'function _setAllVisibility(container, opts, on)', 'WidgetsPanel defines the shared bulk-visibility helper');
 present(widgetsPanelSource, 'window.__wg.isLocked', 'bulk visibility respects Pro-lock gates');
 
@@ -475,9 +471,9 @@ present(widgetsPanelSource, "_s('widget.gallery.pv.fullFailed'", 'WidgetsPanel f
 
 // Runtime regression: the selection-based bulk bar (Select-all checkbox,
 // per-card checkboxes, Hide-selected / Clear) was REMOVED (PR-N 2026-08)
-// in favour of the one-click Show all / Hide all bulk visibility actions
-// (now in the ⋯ overflow menu — no selection required). The gallery must
-// render neither the bulk bar nor any selection surface.
+// in favour of selection/bulk controls in the gallery UI (and Show all / Hide all
+// were later removed from the overflow menu). The gallery must render neither
+// the old bulk bar IDs nor the removed overflow visibility actions.
 {
   const catalogueExecutable = widgetCatalogue
     .replace(/^<!--[\s\S]*?-->/, '')
@@ -518,24 +514,21 @@ present(widgetsPanelSource, "_s('widget.gallery.pv.fullFailed'", 'WidgetsPanel f
   vm.runInContext(rendererExecutable, rendererSandbox);
   const container = { innerHTML: '' };
   rendererSandbox.window.__wgRender.render(container, { view: 'grid', category: 'all' });
-  if (container.innerHTML.includes('wg-bulk-bar') ||
-      container.innerHTML.includes('wg-bulk-hide') ||
+  if (container.innerHTML.includes('wg-bulk-hide') ||
       container.innerHTML.includes('wg-bulk-clear') ||
       container.innerHTML.includes('wg-select-all-cb')) {
-    throw new Error('selection-based bulk bar must NOT be rendered (removed in favour of Show all / Hide all)');
+    throw new Error('legacy selection-based bulk bar controls must NOT be rendered');
   }
   if (container.innerHTML.includes('panel-card-chk')) {
-    throw new Error('per-card selection checkboxes must NOT be rendered (removed with the bulk bar)');
+    throw new Error('legacy per-card selection checkboxes must NOT be rendered');
   }
-  // One-click bulk visibility — Show all / Hide all live in the ⋯
-  // overflow menu (user request: moved out of the toolbar, which now
-  // carries search only) and are labelled with their i18n keys.
-  if (!container.innerHTML.includes('id="wg-show-all"') ||
-      !container.innerHTML.includes('id="wg-hide-all"')) {
-    throw new Error('⋯ overflow menu must expose Show all / Hide all bulk visibility actions');
+  // Overflow menu no longer exposes bulk Show all / Hide all; Reset visibility remains.
+  if (container.innerHTML.includes('id="wg-show-all"') ||
+      container.innerHTML.includes('id="wg-hide-all"')) {
+    throw new Error('⋯ overflow menu must NOT expose Show all / Hide all bulk visibility actions');
   }
-  if (!container.innerHTML.includes('aria-label="Visibility"')) {
-    throw new Error('bulk visibility section must carry an accessible Visibility label');
+  if (!container.innerHTML.includes('id="wg-reset"')) {
+    throw new Error('⋯ overflow menu must expose Reset visibility action');
   }
 }
 
