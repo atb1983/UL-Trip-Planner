@@ -153,7 +153,8 @@ async function run() {
     // recurrence), mirroring `name`/`activity`: empty is a value, not a gap.
     color: '', remind: '', status: '', recurrence: null,
     // The optional MEASUREMENTS stay absent when unstated (see §4 above).
-    durationDays: 2, distanceKm: 12, elevationGain: 300, location: 'Ridge', notes: 'note',
+    // Legacy `notes` is read as canonical `description`.
+    durationDays: 2, distanceKm: 12, elevationGain: 300, location: 'Ridge', description: 'note',
   });
   assert.equal(toPlannedTripDto({ name: 'no id' }), null, 'a row with no id is dropped, not rendered');
   assert.equal(toPlannedTripDto(null), null);
