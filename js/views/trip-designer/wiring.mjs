@@ -221,6 +221,13 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           originLon: (typeof state.originLon === 'number') ? state.originLon : null,
           tripName: state.tripName || '',
           tripNameAuto: state.tripNameAuto === true,
+          // The intent this trip was started FROM (a planned calendar event /
+          // a logged record). The seed has always carried it; persisting it is
+          // what lets the calendar identify the running trip by id instead of
+          // matching a name it may have since edited.
+          sourcePlannedTripId: state.sourcePlannedTripId || '',
+          sourceOccurrenceDate: state.sourceOccurrenceDate || '',
+          sourceLoggedTripId: state.sourceLoggedTripId || '',
           // The Details description is the TRIP description (user request):
           // stored under `desc` — the field every description reader (journal
           // hydration, the summary header, the PDF export) already looks at —

@@ -422,6 +422,22 @@ globalThis.tdRestorePointCoords = function tdRestorePointCoords(state, draft, fi
   return true;
 };
 
+/* The intent this trip was started FROM, restored on every load path.
+ *
+ * `planTripFromRecord` has always put the planned/logged source id on the
+ * prefill seed, but the store had no field for it and the create writer never
+ * persisted it — so the created draft carried no link back to the row the user
+ * started from, and the calendar could only guess its identity from the trip's
+ * name. Restoring it here (and writing it in wiring.mjs) keeps the link across
+ * create, resume and edit round trips.
+ */
+function _tdRestoreTripSource(st, draft) {
+  if (!st || !draft || typeof draft !== 'object') return;
+  if (draft.sourcePlannedTripId) st.sourcePlannedTripId = String(draft.sourcePlannedTripId);
+  if (draft.sourceOccurrenceDate) st.sourceOccurrenceDate = String(draft.sourceOccurrenceDate);
+  if (draft.sourceLoggedTripId) st.sourceLoggedTripId = String(draft.sourceLoggedTripId);
+}
+
 globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
   if (!canvasEl || typeof window === 'undefined') return;
   try {
@@ -452,6 +468,7 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
       return;
     }
     var st = tdGetState();
+    _tdRestoreTripSource(st, draft);
     st.origin = draft.origin || '';
     st.originName = draft.originName || '';
     st.destination = draft.destination || '';
@@ -536,6 +553,7 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
   }
   if (!draft || typeof draft !== 'object') return;
   var st = tdGetState();
+  _tdRestoreTripSource(st, draft);
 
   // Where — origin/destination pills (same helper and same order as the resume).
   if (draft.origin) tdRestorePlaceLabel(canvasEl, st, draft, 'origin');
@@ -636,6 +654,7 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
     return;
   }
   var st = tdGetState();
+  _tdRestoreTripSource(st, draft);
 
   // Where — origin/destination pills (same helper and same order as the resume).
   // This path used to write the field FIRST and patch originName afterwards,
