@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-11T08:41:23.858Z
+  Generated: 2026-11-11T08:50:17.246Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -5845,16 +5845,11 @@ button, input, select, textarea, label, form { margin: 0; }
     border-radius: 0;
 }
 
-/* The card puts a photo behind four lines of copy, so the wash is toned down and
-   a scrim does the legibility work (user request 2026-11: "tone down the bg a
-   bit"). The scrim is heaviest at the foot, where the chips and the CTA sit,
-   while the top stays light enough for the image to read as a place — but a
-   photo that happens to be bright at the top (a sunlit view) still washed the
-   tag out, so the whole scrim is now one step darker (user request 2026-11:
-   "make the bg a bit darker"). This rule also outranks the widget's own
-   injected `.insp-hero::after` by specificity, so it is the one that paints. */
+/* The card puts a photo behind copy, so a consistent scrim does the legibility
+   work. Darker through the middle/top so title text stays readable over bright
+   photos while the image still reads as a place. */
 .insp-widget .insp-hero::after {
-    background: linear-gradient(180deg, rgba(3, 7, 18, 0.30) 0%, rgba(3, 7, 18, 0.22) 34%, rgba(3, 7, 18, 0.90) 100%);
+    background: linear-gradient(180deg, rgba(3, 7, 18, 0.38) 0%, rgba(3, 7, 18, 0.58) 38%, rgba(3, 7, 18, 0.92) 100%);
 }
 
 .insp-widget .insp-content {
@@ -5863,7 +5858,7 @@ button, input, select, textarea, label, form { margin: 0; }
     padding: 14px 16px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
 }
 
 .insp-widget .insp-tag {
@@ -5894,6 +5889,28 @@ button, input, select, textarea, label, form { margin: 0; }
     color: var(--text-secondary, #94a3b8);
     line-height: 1.5;
     margin: 0;
+}
+
+.insp-widget .insp-title-html {
+    font-family: 'Sora', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: #f8fafc;
+    line-height: 1.5;
+    text-shadow: 0 1px 2px rgba(2, 6, 23, 0.75), 0 2px 10px rgba(2, 6, 23, 0.35);
+}
+.insp-widget .insp-highlight-val {
+    color: #67e8f9;
+    font-weight: 800;
+    text-shadow: 0 1px 2px rgba(2, 6, 23, 0.6);
+}
+.insp-widget .insp-highlight-loc {
+    color: #ddd6fe;
+    font-weight: 800;
+    text-shadow: 0 1px 2px rgba(2, 6, 23, 0.6);
+}
+.insp-widget .inspiration-travel-pill {
+    color: rgba(226, 232, 240, 0.88);
 }
 
 /* Scoped plan-button margin — replaces the prior .insp-widget .insp-cta { margin-top: 4px }

@@ -30,7 +30,7 @@
     + '.insp-hero{flex:1;border-radius:var(--radius,#12px);background-color:var(--glass-strong,#0f172a);padding:18px;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:200px;position:relative;overflow:hidden;background-size:cover;background-position:center;animation:inspHeroEntrance 0.6s cubic-bezier(0.16,1,0.3,1);transition:transform 0.3s cubic-bezier(0.25,0.8,0.25,1),box-shadow 0.3s ease;cursor:pointer}'
     // Glass overlay: stronger scrim + frosted backdrop so text and buttons
     // stay readable over bright photos (TODO: inspiration bg needs glass overlay).
-    + '.insp-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,10,19,0.18) 0%,rgba(7,10,19,0.62) 48%,rgba(7,10,19,0.96) 100%);pointer-events:none;z-index:0}'
+    + '.insp-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,7,18,0.38) 0%,rgba(3,7,18,0.58) 38%,rgba(3,7,18,0.92) 100%);pointer-events:none;z-index:0}'
     + '.insp-hero:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(0,0,0,0.45)}'
      // Single-column layout: content stacks vertically in one column.
      + '.insp-content{display:grid;grid-template-columns:1fr;gap:8px;flex:1;min-width:0;position:relative;z-index:1;margin-top:auto;align-items:start}'
@@ -57,15 +57,15 @@
     + '.insp-tag{display:inline-block;font-size:9.5px;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.18);border:1px solid rgba(6,182,212,0.35);padding:4px 10px;border-radius:99px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;width:fit-content;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}'
     + '.insp-title{font-family:Sora,sans-serif;font-weight:850;font-size:18px;line-height:1.25;margin:0;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
     + '.insp-sub{font-size:11.5px;color:var(--text-secondary,#cbd5e1);margin:0;line-height:1.5;font-weight:500}'
-    + '.insp-title-html{font-family:Sora,sans-serif;font-size:13.5px;font-weight:600;color:var(--text-primary,#f8fafc);line-height:1.45;text-shadow:0 1px 4px rgba(0,0,0,0.55)}'
+    + '.insp-title-html{font-family:Sora,sans-serif;font-size:14px;font-weight:600;color:#f8fafc;line-height:1.5;text-shadow:0 1px 2px rgba(2,6,23,0.75),0 2px 10px rgba(2,6,23,0.35)}'
     + '.insp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;margin-bottom:2px}'
     + '.insp-chip{display:inline-flex;align-items:center;background:rgba(7,10,19,0.55);border:1px solid rgba(255,255,255,0.10);padding:4px 10px;border-radius:99px;font-size:10px;color:var(--text-primary,#e2e8f0);font-weight:600;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}'
     + '.insp-card-cta-row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}'
     + '.insp-mini-emoji{font-size:16px;line-height:1}'
     + '.insp-mini-title{flex:1;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}'
     + '.insp-mini-cta{color:var(--accent,#06b6d4);font-weight:800;margin-left:auto}'
-    + '.insp-highlight-val{color:var(--accent,#06b6d4);font-weight:800}'
-    + '.insp-highlight-loc{color:var(--palette-purple,#a78bfa);font-weight:800}'
+    + '.insp-highlight-val{color:#67e8f9;font-weight:800;text-shadow:0 1px 2px rgba(2,6,23,0.6)}'
+    + '.insp-highlight-loc{color:#ddd6fe;font-weight:800;text-shadow:0 1px 2px rgba(2,6,23,0.6)}'
     + '.inspiration-travel-pill{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-weight:600}'
     + '.insp-cta-arrow{font-size:10px}'
     // ✏️ Create plan CTA is GREEN (user request): the action invites the user
