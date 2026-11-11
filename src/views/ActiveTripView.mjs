@@ -10514,30 +10514,29 @@ function atFinishChipRowHtml(entry) {
   } catch (_) { return ''; }
 }
 
-// Compact fallback (used only when window.mountJournalFull isn't loaded yet)
-// — lists the trip facts the archive entry carries, so the preview never
-// blocks on module load order.
+// Compact body for the finish preview — deliberately brief (user request
+// 2026-11: "present an even briefer summary … instead of the full summary",
+// then 2026-11-11: "brief but it should contain the most important things").
+// The chip row above already states where / what / who / when / how long, so
+// these tiles add only what the chips cannot: the effort the trip recorded and
+// what finishing it will write down. No "Trip" row (the chips and the dialog
+// title already name the trip) and no "Duration" row — the duration chip
+// carries it, and a fractional durationDays rendered as "0.1 d", which reads
+// as a glitch rather than a fact. Every label is a flat i18n key.
 function atFinishCompactHtml(entry) {
-  var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : entry;
   function numOr(v, suffix) {
     if (typeof v !== 'number' || !isFinite(v) || v <= 0) return '';
     return (Math.round(v * 100) / 100) + (suffix || '');
   }
-  var rows = '';
-  function row(icon, label, value) {
+  var facts = '';
+  function fact(icon, label, value) {
     if (value == null || value === '') return;
-    rows += '<div class="at-fp-row"><span aria-hidden="true">' + icon + '</span>' +
-      '<span class="at-fp-row-k">' + atFinishEsc(label) + '</span>' +
-      '<span class="at-fp-row-v">' + atFinishEsc(value) + '</span></div>';
+    facts += '<div class="at-fp-fact"><span class="at-fp-fact-ico" aria-hidden="true">' + icon + '</span>' +
+      '<span class="at-fp-fact-v">' + atFinishEsc(value) + '</span>' +
+      '<span class="at-fp-fact-k">' + atFinishEsc(label) + '</span></div>';
   }
-  var title = entry.title || entry.name || entry.activity || mp.activity || 'Trip';
-  row('🏷️', 'Trip', title);
-  var dist = numOr(entry.distance, ' km');
-  var asc = numOr(entry.ascent, ' m');
-  var days = numOr(entry.durationDays, ' d');
-  row('📏', 'Distance', dist);
-  row('⛰️', 'Ascent', asc);
-  row('📅', 'Duration', days);
+  fact('📏', _atT('at.finish.factDistance', 'Distance'), numOr(entry.distance, ' km'));
+  fact('⛰️', _atT('at.finish.factAscent', 'Ascent'), numOr(entry.ascent, ' m'));
   try {
     var dayCount = 0, momentCount = 0;
     if (entry.days && typeof entry.days === 'object') {
@@ -10548,14 +10547,17 @@ function atFinishCompactHtml(entry) {
         if (dd && Array.isArray(dd.moments)) momentCount += dd.moments.length;
       }
     }
-    row('📓', 'Journal days', dayCount > 0 ? String(dayCount) : '');
-    row('📸', 'Moments', momentCount > 0 ? String(momentCount) : '');
+    if (dayCount > 0) fact('📓', _atT('at.finish.factDays', 'Journal days'), String(dayCount));
+    if (momentCount > 0) fact('📸', _atT('at.finish.factMoments', 'Moments'), String(momentCount));
   } catch (_) {}
   if (Array.isArray(entry.quickNotes) && entry.quickNotes.length) {
-    row('📝', 'Notes', entry.quickNotes.length + ' recorded');
+    fact('📝', _atT('at.finish.factNotes', 'Notes'), String(entry.quickNotes.length));
   }
-  if (!rows) rows = '<div class="at-fp-fallback">' + atFinishEsc(_atT('at.finish.noDetails', 'No trip details to review yet.')) + '</div>';
-  return '<div class="at-fp-fallback">' + rows + '</div>';
+  if (!facts) {
+    return '<div class="at-fp-fallback">' +
+      atFinishEsc(_atT('at.finish.noDetails', 'No trip details to review yet.')) + '</div>';
+  }
+  return '<div class="at-fp-fallback"><div class="at-fp-facts">' + facts + '</div></div>';
 }
 
 // Mount the canonical Trip Details content (read-only, same mount the
