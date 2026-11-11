@@ -478,24 +478,70 @@
   border-color: var(--text-accent, #22d3ee);
   box-shadow: 0 0 18px rgba(6, 182, 212, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
-/* Toolbar row: a persistent Select-all control sits left of the search bar
-   (user request). The row owns the flow margin; the wrap flexes beside it. */
+/* Browse controls: search dominant, filters organized below. */
+.gc-browse-controls { margin: 12px 20px 8px; display: grid; gap: 10px; }
 .gc-toolbar-row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin: 12px 20px;
+  gap: 12px;
+  margin: 0;
+  min-width: 0;
 }
-.gc-toolbar-row .gc-search-wrap {
+.gc-toolbar-row--search .gc-search-wrap {
   flex: 1;
   margin: 0;
+  width: 100%;
+}
+.gc-toolbar-row--filters {
+  align-items: center;
+  gap: 10px;
+}
+.gc-toolbar-row--filters .gc-chips--activity {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gc-toolbar-row--filters .gc-chips--activity::-webkit-scrollbar { display: none; }
+.gc-toolbar-row--secondary {
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gc-filter-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-tertiary, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex: 0 0 auto;
+}
+.gc-filter-status {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-secondary, #94a3b8);
+  min-height: 1.2em;
+}
+.gc-filter-status .gc-filter-clear {
+  margin-left: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
+  background: transparent;
+  color: var(--text-accent, #22d3ee);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
 }
 .gc-master-select-all {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-secondary, #94a3b8);
   cursor: pointer;
   white-space: nowrap;
