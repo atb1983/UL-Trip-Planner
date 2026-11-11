@@ -257,6 +257,7 @@
   min-height: 68px; padding: 3px; border-radius: var(--radius-sm, 8px);
   background: var(--surface-1, rgba(255, 255, 255, 0.03));
   border: 1px solid transparent;
+  cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 /* Weekends read as weekends: a quieter cell, never a different colour meaning. */
@@ -422,6 +423,22 @@
   border-color: rgba(148, 163, 184, 0.22);
   color: var(--text-secondary, #cbd5e1);
 }
+.cp-agenda-badge.cp-badge--planned {
+  background: rgba(6, 182, 212, 0.08);
+  border-color: rgba(6, 182, 212, 0.35);
+  color: var(--accent, #06b6d4);
+}
+.cp-agenda-badge.cp-badge--type {
+  background: rgba(148, 163, 184, 0.06);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: var(--text-secondary, #cbd5e1);
+}
+.cp-agenda-badge.cp-badge--active {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.5);
+  color: var(--success, #10b981);
+  font-weight: 800;
+}
 .cp-agenda-row.cp-trip--logged {
   background: rgba(148, 163, 184, 0.035);
   border-style: dashed;
@@ -433,6 +450,12 @@
   box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.12);
 }
 .cp-daypanel-row.cp-trip--logged:hover { background: rgba(148, 163, 184, 0.06); }
+.cp-daypanel-row.cp-trip--active {
+  background: rgba(16, 185, 129, 0.06);
+  box-shadow: inset 2px 0 0 rgba(16, 185, 129, 0.65);
+}
+.cp-daypanel-row.cp-trip--active:hover { background: rgba(16, 185, 129, 0.09); }
+.cp-action--resume { color: var(--success, #10b981); font-weight: 800; }
 
 .cp-agenda-row.cp-st--past { border-left-color: var(--text-tertiary, #64748b); }
 .cp-agenda-row.cp-st--missed { border-left-color: var(--warning, #f59e0b); }
