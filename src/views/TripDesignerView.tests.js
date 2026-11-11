@@ -12660,7 +12660,7 @@ async function runTests() {
     const feelIdx = mjsSrc.indexOf('class="td-env-wx-feel"');
     const metricsIdx = mjsSrc.indexOf('class="td-env-wx-metrics"');
     t.assert(mainIdx !== -1 && feelIdx > mainIdx && metricsIdx > feelIdx,
-      'the wind/rain metrics sit UNDER the temperature reading, inside the main column');
+      'the wind/rain strip is its own row UNDER the temperature reading');
     t.assert(mjsSrc.indexOf('class="td-env-wx-side"') === -1 && !/\.td-env-wx-side/.test(htmlSrc),
       'the banner has no right-hand side column any more — the inline pair is what made it busy');
     t.assert(mjsSrc.indexOf('td-env-wx-hilo') === -1 && mjsSrc.indexOf('env-temp-range') === -1,
@@ -12700,8 +12700,13 @@ async function runTests() {
     // The contract is now: the reading is pinned to the tile's right edge
     // (tabular, so both tiles' numbers line up) and the qualifier owns the
     // second line across the full tile width.
-    t.assert(/\.td-env-wx-tile\s*\{[^}]*flex:\s*1 1 140px/.test(htmlSrc),
-      'each tile GROWS into the row it is given (flex: 1 1 140px) instead of hugging its text');
+    t.assert(/\.td-env-wx-banner\s*\{[^}]*display:\s*grid/.test(htmlSrc)
+      && /grid-template-areas:\s*"cond main" "stats stats"/.test(htmlSrc),
+      'the hero is a grid: condition + reading on one line, stats strip beneath');
+    t.assert(/\.td-env-wx-metrics\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(htmlSrc),
+      'wind and rain are equal halves of ONE stats strip, not two boxed tiles');
+    t.assert(/\.td-env-wx-tile\s*\+\s*\.td-env-wx-tile\s*\{[^}]*border-left/.test(htmlSrc),
+      'a rule divides the strip instead of a second card border');
     t.assert(/\.td-env-wx-tile-body\s*\{[^}]*display:\s*grid/.test(htmlSrc),
       'the tile body is a grid: label + reading on the first line, qualifier on the second');
     t.assert(/\.td-env-wx-tile-val\s*\{[^}]*justify-self:\s*end/.test(htmlSrc),
