@@ -21630,8 +21630,8 @@ async function runTests() {
       'the date defaults to today, so a plan starts from what is on screen');
     t.assert(/<select[^>]*data-cp-field="activity"/.test(form),
       'the activity is a select, so the vocabulary cannot drift from the gear engine');
-    t.assert(/data-cp-form-save[^>]*>Create plan</.test(form),
-      'the create action says what it does ("Create plan")');
+    t.assert(/data-cp-form-save[^>]*>Create Event</.test(form),
+      'the create action says what it does ("Create Event")');
     t.assert(form.indexOf('data-cp-field="durationDays"') === -1,
       'the optional real fields stay folded away until asked for');
 
