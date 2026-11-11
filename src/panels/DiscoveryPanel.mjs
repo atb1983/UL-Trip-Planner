@@ -627,11 +627,9 @@
   function _buildToolbar(places) {
     var chips = '<div class="disc-cat-chips disc-toolbar-filters" role="group" aria-label="' + _esc(_discT('panel.discovery.categoryFilter', 'Category filter')) + '">' +
       _buildCatChipsInnerHtml(places) + '</div>';
+    // No select-all here: it is a bulk-selection control, so it lives in the
+    // bulk bar with the count and the actions it applies to.
     return '<div class="disc-toolbar disc-toolbar-combined">' +
-      '<label class="panel-select-all-wrap" for="disc-select-all-cb">' +
-        '<input type="checkbox" id="disc-select-all-cb">' +
-        '<span id="disc-select-all-cb-label">' + _esc(S.t('panel.discovery.selectAll', 'Select all')) + '</span>' +
-      '</label>' +
       chips +
       '<div class="disc-search-wrap">' +
         '<span class="disc-search-ico" aria-hidden="true">🔍</span>' +
@@ -920,7 +918,11 @@
       S.buildBulkBar('disc-bulk', '<button class="panel-btn panel-btn-sm disc-bulk-save-btn" id="disc-bulk-save" type="button">⭐ ' + _discT('panel.discovery.bulkFavourite', 'Favourite') + '</button>' +
         '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-unsave-btn" id="disc-bulk-unsave" type="button">☆ ' + _discT('panel.discovery.bulkRemoveFav', 'Remove from favourite') + '</button>' +
         '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-delete-btn" id="disc-bulk-delete" type="button">🗑️ ' + _discT('panel.discovery.bulkDelete', 'Delete') + '</button>' +
-        '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-bulk-clear" type="button">✕ ' + _discT('panel.discovery.bulkClear', 'Clear') + '</button>') +
+        '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-bulk-clear" type="button">✕ ' + _discT('panel.discovery.bulkClear', 'Clear') + '</button>',
+        '<label class="panel-select-all-wrap" for="disc-select-all-cb">' +
+          '<input type="checkbox" id="disc-select-all-cb">' +
+          '<span id="disc-select-all-cb-label">' + _esc(S.t('panel.discovery.selectAll', 'Select all')) + '</span>' +
+        '</label>') +
 
     '</div>';
     return html;
@@ -2058,6 +2060,19 @@
       if (bulkBar) bulkBar.style.display = count > 0 ? '' : 'none';
       if (bulkBar) bulkBar.classList.toggle('show', count > 0);
       if (countEl) countEl.textContent = String(count);
+      // Contextual actions: a button that would no-op for this selection is
+      // noise. "Favourite" only when something is not already saved,
+      // "Remove from favourite" only when something is saved.
+      var savedCount = 0;
+      for (var si = 0; si < (ids || []).length; si++) {
+        for (var pj = 0; pj < places.length; pj++) {
+          if (places[pj].id === ids[si]) { if (places[pj].saved) savedCount++; break; }
+        }
+      }
+      var saveBtn = slotEl.querySelector('#disc-bulk-save');
+      var unsaveBtn = slotEl.querySelector('#disc-bulk-unsave');
+      if (saveBtn) saveBtn.hidden = count > 0 && savedCount === count;
+      if (unsaveBtn) unsaveBtn.hidden = savedCount === 0;
     });
 
     // Bulk save

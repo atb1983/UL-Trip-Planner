@@ -419,11 +419,16 @@
   //
   // @param {string} countId    — ID for the count span
   // @param {string} actionsHtml — HTML for action buttons/selects
+  // @param {string} [leadHtml] — optional control rendered beside the count
+  //   (select-all). Omit to keep the legacy count + actions shape.
   // @returns {string} HTML string
   // ───────────────────────────────────────────────────────────────────
-  function buildBulkBar(countId, actionsHtml) {
+  function buildBulkBar(countId, actionsHtml, leadHtml) {
+    var countHtml = '<span class="panel-bulk-count"><span class="n" id="' + (countId || 'bulk-count') + '">0</span> selected</span>';
     return '<div class="panel-bulk-bar" id="' + (countId || '') + '-bar">' +
-      '<span class="panel-bulk-count"><span class="n" id="' + (countId || 'bulk-count') + '">0</span> selected</span>' +
+      // A lead control (e.g. select-all) belongs beside the count, not among
+      // the action buttons — it drives the selection, it is not an action.
+      (leadHtml ? '<div class="panel-bulk-lead">' + countHtml + leadHtml + '</div>' : countHtml) +
       (actionsHtml ? '<div class="panel-bulk-actions">' + actionsHtml + '</div>' : '') +
     '</div>';
   }
