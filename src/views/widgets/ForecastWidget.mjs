@@ -55,10 +55,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
   // ─── Self-contained widget CSS — design tokens only ───────────
   var FORECAST_CSS = ''
-    + '.fc-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 14px;flex-wrap:wrap;margin:2px 0 10px;padding:10px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12) 0%,rgba(20,30,50,0.55) 100%);border:1px solid rgba(6,182,212,0.28);box-shadow:0 8px 20px rgba(0,0,0,0.18);position:relative;overflow:hidden;}'
+    + '.fc-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 14px;flex-wrap:wrap;margin:2px 0 10px;padding:10px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12) 0%,rgba(20,30,50,0.55) 100%);border:1px solid rgba(6,182,212,0.28);box-shadow:0 6px 16px rgba(0,0,0,0.14);position:relative;overflow:hidden;}'
     // USER REQUEST (2026-08): the condition icon is the SYSTEM emoji font
     // (no more custom SVG tiles), so the box sizes the glyph via font-size.
-    + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;font-size:28px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.3));animation:fcHeroFloat 4s ease-in-out infinite;}'
+    // The condition glyph is static. It used to float perpetually (4s loop),
+    // which kept the dashboard card moving whether or not the reader was
+    // looking at it; the hover pulse below is the only motion now (user rule:
+    // tone the chrome down).
+    + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;font-size:28px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.3));}'
     + '.fc-hero-ico.fc-hero-ico-hover{animation:fcHeroPulse 1.2s ease-out 1}'
     + '.fc-hero-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 180px;}'
     + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start;}'
@@ -96,7 +100,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // Slim day cards (user request 2026-09: the 5-day strip took too much
     // vertical height). Temps share one row, emoji shrinks, padding/gaps
     // tighten — the strip reads as one compact band instead of 5 tall tiles.
-    + '.fc-day-card{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px 6px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease;position:relative}'
+    + '.fc-day-card{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px 6px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease;position:relative}'
     // Per-day hazard badge (user request): the unified red/yellow warning
     // icon on each day card (same WT_HAZ thresholds as the timeline
     // widgets, via forecastDayHazard). Yellow = medium, red = severe.
@@ -122,10 +126,12 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.wt-haz-chip.yellow{color:var(--warning,#f59e0b);background:var(--warning-soft,rgba(245,158,11,0.12));border-color:var(--warning-border,rgba(245,158,11,0.35));}'
     + '.wt-haz-chip.red{color:var(--critical,#ef4444);background:var(--critical-soft,rgba(239,68,68,0.12));border-color:var(--critical-border,rgba(239,68,68,0.35));box-shadow:0 0 12px rgba(239,68,68,0.25);}'
     + '.wt-haz-chip.show + .w-meta{margin-left:0;}'
-    + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25);transform:translateY(-2px)}'
+    + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25)}'
     + '.fc-day-today{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.28)}'
     + '.fc-day-name{font-family:Sora,sans-serif;font-weight:800;font-size:9px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.4px;line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
-    + '.fc-day-emoji{display:flex;align-items:center;justify-content:center;width:20px;height:20px;margin:1px 0;font-size:14px;line-height:1;animation:fcDayBreathe 3s ease-in-out infinite;transition:transform 0.25s cubic-bezier(0.34,1.56,0.64,1),filter 0.25s ease;}'
+    // Static day glyph (the old 3s breathe loop made the 5-day strip pulse);
+    // hover still gives it one bounce.
+    + '.fc-day-emoji{display:flex;align-items:center;justify-content:center;width:20px;height:20px;margin:1px 0;font-size:14px;line-height:1;transition:transform 0.25s cubic-bezier(0.34,1.56,0.64,1),filter 0.25s ease;}'
     + '.fc-day-emoji.fc-day-emoji-hover{animation:fcDayBounce 0.45s ease-out 1;filter:drop-shadow(0 0 8px rgba(6,182,212,0.5))}'
     // Temps row: high + low share one line (slashes) so the card is 4 rows
     // tall, not 6. .fc-day-high/.fc-day-low remain separate spans for the
@@ -155,14 +161,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // but the colour must not turn the weather into a green/amber signal. The
     // attribute selector outranks the single-class grade rules above.
     + '.fc-hero-cond[class*="fc-grade-"]{color:var(--text-primary,#f8fafc)}'
-    + '@keyframes fcHeroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}'
     + '@keyframes fcHeroPulse{0%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}50%{transform:scale(1.18);filter:drop-shadow(0 0 22px rgba(6,182,212,0.6))}100%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}}'
-    + '@keyframes fcDayBreathe{0%,100%{transform:scale(1);filter:drop-shadow(0 0 4px rgba(6,182,212,0.2))}50%{transform:scale(1.04);filter:drop-shadow(0 0 7px rgba(6,182,212,0.35))}}'
     + '@keyframes fcDayBounce{0%{transform:scale(1)}30%{transform:scale(1.22)}60%{transform:scale(0.96)}100%{transform:scale(1)}}'
     + '.fc-hero-ico:hover{animation:fcHeroPulse 0.8s cubic-bezier(0.34,1.56,0.64,1) 1}'
     + '.fc-day-emoji:hover{animation:fcDayBounce 0.5s cubic-bezier(0.34,1.56,0.64,1) 1}'
-    + '.fc-day-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;line-height:1;transition:color 0.2s ease,transform 0.2s ease}'
-    + '.fc-day-card:hover .fc-day-rain{transform:translateX(-2px)}'
+    + '.fc-day-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;line-height:1;transition:color 0.2s ease}'
     + '.fc-mini-preview{display:none;gap:10px;align-items:center}'
     + '.fc-mp-emoji{display:flex;align-items:center;justify-content:center;width:22px;height:22px;font-size:15px;line-height:1;}'
     + '.fc-mp-txt{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-secondary,#94a3b8)}'
@@ -734,7 +737,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>' +
     '</div>';
 
-    // Location + updated-at line with Interactive Pill
+    // Location + updated-at line with Interactive Pill. The timestamp states
+    // when the SHOWN payload was fetched (see _fcUpdatedLabel), never the paint
+    // clock — a cache hit must not look freshly refreshed.
     var metaLine = '<div class="fc-meta-line" data-bind="fc-meta-line">' +
       '<div class="fc-loc-pill-wrap">' +
         '<span class="fc-loc-pill">' +
@@ -943,6 +948,26 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     };
   }
 
+  // When the SHOWN payload was fetched, as HH:MM — mirrors the full panel's
+  // _fcfDataStamp. `fetchedAt` is stamped server-side on the real fetch and
+  // preserved by the caches, so a cache hit states its true age; older
+  // payloads fall back to the provider's observation time. Never the paint
+  // clock: that made every cache hit look freshly refreshed.
+  function _fcUpdatedLabel(wx) {
+    var at = null;
+    if (wx && typeof wx.fetchedAt === 'number' && isFinite(wx.fetchedAt) && wx.fetchedAt > 0) at = wx.fetchedAt;
+    else if (wx && typeof wx.lastUpdatedRaw === 'number' && isFinite(wx.lastUpdatedRaw) && wx.lastUpdatedRaw > 0) at = wx.lastUpdatedRaw;
+    else if (wx && wx.current && typeof wx.current.dt === 'number' && isFinite(wx.current.dt) && wx.current.dt > 0) at = wx.current.dt * 1000;
+    if (at !== null) {
+      var d = new Date(at);
+      if (!isNaN(d.getTime())) {
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+    }
+    if (wx && typeof wx.lastUpdated === 'string' && /^\d{1,2}:\d{2}$/.test(wx.lastUpdated)) return wx.lastUpdated;
+    return '';
+  }
+
   function _renderData(slotEl, weather) {
     var setText = function (bind, val) {
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
@@ -987,11 +1012,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
     } catch (_) {}
     try {
-      var now = new Date();
-      var updH = String(now.getHours()).padStart(2, '0');
-      var updM = String(now.getMinutes()).padStart(2, '0');
       setText('fc-meta-loc', locName);
-      setText('fc-meta-time', updH + ':' + updM);
+      setText('fc-meta-time', _fcUpdatedLabel(weather) || '--');
     } catch (_) {}
 
     try {

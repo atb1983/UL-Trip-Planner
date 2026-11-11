@@ -66,7 +66,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // this 30px button, collapsing its content box so the ↻ glyph spilled
     // toward the bottom-right; with the padding reset the grid centers the
     // icon horizontally + vertically (user request).
-    + '.fcf-refresh-btn{margin:0;padding:0;box-sizing:border-box;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(148,163,184,0.22);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:17px;font-weight:700;line-height:1;cursor:pointer;transition:all 0.18s ease;}'
+    + '.fcf-refresh-btn{position:relative;margin:0;padding:0;box-sizing:border-box;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(148,163,184,0.22);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:17px;font-weight:700;line-height:1;cursor:pointer;transition:all 0.18s ease;}'
+    // 44×44 hit area without growing the visible 30px control (AGENTS §5.2).
+    + '.fcf-refresh-btn::after{content:"";position:absolute;inset:-7px;border-radius:10px;}'
     + '.fcf-refresh-btn:hover{color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);}'
     + '.fcf-refresh-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
     // ── The button's OWN states ──
@@ -114,7 +116,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-day-tab-haz{position:absolute;top:4px;right:4px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-size:9px;line-height:1;color:#f59e0b;background:rgba(245,158,11,0.25);border:1px solid #f59e0b;}'
     + '.fcf-day-tab-haz.red{color:#ef4444;background:rgba(239,68,68,0.25);border:1px solid #ef4444;box-shadow:0 0 8px rgba(239,68,68,0.4);}'
     // ── Selected-day hero ──
-    + '.fcf-selected{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.12) 0%,rgba(20,30,50,0.55) 100%);border:1px solid rgba(6,182,212,0.3);box-shadow:0 8px 24px rgba(0,0,0,0.25);position:relative;overflow:hidden;margin-bottom:12px;}'
+    + '.fcf-selected{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.12) 0%,rgba(20,30,50,0.55) 100%);border:1px solid rgba(6,182,212,0.26);box-shadow:0 6px 18px rgba(0,0,0,0.18);position:relative;overflow:hidden;margin-bottom:12px;}'
     + '.fcf-selected-left{display:flex;align-items:center;gap:12px;min-width:0;}'
     + '.fcf-selected-main{min-width:0;}'
     + '.fcf-selected-ico{font-size:38px;line-height:1;flex-shrink:0;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));}'
@@ -218,6 +220,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-hs-btn{position:absolute;top:50%;right:8px;transform:translateY(-50%);z-index:2;margin:0;display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid rgba(148,163,184,0.3);border-radius:50%;background:rgba(13,21,34,0.88);color:var(--text-secondary,#94a3b8);font-size:14px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.45);transition:color 0.15s ease,background 0.15s ease,border-color 0.15s ease,transform 0.15s ease;}'
     + '.fcf-hs-btn:hover{color:var(--text-accent,#22d3ee);background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.35);transform:translateY(-50%) scale(1.08);}'
     + '.fcf-hs-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+    + '.fcf-hs-btn::after{content:"";position:absolute;inset:-7px;border-radius:50%;}'
     + '.fcf-hs-btn[hidden]{display:none;}'
     + '.fcf-hourly-empty{padding:6px 0 2px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45;}'
     // ── Temperature trend curve (degree-labeled) ──
@@ -596,7 +599,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var rise = _clockStr((day && day.sunrise) || (wx && wx.sunrise));
     var set = _clockStr((day && day.sunset) || (wx && wx.sunset));
     if (!rise && !set) return '';
-    return '🌅 ' + _esc(rise || '--') + ' · 🌇 ' + _esc(set || '--');
+    return '<span class="fcf-module-meta">🌅 ' + _esc(rise || '--') + ' · 🌇 ' + _esc(set || '--') + '</span>';
   }
 
   // ── Location pills (user request): a horizontal scrollable pill grid of
@@ -661,7 +664,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         '<h2 class="fcf-module-title"><button type="button" class="fcf-fold-btn' + (collapsed ? ' fcf-is-collapsed' : '') + '" aria-expanded="' + (collapsed ? 'false' : 'true') + '" aria-controls="' + bid + '"' + persistAttr + '>' +
           _esc(_t(titleKey, titleFallback)) + '<span class="fcf-fold-chev" aria-hidden="true">▾</span>' +
         '</button></h2>' +
-        (metaHtml ? '<span class="fcf-module-meta">' + metaHtml + '</span>' : '') +
+        // metaHtml is already the final markup (a bare string here would
+        // nest a second .fcf-module-meta wrapper, as the hourly/trend meta did).
+        (metaHtml || '') +
       '</div>' +
       '<div class="fcf-fold-body" id="' + bid + '"' + (collapsed ? ' hidden' : '') + '>' + bodyHtml + '</div>' +
     '</section>';

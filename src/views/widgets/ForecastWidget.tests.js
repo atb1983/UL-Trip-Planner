@@ -788,12 +788,20 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(source), context.sandbox);
     const slot = buildMockSlot();
-    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    // The stamp is the payload's FETCH time (12 minutes ago), deliberately
+    // different from the paint clock: a cache hit must not look freshly
+    // refreshed just because the card was re-rendered.
+    const stamp = Date.now() - 12 * 60000;
+    const stamped = Object.assign({}, LIVE_WEATHER, { fetchedAt: stamp });
+    context.sandbox.window.mountForecastWidget(slot, { weather: stamped });
     t.assert(slot._innerHTML.includes('fc-meta-line'), 'template carries the fc-meta-line footer');
     t.assert(slot.querySelector('[data-bind="fc-meta-loc"]').textContent === 'Sierra Nevada',
       'meta line shows the location name (got "' + slot.querySelector('[data-bind="fc-meta-loc"]').textContent + '")');
-    t.assert(/^\d{2}:\d{2}$/.test(slot.querySelector('[data-bind="fc-meta-time"]').textContent || ''),
-      'meta line shows an updated-at HH:MM time');
+    const stampDate = new Date(stamp);
+    const stampLabel = String(stampDate.getHours()).padStart(2, '0') + ':' + String(stampDate.getMinutes()).padStart(2, '0');
+    t.assert(slot.querySelector('[data-bind="fc-meta-time"]').textContent === stampLabel,
+      'meta line states the payload fetch time (' + stampLabel + ', got "'
+      + slot.querySelector('[data-bind="fc-meta-time"]').textContent + '")');
   });
 
   await tester.group('full widget header meta: Updated / no-weather badge + ⟳ refresh button (user request)', (t) => {
@@ -806,6 +814,10 @@ async function runTests() {
       'no fcf-meta-row chrome under the hero (badge lives in the header)');
     t.assert(/\.fcf-refresh-btn\{/.test(fullSrc) && /data-fcf-refresh/.test(fullSrc),
       '⟳ refresh button CSS + data hook ship in the header');
+    t.assert(/\.fcf-refresh-btn::after\{[^}]*inset:-7px/.test(fullSrc),
+      'refresh control keeps a 44px touch target without growing the visible button');
+    t.assert(/\.fcf-hs-btn::after\{[^}]*inset:-7px/.test(fullSrc),
+      'hourly scroll control keeps the same 44px hit area');
     t.assert(/fcf-meta-status/.test(fullSrc) && /fcf-meta-nodata/.test(fullSrc),
       'Updated-time + no-weather badge states ship');
     t.assert(/widget\.forecastFull\.noWeather/.test(fullSrc),
