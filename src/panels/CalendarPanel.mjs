@@ -1445,20 +1445,11 @@
       + (_formDetails ? 'true' : 'false') + '" aria-controls="' + detailsId + '">'
       + (_formDetails ? '\u2212 ' : '+ ') + _esc(_t('panel.calendar.futureTripDetails', 'Add details')) + '</button>';
     if (_formDetails) {
-      var previewColor = _fieldValue('color') || _typeDefaultColor(type);
       html += '<div class="cp-form-grid cp-form-grid--more" id="' + detailsId + '">'
         + '<label class="cp-field" for="cp-f-activity">'
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.activity) + '</span>' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
         + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
         + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
-        // Explicit colour override: type provides the default presentation.
-        + '<label class="cp-field" for="cp-f-color">'
-        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldColor', 'Color')) + '</span>'
-        + '<span class="cp-color-row">'
-        + '<span class="cp-color-dot ' + (_colorClass({ color: previewColor, type: type }) || 'cp-color-dot--none') + '" data-cp-color-preview aria-hidden="true"></span>'
-        + '<select class="cp-input" id="cp-f-color" name="cp-f-color" data-cp-field="color">'
-        + '<option value=""' + (_fieldValue('color') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.colorDefault', 'Default')) + '</option>'
-        + _colorOptionsHtml(_fieldValue('color')) + '</select></span></label>'
         + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm })
         + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain })
         + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000, ico: FIELD_ICO.notes })
