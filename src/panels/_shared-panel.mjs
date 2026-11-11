@@ -2134,42 +2134,26 @@ function _tripDetailNum(trip, keys) {
           try {
             var name = tripDisplayName(trip);
             var title = t('panel.tripDetail.deleteEventTitle', 'Delete event?');
-            var body = t('panel.tripDetail.deleteEventBody', 'Delete “{name}”? This cannot be undone.').replace('{name}', name);
+            var message = t('panel.tripDetail.deleteEventBody', 'Delete “{name}”? This cannot be undone.').replace('{name}', name);
             var confirmLabel = t('panel.tripDetail.deleteEventConfirm', 'Delete');
             var cancelLabel = t('panel.tripDetail.deleteEventCancel', 'Cancel');
-            var modalId = 'trip-detail-delete-confirm';
-            function doDelete() {
-              try { if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal(modalId); } catch (_) {}
+            var doDelete = function () {
               try { if (opts && typeof opts.onDelete === 'function') opts.onDelete(trip); } catch (_) {}
-            }
-            if (typeof window.globalShowSharedModal === 'function') {
-              var modal = null;
-              try {
-                modal = window.globalShowSharedModal({
-                  id: modalId,
-                  icon: '🗑️',
-                  title: title,
-                  localMount: true,
-                  bodyHtml: '<div class="trip-detail-delete-confirm">'
-                    + '<p class="trip-detail-delete-msg">' + _esc(body) + '</p>'
-                    + '<div class="trip-detail-delete-actions">'
-                    + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-trip-detail-delete-cancel="1">' + _esc(cancelLabel) + '</button>'
-                    + '<button type="button" class="panel-btn panel-btn-sm trip-detail-delete-confirm-btn" data-trip-detail-delete-confirm="1">' + _esc(confirmLabel) + '</button>'
-                    + '</div></div>'
-                });
-              } catch (_) { modal = null; }
-              // Wire confirmation buttons on the modal overlay.
-              setTimeout(function () {
-                try {
-                  var root = modal || document.querySelector('[data-shared-modal-id="' + modalId + '"], #' + modalId) || document.body;
-                  var ok = root.querySelector('[data-trip-detail-delete-confirm]');
-                  var cancel = root.querySelector('[data-trip-detail-delete-cancel]');
-                  if (cancel) cancel.addEventListener('click', function () { try { window.globalCloseSharedModal(modalId); } catch (_) {} }, { once: true });
-                  if (ok) ok.addEventListener('click', function () { doDelete(); }, { once: true });
-                } catch (_) {}
-              }, 0);
+            };
+            if (typeof window.globalShowConfirmDialogV2 === 'function') {
+              window.globalShowConfirmDialogV2({
+                title: title,
+                message: message,
+                confirmLabel: confirmLabel,
+                cancelLabel: cancelLabel,
+                iconHtml: '🗑️',
+                type: 'danger',
+                onConfirm: doDelete
+              });
+            } else if (typeof window.globalShowConfirmDialog === 'function') {
+              window.globalShowConfirmDialog(title, message, confirmLabel, cancelLabel, doDelete);
             } else {
-              // No shared modal seam available; do not delete without confirmation.
+              // No canonical confirm dialog available; do not delete without confirmation.
             }
           } catch (_) { /* best-effort */ }
         });
