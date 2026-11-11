@@ -7677,6 +7677,49 @@ function atAllMovableSlots() {
 
 // Convergent step layout: arrange Focus and Secondary grids according
 // to the scenario matrix, hide step-irrelevant widgets, and expand Focus.
+/* The two PLANNING cards in the side column stand down on the finished trip's
+   step (user request 2026-11: "hide [Trip Map Preview] and [Offline &
+   freshness] if summary mode"). Both describe what to decide and download
+   BEFORE departure — where the route runs, what to keep on the device — and on
+   the summary step the trip is already logged and the recap owns the column;
+   left up, they are a picture of a decision nobody can change any more.
+   The map card already answers this inside its own refresh pass, but that pass
+   only runs when the card is hydrated, so a step switch could leave whichever
+   answer the card last wrote. This is the ONE place the step decides both, and
+   it runs from atApplyStepWidgetLayout (mount, step switch, finish hand-off),
+   so the two cards can never disagree about the step.
+   Off-step, each card falls back to its OWN gate: the map plugin for the
+   preview, `isOfflineSupportAllowed` for the readiness card. */
+function atSyncSummaryStepAsideCards(canvas, step) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var summary = atResolveActiveStep(step) === 'summary';
+  var mapCard = canvas.querySelector('#td-canvas-map-card');
+  if (mapCard) mapCard.hidden = summary || !atMapPluginEnabled();
+  var offCard = canvas.querySelector('#td-canvas-offline');
+  if (offCard) {
+    var allowed = true;
+    try {
+      if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function') {
+        allowed = !!window.isOfflineSupportAllowed();
+      }
+    } catch (_) { allowed = true; }
+    // The template ships this card `hidden` and its own renderer unhides it, so
+    // a non-summary pass must not reveal a card nobody hydrated yet. The marker
+    // says "this hide is the step's", and the step only takes it back on the
+    // card it hid — the same undo-only-what-you-did contract the build writes
+    // into shared trees.
+    var ours = false;
+    try { ours = offCard.getAttribute && offCard.getAttribute('data-at-summary-hidden') === '1'; } catch (_) { ours = false; }
+    if (summary) {
+      offCard.hidden = true;
+      try { if (offCard.setAttribute) offCard.setAttribute('data-at-summary-hidden', '1'); } catch (_) {}
+    } else if (ours) {
+      offCard.hidden = !allowed;
+      try { if (offCard.removeAttribute) offCard.removeAttribute('data-at-summary-hidden'); } catch (_) {}
+    }
+  }
+}
+
 function atApplyStepWidgetLayout(canvas, step) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var focusGrid = canvas.querySelector('#ov-focus-grid');
@@ -7684,6 +7727,8 @@ function atApplyStepWidgetLayout(canvas, step) {
   if (!focusGrid || !secGrid) return;
 
   var activeStep = atResolveActiveStep(step);
+  // The side column's planning cards follow the same step the grids do.
+  atSyncSummaryStepAsideCards(canvas, activeStep);
   var focusList = AT_STEP_FOCUS_SLOTS[activeStep] || [];
   var secondaryList = AT_STEP_SECONDARY_SLOTS[activeStep] || [];
   var hiddenList = AT_STEP_HIDDEN_SLOTS[activeStep] || [];
@@ -15962,6 +16007,10 @@ function atHydrateOfflineCard(canvas) {
     if (!canvas || typeof canvas.querySelector !== 'function') return;
     var card = canvas.querySelector('#td-canvas-offline');
     if (!card) return;
+    // The finished trip's step hides this card (atSyncSummaryStepAsideCards) —
+    // hydrating it here would re-show it, because tdRenderOfflineReadiness
+    // unhides the card it owns.
+    if (atResolveActiveStep() === 'summary') { card.hidden = true; return; }
     if (typeof window !== 'undefined' && typeof window.tdWireOfflineReadiness === 'function') {
       try { window.tdWireOfflineReadiness(canvas); } catch (_) { /* best-effort */ }
     }
