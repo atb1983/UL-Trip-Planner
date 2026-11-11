@@ -7739,21 +7739,20 @@ async function runTests() {
     t.assert(condHtml.indexOf(' g</strong>') === -1 && condHtml.indexOf(' kg</strong>') === -1,
       'no spaced unit format anywhere in the condensed hero stats');
 
-    // No repeated information across the digest (user request): the item
-    // count lives ONLY in the hero, the base/worn split ONLY in the donut,
-    // and the bars header does not restate the total base.
+    // No repeated/noisy information across the condensed digest: item count and
+    // total weight live in the hero; detailed breakdown lives in the full view.
     t.assert(condHtml.indexOf('items in closet') === -1,
-      'donut title removed — the item count is not repeated (hero only)');
+      'condensed digest does not repeat item count as a separate title');
     t.assert(condHtml.indexOf('</strong> base</span>') === -1 && condHtml.indexOf('total base') === -1,
-      'hero base stat and bars-header total removed — weight split lives only in the donut');
+      'condensed digest does not show a separate base/pack split');
     t.assert((condHtml.match(/gc-hero-accent/g) || []).length === 2,
       'hero stats strip is exactly items + total (no duplicate stats)');
   });
 
   // ─── GearClosetPanel per-category bar colors (2026-08) ────────────
-  // The category weight bars (condensed digest + full analytics) are tinted
-  // per category via GearTaxonomy.color — never a single shared accent.
-  await tester.group('GearClosetPanel: category weight bars carry their own per-category color', (t) => {
+  // Full-view analytics bars remain tinted per category via GearTaxonomy.color.
+  // Condensed digest is intentionally simplified (no donut/bars) to stay quiet.
+  await tester.group('GearClosetPanel: full-view category bars carry their own per-category color', (t) => {
     const TAX = {
       icon: (c) => ({ Clothing: '🧥', Sleep: '🛌', Shelter: '⛺' }[String(c)] || '📦'),
       label: (c) => String(c),
@@ -7774,34 +7773,19 @@ async function runTests() {
     const condStart = html.indexOf('class="sheet-condensed');
     const fullStart = html.indexOf('class="sheet-full-only');
     const condHtml = html.slice(condStart, fullStart);
-
-    // The donut ring uses the same per-category palette as the bars, so its
-    // arcs answer "where is the closet's weight?" at a glance.
-    const ringBg = (condHtml.match(/gc-donut-ring" style="background:([^"]+)"/) || [])[1] || '';
-    t.assert(ringBg.indexOf('conic-gradient') !== -1 && ringBg.indexOf('#38bdf8') !== -1
-      && ringBg.indexOf('#a78bfa') !== -1 && ringBg.indexOf('#60a5fa') !== -1,
-      'donut ring segments use each category’s color');
-
-    const barColors = (condHtml.match(/gc-bars-fill" style="--bar-c:([^;]+);/g) || [])
-      .map((m) => m.replace(/gc-bars-fill" style="--bar-c:/, '').replace(/;/, ''));
-    t.assert(barColors.length >= 3, 'each condensed weight bar ships its own --bar-c (got ' + barColors.length + ')');
-    t.assert(new Set(barColors).size === barColors.length,
-      'the condensed bars use distinct per-category colors (got ' + barColors.join(', ') + ')');
-    t.assert(barColors.indexOf('#38bdf8') !== -1 && barColors.indexOf('#a78bfa') !== -1 && barColors.indexOf('#60a5fa') !== -1,
-      'bar colors resolve from GearTaxonomy.color per category');
-    // Same contract in the full-view analytics bars.
     const fullHtml = html.slice(fullStart);
+
+    t.assert(condHtml.indexOf('gc-donut-card') === -1, 'condensed digest omits donut ring');
+    t.assert(condHtml.indexOf('gc-bars-sect') === -1, 'condensed digest omits category bars');
+
     const anaColors = (fullHtml.match(/gc-analytics-bar-fill" style="--bar-c:([^;]+);/g) || [])
       .map((m) => m.replace(/gc-analytics-bar-fill" style="--bar-c:/, '').replace(/;/, ''));
     t.assert(anaColors.length >= 1 && new Set(anaColors).size === anaColors.length,
       'full-view analytics bars also carry distinct per-category colors');
   });
 
-  // ─── GearClosetPanel analytics describe the library, not a trip pack ──
-  // A closet can hold many items while a trip carries only a subset, so a
-  // whole-library base weight / UL verdict was misleading. The donut is now
-  // a category-weight composition with the inventory total in the center.
-  await tester.group('GearClosetPanel: analytics describe the library, not a trip pack', (t) => {
+  // ─── GearClosetPanel condensed digest stays essential; full analytics remain detailed ──
+  await tester.group('GearClosetPanel: condensed digest stays essential; full analytics remain detailed', (t) => {
     const mountWith = (items) => {
       const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: items });
       const slotEl = gcWin.document.createElement('div');
@@ -7816,25 +7800,32 @@ async function runTests() {
       { id: '1', name: 'Osprey Atmos 65', category: 'Backpack 🎒', weight: 1800, isBackpack: true, capacityL: 65, comfortWeightG: 12000, markedAsWeightType: 0 },
       { id: '2', name: 'Tent', category: 'Shelter', weight: 11500, markedAsWeightType: 0 },
     ]);
-    const condDonut = shelf.condHtml.slice(shelf.condHtml.indexOf('gc-donut-card'), shelf.condHtml.indexOf('gc-bars-sect'));
+    const condHtml = shelf.condHtml;
     const fullDonut = shelf.fullHtml.slice(shelf.fullHtml.indexOf('gc-analytics-donut-card'), shelf.fullHtml.indexOf('gc-analytics-card'));
 
-    t.assert(condDonut.indexOf('Traditional') === -1 && fullDonut.indexOf('Traditional') === -1
-      && condDonut.indexOf('UL for') === -1 && fullDonut.indexOf('UL for') === -1
-      && condDonut.indexOf('Fits ') === -1 && fullDonut.indexOf('Fits ') === -1,
-      'no whole-closet UL / fits / Traditional verdict in either analytics card');
-    t.assert(condDonut.indexOf('Carry') === -1 && fullDonut.indexOf('Carry') === -1
-      && condDonut.indexOf('Worn') === -1 && fullDonut.indexOf('Worn') === -1,
-      'no carry / worn pack split in either analytics card');
-    t.assert(condDonut.indexOf('kg base') === -1 && fullDonut.indexOf('kg base') === -1
-      && condDonut.indexOf('gc-donut--') === -1 && fullDonut.indexOf('gc-donut--') === -1,
-      'old base label and verdict tint modifiers are gone');
-    t.assert(condDonut.indexOf('13.30') !== -1 && condDonut.indexOf('kg library') !== -1
-      && fullDonut.indexOf('13.30') !== -1 && fullDonut.indexOf('kg library') !== -1,
-      'both cards state the total library weight');
-    t.assert(condDonut.indexOf('2 categories') !== -1 && fullDonut.indexOf('2 categories') !== -1
-      && condDonut.indexOf('6.7kg avg item') !== -1 && fullDonut.indexOf('6.7kg avg item') !== -1,
-      'both cards state the category count and average item weight');
+    // Condensed view: quiet essentials only (no donut/bars/heaviest breakdown).
+    t.assert(condHtml.indexOf('gc-donut-card') === -1, 'condensed view omits the donut breakdown card');
+    t.assert(condHtml.indexOf('gc-bars-sect') === -1, 'condensed view omits category weight bars');
+    t.assert(condHtml.indexOf('gc-heavy-sect') === -1, 'condensed view omits top heaviest items');
+    t.assert(condHtml.indexOf('gc-cond-summary') !== -1, 'condensed view shows a compact essentials summary');
+    t.assert(condHtml.indexOf('2') !== -1 && /categor/i.test(condHtml),
+      'condensed summary includes category count');
+    t.assert(/6\.6\d*kg|6\.7kg/.test(condHtml) && /avg/i.test(condHtml),
+      'condensed summary includes average item weight');
+    t.assert(condHtml.indexOf('Traditional') === -1 && condHtml.indexOf('UL for') === -1 && condHtml.indexOf('Fits ') === -1,
+      'condensed view has no whole-closet UL / fits verdict');
+
+    // Full view analytics remain detailed.
+    t.assert(fullDonut.indexOf('Traditional') === -1 && fullDonut.indexOf('UL for') === -1 && fullDonut.indexOf('Fits ') === -1,
+      'no whole-closet UL / fits / Traditional verdict in full analytics card');
+    t.assert(fullDonut.indexOf('Carry') === -1 && fullDonut.indexOf('Worn') === -1,
+      'no carry / worn pack split in full analytics card');
+    t.assert(fullDonut.indexOf('kg base') === -1 && fullDonut.indexOf('gc-donut--') === -1,
+      'old base label and verdict tint modifiers are gone in full analytics card');
+    t.assert(fullDonut.indexOf('13.30') !== -1 && fullDonut.indexOf('kg library') !== -1,
+      'full analytics card states the total library weight');
+    t.assert(fullDonut.indexOf('2 categories') !== -1 && fullDonut.indexOf('6.7kg avg item') !== -1,
+      'full analytics card states the category count and average item weight');
     t.assert(shelf.fullHtml.indexOf('gc-hero-reco-btn') !== -1,
       'full hero keeps the Recommendations shortcut');
   });
