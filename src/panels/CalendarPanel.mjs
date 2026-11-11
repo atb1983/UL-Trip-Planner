@@ -295,12 +295,24 @@
   }
   /** A reminder badge on a row. Delivery is the shell's business — this only
    *  surfaces the user's stored choice as text (never a colour-only claim). */
+  function _repeatLabel(ev) {
+    var rec = ev && ev.recurrence;
+    var freq = (rec && typeof rec === 'object') ? String(rec.freq || '').trim() : String(rec || '').trim();
+    if (!freq) return '';
+    if (freq === 'daily') return _t('panel.calendar.repeat.daily', _t('panel.calendar.recurrenceDaily', 'Daily'));
+    if (freq === 'everyOtherDay') return _t('panel.calendar.repeat.everyOtherDay', _t('panel.calendar.recurrenceEveryOtherDay', 'Every other day'));
+    if (freq === 'weekly') return _t('panel.calendar.repeat.weekly', _t('panel.calendar.recurrenceWeekly', 'Weekly'));
+    if (freq === 'monthly') return _t('panel.calendar.repeat.monthly', _t('panel.calendar.recurrenceMonthly', 'Monthly'));
+    return freq;
+  }
+
   function _remindBadge(ev) {
     if (!ev.remind) return '';
-    var label = ev.remind === 'dayBefore' ? _t('panel.calendar.remindDayBefore', 'Reminder: day before')
-      : ev.remind === 'morningOf' ? _t('panel.calendar.remindMorningOf', 'Reminder: morning of')
+    var label = ev.remind === 'dayBefore' ? _t('panel.calendar.remindDayBefore', 'Day before')
+      : ev.remind === 'morningOf' ? _t('panel.calendar.remindMorningOf', 'Morning of')
       : _t('panel.calendar.remindSet', 'Reminder set');
-    return '<span class="cp-agenda-badge cp-badge--remind" aria-label="' + _escAttr(label) + '">' + _esc(label) + '</span>';
+    var aria = _t('panel.calendar.remindSet', 'Reminder set') + ': ' + label;
+    return '<span class="cp-agenda-badge cp-badge--remind" aria-label="' + _escAttr(aria) + '" title="' + _escAttr(aria) + '">⏰ ' + _esc(label) + '</span>';
   }
 
   // ═══ Reading the trips ══════════════════════════════════════════════════
@@ -1042,17 +1054,21 @@
       var st = _classify(ev, today);
       var days = _spanDays(ev);
       var openLabel = ev.name + ' — ' + _dayLabel(ev.startMs) + ' — ' + _statusLabel(st);
+      var typeLabel = (ev.type && typeof _typeLabel === 'function') ? _typeLabel(ev.type) : String(ev.type || '').trim();
+      var repeatLabel = _repeatLabel(ev);
+      var metaParts = [];
+      if (typeLabel) metaParts.push(_esc(typeLabel));
+      if (ev.activity) metaParts.push(_esc(ev.activity));
+      if (days > 0) metaParts.push(days + ' ' + _esc(days === 1 ? _t('panel.calendar.day', 'day') : _t('panel.calendar.days', 'days')));
+      if (ev.origin) metaParts.push(_esc(ev.origin));
+      if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
       html += '<li class="cp-agenda-row cp-st--' + st + ' ' + _colorClass(ev) + '">'
         + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
         + ' aria-label="' + _escAttr(openLabel) + '">'
         + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_dayLabel(ev.startMs)) + '</span>'
         + '<span class="cp-agenda-main">'
         + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
-        + '<span class="cp-agenda-meta">'
-        + (ev.activity ? _esc(ev.activity) + ' · ' : '')
-        + days + ' ' + _esc(days === 1 ? _t('panel.calendar.day', 'day') : _t('panel.calendar.days', 'days'))
-        + (ev.origin ? ' · ' + _esc(ev.origin) : '')
-        + '</span></span>'
+        + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
         + '<span class="cp-agenda-badge cp-badge--' + st + '">' + _esc(_statusLabel(st)) + '</span>'
         + _remindBadge(ev)
         + '</button>'
@@ -1065,17 +1081,22 @@
       for (var u = 0; u < undated.length; u++) {
         var ev = undated[u];
         var openLabel = ev.name + ' — ' + _t('panel.calendar.undated', 'Undated');
+        var typeLabel = (ev.type && typeof _typeLabel === 'function') ? _typeLabel(ev.type) : String(ev.type || '').trim();
+        var repeatLabel = _repeatLabel(ev);
+        var metaParts = [];
+        if (typeLabel) metaParts.push(_esc(typeLabel));
+        if (ev.activity) metaParts.push(_esc(ev.activity));
+        metaParts.push(_esc(_t('panel.calendar.noDate', 'No date set')));
+        if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
         html += '<li class="cp-agenda-row cp-st--all">'
           + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_t('panel.calendar.noDate', 'No date set')) + '</span>'
           + '<span class="cp-agenda-main">'
           + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
-          + '<span class="cp-agenda-meta">'
-          + (ev.activity ? _esc(ev.activity) + ' · ' : '')
-          + _esc(_t('panel.calendar.noDate', 'No date set'))
-          + '</span></span>'
+          + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
           + '<span class="cp-agenda-badge cp-badge--all">' + _esc(_t('panel.calendar.undated', 'Undated')) + '</span>'
+          + _remindBadge(ev)
           + '</button>'
           + _rowActionHtml(ev, 'cp-agenda-exp')
           + '</li>';
