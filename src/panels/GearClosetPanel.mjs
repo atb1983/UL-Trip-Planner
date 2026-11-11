@@ -2085,6 +2085,23 @@
   // Quick filters from the browse ribbon (td_gc_quick_filters, JSON
   // { lightweight, heavy, cold }) — same three the optimizer offers.
   var _gcQuickFilters = { lightweight: false, heavy: false, cold: false };
+  // The limits those three filters compare against. They are USER-EDITABLE
+  // (the number in each menu row) and shared with the Gear Optimizer through
+  // ONE key, so "heavy" means the same weight on both surfaces: a closet that
+  // calls 300g heavy and an optimizer that calls 200g heavy is the same word
+  // with two answers. Validated/clamped on read; an unreadable value falls
+  // back to the defaults below and is never written back.
+  var _gcThresholds = { lightMax: 100, heavyMin: 200, coldMax: 8 };
+  function _gcClampThr(key, n) {
+    var fallback = key === 'coldMax' ? 8 : (key === 'lightMax' ? 100 : 200);
+    var v = Number(n);
+    if (!isFinite(v)) return fallback;
+    if (key === 'coldMax') return Math.min(20, Math.max(-30, Math.round(v)));
+    return Math.min(5000, Math.max(0, Math.round(v)));
+  }
+  function _gcWriteThresholds() {
+    _writePref('td_gear_filter_thresholds', JSON.stringify(_gcThresholds));
+  }
   // Active sort ({ field, dir }) — module-scoped so a header sort survives the
   // re-render/refresh cycle (mount re-applies it at bind time).
   var _activeTableSort = null;
@@ -2127,6 +2144,17 @@
             heavy: !!f.heavy,
             cold: !!f.cold
           };
+        }
+      } catch (_) { }
+    }
+    var rawThr = _readPref('td_gear_filter_thresholds');
+    if (rawThr) {
+      try {
+        var t = JSON.parse(rawThr);
+        if (t && typeof t === 'object') {
+          if ('lightMax' in t) _gcThresholds.lightMax = _gcClampThr('lightMax', t.lightMax);
+          if ('heavyMin' in t) _gcThresholds.heavyMin = _gcClampThr('heavyMin', t.heavyMin);
+          if ('coldMax' in t) _gcThresholds.coldMax = _gcClampThr('coldMax', t.coldMax);
         }
       } catch (_) { }
     }
@@ -2529,9 +2557,9 @@
         + (_gcQuickFilters.lightweight || _gcQuickFilters.heavy || _gcQuickFilters.cold ? '>' : ' hidden>')
         + (Number(!!_gcQuickFilters.lightweight) + Number(!!_gcQuickFilters.heavy) + Number(!!_gcQuickFilters.cold)) + '</span></button>'
         + '<div class="gc-filter-menu" id="gc-filter-menu" role="group" aria-label="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '" hidden>'
-        + '<div class="gc-filter-item' + (_gcQuickFilters.lightweight ? ' active' : '') + '" data-filter="lightweight" role="checkbox" aria-checked="' + _gcQuickFilters.lightweight + '" tabindex="0"><span>🪶 ' + _t('panel.gearCloset.filterLightweight', 'Lightweight (≤100g)') + '</span><span class="gc-filter-chk">' + (_gcQuickFilters.lightweight ? '☑' : '◻') + '</span></div>'
-        + '<div class="gc-filter-item' + (_gcQuickFilters.heavy ? ' active' : '') + '" data-filter="heavy" role="checkbox" aria-checked="' + _gcQuickFilters.heavy + '" tabindex="0"><span>⚖️ ' + _t('panel.gearCloset.filterHeavy', 'Heavy (&gt;200g)') + '</span><span class="gc-filter-chk">' + (_gcQuickFilters.heavy ? '☑' : '◻') + '</span></div>'
-        + '<div class="gc-filter-item' + (_gcQuickFilters.cold ? ' active' : '') + '" data-filter="cold" role="checkbox" aria-checked="' + _gcQuickFilters.cold + '" tabindex="0"><span>🥶 ' + _t('panel.gearCloset.filterCold', 'Cold-rated (≤8°C)') + '</span><span class="gc-filter-chk">' + (_gcQuickFilters.cold ? '☑' : '◻') + '</span></div>'
+        + _gcFilterItemHtml('lightweight', '🪶', _t('panel.gearCloset.filterLightweight', 'Lightweight'), '≤', 'lightMax', _t('panel.gearFilters.grams', 'g'))
+        + _gcFilterItemHtml('heavy', '⚖️', _t('panel.gearCloset.filterHeavy', 'Heavy'), '>', 'heavyMin', _t('panel.gearFilters.grams', 'g'))
+        + _gcFilterItemHtml('cold', '🥶', _t('panel.gearCloset.filterCold', 'Cold-rated'), '≤', 'coldMax', _t('panel.gearFilters.celsius', '°C'))
         + '</div>'
         + '</div>'
         + '</div>'
@@ -3013,16 +3041,43 @@
     _updateFilterStatus(slotEl);
   }
 
-  // Cold-rated: covers 8°C or colder (the optimizer's own definition).
-  // 'any' explicitly covers cold bands and stays.
+  // Upper °C bound of each temperature band. The Cold-rated filter compares a
+  // band's bound against the user's `coldMax` (default 8°C = through
+  // range5_8), so moving the threshold moves the band set with it instead of
+  // silently keeping a hardcoded rank. Both token spellings are listed: the
+  // catalog uses `range_lt0`/`range_gt18`, while older rows carry `lt0`/`gt18`.
+  var _GC_BAND_UPPER = {
+    lt0: 0, range_lt0: 0, range0_2: 2, range2_5: 5, range5_8: 8,
+    range8_12: 12, range12_15: 15, range15_18: 18, gt18: 99, range_gt18: 99
+  };
+  // Cold-rated: covers the user's cold threshold or colder. 'any' explicitly
+  // covers cold bands and stays.
   function _isColdRated(val) {
     var toks = String(val || 'any').split(';');
     for (var i = 0; i < toks.length; i++) {
       var t = toks[i].trim();
       if (!t || t === 'any') return true;
-      if (_tempRank(t) <= 5) return true; // range_lt0 · range0_2 · range2_5 · range5_8
+      var upper = _GC_BAND_UPPER[t];
+      if (upper != null && upper <= _gcThresholds.coldMax) return true;
     }
     return false;
+  }
+
+  // One menu row for the browse ribbon: the filter's own label + an editable
+  // limit, so the thresholds are configurable where they are used. The number
+  // input is a sibling of the row's checkbox role — the row's click/keydown
+  // handlers ignore events that originate inside it, so typing a value never
+  // toggles the filter.
+  function _gcFilterItemHtml(key, ico, label, cmp, thrKey, unit) {
+    var on = !!_gcQuickFilters[key];
+    var aria = _esc(_t('panel.gearFilters.thresholdAria', 'Quick-filter threshold')) + ' · ' + _esc(label);
+    return '<div class="gc-filter-item' + (on ? ' active' : '') + '" data-filter="' + key + '" role="checkbox" aria-checked="' + on + '" tabindex="0">'
+      + '<span class="gc-filter-name">' + ico + ' ' + _esc(label) + '</span>'
+      + '<span class="gc-filter-thr-wrap"><span aria-hidden="true">' + cmp + '</span>'
+      + '<input type="number" class="gc-filter-thr" data-thr="' + thrKey + '" value="' + _gcThresholds[thrKey] + '" min="' + (thrKey === 'coldMax' ? -30 : 0) + '" max="' + (thrKey === 'coldMax' ? 20 : 5000) + '" step="' + (thrKey === 'coldMax' ? 1 : 10) + '" inputmode="numeric" aria-label="' + aria + '" />'
+      + '<span class="gc-filter-unit">' + _esc(unit) + '</span></span>'
+      + '<span class="gc-filter-chk">' + (on ? '☑' : '◻') + '</span>'
+      + '</div>';
   }
 
   // ONE predicate for the browse ribbon: search · category · activity · quick
@@ -3056,8 +3111,8 @@
         if (ok && act !== 'all'
           && (';' + (el.getAttribute('data-activity') || '') + ';').indexOf(';' + act + ';') === -1) ok = false;
         var w = parseFloat(el.getAttribute('data-weight'));
-        if (ok && _gcQuickFilters.lightweight && (!isFinite(w) || w > 100)) ok = false;
-        if (ok && _gcQuickFilters.heavy && !(isFinite(w) && w > 200)) ok = false;
+        if (ok && _gcQuickFilters.lightweight && (!isFinite(w) || w > _gcThresholds.lightMax)) ok = false;
+        if (ok && _gcQuickFilters.heavy && !(isFinite(w) && w > _gcThresholds.heavyMin)) ok = false;
         if (ok && _gcQuickFilters.cold && !_isColdRated(el.getAttribute('data-temp'))) ok = false;
         el.style.display = ok ? '' : 'none';
       }
@@ -4140,11 +4195,19 @@
             _writePref('td_gc_quick_filters', JSON.stringify(_gcQuickFilters));
             _applyClosetBrowseFilters(slotEl);
           }
+          // The row is a checkbox AND hosts a number input; a click or key
+          // aimed at the input belongs to the input, not to the toggle.
+          function fromThresholdInput(e) {
+            var t = e && e.target;
+            return !!(t && t.classList && t.classList.contains('gc-filter-thr'));
+          }
           item.addEventListener('click', function (e) {
+            if (fromThresholdInput(e)) return;
             if (e && e.stopPropagation) e.stopPropagation();
             toggleFilter();
           });
           item.addEventListener('keydown', function (e) {
+            if (fromThresholdInput(e)) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               toggleFilter();
@@ -4152,6 +4215,26 @@
           });
         })(filterItems[fi]);
       }
+    }
+
+    // Editable thresholds: clamp on change, persist to the key the Gear
+    // Optimizer reads too, and re-run the one predicate so the visible set
+    // follows the new limit immediately.
+    var thrInputs = slotEl.querySelectorAll('.gc-filter-thr');
+    for (var ti = 0; ti < thrInputs.length; ti++) {
+      (function (inp) {
+        inp.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+        });
+        inp.addEventListener('change', function () {
+          var key = inp.getAttribute('data-thr');
+          if (!(key in _gcThresholds)) return;
+          _gcThresholds[key] = _gcClampThr(key, inp.value);
+          inp.value = String(_gcThresholds[key]);
+          _gcWriteThresholds();
+          _applyClosetBrowseFilters(slotEl);
+        });
+      })(thrInputs[ti]);
     }
 
     // ── Category chip filter ────────────────────────────────────

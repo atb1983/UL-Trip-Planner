@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "7ca5ef691dcb6227",
+      "dest": "3335688338e71c02",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -115,10 +115,10 @@
         "src/panels/FavouritesPanel.mjs": "a295641f6d611de0",
         "src/panels/FontSizePanel.css": "0de295aad242a8ae",
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
-        "src/panels/GearClosetPanel.css": "f01bdc9c282a16d1",
-        "src/panels/GearClosetPanel.mjs": "9efb632a40496083",
-        "src/panels/GearOptimizerPanel.css": "67bde5d4373d9273",
-        "src/panels/GearOptimizerPanel.mjs": "868d26d9a6c9d027",
+        "src/panels/GearClosetPanel.css": "dd711aeab915271f",
+        "src/panels/GearClosetPanel.mjs": "639fa054af4ffb62",
+        "src/panels/GearOptimizerPanel.css": "370af4c158d7f24b",
+        "src/panels/GearOptimizerPanel.mjs": "4ae1585544728982",
         "src/panels/HistoryPanel.css": "a49fad5028e97890",
         "src/panels/HistoryPanel.mjs": "40e4223dfdea627c",
         "src/panels/HydrationAndNutritionTrackerPanel.css": "62f3c01f7bc61b5b",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "b18e125afe47f47f",
+        "src/utils/ver.html": "2d5a0c85d543ab21",
         "src/views/ActiveTripView.html": "4fdfdb67a474d0be",
         "src/views/ActiveTripView.mjs": "d926cde95a6c9dbd",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a435f67caddfd6e9",
+      "dest": "1e79b5f9675211de",
       "inputs": {
         "src/views/Landing.html": "d370d30355b9c05d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "261ea71713752df5",
+      "dest": "9eee1093d72c3739",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
