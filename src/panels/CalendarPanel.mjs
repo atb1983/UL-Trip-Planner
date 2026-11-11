@@ -276,7 +276,16 @@
     if (ev.status === 'cancelled') return 'cancelled';
     if (ev.status === 'completed') return 'completed';
     // A trip explicitly in progress is the actively running/current trip.
-    if (ev.status === 'inProgress' || ev.status === 'active') return 'current';
+    // For planned calendar records, require a live matching deployed trip so
+    // discarded/stale status does not keep showing as active.
+    if (ev.status === 'inProgress' || ev.status === 'active') {
+      if (ev && ev.planned) {
+        try { if (_liveActiveTripMatchesEvent(ev)) return 'current'; } catch (_) {}
+        // fall through to date-based classification
+      } else {
+        return 'current';
+      }
+    }
     // Undated trips have no date to classify against.
     if (ev.undated || ev.startMs == null) return 'undated';
     // `_lastDayMs(ev)`, not `ev.endMs`: the end is exclusive, so a 1-day trip
@@ -422,7 +431,12 @@
     if (id) return String(id);
     return String(trip && (trip.tripName || trip.title || trip.name) || '') + '@' + (ev.startMs ? _dayKey(ev.startMs) : 'undated');
   }
-  function _plannedOccurrenceLinked(trip, occDateKey) {
+  function _logIdExists(logId, existingLogIds) {
+    if (!logId) return false;
+    if (!existingLogIds || typeof existingLogIds !== 'object') return true; // unknown context: don't assume deleted
+    return !!existingLogIds[String(logId).trim()];
+  }
+  function _plannedOccurrenceLinked(trip, occDateKey, existingLogIds) {
     if (!trip || !occDateKey) return false;
     var links = trip.occurrenceLinks || trip.completedOccurrences;
     if (!Array.isArray(links)) return false;
@@ -430,14 +444,17 @@
       var it = links[i];
       if (!it) continue;
       var d = String(it.date || it.occurrenceKey || '');
-      if (d === occDateKey && (it.logId || it.archiveId || it.status === 'completed')) return true;
+      if (d !== occDateKey) continue;
+      var lid = String(it.logId || it.archiveId || '').trim();
+      if (lid) return _logIdExists(lid, existingLogIds);
+      if (it.status === 'completed') return true;
     }
     return false;
   }
-  function _plannedResolvedLogged(trip, occDateKey) {
+  function _plannedResolvedLogged(trip, occDateKey, existingLogIds) {
     if (!trip || typeof trip !== 'object') return false;
-    if (trip.recurrence && trip.recurrence.freq && occDateKey) return _plannedOccurrenceLinked(trip, occDateKey);
-    if (trip.linkedLogId) return true;
+    if (trip.recurrence && trip.recurrence.freq && occDateKey) return _plannedOccurrenceLinked(trip, occDateKey, existingLogIds);
+    if (trip.linkedLogId) return _logIdExists(trip.linkedLogId, existingLogIds);
     return false;
   }
   function _addRecurrenceStepMs(ms, freq, step) {
@@ -508,7 +525,7 @@
    * `planned` marks a row the user still intends to TAKE (the future-trip store),
    * which is what decides whether the row's second control edits it or exports it.
    */
-  function _planRecord(trip, planned, TC, out, seen) {
+  function _planRecord(trip, planned, TC, out, seen, existingLogIds) {
     var plan = null;
     try { plan = TC.planEvent(trip); } catch (_) { plan = null; }
     var startMs = null;
@@ -551,7 +568,7 @@
       if (occs && occs.length) {
         for (var oi = 0; oi < occs.length; oi++) {
           var oev = occs[oi];
-          if (_plannedOccurrenceLinked(trip, oev.occurrenceKey)) continue;
+          if (_plannedOccurrenceLinked(trip, oev.occurrenceKey, existingLogIds)) continue;
           if (seen[oev.id]) continue;
           seen[oev.id] = true;
           out.push(oev);
@@ -559,7 +576,7 @@
         return;
       }
     }
-    if (planned && _plannedResolvedLogged(trip, null)) return;
+    if (planned && _plannedResolvedLogged(trip, null, existingLogIds)) return;
     if (seen[ev.id]) return;
     seen[ev.id] = true;
     out.push(ev);
@@ -574,9 +591,18 @@
     // `TripCalendar.planEvent` is what keeps a planned trip's span on the grid
     // identical to the span in its .ics.
     var trips = _readTrips();
-    for (var i = 0; i < trips.length; i++) _planRecord(trips[i], false, TC, out, seen);
+    var existingLogIds = {};
+    try {
+      for (var ti = 0; ti < trips.length; ti++) {
+        var tr = trips[ti];
+        if (!tr || typeof tr !== 'object') continue;
+        var lid = String(tr.id || tr.tripId || tr._id || '').trim();
+        if (lid) existingLogIds[lid] = true;
+      }
+    } catch (_) {}
+    for (var i = 0; i < trips.length; i++) _planRecord(trips[i], false, TC, out, seen, existingLogIds);
     var future = _plannedRecords();
-    for (var f = 0; f < future.length; f++) _planRecord(future[f], true, TC, out, seen);
+    for (var f = 0; f < future.length; f++) _planRecord(future[f], true, TC, out, seen, existingLogIds);
 
     // Dedupe linked planned/logged/active representations of the same trip.
     // A trip started from a planned event/occurrence carries sourcePlannedTripId
@@ -1443,10 +1469,47 @@
     html += '</ul>';
     return nav + html;
   }
+  function _liveActiveTripMatchesEvent(ev) {
+    try {
+      if (typeof window === 'undefined') return false;
+      var mode = window.globalShellMode;
+      var deployed = !!(mode && typeof mode.get === 'function' && mode.get() === 'deployed');
+      if (!deployed) return false;
+      var draft = null;
+      if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
+      else if (typeof window.globalGetDesignerDraft === 'function') draft = window.globalGetDesignerDraft();
+      if (!draft || typeof draft !== 'object') return false;
+      var srcId = String(draft.sourcePlannedTripId || draft.plannedTripId || '').split('@occ@')[0].trim();
+      var srcOcc = String(draft.sourceOccurrenceDate || draft.occurrenceKey || draft.occurrenceDate || '').trim();
+      var evBase = String((ev && (ev.baseId || (ev.trip && (ev.trip.id || ev.trip.tripId || ev.trip._id)))) || '').split('@occ@')[0].trim();
+      var evOcc = String((ev && (ev.occurrenceKey || ev.occurrenceDate)) || '').trim();
+      if (srcId && evBase && srcId === evBase) {
+        if (!srcOcc || !evOcc) return true;
+        return srcOcc === evOcc;
+      }
+      // Fallback: active draft id matches this event id.
+      var draftId = String(draft.id || draft.tripId || draft._id || '').trim();
+      if (draftId && ev && draftId === String(ev.id || '').trim()) return true;
+      return false;
+    } catch (_) { return false; }
+  }
   function _isActiveTripEvent(ev) {
     if (!ev) return false;
     var st = _classify(ev, _todayMs());
-    return st === 'current' || ev.status === 'inProgress' || ev.status === 'active';
+    if (st === 'current') {
+      // For planned records, "current" via explicit inProgress/active status
+      // must correspond to an actual running/deployed trip; discarded runs
+      // may leave stale status on the planned event.
+      var statusActive = (ev.status === 'inProgress' || ev.status === 'active');
+      if (ev.planned && statusActive) return _liveActiveTripMatchesEvent(ev);
+      return true;
+    }
+    // Non-current but explicitly active status: trust only with live match for planned events.
+    if (ev.status === 'inProgress' || ev.status === 'active') {
+      if (ev.planned) return _liveActiveTripMatchesEvent(ev);
+      return true;
+    }
+    return false;
   }
   /**
    * A row's second control. WHICH action depends on what the row IS:
