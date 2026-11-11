@@ -369,17 +369,25 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var r = function (n) { return Math.round(n * 10000) / 10000; };
     return r(location.lat) + ',' + r(lon);
   }
-  // ── The forecast's OWN observation time ──────────────────────
-  // The header badge states WHEN THE SHOWN FORECAST WAS OBSERVED. It used to
-  // be built from `new Date()` at paint time, which made a cache HIT look like
-  // a fresh fetch: a panel opened at 22:15 stamped "Updated 22:15" over a
-  // payload the server had built at 17:00 — whose hourly strip then led with
-  // 17:00 and whose hazard card warned about 17:00 (user report). The
-  // normalized payload carries the reading's epoch (`lastUpdatedRaw`) and, as
-  // a fallback, the provider-formatted location time (`lastUpdated`).
+  // ── The forecast's FETCH time ────────────────────────────────
+  // The header badge states when THIS app last fetched the shown forecast.
+  // It used to be built from `new Date()` at paint time, which made a cache
+  // HIT look like a fresh fetch: a panel opened at 22:15 stamped "Updated
+  // 22:15" over a payload the server had built at 17:00 (user report).
+  // Reading the provider's observation time (`lastUpdatedRaw`) instead traded
+  // one lie for another: a real forced refresh that re-reads the same 3-hour
+  // block left "Updated" frozen, so the stamp claimed freshness it could not
+  // demonstrate (user report: "it says updated but it is not really"). The
+  // normalized payload now carries `fetchedAt` — epoch ms of the real fetch,
+  // preserved by the server and client caches — so a cache hit states its
+  // true age and a refresh moves the stamp. Older payloads fall back to the
+  // provider's observation time (`lastUpdatedRaw` / `current.dt`) and then to
+  // its formatted location time (`lastUpdated`).
   function _fcfDataStamp(wx) {
     var atMs = null;
-    if (wx && typeof wx.lastUpdatedRaw === 'number' && isFinite(wx.lastUpdatedRaw) && wx.lastUpdatedRaw > 0) {
+    if (wx && typeof wx.fetchedAt === 'number' && isFinite(wx.fetchedAt) && wx.fetchedAt > 0) {
+      atMs = wx.fetchedAt;
+    } else if (wx && typeof wx.lastUpdatedRaw === 'number' && isFinite(wx.lastUpdatedRaw) && wx.lastUpdatedRaw > 0) {
       atMs = wx.lastUpdatedRaw;
     } else if (wx && wx.current && typeof wx.current.dt === 'number' && isFinite(wx.current.dt) && wx.current.dt > 0) {
       atMs = wx.current.dt * 1000;
@@ -1371,9 +1379,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         }
       } catch (_) {}
     }
-    // "Updated HH:MM" is the SHOWN FORECAST's own observation time, never the
-    // moment this panel painted (see _fcfDataStamp). A payload that states no
-    // observation time keeps no badge rather than inventing the clock.
+    // "Updated HH:MM" is when this app fetched the shown forecast (the
+    // provider's observation time only for payloads predating `fetchedAt`),
+    // never the moment this panel painted (see _fcfDataStamp). A payload
+    // that states neither keeps no badge rather than inventing the clock.
     var updAt = null;
     if (!opts.demo) {
       var dataStamp = _fcfDataStamp(wx);
@@ -1471,11 +1480,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
     // Wire the header ⟳ refresh button (user request).
     //
-    // It states the click: a forced refresh keeps the current forecast on screen
-    // (no Loading flash), so without a busy state the only feedback was the
-    // header stamp — and that stamp is the PROVIDER's reading time, which does
-    // not move when a refresh re-reads the same 3-hour block. "Nothing happened"
-    // and "the control is dead" looked identical (user report: "I don't see a
+    // It states the click while the request is in flight: a forced refresh keeps
+    // the current forecast on screen (no Loading flash), and the header stamp
+    // only moves once the new payload lands — so without a busy state the click
+    // looked ignored for the length of the request (user report: "I don't see a
     // refreshing indicator nor the Updated 22:47 seems updated").
     var refreshBtn = slotEl.querySelector('[data-fcf-refresh]');
     if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
@@ -1717,11 +1725,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   /**
    * A landed refresh, stated on the ⟳ for a moment.
    *
-   * The header stamp is the provider's reading time, so it can legitimately sit
-   * still through a successful refresh; without this the successful click and the
-   * dead one are the same screen. The button returns to its idle glyph on its own
-   * timer, and the timer is stored on the SLOT so `unmountForecastFull` can drop
-   * it with the markup it was about to repaint.
+   * The header stamp only moves once the fresh payload lands; this states the
+   * successful click on the very button the repaint installed, so the wait and
+   * the result are not the same screen. The button returns to its idle glyph on
+   * its own timer, and the timer is stored on the SLOT so
+   * `unmountForecastFull` can drop it with the markup it was about to repaint.
    */
   function _fcfFlashRefreshed(slotEl) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;

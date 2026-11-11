@@ -264,6 +264,7 @@ export const WeatherInteractor = {
         sunsetRaw: todayStart + 20 * 3600,
         lastUpdated: "N/A",
         lastUpdatedRaw: now * 1000,
+        fetchedAt: Date.now(),
         days: [createDay(0), createDay(1), createDay(2)],
         current: { ...hourly72[0].slot, dt: now },
         astroEvents: []
@@ -411,6 +412,12 @@ export const WeatherInteractor = {
       tzOffset: tzOffset,
       sunset: astro.sunset, sunrise: astro.sunrise, sunriseRaw: astro.sunriseRaw, sunsetRaw: astro.sunsetRaw,
       lastUpdated: this._getFormattedTime(current.dt, tzOffset), lastUpdatedRaw: current.dt * 1000,
+      // When THIS process fetched the payload — not the provider's observation
+      // time above. Set only on a real fetch, so a cache hit keeps the original
+      // stamp while a forced refresh advances it. "Updated HH:MM" badges read
+      // this: an observation time can legitimately sit still through a refresh
+      // (same 3-hour block), which makes a working refresh look like a dead one.
+      fetchedAt: Date.now(),
       days, current: { ...provider.formatSlot(current, true), dt: current.dt }
     };
   },

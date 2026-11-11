@@ -934,6 +934,52 @@ async function runTests() {
       'reduced motion keeps the state without the rotation');
   });
 
+  await tester.group('full widget "Updated" is the FETCH time, so a refresh moves it', async (t) => {
+    // User report: "it says updated but it is not really". The badge read the
+    // provider's observation time, which stays put when a refresh re-reads the
+    // same 3-hour block — a working refresh looked like a dead one. It must
+    // state when the app fetched the payload and move when a refresh lands.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const ctx = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), ctx.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctx.sandbox);
+    let resolveFetch = null;
+    ctx.sandbox.window.cachedRpc = function () {
+      return new Promise(function (resolve) { resolveFetch = resolve; });
+    };
+    const hhmm = (ms) => {
+      const d = new Date(ms);
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    };
+    const observation = Date.now() - 3 * 3600000;
+    const firstFetch = Date.now() - 10 * 60000;
+    const payloadFor = (fetchedAt) => ({
+      fetchedAt,
+      lastUpdatedRaw: observation,
+      current: { temp: 16, condition: 'Cloudy', dt: Math.floor(observation / 1000) },
+      days: [{ actualHigh: 18, actualLow: 12, weekday: 'Thu', start: { condition: 'Cloudy' }, hourly: [] }],
+    });
+    const slot = buildMockSlot();
+    ctx.sandbox.window.mountForecastFull(slot, {});
+    resolveFetch(payloadFor(firstFetch));
+    await Promise.resolve(); await Promise.resolve();
+    t.assert(slot._innerHTML.indexOf('Updated ' + hhmm(firstFetch)) !== -1,
+      'the badge states when the app fetched the payload (got: '
+      + (slot._innerHTML.match(/Updated[^<]*/) || [])[0] + ')');
+    t.assert(slot._innerHTML.indexOf('Updated ' + hhmm(observation)) === -1,
+      'not the provider observation time that a refresh cannot move');
+    // Same provider block, new fetch time: the stamp must move on refresh.
+    const secondFetch = Date.now();
+    slot.dispatchClick(slot.querySelector('[data-fcf-refresh]'));
+    resolveFetch(payloadFor(secondFetch));
+    await Promise.resolve(); await Promise.resolve();
+    t.assert(slot._innerHTML.indexOf('Updated ' + hhmm(secondFetch)) !== -1,
+      'a landed refresh moves Updated to the new fetch time');
+  });
+
   await tester.group('full widget trend curve: degree-labeled chart inside the trend shell (mockup 1:1)', (t) => {
     // The finalized mockup replaces the old unlabeled band chart with a
     // degree-labeled curve: dashed gridlines at low/mid/high with ° labels,

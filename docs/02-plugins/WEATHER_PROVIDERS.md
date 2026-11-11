@@ -271,7 +271,8 @@ All providers return raw data in their own shape. `WeatherInteractor._normalize(
   tzOffset: number,
   sunrise: string, sunset: string,
   sunriseRaw: number, sunsetRaw: number,
-  lastUpdated: string, lastUpdatedRaw: number,
+  lastUpdated: string, lastUpdatedRaw: number, // provider's observation time
+  fetchedAt: number,          // epoch ms when this app fetched the payload
   days: Day[],                // 5 days, each with hourly/peak/cold/start slots
   current: WeatherSlot,       // flattened current conditions
   astroEvents: []

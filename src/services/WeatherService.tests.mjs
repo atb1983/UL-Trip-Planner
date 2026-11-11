@@ -98,6 +98,22 @@ test('forceRefresh bypasses the cache for an otherwise-identical call', () => {
   assert.equal(getFetches(), 2, 'forceRefresh must re-fetch despite an identical prior call');
 });
 
+test('payloads state when they were FETCHED; cache hits keep it, forceRefresh advances it', async () => {
+  const { provider } = makeProvider();
+  installProvider(provider);
+  const loc = { name: 'Mock City', lat: 38.984, lon: -3.93 };
+  const first = WeatherInteractor.getWeatherData(loc, false, 'live', 'day', 0, 'gt18', 'clear');
+  assert.equal(typeof first.fetchedAt, 'number', 'a fetched payload carries its fetch time');
+  assert.ok(first.fetchedAt > 0, 'the fetch time is a real epoch');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const cached = WeatherInteractor.getWeatherData(loc, false, 'live', 'day', 0, 'gt18', 'clear');
+  assert.equal(cached.fetchedAt, first.fetchedAt,
+    'a cache hit keeps the original fetch stamp instead of inventing the paint clock');
+  const forced = WeatherInteractor.getWeatherData(loc, true, 'live', 'day', 0, 'gt18', 'clear');
+  assert.ok(forced.fetchedAt > first.fetchedAt,
+    'forceRefresh advances the fetch stamp, so an Updated badge can move honestly');
+});
+
 test('WeatherService.airPollution / dailyForecast16 passthrough to the provider', () => {
   const air = { aqi: 2, category: 'Fair', components: {} };
   const daily = { list: [{ dt: 1 }], city: 'X' };
