@@ -515,53 +515,61 @@
     var hasHome = home.lat != null && home.lon != null;
     var savedCount = _countSaved(places);
 
-    var html = '<div class="disc-condensed">' +
-      '<div class="disc-condensed-hero panel-hero-tinted panel-hero-tint--orange">' +
-        '<div class="disc-condensed-icon" aria-hidden="true">🧭</div>' +
-        '<div class="disc-condensed-hero-body">' +
-          '<div class="disc-condensed-kicker">' + _discT('panel.discovery.nearbyExplorer', 'Nearby Explorer') + '</div>' +
-          '<div class="disc-condensed-title">' + _discT('panel.discovery.condensedTitle', 'Destination Discovery') + '</div>' +
-          '<div class="disc-condensed-sub">' + (hasHome ? _discT('panel.discovery.exploreAround', 'Explore around') + ' <button class="disc-condensed-home" id="disc-change-home-condensed" type="button">' + _esc(home.name || _discT('panel.discovery.homeBase', 'Home Base')) + ' <span aria-hidden="true">⌄</span></button>' : _discT('panel.discovery.condensedNoHome', 'Set a home base to unlock nearby discoveries')) + '</div>' +
-          '</div>' +
+    var html = '<div class="panel-condensed disc-condensed panel-hero-tint--orange">' +
+      '<div class="panel-condensed-header">' +
+        '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('discovery', '🧭') : '🧭') + '</div>' +
+        '<div class="panel-condensed-title">' + _esc(_discT('panel.discovery.condensedTitle', 'Destination Discovery')) + '</div>' +
+        '<div class="panel-condensed-sub">' + (hasHome
+          ? '📍 ' + _esc(home.name || _discT('panel.discovery.homeBase', 'Home Base')) + ' · ' + total + ' ' + _esc(_discT('panel.discovery.discoveredLabel', 'discovered'))
+          : _esc(_discT('panel.discovery.condensedNoHome', 'Set a home base to unlock nearby discoveries'))) + '</div>' +
       '</div>' +
-      '<div class="disc-condensed-stats" role="list" aria-label="' + _discT('panel.discovery.summary', 'Discovery summary') + '">' +
-        '<div class="disc-condensed-stat" role="listitem"><span class="disc-condensed-stat-icon" aria-hidden="true">🧭</span><strong>' + total + '</strong><span>' + _discT('panel.discovery.discoveredLabel', 'Discovered') + '</span></div>' +
-        '<div class="disc-condensed-stat disc-condensed-stat--saved" role="listitem"><span class="disc-condensed-stat-icon" aria-hidden="true">⭐</span><strong>' + savedCount + '</strong><span>' + _discT('panel.discovery.savedLabel', 'Saved') + '</span></div>' +
-        '<div class="disc-condensed-stat" role="listitem"><span class="disc-condensed-stat-icon" aria-hidden="true">📍</span><strong>' + (hasHome ? _readDiscoveryRadius() : '—') + '</strong><span>' + _discT('panel.discovery.kmRadius', 'km radius') + '</span></div>' +
+      '<div class="panel-mini-stats">' +
+        '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">' + _esc(_discT('panel.discovery.discoveredLabel', 'Discovered')) + '</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--warning">' + savedCount + '</div><div class="l">' + _esc(_discT('panel.discovery.savedLabel', 'Saved')) + '</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--accent">' + (hasHome ? _esc(_readDiscoveryRadius() + ' km') : '—') + '</div><div class="l">' + _esc(_discT('panel.discovery.kmRadius', 'Radius')) + '</div></div>' +
       '</div>';
 
     if (!hasHome) {
-      html += '<div class="disc-condensed-home-prompt">' +
-        '<div class="disc-condensed-prompt-icon" aria-hidden="true">📍</div>' +
-        '<div class="disc-condensed-prompt-copy"><strong>' + _discT('panel.discovery.startHome', 'Start with a home base') + '</strong><span>' + _discT('panel.discovery.homePrompt', 'We’ll surface peaks, lakes and camps nearby.') + '</span></div>' +
-        '<button class="panel-btn panel-btn-warning panel-btn-sm" id="disc-set-home-condensed" type="button">' + _discT('panel.discovery.setLocation', 'Set location') + '</button>' +
+      html += '<div class="panel-empty disc-condensed-home-prompt" style="padding:12px 10px;margin:8px 0 0;text-align:left">' +
+        '<div class="panel-empty-title" style="font-size:12px;margin-bottom:4px">' + _esc(_discT('panel.discovery.startHome', 'Start with a home base')) + '</div>' +
+        '<p class="panel-empty-desc" style="margin:0 0 8px;font-size:11px">' + _esc(_discT('panel.discovery.homePrompt', 'We’ll surface peaks, lakes and camps nearby.')) + '</p>' +
+        '<button class="panel-btn panel-btn-sm" id="disc-set-home-condensed" type="button">' + _esc(_discT('panel.discovery.setLocation', 'Set location')) + '</button>' +
       '</div>';
     }
-    html += '<div class="disc-condensed-section">' +
-      '<div class="disc-condensed-section-head"><div><span class="disc-condensed-section-kicker">' + _discT('panel.discovery.curatedNearby', 'Curated Nearby') + '</span><strong>' + _discT('panel.discovery.topSpots', 'Top spots to explore') + '</strong></div><span class="disc-condensed-count">' + Math.min(places.length, 4) + ' ' + _discT('panel.discovery.of', 'of') + ' ' + total + '</span></div>' +
-      '<div class="disc-condensed-list">';
-    // Sort by distance before picking the top 4
+
+    html += '<div class="panel-featured">' +
+      '<div class="panel-featured-title">' + _esc(_discT('panel.discovery.topSpots', 'Top spots to explore')) + '</div>';
+
     var sorted = places.slice().sort(function (a, b) {
       return (a.dist || 99999) - (b.dist || 99999);
     });
-    for (var k = 0; k < Math.min(sorted.length, 4); k++) {
+    var top = Math.min(sorted.length, 4);
+    for (var k = 0; k < top; k++) {
       var p = sorted[k];
       var feIco = CAT_EMOJI[p.category] || '🧭';
       var fImgSrc = p.image || _catImage(p.category, k);
-      var fImg = fImgSrc && fImgSrc.indexOf('http') === 0;
-      html += '<div class="disc-condensed-place disc-card-item" data-id="' + _esc(p.id) + '" data-idx="' + k + '" data-lat="' + (p.lat || '') + '" data-lon="' + (p.lon || '') + '" data-name="' + _esc(p.name) + '">' +
-        '<div class="disc-condensed-place-media' + (fImg ? ' has-image' : '') + '">' + (fImg ? '<img src="' + _escUrl(fImgSrc) + '" alt="" loading="lazy">' : '<span aria-hidden="true">' + feIco + '</span>') + '</div>' +
-        '<div class="disc-condensed-place-body">' +
-          '<strong class="disc-condensed-place-name">' + _esc(p.name) + '</strong>' +
-          '<span class="disc-condensed-place-meta"><span class="disc-condensed-place-category">' + feIco + ' ' + _esc(p.region || p.category) + '</span>' + (p.dist != null ? '<span class="disc-condensed-place-distance">' + p.dist + ' km</span>' : '') + '</span>' +
+      var fHasImg = fImgSrc && fImgSrc.indexOf('http') === 0;
+      var fIcoStyle = fHasImg
+        ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"'
+        : '';
+      html += '<div class="panel-featured-item disc-card-item" data-id="' + _esc(p.id) + '" data-idx="' + k + '" data-lat="' + (p.lat || '') + '" data-lon="' + (p.lon || '') + '" data-name="' + _esc(p.name) + '">' +
+        '<div class="panel-featured-ico' + (fHasImg ? ' panel-featured-ico-img' : '') + '"' + fIcoStyle + '>' + (fHasImg ? '' : feIco) + '</div>' +
+        '<div class="panel-featured-body">' +
+          '<div class="panel-featured-name">' + _esc(p.name) + '</div>' +
+          '<div class="panel-featured-cat">' + _esc(p.region || _catLabel(p.category || 'Other')) + '</div>' +
         '</div>' +
-        '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm disc-plan-btn-condensed" data-lat="' + (p.lat || '') + '" data-lon="' + (p.lon || '') + '" data-name="' + _esc(p.name) + '" aria-label="' + _discT('panel.discovery.planTo', 'Plan trip to') + ' ' + _esc(p.name) + '"><span aria-hidden="true">→</span></button>' +
+        '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm disc-plan-btn-condensed" data-lat="' + (p.lat || '') + '" data-lon="' + (p.lon || '') + '" data-name="' + _esc(p.name) + '" aria-label="' + _esc(_discT('panel.discovery.planTo', 'Plan trip to')) + ' ' + _esc(p.name) + '" title="' + _esc(_discT('panel.discovery.planTo', 'Plan trip to')) + '"><span aria-hidden="true">→</span></button>' +
+        '<div class="panel-featured-dist">' + (p.dist != null ? _esc(p.dist + ' km') : '') + '</div>' +
       '</div>';
     }
-    html += '</div></div>';
 
-    html += '<button type="button" class="panel-open-full-btn disc-condensed-open-full" id="discovery-panel-open-full"><span aria-hidden="true">⛶</span> ' + _discT('panel.discovery.openFeed', 'Explore Discovery Feed') + ' <span class="disc-condensed-open-count">' + total + '</span></button>' +
-      '</div>';
+    if (top === 0 && hasHome) {
+      html += '<div class="panel-empty-desc" style="margin:4px 0 0;font-size:11px;color:var(--text-secondary,#94a3b8)">' + _esc(_discT('panel.discovery.empty', 'No discoveries yet')) + '</div>';
+    }
+
+    html += '</div>' +
+      '<button type="button" class="panel-open-full-btn" id="discovery-panel-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⤶</span> ' + _esc(_discT('panel.discovery.openFeed', 'Explore Discovery Feed')) + ' (' + total + ')</button>' +
+    '</div>';
     return html;
   }
 

@@ -80,13 +80,13 @@ function run() {
   let html = '';
   try { html = win.DiscoveryPanel.getContent({}); } catch (error) { t.assert(false, 'getContent does not throw: ' + error.message); }
   t.assert(typeof html === 'string' && html.length > 0, 'getContent returns non-empty HTML');
-  t.assert(html.indexOf('disc-condensed-hero') !== -1, 'condensed view uses canonical Discovery hero');
-  t.assert(html.indexOf('disc-condensed-stats') !== -1, 'condensed view includes the summary rail');
-  t.assert((html.match(/disc-condensed-stat/g) || []).length >= 3, 'condensed view includes three summary metrics');
-  t.assert(html.indexOf('disc-condensed-place') !== -1, 'condensed view includes featured place rows');
+  t.assert(html.indexOf('panel-condensed') !== -1 && html.indexOf('panel-condensed-header') !== -1, 'condensed view uses canonical Discovery hero');
+  t.assert(html.indexOf('panel-mini-stats') !== -1, 'condensed view includes the summary rail');
+  t.assert((html.match(/panel-mini-stat/g) || []).length >= 3, 'condensed view includes three summary metrics');
+  t.assert(html.indexOf('panel-featured-item') !== -1 && html.indexOf('disc-card-item') !== -1, 'condensed view includes featured place rows');
   t.assert(html.indexOf('disc-plan-btn-condensed') !== -1, 'featured rows preserve the Plan trip action hook');
   t.assert(html.indexOf('discovery-panel-open-full') !== -1, 'condensed view preserves the full-feed CTA');
-  t.assert(html.indexOf('30</strong>') !== -1, 'condensed radius reflects the persisted Discovery radius');
+  t.assert(/30\s*km/.test(html), 'condensed radius reflects the persisted Discovery radius');
   t.assert(html.indexOf('role="button" tabindex="0" data-id="peak-1"') === -1, 'place rows do not create nested button semantics');
   t.assert(html.indexOf('panel.discovery.nearbyExplorer') === -1, 'translation keys are resolved before rendering');
   t.assert(html.indexOf('disc-search-overlay-cancel') !== -1, 'search overlay includes a cancel (✕) button');
