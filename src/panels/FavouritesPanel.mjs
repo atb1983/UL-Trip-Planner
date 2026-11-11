@@ -2243,86 +2243,67 @@
     var hasImage = (placeObj.image || placeObj.imgUrl) && String(placeObj.image || placeObj.imgUrl || '').indexOf('http') === 0;
     var imageUrl = hasImage ? (placeObj.image || placeObj.imgUrl) : '';
 
-    // ── Image/location preview ──
+    // ── Hero image/location preview (canonical location detail) ──
     var previewHtml;
     if (hasImage) {
-      previewHtml = '<div class="panel-loc-preview fav-v2-loc-preview-has-img" style="background-image:url(\'' + _escUrl(imageUrl) + '\');background-size:cover;background-position:center;height:160px;margin-bottom:16px">' +
+      previewHtml = '<div class="panel-loc-preview fav-v2-loc-preview-has-img location-detail-hero" style="background-image:url(\'' + _escUrl(imageUrl) + '\');background-size:cover;background-position:center;height:140px;margin-bottom:12px">' +
         '<div class="panel-loc-badge">' + _esc(catLabel) + '</div>' +
       '</div>';
     } else {
-      // Match the Add/Edit form banner scale (the image variant uses 160px).
-      previewHtml = '<div class="panel-loc-preview" style="background:' + catGrad + ';height:160px;margin-bottom:16px">' +
+      previewHtml = '<div class="panel-loc-preview location-detail-hero" style="background:' + catGrad + ';height:140px;margin-bottom:12px">' +
         '<span>' + ico + '</span>' +
         '<div class="panel-loc-badge">' + _esc(catLabel) + '</div>' +
       '</div>';
     }
 
-    // ── Wikipedia link (if available) ──
-    var wikipediaHtml = '';
-    if (placeObj.wikipedia && String(placeObj.wikipedia).indexOf('http') === 0) {
-      wikipediaHtml = '<a href="' + _esc(placeObj.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-detail-wiki-link">📖 ' + _esc(_t('panel.favourites.detailWikipedia', 'Wikipedia')) + ': ' + _esc(placeObj.name) + '</a>';
-    }
+    var mapAria = _t('panel.favourites.detailOpenMap', 'Open on map') + ': ' + (placeObj.name || '');
+    var stats = [
+      { value: (placeObj.dist != null ? placeObj.dist + ' km' : '—'), label: _t('panel.favourites.detailFromHome', 'From Home') },
+      {
+        value: (placeObj.lat != null && placeObj.lon != null ? placeObj.lat.toFixed(4) + ', ' + placeObj.lon.toFixed(4) : '—'),
+        label: _t('panel.favourites.detailCoords', 'Coordinates'),
+        valueClass: 'fav-v2-detail-stat-v--coords'
+      }
+    ];
 
-    var detailHtml = '<div class="fav-v2-detail">' +
-      previewHtml +
-      // ── Header ──
-      '<div class="fav-v2-detail-header">' +
-        '<div class="fav-v2-detail-ico">' + ico + '</div>' +
-        '<div>' +
-          '<div class="fav-v2-detail-title">' + _esc(placeObj.name) + '</div>' +
-          '<div class="fav-v2-detail-loc">📍 ' + _esc(catLabel) + '</div>' +
+    var actionsHtml =
+      '<button type="button" class="panel-btn fav-plan-btn fav-plan-btn--green" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 ' + _t('panel.favourites.detailPlan', 'Plan trip') + '</button>' +
+      '<div class="fav-detail-overflow-wrap">' +
+        '<button type="button" class="panel-btn panel-btn-ghost fav-detail-more-btn" id="fav-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="' + _esc(_t('panel.favourites.detailMore', 'More options')) + '">⋯</button>' +
+        '<div class="fav-detail-menu" id="fav-detail-menu" role="menu" hidden>' +
+          '<div class="fav-menu-group-label">' + _esc(_t('panel.favourites.detailRouting', 'Routing & Map')) + '</div>' +
+          '<button type="button" class="fav-menu-item fav-create-route-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>' + ((window.UL_ICONS || {}).svgMap || '') + '</span> ' + _esc(_t('panel.favourites.detailCreateRoute', 'Create route')) + '</button>' +
+          '<button type="button" class="fav-menu-item fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🌍</span> ' + _esc(_t('panel.favourites.detailOpenMap', 'Open on map')) + '</button>' +
+          '<div class="fav-menu-divider"></div>' +
+          '<div class="fav-menu-group-label">' + _esc(_t('panel.favourites.detailLocation', 'Location')) + '</div>' +
+          '<button type="button" class="fav-menu-item fav-edit-btn" data-id="' + (placeObj.id || '') + '" role="menuitem"><span>✎</span> ' + _esc(_t('panel.favourites.detailEdit', 'Edit details')) + '</button>' +
+          '<button type="button" class="fav-menu-item fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '" role="menuitem"><span>🔗</span> ' + _esc(_t('panel.favourites.detailShare', 'Share location')) + '</button>' +
+          '<button type="button" class="fav-menu-item fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🏠</span> ' + _esc(_t('panel.favourites.detailSetHome', 'Set as home')) + '</button>' +
+          '<div class="fav-menu-divider"></div>' +
+          '<button type="button" class="fav-menu-item fav-menu-item--danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrash || '') + '</span> ' + _esc(_t('panel.favourites.detailDelete', 'Delete location')) + '</button>' +
         '</div>' +
-      '</div>' +
-      // ── Stats: distance from home + coordinates. The category already
-      //    lives in the preview badge and header, and lat/lon collapse into
-      //    a single card (they previously appeared in both the Lat/Lon
-      //    cards and the map overlay), so two tiles keep the grid free of
-      //    duplicated data. ──
-      '<div class="fav-v2-detail-stats">' +
-        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div class="fav-v2-detail-stat-l">' + _t('panel.favourites.detailFromHome', 'From Home') + '</div></div>' +
-        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v fav-v2-detail-stat-v--coords">' + (placeObj.lat != null && placeObj.lon != null ? placeObj.lat.toFixed(4) + ', ' + placeObj.lon.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">' + _t('panel.favourites.detailCoords', 'Coordinates') + '</div></div>' +
-      '</div>' +
-      // ── Map preview — the CANONICAL host on a PRIVATE instance (see
-      //    _mapPreviewHostHtml) and a real tap target. Two things changed
-      //    with it: a tap opens the in-app read-only viewer (the ⋯ menu's
-      //    "Open on map" — one action, one code path) instead of leaving for
-      //    openstreetmap.org, and the map itself is drawn through the shared
-      //    tile seam, so it honours the basemap preference and the offline
-      //    tile cache.
-      '<div class="fav-v2-detail-map-preview" id="fav-detail-map-preview" role="button" tabindex="0" aria-label="' + _esc(_t('panel.favourites.detailOpenMap', 'Open on map')) + ': ' + _esc(placeObj.name) + '">' +
-        _mapPreviewHostHtml(_t('panel.favourites.detailOpenMap', 'Open on map') + ': ' + placeObj.name) +
-        '<div class="fav-v2-detail-map-overlay">' +
-          '<span class="fav-v2-detail-map-preview-hint">🗺️ ' + _esc(_t('panel.favourites.detailOpenMap', 'Open on map')) + ' →</span>' +
-        '</div>' +
-      '</div>' +
-      // ── Wikipedia link ──
-      wikipediaHtml +
-      // ── Wikipedia description (if available) ──
-      (placeObj.description ? '<div class="fav-v2-detail-description"><p>' + _esc(placeObj.description) + '</p></div>' : '') +
-      // ── Notes ──
-      '<div class="fav-v2-detail-notes">' +
-        '<p><strong>' + _esc(_t('panel.favourites.detailNotes', 'Notes')) + ':</strong> ' + _esc(placeObj.notes || _t('panel.favourites.detailNoNotes', 'No additional notes.')) + '</p>' +
-      '</div>' +
-      // ── Sticky actions bar (Plan Trip + Overflow Menu) ──
-      '<div class="fav-v2-detail-actions">' +
-        '<button type="button" class="panel-btn fav-plan-btn fav-plan-btn--green" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 ' + _t('panel.favourites.detailPlan', 'Plan trip') + '</button>' +
-        '<div class="fav-detail-overflow-wrap">' +
-          '<button type="button" class="panel-btn panel-btn-ghost fav-detail-more-btn" id="fav-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="' + _esc(_t('panel.favourites.detailMore', 'More options')) + '">⋯</button>' +
-          '<div class="fav-detail-menu" id="fav-detail-menu" role="menu" hidden>' +
-            '<div class="fav-menu-group-label">' + _esc(_t('panel.favourites.detailRouting', 'Routing & Map')) + '</div>' +
-            '<button type="button" class="fav-menu-item fav-create-route-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>' + ((window.UL_ICONS || {}).svgMap || '') + '</span> ' + _esc(_t('panel.favourites.detailCreateRoute', 'Create route')) + '</button>' +
-            '<button type="button" class="fav-menu-item fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🌍</span> ' + _esc(_t('panel.favourites.detailOpenMap', 'Open on map')) + '</button>' +
-            '<div class="fav-menu-divider"></div>' +
-            '<div class="fav-menu-group-label">' + _esc(_t('panel.favourites.detailLocation', 'Location')) + '</div>' +
-            '<button type="button" class="fav-menu-item fav-edit-btn" data-id="' + (placeObj.id || '') + '" role="menuitem"><span>✎</span> ' + _esc(_t('panel.favourites.detailEdit', 'Edit details')) + '</button>' +
-            '<button type="button" class="fav-menu-item fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '" role="menuitem"><span>🔗</span> ' + _esc(_t('panel.favourites.detailShare', 'Share location')) + '</button>' +
-            '<button type="button" class="fav-menu-item fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🏠</span> ' + _esc(_t('panel.favourites.detailSetHome', 'Set as home')) + '</button>' +
-            '<div class="fav-menu-divider"></div>' +
-            '<button type="button" class="fav-menu-item fav-menu-item--danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrash || '') + '</span> ' + _esc(_t('panel.favourites.detailDelete', 'Delete location')) + '</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
+      '</div>';
+
+    var detailHtml = (S && typeof S.buildLocationDetail === 'function')
+      ? S.buildLocationDetail({
+          name: placeObj.name || '',
+          icon: ico,
+          categoryLabel: catLabel,
+          heroHtml: previewHtml,
+          stats: stats,
+          mapPreviewHtml: _mapPreviewHostHtml(mapAria),
+          mapPreviewId: 'fav-detail-map-preview',
+          mapAriaLabel: mapAria,
+          mapHintLabel: _t('panel.favourites.detailOpenMap', 'Open on map'),
+          wikipediaUrl: placeObj.wikipedia || '',
+          wikipediaLabel: _t('panel.favourites.detailWikipedia', 'Wikipedia') + ': ' + (placeObj.name || ''),
+          description: placeObj.description || '',
+          notes: placeObj.notes || '',
+          notesLabel: _t('panel.favourites.detailNotes', 'Notes'),
+          notesEmpty: _t('panel.favourites.detailNoNotes', 'No additional notes.'),
+          actionsHtml: actionsHtml
+        })
+      : '<div class="fav-v2-detail">' + previewHtml + '</div>';
 
     window.globalRightInspector.openSubPanel('fav-detail', {
       title: placeObj.name,

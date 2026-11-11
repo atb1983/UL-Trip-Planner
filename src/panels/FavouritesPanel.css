@@ -237,7 +237,7 @@
    from flex distribution, not an explicit CSS height.  Instead we
    make .insp-subpanel-body a flex column and .fav-v2-detail fills
    it via flex:1 — the subpanel body handles scrolling. */
-.fav-v2-detail{padding:20px 20px 6px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto}
+.fav-v2-detail{padding:14px 14px 0;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto;background:transparent}
 
 /* Make the subpanel body for the Favourites subpanels a flex column
    so .fav-v2-detail can use flex:1 to fill it.  Remove the body's
@@ -246,19 +246,22 @@
 .insp-subpanel-overlay[data-subpanel="fav-detail"] .insp-subpanel-body,
 .insp-subpanel-overlay[data-subpanel="fav-edit"] .insp-subpanel-body,
 .insp-subpanel-overlay[data-subpanel="fav-add"] .insp-subpanel-body{display:flex;flex-direction:column;padding:0}
-.fav-v2-detail-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
-.fav-v2-detail-ico{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3)}
-.fav-v2-detail-title{font-family:'Sora',sans-serif;font-size:18px;font-weight:800}
-.fav-v2-detail-loc{font-size:12px;color:var(--accent,#06b6d4);font-weight:700;margin-top:2px}
-.fav-v2-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
-.fav-v2-detail-stat{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center}
-.fav-v2-detail-stat-v{font-size:16px;font-weight:800;font-family:'Sora',sans-serif}
-.fav-v2-detail-stat-v--coords{font-size:12px;line-height:1.4;font-family:'SF Mono','Fira Code','Consolas',monospace;color:var(--accent,#67e8f9)}
-.fav-v2-detail-stat-l{font-size:10px;color:var(--text-secondary,#94a3b8)}
-.fav-v2-detail-description{padding:12px 14px;margin-bottom:14px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);font-size:12px;line-height:1.65;color:var(--text-secondary,#94a3b8);font-style:italic}
-.fav-v2-detail-notes{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px}
-.fav-v2-detail-notes strong{color:var(--text-primary,#f8fafc)}
-.fav-v2-detail-actions{display:flex;flex-direction:row;align-items:center;gap:8px;position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:var(--glass-strong,rgba(7,10,19,0.92));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:12px 16px;z-index:10;border-top:1px solid rgba(255,255,255,0.08)}
+.fav-v2-detail-header{display:flex;align-items:center;gap:10px;margin:0;padding:10px 12px;border:1px solid rgba(255,255,255,0.08);border-radius:12px;background:rgba(255,255,255,0.03)}
+.fav-v2-detail-ico{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);flex-shrink:0}
+.location-detail-header-text{min-width:0}
+.fav-v2-detail-title{font-family:'Sora',sans-serif;font-size:16px;font-weight:800;line-height:1.2;color:var(--text-primary,#f8fafc)}
+.fav-v2-detail-loc{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:2px;line-height:1.3}
+.fav-v2-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+.fav-v2-detail-stat{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:8px 10px;text-align:left}
+.fav-v2-detail-stat-v{font-size:14px;font-weight:800;font-family:'Sora',sans-serif;line-height:1.25;color:var(--text-primary,#f8fafc)}
+.fav-v2-detail-stat-v--coords{font-size:11px;line-height:1.35;font-family:'SF Mono','Fira Code','Consolas',monospace;color:var(--text-secondary,#cbd5e1);word-break:break-word}
+.fav-v2-detail-stat-l{font-size:10px;color:var(--text-tertiary,#94a3b8);margin-top:2px;line-height:1.2}
+.fav-v2-detail-description{padding:10px 12px;margin:0;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);font-size:12.5px;line-height:1.55;color:var(--text-secondary,#cbd5e1);font-style:normal}
+.fav-v2-detail-description p{margin:0}
+.fav-v2-detail-notes{display:flex;flex-direction:column;gap:6px;line-height:1.5;font-size:12.5px;color:var(--text-secondary,#cbd5e1);margin:0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07)}
+.fav-v2-detail-notes p{margin:0}
+.fav-v2-detail-notes strong{color:var(--text-primary,#f8fafc);font-weight:700}
+.fav-v2-detail-actions{display:flex;flex-direction:row;align-items:center;gap:8px;position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:var(--glass-strong,rgba(7,10,19,0.94));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 14px;z-index:10;border-top:1px solid rgba(255,255,255,0.08)}
 .fav-v2-detail-actions .fav-plan-btn--green{flex:1;min-width:0;height:40px;background:linear-gradient(135deg,#10b981 0%,#059669 100%) !important;border:1px solid rgba(16,185,129,0.4) !important;color:#ffffff !important;font-weight:700;font-size:13px;border-radius:var(--radius-sm,8px);display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 14px rgba(16,185,129,0.25);cursor:pointer;transition:all .15s ease}
 .fav-v2-detail-actions .fav-plan-btn--green:hover{background:linear-gradient(135deg,#059669 0%,#047857 100%) !important;box-shadow:0 6px 20px rgba(16,185,129,0.35);transform:translateY(-1px)}
 .fav-detail-overflow-wrap{position:relative;flex-shrink:0}
@@ -274,12 +277,12 @@
 .fav-menu-item--danger{color:#f87171}
 .fav-menu-item--danger:hover{background:rgba(239,68,68,0.15);color:#fca5a5}
 .fav-menu-divider{height:1px;background:rgba(255,255,255,0.08);margin:4px 0}
-.fav-v2-detail-wiki-link{display:flex;align-items:center;gap:8px;padding:10px 14px;margin-bottom:14px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.20);color:var(--accent,#06b6d4);font-weight:700;font-size:12px;text-decoration:none;transition:all .15s ease;font-family:'Inter',sans-serif}
-.fav-v2-detail-wiki-link:hover{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.35);color:#67e8f9}
+.fav-v2-detail-wiki-link{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:0;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);color:var(--text-primary,#e2e8f0);font-weight:600;font-size:12px;text-decoration:none;transition:background .15s ease,border-color .15s ease;font-family:'Inter',sans-serif}
+.fav-v2-detail-wiki-link:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.14);color:var(--text-primary,#f8fafc)}
 .fav-v2-edit-form .panel-loc-preview{height:180px}
-.fav-v2-detail-map-preview{position:relative;display:block;height:200px;margin-bottom:14px;border-radius:var(--radius,12px);border:1px solid rgba(6,182,212,0.20);overflow:hidden;text-decoration:none;transition:all .2s ease;cursor:pointer;/* Pre-boot placeholder: the canonical preview host paints the real map once
+.fav-v2-detail-map-preview{position:relative;display:block;height:160px;margin:0;border-radius:12px;border:1px solid rgba(255,255,255,0.1);overflow:hidden;text-decoration:none;transition:border-color .15s ease;cursor:pointer;/* Pre-boot placeholder: the canonical preview host paints the real map once
    Leaflet is up (and the seam leaves this alone if it cannot draw), so the box
-   must never read as broken in the meantime. */background:radial-gradient(120% 100% at 50% 0%,rgba(6,182,212,0.10),rgba(7,10,19,0.55))}
+   must never read as broken in the meantime. */background:rgba(255,255,255,0.02)}
 /* The canonical host (mapLeaflet.mapPreviewHtml, id:null) fills the wrapper,
    which owns the height, border and radius — `.mp-cond-map`'s own box chrome
    and its 180px height would otherwise fight that box. */
@@ -309,9 +312,9 @@
   background: #1e293b !important;
   color: #f8fafc !important;
 }
-.fav-v2-detail-map-preview:hover{border-color:rgba(6,182,212,0.45);box-shadow:0 8px 22px rgba(6,182,212,0.15)}
-.fav-v2-detail-map-overlay{position:absolute;bottom:0;left:0;right:0;padding:10px 12px;background:linear-gradient(transparent,rgba(7,10,19,0.85));border-radius:0 0 12px 12px;z-index:1}
-.fav-v2-detail-map-preview-hint{font-family:'Sora',sans-serif;font-weight:800;font-size:12px;letter-spacing:0.02em;color:#f8fafc;text-shadow:0 1px 4px rgba(0,0,0,0.5)}
+.fav-v2-detail-map-preview:hover{border-color:rgba(255,255,255,0.18)}
+.fav-v2-detail-map-overlay{position:absolute;bottom:0;left:0;right:0;padding:8px 10px;background:linear-gradient(transparent,rgba(7,10,19,0.72));border-radius:0 0 12px 12px;z-index:1}
+.fav-v2-detail-map-preview-hint{font-family:'Inter',sans-serif;font-weight:700;font-size:11px;letter-spacing:0.01em;color:#f8fafc;text-shadow:0 1px 3px rgba(0,0,0,0.4)}
 
 
 
@@ -329,7 +332,8 @@
 @keyframes favV2In{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* Location preview — min-height so images never get squeezed in the scroll view */
-.fav-v2-loc-preview-has-img{min-height:160px}
+.location-detail-hero{flex-shrink:0}
+.fav-v2-loc-preview-has-img{min-height:140px}
 .fav-v2-edit-form .panel-loc-preview{height:180px;min-height:180px}
 
 /* Bulk bar — uniform heights, vertical centering, ALWAYS one horizontal
@@ -350,9 +354,9 @@
 .fav-v2-full .panel-bulk-bar .panel-btn{flex:0 0 auto;flex-shrink:0;width:auto;align-self:center;height:34px;min-height:34px;max-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;white-space:nowrap;box-sizing:border-box}
 .fav-v2-full .panel-bulk-bar .panel-bulk-count{display:inline-flex;align-items:center;align-self:center;gap:6px;min-height:34px;flex:0 0 auto;white-space:nowrap;line-height:1}
 
-/* Lighter detail surfaces */
-.fav-v2-detail-stat{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.10)}
-.fav-v2-detail-ico{background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(6,182,212,0.05))}
+/* Canonical detail surfaces: quiet, readable */
+.fav-v2-detail-stat{background:rgba(255,255,255,0.03);border-color:rgba(255,255,255,0.07)}
+.fav-v2-detail-ico{background:rgba(255,255,255,0.05)}
 
 @media (prefers-reduced-motion: reduce){
   .fav-v2-card{animation:none;transition:none}
@@ -507,31 +511,23 @@
 .fav-v2-group-header:hover{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.36)}
 .fav-v2-table-group-row td{background:rgba(6,182,212,0.09)}
 
-/* Detail subpanel (fav-detail) — lift the dark surfaces to match the
-   Add/Edit form treatment: ambient glow, card header, brighter stat
-   tiles, notes card + description, glowing icon. */
-.fav-v2-detail{background:
-  radial-gradient(560px 300px at 90% -8%,rgba(6,182,212,0.12),transparent 60%),
-  radial-gradient(480px 300px at -6% 16%,rgba(167,139,250,0.10),transparent 55%),
-  linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015) 260px)}
-.fav-v2-detail-header{background:linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.03));border:1px solid rgba(255,255,255,0.13);border-radius:var(--radius,12px);padding:14px 16px;margin-bottom:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)}
-.fav-v2-detail-title{color:var(--text-primary,#f8fafc);text-shadow:0 1px 10px rgba(6,182,212,0.30)}
-.fav-v2-detail-ico{background:linear-gradient(135deg,rgba(6,182,212,0.34),rgba(167,139,250,0.18));border-color:rgba(6,182,212,0.42);box-shadow:0 0 22px rgba(6,182,212,0.22)}
-.fav-v2-detail-stat{background:linear-gradient(160deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03));border-color:rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)}
-.fav-v2-detail-stat-v{color:var(--text-primary,#f8fafc)}
-.fav-v2-detail-stat-l{color:var(--text-secondary,#94a3b8)}
-.fav-v2-detail-description{background:rgba(6,182,212,0.09);border-color:rgba(6,182,212,0.24);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
-.fav-v2-detail-notes{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);padding:12px 14px;margin-bottom:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
-.fav-v2-detail-notes strong{color:var(--accent,#06b6d4)}
-.fav-v2-detail-wiki-link{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.32);color:#67e8f9}
-.fav-v2-detail-actions{background:rgba(10,14,24,0.82)}
+/* Detail subpanel (fav-detail) — canonical, calmer surfaces for readability */
+.fav-v2-detail{background:transparent}
+.fav-v2-detail-header{background:rgba(255,255,255,0.03);border-color:rgba(255,255,255,0.08);box-shadow:none}
+.fav-v2-detail-title{text-shadow:none}
+.fav-v2-detail-ico{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.08);box-shadow:none}
+.fav-v2-detail-stat{background:rgba(255,255,255,0.03);border-color:rgba(255,255,255,0.07);box-shadow:none}
+.fav-v2-detail-description{background:rgba(255,255,255,0.03);border-color:rgba(255,255,255,0.07);box-shadow:none}
+.fav-v2-detail-notes{background:rgba(255,255,255,0.02);border-color:rgba(255,255,255,0.07);box-shadow:none}
+.fav-v2-detail-notes strong{color:var(--text-primary,#f8fafc)}
+.fav-v2-detail-wiki-link{background:rgba(255,255,255,0.03);border-color:rgba(255,255,255,0.08);color:var(--text-primary,#e2e8f0)}
+.fav-v2-detail-actions{background:rgba(10,14,24,0.94)}
 
 /* ═══ Location preview — never squeezed by the scroll container ═══ */
 .fav-v2-edit-form .panel-loc-preview{height:180px;min-height:180px;flex-shrink:0}
-.fav-v2-loc-preview-has-img{min-height:180px;flex-shrink:0}
-/* Detail map preview — same anti-squeeze contract (was height-only, so it
-   could collapse in the detail scroll view) */
-.fav-v2-detail-map-preview{min-height:200px;flex-shrink:0}
+.fav-v2-loc-preview-has-img{flex-shrink:0}
+/* Detail map preview — compact but stable in scroll view */
+.fav-v2-detail-map-preview{min-height:160px;flex-shrink:0}
 
 
 /* ═══ Motion respect — kill the new effects too ═══ */
