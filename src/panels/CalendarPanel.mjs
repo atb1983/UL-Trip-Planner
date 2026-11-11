@@ -1115,7 +1115,7 @@
   function _rowActionHtml(ev, extraClass) {
     var cls = 'cp-icon-btn' + (extraClass ? ' ' + extraClass : '');
     if (ev.planned) {
-      var edit = _t('panel.calendar.futureTripEdit', 'Edit future trip');
+      var edit = _t('panel.calendar.futureTripEdit', 'Edit future event');
       return '<button type="button" class="' + cls + '" data-cp-edit-trip="' + _escAttr(ev.id) + '"'
         + ' title="' + _escAttr(edit) + '" aria-label="' + _escAttr(edit) + '">&#9998;</button>';
     }
@@ -1140,7 +1140,7 @@
    *  opening a form that could not save — a control must not be able to lie
    *  about what it did. */
   function _futureBtnHtml(extraClass) {
-    var label = _t('panel.calendar.addFutureTrip', 'Add Future Trip');
+    var label = _t('panel.calendar.addFutureTrip', 'Add Future Event');
     var ok = _plannedAvailable();
     return '<button type="button" class="cp-add' + (extraClass ? ' ' + extraClass : '') + '" data-cp-future'
       + (ok ? '' : ' disabled aria-disabled="true"')
@@ -1399,8 +1399,8 @@
    *  the form body does not repeat them (§5.1 — one surface, one voice). */
   function _formTitle() {
     return _formId
-      ? _t('panel.calendar.futureTripEditTitle', 'Edit future trip')
-      : _t('panel.calendar.futureTripTitle', 'Plan a future trip');
+      ? _t('panel.calendar.futureTripEditTitle', 'Edit future event')
+      : _t('panel.calendar.futureTripTitle', 'Plan a future event');
   }
   /** The form BODY. Its title/icon live in the modal header (`_formTitle`), so
    *  this is the fields, the disclosure, the error and the actions — and the
