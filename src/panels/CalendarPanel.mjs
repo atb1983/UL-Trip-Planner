@@ -302,8 +302,24 @@
     if (status === 'cancelled') return _t('panel.calendar.statusCancelled', 'Cancelled');
     return _t('panel.calendar.all', 'All');
   }
+  function _tripExplicitStartTime(ev) {
+    var trip = ev && ev.trip;
+    if (!trip || typeof trip !== 'object') return '';
+    var candidates = [trip.startTime, trip.start_time, trip.time, trip.departureTime, trip.startDateTime, trip.startDatetime];
+    for (var i = 0; i < candidates.length; i++) {
+      var s = String(candidates[i] == null ? '' : candidates[i]).trim();
+      if (!s) continue;
+      var m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (m) return String(m[1]).padStart(2, '0') + ':' + m[2];
+      m = s.match(/T(\d{1,2}):(\d{2})/);
+      if (m) return String(m[1]).padStart(2, '0') + ':' + m[2];
+    }
+    return '';
+  }
   function _eventTimeLabel(ev) {
     if (!ev || ev.undated || ev.allDay) return '';
+    var explicit = _tripExplicitStartTime(ev);
+    if (explicit) return explicit;
     var ms = (typeof ev.startMs === 'number' && isFinite(ev.startMs)) ? ev.startMs : null;
     if (ms == null) return '';
     try {
