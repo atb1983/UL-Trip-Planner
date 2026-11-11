@@ -7798,8 +7798,8 @@ async function runTests() {
       'no carry / worn pack split in full analytics card');
     t.assert(fullDonut.indexOf('kg base') === -1 && fullDonut.indexOf('gc-donut--') === -1,
       'old base label and verdict tint modifiers are gone in full analytics card');
-    t.assert(fullDonut.indexOf('13.30') !== -1 && fullDonut.indexOf('kg library') !== -1,
-      'full analytics card states the total library weight');
+    t.assert(fullDonut.indexOf('13.30') !== -1 && fullDonut.indexOf('gc-analytics-donut-label">kg<') !== -1,
+      'full analytics card states the total library weight (unit only, no "library")');
     t.assert(fullDonut.indexOf('2 categories') !== -1 && fullDonut.indexOf('6.7kg avg item') !== -1,
       'full analytics card states the category count and average item weight');
     t.assert(shelf.fullHtml.indexOf('gc-hero-reco-btn') !== -1,
