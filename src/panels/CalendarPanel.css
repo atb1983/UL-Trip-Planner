@@ -151,11 +151,16 @@
    always-visible Today. The label is a BUTTON that opens the month/year
    picker — that dialog owns the YEAR steps, so this row carries three targets
    and leaves its width to the thumb (see the coarse-pointer block below). */
-.cp-nav { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cp-nav { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 .cp-nav-step {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 3px;
   background: var(--surface-1, rgba(255, 255, 255, 0.04));
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-sm, 8px);
+  flex-wrap: wrap;
+}
+.cp-nav-sep {
+  width: 1px; align-self: stretch; margin: 4px 2px;
+  background: var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 .cp-nav-step .cp-icon-btn { background: transparent; border-color: transparent; min-width: 34px; padding: 0 6px; font-size: 17px; }
 .cp-nav-step .cp-icon-btn:hover { background: rgba(255, 255, 255, 0.08); }
@@ -170,7 +175,7 @@
 .cp-nav-caret { font-size: 9px; line-height: 1; color: currentColor; opacity: 0.75; }
 .cp-nav-today {
   display: inline-flex; align-items: center; gap: 6px;
-  min-height: 32px; padding: 0 13px; cursor: pointer;
+  min-height: 32px; padding: 0 12px; margin-left: 2px; cursor: pointer;
   background: rgba(6, 182, 212, 0.14); color: var(--accent, #06b6d4);
   border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 99px;
   font-size: 12px; font-weight: 700; font-family: inherit;
@@ -199,9 +204,8 @@
 /* The month/year picker, anchored under the nav. Same card grammar as the ⋯
    menu so the two popovers read as one family. */
 .cp-picker {
-  /* Anchored to the nav's LEFT edge: that is where the label button sits, so
-     the card opens under the control the user pressed. */
-  position: absolute; left: 0; top: calc(100% + 8px); z-index: 6;
+  /* Anchored under the centered nav control cluster. */
+  position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% + 8px); z-index: 6;
   width: min(272px, 94%); display: flex; flex-direction: column; gap: 10px; padding: 12px;
   background: var(--surface-2, #0f1624); border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
   border-radius: var(--radius, 12px); box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
