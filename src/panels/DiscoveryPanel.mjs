@@ -1847,14 +1847,8 @@
       if (typeof globalShowToast === 'function') globalShowToast('⚠️ Set a home location first.', 'warning');
       return;
     }
-    // Read radius from hero pill (respects user's scan radius choice)
-    var radiusM = 50000;
-    try {
-      var radiusPill = slotEl.querySelector('#disc-hero-radius-btn .disc-hero-radius-val');
-      var radiusText = radiusPill ? radiusPill.textContent.trim() : '50 km';
-      var radiusMatch = (radiusText.match(/(\d+)/) || [])[1];
-      radiusM = (parseInt(radiusMatch, 10) || 50) * 1000;
-    } catch (_) {}
+    // Read scan radius (stored selection is authoritative; pill text is display-only)
+    var radiusM = (_readDiscoveryRadius() || 50) * 1000;
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('fetchNearbyLocations', home.lat, home.lon, true, radiusM, 'all')
         .then(function (landmarks) {
@@ -2246,11 +2240,8 @@
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ Set a home location first.', 'warning');
           return;
         }
-        // Get radius from the hero pill (default 50 km)
-        var radiusPill = slotEl.querySelector('#disc-hero-radius-btn .disc-hero-radius-val');
-        var radiusText = radiusPill ? radiusPill.textContent.trim() : '50 km';
-        var radiusMatch = (radiusText.match(/(\d+)/) || [])[1];
-        var radiusM = (parseInt(radiusMatch, 10) || 50) * 1000;
+        // Get scan radius (stored selection is authoritative; pill text is display-only)
+        var radiusM = (_readDiscoveryRadius() || 50) * 1000;
 
         // Show loading overlay — blocks all panel interaction. Reparent to
         // document.body + .disc-search-overlay--fullwindow so the overlay
@@ -2501,6 +2492,7 @@
                 var dist = parseFloat(cardItems[ci].getAttribute('data-dist')) || 0;
                 cardItems[ci].style.display = (dist <= maxDist) ? '' : 'none';
               }
+              radiusPill.setAttribute('aria-expanded', 'false');
               popover.remove();
             });
           })(items[ii]);

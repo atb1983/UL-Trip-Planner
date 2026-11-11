@@ -113,8 +113,9 @@
 .disc-hero-pill-val{color:var(--text-primary,#e5e7eb);font-weight:700;font-size:12px}
 /* Split search button: primary search + attached radius config control */
 .disc-search-split{display:inline-flex;align-items:stretch;border-radius:var(--radius,10px);overflow:hidden}
-.disc-search-split .disc-hero-add-btn{border-top-right-radius:0;border-bottom-right-radius:0;margin:0}
-.disc-search-split .disc-hero-pill{border-left:1px solid rgba(249,115,22,0.28);border-radius:0;border-top:1px solid rgba(249,115,22,0.35);border-right:1px solid rgba(249,115,22,0.35);border-bottom:1px solid rgba(249,115,22,0.35);background:rgba(249,115,22,0.12);padding:0 11px;color:#fed7aa}
+.disc-search-split .disc-hero-add-btn{border-top-right-radius:0;border-bottom-right-radius:0;border-right:0;margin:0}
+.disc-search-split .disc-hero-pill{border-left:1px solid rgba(249,115,22,0.28);border-radius:0;border-top:1px solid rgba(249,115,22,0.35);border-right:1px solid rgba(249,115,22,0.35);border-bottom:1px solid rgba(249,115,22,0.35);background:rgba(249,115,22,0.12);padding:0 11px;color:#fed7aa;box-shadow:none}
+.disc-search-split .disc-hero-pill:hover{border-top-right-radius:0;border-bottom-right-radius:0}
 .disc-hero-radius-btn[aria-expanded="true"]{background:rgba(249,115,22,0.22)}
 .disc-hero-radius-val{color:#fff7ed;font-weight:800;font-size:12px;line-height:1}
 .disc-hero-radius-caret{font-size:9px;color:#fdba74;margin-left:3px;line-height:1}
