@@ -1288,19 +1288,56 @@
     var v = _formDraft[key];
     return v == null ? '' : String(v);
   }
-  /** The tracks the numeric fields share.
+  /** Slider tracks for numeric fields.
    *
-   *  Wide enough for anything the product can describe — and wider than the
-   *  fixtures already in the suites — while still landing where a drag aims:
-   *  each track is ~200 positions, because a 0–100,000 km drag (the stored
-   *  limit) is a control nobody can use. The TEXT field beside each track is
-   *  what expresses anything past its end, and what keeps an already-stored
-   *  41.5 km (or a 3,000 km tour) reachable and saveable. */
+   *  Linear for days; exponential for distance/elevation so common short
+   *  runs/hikes get fine control while larger values remain reachable.
+   *  The text field still accepts precise values beyond the slider span. */
   var FIELD_RANGES = {
-    durationDays: { min: 1, max: 60, step: 1 },
-    distanceKm: { min: 0, max: 2000, step: 10 },
-    elevationGain: { min: 0, max: 10000, step: 50 },
+    durationDays: { min: 1, max: 60, step: 1, linear: true },
+    distanceKm: { min: 0, max: 300, step: 0.1, sliderMax: 1000, exp: 2.4 },
+    elevationGain: { min: 0, max: 5000, step: 1, sliderMax: 1000, exp: 2.2 },
   };
+
+  function _rangeSliderMax(range) {
+    return (range && range.linear) ? range.max : (range && range.sliderMax) || 1000;
+  }
+  function _rangeFromSlider(range, sliderVal) {
+    if (!range) return 0;
+    if (range.linear) return Number(sliderVal);
+    var sMax = _rangeSliderMax(range);
+    var n = Number(sliderVal);
+    if (!isFinite(n) || n <= 0) return range.min || 0;
+    var t = Math.min(1, Math.max(0, n / sMax));
+    var val = (range.min || 0) + ((range.max - (range.min || 0)) * Math.pow(t, range.exp || 2));
+    var step = range.step || 1;
+    if (step >= 1) val = Math.round(val / step) * step;
+    else val = Math.round(val / step) * step;
+    val = Math.min(range.max, Math.max(range.min || 0, val));
+    if (step >= 1) return Math.round(val);
+    return Math.round(val * 10) / 10;
+  }
+  function _rangeToSlider(range, value) {
+    if (!range) return 0;
+    if (range.linear) return String(Math.min(range.max, Math.max(range.min, Number(value))));
+    var sMax = _rangeSliderMax(range);
+    var v = Number(value);
+    if (!isFinite(v) || v <= (range.min || 0)) return 0;
+    var clamped = Math.min(range.max, Math.max(range.min || 0, v));
+    var span = (range.max - (range.min || 0)) || 1;
+    var t = (clamped - (range.min || 0)) / span;
+    var pos = sMax * Math.pow(Math.max(0, Math.min(1, t)), 1 / (range.exp || 2));
+    return String(Math.round(Math.min(sMax, Math.max(0, pos))));
+  }
+  function _formatRangeValue(range, value) {
+    var n = Number(value);
+    if (!isFinite(n)) return '';
+    if (range && range.step && range.step < 1) {
+      var s = String(Math.round(n * 10) / 10);
+      return s.replace(/\.0$/, '');
+    }
+    return String(Math.round(n));
+  }
 
   /**
    * The leading glyph on each form label.
@@ -1335,16 +1372,14 @@
     status: '\u{1F6A6}',      // 🚦 traffic light — the trip's state
     recurrence: '\u{1F501}',  // 🔁 repeat arrows — how often
   };
-  /** Where the thumb sits for the draft's own value: the value when the track
-   *  can show it, else the nearest end. A stored record may hold more than the
-   *  track spans, and the browser snaps a `range` value to its step — so a
-   *  41.5 km thumb sits at 40 while the text field still says 41.5. */
+  /** Where the thumb sits for the draft's own value (slider-space for
+   *  exponential ranges). Text field keeps the precise typed/stored value. */
   function _thumbValue(key, range) {
     var raw = String(_fieldValue(key)).trim();
-    if (!raw) return range.min;
+    if (!raw) return range && range.linear ? range.min : 0;
     var n = Number(raw);
-    if (!isFinite(n)) return range.min;
-    return String(Math.min(range.max, Math.max(range.min, n)));
+    if (!isFinite(n)) return range && range.linear ? range.min : 0;
+    return _rangeToSlider(range, n);
   }
   /** One labelled field. The label is a real `<label for>` with visible text
    *  — never a placeholder standing in for a name (§5.2).
