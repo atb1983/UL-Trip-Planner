@@ -1445,7 +1445,10 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
               '<button type="button" class="td-sticky-pin" id="td-sticky-pin" aria-pressed="true" aria-label="Keep the Create Trip bar pinned" title="Keep the Create Trip bar pinned" data-i18n-aria-label="designer.sticky.pin" data-i18n-title="designer.sticky.pin">📌</button>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.createAndPrep">🚀 CREATE TRIP & START PREP</button>' +
+          /* The CTA states the ACTION, not a slogan: sentence case, no emoji,
+             no "& START PREP" trailer (the next-step caption below already
+             names what follows the click). */
+          '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.createAndPrep">Create trip</button>' +
           '<div class="td-sticky-next" id="td-sticky-next" data-i18n="designer.action.nextStepsHint">Next step: brief the weather and confirm the forecast</div>' +
           '<div class="td-sticky-hint" id="td-sticky-hint" aria-live="polite"></div>' +
         '</div>' +
