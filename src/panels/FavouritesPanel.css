@@ -8,13 +8,14 @@
 .fav-v2-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:16px;flex-wrap:wrap}
 .fav-v2-header > *{margin-top:0;margin-bottom:0}
 .fav-v2-header button,.fav-v2-header input,.fav-v2-header label{margin:0}
-.fav-v2-hero{position:relative;background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#ec4899) 30%,transparent) 0%,color-mix(in srgb,#0ea5e9 18%,transparent) 50%,color-mix(in srgb,#a855f7 22%,transparent) 100%);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#ec4899) 42%,transparent);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;flex-direction:column;align-items:stretch;gap:0;flex:1;min-width:260px}
+.fav-v2-hero{position:relative;--panel-hero-tint:#c08aa3;background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#c08aa3) 14%,transparent) 0%,rgba(255,255,255,0.02) 100%);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#c08aa3) 22%,transparent);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;flex-direction:column;align-items:stretch;gap:0;flex:1;min-width:260px}
+.fav-v2-hero.panel-hero-tinted.panel-hero-tint--pink{--panel-hero-tint:#c08aa3}
 /* Favourites hero: keep the tint line removed (explicit user request) even
    though the shared .panel-hero-tinted::before now paints a rounded one. */
 .fav-v2-hero.panel-hero-tinted::before{border-top-color:transparent}
 .fav-v2-hero-top{display:flex;align-items:center;gap:16px}
 .fav-v2-hero-top button{margin:0}
-.fav-v2-hero-ico{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}
+.fav-v2-hero-ico{width:64px;height:64px;border-radius:18px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:none}
 .fav-v2-hero-ico .sheet-title-icon-img{width:52px;height:52px}
 .fav-v2-hero-body{flex:1;min-width:0}
 .fav-v2-hero-title{font-family:'Sora',sans-serif;font-weight:800;font-size:16px;margin-bottom:4px;color:var(--text-primary,#f8fafc)}
@@ -29,10 +30,10 @@
 /* Home Base label + value stack in two right-aligned rows (user request).
    The fullscreen rule below sets display:flex, so the column direction
    must live on the base rule or the two sit side by side. */
-.fav-v2-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.28);display:flex;flex-direction:column;align-items:flex-end}
-.fav-v2-hero-home:hover{background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.50)}
+.fav-v2-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;align-items:flex-end}
+.fav-v2-hero-home:hover{background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.20)}
 .fav-v2-hero-home:active{transform:scale(0.97)}
-.fav-v2-hero-home:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.fav-v2-hero-home:focus-visible{outline:2px solid rgba(192,138,163,0.55);outline-offset:2px}
 
 
 
@@ -85,10 +86,12 @@
 .fav-v2-table-cat{font-size:11px;color:var(--text-secondary,#94a3b8)}
 
 
-.fav-v2-hero-accent{color:var(--accent,#06b6d4)}
-.fav-v2-hero-warning{color:var(--warning,#f59e0b)}.fav-v2-hero-home-label{display:block;font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
+.fav-v2-hero-accent{color:var(--text-primary,#e5e7eb)}
+.fav-v2-hero-warning{color:var(--text-secondary,#cbd5e1)}.fav-v2-hero-home-label{display:block;font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
 .fav-v2-hero-home-val{display:block;color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}
-.panel-btn.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border:1px solid rgba(6,182,212,0.30);padding-left:14px}
+.panel-btn.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border:1px solid rgba(255,255,255,0.16);padding-left:14px;background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc);box-shadow:none}
+.fav-v2-hero .panel-btn.fav-v2-hero-add-btn:hover{background:rgba(255,255,255,0.13);border-color:rgba(255,255,255,0.24);filter:none}
+.fav-v2-hero .panel-btn.fav-v2-hero-add-btn:focus-visible{outline:2px solid rgba(192,138,163,0.55);outline-offset:2px}
 
 /* ── Two-column hero: banner left + base-location map tile right ── */
 .fav-v2-hero-row{display:flex;align-items:stretch;gap:14px;flex-wrap:wrap;flex:1;min-width:0}
