@@ -53,6 +53,7 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
     state.intensity = intensity;
     tdRefreshCompletion(canvasEl, state);
     tdScheduleInspectorRefresh(canvasEl);
+    if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
   };
 
   for (let i = 0; i < activityOpts.length; i++) {
