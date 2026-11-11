@@ -2066,21 +2066,16 @@ function _tripDetailNum(trip, keys) {
    * Trip hero (`at.cta.startTrip`) and flips the trip to active on trail.
    */
   /**
-   * Is this trip RUNNING today? The calendar's own classification compares the
-   * local calendar day against the trip's range and an explicit `inProgress`
-   * marker, so the trip-detail CTA states the same fact the digest row states
-   * (user request 2026-11: "if detecting current trip here instead of start it
-   * should say resume, and allow us to resume the trip").
+   * Is this trip the actively running/current trip (resumable in Active Trip)?
+   * Distinct from a planned event that merely happens today.
    */
   function _tripIsCurrent(trip) {
     if (!trip) return false;
-    if (trip.status === 'inProgress' || trip.status === 'active') return true;
-    var start = typeof trip.startDate === 'string' ? trip.startDate : '';
-    if (!start) return false;
-    var end = (typeof trip.endDate === 'string' && trip.endDate) ? trip.endDate : start;
-    var d = new Date();
-    var today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    return start <= today && end >= today;
+    // Explicit active/in-progress state means this is the running trip intent.
+    if (trip.status === 'inProgress' || trip.status === 'active' || trip._isActiveTrip) return true;
+    // Logged/completed records are not resumable active trips.
+    if (trip._isLoggedTrip || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt) return false;
+    return false;
   }
 
   function _tripIsPast(trip) {

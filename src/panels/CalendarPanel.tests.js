@@ -512,8 +512,8 @@ async function runStatusTests(t) {
     'a trip that ended before today is "past"'
   );
   t.assert(
-    classify('Current') === 'current',
-    'a trip that started before or on today and has not ended is "current"'
+    classify('Current') === 'today',
+    'a trip that started before or on today and has not ended is "today" (scheduled today, not actively running)'
   );
   t.assert(
     classify('Future') === 'future',
@@ -542,8 +542,8 @@ async function runStatusTests(t) {
   });
   const ev2 = win2.CalendarPanel.readEvents()[0];
   t.assert(
-    win2.CalendarPanel.statusOf(ev2) === 'current',
-    'a trip that started yesterday and ends tomorrow is CURRENT, not past'
+    win2.CalendarPanel.statusOf(ev2) === 'today',
+    'a trip that started yesterday and ends tomorrow is TODAY (scheduled, not an actively running trip), not past'
   );
 }
 
@@ -896,8 +896,8 @@ async function runExclusiveEndTests(t) {
   const onTheDay = build({ overrides: { fixedToday: new Date('2099-10-31') } });
   const theDayEv = onTheDay.win.CalendarPanel.readEvents()[0];
   t.assert(
-    onTheDay.win.CalendarPanel.statusOf(theDayEv) === 'current',
-    'on Oct 31 the 1-day trip is CURRENT'
+    onTheDay.win.CalendarPanel.statusOf(theDayEv) === 'today',
+    'on Oct 31 the 1-day trip is TODAY (scheduled that day)'
   );
   const theNextDay = build({ overrides: { fixedToday: new Date('2099-11-01') } });
   const nextEv = theNextDay.win.CalendarPanel.readEvents()[0];
