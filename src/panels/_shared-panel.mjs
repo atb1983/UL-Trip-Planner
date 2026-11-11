@@ -2225,19 +2225,41 @@ function _tripDetailNum(trip, keys) {
           closeMore();
           try {
             var inspector = window.globalRightInspector;
-            if (inspector && typeof inspector.closeSubPanel === 'function') inspector.closeSubPanel();
+            // Open Trip History panel (same destination as "Open Full Trip History")
             if (typeof window.globalShowPanel === 'function') {
               window.globalShowPanel('history');
             } else if (inspector && typeof inspector.open === 'function') {
               inspector.open('trip-history');
             }
+            // Expand to full history view, then open this trip's history details.
             setTimeout(function () {
               try {
-                if (window._sharedPanel && typeof window._sharedPanel.openTripDetail === 'function') {
+                var wrapper = null;
+                if (typeof document !== 'undefined') {
+                  // Prefer the wrapper hosting the history panel slot if present
+                  var slot = document.querySelector('[data-panel-id="trip-history"], [data-tab-id="trip-history"], #trip-history-panel, .trip-history-panel');
+                  if (slot && slot.closest) wrapper = slot.closest('.rail-sheet-wrapper');
+                  if (!wrapper) wrapper = document.querySelector('.rail-sheet-wrapper');
+                }
+                if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
+              } catch (_) {}
+              try {
+                var insp = window.globalRightInspector;
+                var opened = false;
+                if (insp && typeof insp.openSubPanel === 'function') {
+                  try {
+                    opened = !!insp.openSubPanel('journal', {
+                      title: (typeof t === 'function' ? t('widget.trip.detailsTitle', 'Trip Details') : 'Trip Details'),
+                      icon: '📓',
+                      props: { mode: 'summary', readOnly: true, trip: trip }
+                    });
+                  } catch (_) { opened = false; }
+                }
+                if (!opened && window._sharedPanel && typeof window._sharedPanel.openTripDetail === 'function') {
                   window._sharedPanel.openTripDetail(trip, { isLogged: true });
                 }
               } catch (_) {}
-            }, 60);
+            }, 80);
           } catch (_) { /* best-effort navigation */ }
         });
       }
