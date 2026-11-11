@@ -578,7 +578,7 @@ function _fetchLunarLocationData(slotEl) {
       if (todayEntry && (todayEntry.moonrise || todayEntry.moonset)) {
         var rise = todayEntry.moonrise || '--:--';
         var set = todayEntry.moonset || '--:--';
-        riseSetEl.innerHTML = '<span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> <span><b>' + _lunarT('lunar.moonrise', 'Moonrise') + '</b> ' + _esc(rise) + '</span> <span class="lunar-set-icon" aria-hidden="true">🌙↓</span> <span><b>' + _lunarT('lunar.moonset', 'Moonset') + '</b> ' + _esc(set) + '</span> <span class="lunar-loc-badge" title="Location-based data">📍</span>';
+        riseSetEl.innerHTML = '<span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> <span><b>' + _lunarT('lunar.moonrise', 'Moonrise') + '</b> ' + _esc(rise) + '</span> <span class="lunar-set-icon" aria-hidden="true">🌙↓</span> <span><b>' + _lunarT('lunar.moonset', 'Moonset') + '</b> ' + _esc(set) + '</span>';
         // Update the warning chip to show success
         var warnChip = slotEl.querySelector('#lunar-loc-warning');
         if (warnChip) {
@@ -587,7 +587,7 @@ function _fetchLunarLocationData(slotEl) {
         }
       } else {
         // Data came back but no rise/set — show generic with note
-        riseSetEl.innerHTML = riseSetEl.innerHTML + ' <span class="lunar-loc-badge" title="Approximate times">⚙️</span>';
+        riseSetEl.innerHTML = riseSetEl.innerHTML + '';
       }
     })
     .catch(function () {
