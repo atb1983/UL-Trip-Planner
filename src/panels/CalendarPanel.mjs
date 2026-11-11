@@ -1126,7 +1126,7 @@
     }
     var label = _t('panel.calendar.exportTrip', 'Add to calendar');
     return '<button type="button" class="' + cls + '" data-cp-export-trip="' + _escAttr(ev.id) + '"'
-      + ' title="' + _escAttr(label) + '" aria-label="' + _escAttr(label) + '">&#8599;</button>';
+      + ' title="' + _escAttr(label) + '" aria-label="' + _escAttr(label) + '">📅</button>';
   }
   function _emptyHtml() {
     var msg = _events.length
