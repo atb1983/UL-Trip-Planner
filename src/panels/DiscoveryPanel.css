@@ -201,8 +201,16 @@
 .disc-card .panel-card-hero{height:132px;position:relative;z-index:1}
 .disc-card .panel-card-body{padding:12px 14px}
 .disc-card .panel-icon-btn-sm{width:32px;height:32px;border-radius:8px}
-/* Always-visible checkbox — mockup shows it, primitives hide until hover */
-.disc-card .panel-card-chk{opacity:1;pointer-events:auto}
+/* Selection stays out of the way until the card is hovered or a control in it
+   has keyboard focus. A checked box and touch devices (no hover) keep it
+   visible, so an active selection is never hidden. */
+.disc-card .panel-card-chk{opacity:0;pointer-events:none}
+.disc-card:hover .panel-card-chk,
+.disc-card:focus-within .panel-card-chk,
+.disc-card .panel-card-chk.checked{opacity:1;pointer-events:auto}
+@media (hover: none){
+  .disc-card .panel-card-chk{opacity:1;pointer-events:auto}
+}
 .disc-card.has-cb .panel-card-badge--cat{left:42px}
 /* Checked checkbox — white background (matches the mockup dp-card-cb
    checked state; the primitives use an accent-cyan fill). The dark ✓
@@ -247,8 +255,16 @@
 .disc-table-cell{display:flex;align-items:center}
 .disc-th-narrow{width:44px}
 .disc-row-cb{width:44px}
-/* Table row checkbox — always visible, matches mockup dp-card-cb in table */
-.disc-row-cb .panel-card-chk{position:static;background:transparent;border-color:rgba(255,255,255,0.12);opacity:1;pointer-events:auto}
+/* Table row checkbox — same reveal contract as the grid cards: hidden until
+   the row is hovered/focused, but never hidden while checked and always
+   visible on touch. */
+.disc-row-cb .panel-card-chk{position:static;background:transparent;border-color:rgba(255,255,255,0.12);opacity:0;pointer-events:none}
+.disc-card-item:hover .disc-row-cb .panel-card-chk,
+.disc-card-item:focus-within .disc-row-cb .panel-card-chk,
+.disc-card-item .disc-row-cb .panel-card-chk.checked{opacity:1;pointer-events:auto}
+@media (hover: none){
+  .disc-row-cb .panel-card-chk{opacity:1;pointer-events:auto}
+}
 
 /* Sortable table column headers — every column sorts on click; the active
    column gets the accent tint + direction arrow. */

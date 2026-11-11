@@ -119,6 +119,19 @@ function run() {
   t.assert(src.indexOf('_applyGroupBy') === -1,
     'the class-visibility _applyGroupBy hack is gone (group-by is render-level)');
 
+  // Selection is not permanent chrome: the checkbox is revealed by hovering
+  // the card/row or by keyboard focus, stays visible when checked, and is
+  // always visible on touch (no hover state).
+  const css = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.css'), 'utf8');
+  t.assert(/\.disc-card \.panel-card-chk\{opacity:0;pointer-events:none\}/.test(css),
+    'grid card checkbox is hidden until the card is hovered/focused');
+  t.assert(/\.disc-card:hover \.panel-card-chk,[\s\S]*?\.disc-card \.panel-card-chk\.checked\{opacity:1/.test(css),
+    'hover, keyboard focus, and checked state reveal the grid checkbox');
+  t.assert(/\.disc-row-cb \.panel-card-chk\{[^}]*opacity:0;pointer-events:none\}/.test(css),
+    'table row checkbox is hidden until the row is hovered/focused');
+  t.assert(/@media \(hover: none\)\{\s*\.disc-row-cb \.panel-card-chk\{opacity:1/.test(css),
+    'touch devices keep the table checkbox visible (no hover state)');
+
   if (!t.report()) process.exit(1);
 }
 
