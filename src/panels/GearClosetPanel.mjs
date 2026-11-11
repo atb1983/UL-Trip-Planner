@@ -865,7 +865,7 @@
       + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '" aria-label="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '">' + _esc(item.brand || '—') + '</button></td>'
       + '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>'
       + '<td class="gc-td-wt"><button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editWeight', 'Edit weight (grams)') + '" aria-label="' + _t('panel.gearCloset.editWeightAria', 'Edit weight in grams') + '">' + _fmtWeight(w) + '</button></td>'
-      + '<td class="gc-td-temp" title="' + _esc(_t('panel.gearCloset.tempTitle', 'Best for temperature')) + '">' + _esc(tempLabel) + '</td>'
+      + '<td class="gc-td-temp" title="' + _esc(tempCell.title || _t('panel.gearCloset.tempTitle', 'Best for temperature')) + '">' + tempCell.html + '</td>'
       + (linkUrl
           ? '<td class="gc-td-link"><a class="gc-td-link-ico" href="' + _esc(linkUrl) + '" target="_blank" rel="noopener noreferrer" title="' + _t('panel.gearCloset.openProductPage', 'Open product page') + '" aria-label="' + _t('panel.gearCloset.openProductPageAria', 'Open product page of') + ' ' + _esc(item.name || item.displayName || 'item') + '">🔗</a></td>'
           : '<td class="gc-td-link"></td>')
