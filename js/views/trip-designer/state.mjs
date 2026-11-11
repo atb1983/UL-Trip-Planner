@@ -80,7 +80,7 @@ globalThis.HEADER_TEMPLATE = `
 globalThis.PRESETS_BANNER_TEMPLATE = `
 <section class="presets-banner" aria-label="Quick trip presets" data-i18n-aria-label="designer.presets.label" id="td-presets-banner">
   <div class="presets-banner-h" id="td-presets-toggle" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle quick presets" data-i18n-aria-label="designer.presets.toggleAria">
-    <span class="presets-banner-title">⚡ Quick Presets</span>
+    <span class="presets-banner-title"><span class="presets-banner-ico" aria-hidden="true">⚡</span> <span data-i18n="designer.presets.title">Quick Trip Presets</span></span>
     <!-- Starting-point gate hint: an OVERLAY that floats above the
          banner (CSS positions it absolutely over the title) while the
          banner is the ACTIVE gate — fresh plan / after Reset. Bigger than
@@ -88,7 +88,7 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
          aria-hidden: decorative; the banner header is the toggle. -->
     <span class="td-gate-hint" id="td-gate-hint" aria-hidden="true">👇 <span data-i18n="designer.presets.startHere">Start here</span></span>
     <span class="td-preset-picked" id="td-preset-picked" hidden></span>
-    <span class="td-preset-notset" id="td-preset-notset" hidden>— Not set</span>
+    <span class="td-preset-notset" id="td-preset-notset" data-i18n="designer.presets.notSet" hidden>— Not set</span>
     <button type="button" class="td-presets-config-btn" id="td-presets-config" aria-label="Idea settings" title="Idea settings" data-i18n-aria-label="designer.presets.configAria" data-i18n-title="designer.presets.configAria"><span class="td-presets-config-ico" aria-hidden="true">⚙️</span></button>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>

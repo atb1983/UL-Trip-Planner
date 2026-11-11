@@ -1011,6 +1011,8 @@ function minimalI18nDict() {
     'designer.where.dest.clear': { en: 'Clear end point', es: 'Borrar punto final' },
     'designer.where.dest.cleared': { en: 'End point cleared', es: 'Punto final borrado' },
     'designer.presets.startHere': { en: 'Start here', es: 'Empieza aquí' },
+    'designer.presets.title': { en: 'Quick Trip Presets', es: 'Preajustes rápidos' },
+    'designer.presets.notSet': { en: '— Not set', es: '— Sin definir' },
     'designer.where.dest.empty': { en: 'Add end point (optional)', es: 'Añadir punto final (opcional)' },
     'designer.picker.origin.title': { en: 'Set start point', es: 'Fijar punto de inicio' },
     'designer.picker.dest.title': { en: 'Set end point', es: 'Fijar punto final' },
@@ -1138,6 +1140,10 @@ async function runTests() {
       // Conditions Preview remaining-daylight suffix + per-day context.
       'designer.env.afterSunset',
       'designer.env.perDay',
+      // The start band's heading and gate state are visible chrome — they were
+      // the only hardcoded English strings left in the first screen.
+      'designer.presets.title',
+      'designer.presets.notSet',
     ];
     for (const key of requiredKeys) {
       const keyRe = new RegExp("'" + key.replace(/\./g, '\\.') + "'");
@@ -1156,6 +1162,12 @@ async function runTests() {
       'sticky label ES is "Tu viaje"');
     t.assert(/td-sticky-label[^\n]*>Your trip</.test(mjsSrc),
       'sticky label template fallback is "Your trip"');
+    t.assert(/data-i18n="designer\.presets\.title">Quick Trip Presets</.test(mjsSrc),
+      'the presets heading is translated (it used to be hardcoded English)');
+    t.assert(/id="td-preset-notset"[^>]*data-i18n="designer\.presets\.notSet"/.test(mjsSrc),
+      'the gate state label is translated too');
+    t.assert(/\.presets-banner \{[^}]*margin-bottom: 16px/.test(htmlSrc),
+      'the start band keeps the canvas 16px rhythm below it');
   });
 
   // Group 3 — Mount fills the canvas with header + 4 sections.
