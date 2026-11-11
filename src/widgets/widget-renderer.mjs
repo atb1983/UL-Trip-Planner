@@ -326,13 +326,17 @@
         var isSelected = !!(_wgSel && _wgSel.has(w.id));
         return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + (isSelected ? ' wg-card--selected' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="' + (locked ? '-1' : '0') + '" role="button" aria-label="' + _escHtml(_wLabel(w)) + ' — ' + S.t('widget.gallery.clickToPreview', 'Click to preview') + '">'
           + '<div class="wg-card-head">'
+          // The selection control leads the row (user request) and is revealed
+          // on hover, so the widget's icon is still the first thing read at
+          // rest. It keeps its slot while hidden (see .wg-card .wg-select-check)
+          // so showing it never shifts the icon.
+          + '<button type="button" class="wg-select-check' + (isSelected ? ' is-selected' : '') + '" data-select-widget="' + w.id + '" aria-pressed="' + (isSelected ? 'true' : 'false') + '" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(_wLabel(w)) + '" title="' + S.t('widget.gallery.select', 'Select') + '"' + (locked ? ' disabled' : '') + '><span class="wg-select-check-box" aria-hidden="true"></span></button>'
            + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + _pluginIconHtml(w.icon, w.pluginId, w.id) + '</div>'
           + '<div class="wg-card-info">'
           + '<div class="wg-card-name">' + _wLabel(w) + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(_wDesc(w)) + '</div>'
           + '<div class="wg-card-preview-hint" aria-hidden="true"><span class="wg-card-preview-ico">👁</span> ' + S.t('widget.gallery.clickToPreview', 'Click to preview') + '</div>'
           + '</div>'
-          + '<button type="button" class="wg-select-check' + (isSelected ? ' is-selected' : '') + '" data-select-widget="' + w.id + '" aria-pressed="' + (isSelected ? 'true' : 'false') + '" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(_wLabel(w)) + '" title="' + S.t('widget.gallery.select', 'Select') + '"' + (locked ? ' disabled' : '') + '><span class="wg-select-check-box" aria-hidden="true"></span></button>'
           + '</div>'
           + _buildScopesBlock(w, visState, locked)
           + '</div>';
