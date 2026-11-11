@@ -5532,6 +5532,14 @@
     .ha-row2 { transition: none; }
   }
 
+  /* One start reading, not two. The badge beside the title states the start
+     day and time at rest; the WHEN pair in the hover row would restate the
+     same date one hover later. The pair keeps its duration half, and the chip
+     comes back when no badge is shown (no start date). */
+  .at-hero:has(.at-hero-start:not([hidden])) #at-hero-chips [data-chip="start"] {
+    display: none;
+  }
+
   /* ── Compact weather capsule (user request) ────────────────────
      The telemetry capsule's weather cell is the densest thing in the hero
      (icon + "Now" tag + temperature + warning bell). It states that reading

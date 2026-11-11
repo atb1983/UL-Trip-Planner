@@ -3078,6 +3078,11 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   tester.assert(ct.indexOf('at-hero-state-badge') === -1,
     'no trip-state capsule markup — the roadmap below owns the stage');
   tester.assert(titleIdx !== -1, 'the surface title is still there');
+  tester.assert(ct.includes('<p class="at-canvas-title"'),
+    'the surface name is a label, not a second heading above the trip title');
+  tester.assert(/\.at-hero:has\(\.at-hero-start:not\(\[hidden\]\)\)[\s\S]{0,140}?\[data-chip="start"\]/.test(
+    fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
+    'the hover row drops the start chip while the start badge already states it');
   tester.assert(!ct.includes('at-hero-meta'), 'hero meta sub-note removed');
 
   // The head is ONE navigation unit: the ways out, then the thing you are
