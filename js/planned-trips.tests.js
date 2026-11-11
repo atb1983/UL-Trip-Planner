@@ -142,13 +142,13 @@ async function run() {
     const rec = PT.normalize({
       name: '  Picos traverse  ', activity: 'hiking', startDate: DAY(30),
       durationDays: '4', distanceKm: '41.5', elevationGain: 1200,
-      location: ' Picos de Europa ', notes: ' late season ',
+      location: ' Picos de Europa ', description: ' late season ',
       userId: 'attacker', _id: 'nope', createdAt: 'nope',
     });
     t(rec && rec.name === 'Picos traverse', 'the name is trimmed');
     t(rec.durationDays === 4 && rec.distanceKm === 41.5 && rec.elevationGain === 1200,
       'typed numbers become numbers');
-    t(rec.location === 'Picos de Europa' && rec.notes === 'late season', 'text fields are trimmed');
+    t(rec.location === 'Picos de Europa' && rec.description === 'late season', 'text fields are trimmed');
     t(rec.userId === undefined && rec._id === undefined && rec.createdAt === undefined,
       'a client-supplied identity/audit field is not carried into the record');
     t(typeof rec.id === 'string' && rec.id.length > 0, 'an id is generated when none is given');

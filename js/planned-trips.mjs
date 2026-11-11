@@ -75,7 +75,7 @@ const NUMERIC_FIELDS = [
 const TEXT_FIELDS = [
   { key: 'activity', max: 60 },
   { key: 'location', max: 200 },
-  { key: 'notes', max: 2000 },
+  { key: 'description', max: 2000 },
 ];
 
 /** Fixed color palette for trip labels — drawn from the existing design-token
@@ -277,7 +277,9 @@ function normalize(raw) {
     if (n !== null) record[field.key] = n;
   }
   for (const field of TEXT_FIELDS) {
-    const v = cleanText(raw[field.key], field.max);
+    let source = raw[field.key];
+    if (field.key === 'description' && (source == null || source === '')) source = raw.notes;
+    const v = cleanText(source, field.max);
     if (v) record[field.key] = v;
   }
   return record;

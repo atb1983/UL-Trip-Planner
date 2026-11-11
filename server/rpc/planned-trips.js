@@ -67,7 +67,8 @@ function toPlannedTripDto(doc) {
   if (typeof doc.distanceKm === 'number' && isFinite(doc.distanceKm)) dto.distanceKm = doc.distanceKm;
   if (typeof doc.elevationGain === 'number' && isFinite(doc.elevationGain)) dto.elevationGain = doc.elevationGain;
   if (doc.location) dto.location = doc.location;
-  if (doc.notes) dto.notes = doc.notes;
+  var description = doc.description || doc.notes;
+  if (description) dto.description = String(description);
   return dto;
 }
 
@@ -98,7 +99,8 @@ function toDocument(trip, userId, now) {
   if (typeof trip.distanceKm === 'number') doc.distanceKm = trip.distanceKm;
   if (typeof trip.elevationGain === 'number') doc.elevationGain = trip.elevationGain;
   if (trip.location) doc.location = String(trip.location).trim();
-  if (trip.notes) doc.notes = String(trip.notes).trim();
+  var description = trip.description != null ? trip.description : trip.notes;
+  if (description) doc.description = String(description).trim();
   return doc;
 }
 
@@ -160,12 +162,13 @@ function createPlannedTripsHandler({ getDb, now = () => new Date() }) {
               distanceKm: doc.distanceKm,
               elevationGain: doc.elevationGain,
               location: doc.location,
-              notes: doc.notes,
+              description: doc.description,
               color: doc.color,
               remind: doc.remind,
               status: doc.status,
               recurrence: doc.recurrence,
             },
+            $unset: { notes: "" },
             $setOnInsert: { userId, id: doc.id, createdAt: doc.createdAt },
           },
           { upsert: true },

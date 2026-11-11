@@ -1353,7 +1353,7 @@
     durationDays: '\u{1F4C6}', // 📆 tear-off calendar — the span (details)
     distanceKm: '\u{1F4CF}', // 📏 straight ruler
     elevationGain: '\u{1F97E}', // 🥾 hiking boot — the climb, not a mountain glyph
-    notes: '\u{1F4DD}',      // 📝 memo
+    description: '\u{1F4DD}',      // 📝 description
     color: '\u{1F3A8}',       // 🎨 artist palette — explicit colour override
     remind: '\u{23F0}',       // ⏰ alarm clock — when to be reminded
     status: '\u{1F6A6}',      // 🚦 traffic light — the trip's state
@@ -1454,7 +1454,7 @@
         + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
         + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm })
         + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain })
-        + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000, ico: FIELD_ICO.notes })
+        + _fieldHtml('description', 'panel.calendar.fieldDescription', 'Description', { maxlength: 2000, ico: FIELD_ICO.description })
         + '<label class="cp-field" for="cp-f-remind">'
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.remind) + '</span>' + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'
         + '<select class="cp-input" id="cp-f-remind" name="cp-f-remind" data-cp-field="remind">'
@@ -1513,7 +1513,7 @@
       startDate: start,
       endDate: start,
       durationDays: '1',
-      distanceKm: '', elevationGain: '', location: '', notes: '',
+      distanceKm: '', elevationGain: '', location: '', description: '',
       // Explicit colour override; empty means "use the type's default colour".
       color: '', remind: '', status: 'planned', recurrence: '',
     };
@@ -1539,7 +1539,7 @@
     // place the user already stored the first time they edited the name. Do not
     // "clean this up" — a new trip simply never sets it.
     draft.location = String(rec.location || '');
-    draft.notes = String(rec.notes || '');
+    draft.description = String((rec.description != null ? rec.description : rec.notes) || '');
     // End date is primary in the form; derive from duration/start for legacy
     // records that only have startDate+durationDays.
     if (rec.endDate && /^\d{4}-\d{2}-\d{2}$/.test(String(rec.endDate))) {
@@ -1793,8 +1793,8 @@
     // pre-fills it as '' and so never writes the key.
     var place = String(_fieldValue('location')).trim();
     if (place) record.location = place;
-    var notes = String(_fieldValue('notes')).trim();
-    if (notes) record.notes = notes;
+    var description = String(_fieldValue('description')).trim();
+    if (description) record.description = description;
     return record;
   }
   function _saveForm(slot) {

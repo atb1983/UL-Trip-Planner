@@ -225,6 +225,7 @@ const plannedTrip = z.strictObject({
   distanceKm: z.number().finite().min(0).max(100000).optional(),
   elevationGain: z.number().finite().min(0).max(30000).optional(),
   location: z.string().trim().max(200).optional(),
+  description: z.string().max(2000).optional(),
   notes: z.string().max(2000).optional(),
   // A fixed palette key, not a free colour — colour is never the only meaning.
   color: z.enum(['accent', 'success', 'warning', 'critical', 'indigo', 'purple']).optional(),
