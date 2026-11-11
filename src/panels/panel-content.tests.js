@@ -1957,6 +1957,20 @@ async function runTests() {
     // that the retired toolbar chip needed.
     t.assert(/\.stats-hero-pills \.stats-hero-stat \{[\s\S]*?width:\s*auto;/.test(statsCss),
       'hero pills nullify the legacy button width leak (fit to content)');
+    // User request 2026-11: the stats surface was "a bit loud" — four accent
+    // hues on borders, figures, metric tiles and icon chips. The quiet pass
+    // neutralises that chrome but scopes itself to the Stats containers so the
+    // Achievements pills (which reuse .stats-hero-stat) keep their own skin.
+    t.assert(statsCss.indexOf('.stats-hero-v2 .stats-hero-stat strong{color:var(--text-primary,#f8fafc)') !== -1
+      && statsCss.indexOf('.stats-hero-v2 .stats-hs-purple strong{color:var(--text-primary,#f8fafc)}') !== -1
+      && statsCss.indexOf('.stats-hero-v2 .stats-hs-cyan strong,') !== -1,
+      'stats hero pills carry one neutral figure across all four accents');
+    t.assert(statsCss.indexOf('.stats-container:has(.stats-hero-v2) .stats-condensed-metric::before{background:rgba(255,255,255,.10)}') !== -1
+      && statsCss.indexOf('.stats-container:has(.stats-hero-v2) .stats-cm-val-amber{color:var(--text-primary,#f8fafc)}') !== -1,
+      'condensed metric tiles share one neutral hairline and neutral figures');
+    t.assert(statsCss.indexOf('.stats-container:has(.stats-hero-v2) .stats-condensed-level{') !== -1
+      && statsCss.indexOf('.stats-container:has(.stats-hero-v2) .stats-ss-ico{') !== -1,
+      'the level pill and the summary icons use one quiet chip, scoped to Stats only');
     // User request: the category chips (🌟 Todo…) must not be pushed down by
     // the legacy _forms.css `button { margin-top:25px; width:100% }` leak.
     t.assert(/\.stats-cat-chip \{[\s\S]*?margin:\s*0;[\s\S]*?width:\s*auto;/.test(statsCss),
