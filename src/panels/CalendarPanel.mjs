@@ -561,6 +561,89 @@
     for (var i = 0; i < trips.length; i++) _planRecord(trips[i], false, TC, out, seen);
     var future = _plannedRecords();
     for (var f = 0; f < future.length; f++) _planRecord(future[f], true, TC, out, seen);
+
+    // Dedupe linked planned/logged/active representations of the same trip.
+    // A trip started from a planned event/occurrence carries sourcePlannedTripId
+    // and (for recurring occurrences) sourceOccurrenceDate on the running/logged
+    // record; the planned occurrence itself may also be present. Collapse all
+    // linked representations into one, preferring the actively running/current
+    // one, then logged, then planned.
+    try {
+      var todayD = _todayMs();
+      function evLinkKeys(ev) {
+        var keys = [];
+        if (!ev) return keys;
+        var tr = ev.trip || {};
+        var srcId = String(tr.sourcePlannedTripId || tr.plannedTripId || ev.sourcePlannedTripId || '').split('@occ@')[0].trim();
+        var occDate = String(tr.sourceOccurrenceDate || tr.occurrenceKey || tr.occurrenceDate || ev.sourceOccurrenceDate || ev.occurrenceKey || ev.occurrenceDate || '').trim();
+        if (!occDate && ev.id && String(ev.id).indexOf('@occ@') !== -1) {
+          var parts = String(ev.id).split('@occ@');
+          if (!srcId) srcId = String(parts[0] || '').trim();
+          occDate = String(parts[1] || '').trim();
+        }
+        if (!occDate && ev.planned && ev.occurrenceKey) occDate = String(ev.occurrenceKey).trim();
+        if (srcId && occDate) keys.push('occ:' + srcId + '@' + occDate);
+        else if (srcId) keys.push('plan:' + srcId);
+        if (ev.planned && ev.baseId && ev.occurrenceKey) keys.push('occ:' + String(ev.baseId).split('@occ@')[0] + '@' + String(ev.occurrenceKey));
+        if (ev.planned && tr && tr.linkedLogId) keys.push('log:' + String(tr.linkedLogId));
+        if (!ev.planned) {
+          var lid = String(tr.id || tr.tripId || tr._id || ev.id || '').trim();
+          if (lid) keys.push('log:' + lid);
+        }
+        return keys;
+      }
+      function evRank(ev) {
+        var st = _classify(ev, todayD);
+        var active = (st === 'current' || String(ev.status || '') === 'inProgress' || String(ev.status || '') === 'active') ? 1 : 0;
+        var logged = (!ev.planned && st !== 'future' && st !== 'undated') ? 1 : 0;
+        var score = active ? 300 : (logged ? 200 : 100);
+        if (st === 'today') score += 10;
+        if (st === 'future') score += 5;
+        return score;
+      }
+      function mergeLinked(keep, other) {
+        if (!keep || !other || keep === other) return;
+        var kt = keep.trip || (keep.trip = {});
+        var ot = other.trip || {};
+        if (!kt.sourcePlannedTripId && (ot.sourcePlannedTripId || ot.plannedTripId)) kt.sourcePlannedTripId = String(ot.sourcePlannedTripId || ot.plannedTripId);
+        if (!kt.sourceOccurrenceDate && (ot.sourceOccurrenceDate || ot.occurrenceKey || ot.occurrenceDate)) kt.sourceOccurrenceDate = String(ot.sourceOccurrenceDate || ot.occurrenceKey || ot.occurrenceDate);
+        if (!keep.sourcePlannedTripId && (other.sourcePlannedTripId || kt.sourcePlannedTripId)) keep.sourcePlannedTripId = String(other.sourcePlannedTripId || kt.sourcePlannedTripId || '');
+        if (!keep.sourceOccurrenceDate && (other.sourceOccurrenceDate || kt.sourceOccurrenceDate)) keep.sourceOccurrenceDate = String(other.sourceOccurrenceDate || kt.sourceOccurrenceDate || '');
+        if (keep.planned && !other.planned && ot && (ot.id || ot.tripId || ot._id)) {
+          if (!kt.linkedLogId) kt.linkedLogId = String(ot.id || ot.tripId || ot._id);
+        }
+        if (!keep.endDate && other.endDate) keep.endDate = other.endDate;
+        if (!keep.color && other.color) keep.color = other.color;
+      }
+      var bestByKey = {};
+      var keyListByIdx = [];
+      for (var ei = 0; ei < out.length; ei++) {
+        var ev = out[ei];
+        var keys = evLinkKeys(ev);
+        keyListByIdx[ei] = keys;
+        for (var ki = 0; ki < keys.length; ki++) {
+          var key = keys[ki];
+          var prev = bestByKey[key];
+          if (!prev) { bestByKey[key] = { idx: ei, ev: ev, rank: evRank(ev) }; continue; }
+          var r = evRank(ev);
+          if (r > prev.rank) { mergeLinked(ev, prev.ev); bestByKey[key] = { idx: ei, ev: ev, rank: r }; }
+          else { mergeLinked(prev.ev, ev); }
+        }
+      }
+      var filtered = [];
+      for (var fi = 0; fi < out.length; fi++) {
+        var keys = keyListByIdx[fi] || [];
+        if (!keys.length) { filtered.push(out[fi]); continue; }
+        var keep = true;
+        for (var kj = 0; kj < keys.length; kj++) {
+          var best = bestByKey[keys[kj]];
+          if (best && best.idx !== fi) { keep = false; break; }
+        }
+        if (keep) filtered.push(out[fi]);
+      }
+      out = filtered;
+    } catch (_) {}
+
     function _hasSpecificTime(ev) {
       if (!ev || ev.undated || ev.allDay) return false;
       var t = (typeof ev.startMs === 'number' && isFinite(ev.startMs)) ? ev.startMs : null;
