@@ -561,11 +561,26 @@
     for (var i = 0; i < trips.length; i++) _planRecord(trips[i], false, TC, out, seen);
     var future = _plannedRecords();
     for (var f = 0; f < future.length; f++) _planRecord(future[f], true, TC, out, seen);
+    function _hasSpecificTime(ev) {
+      if (!ev || ev.undated || ev.allDay) return false;
+      var t = (typeof ev.startMs === 'number' && isFinite(ev.startMs)) ? ev.startMs : null;
+      if (t == null) return false;
+      var d = new Date(t);
+      return !(d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0);
+    }
     out.sort(function (a, b) {
       // Undated trips (null startMs) sort after dated trips.
       if (a.startMs == null && b.startMs == null) return 0;
       if (a.startMs == null) return 1;
       if (b.startMs == null) return -1;
+      var da = new Date(a.startMs), db = new Date(b.startMs);
+      var ka = da.getFullYear() + '-' + da.getMonth() + '-' + da.getDate();
+      var kb = db.getFullYear() + '-' + db.getMonth() + '-' + db.getDate();
+      if (ka === kb) {
+        var ta = _hasSpecificTime(a) ? 0 : 1;
+        var tb = _hasSpecificTime(b) ? 0 : 1;
+        if (ta !== tb) return ta - tb;
+      }
       return a.startMs - b.startMs || String(a.name).localeCompare(String(b.name));
     });
     return out;
@@ -1189,6 +1204,14 @@
       if (a.startMs == null && b.startMs == null) return 0;
       if (a.startMs == null) return 1;
       if (b.startMs == null) return -1;
+      var da = new Date(a.startMs), db = new Date(b.startMs);
+      var ka = da.getFullYear() + '-' + da.getMonth() + '-' + da.getDate();
+      var kb = db.getFullYear() + '-' + db.getMonth() + '-' + db.getDate();
+      if (ka === kb) {
+        function timed(ev){ return !!(ev && !ev.undated && !ev.allDay && (function(){ var d=new Date(ev.startMs); return !(d.getHours()===0&&d.getMinutes()===0&&d.getSeconds()===0); })()); }
+        var ta = timed(a) ? 0 : 1, tb = timed(b) ? 0 : 1;
+        if (ta !== tb) return ta - tb;
+      }
       return a.startMs - b.startMs || String(a.name).localeCompare(String(b.name));
     });
     list = collapsed;
@@ -1213,25 +1236,37 @@
       }
       var st = _classify(ev, today);
       var stClass = (st === 'completed' || st === 'cancelled') ? 'past' : st;
+      var isActive = _isActiveTripEvent(ev);
+      var isLogged = !ev.planned;
+      var displaySt = isActive ? 'current' : st;
       var days = _spanDays(ev);
-      var openLabel = ev.name + ' — ' + _dayLabel(ev.startMs) + ' — ' + _statusLabel(st);
+      var openLabel = ev.name + ' — ' + _dayLabel(ev.startMs) + ' — ' + _statusLabel(displaySt);
       var typeLabel = (ev.type && typeof _typeLabel === 'function') ? _typeLabel(ev.type) : String(ev.type || '').trim();
       var repeatLabel = _repeatLabel(ev);
+      var timeLabel = _eventTimeLabel(ev);
       var metaParts = [];
-      if (typeLabel) metaParts.push(_esc(typeLabel));
+      if (timeLabel) metaParts.push('🕒 ' + _esc(timeLabel));
       if (ev.activity) metaParts.push(_esc(ev.activity));
       if (days > 0) metaParts.push(days + ' ' + _esc(days === 1 ? _t('panel.calendar.day', 'day') : _t('panel.calendar.days', 'days')));
       if (ev.origin) metaParts.push(_esc(ev.origin));
       if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
-      html += '<li class="cp-agenda-row cp-st--' + stClass + ' ' + _colorClass(ev) + (ev.planned ? '' : ' cp-trip--logged') + '">'
+      var prefixBadges = '';
+      if (isActive) {
+        prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
+      } else {
+        if (typeLabel) prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
+        if (isLogged) prefixBadges += '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>';
+        else if (ev.planned) prefixBadges += '<span class="cp-agenda-badge cp-badge--planned">' + _esc(_t('panel.calendar.planned', 'Planned')) + '</span>';
+      }
+      html += '<li class="cp-agenda-row cp-st--' + stClass + ' ' + _colorClass(ev) + (isLogged ? ' cp-trip--logged' : '') + (isActive ? ' cp-trip--active' : '') + '">'
         + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
         + ' aria-label="' + _escAttr(openLabel) + '">'
         + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_dayLabel(ev.startMs)) + '</span>'
         + '<span class="cp-agenda-main">'
         + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
         + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
-        + '<span class="cp-agenda-badge cp-badge--' + stClass + '">' + _esc(_statusLabel(st)) + '</span>'
-        + (!ev.planned ? '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>' : '')
+        + '<span class="cp-agenda-badge cp-badge--' + stClass + '">' + _esc(_statusLabel(displaySt)) + '</span>'
+        + prefixBadges
         + _remindBadge(ev)
         + '</button>'
         + _rowActionHtml(ev, 'cp-agenda-exp')
@@ -1242,15 +1277,24 @@
       html += '<li class="cp-agenda-month"><span>' + _esc(_t('panel.calendar.undated', 'Undated')) + '</span></li>';
       for (var u = 0; u < undated.length; u++) {
         var ev = undated[u];
+        var isActive = _isActiveTripEvent(ev);
+        var isLogged = !ev.planned;
         var openLabel = ev.name + ' — ' + _t('panel.calendar.undated', 'Undated');
         var typeLabel = (ev.type && typeof _typeLabel === 'function') ? _typeLabel(ev.type) : String(ev.type || '').trim();
         var repeatLabel = _repeatLabel(ev);
         var metaParts = [];
-        if (typeLabel) metaParts.push(_esc(typeLabel));
         if (ev.activity) metaParts.push(_esc(ev.activity));
         metaParts.push(_esc(_t('panel.calendar.noDate', 'No date set')));
         if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
-        html += '<li class="cp-agenda-row cp-st--all' + (ev.planned ? '' : ' cp-trip--logged') + '">'
+        var prefixBadges = '';
+        if (isActive) {
+          prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
+        } else {
+          if (typeLabel) prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
+          if (isLogged) prefixBadges += '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>';
+          else if (ev.planned) prefixBadges += '<span class="cp-agenda-badge cp-badge--planned">' + _esc(_t('panel.calendar.planned', 'Planned')) + '</span>';
+        }
+        html += '<li class="cp-agenda-row cp-st--all' + (isLogged ? ' cp-trip--logged' : '') + (isActive ? ' cp-trip--active' : '') + '">'
           + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_t('panel.calendar.noDate', 'No date set')) + '</span>'
@@ -1258,7 +1302,7 @@
           + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
           + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
           + '<span class="cp-agenda-badge cp-badge--all">' + _esc(_t('panel.calendar.undated', 'Undated')) + '</span>'
-          + (!ev.planned ? '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>' : '')
+          + prefixBadges
           + _remindBadge(ev)
           + '</button>'
           + _rowActionHtml(ev, 'cp-agenda-exp')
@@ -2379,7 +2423,8 @@
       }
       // Planned store events remain editable/deletable even if their date has passed (e.g. to reschedule/correct),
       // but a trip currently in progress (actively running) should be resumed rather than edited here.
-      var canEdit = !!((ev.planned || cls === 'future' || cls === 'today') || (ev.planned && cls === 'past')) && cls !== 'current';
+      // Logged/history items are never editable here.
+      var canEdit = !!(ev.planned && ((cls === 'future' || cls === 'today' || cls === 'past' || cls === 'missed') && cls !== 'current'));
       if (canEdit) {
         opts.canEdit = true;
         opts.onEdit = function () {
@@ -2962,7 +3007,18 @@
       function r(ev){ var s=_classify(ev,today); return s==='current'?0:(s==='today'?1:2); }
       var ac = r(a), bc = r(b);
       if (ac !== bc) return ac - bc;
-      return a.startMs - b.startMs;
+      if (a.startMs == null && b.startMs == null) return 0;
+      if (a.startMs == null) return 1;
+      if (b.startMs == null) return -1;
+      var da = new Date(a.startMs), db = new Date(b.startMs);
+      var ka = da.getFullYear() + '-' + da.getMonth() + '-' + da.getDate();
+      var kb = db.getFullYear() + '-' + db.getMonth() + '-' + db.getDate();
+      if (ka === kb) {
+        function timed(ev){ return !!(ev && !ev.undated && !ev.allDay && (function(){ var d=new Date(ev.startMs); return !(d.getHours()===0&&d.getMinutes()===0&&d.getSeconds()===0); })()); }
+        var ta = timed(a) ? 0 : 1, tb = timed(b) ? 0 : 1;
+        if (ta !== tb) return ta - tb;
+      }
+      return a.startMs - b.startMs || String(a.name||'').localeCompare(String(b.name||''));
     });
     return collapsed;
   }
