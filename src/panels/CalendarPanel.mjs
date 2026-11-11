@@ -3012,6 +3012,7 @@
     _slotRef = slot;
     _restoreState();
     _ensureCursor();
+    if (!_selDay) _selDay = _dayKey(_todayMs());
     _reloadEvents();
     slot.innerHTML = _shellHtml();
     if (slot !== _wiredSlot) {
@@ -3303,6 +3304,7 @@
     // must establish the same baseline `mount` does rather than trusting it.
     _restoreState();
     _ensureCursor();
+    if (!_selDay) _selDay = _dayKey(_todayMs());
     _reloadEvents();
     return _shellHtml();
   }
