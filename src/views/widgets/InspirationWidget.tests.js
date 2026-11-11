@@ -392,6 +392,17 @@ async function runTests() {
       'a locale change repaints the card');
   });
 
+  await tester.group('a loaded hero does not replay an entrance animation', (t) => {
+    // Dashboard arrange moves the widget slot between grids; re-inserting the
+    // node restarts a CSS animation on it, which read as a loaded card
+    // flashing a few times. The hero is static; only the loading shell moves.
+    const heroRule = (source.match(/\.insp-hero\{[^}]*\}/) || [''])[0];
+    t.assert(heroRule && heroRule.indexOf('animation:') === -1,
+      'the loaded hero carries no entrance animation to restart');
+    t.assert(source.indexOf('inspHeroEntrance') === -1,
+      'the entrance keyframes are gone, not just unhooked');
+  });
+
   return tester.report();
 }
 
