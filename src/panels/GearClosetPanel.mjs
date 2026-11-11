@@ -2132,70 +2132,18 @@
       + '</div>';
 
     if (totalItems > 0) {
-      // The donut is an inventory composition, NOT a trip-pack grade: the
-      // closet can hold many items while a trip carries only a subset, so a
-      // whole-library base weight / UL verdict would mislead. Ring segments
-      // are category weight shares; the center is the total library weight.
-      html += '<div class="gc-donut-card">'
-        + '<div class="gc-donut-ring" style="background:' + categoryRingBg + ';">'
-        + '<div class="gc-donut-center"><div class="gc-donut-val">' + totalKg + '</div><div class="gc-donut-label">' + _t('panel.gearCloset.kgLibrary', 'kg library') + '</div></div></div>'
-        + '<div class="gc-donut-body">'
-        // No title line — item count lives in the hero. This card says how big
-        // the library is and what an average item weighs, not what is carried.
-        + '<div class="gc-donut-badges">'
-        + '<span class="gc-badge gc-badge--cat">📦 ' + catList.length + ' ' + _t('panel.gearCloset.categories', 'categories') + '</span>'
-        + '<span class="gc-badge gc-badge--cat">⚖️ ' + _fmtWeight(avgItemWeight) + ' ' + _t('panel.gearCloset.avgItem', 'avg item') + '</span>'
+      // Condensed digest: keep essentials only (counts/weight summary) and avoid
+      // the full analytics breakdown (donut, bars, heaviest list) which feels busy.
+      html += '<div class="gc-cond-summary">'
+        + '<div class="gc-cond-summary-row">'
+        + '<span class="gc-cond-summary-k">' + _t('panel.gearCloset.categories', 'Categories') + '</span>'
+        + '<span class="gc-cond-summary-v">' + catList.length + '</span>'
         + '</div>'
-        + '</div></div>';
-
-      // Category bars
-      if (catByWeight.length) {
-        html += '<div class="gc-bars-sect">'
-          // The right-side "X total base" was dropped — the hero total and
-          // the donut center already show it; the bars are the breakdown.
-          + '<div class="gc-bars-header"><span>' + _t('panel.gearCloset.catWeightBreakdown', '📊 Category Weight Breakdown') + '</span></div>';
-        var maxCW = categoryWeight[catByWeight[0]] || 1;
-        for (var j = 0; j < Math.min(catByWeight.length, 6); j++) {
-          var c = catByWeight[j];
-          var pct = Math.round((categoryWeight[c] / maxCW) * 100);
-          html += '<div class="gc-bars-row">'
-            + '<span class="gc-bars-label">' + _catIcon(c) + ' ' + _esc(_catLabel(c)) + '</span>'
-            + '<div class="gc-bars-track"><div class="gc-bars-fill" style="--bar-c:' + _catColor(c) + ';width:' + pct + '%"></div></div>'
-            + '<span class="gc-bars-val">' + _fmtWeight(categoryWeight[c]) + '</span></div>';
-        }
-        html += '</div>';
-      }
-
-      // Top 3 heaviest
-      var heaviest = items.slice().filter(function (x) { return typeof x.weight === 'number' && isFinite(x.weight) && x.weight > 0; })
-        .sort(function (a, b) { return b.weight - a.weight; }).slice(0, 3);
-      if (heaviest.length) {
-        var RANKS = ['gold', 'silver', 'bronze'];
-        html += '<div class="gc-heavy-sect">'
-          + '<div class="gc-heavy-header"><span>' + _t('panel.gearCloset.top3Heaviest', '⚖️ Top 3 Heaviest Gear Items') + '</span></div>';
-        for (var h = 0; h < heaviest.length; h++) {
-          var hi = heaviest[h];
-          var hpct = packWeight > 0 ? Math.round((hi.weight / packWeight) * 100) : 0;
-          // Real item visual (user request): same resolution chain as the
-          // card/table visuals — http(s) photo first, then subcategory icon,
-          // detected emoji, category emoji. The category glyph alone was not
-          // the item's own image.
-          var hImg = (typeof hi.imgUrl === 'string' && /^https?:\/\//i.test(hi.imgUrl)) ? hi.imgUrl : '';
-          var hVisual = hImg
-            ? '<img class="gc-heavy-ico-img" src=\'' + _escUrl(hImg) + '\' alt="" loading="lazy" />'
-            : (_subCatIcon(hi)
-              || (window.globalGetGearIcon ? window.globalGetGearIcon(hi.name || '', hi.category) : '')
-              || _catIcon(hi.category));
-          html += '<div class="gc-heavy-row">'
-            + '<div class="gc-heavy-rank ' + RANKS[h] + '">' + (h + 1) + '</div>'
-            + '<div class="gc-heavy-left"><span class="gc-heavy-ico">' + hVisual + '</span>'
-            + '<div class="gc-heavy-body"><div class="gc-heavy-name">' + _esc(hi.name || hi.displayName || 'Item') + '</div>'
-            + '<div class="gc-heavy-sub">' + _esc(hi.brand || _catLabel(hi.category) || '') + ' · <span class="pct">' + hpct + '%</span> ' + _t('panel.gearCloset.ofPack', 'of pack') + '</div>'
-            + '</div></div>'
-            + '<span class="gc-heavy-wt">' + _fmtWeight(hi.weight) + '</span></div>';
-        }
-        html += '</div>';
-      }
+        + '<div class="gc-cond-summary-row">'
+        + '<span class="gc-cond-summary-k">' + _t('panel.gearCloset.avgItem', 'Avg item') + '</span>'
+        + '<span class="gc-cond-summary-v">' + _fmtWeight(avgItemWeight) + '</span>'
+        + '</div>'
+        + '</div>';
 
     } else {
       // Condensed empty state — read-only digest: no add/import actions here.

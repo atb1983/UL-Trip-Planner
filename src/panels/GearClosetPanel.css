@@ -30,6 +30,27 @@
   padding-right: 22px;
 }
 
+/* Condensed digest summary (quiet essentials: categories + avg item). */
+.gc-v2-condensed .gc-cond-summary {
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: 14px;
+  background: rgba(255,255,255,0.03);
+  display: grid;
+  gap: 8px;
+}
+.gc-cond-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.gc-cond-summary-k { color: var(--text-secondary, #94a3b8); }
+.gc-cond-summary-v { color: var(--text-primary, #f8fafc); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+
 /* ── Hero header (canonical tint contract) ────────────────────────────
    The hero renders with panel-hero-tinted panel-hero-tint--red (see
    _panel-primitives.css), which supplies the tint-driven gradient, border,
