@@ -137,8 +137,22 @@ globalThis.tdActivityLabelI18n = function tdActivityLabelI18n(activity) {
   return tdResolveBadgeText('designer.what.activity.' + String(activity).toLowerCase(), raw);
 };
 
+globalThis.tdFormatSuggestedDuration = function tdFormatSuggestedDuration(durationDays) {
+  var d = (typeof durationDays === 'number') ? durationDays : Number(durationDays);
+  if (isFinite(d) && d > 0 && d < 1) {
+    return (typeof tdResolveBadgeText === 'function')
+      ? tdResolveBadgeText('designer.when.quickDurationShort', '2-3h')
+      : '2-3h';
+  }
+  if (isFinite(d) && d > 0) return d + 'd';
+  return '';
+};
+
 globalThis.tdSuggestedChipDesc = function tdSuggestedChipDesc(activity, durationDays, distance) {
-  return tdActivityLabelI18n(activity) + ' · ' + durationDays + 'd · ' + distance + 'km';
+  var dur = (typeof tdFormatSuggestedDuration === 'function')
+    ? tdFormatSuggestedDuration(durationDays)
+    : (durationDays + 'd');
+  return tdActivityLabelI18n(activity) + ' · ' + dur + ' · ' + distance + 'km';
 };
 
 globalThis.tdReadFavouriteSuggestionNames = function tdReadFavouriteSuggestionNames() {
