@@ -827,8 +827,8 @@
       : 'background:' + previewGrad;
 
     return '<div class="fav-v2-edit-form">' +
-      '<div class="panel-edit-header" id="fav-edit-title">' + _esc(titleText) + '</div>' +
-      '<div class="panel-edit-sub">' + subText + '</div>' +
+      (isNew ? '<div class="panel-edit-header" id="fav-edit-title">' + _esc(titleText) + '</div>' +
+        '<div class="panel-edit-sub">' + subText + '</div>' : '') +
       '<div class="panel-loc-preview' + (alreadyValidated ? ' fav-v2-loc-preview-validated' : '') + (hasImage ? ' fav-v2-loc-preview-has-img' : '') + '" id="fav-loc-preview" style="' + previewStyle + '">' +
         '<span>' + (hasImage ? '' : previewEmoji) + '</span>' +
         '<span class="fav-v2-loc-check" aria-hidden="true">✓</span>' +
@@ -850,9 +850,9 @@
           '<input class="panel-field-input" id="fav-field-lon" type="number" step="any" placeholder="-3.5984" value="' + (place.lon != null ? place.lon : '') + '">' +
         '</div>' +
       '</div>' +
-      '<button class="panel-btn panel-btn-primary fav-v2-validate-btn" id="fav-validate-btn" type="button">🔍 ' + _esc(_ft('panel.fav.validateLocation', 'Validate location')) + '</button>' +
+      (alreadyValidated ? '' : '<button class="panel-btn panel-btn-primary fav-v2-validate-btn" id="fav-validate-btn" type="button">🔍 ' + _esc(_ft('panel.fav.validateLocation', 'Validate location')) + '</button>') +
 
-      // ── STEP 2: Details (hidden until validated) ──
+      // ── STEP 2: Details (revealed when validated) ──
       '<div class="fav-v2-step-2' + (alreadyValidated ? ' revealed' : '') + '" id="fav-step-2">' +
                 '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-cat">' + _esc(_ft('panel.fav.category', 'Category')) + '</label>' +
@@ -871,11 +871,11 @@
         '</div>' +
         '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-description">' + _esc(_ft('panel.fav.wikipediaDesc', 'Wikipedia Description')) + '</label>' +
-          '<textarea class="panel-field-input panel-field-textarea fav-v2-desc-input" id="fav-field-description" placeholder="' + _esc(_ft('panel.fav.descAutoWiki', 'Auto-filled from Wikipedia on validation…')) + '" rows="3">' + _esc(place.description || '') + '</textarea>' +
+          '<textarea class="panel-field-input panel-field-textarea fav-v2-desc-input" id="fav-field-description" placeholder="' + _esc(_ft('panel.fav.descAutoWiki', 'Auto-filled from Wikipedia on validation…')) + '" rows="2">' + _esc(place.description || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-notes">' + _esc(_ft('panel.fav.notes', 'Notes')) + '</label>' +
-          '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="' + _esc(_ft('panel.fav.notesPlaceholder', 'Access notes, best season, water sources…')) + '">' + _esc(place.notes || '') + '</textarea>' +
+          '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="' + _esc(_ft('panel.fav.notesPlaceholder', 'Access notes, best season, water sources…')) + '" rows="2">' + _esc(place.notes || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-edit-actions">' +
           '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 ' + _esc(_ft('panel.fav.save', 'Save')) + '</button>' +
