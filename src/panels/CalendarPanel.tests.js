@@ -1697,6 +1697,51 @@ async function runNoEsmTests(t) {
   );
 }
 
+// ── the running trip is resumable from its agenda row ───────────────────────
+// Report: a logged trip that was currently running showed as a plain
+// "Today · Planned" row with an Edit action. The row only recognised the live
+// draft's PLANNED id, and only while the shell was 'deployed' — so a trip
+// started from a logged record, or read from the calendar on another mode,
+// never matched. The row must state Active and offer ▶ Resume.
+async function runActiveTripRowTests(t) {
+  const TODAY = new Date('2026-11-11');
+  const trip = { id: 'pt-test-1', tripName: 'test', startDate: '2026-11-11', durationDays: 1 };
+  const build = (confirm) => buildSandbox({
+    storage: {
+      td_trips: JSON.stringify([trip]),
+      td_active_trip_confirm_state: JSON.stringify(confirm),
+      // The agenda is the surface the report is about; the month grid would
+      // render no `cp-agenda-row` at all.
+      'calendar.state': { view: 'agenda', month: '2026-11', status: 'all' },
+    },
+    tripCalendar: {},
+    overrides: { fixedToday: TODAY },
+  });
+  const bodyOf = (win) => {
+    const slot = buildSlot();
+    win.CalendarPanel.mount(slot);
+    return slot.querySelector('[data-cp-body]')._html;
+  };
+
+  const active = bodyOf(build({ tripState: 'active', tripId: 'pt-test-1' }).win);
+  const row = (active.match(/<li class="cp-agenda-row[\s\S]*?<\/li>/) || [''])[0];
+  t.assert(!!row && row.indexOf('cp-trip--active') !== -1 && row.indexOf('cp-badge--active') !== -1,
+    'a trip that is running today states Active in its agenda row');
+  t.assert(row.indexOf('data-cp-resume-trip="pt-test-1"') !== -1
+    && row.indexOf('data-cp-edit-trip') === -1,
+    'and the row resumes it instead of offering the edit action');
+
+  // The identity check must not crown an unrelated row.
+  const other = bodyOf(build({ tripState: 'active', tripId: 'pt-other' }).win);
+  t.assert(other.indexOf('cp-badge--active') === -1,
+    'another trip being active never marks this row active');
+
+  // A finished trip is not resumable, even with a matching id in the state.
+  const done = bodyOf(build({ tripState: 'complete', tripId: 'pt-test-1' }).win);
+  t.assert(done.indexOf('cp-badge--active') === -1,
+    'a completed trip state leaves the row inactive');
+}
+
 // ── entry point ──────────────────────────────────────────────────────────────
 
 async function run() {
@@ -1715,6 +1760,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: dual-locale parity', runLocaleTests);
   await tester.group('CalendarPanel.mjs: guest widget contract', runGuestWidgetTests);
   await tester.group('CalendarPanel.mjs: a full-view request opens the calendar, not the digest', runOpenExpandedTests);
+  await tester.group('CalendarPanel.mjs: the running trip is resumable from its agenda row', runActiveTripRowTests);
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
   await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
   await tester.group('CalendarPanel: the nav is three targets and a 44px thumb', runNavTests);
