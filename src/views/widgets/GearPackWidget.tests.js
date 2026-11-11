@@ -5264,15 +5264,16 @@ async function runTests() {
 
   await tester.group('Edit Pack modal: close / Escape re-mount the slot (no Update Pack CTA)', (t) => {
     // Static contract (user request): the Update Pack button is gone; the
-    // foot hosts the HORIZONTAL gw-progress-card (left column stacks
-    // top/track/actions, gw-confirm-wrap sits far right).
+    // foot hosts the COMPACT gw-progress-card — progress/track, bulk actions
+    // and confirm share one row, and only the status+track cell stacks.
     t.assert(mjsSrc.indexOf('gp-em-update') === -1
       && mjsSrc.indexOf('data-gp-em-update') === -1,
       'no Update Pack button/CSS remains');
-    t.assert(/\.gp-em-foot \.gw-progress-card\{[^}]*flex-direction:row/.test(editModalSrc),
-      'foot progress card is horizontal (flex-direction:row)');
+    t.assert(/\.gp-em-foot \.gw-progress-card\{[^}]*display:grid/.test(editModalSrc)
+      && /\.gp-em-foot \.gw-progress-card\{[^}]*grid-template-columns:minmax\(140px,1fr\) auto minmax\(190px,240px\)/.test(editModalSrc),
+      'foot progress card is one compact row: status, actions, confirm');
     t.assert(/\.gp-em-foot \.gw-pp-col\{[^}]*flex-direction:column/.test(editModalSrc),
-      'left cell stacks gw-pp-top / track / actions as a column');
+      'only the status + track cell is stacked');
     t.assert(/\.gp-em-foot \.gw-confirm-wrap\{[^}]*flex:0 0 auto/.test(editModalSrc),
       'Confirm CTA sits far right (flex:0 0 auto on gw-confirm-wrap)');
     t.assert(/\.gp-main-left \{ display:none; \}/.test(mjsSrc),
@@ -17928,9 +17929,11 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       && foot.innerHTML.indexOf('gw-confirm-wrap') !== -1,
       'left cell (gw-pp-col) and far-right gw-confirm-wrap are both present');
     const colIdx = foot.innerHTML.indexOf('gw-pp-col');
+    const footActionsIdx = foot.innerHTML.indexOf('gw-pp-actions');
     const confirmIdx = foot.innerHTML.indexOf('gw-confirm-wrap');
-    t.assert(colIdx !== -1 && confirmIdx !== -1 && colIdx < confirmIdx,
-      'left cell precedes the confirm wrap in the foot markup');
+    t.assert(colIdx !== -1 && footActionsIdx !== -1 && confirmIdx !== -1
+      && colIdx < footActionsIdx && footActionsIdx < confirmIdx,
+      'compact row order is status/track → actions → confirm');
 
     // Switching segments must not swap in an Update Pack button.
     const segBtns = ov.querySelector('[data-gp-em-mode]');
