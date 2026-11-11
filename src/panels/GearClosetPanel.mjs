@@ -5081,9 +5081,12 @@
     var snap = '<div class="gcr-snap">'
       + '<span>🎒 <strong>' + s.totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
       + '<span>⚖️ <strong>' + _fmtWeight(s.totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
+      // Zero segments are DROPPED: a closet with nothing worn read
+      // "27.4kg Carry · 0g Worn · 0g consumable", which restated the total and
+      // printed two absences. The chip states only the weights that exist.
       + '<span>📦 ' + _fmtWeight(s.baseWeight) + ' ' + _t('panel.gearCloset.carry', 'Carry')
-      + ' · 👕 ' + _fmtWeight(s.wornWeight) + ' ' + _t('panel.gearCloset.worn', 'Worn')
-      + ' · ⚡ ' + _fmtWeight(s.consumableWeight) + ' ' + _t('panel.gearCloset.consumable', 'consumable') + '</span>'
+      + (s.wornWeight > 0 ? ' · 👕 ' + _fmtWeight(s.wornWeight) + ' ' + _t('panel.gearCloset.worn', 'Worn') : '')
+      + (s.consumableWeight > 0 ? ' · ⚡ ' + _fmtWeight(s.consumableWeight) + ' ' + _t('panel.gearCloset.consumable', 'consumable') : '') + '</span>'
       + '</div>';
     // Findings pills row (user request) — shared renderer, same pills as the
     // full hero. Hidden when the closet has no Clothing items (no coverage
@@ -5201,7 +5204,6 @@
       + (data.dupes.count ? ' <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoKeepLightest', 'keep the lightest · shed') + ' ' + _fmtWeight(data.dupes.drop) + '</span>' : '') + '</div>'
       + dupHtml + '</section>'
       + '</div>'
-      + '<div class="gcr-foot"><button type="button" class="gcr-btn gcr-btn--ghost" data-gcr-close>' + _t('panel.gearCloset.close', 'Close') + '</button></div>'
       + '</div>';
   }
 

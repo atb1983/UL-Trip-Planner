@@ -475,24 +475,43 @@
   .gc-empty-ico { animation: none; }
 }
 
-/* ── FULL VIEW HERO ─────────────────────────────────────────────── */
+/* ── FULL VIEW HERO ───────────────────────────────────────────────
+   A HEADER STRIP, not a second banner: the shell already titles the panel, so
+   this row states identity + two facts + the actions once. 40px tile, 16px
+   name, one stats line — everything scaled down one step from the condensed
+   digest, which is a landing surface rather than a working one. */
 .gc-hero--full {
-  margin: 16px 20px 0 20px;
+  margin: 4px 20px 0;
+  padding: 14px 16px;
+  border-radius: 14px;
   position: relative;
   z-index: 50;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
+  gap: 4px;
 }
 .gc-hero-main {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
 }
 .gc-hero--full .gc-hero-main {
-  gap: 20px;
+  gap: 14px;
 }
+.gc-hero--full .gc-hero-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 20px;
+}
+.gc-hero--full .gc-hero-title { font-size: 16px; }
+.gc-hero--full .gc-hero-title-row { gap: 8px; }
+.gc-hero--full .gc-hero-stats { margin-top: 0; font-size: 11.5px; gap: 10px; }
+/* Actions keep their own column and centre against the two text lines; on a
+   narrow panel they drop to their own row instead of squeezing the stats. */
+.gc-hero--full .gc-hero-actions { margin-left: 4px; }
+.gc-hero--full .gc-hero-body { gap: 4px; }
 
 /* ── SEARCH (canonical component) ───────────────────────────────────
    Same structure as Discovery/Favourites: wrapper with absolutely-
@@ -825,13 +844,17 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 .gc-hero--full .gc-analytics-toggle {
-  margin: 6px 0 0;
-  padding: 8px 0;
+  margin: 8px 0 0;
+  padding: 8px 0 2px;
   background: transparent;
-  border-top: 1px solid rgba(255,255,255,0.08);
+  border-top: 1px solid rgba(255,255,255,0.06);
   border-radius: 0;
   align-items: center;
   line-height: 1;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary, #64748b);
 }
 .gc-hero--full .gc-analytics-toggle-title,
 .gc-hero--full .gc-analytics-toggle-chev {
@@ -1762,10 +1785,10 @@
 
 /* ── DETAIL SUBPANEL RESKIN ─────────────────────────────────────── */
 .sp-detail-wrap {
-  padding: 6px 0 16px 0;
+  padding: 4px 0 16px 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   /* Fill the subpanel body so the sticky action bar can pin to its visible
      bottom edge even when the content is short (margin-top: auto on the
      bar pushes it down; box-sizing keeps min-height including padding). */
@@ -1774,75 +1797,68 @@
 }
 
 /* Visual Media Banner (when item has photo) */
+/* Photo banner: the image is the content, so the frame is a 12px-radius
+   hairline box with no shadow and no hover glow. 140px keeps the specs and
+   the notes above the fold on a laptop-height inspector. */
 .sp-detail-media {
   position: relative;
   width: 100%;
-  height: 175px;
-  border-radius: 16px;
+  height: 140px;
+  border-radius: 12px;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   margin-bottom: 2px;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.sp-detail-media:hover {
-  box-shadow: 0 12px 30px rgba(6, 182, 212, 0.18), inset 0 0 0 1px rgba(6, 182, 212, 0.35);
 }
 
 .sp-detail-media-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.6) 0%, rgba(15, 23, 42, 0.2) 40%, rgba(15, 23, 42, 0.85) 100%);
+  /* Legibility scrim only where text sits: the top half of the photo stays
+     ungraded so the item is actually visible. */
+  background: linear-gradient(180deg, transparent 30%, rgba(11, 15, 26, 0.9) 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 12px 14px;
+  padding: 10px 12px;
 }
 
 .sp-detail-media-zoom-btn {
   align-self: flex-end;
-  background: rgba(15, 23, 42, 0.82);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(6, 182, 212, 0.4);
-  color: #67e8f9;
+  background: rgba(11, 15, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-secondary, #cbd5e1);
   font-family: 'Inter', sans-serif;
   font-size: 11px;
-  font-weight: 700;
-  padding: 6px 12px;
+  font-weight: 600;
+  padding: 5px 10px;
   border-radius: 8px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   margin: 0;
   width: auto;
 }
 
 .sp-detail-media-zoom-btn:hover {
-  background: rgba(6, 182, 212, 0.25);
-  color: #ffffff;
-  border-color: #38bdf8;
-  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #f8fafc);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 /* Detail Hero Header */
 .sp-detail-hero {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   padding: 12px 14px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
 }
 
 .sp-detail-hero.sp-detail-hero--with-media {
@@ -1852,17 +1868,16 @@
 }
 
 .sp-detail-ico {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 22%, transparent), color-mix(in srgb, var(--accent-purple, #a78bfa) 15%, transparent));
-  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 26px;
+  font-size: 22px;
   flex-shrink: 0;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent);
 }
 
 .sp-detail-title-group {
@@ -1875,12 +1890,12 @@
 
 .sp-detail-name {
   font-family: 'Sora', sans-serif;
-  font-weight: 800;
-  font-size: 18px;
-  line-height: 1.25;
-  color: #ffffff;
+  font-weight: 650;
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--text-primary, #f8fafc);
   word-break: break-word;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.1px;
 }
 
 
@@ -1921,30 +1936,30 @@
   justify-content: center;
 }
 
+/* Fit chips: one neutral plate for both vocabularies. Temp vs activity is
+   already stated by the text; two saturated colour families made a dozen
+   chips read as twelve different states. */
 .sp-detail-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-size: 10.5px;
-  font-weight: 750;
-  letter-spacing: 0.2px;
+  font-weight: 500;
+  letter-spacing: 0;
   line-height: 1.4;
   white-space: nowrap;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.sp-detail-badge--temp {
-  background: color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent);
-  color: var(--text-accent, #7dd3fc);
-  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
-}
-
-/* Best-for-activity badge — purple accent mirroring the dialog's activity pills */
+.sp-detail-badge--temp,
 .sp-detail-badge--act {
-  background: color-mix(in srgb, var(--accent-purple, #a78bfa) 14%, transparent);
-  color: var(--accent-purple, #d8b4fe);
-  border: 1px solid color-mix(in srgb, var(--accent-purple, #a78bfa) 35%, transparent);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary, #94a3b8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 /* The photo hero overlays the badge row on the image; give it a legible
@@ -2026,8 +2041,9 @@
 .sp-detail-val-wt {
   font-family: 'Sora', sans-serif;
   font-size: 15px !important;
-  font-weight: 800 !important;
-  color: var(--text-accent, #22d3ee) !important;
+  font-weight: 600 !important;
+  color: var(--text-primary, #f8fafc) !important;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Product Link Box */
@@ -2068,22 +2084,24 @@
   width: 100%;
 }
 
+/* Tags are ONE quiet chip family. The accent/purple/orange cycle coloured a
+   tag by its POSITION in the list, which implied a meaning it did not have. */
 .sp-detail-tag {
   font-size: 11px;
-  font-weight: 700;
-  color: var(--text-accent, #67e8f9);
-  background: color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent);
+  font-weight: 500;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   padding: 4px 10px;
   border-radius: 999px;
   line-height: 1.4;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .sp-detail-tag:hover {
-  background: color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent);
-  border-color: var(--text-accent, #22d3ee);
-  color: var(--text-primary, #ffffff);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--text-primary, #f8fafc);
 }
 
 /* Mockup-style gear item detail (proposal/gear_item_detail_mockup.html)
@@ -2199,35 +2217,27 @@
 .sp-detail-more-divider { height: 1px; background: rgba(255, 255, 255, 0.1); margin: 4px 8px; }
 
 /* Hero visual (no photo): mockup gradient panel with the big icon. */
+/* No-photo hero: a quiet plate. It carries the item's own glyph and name, so
+   two cyan radial washes + a third inner radial had nothing to add. */
 .sp-detail-hero-visual {
   position: relative;
   min-height: 200px;
   padding: 18px 12px;
   box-sizing: border-box;
-  border-radius: 16px;
-  background:
-    radial-gradient(ellipse at 25% 20%, rgba(6, 182, 212, 0.16) 0%, transparent 55%),
-    radial-gradient(ellipse at 80% 35%, rgba(56, 189, 248, 0.1) 0%, transparent 55%),
-    linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(15, 23, 42, 0.9) 50%, rgba(147, 51, 234, 0.08) 100%);
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-}
-.sp-detail-hero-visual::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 30% 40%, rgba(6, 182, 212, 0.14) 0%, transparent 60%);
-  pointer-events: none;
+  gap: 8px;
 }
 .sp-detail-hero-ico {
-  font-size: 68px;
+  font-size: 48px;
+  line-height: 1;
   z-index: 1;
-  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.4));
 }
 
 /* Item name — relocated into the hero (mockup's sp-detail-hero: icon +
@@ -2235,10 +2245,10 @@
    at the top of the photo banner. */
 .sp-detail-hero-name {
   font-family: 'Sora', sans-serif;
-  font-weight: 800;
-  font-size: 17px;
+  font-weight: 650;
+  font-size: 16px;
   line-height: 1.3;
-  color: #ffffff;
+  color: var(--text-primary, #f8fafc);
   text-align: center;
   z-index: 1;
   max-width: 100%;
@@ -2248,30 +2258,32 @@
 .sp-detail-media-name {
   align-self: flex-start;
   text-align: left;
-  font-size: 15px;
-  text-shadow: 0 1px 4px rgba(15, 23, 42, 0.9);
+  font-size: 14px;
+  text-shadow: 0 1px 4px rgba(11, 15, 26, 0.9);
 }
 
-/* Weight hero card (mockup). */
+/* Weight card: the number is the content, the card is a surface. Cyan
+   gradient + cyan plate + glow made the one fact the panel exists to state
+   look like a status alert. */
 .sp-detail-weight-hero {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 14px 16px;
   border-radius: 12px;
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(15, 23, 42, 0.85) 100%);
-  border: 1px solid rgba(6, 182, 212, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 .sp-detail-weight-ico {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(6, 182, 212, 0.15);
-  border: 1px solid rgba(6, 182, 212, 0.25);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  font-size: 17px;
   flex-shrink: 0;
 }
 .sp-detail-weight-info {
@@ -2279,20 +2291,20 @@
   min-width: 0;
 }
 .sp-detail-weight-label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--text-tertiary, #64748b);
   margin-bottom: 2px;
 }
 .sp-detail-weight-val {
   font-family: 'Sora', sans-serif;
-  font-weight: 850;
-  font-size: 26px;
-  line-height: 1;
-  color: #ffffff;
-  letter-spacing: -0.5px;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--text-primary, #f8fafc);
+  letter-spacing: -0.3px;
+  font-variant-numeric: tabular-nums;
 }
 .sp-detail-weight-type {
   /* margin:0 + line-height + vertical-align neutralize the legacy unscoped
@@ -2307,20 +2319,25 @@
   flex: 0 0 auto;
   white-space: nowrap;
   font-size: 10.5px;
-  font-weight: 750;
+  font-weight: 600;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: 999px;
   line-height: normal;
   vertical-align: middle;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary, #94a3b8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 /* Specs grid (mockup 2-col cards). */
+/* Section titles use the same label language as the closet's group headers:
+   sentence case, secondary colour, one weight step up from body. */
 .sp-detail-section-title {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  color: var(--text-tertiary, #64748b);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary, #94a3b8);
   margin-bottom: 8px;
 }
 .sp-detail-specs {
@@ -2329,30 +2346,29 @@
   gap: 8px;
 }
 .sp-detail-spec {
-  padding: 12px 14px;
+  padding: 11px 12px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  transition: all 0.15s ease;
 }
 .sp-detail-spec:hover {
   background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 .sp-spec-ico {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: none;
+  border: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 15px;
   flex-shrink: 0;
 }
 .sp-spec-info {
@@ -2360,17 +2376,17 @@
   min-width: 0;
 }
 .sp-spec-label {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--text-tertiary, #64748b);
   margin-bottom: 1px;
 }
 .sp-spec-value {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #f8fafc;
+  color: var(--text-primary, #f8fafc);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2384,35 +2400,20 @@
   font-weight: 600;
 }
 
-/* Colored tag chips (mockup accent / purple / orange). */
-.sp-detail-tag.tag--purple {
-  background: color-mix(in srgb, var(--accent-purple, #a78bfa) 12%, transparent);
-  border-color: color-mix(in srgb, var(--accent-purple, #a78bfa) 28%, transparent);
-  color: var(--accent-purple, #c4b5fd);
-}
-.sp-detail-tag.tag--purple:hover {
-  background: color-mix(in srgb, var(--accent-purple, #a78bfa) 22%, transparent);
-  border-color: var(--accent-purple, #a78bfa);
-  color: var(--text-primary, #ffffff);
-}
-.sp-detail-tag.tag--orange {
-  background: color-mix(in srgb, var(--warning, #f59e0b) 12%, transparent);
-  border-color: color-mix(in srgb, var(--warning, #f59e0b) 28%, transparent);
-  color: var(--text-warning, #fdba74);
-}
-.sp-detail-tag.tag--orange:hover {
-  background: color-mix(in srgb, var(--warning, #f59e0b) 22%, transparent);
-  border-color: var(--warning, #fb923c);
-  color: var(--text-primary, #ffffff);
-}
+/* The markup still cycles tag--purple / tag--orange (one class per chip), so
+   both resolve to the single neutral treatment above — no position colour. */
+.sp-detail-tag.tag--purple,
+.sp-detail-tag.tag--orange { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); color: var(--text-secondary, #94a3b8); }
+.sp-detail-tag.tag--purple:hover,
+.sp-detail-tag.tag--orange:hover { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.14); color: var(--text-primary, #f8fafc); }
 
 /* Notes card (mockup). */
 .sp-detail-notes-card {
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--text-secondary, #94a3b8);
   white-space: pre-wrap;
@@ -2736,10 +2737,10 @@
   max-height: min(88vh, 860px);
   display: flex;
   flex-direction: column;
-  background: linear-gradient(170deg, #121a29 0%, #0a0f1a 100%);
-  border: 1px solid var(--border-strong, rgba(255,255,255,0.14));
-  border-radius: 16px;
-  box-shadow: 0 30px 70px rgba(0,0,0,0.7), 0 0 1px rgba(255,255,255,0.12);
+  background: #0d1420;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
   overflow: hidden;
   color: var(--text-primary, #f8fafc);
 }
@@ -2759,9 +2760,9 @@
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 17px;
   border-radius: 9px;
-  background: rgba(6,182,212,0.14); border: 1px solid rgba(6,182,212,0.32);
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
 }
-.gcr-title { font-family: 'Sora', 'Inter', sans-serif; font-size: 16px; font-weight: 700; color: #fff; }
+.gcr-title { font-family: 'Sora', 'Inter', sans-serif; font-size: 15px; font-weight: 650; color: var(--text-primary, #f8fafc); }
 .gcr-sub { font-size: 11.5px; color: var(--text-tertiary, #64748b); margin-top: 2px; }
 .gcr-close {
   /* SQUARE (user request): a 34×34 button with 9px corners read as a small
@@ -2775,26 +2776,29 @@
 .gcr-close:hover { background: rgba(255,255,255,0.08); color: #fff; border-color: var(--border, rgba(255,255,255,0.1)); }
 .gcr-close:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
-.gcr-body { padding: 18px 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+.gcr-body { padding: 16px 20px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
 .gcr-sec { display: flex; flex-direction: column; gap: 10px; }
 .gcr-sec-title {
-  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+  font-size: 12px; font-weight: 650; text-transform: none; letter-spacing: 0;
   color: var(--text-secondary, #94a3b8); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
 }
 .gcr-sec-sub { font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b); }
 
 /* Snapshot */
 .gcr-snap {
-  display: flex; flex-wrap: wrap; gap: 8px;
-  background: rgba(0,0,0,0.22); border: 1px solid var(--border, rgba(255,255,255,0.07));
-  border-radius: 12px; padding: 12px 14px;
+  display: flex; flex-wrap: wrap; gap: 6px;
+  background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px; padding: 10px 12px;
 }
+/* Facts, not buttons: no pill fill or border per chip — separation is the gap
+   and the numbers carry the emphasis. */
 .gcr-snap span {
+  display: inline-flex; align-items: center; gap: 6px;
   font-size: 12.5px; color: var(--text-secondary, #94a3b8);
-  background: rgba(255,255,255,0.04); border: 1px solid var(--border, rgba(255,255,255,0.07));
-  border-radius: 999px; padding: 6px 12px;
+  background: none; border: none;
+  border-radius: 0; padding: 2px 4px;
 }
-.gcr-snap strong { color: var(--text-primary, #f8fafc); font-weight: 700; }
+.gcr-snap strong { color: var(--text-primary, #f8fafc); font-weight: 650; font-variant-numeric: tabular-nums; }
 
 /* Findings row — one pill per concern (coverage / gaps / duplicates /
    redundant). Shared renderer: the SAME .gcr-findings row appears in the
@@ -2873,29 +2877,32 @@
 .gcr-matrix { border-collapse: collapse; width: 100%; font-size: 12px; }
 .gcr-matrix th, .gcr-matrix td { padding: 8px 10px; text-align: center; }
 .gcr-matrix thead th {
-  font-size: 15px; background: rgba(0,0,0,0.25); border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
-  color: var(--text-primary, #f8fafc);
+  font-size: 13px; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.07);
+  color: var(--text-secondary, #94a3b8);
 }
 .gcr-matrix .gcr-band-hd { }
-.gcr-matrix .gcr-band { text-align: left; font-weight: 600; color: var(--text-secondary, #94a3b8); white-space: nowrap; }
-.gcr-matrix tbody tr:nth-child(odd) td, .gcr-matrix tbody tr:nth-child(odd) th { background: rgba(255,255,255,0.015); }
-.gcr-cell-mark { font-weight: 700; }
-.gcr-m-covered { color: #34d399; background: rgba(52,211,153,0.10); }
-.gcr-m-partial { color: #f59e0b; background: rgba(245,158,11,0.10); }
-.gcr-m-gap { color: #f87171; background: rgba(248,113,113,0.12); }
+.gcr-matrix .gcr-band { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-secondary, #94a3b8); white-space: nowrap; }
+.gcr-cell-mark { font-weight: 600; }
+/* The matrix states EXCEPTIONS. A covered cell is the normal case, so it is a
+   dim mark on the surface; only partial (amber) and gap (red) earn colour. A
+   32-cell wall of green ticks made a perfect closet look like an alert. */
+.gcr-m-covered { color: var(--text-tertiary, #64748b); background: transparent; }
+.gcr-m-covered .gcr-cell-mark { opacity: 0.55; }
+.gcr-m-partial { color: #fbbf24; background: rgba(245,158,11,0.12); }
+.gcr-m-gap { color: #f87171; background: rgba(248,113,113,0.14); }
 .gcr-m-none { color: var(--text-tertiary, #64748b); }
-.gcr-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary, #94a3b8); }
+.gcr-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--text-tertiary, #64748b); }
 .gcr-legend-marks { display: inline-flex; align-items: center; gap: 12px; }
-.gcr-tally { margin-left: auto; font-weight: 600; }
+.gcr-tally { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* Trip kit row — Shelter · Sleep · Companion, the roles the Clothing matrix
    cannot score. Pill-shape so it reads as the same family as the findings. */
 .gcr-kit { display: flex; flex-wrap: wrap; gap: 8px; }
 .gcr-kit-item {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 11.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
-  border: 1px solid var(--border, rgba(255,255,255,0.09));
-  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  font-size: 11.5px; font-weight: 500; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8);
 }
 .gcr-kit-item strong { font-weight: 800; }
 .gcr-kit-ok { color: #34d399; border-color: rgba(52,211,153,0.3); }
@@ -2931,16 +2938,13 @@
 .gcr-dup-keep { color: #34d399; }
 .gcr-dup-sell { padding-left: 14px; }
 
-/* Empty / ok empty */
+/* Empty / ok empty: the 🎉 line already says it is good news — green type on
+   top of that is a second celebration. */
 .gcr-empty { font-size: 12.5px; color: var(--text-tertiary, #64748b); padding: 10px 2px; }
-.gcr-empty--ok { color: #34d399; }
+.gcr-empty--ok { color: var(--text-secondary, #94a3b8); }
 
-/* Footer + buttons */
-.gcr-foot {
-  display: flex; justify-content: flex-end; gap: 10px;
-  padding: 14px 20px; border-top: 1px solid var(--border, rgba(255,255,255,0.08));
-  background: rgba(0,0,0,0.22); flex-shrink: 0;
-}
+/* Buttons (the dialog has no footer bar: the head ✕, Esc and the backdrop
+   are the three ways out, and a fourth "Close" was pure repetition). */
 .gcr-btn {
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 9px; font-family: inherit; font-weight: 600; font-size: 12.5px;
