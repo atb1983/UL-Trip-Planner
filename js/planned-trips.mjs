@@ -90,6 +90,33 @@ function cleanColor(value) {
   return COLOR_PALETTE.indexOf(c) !== -1 ? c : '';
 }
 
+/** Event type — a stable category the calendar uses for default emoji/color and
+ *  intent. Stored as a key on the record; presentation is derived from it in
+ *  UI. Older records have no type and normalize to `trip`. */
+const TYPE_VALUES = ['trip', 'business', 'race', 'training'];
+function cleanType(value) {
+  if (value == null) return 'trip';
+  const t = String(value).trim();
+  return TYPE_VALUES.indexOf(t) !== -1 ? t : 'trip';
+}
+
+function parseIsoDateMs(value) {
+  if (typeof value !== 'string' || !ISO_DATE.test(value)) return null;
+  const p = value.split('-');
+  const ms = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
+  return isFinite(ms) ? ms : null;
+}
+function msToIsoDate(ms) {
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+function inclusiveDays(startMs, endMs) {
+  return Math.round((endMs - startMs) / 86400000) + 1;
+}
+
 /** Reminder lead times offered on the future-trip form. Stored as a key on the
  *  planned-trip record; the panel shows it as a badge. Actual delivery (push,
  *  alarm, toast) is the shell's NotificationCenter business — this module only
@@ -194,6 +221,7 @@ function normalize(raw) {
   const record = {
     id: cleanText(raw.id, 120) || genId(),
     name: name,
+    type: cleanType(raw.type),
     activity: cleanText(raw.activity, 60),
     startDate: startDate,
     color: cleanColor(raw.color),
@@ -201,7 +229,50 @@ function normalize(raw) {
     status: cleanStatus(raw.status),
     recurrence: cleanRecurrence(raw.recurrence),
   };
+
+  // End date is the calendar-first input; durationDays remains the canonical
+  // span for existing consumers (TripCalendar, stats). Normalize both ways so
+  // legacy records (startDate+durationDays) and new records (start/end) stay
+  // compatible without data loss.
+  const startMs = parseIsoDateMs(startDate);
+  let endDate = '';
+  let endMs = null;
+  if (typeof raw.endDate === 'string' && ISO_DATE.test(raw.endDate)) {
+    const ems = parseIsoDateMs(raw.endDate);
+    if (ems != null && startMs != null && ems >= startMs) {
+      endDate = raw.endDate;
+      endMs = ems;
+    }
+  }
+
+  let durationDays = cleanNumber(raw.durationDays, NUMERIC_FIELDS[0]);
+  if (endMs != null && startMs != null) {
+    const days = inclusiveDays(startMs, endMs);
+    if (days >= 1 && days <= 365) durationDays = days;
+  } else if (durationDays != null && startMs != null) {
+    const span = Math.max(1, Math.ceil(durationDays));
+    const derivedEnd = msToIsoDate(new Date(startMs).getFullYear() ? new Date(new Date(startMs).setDate(new Date(startMs).getDate() + span - 1)).getTime() : startMs);
+    if (ISO_DATE.test(derivedEnd) && derivedEnd >= startDate) endDate = derivedEnd;
+  }
+  // Fallback: if endDate still missing but dates valid, mirror start date.
+  if (!endDate && startMs != null) {
+    if (durationDays != null) {
+      const span = Math.max(1, Math.ceil(durationDays));
+      const d = new Date(startMs);
+      d.setDate(d.getDate() + span - 1);
+      const de = msToIsoDate(d.getTime());
+      if (ISO_DATE.test(de) && de >= startDate) endDate = de;
+    } else {
+      endDate = startDate;
+    }
+  }
+  if (endDate) record.endDate = endDate;
+
   for (const field of NUMERIC_FIELDS) {
+    if (field.key === 'durationDays') {
+      if (durationDays !== null) record.durationDays = durationDays;
+      continue;
+    }
     const n = cleanNumber(raw[field.key], field);
     if (n !== null) record[field.key] = n;
   }

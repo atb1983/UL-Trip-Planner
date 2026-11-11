@@ -400,6 +400,8 @@
       trip: trip,
       planned: !!planned,
       undated: undated,
+      type: String(trip.type || 'trip').trim(),
+      endDate: String(trip.endDate || '').trim(),
       color: String(trip.color || '').trim(),
       remind: String(trip.remind || '').trim(),
       status: String(trip.status || '').trim(),
@@ -604,7 +606,8 @@
     purple: 'cp-color--purple',
   };
   function _colorClass(ev) {
-    return ev.color && COLOR_CLASS[ev.color] ? COLOR_CLASS[ev.color] : '';
+    var key = _effectiveColor(ev);
+    return key && COLOR_CLASS[key] ? COLOR_CLASS[key] : '';
   }
   /** A search-scope chip. Scope is independent of the status filter, and there
    *  is deliberately NO "All" chip here: the status row already carries the
@@ -1187,6 +1190,79 @@
   }
 
   // ═══ The future-trip form ═══════════════════════════════════════════════
+  /** Planned event types: stable keys with default emoji + palette color. The
+   *  form shows them as primary intent; `color` in details is an explicit
+   *  override that wins over the type's default presentation. */
+  var TYPE_META = {
+    trip:     { emoji: '\u{1F9ED}', color: 'accent',   labelKey: 'panel.calendar.typeTrip',     fallback: 'Trip' },
+    business: { emoji: '\u{1F4BC}', color: 'indigo',   labelKey: 'panel.calendar.typeBusiness', fallback: 'Business' },
+    race:     { emoji: '\u{1F3C1}', color: 'critical', labelKey: 'panel.calendar.typeRace',     fallback: 'Race' },
+    training: { emoji: '\u{1F3CB}\uFE0F', color: 'success', labelKey: 'panel.calendar.typeTraining', fallback: 'Training' },
+  };
+  function _cleanTypeKey(v) {
+    var k = String(v == null ? '' : v).trim();
+    return TYPE_META[k] ? k : 'trip';
+  }
+  function _typeLabel(key) {
+    var m = TYPE_META[_cleanTypeKey(key)];
+    return _t(m.labelKey, m.fallback);
+  }
+  function _typeEmoji(key) { return TYPE_META[_cleanTypeKey(key)].emoji; }
+  function _typeDefaultColor(key) { return TYPE_META[_cleanTypeKey(key)].color; }
+  /** Effective color for presentation: explicit override wins, else type default. */
+  function _effectiveColor(evOrDraft) {
+    var explicit = evOrDraft && evOrDraft.color ? String(evOrDraft.color).trim() : '';
+    if (explicit && COLOR_CLASS[explicit]) return explicit;
+    var t = evOrDraft && evOrDraft.type ? _cleanTypeKey(evOrDraft.type) : 'trip';
+    return _typeDefaultColor(t);
+  }
+
+  function _parseIsoMs(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  }
+  function _isoFromMs(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + _pad2(d.getMonth() + 1) + '-' + _pad2(d.getDate());
+  }
+  function _daysInclusive(startIso, endIso) {
+    var s = _parseIsoMs(startIso), e = _parseIsoMs(endIso);
+    if (s == null || e == null || e < s) return null;
+    return Math.round((e - s) / 86400000) + 1;
+  }
+  function _endFromStartDays(startIso, days) {
+    var s = _parseIsoMs(startIso);
+    var n = Number(days);
+    if (s == null || !isFinite(n) || n <= 0) return '';
+    var span = Math.max(1, Math.ceil(n));
+    var d = new Date(s);
+    d.setDate(d.getDate() + span - 1);
+    return _isoFromMs(d.getTime());
+  }
+  function _normalizeDraftDates() {
+    var start = String(_fieldValue('startDate')).trim();
+    var end = String(_fieldValue('endDate')).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) {
+        end = _endFromStartDays(start, _fieldValue('durationDays')) || start;
+        _formDraft.endDate = end;
+      }
+      var days = _daysInclusive(start, end);
+      if (days != null) _formDraft.durationDays = String(days);
+    }
+  }
+  function _typeOptionsHtml(selected) {
+    var keys = ['trip', 'business', 'race', 'training'];
+    var out = '';
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var label = _typeEmoji(k) + ' ' + _typeLabel(k);
+      out += '<option value="' + _escAttr(k) + '"' + (selected === k ? ' selected' : '') + '>' + _esc(label) + '</option>';
+    }
+    return out;
+  }
+
   /** The canonical activities, from the shared vocabulary (`GearKit.ACT_ID_LABELS`)
    *  rather than a list of this panel's own: an activity the gear engine cannot
    *  resolve reaches the catalog as itself, so a hand-typed one is a silent
@@ -1436,18 +1512,26 @@
     return html;
   }
   function _blankDraft() {
+    var start = _selDay || _dayKey(_todayMs());
     return {
-      name: '', activity: '',
+      name: '',
+      type: 'trip',
+      activity: '',
       // The day the user picked, else today: planning "some time far away" starts
       // from what is already on screen rather than from an empty field.
-      startDate: _selDay || _dayKey(_todayMs()),
-      durationDays: '', distanceKm: '', elevationGain: '', location: '', notes: '', color: '', remind: '', status: '', recurrence: null,
+      startDate: start,
+      endDate: start,
+      durationDays: '1',
+      distanceKm: '', elevationGain: '', location: '', notes: '',
+      // Explicit colour override; empty means "use the type's default colour".
+      color: '', remind: '', status: '', recurrence: null,
     };
   }
   function _draftFromRecord(rec) {
     var draft = _blankDraft();
     if (!rec) return draft;
     draft.name = String(rec.name || '');
+    draft.type = _cleanTypeKey(rec.type);
     draft.activity = String(rec.activity || '');
     draft.startDate = String(rec.startDate || draft.startDate);
     draft.color = String(rec.color || '');
@@ -1465,6 +1549,15 @@
     // "clean this up" — a new trip simply never sets it.
     draft.location = String(rec.location || '');
     draft.notes = String(rec.notes || '');
+    // End date is primary in the form; derive from duration/start for legacy
+    // records that only have startDate+durationDays.
+    if (rec.endDate && /^\d{4}-\d{2}-\d{2}$/.test(String(rec.endDate))) {
+      draft.endDate = String(rec.endDate);
+    } else {
+      draft.endDate = _endFromStartDays(draft.startDate, draft.durationDays) || draft.startDate;
+    }
+    var days = _daysInclusive(draft.startDate, draft.endDate);
+    if (days != null) draft.durationDays = String(days);
     return draft;
   }
   /** The English fallback for each validation key. The key alone is NOT a usable
@@ -1668,21 +1761,34 @@
    *  Validation lives HERE (client feedback, §5.3) as well as in the server's Zod
    *  schema (security) — the two are not alternatives. */
   function _draftRecord() {
+    _normalizeDraftDates();
     var name = String(_fieldValue('name')).trim();
     if (!name) { _formError = 'panel.calendar.futureTripNameRequired'; return null; }
     var startDate = String(_fieldValue('startDate')).trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) { _formError = 'panel.calendar.futureTripDateRequired'; return null; }
-    var days = _num('durationDays', 0, true);
-    if (days === false) { _formError = 'panel.calendar.futureTripDaysInvalid'; return null; }
+    var endDate = String(_fieldValue('endDate')).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate)) { _formError = 'panel.calendar.futureTripEndDateRequired'; return null; }
+    if (endDate < startDate) { _formError = 'panel.calendar.futureTripEndBeforeStart'; return null; }
+    var days = _daysInclusive(startDate, endDate);
+    if (days == null || days <= 0) { _formError = 'panel.calendar.futureTripDaysInvalid'; return null; }
     var km = _num('distanceKm', 0, false);
     if (km === false) { _formError = 'panel.calendar.futureTripDistanceInvalid'; return null; }
     var elev = _num('elevationGain', 0, false);
     if (elev === false) { _formError = 'panel.calendar.futureTripElevationInvalid'; return null; }
-    var record = { name: name, activity: String(_fieldValue('activity')).trim(), startDate: startDate };
+
+    var record = {
+      name: name,
+      type: _cleanTypeKey(_fieldValue('type')),
+      activity: String(_fieldValue('activity')).trim(),
+      startDate: startDate,
+      endDate: endDate,
+      durationDays: days,
+    };
     if (_formId) record.id = _formId;
-    if (days !== null) record.durationDays = days;
     if (km !== null) record.distanceKm = km;
     if (elev !== null) record.elevationGain = elev;
+    // Explicit colour override. Empty means "no override" — presentation falls
+    // back to the type's default colour.
     var color = String(_fieldValue('color')).trim();
     if (color) record.color = color;
     var remind = String(_fieldValue('remind')).trim();
@@ -2269,6 +2375,24 @@
     // drop the caret mid-word; the draft is what makes the next repaint (a
     // toggle, a save error) lossless.
     _formDraft[key] = raw;
+    // Keep end date >= start date and durationDays in sync for compatibility.
+    if (key === 'startDate') {
+      var end = String(_fieldValue('endDate')).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || (raw && end < raw)) {
+        _formDraft.endDate = raw || _formDraft.endDate;
+        _setFormField('endDate', _formDraft.endDate);
+      }
+      var days = _daysInclusive(_formDraft.startDate, _formDraft.endDate);
+      if (days != null) _formDraft.durationDays = String(days);
+    } else if (key === 'endDate') {
+      var start = String(_fieldValue('startDate')).trim();
+      if (raw && /^\d{4}-\d{2}-\d{2}$/.test(start) && raw < start) {
+        _formDraft.startDate = raw;
+        _setFormField('startDate', raw);
+      }
+      var days2 = _daysInclusive(_formDraft.startDate, _formDraft.endDate);
+      if (days2 != null) _formDraft.durationDays = String(days2);
+    }
     // The slider and the text field are one field with two controls, so the other
     // one follows — never the one being used, which would move a caret to the
     // end of what the user is typing.
@@ -2276,7 +2400,7 @@
     else _syncFormRange(key, raw);
     // The colour preview follows the select without a repaint: a repaint would
     // rebuild the very control the user just changed.
-    if (key === 'color' && !fromRange) _syncColorPreview(raw);
+    if ((key === 'color' || key === 'type') && !fromRange) _syncColorPreview(_fieldValue('color') || _typeDefaultColor(_fieldValue('type')));
   }
   /** Point the colour field's swatch at the value in the select. Decorative:
    *  the option text is what names the colour. */

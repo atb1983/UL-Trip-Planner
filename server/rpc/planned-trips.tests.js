@@ -148,7 +148,7 @@ async function run() {
     startDate: '2026-11-02', durationDays: 2, distanceKm: 12, elevationGain: 300,
     location: 'Ridge', notes: 'note', createdAt: 'x', updatedAt: 'y', secret: 'nope',
   }), {
-    id: 'pt-9', name: 'Ridge', activity: 'walk', startDate: '2026-11-02',
+    id: 'pt-9', name: 'Ridge', type: 'trip', activity: 'walk', startDate: '2026-11-02',
     // Always-present strings (the planner row's colour, reminder, status and
     // recurrence), mirroring `name`/`activity`: empty is a value, not a gap.
     color: '', remind: '', status: '', recurrence: null,

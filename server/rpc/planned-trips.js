@@ -43,6 +43,8 @@ const COLLECTION = 'planned_trips';
  * a field added to the document must be named here or it silently stops
  * round-tripping.
  */
+const PLANNED_TRIP_TYPES = new Set(['trip', 'business', 'race', 'training']);
+
 function toPlannedTripDto(doc) {
   if (!doc || typeof doc !== 'object') return null;
   const id = doc.id != null ? String(doc.id) : '';
@@ -50,6 +52,7 @@ function toPlannedTripDto(doc) {
   const dto = {
     id,
     name: doc.name || '',
+    type: PLANNED_TRIP_TYPES.has(String(doc.type || '').trim()) ? String(doc.type).trim() : 'trip',
     activity: doc.activity || '',
     startDate: doc.startDate || '',
     color: doc.color || '',
@@ -59,6 +62,7 @@ function toPlannedTripDto(doc) {
   };
   // Optional real fields: present only when the record actually carries them,
   // so "not stated" stays distinguishable from a measured zero.
+  if (doc.endDate) dto.endDate = String(doc.endDate);
   if (typeof doc.durationDays === 'number' && isFinite(doc.durationDays)) dto.durationDays = doc.durationDays;
   if (typeof doc.distanceKm === 'number' && isFinite(doc.distanceKm)) dto.distanceKm = doc.distanceKm;
   if (typeof doc.elevationGain === 'number' && isFinite(doc.elevationGain)) dto.elevationGain = doc.elevationGain;
@@ -74,10 +78,12 @@ function toPlannedTripDto(doc) {
  * and trip-state handlers hold).
  */
 function toDocument(trip, userId, now) {
+  const type = PLANNED_TRIP_TYPES.has(String(trip.type || '').trim()) ? String(trip.type).trim() : 'trip';
   const doc = {
     userId,
     id: String(trip.id).trim(),
     name: String(trip.name).trim(),
+    type,
     activity: trip.activity ? String(trip.activity).trim() : '',
     startDate: String(trip.startDate).trim(),
     color: trip.color ? String(trip.color).trim() : '',
@@ -87,6 +93,7 @@ function toDocument(trip, userId, now) {
     updatedAt: now,
     createdAt: now,
   };
+  if (trip.endDate) doc.endDate = String(trip.endDate).trim();
   if (typeof trip.durationDays === 'number') doc.durationDays = trip.durationDays;
   if (typeof trip.distanceKm === 'number') doc.distanceKm = trip.distanceKm;
   if (typeof trip.elevationGain === 'number') doc.elevationGain = trip.elevationGain;
@@ -141,17 +148,23 @@ function createPlannedTripsHandler({ getDb, now = () => new Date() }) {
           {
             $set: {
               name: doc.name,
+              type: doc.type,
               activity: doc.activity,
               startDate: doc.startDate,
+              endDate: doc.endDate,
               updatedAt: doc.updatedAt,
               // An omitted optional field is UNSTATED, and the update must say
-              // so: leaving the stored value in place would resurrect a
-              // distance the user just cleared.
+              // so: leaving the stored value in place would resurrect a value
+              // the user just cleared.
               durationDays: doc.durationDays,
               distanceKm: doc.distanceKm,
               elevationGain: doc.elevationGain,
               location: doc.location,
               notes: doc.notes,
+              color: doc.color,
+              remind: doc.remind,
+              status: doc.status,
+              recurrence: doc.recurrence,
             },
             $setOnInsert: { userId, id: doc.id, createdAt: doc.createdAt },
           },
