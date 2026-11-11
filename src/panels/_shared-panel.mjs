@@ -2069,7 +2069,7 @@ function _tripDetailNum(trip, keys) {
         ? '🚀 ' + _esc(t('panel.tripDetail.startSimilarTrip', 'Start similar trip'))
         : '🚀 ' + _esc(t('panel.history.replan', 'Start trip')));
     var moreLabel = t('panel.tripDetail.moreActions', 'More actions');
-    var canEdit = !!(opts && typeof opts.onEdit === 'function' && opts.canEdit !== false && !isPast);
+    var canEdit = !!(opts && typeof opts.onEdit === 'function' && (opts.canEdit === true || (opts.canEdit !== false && !isPast)));
     var menuHtml = '';
     if (canEdit) {
       menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-edit" data-trip-detail-edit="1" role="menuitem">✏️ ' + _esc(t('panel.tripDetail.editEvent', 'Edit event')) + '</button>';

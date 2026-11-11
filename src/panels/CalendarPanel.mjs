@@ -2151,9 +2151,9 @@
     var opts = {};
     try {
       var cls = _classify(ev, _todayMs());
+      // Planned store events remain editable even if their date has passed (e.g. to reschedule/correct).
       var canEdit = !!(ev.planned || cls === 'current' || cls === 'future');
-      // Edit only for non-past, editable planned/current/future calendar events.
-      if (canEdit && cls !== 'past') {
+      if (canEdit) {
         opts.canEdit = true;
         opts.onEdit = function () {
           try {
