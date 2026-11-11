@@ -1505,7 +1505,7 @@ function _tripDetailNum(trip, keys) {
 
     var rows = [];
     if (detailChips.length) rows.push('<div class="trip-detail-chip-grid">' + detailChips.join('') + '</div>');
-    if (notes) rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l">' + _esc(t('panel.tripDetail.notes', 'Notes')) + '</div><div class="trip-detail-notes-v">' + _esc(notes) + '</div></div>');
+    if (notes) rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l">' + _esc(t('panel.tripDetail.notes', 'Description')) + '</div><div class="trip-detail-notes-v">' + _esc(notes) + '</div></div>');
 
     // Weather & conditions recap
     var wx = trip.weather || trip.weatherConditions || trip.conditions;
