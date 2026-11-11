@@ -2023,20 +2023,40 @@
       var noRes = slotEl.querySelector('#disc-no-results');
       if (!noRes) return;
       var filterInput = slotEl.querySelector('#disc-filter-input');
-      var hasSearch = filterInput && filterInput.value.trim().length > 0;
+      // The radius filter runs _checkNoResults during mount, so this must
+      // tolerate a host whose input has no string value yet (test doubles).
+      var hasSearch = !!(filterInput && typeof filterInput.value === 'string' && filterInput.value.trim());
       var activeChip = slotEl.querySelector('.disc-cat-chip.active');
       var hasCatFilter = activeChip && activeChip.getAttribute('data-cat') !== 'all';
       var isFiltering = hasSearch || hasCatFilter;
 
-      // Count visible card items (not hidden by display:none from inline style)
+      // Count visible card items: hidden by the category/search inline display
+      // OR by the radius class (the two filters compose).
       var allItems = slotEl.querySelectorAll('.disc-card-item');
       var visibleCount = 0;
       for (var ni = 0; ni < allItems.length; ni++) {
-        if (allItems[ni].style.display !== 'none') visibleCount++;
+        if (allItems[ni].style.display !== 'none' &&
+            !allItems[ni].classList.contains('disc-radius-hidden')) visibleCount++;
       }
+      if (slotEl.querySelector('.disc-card-item.disc-radius-hidden')) isFiltering = true;
 
       noRes.style.display = (isFiltering && visibleCount === 0) ? '' : 'none';
     }
+
+    // ── Scan-radius filter ─────────────────────────────────────
+    // The chosen radius is a RENDER-LEVEL filter, not a one-off inline hide:
+    // it is re-applied on every mount so a re-render (category chip, bulk
+    // action, new scan) cannot resurrect rows beyond the chosen distance.
+    function _applyDiscRadiusFilter(limitKm) {
+      var max = (limitKm && limitKm > 0) ? limitKm : _readDiscoveryRadius();
+      var items = slotEl.querySelectorAll('.disc-card-item');
+      for (var ai = 0; ai < items.length; ai++) {
+        var d = parseFloat(items[ai].getAttribute('data-dist'));
+        items[ai].classList.toggle('disc-radius-hidden', isFinite(d) && d > max);
+      }
+      _checkNoResults();
+    }
+    _applyDiscRadiusFilter(_readDiscoveryRadius());
 
     // ── Search ─────────────────────────────────────────────────
     S.wireSearch(slotEl, 'disc-filter-input', '.disc-card-item', function (el) {
@@ -2456,12 +2476,14 @@
         var popover = document.createElement('div');
         popover.className = 'disc-radius-popover';
         popover.setAttribute('role', 'listbox');
-        popover.setAttribute('aria-label', 'Select scan radius');
+        popover.setAttribute('aria-label', _discT('panel.discovery.radiusToggle', 'Adjust scan radius'));
         radiusPill.setAttribute('aria-expanded', 'true');
         var popHtml = '';
+        var currentRadius = String(_readDiscoveryRadius());
         for (var ri = 0; ri < RADII.length; ri++) {
           var r = RADII[ri];
-          popHtml += '<button class="disc-radius-popover-item" data-val="' + r.val + '" type="button" role="option">' + _discT('panel.discovery.radiusOpt', '< {n} km').replace('{n}', r.val) + '</button>';
+          var isCurrent = currentRadius === r.val;
+          popHtml += '<button class="disc-radius-popover-item' + (isCurrent ? ' active' : '') + '" data-val="' + r.val + '" type="button" role="option" aria-selected="' + (isCurrent ? 'true' : 'false') + '">' + _discT('panel.discovery.radiusOpt', '≤ {n} km').replace('{n}', r.val) + '</button>';
         }
         popover.innerHTML = popHtml;
 
@@ -2479,22 +2501,23 @@
           (function (item) {
             item.addEventListener('click', function () {
               var val = item.getAttribute('data-val');
+              var prevKm = _readDiscoveryRadius();
+              var nextKm = parseFloat(val) || 50;
               // Update radius control text
               var valEl = radiusPill.querySelector('.disc-hero-radius-val');
-              if (valEl) {
-                var opt = RADII.find(function (r) { return r.val === val; });
-                valEl.textContent = opt ? opt.label : val;
-              }
-              try { window.localStorage.setItem('td_disc_radius', String(parseFloat(val) || 50)); } catch (_) {}
-              // Filter items
-              var maxDist = val === 'all' ? 99999 : parseFloat(val);
-              var cardItems = slotEl.querySelectorAll('.disc-card-item');
-              for (var ci = 0; ci < cardItems.length; ci++) {
-                var dist = parseFloat(cardItems[ci].getAttribute('data-dist')) || 0;
-                cardItems[ci].style.display = (dist <= maxDist) ? '' : 'none';
-              }
+              if (valEl) valEl.textContent = nextKm + ' km';
+              try { window.localStorage.setItem('td_disc_radius', String(nextKm)); } catch (_) {}
+              _applyDiscRadiusFilter(nextKm);
               radiusPill.setAttribute('aria-expanded', 'false');
               popover.remove();
+              // Growing the radius names an area the loaded feed has never
+              // covered, so hiding rows can never reveal it: run the canonical
+              // scan again (it merges new spots, keeps the existing feed).
+              // Shrinking is a pure filter of what is already on screen.
+              if (nextKm > prevKm) {
+                var scanBtn = slotEl.querySelector('#disc-header-add-btn');
+                if (scanBtn && !scanBtn.disabled) scanBtn.click();
+              }
             });
           })(items[ii]);
         }
