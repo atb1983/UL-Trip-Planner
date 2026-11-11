@@ -705,13 +705,19 @@
           var ka = dn(a);
           if (!ka) continue;
           for (var bi = 0; bi < out.length; bi++) {
-            if (ai === bi) continue;
+            if (ai === bi || dropIdx[ai] || dropIdx[bi]) continue;
             var b = out[bi];
             if (!b || !b.planned) continue;
             if (dn(b) !== ka) continue;
-            // Prefer the non-planned/active/logged representation over the planned occurrence.
-            dropIdx[bi] = true;
-            mergeLinked(a, b);
+            var ra = evRank(a), rb = evRank(b);
+            if (rb > ra) {
+              dropIdx[ai] = true;
+              mergeLinked(b, a);
+            } else {
+              // Prefer the better/active representation; ties prefer non-planned over planned occurrence.
+              dropIdx[bi] = true;
+              mergeLinked(a, b);
+            }
           }
         }
         if (Object.keys(dropIdx).length) {
