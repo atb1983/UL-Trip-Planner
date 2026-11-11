@@ -886,19 +886,7 @@
   }
 
   // ───────────────────────────────────────────────────────────────────
-  // buildDetailLayout — shared detail subpanel skeleton
-  //
-  // @param {object} opts
-  //   opts.classPrefix  — CSS prefix ("fav-v2" or "disc")
-  //   opts.icon         — emoji for the header icon
-  //   opts.title        — place name
-  //   opts.subtitleHtml — optional subtitle/region HTML (injected as-is)
-  //   opts.statsHtml    — stat cards HTML (injected as-is)
-  //   opts.descHtml     — optional description block HTML
-  //   opts.metaHtml     — metadata rows HTML (category, coords, notes)
-  //   opts.extraHtml    — optional extra content (e.g. Wikipedia link, map preview)
-  //   opts.actionsHtml  — action buttons HTML
-  // @returns {string} HTML string
+  // buildDetailLayout — shared detail subpanel skeleton (legacy/simple)
   // ───────────────────────────────────────────────────────────────────
   function buildDetailLayout(opts) {
     if (!opts) return '';
@@ -920,6 +908,101 @@
       (opts.actionsHtml ? '<div class="' + cp + 'detail-actions"><div class="' + cp + 'detail-actions-primary">' + opts.actionsHtml + '</div></div>' : '') +
     '</div>';
     return html;
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // buildLocationDetail — canonical location details view (insp subpanel)
+  //
+  // Renders the polished, reusable location detail body used in inspector
+  // subpanels. Callers supply place data + action/menu HTML; map preview
+  // host wiring remains caller-owned (private Leaflet instance lifecycle).
+  //
+  // @param {object} opts
+  //   opts.name, opts.icon, opts.categoryLabel
+  //   opts.heroHtml         — prebuilt hero/preview block HTML (optional)
+  //   opts.stats            — [{value,label,valueClass?,title?}] (optional)
+  //   opts.mapPreviewHtml   — inner host HTML for map canvas (optional)
+  //   opts.mapPreviewId     — wrapper id (default: fav-detail-map-preview)
+  //   opts.mapAriaLabel     — aria-label for map preview button
+  //   opts.mapHintHtml      — overlay hint HTML (optional)
+  //   opts.wikipediaUrl     — external link URL (optional)
+  //   opts.wikipediaLabel   — visible link text
+  //   opts.description      — plain text description (escaped)
+  //   opts.notes            — plain text notes (escaped)
+  //   opts.notesLabel       — label for notes (default: Notes)
+  //   opts.notesEmpty       — fallback when no notes
+  //   opts.actionsHtml      — sticky actions HTML (already built)
+  //   opts.className        — root extra class (optional)
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildLocationDetail(opts) {
+    opts = opts || {};
+    var name = String(opts.name || '');
+    var icon = opts.icon || '📍';
+    var catLabel = String(opts.categoryLabel || opts.subtitle || '');
+    var rootCls = 'fav-v2-detail location-detail' + (opts.className ? ' ' + opts.className : '');
+
+    var heroHtml = opts.heroHtml || '';
+    var stats = Array.isArray(opts.stats) ? opts.stats : [];
+    var statsHtml = '';
+    if (stats.length) {
+      statsHtml = '<div class="fav-v2-detail-stats location-detail-stats">';
+      for (var si = 0; si < stats.length; si++) {
+        var st = stats[si] || {};
+        var vCls = 'fav-v2-detail-stat-v' + (st.valueClass ? ' ' + st.valueClass : '');
+        statsHtml += '<div class="fav-v2-detail-stat location-detail-stat">' +
+          '<div class="' + vCls + '"' + (st.title ? ' title="' + _esc(st.title) + '"' : '') + '>' + (st.valueHtml != null ? String(st.valueHtml) : _esc(st.value != null ? st.value : '—')) + '</div>' +
+          '<div class="fav-v2-detail-stat-l">' + _esc(st.label || '') + '</div>' +
+        '</div>';
+      }
+      statsHtml += '</div>';
+    }
+
+    var mapHtml = '';
+    if (opts.mapPreviewHtml != null) {
+      var mapId = opts.mapPreviewId || 'fav-detail-map-preview';
+      var mapAria = opts.mapAriaLabel || ('Open on map: ' + name);
+      mapHtml = '<div class="fav-v2-detail-map-preview location-detail-map-preview" id="' + _esc(mapId) + '" role="button" tabindex="0" aria-label="' + _esc(mapAria) + '">' +
+        String(opts.mapPreviewHtml || '') +
+        '<div class="fav-v2-detail-map-overlay">' +
+          (opts.mapHintHtml != null ? String(opts.mapHintHtml) : '<span class="fav-v2-detail-map-preview-hint">🗺️ ' + _esc(opts.mapHintLabel || 'Open on map') + ' →</span>') +
+        '</div>' +
+      '</div>';
+    }
+
+    var wikiHtml = '';
+    if (opts.wikipediaUrl && String(opts.wikipediaUrl).indexOf('http') === 0) {
+      var wLabel = opts.wikipediaLabel || ('Wikipedia: ' + name);
+      wikiHtml = '<a href="' + _esc(opts.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" class="fav-v2-detail-wiki-link location-detail-wiki-link">📖 ' + _esc(wLabel) + '</a>';
+    }
+
+    var descHtml = '';
+    if (opts.description) {
+      descHtml = '<div class="fav-v2-detail-description location-detail-description"><p>' + _esc(opts.description) + '</p></div>';
+    }
+
+    var notesLabel = opts.notesLabel || 'Notes';
+    var notesVal = opts.notes != null && String(opts.notes).trim() ? String(opts.notes) : (opts.notesEmpty || 'No additional notes.');
+    var notesHtml = '<div class="fav-v2-detail-notes location-detail-notes"><p><strong>' + _esc(notesLabel) + ':</strong> ' + _esc(notesVal) + '</p></div>';
+
+    var actionsHtml = opts.actionsHtml ? '<div class="fav-v2-detail-actions location-detail-actions">' + String(opts.actionsHtml) + '</div>' : '';
+
+    return '<div class="' + rootCls + '">' +
+      heroHtml +
+      '<div class="fav-v2-detail-header location-detail-header">' +
+        '<div class="fav-v2-detail-ico location-detail-ico">' + icon + '</div>' +
+        '<div class="location-detail-header-text">' +
+          '<div class="fav-v2-detail-title location-detail-title">' + _esc(name) + '</div>' +
+          (catLabel ? '<div class="fav-v2-detail-loc location-detail-sub">📍 ' + _esc(catLabel) + '</div>' : '') +
+        '</div>' +
+      '</div>' +
+      statsHtml +
+      mapHtml +
+      wikiHtml +
+      descHtml +
+      notesHtml +
+      actionsHtml +
+    '</div>';
   }
 
   // ───────────────────────────────────────────────────────────────────
@@ -1926,6 +2009,7 @@ function _tripDetailNum(trip, keys) {
     buildTableRow: buildTableRow,
     buildEditFormLayout: buildEditFormLayout,
     buildDetailLayout: buildDetailLayout,
+    buildLocationDetail: buildLocationDetail,
 
     // ── NEW: Canonical wiring helpers ──
     wireEditFormActions: wireEditFormActions,
