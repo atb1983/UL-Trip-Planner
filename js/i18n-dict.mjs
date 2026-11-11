@@ -9075,6 +9075,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // (the card + the full view); panel-chrome keys stay `panel.calendar.*`
     // and are shared by both (same words, one entry — AGENTS.md §9.7).
     'panel.calendar.current': 'Current',
+    'panel.calendar.today': 'Today',
     'panel.calendar.past': 'Past',
     'panel.calendar.future': 'Upcoming',
     'panel.calendar.all': 'All',
@@ -10019,7 +10020,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.chooseWeek': 'Elegir una semana',
     'panel.calendar.openFull': 'Abrir calendario',
     'panel.calendar.searchPlaceholder': 'Buscar viajes...',
-    'panel.calendar.current': 'Actual',
+    'panel.calendar.current': 'En curso',
+    'panel.calendar.today': 'Hoy',
     'panel.calendar.past': 'Pasados',
     'panel.calendar.future': 'Próximos',
     'panel.calendar.all': 'Todos',

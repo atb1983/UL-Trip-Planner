@@ -275,24 +275,28 @@
     // History sources never carry this field, so date classification is the fallback.
     if (ev.status === 'cancelled') return 'cancelled';
     if (ev.status === 'completed') return 'completed';
-    if (ev.status === 'inProgress') return 'current';
+    // A trip explicitly in progress is the actively running/current trip.
+    if (ev.status === 'inProgress' || ev.status === 'active') return 'current';
     // Undated trips have no date to classify against.
     if (ev.undated || ev.startMs == null) return 'undated';
     // `_lastDayMs(ev)`, not `ev.endMs`: the end is exclusive, so a 1-day trip
-    // must stop being "Current" the moment its ONE day is over rather than
-    // staying current through the day after it.
+    // must stop being "today/current" the moment its ONE day is over rather than
+    // staying through the day after it.
     if (_lastDayMs(ev) < todayMs) {
       // Past planned event/occurrence with no linked log is unresolved (missed).
       if (ev.planned && !_plannedResolvedLogged(ev.trip, ev.occurrenceKey || ev.occurrenceDate)) return 'missed';
       return 'past';
     }
-    if (_startOfDayMs(ev.startMs) <= todayMs) return 'current';
+    // Date range includes today: scheduled for today, but not an actively
+    // running trip unless explicitly marked inProgress/active above.
+    if (_startOfDayMs(ev.startMs) <= todayMs) return 'today';
     return 'future';
   }
   function _statusLabel(status) {
     if (status === 'past') return _t('panel.calendar.past', 'Past');
     if (status === 'missed') return _t('panel.calendar.missed', 'Not logged');
     if (status === 'current') return _t('panel.calendar.current', 'Current');
+    if (status === 'today') return _t('panel.calendar.today', 'Today');
     if (status === 'future') return _t('panel.calendar.future', 'Upcoming');
     if (status === 'completed') return _t('panel.calendar.statusCompleted', 'Completed');
     if (status === 'cancelled') return _t('panel.calendar.statusCancelled', 'Cancelled');
@@ -625,9 +629,11 @@
     for (var i = 0; i < _events.length; i++) {
       var ev = _events[i];
       // Status filter: 'past' includes missed/completed/cancelled planned states.
+      // 'current' includes actively running trips and events scheduled today.
       var st = _classify(ev, today);
       if (_status !== 'all') {
         if (_status === 'past') { if (!(st === 'past' || st === 'missed' || st === 'completed' || st === 'cancelled')) continue; }
+        else if (_status === 'current') { if (!(st === 'current' || st === 'today')) continue; }
         else if (st !== _status) continue;
       }
       // Date-scope chips removed; show all dates.
@@ -655,12 +661,12 @@
   }
   function _counts() {
     var today = _todayMs();
-    var c = { all: _events.length, past: 0, current: 0, future: 0, undated: 0, thisMonth: 0 };
+    var c = { all: _events.length, past: 0, current: 0, today: 0, future: 0, undated: 0, thisMonth: 0 };
     for (var i = 0; i < _events.length; i++) {
       var ev = _events[i];
       var st = _classify(ev, today);
       if (st === 'missed' || st === 'completed' || st === 'cancelled') c.past++;
-      else if (st === 'past' || st === 'current' || st === 'future' || st === 'undated') c[st]++;
+      else if (st === 'past' || st === 'current' || st === 'today' || st === 'future' || st === 'undated') c[st]++;
       if (_inCursorMonth(ev)) c.thisMonth++;
     }
     return c;
@@ -716,7 +722,7 @@
   }
   /** The three trip states get the map's own glyphs: 🏁 finished, 🚀 the trip you
    *  are on (the map's "active trip"), ✈️ what is still ahead. */
-  var STATUS_ICON = { all: 'calendar', past: 'flag', current: 'rocket', future: 'plane' };
+  var STATUS_ICON = { all: 'calendar', past: 'flag', current: 'rocket', today: 'sun', future: 'plane' };
   /** A trip's color key maps to a CSS class. The palette is fixed (the store
    *  publishes it as `window.PlannedTrips.palette`) — colour is never the only
    *  meaning. This map is the panel's own mirror of those keys, and the
@@ -806,7 +812,7 @@
       // label a screen reader reads five chips with no idea which filter a
       // value belongs to, and the (formerly duplicated) "All" was ambiguous.
       + '<div class="cp-chip-group" role="group" aria-label="' + _escAttr(_t('panel.calendar.filterStatus', 'Filter by trip status')) + '">'
-      + _statusChip('all', c.all) + _statusChip('past', c.past) + _statusChip('current', c.current) + _statusChip('future', c.future)
+      + _statusChip('all', c.all) + _statusChip('past', c.past) + _statusChip('current', c.current + c.today) + _statusChip('future', c.future)
       + '</div>'
       + '</div>'
       + '<div class="cp-hero-tools">'
@@ -1155,8 +1161,8 @@
         if (!cand || String(cand.seriesId || cand.baseId || '') !== sid) continue;
         if (!best) { best = cand; continue; }
         var cst = _classify(cand, today), bst = _classify(best, today);
-        var crank = cst === 'current' ? 0 : (cst === 'future' ? 1 : 2);
-        var brank = bst === 'current' ? 0 : (bst === 'future' ? 1 : 2);
+        var crank = cst === 'current' ? 0 : (cst === 'today' ? 1 : (cst === 'future' ? 2 : 3));
+        var brank = bst === 'current' ? 0 : (bst === 'today' ? 1 : (bst === 'future' ? 2 : 3));
         if (crank !== brank) { if (crank < brank) best = cand; }
         else if (cand.startMs != null && best.startMs != null && cand.startMs !== best.startMs) {
           if (crank === 2) { if (cand.startMs > best.startMs) best = cand; }
@@ -2308,8 +2314,8 @@
         if (ev.occurrenceKey) opts.sourceOccurrenceDate = String(ev.occurrenceKey);
       }
       // Planned store events remain editable/deletable even if their date has passed (e.g. to reschedule/correct),
-      // but a trip currently in progress should be resumed rather than edited here.
-      var canEdit = !!((ev.planned || cls === 'future') || (ev.planned && cls === 'past')) && cls !== 'current';
+      // but a trip currently in progress (actively running) should be resumed rather than edited here.
+      var canEdit = !!((ev.planned || cls === 'future' || cls === 'today') || (ev.planned && cls === 'past')) && cls !== 'current';
       if (canEdit) {
         opts.canEdit = true;
         opts.onEdit = function () {
@@ -2879,8 +2885,8 @@
         var cand = up[uj];
         if (!cand || String(cand.seriesId || cand.baseId || '') !== sid) continue;
         var cst = _classify(cand, today), bst = _classify(best, today);
-        var crank = cst === 'current' ? 0 : 1;
-        var brank = bst === 'current' ? 0 : 1;
+        var crank = (cst === 'current') ? 0 : (cst === 'today' ? 1 : 2);
+        var brank = (bst === 'current') ? 0 : (bst === 'today' ? 1 : 2);
         if (crank !== brank) { if (crank < brank) best = cand; }
         else if (cand.startMs != null && best.startMs != null && cand.startMs < best.startMs) best = cand;
       }
@@ -2888,8 +2894,8 @@
       seenSeries[sid] = true;
     }
     collapsed.sort(function (a, b) {
-      var ac = _classify(a, today) === 'current' ? 0 : 1;
-      var bc = _classify(b, today) === 'current' ? 0 : 1;
+      function r(ev){ var s=_classify(ev,today); return s==='current'?0:(s==='today'?1:2); }
+      var ac = r(a), bc = r(b);
       if (ac !== bc) return ac - bc;
       return a.startMs - b.startMs;
     });
@@ -2910,7 +2916,7 @@
     return '<div class="panel-featured-item cp-cond-item" role="button" tabindex="0" data-cp-cond-trip="' + _escAttr(ev.id) + '">'
       // The shared 34px icon box draws the state glyph; the meta line still
       // STATES the state in words, so nothing here is glyph- or colour-only.
-      + '<div class="panel-featured-ico' + (st === 'current' ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + _ico(STATUS_ICON[st]) + '</div>'
+      + '<div class="panel-featured-ico' + ((st === 'current' || st === 'today') ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + _ico(STATUS_ICON[st] || STATUS_ICON.current) + '</div>'
       + '<div class="panel-featured-body">'
       + '<div class="panel-featured-name">' + _esc(ev.name) + '</div>'
       + '<div class="panel-featured-cat">' + meta.join(' \u00b7 ') + '</div>'
@@ -2926,7 +2932,8 @@
     var currentRows = [];
     var upcomingRows = [];
     for (var i = 0; i < rows.length; i++) {
-      if (_classify(rows[i], today) === 'current') currentRows.push(rows[i]);
+      var rst = _classify(rows[i], today);
+      if (rst === 'current' || rst === 'today') currentRows.push(rows[i]);
       else upcomingRows.push(rows[i]);
     }
     var html = '<div class="sheet-condensed cp-cond">'
@@ -2940,7 +2947,7 @@
       + '</div>'
       + '<div class="panel-mini-stats">'
       + '<div class="panel-mini-stat"><div class="v v--accent">' + c.all + '</div><div class="l">' + _esc(_t('panel.calendar.statTrips', 'Trips')) + '</div></div>'
-      + '<div class="panel-mini-stat"><div class="v' + (c.current ? ' v--accent' : '') + '">' + c.current + '</div><div class="l">' + _esc(_statusLabel('current')) + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v' + ((c.current || c.today) ? ' v--accent' : '') + '">' + (c.current + c.today) + '</div><div class="l">' + _esc((c.current && !c.today) ? _statusLabel('current') : _statusLabel('today')) + '</div></div>'
       + '<div class="panel-mini-stat"><div class="v">' + c.future + '</div><div class="l">' + _esc(_t('panel.calendar.future', 'Upcoming')) + '</div></div>'
       + '</div>';
 
@@ -2952,8 +2959,12 @@
         + '</div>';
     } else {
       if (currentRows.length) {
+        var curGroupLabel = (function(){
+          for (var gi=0; gi<currentRows.length; gi++){ if (_classify(currentRows[gi], today)==='current') return _statusLabel('current'); }
+          return _statusLabel('today');
+        })();
         html += '<div class="panel-featured">'
-          + '<div class="panel-featured-title">' + _esc(_statusLabel('current')) + '</div>';
+          + '<div class="panel-featured-title">' + _esc(curGroupLabel) + '</div>';
         for (var ci = 0; ci < currentRows.length; ci++) html += _digestRowHtml(currentRows[ci]);
         html += '</div>';
       }
