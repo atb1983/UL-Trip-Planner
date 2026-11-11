@@ -210,7 +210,7 @@
         + '<button type="button" class="panel-btn panel-btn-sm panel-btn-danger" id="wg-hide-selected" disabled>' + S.t('widget.gallery.hideSelected', 'Hide selected') + '</button>'
         + '</div>'
         + '</div>'
-        + '</div>
+        + '</div>'
         // ── Category / plugin filter (chips group by the current Group By
         // mode, so the header names the active grouping) ──
         + '<div class="wg-filter-label">' + (groupBy === 'plugin' ? S.t('widget.gallery.plugin', 'Plugin') : S.t('widget.gallery.category', 'Category')) + '</div>'
