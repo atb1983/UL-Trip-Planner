@@ -1339,27 +1339,29 @@
 
   /* ── v2: Weather grid — condition banner + color-graded stat tiles ─── */
   .td-env-wx-banner {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "cond main" "stats stats";
+    align-items: start;
+    gap: 8px 12px;
     margin-top: 6px;
-    padding: 8px 10px;
-    border-radius: 10px;
-    background: linear-gradient(120deg, rgba(6,182,212,0.14), rgba(167,139,250,0.10));
-    border: 1px solid rgba(6,182,212,0.22);
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+    border: 1px solid rgba(255,255,255,0.09);
   }
   .td-env-wx-cond {
-    flex: 0 0 auto;
-    width: 30px;
-    height: 30px;
+    grid-area: cond;
+    align-self: start;
+    width: 42px;
+    height: 42px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 15px;
-    border-radius: 50%;
-    background: rgba(6,182,212,0.16);
-    border: 1px solid rgba(6,182,212,0.32);
-    box-shadow: 0 0 14px -4px color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    font-size: 19px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, rgba(255,255,255,0.04));
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 26%, transparent);
     animation: td-env-emoji-float 4.2s ease-in-out infinite;
   }
   @keyframes td-env-emoji-float {
@@ -1377,20 +1379,21 @@
      the same narrow column before the metrics even started. The metrics row
      still owns the full width beneath them (flex-basis 100%). */
   .td-env-wx-main {
-    flex: 1 1 auto;
+    grid-area: main;
     min-width: 0;
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    gap: 2px 8px;
-    line-height: 1.1;
+    gap: 4px 10px;
+    min-height: 42px;
+    line-height: 1.05;
   }
   .td-env-wx-temp {
     font-family: 'Sora', sans-serif;
-    font-size: 21px;
+    font-size: 28px;
     font-weight: 850;
-    letter-spacing: -0.6px;
+    letter-spacing: -0.9px;
     color: var(--td-text-primary, #f8fafc);
     background: linear-gradient(180deg, #ffffff 30%, color-mix(in srgb, var(--td-accent, #06b6d4) 55%, #ffffff) 100%);
     -webkit-background-clip: text;
@@ -1436,26 +1439,16 @@
      hover/focus line (`.td-env-band-more`), which is the detail that is worth
      keeping without the vertical space. */
   .td-env-wx-metrics {
-    display: flex;
-    flex-wrap: wrap;
-    /* stretch, not center: the pair is one row, so a tile whose qualifier
-       wrapped must not leave its neighbour short beside it. */
+    grid-area: stats;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
-    gap: 6px;
-    flex-basis: 100%;
+    gap: 0;
     width: 100%;
     min-width: 0;
-    margin-top: 3px;
-  }
-  .td-env-wx-cond-txt {
-    min-width: 0;
-    text-align: right;
-    font-size: 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--td-text-secondary, #cbd5e1);
-    overflow-wrap: break-word;
+    margin-top: 2px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.08);
   }
   .td-env-waypoints {
     display: flex;
@@ -1491,15 +1484,6 @@
     font-size: 9px;
     opacity: 0.7;
   }
-  .td-env-wx-tiles {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    margin-top: 6px;
-  }
-  @media (max-width: 400px) {
-    .td-env-wx-tiles { grid-template-columns: 1fr; }
-  }
   /* The pair SHARES the row it is given (user request: "use the full width
      available instead of making the cells with more rows"). Sized to content,
      the two tiles occupied 183px of a 324px row on a narrow card and 183px of
@@ -1510,18 +1494,20 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    /* 140px is the narrowest a tile reads well; below that the row wraps and
-       each tile takes the whole width rather than squeezing into a stack. */
-    flex: 1 1 140px;
-    padding: 7px 9px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 0 12px 0 0;
     min-width: 0;
+  }
+  /* One strip, two stats: the divider does the separating the two boxed
+     tiles used to do, so the hero does not read as a card inside a card. */
+  .td-env-wx-tile + .td-env-wx-tile {
+    padding: 0 0 0 12px;
+    border-left: 1px solid rgba(255,255,255,0.08);
   }
   .td-env-wx-tile-ico {
     flex: 0 0 auto;
-    font-size: 13px;
+    display: inline-flex;
+    font-size: 14px;
+    color: var(--td-text-tertiary, #94a3b8);
   }
   /* Two aligned lines per tile instead of three sizes fighting along one:
      label and reading share the first line with the number pinned to the
@@ -1590,16 +1576,6 @@
     font-variant-numeric: tabular-nums;
   }
   .td-env-wx-tile-sub[hidden] { display: none; }
-  .td-env-wx-tile:hover {
-    border-color: rgba(255, 255, 255, 0.18);
-    transform: translateY(-1px);
-  }
-  .td-env-wx-tile {
-    transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.2s ease;
-  }
-  .td-env-wx-tile:hover {
-    box-shadow: 0 0 18px -8px color-mix(in srgb, var(--td-accent, #06b6d4) 32%, transparent);
-  }
   /* Color grading: temp (cool→warm), wind (calm→gale), rain (dry→heavy),
      UV (low→extreme). Applied via --gx/--gb custom props set from JS. */
   .td-env-wx-tile-val[data-grad="temp"] { color: var(--gx, #67e8f9); }

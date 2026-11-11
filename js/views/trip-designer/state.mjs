@@ -1010,9 +1010,11 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         <span class="td-env-wx-main">
           <span class="td-env-wx-temp" data-bind="env-temp-now">—</span>
           <span class="td-env-wx-feel" data-bind="env-feel"></span>
-          <!-- Wind + rain, revealed under the temperature on card hover. NOT
-               inline on the right: the pair competed with the reading. -->
-          <span class="td-env-wx-metrics">
+        </span>
+        <!-- Wind + rain share ONE stats strip under the reading, spanning the
+             banner's two columns. Boxed tiles inside the hero read as nested
+             chrome; a rule between two flat stats does not. -->
+        <span class="td-env-wx-metrics">
             <span class="td-env-wx-tile">
               <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgWind || ''}</span>
               <span class="td-env-wx-tile-body">
@@ -1042,7 +1044,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
               </span>
             </span>
           </span>
-        </span>
       </div>
     </div>
       </div>
