@@ -7266,7 +7266,11 @@ function globalArrangeActiveTripWidgets(layoutStep) {
       // (`atSlotPluginHidden`), and it has to be asked BEFORE the generic pins
       // below — an explicit `true` here would otherwise resurrect the card the
       // step removed (the pin outranks the step's hidden list by design).
-      if (atSlotPluginHidden(id, vis)) slot.style.display = 'none';
+      // Forced step removals sit with the plugin gates and AHEAD of the pins
+      // for the same reason: the arrange pass runs after the layout (mount
+      // tails, Customize toggles, i18n re-apply), and a pinned slot it restored
+      // here is exactly how a summary-step card came back.
+      if (atSlotPluginHidden(id, vis) || atStepForcesHidden(atActiveStep, id)) slot.style.display = 'none';
       else if (vis[id] === false) slot.style.display = 'none';
       else if (vis[id] === true) slot.style.display = '';
     }
@@ -7400,6 +7404,18 @@ var AT_STEP_REQUIRED_SLOTS = {
 function atSlotRequiredByStep(step, slotId) {
   var required = AT_STEP_REQUIRED_SLOTS[step] || [];
   return required.indexOf(slotId) !== -1;
+}
+
+// True when `step` removes `slotId` EVEN IF the user pinned it visible. The
+// finished trip's Summary step is the one step that owns the whole canvas: it
+// exists to show the recap, so a planning card the user opened on a live step
+// (the Elevation Profile today, any movable widget tomorrow) must not follow
+// them into the wrap (user request 2026-11: "hide [Elevation Profile] if
+// summary"). Every other step keeps the existing rule — there an explicit pin
+// deliberately outranks that step's removal.
+function atStepForcesHidden(step, slotId) {
+  if (step !== 'summary') return false;
+  return (AT_STEP_HIDDEN_SLOTS[step] || []).indexOf(slotId) !== -1;
 }
 
 // Step → widgets that belong in the SECONDARY grid (ordered by priority)
@@ -7759,7 +7775,8 @@ function atApplyStepWidgetLayout(canvas, step) {
     // toggle from the live steps, and hiding it left the finished Focus
     // section empty (see AT_STEP_REQUIRED_SLOTS).
     var fForcedHidden = atSlotPluginHidden(fId, vis);
-    if (!atSlotRequiredByStep(activeStep, fId) && (fForcedHidden || vis[fId] === false)) {
+    if (!atSlotRequiredByStep(activeStep, fId)
+        && (atStepForcesHidden(activeStep, fId) || fForcedHidden || vis[fId] === false)) {
       if (fSlot.style) fSlot.style.display = 'none';
     } else {
       if (fSlot.style) fSlot.style.display = '';
@@ -7802,7 +7819,11 @@ function atApplyStepWidgetLayout(canvas, step) {
     // Same plugin gate as step 1 — a disabled owning plugin never reveals
     // the slot in the secondary grid either (shared gate helper).
     var forcedHidden = atSlotPluginHidden(slotId, vis);
-    if (forcedHidden || vis[slotId] === false) {
+    // The step's forced removals are asked BEFORE the user pins: on the
+    // finished Summary step a pinned planning card still leaves (it is the one
+    // step whose whole job is the recap), which is why opening the Elevation
+    // Profile on a live step used to carry it into the wrap.
+    if (atStepForcesHidden(activeStep, slotId) || forcedHidden || vis[slotId] === false) {
       if (secSlot.style) secSlot.style.display = 'none';
     } else if (vis[slotId] === true) {
       if (secSlot.style) secSlot.style.display = '';
@@ -8269,7 +8290,7 @@ function atUpdateCanvasTools() {
           // (map/celestial/debrief) stay hidden unless the user explicitly
           // enabled them via Customize (vis=true).
           rslot.style.display = filterKeeps(rslot.id) ? ''
-            : ((atSlotPluginHidden(rslot.id, vis) || (_atTemplateHiddenSlots[rslot.id] && vis[rslot.id] !== true)) ? 'none' : '');
+            : ((atStepForcesHidden(filterStep, rslot.id) || atSlotPluginHidden(rslot.id, vis) || (_atTemplateHiddenSlots[rslot.id] && vis[rslot.id] !== true)) ? 'none' : '');
         } else if (rslot.style.display !== 'none') {
           rslot.style.display = 'none';
         }
@@ -8282,11 +8303,11 @@ function atUpdateCanvasTools() {
         if (filterKeeps(fslot.id)) {
           fslot.style.display = '';
         } else if (filter === 'all') {
-          fslot.style.display = (atSlotPluginHidden(fslot.id, vis) || isHidden || (_atTemplateHiddenSlots[fslot.id] && vis[fslot.id] !== true)) ? 'none' : '';
+          fslot.style.display = (atStepForcesHidden(filterStep, fslot.id) || atSlotPluginHidden(fslot.id, vis) || isHidden || (_atTemplateHiddenSlots[fslot.id] && vis[fslot.id] !== true)) ? 'none' : '';
         } else {
           var fcats = fslot.getAttribute('data-widget-cat') || '';
           var matches = fcats.indexOf(filter) !== -1;
-          fslot.style.display = (matches && !isHidden && !atSlotPluginHidden(fslot.id, vis) && _atSlotHasVisibleWidget(fslot)) ? '' : 'none';
+          fslot.style.display = (matches && !isHidden && !atStepForcesHidden(filterStep, fslot.id) && !atSlotPluginHidden(fslot.id, vis) && _atSlotHasVisibleWidget(fslot)) ? '' : 'none';
         }
       }
       // AT-37: the filter can empty a grid (no visible widget for the

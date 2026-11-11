@@ -14094,6 +14094,21 @@ tester.group('Summary step hides the map + offline planning cards', () => {
   const css = fs.readFileSync(__dirname + '/TripDesignerView.html', 'utf8');
   tester.assert(/\.td-canvas-map-card\[hidden\],[\s\S]{0,60}?\.td-canvas-off-card\[hidden\] \{[\s\S]{0,60}?display: none !important;/.test(css),
     'and `hidden` beats each card\u2019s own display rules');
+
+  // The SAME step also has to beat the user pins. A movable card opened on a
+  // live step (the Elevation Profile is the case that was reported) is pinned
+  // visible in `td_widget_visibility`, and a pin outranks a step removal on
+  // every other step by design — the wrap is the exception, because the recap
+  // owns that canvas. One rule owns the exception and all three passes ask it.
+  tester.assert(/function atStepForcesHidden\(step, slotId\) \{\n\s*if \(step !== 'summary'\) return false;/.test(src),
+    'one rule decides what a step removes even from an explicit user pin');
+  tester.assert(/if \(atSlotPluginHidden\(id, vis\) \|\| atStepForcesHidden\(atActiveStep, id\)\) slot\.style\.display = 'none';/.test(src),
+    'the arrange pass applies it before restoring a pinned slot');
+  tester.assert(/atStepForcesHidden\(activeStep, slotId\) \|\| forcedHidden/.test(src),
+    'the step layout applies it to the Everything-Else grid');
+  tester.assert(/atStepForcesHidden\(filterStep, rslot\.id\)/.test(src)
+    && /atStepForcesHidden\(filterStep, fslot\.id\)/.test(src),
+    'and a filter pill cannot re-reveal one either');
 });
 
 // ─── Shared Trip Map Preview card (extracted from TripDesignerView) ───────────
