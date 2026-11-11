@@ -467,7 +467,9 @@
 }
 .cp-agenda-row.cp-trip--active:hover { background: rgba(16, 185, 129, 0.07); }
 .cp-action--resume { color: var(--success, #10b981); font-weight: 800; }
-.cp-cond-badge { margin-left: 6px; vertical-align: middle; }
+.cp-cond-item .panel-featured-name.has-badge { display: flex; align-items: center; gap: 6px; overflow: visible; white-space: normal; }
+.cp-cond-item .panel-featured-name.has-badge .panel-featured-name-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-cond-badge { margin-left: 0; flex: 0 0 auto; line-height: 1.2; }
 .cp-cond-item--active .panel-featured-name { font-weight: 800; }
 
 
