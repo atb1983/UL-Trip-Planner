@@ -287,7 +287,7 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
     origin: 'Malagon', originName: 'Malagon', originLat: 39.05, originLon: -3.85,
     destination: 'Madrid', destinationName: 'Madrid', destinationLat: 40.42, destinationLon: -3.7,
     activity: 'Hiking', durationDays: 3, estimatedDistance: 42.5, tripName: 'Old Ridge', routeId: 'r-1',
-    startDate: '2026-04-01',
+    startDate: '2026-04-01', notes: 'Pack light',
   });
   assert.strictEqual(live.origin, 'Malagon', 'origin label');
   assert.strictEqual(live.originLat, 39.05, 'origin position rides with the label');
@@ -296,9 +296,10 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
   assert.strictEqual(live.activity, 'Hiking', 'activity (the hydrator maps display names and ids)');
   assert.strictEqual(live.durationDays, 3, 'length');
   assert.strictEqual(live.estimatedDistance, 42.5, 'distance (the resolver reads estimatedDistance)');
-  assert.strictEqual(live.tripName, undefined, 'the name is NOT carried — a re-planned trip is a new trip');
+  assert.strictEqual(live.tripName, 'Old Ridge', 'the trip/event name is carried so starting can prefill it');
   assert.strictEqual(live.routeId, undefined, 'the route is NOT carried — Saved Routes owns that association');
-  assert.strictEqual(live.startDate, undefined, 'the dates are NOT carried — the plan is for the user\'s next window');
+  assert.strictEqual(live.startDate, '2026-04-01', 'start date is carried so starting can prefill it');
+  assert.strictEqual(live.notes, 'Pack light', 'description/notes are carried so starting can prefill them');
 
   // An ARCHIVED entry: the same facts at the top level / inside missionParams.
   const archived = S.tripDesignerSeed({
