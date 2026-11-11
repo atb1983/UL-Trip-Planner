@@ -190,7 +190,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<div class="lunar-hero-phase">' + _esc(selectedPhase)
       + ' <span class="lunar-nav-inline">'
       + '<button class="lunar-nav-btn" id="lunar-day-prev' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.prevDayAria', 'Previous lunar day')) + '"' + (selectedDay <= 0 ? ' disabled' : '') + '>‹</button>'
-      + '<span class="lunar-hero-day-label"><span aria-hidden="true">📅</span> ' + selectedDateLabel + '</span>'
+      + '<span class="lunar-hero-day-label">' + selectedDateLabel + '</span>''
       + '<button class="lunar-nav-btn" id="lunar-day-next' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.nextDayAria', 'Next lunar day')) + '">›</button>'
       + '</span>'
       + '</div>'
@@ -202,12 +202,13 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + homeCTA
       + overflowBtn
       + '</div>'
-      + '<div class="lunar-hero-summary">'
+      + ((showCalendar) ? ('<div class="lunar-hero-summary">'
       + '<div class="lunar-hero-stats">'
-      + (showCalendar ? '<span class="lunar-hero-stat lunar-hero-rise-set"><span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> <span><b>' + _lunarT('lunar.moonrise', 'Moonrise') + '</b> ' + _esc(selectedRs.moonrise) + '</span><span class="lunar-set-icon" aria-hidden="true">🌙↓</span> <span><b>' + _lunarT('lunar.moonset', 'Moonset') + '</b> ' + _esc(selectedRs.moonset) + '</span></span>' : '')
+      + '<span class="lunar-hero-stat lunar-hero-rise-set"><span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> <span><b>' + _lunarT('lunar.moonrise', 'Moonrise') + '</b> ' + _esc(selectedRs.moonrise) + '</span><span class="lunar-set-icon" aria-hidden="true">🌙↓</span> <span><b>' + _lunarT('lunar.moonset', 'Moonset') + '</b> ' + _esc(selectedRs.moonset) + '</span></span>'
       + '</div>'
-      + (showCalendar ? '<div class="lunar-hero-plan" aria-label="' + _esc(_lunarT('lunar.tripPlanningAria', 'Trip planning')) + '">' + heroSearch + planTripBtn + '</div>' : '')
-      + '</div>'
+      + '<div class="lunar-hero-plan" aria-label="' + _esc(_lunarT('lunar.tripPlanningAria', 'Trip planning')) + '">' + heroSearch + planTripBtn + '</div>'
+      + '</div>') : '')
+      '
       + '</div>';
   }
 
