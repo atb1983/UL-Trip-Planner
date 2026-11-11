@@ -540,8 +540,17 @@ function assert(condition, message) {
     'each section head carries its own icon (My meals = the books)');
   assert(planned.html.indexOf('class="htfp-dash-chev" aria-hidden="true"') !== -1,
     'and the chevron chip that shows the open state');
-  assert(planned.html.indexOf('class="htfp-dash-stat"><span class="ico" aria-hidden="true">') !== -1,
-    'the stat tiles carry an icon too, so “Favourites” is not a bare number');
+  assert(planned.html.indexOf('class="htfp-dash-stat htfp-dash-stat--sky"><span class="ico" aria-hidden="true">') !== -1 &&
+    /htfp-dash-stat--amber/.test(planned.html) && /htfp-dash-stat--green/.test(planned.html),
+    'the stat tiles carry an icon and their own accent, so “Favourites” is not a bare number');
+  // A zero beside an empty section says nothing twice: only a real count gets
+  // the pill, while the populated card still states 1 (above) in the shop row.
+  assert(empty.html.indexOf('<span class="htfp-dash-sec-count">') === -1,
+    'empty sections drop their redundant zero count pill');
+  assert(/\.htfp-dash-stat \.ico\{[^}]*width:24px;height:24px/.test(source) &&
+    /\.htfp-dash-cta\{[^}]*linear-gradient\(180deg,rgba\(251,191,36/.test(source) &&
+    /\.htfp-dash-empty\{[^}]*border:1px dashed/.test(source),
+    'stat icons share one chip, the door has depth, and empty states read as placeholders');
   // The My meals tile is a FIXED icon slot, and U+1F37D is Emoji_Presentation=No:
   // at 12px the platform can answer with the text glyph or a boxed code (user
   // report: the plate in that tile). It paints the shared svgMeal drawing, the
