@@ -1090,55 +1090,15 @@ async function runChipFilterTests(t) {
   win.CalendarPanel.mount(slot);
   const hero = () => slot.querySelector('[data-cp-hero]')._html;
 
-  // One All chip, in the status group only.
+  // One status filter axis remains; date-scope chips (This month/Undated) removed.
   t.assert((hero().match(/data-cp-status="all"/g) || []).length === 1,
     'there is exactly one status All chip');
-  t.assert((hero().match(/data-cp-scope="all"/g) || []).length === 0,
-    'the scope group renders no second "All" chip');
-
-  // Both axes name themselves, so the chips are never an unlabelled soup.
+  t.assert(!/data-cp-scope=/.test(hero()),
+    'date-scope chips are not rendered');
   t.assert(/class="cp-chip-group" role="group" aria-label="Filter by trip status"/.test(hero()),
     'the status chips live in a group labelled "Filter by trip status"');
-  t.assert(/class="cp-chip-group" role="group" aria-label="Filter by date"/.test(hero()),
-    'the date chips live in a group labelled "Filter by date"');
-
-  // Drive the panel through the listener the browser uses.
-  const click = (name, value) => dispatchOn(slot, 'click', {
-    target: {
-      closest(sel) {
-        return sel === '[data-cp-' + name + ']'
-          ? { getAttribute: (n) => (n === 'data-cp-' + name ? value : null) }
-          : null;
-      },
-    },
-  });
-  const pressed = (name, value) => new RegExp('data-cp-' + name + '="' + value + '" aria-pressed="true"').test(hero());
-
-  // The one All really means everything: it clears an active date scope too.
-  click('scope', 'thisMonth');
-  t.assert(pressed('scope', 'thisMonth'), 'pressing "This month" marks that scope pressed');
-  click('status', 'all');
-  t.assert(!pressed('scope', 'thisMonth') && pressed('status', 'all'),
-    'the All chip clears the date scope as well as the status filter');
-
-  // Pressing the active scope chip again returns to every date.
-  click('scope', 'thisMonth');
-  click('scope', 'thisMonth');
-  t.assert(!/data-cp-scope="[^"]+" aria-pressed="true"/.test(hero()),
-    'pressing the active scope chip clears it (no scope chip stays pressed)');
-
-  // Undated trips have no status: choosing Undated drops a Past filter that
-  // could only ever intersect to nothing.
-  click('status', 'past');
-  t.assert(pressed('status', 'past'), 'the Past filter is applied');
-  click('scope', 'undated');
-  t.assert(pressed('status', 'all') && pressed('scope', 'undated'),
-    'choosing Undated clears the status filter so the trips are actually shown');
-
-  // And a status filter clears Undated for the same reason.
-  click('status', 'future');
-  t.assert(pressed('status', 'future') && !pressed('scope', 'undated'),
-    'choosing a status clears the Undated scope instead of showing nothing');
+  t.assert(!/aria-label="Filter by date"/.test(hero()),
+    'the removed date filter group is not rendered');
 }
 
 /**
