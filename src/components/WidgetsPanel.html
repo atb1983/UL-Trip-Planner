@@ -1103,27 +1103,24 @@
   }
 
   /* ── Table view ────────────────────────────────────────────────── */
-  /* Scrollable wrapper — prevents the table from breaking layout on
-     narrow screens. The wrapper scrolls horizontally when the table
-     exceeds the available width. Always active (not just at breakpoints)
-     to handle edge cases where a long plugin name or widget name pushes
-     the table wider than the viewport. */
   .wg-table-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     margin: 0;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.32) 0%, rgba(15, 23, 42, 0.18) 100%);
   }
 
   .wg-table {
     width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 12.5px;
     min-width: 480px;
   }
 
-  /* Narrow screens hide the widget NAME column (nth-child(2) since the
-     select column was removed 2026-08 — previously this was nth-child(3)).
-     Icon + plugin/category + toggle remain readable. */
+  /* Narrow screens hide the icon column to preserve readable name/category/toggles. */
   @media (max-width: 700px) {
     .wg-table th:nth-child(2),
     .wg-table td:nth-child(2) {
@@ -1139,28 +1136,28 @@
     .wg-table td {
       padding: 8px 10px;
     }
-    .wg-table .wg-td-icon {
-      width: 28px;
-    }
   }
 
   .wg-table thead th {
     position: sticky;
     top: 0;
-    z-index: 2;
-    background: rgba(15, 23, 42, 0.95);
-    backdrop-filter: blur(8px);
+    z-index: 3;
+    background:
+      linear-gradient(180deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 0.94) 100%);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   }
 
   .wg-table th {
     text-align: left;
-    padding: 12px 14px;
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--text-tertiary, #64748b);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: none;
+    letter-spacing: 0.02em;
+    border-bottom: none;
     cursor: default;
     white-space: nowrap;
   }
@@ -1168,19 +1165,24 @@
   .wg-table th.wg-sortable {
     cursor: pointer;
     user-select: none;
-    transition: color 0.15s;
+    transition: color 0.15s ease, background-color 0.15s ease;
   }
 
   .wg-table th.wg-sortable:hover {
-    color: var(--accent, #06b6d4);
+    color: var(--text-primary, #f8fafc);
+    background: linear-gradient(180deg, rgba(51, 65, 85, 0.35) 0%, rgba(30, 41, 59, 0.2) 100%);
   }
 
   .wg-table th .wg-sort-arrow {
     margin-left: 4px;
     font-size: 9px;
-    opacity: 0.4;
+    opacity: 0.35;
     display: inline-block;
-    transition: opacity 0.15s;
+    transition: opacity 0.15s, color 0.15s;
+  }
+
+  .wg-table th.wg-sorted {
+    color: var(--text-primary, #f8fafc);
   }
 
   .wg-table th.wg-sorted .wg-sort-arrow {
@@ -1189,52 +1191,108 @@
   }
 
   .wg-table td {
-    padding: 12px 14px;
+    padding: 11px 14px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     color: var(--text-secondary, #94a3b8);
     vertical-align: middle;
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
-  .wg-table tr:hover td {
-    background: rgba(255, 255, 255, 0.06);
+  .wg-table tbody tr[data-widget-id]:hover td {
+    background: rgba(255, 255, 255, 0.045);
   }
 
-  .wg-table tr:last-child td {
+  .wg-table tbody tr[data-widget-id]:has(.wg-select-check[aria-pressed="true"]) td {
+    background: rgba(6, 182, 212, 0.08);
+  }
+
+  .wg-table tbody tr[data-widget-id]:has(.wg-select-check[aria-pressed="true"]):hover td {
+    background: rgba(6, 182, 212, 0.12);
+  }
+
+  .wg-table tbody tr:last-child td,
+  .wg-table tbody tr.wg-group-row:last-of-type td {
     border-bottom: none;
   }
 
   .wg-table .wg-td-name {
     color: var(--text-primary, #f8fafc);
+    min-width: 180px;
+  }
+
+  .wg-table .wg-td-name-main {
+    font-weight: 600;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.35;
+  }
+
+  .wg-table .wg-td-preview-hint {
+    display: block;
+    font-size: 10.5px;
+    color: var(--text-tertiary, #64748b);
+    opacity: 0.9;
+    margin-top: 2px;
+    font-weight: 500;
+    transition: color 0.15s ease, opacity 0.15s ease;
+  }
+
+  .wg-table tbody tr[data-widget-id]:hover .wg-td-preview-hint,
+  .wg-table tbody tr[data-widget-id]:focus-within .wg-td-preview-hint {
+    color: var(--accent, #67e8f9);
+    opacity: 1;
   }
 
   .wg-table .wg-td-icon {
     font-size: 18px;
-    width: 36px;
+    width: 40px;
     text-align: center;
     vertical-align: middle;
   }
 
+  .wg-table .wg-td-icon .wg-ico-img {
+    width: 22px;
+    height: 22px;
+    opacity: 0.95;
+  }
+
+  .wg-table .wg-th-sel,
+  .wg-table .wg-td-sel {
+    width: 40px;
+    text-align: center;
+    padding-left: 10px;
+    padding-right: 6px;
+  }
+
+  .wg-table .wg-th-icon {
+    width: 40px;
+    text-align: center;
+  }
+
   .wg-table .wg-td-cat {
-    font-size: 10px;
-    padding: 5px 12px;
-    border-radius: 10px;
+    font-size: 10.5px;
+    padding: 4px 10px;
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     display: inline-flex;
     align-items: center;
+    gap: 4px;
     min-height: 24px;
     font-weight: 600;
     vertical-align: middle;
-    line-height: 1.4;
+    line-height: 1.3;
+    color: var(--text-secondary, #cbd5e1);
+    white-space: nowrap;
   }
 
   /* Table surface columns — compact switches + narrow headers */
   .wg-table .wg-th-dash,
   .wg-table .wg-th-trip {
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 10.5px;
+    font-weight: 600;
     color: var(--text-secondary, #94a3b8);
     text-align: center;
-    width: 74px;
+    width: 76px;
     white-space: nowrap;
   }
 
@@ -1250,6 +1308,9 @@
   .wg-table .wg-scope-na {
     display: inline-block;
     vertical-align: middle;
+    font-size: 11px;
+    color: var(--text-tertiary, #64748b);
+    opacity: 0.7;
   }
 
   .wg-table .wg-plugin-label {
@@ -1261,63 +1322,62 @@
     vertical-align: middle;
   }
 
-  /* Table group headers — the td is a normal stretching table cell; the
-     flex layout lives on an inner wrapper so the header spans the full row
-     width instead of collapsing to the narrowest column. */
+  /* Table group headers */
   .wg-group-head td {
-    padding: 14px 12px 6px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    /* A group head is a SECTION marker, not a data row: tint it from the same
-       `--gs-accent` its chevron and count pill already wear so it reads as one
-       band, with no extra border and no layout shift (the accent bar is an
-       inset shadow, not a border). */
-    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 10%, rgba(255, 255, 255, 0.025));
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+    background:
+      linear-gradient(90deg,
+        color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 14%, rgba(15, 23, 42, 0.35)) 0%,
+        rgba(15, 23, 42, 0.18) 55%,
+        rgba(15, 23, 42, 0.12) 100%);
     box-shadow: inset 3px 0 0 var(--gs-accent, var(--accent, #06b6d4));
     font-family: 'Sora', sans-serif;
-    font-weight: 800;
-    font-size: 11px;
-    letter-spacing: 0.5px;
+    font-weight: 700;
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--text-primary, #f8fafc);
     cursor: pointer;
     user-select: none;
-    transition: opacity 0.15s;
+    transition: filter 0.15s ease, background-color 0.15s ease;
     vertical-align: middle;
   }
 
   .wg-group-head-inner {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 8px;
     width: 100%;
   }
 
   .wg-group-head td:hover {
-    opacity: 0.85;
+    filter: brightness(1.08);
   }
 
   .wg-group-head .wg-group-ico {
     font-size: 14px;
-    margin-right: 6px;
+    margin-right: 0;
     vertical-align: middle;
+    line-height: 1;
   }
 
-  /* The label owns the left edge (user request: "move the group label justify
-     left"). It stretches to fill the row, so state the alignment here rather
-     than leaving it to whatever text-align the table happens to inherit. */
   .wg-group-head .wg-group-label {
     text-align: left;
     min-width: 0;
+    flex: 1 1 auto;
   }
 
   .wg-group-head .wg-group-cnt {
     font-size: 10px;
-    color: var(--text-tertiary, #64748b);
+    color: var(--text-secondary, #cbd5e1);
     font-weight: 700;
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     padding: 2px 8px;
-    border-radius: 10px;
-    min-width: 20px;
+    border-radius: 999px;
+    min-width: 22px;
     text-align: center;
     letter-spacing: 0;
     vertical-align: middle;
@@ -1326,20 +1386,18 @@
   }
 
   .wg-group-head .wg-sec-chevron {
-    /* A gap between the count pill and the chevron (user request) — they sat
-       flush, so the control read as part of the number. */
-    margin-left: 8px;
-    font-size: 16px;
-    font-weight: 800;
+    margin-left: 2px;
+    font-size: 14px;
+    font-weight: 700;
     color: var(--text-secondary, #94a3b8);
-    transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
+    transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.04);
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);
     vertical-align: middle;
     line-height: 1;
@@ -1347,15 +1405,13 @@
   }
 
   .wg-group-head:hover .wg-sec-chevron {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.1);
     color: var(--text-primary, #e2e8f0);
   }
 
   .wg-group-head.collapsed .wg-sec-chevron {
     transform: rotate(-90deg);
     color: var(--text-tertiary, #64748b);
-    background: rgba(255, 255, 255, 0.04);
-    border-color: rgba(255, 255, 255, 0.1);
   }
 
   .wg-group-row.hidden {
@@ -2135,10 +2191,7 @@
   }
   .wg-card-preview-ico { font-size: 11px; line-height: 1; }
 
-  .wg-th-sel, .wg-td-sel { width: 34px; text-align: center; }
-  .wg-td-preview-hint { display: block; font-size: 10px; color: var(--accent, #67e8f9); opacity: 0.75; margin-top: 2px; font-weight: 500; }
   .wg-table tbody tr[data-widget-id] { cursor: pointer; }
-  .wg-table tbody tr[data-widget-id]:hover td { background: rgba(255,255,255,0.03); }
   .wg-scope-grid { gap: 6px; margin-top: 0; }
   .wg-scope { padding: 6px 8px; }
   .wg-card-info { min-height: 0; }
