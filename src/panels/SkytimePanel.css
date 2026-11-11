@@ -53,15 +53,14 @@
 /* ═══════════════════════════════════════════════════════════════════
    NAV BAR — prev/current/next day navigation (matches lunar pattern)
    ═══════════════════════════════════════════════════════════════════ */
-.sky-nav-inline{display:inline-flex;align-items:center;gap:6px;width:fit-content;vertical-align:middle;margin-left:8px;padding:2px 4px;border:1px solid rgba(255,255,255,0.10);border-radius:999px;background:rgba(255,255,255,0.04)}
+.sky-nav-inline.lunar-nav-inline{display:inline-flex;align-items:center;justify-content:center;gap:2px;width:fit-content;padding:2px;border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);vertical-align:middle;line-height:1;flex-shrink:0;margin-left:8px}
 .sky-nav-inline button,.sky-nav-inline input,.sky-nav-inline label{margin:0;box-sizing:border-box}
-.sky-nav-bar-btn{width:26px;height:26px;padding:0;border-radius:50%;font-size:15px;font-weight:700;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;justify-content:center;font-family:'Inter',sans-serif}
-.sky-nav-bar-btn:hover{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.45);color:var(--accent,#06b6d4);transform:translateY(-1px)}
-.sky-nav-bar-btn--right{margin-left:0;margin-right:0}
-.sky-nav-bar-btn:disabled{opacity:0.35;cursor:default;background:rgba(255,255,255,0.02);border-color:transparent}
-.sky-nav-bar-btn:disabled:hover{background:rgba(255,255,255,0.02);color:var(--text-secondary,#94a3b8);transform:none}
-.sky-nav-bar-label{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-@media (max-width:520px){.sky-nav-inline{margin-left:4px}.sky-nav-bar-label{font-size:10px}}
+.sky-nav-inline .lunar-nav-btn{width:28px;height:28px;min-height:28px;margin:0;padding:0;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font:700 16px/1 'Inter',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.sky-nav-inline .lunar-nav-btn:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.10);color:var(--text-primary,#f8fafc)}
+.sky-nav-inline .lunar-nav-btn:disabled,.sky-nav-inline .lunar-nav-btn.sky-nav-bar-btn--disabled{opacity:.35;cursor:default;background:transparent;border-color:transparent;color:var(--text-secondary,#94a3b8)}
+.sky-nav-inline .lunar-nav-btn:disabled:hover,.sky-nav-inline .lunar-nav-btn.sky-nav-bar-btn--disabled:hover{background:transparent;border-color:transparent;color:var(--text-secondary,#94a3b8)}
+.sky-nav-inline .lunar-hero-day-label{font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;min-height:28px;padding:0 8px;border-radius:6px;line-height:1;font-family:'Sora',sans-serif}
+@media (max-width:520px){.sky-nav-inline.lunar-nav-inline{margin-left:4px}.sky-nav-inline .lunar-hero-day-label{font-size:10px;padding:0 6px}}
 
 /* ═══════════════════════════════════════════════════════════════════
    PHASE BAR
