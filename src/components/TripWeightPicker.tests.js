@@ -478,6 +478,49 @@ async function runTests() {
     api.destroy();
   });
 
+  await tester.group("volume mode ('l'): capacity picker — litres, whole-litre steppers, 1–200 L ruler", (t) => {
+    const sb = buildSandbox('');
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+
+    const html = w.globalGetTripWeightPickerHtml({
+      prefix: 'cap', unitSystem: 'l', unit: 'L', value: 40,
+      min: 1, max: 200, hideLabel: true, hidePresets: true, hideFooter: true, showTicks: true
+    });
+    t.assert(html.indexOf('id="cap-display-val"') !== -1 && html.indexOf('value="40"') !== -1,
+      'the volume readout starts at 40 L');
+    t.assert(html.indexOf('id="cap-display-unit">L<') !== -1, 'the display unit is L');
+    t.assert(html.indexOf('id="cap-range"') !== -1 && html.indexOf('min="1"') !== -1
+      && html.indexOf('max="200"') !== -1, 'the slider spans the 1–200 L range');
+    t.assert(html.indexOf('step="1"') !== -1, 'the slider steps one whole litre');
+    t.assert(html.indexOf('twt-preset') === -1, 'no trip weight presets are rendered in volume mode');
+    t.assert(html.indexOf('1 L') !== -1 && html.indexOf('100.5 L') !== -1 && html.indexOf('200 L') !== -1,
+      'the ruler labels min / midpoint / max in litres');
+    t.assert(html.indexOf('Capacity in L') !== -1, 'the readout is named for capacity, not pack weight');
+    t.assert(html.indexOf('Fine-tune capacity') !== -1 && html.indexOf('Decrease capacity') !== -1,
+      'the steppers announce capacity');
+
+    sb.doc._html = html;
+    const changes = [];
+    const api = w.globalInitTripWeightPicker('cap', { onChange: (l) => changes.push(l) },
+      { value: 40, unitSystem: 'l', unit: 'L', min: 1, max: 200 });
+    t.assert(api.getValue() === 40, 'init 40 L (got ' + api.getValue() + ')');
+    const plusEl = sb.doc.getElementById('cap-step-plus');
+    (plusEl._clickHandlers.click || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 41, 'plus nudges +1 L (got ' + api.getValue() + ')');
+    const valEl = sb.doc.getElementById('cap-display-val');
+    valEl.value = '65';
+    (valEl._clickHandlers.input || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 65, 'typing 65 commits 65 L (got ' + api.getValue() + ')');
+    t.assert(changes[changes.length - 1] === 65, 'onChange emits litres (got ' + changes[changes.length - 1] + ')');
+    valEl.value = '999';
+    (valEl._clickHandlers.blur || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 200, 'typed 999 clamps to the 200 L max (got ' + api.getValue() + ')');
+    api.setValue(0);
+    t.assert(api.getValue() === 1, 'setValue(0) clamps to the 1 L min (got ' + api.getValue() + ')');
+    api.destroy();
+  });
+
   return tester.report();
 }
 

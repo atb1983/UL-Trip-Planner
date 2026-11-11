@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "9e4202dffb91f730",
+      "dest": "6f730ff5540b6c49",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -32,7 +32,7 @@
         "src/components/DurationSelection.html": "bd17216404d81a4c",
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "733dba22e395d32f",
-        "src/components/GearEditDialog.html": "28f6c815a0ed1c67",
+        "src/components/GearEditDialog.html": "b0da90c2f2552d4d",
         "src/components/GearItemDetail.mjs": "93d8e12a69152b4f",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "32957980ac77a9df",
@@ -69,7 +69,7 @@
         "src/components/TripRangePicker.mjs": "8b4d62f58ef2ab56",
         "src/components/TripSummaryChips.mjs": "5e2f4c139fa8b061",
         "src/components/TripTimePicker.mjs": "55d739c5302aed56",
-        "src/components/TripWeightPicker.mjs": "7ae612489c4b5014",
+        "src/components/TripWeightPicker.mjs": "aae7fba710aaf485",
         "src/components/WidgetsPanel.html": "698bcec07e26da5c",
         "src/components/component_stats.html": "3149bf28a5530961",
         "src/components/filterEngine.js": "89a2cc6900ca70f9",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "0cce4091c7a4186e",
+        "src/utils/ver.html": "570af44ff04d14d5",
         "src/views/ActiveTripView.html": "4fdfdb67a474d0be",
         "src/views/ActiveTripView.mjs": "d926cde95a6c9dbd",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "7236633e5563fab4",
+      "dest": "0734de88cbf3fc28",
       "inputs": {
         "src/views/Landing.html": "d370d30355b9c05d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "147b379682828cd7",
+      "dest": "f35bdeb963975723",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
