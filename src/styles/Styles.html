@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-11T08:50:17.246Z
+  Generated: 2026-11-11T09:22:10.910Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -9304,22 +9304,51 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .panel-empty-title { font-family: 'Sora', 'Inter', sans-serif; font-weight: 800; font-size: 18px; color: var(--text-primary, #f8fafc); margin: 0 0 8px; }
 .panel-empty-desc { font-size: 13px; color: var(--text-secondary, #94a3b8); max-width: 340px; line-height: 1.55; margin: 0 0 24px; }
 
-/* ── Bulk action bar ─────────────────────────────────────────────── */
-.panel-bulk-bar {
+/* ── Bulk action bar (canonical) ─────────────────────────────────── */
+/* Readable glass bar with clear border; gc-bulk-bar aligns to this look. */
+.panel-bulk-bar,
+.gc-bulk-bar {
   display: none;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
   padding: 10px 14px;
   margin-bottom: 14px;
-  background: rgba(239,68,68,0.06);
-  border: 1px solid rgba(239,68,68,0.20);
-  border-radius: var(--radius-sm, 8px);
+  background-color: rgba(15, 23, 42, 0.96);
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent) 0%, rgba(15,23,42,0.94) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 38%, rgba(255,255,255,0.14));
+  border-radius: 12px;
   font-size: 12px;
   color: var(--text-primary, #f8fafc);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.04) inset;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
-.panel-bulk-bar.show { display: flex; }
-.panel-bulk-count { font-weight: 700; }
-.panel-bulk-actions { display: flex; gap: 8px; }
+.panel-bulk-bar.show,
+.gc-bulk-bar:not([hidden]) { display: flex; }
+.panel-bulk-bar > *,
+.gc-bulk-bar > * { margin-top: 0; margin-bottom: 0; }
+.panel-bulk-count,
+.gc-bulk-bar .bulk-count,
+.gc-bulk-bar #gc-bulk-count {
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+}
+.panel-bulk-count .n,
+.gc-bulk-bar .bulk-count,
+.gc-bulk-bar #gc-bulk-count {
+  color: var(--text-accent, #22d3ee);
+  font-family: 'Sora', sans-serif;
+  font-weight: 800;
+}
+.panel-bulk-actions,
+.gc-bulk-bar .panel-bulk-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
 
 /* ── Select all checkbox wrap ────────────────────────────────────── */
 .panel-select-all-wrap {

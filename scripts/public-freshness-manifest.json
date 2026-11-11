@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "3d33aff4a6253611",
+      "dest": "6463476dac54e1bc",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -109,13 +109,13 @@
         "src/panels/CrewPanel.mjs": "c012fae5c19b6c42",
         "src/panels/CustomActivityPackPanel.css": "2e9e20b0d369e992",
         "src/panels/CustomActivityPackPanel.mjs": "e6617988800e9f80",
-        "src/panels/DiscoveryPanel.css": "93037c8e835d9995",
+        "src/panels/DiscoveryPanel.css": "456e93376c85358f",
         "src/panels/DiscoveryPanel.mjs": "957c692831e18196",
-        "src/panels/FavouritesPanel.css": "7538fed1d9759ca5",
+        "src/panels/FavouritesPanel.css": "1f0f5118d8cad327",
         "src/panels/FavouritesPanel.mjs": "a295641f6d611de0",
         "src/panels/FontSizePanel.css": "0de295aad242a8ae",
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
-        "src/panels/GearClosetPanel.css": "3df89f4a9e14ed28",
+        "src/panels/GearClosetPanel.css": "67a5cb4d1eabbda0",
         "src/panels/GearClosetPanel.mjs": "5fdcdd3b9595072d",
         "src/panels/GearOptimizerPanel.css": "ebc427e88196dc0c",
         "src/panels/GearOptimizerPanel.mjs": "868d26d9a6c9d027",
@@ -189,7 +189,7 @@
         "src/stores/pendingDeletes.mjs": "521ebefd2695494a",
         "src/stores/userPreferencesStore.js": "7da7ce32f09149ce",
         "src/styles/JournalWidget.css": "d1fadaa7221af0b0",
-        "src/styles/Styles.html": "20f34ee621f03878",
+        "src/styles/Styles.html": "d5cb88a1eb68ae5e",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
         "src/styles/styles/_animations.css": "af9f207e2bb6ea2a",
         "src/styles/styles/_base.css": "ccb553f8e732410a",
@@ -207,7 +207,7 @@
         "src/styles/styles/_mission-card.css": "6c1a06304cd3d84c",
         "src/styles/styles/_mobile-shell.css": "468cfb0b14c4bc02",
         "src/styles/styles/_overrides.css": "0ff0ad12fb58b601",
-        "src/styles/styles/_panel-primitives.css": "7bd142161953389a",
+        "src/styles/styles/_panel-primitives.css": "b41bddb9cee3a722",
         "src/styles/styles/_preamble.css": "b30d6e3e9bcf6587",
         "src/styles/styles/_settings.css": "378ff6c6b7e1d346",
         "src/styles/styles/_shared-ui.css": "a15e6984693d7abe",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "89721ca26d3cacc1",
+        "src/utils/ver.html": "83db214c1b561692",
         "src/views/ActiveTripView.html": "4fdfdb67a474d0be",
         "src/views/ActiveTripView.mjs": "1bd70144541230f8",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d465e730d543831b",
+      "dest": "25914cc8cc972b76",
       "inputs": {
         "src/views/Landing.html": "d370d30355b9c05d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "a276a2d2055ea947",
+      "dest": "a5697e4a54816a86",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
@@ -337,7 +337,7 @@
     "src/styles/Styles.html": {
       "kind": "generated",
       "fix": "npm run sync:styles",
-      "dest": "20f34ee621f03878",
+      "dest": "d5cb88a1eb68ae5e",
       "inputs": {
         "scripts/rebuild-styles.mjs": "27539ca4c3d90fdf",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
@@ -357,7 +357,7 @@
         "src/styles/styles/_mission-card.css": "6c1a06304cd3d84c",
         "src/styles/styles/_mobile-shell.css": "468cfb0b14c4bc02",
         "src/styles/styles/_overrides.css": "0ff0ad12fb58b601",
-        "src/styles/styles/_panel-primitives.css": "7bd142161953389a",
+        "src/styles/styles/_panel-primitives.css": "b41bddb9cee3a722",
         "src/styles/styles/_preamble.css": "b30d6e3e9bcf6587",
         "src/styles/styles/_settings.css": "378ff6c6b7e1d346",
         "src/styles/styles/_shared-ui.css": "a15e6984693d7abe",
