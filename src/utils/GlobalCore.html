@@ -1222,46 +1222,35 @@
   // Trade-off + intentional non-change notes live in the
   // src/controllers/SystemController.html mirror; this is a 1:1 mirror so we don't repeat.
   // Maps known technical errors to a friendly, human-readable title for
-  // non-developers. Unknown errors fall back to a generic copy. Kept in
-  // sync with src/controllers/SystemController.html mirror.
+  // Kept in sync with src/controllers/SystemController.html mirror.
   function friendlyErrorTitle(r) {
-    const msg = String((r && r.error) || '');
-    // A script-level redeclaration/parse failure is the most confusing for a
-    // normal user — surface it as a generic recovery prompt instead.
-    if (/redeclaration|SyntaxError|Unexpected token|JSON/.test(msg)) {
-      return 'Something went wrong on our end';
-    }
-    return 'Something went wrong on our end';
+    return 'Something went wrong';
+  }
+
+  function _isLocalDevErrorMode() {
+    try {
+      var h = String((window.location && window.location.hostname) || '').toLowerCase();
+      return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '0.0.0.0';
+    } catch (_) { return false; }
   }
 
   function globalShowErrorOverlay(r) {
-    // Default-dev: see src/controllers/SystemController.html mirror for the full rationale.
-    const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
-    // Non-dev users see a friendly heading instead of raw technical
-    // error text; developers keep the precise error message as the
-    // headline so it can be copied/reported verbatim.
+    // Localhost/dev: full technical diagnostics. Production: simple, friendly recovery.
+    const isDev = _isLocalDevErrorMode();
     const heading = isDev
       ? `⚠️ ${r.error || 'Unknown Error'}`
-      : `⚠️ ${friendlyErrorTitle(r)}`;
+      : '⚠️ Something went wrong';
     const errMsg = r.error || "Unknown Error";
     const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}${r.colNumber ? ', col ' + r.colNumber : ''}`;
     const snippetTxt = r.snippet || "// No code snippet available.";
     const stackTxt = r.stack || "No stack trace available.";
 
-    // Body content. Internal ids (error-msg, error-dev-details,
-    // error-dev-buttons, error-user-buttons) are scoped by the
-    // `#smc-server-error` ancestor selector at lookup time so they
-    // don't collide with anything else in the document. The legacy
-    // `.error-box` CSS prescription is preserved by wrapping the body
-    // in a `.error-box` div, which keeps the red border + readable
-    // developer-bucket `<pre>` formatting without duplicating the
-    // (now-deprecated) `#error-overlay` rules.
-    const bodyHtml = `      
+    const bodyHtml = isDev ? `
       <div class="error-box" id="smc-error-box" style="max-width:100%; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
-        <h3 id="error-msg" style="margin-top:0; color:var(--warning,#fbbf24); font-size:15px;">${heading}</h3>
-        <p style="margin:6px 0 0; font-size:12.5px; line-height:1.6; color:var(--text-secondary,#94a3b8);">Something went wrong on our end. Reload the app to get back on track, or report the issue and we&rsquo;ll take a look.</p>
+        <h3 id="error-msg" style="margin-top:0; color:var(--warning,#fbbf24); font-size:15px;">${escapeHtml(heading)}</h3>
+        <p style="margin:6px 0 0; font-size:12.5px; line-height:1.6; color:var(--text-secondary,#94a3b8);">A technical error occurred (localhost). You can inspect details below, copy the error, or report it.</p>
 
-        <div id="error-dev-details" style="${isDev ? '' : 'display:none;'}">
+        <div id="error-dev-details">
           <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;">${escapeHtml(locTxt)}</span></div>
           ${r.functionName ? '<div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">Function: <span id="error-fn" style="color:#f59e0b; font-weight:bold;">' + escapeHtml(r.functionName) + '</span></div>' : ''}
           <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
@@ -1270,7 +1259,7 @@
           <pre id="error-stack" style="max-height: 120px; overflow-y: auto; opacity:0.7;">${escapeHtml(stackTxt)}</pre>
         </div>
 
-        <div id="error-dev-buttons" style="${isDev ? 'display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;' : 'display:none;'}">
+        <div id="error-dev-buttons" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;">
           <button type="button" class="ul-cta ul-cta--ghost" onclick="globalCopyErrorContext()">📋 Copy Error</button>
           <button type="button" class="ul-cta ul-cta--warning" onclick="if(typeof globalHardReset === 'function') globalHardReset()">🧹 Clear Cache &amp; Reload</button>
           <button type="button" class="ul-cta ul-cta--ghost" onclick="location.reload()">Reload App</button>
@@ -1278,59 +1267,49 @@
           <button type="button" class="ul-cta ul-cta--ghost" data-action="close-modal">✕ Dismiss</button>
         </div>
 
-        <!-- Non-dev toggle: hides technical details by default, reveals on click. -->
-        <div id="error-toggle-details" style="${isDev ? 'display:none;' : 'margin-top:14px;'}">
-          <button type="button" class="ul-cta ul-cta--ghost" style="width:100%;" onclick="var d=document.getElementById('error-dev-details');var s=document.getElementById('error-source-section');var t=document.getElementById('error-toggle-details');if(d)d.style.display='block';if(s)s.style.display='block';if(t)t.style.display='none';">🔍 Show Technical Details</button>
-        </div>
-        <div id="error-user-buttons" style="${isDev ? 'display:none;' : 'display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;'}">
-          <button type="button" class="ul-cta ul-cta--primary" onclick="globalShowReportBugDialog(globalCollectErrorMessage())">🐛 Report Bug</button>
-          <button type="button" class="ul-cta ul-cta--ghost" onclick="location.reload()">🔄 Reload App</button>
-          <button type="button" class="ul-cta ul-cta--ghost" data-action="close-modal">✕ Dismiss</button>
-        </div>
-        <!-- Source-context: resolved synchronously after the overlay mounts.
-             Shows ~5 lines of built-output source around the error line number,
-             plus the extracted function name from the stack trace. -->
-        <div id="error-source-section" style="${isDev ? 'margin-top: 12px;' : 'margin-top: 12px; display:none;'}">
+        <div id="error-toggle-details" style="display:none;"></div>
+        <div id="error-user-buttons" style="display:none;"></div>
+        <div id="error-source-section" style="margin-top: 12px;">
           <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Source Context:</div>
           <pre id="error-source-context" style="max-height: 140px; overflow-y: auto; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 10px; font-size: 11px; color: #94a3b8; font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace; white-space: pre; tab-size: 2;"></pre>
         </div>
+      </div>` : `
+      <div class="error-box" id="smc-error-box" style="max-width:100%; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
+        <h3 id="error-msg" style="margin:0; color:var(--text-primary,#f8fafc); font-size:17px; font-weight:700;">Something went wrong</h3>
+        <p style="margin:8px 0 0; font-size:13.5px; line-height:1.6; color:var(--text-secondary,#94a3b8);">We couldn&rsquo;t complete that action. Try reloading the app. If it keeps happening, send us feedback and we&rsquo;ll look into it.</p>
+
+        <div id="error-dev-details" style="display:none;">
+          <span id="error-loc" style="display:none;"></span>
+          <pre id="error-snippet" style="display:none;">${escapeHtml(snippetTxt)}</pre>
+          <pre id="error-stack" style="display:none;">${escapeHtml(stackTxt)}</pre>
+        </div>
+        <div id="error-source-section" style="display:none;"><pre id="error-source-context" style="display:none;"></pre></div>
+
+        <div id="error-user-buttons" style="display:grid; grid-template-columns: 1fr; gap:10px; margin-top:16px;">
+          <button type="button" class="ul-cta ul-cta--primary" onclick="location.reload()">Reload app</button>
+          <button type="button" class="ul-cta ul-cta--ghost" onclick="globalShowReportBugDialog(globalCollectErrorMessage())">Send feedback</button>
+        </div>
+        <div id="error-dev-buttons" style="display:none;"></div>
+        <div id="error-toggle-details" style="display:none;"></div>
       </div>`;
 
     if (typeof window.globalShowSharedModal !== 'function') {
       console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''), 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('🚨 ' + errMsg + (isDev && stackTxt ? '\\n\\nStack:\\n' + stackTxt : ''), 'error');
       return;
     }
 
     globalShowSharedModal({
       id: 'smc-server-error',
-      icon: '🛠️',
-      title: 'Something went wrong',
-      // noBackdropClose: server errors must demand explicit dismissal
-      // (button / ESC) so a stray mouse click outside the card never
-      // drops the diagnostic context mid-investigation. ESC still
-      // closes via the global keydown handler. No-op modal flag
-      // defined in js/shared-modal/core.mjs:globalShowSharedModal.
-      //
-      // The Dismiss button in the rows above is the second way out, and it
-      // is mandatory, not a nicety: this overlay covers the viewport with
-      // pointer-events:auto, so it swallows every click in the app until it
-      // is gone. NOTE this copy is shadowed at runtime by the
-      // same-named function in src/controllers/SystemController.html (a
-      // later declaration wins) — that one sets noClose, which is why the
-      // measured live behaviour had no ✕ and an ESC-skipped dialog. Both
-      // copies carry the Dismiss button so neither can be a dead end.
+      icon: isDev ? '🛠️' : '⚠️',
+      title: isDev ? 'Something went wrong' : 'Something went wrong',
       noBackdropClose: true,
       bodyHtml: bodyHtml,
       fullscreen: false
     });
 
-    // ── Async source-context resolver ───────────────────────────
-    // Fetch the page source and extract ~5 lines around the error
-    // line number so developers can map built-output :line:col back
-    // to actual code. Runs after the overlay is already visible so
-    // the user sees the error immediately.
-    if (r.lineNumber) {
+    // Localhost only: resolve source context for dev diagnostics.
+    if (isDev && r.lineNumber) {
       _resolveErrorSourceContext(r.lineNumber);
     }
 
