@@ -445,16 +445,26 @@
   // carries a subset of the closet).
   function _categoryRingBg(catByWeight, categoryWeight, totalWeight) {
     if (!(totalWeight > 0)) return 'rgba(148, 163, 184, 0.18)';
+    // Arcs are separated by GAP. Two opaque conic stops that meet on the same
+    // percentage share that boundary: at 72px the antialiased seam mixes the
+    // two colours into a third and reads as overlapping wedges. The gap shows
+    // the ring's track, so every category owns its arc outright.
+    var GAP = 1.2;
     var stops = [];
     var acc = 0;
     for (var i = 0; i < catByWeight.length && i < 4; i++) {
       var cat = catByWeight[i];
       var pct = (Number(categoryWeight[cat]) / totalWeight) * 100;
       if (!(pct > 0)) continue;
-      stops.push(_catColor(cat) + ' ' + acc.toFixed(2) + '% ' + (acc + pct).toFixed(2) + '%');
+      var start = Math.min(acc + (stops.length ? GAP / 2 : 0), 100);
+      var end = Math.min(acc + pct, 100) - GAP / 2;
+      if (end > start) {
+        stops.push(_catColor(cat) + ' ' + start.toFixed(2) + '% ' + end.toFixed(2) + '%');
+      }
       acc += pct;
     }
-    if (acc < 99.99) stops.push('rgba(148, 163, 184, 0.22) ' + acc.toFixed(2) + '% 100%');
+    var remStart = Math.min(acc + (stops.length ? GAP / 2 : 0), 100);
+    if (acc < 99.99 && remStart < 100) stops.push('rgba(148, 163, 184, 0.22) ' + remStart.toFixed(2) + '% 100%');
     return stops.length ? 'conic-gradient(from -90deg, ' + stops.join(', ') + ')' : 'rgba(148, 163, 184, 0.18)';
   }
 
@@ -2286,8 +2296,8 @@
         + '</button>'
         + '<div class="gc-analytics' + (_gcAnalyticsCollapsed ? ' gc-analytics--collapsed' : '') + '" id="gc-analytics-body">'
         + '<div class="gc-analytics-donut-card">'
-        + '<div class="gc-analytics-donut-ring" style="background:' + categoryRingBg + ';">'
-        + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + totalKg + '</div><div class="gc-analytics-donut-label">' + _t('panel.gearCloset.kgLibrary', 'kg library') + '</div></div>'
+        + '<div class="gc-analytics-donut-ring" style="--ring-bg:' + categoryRingBg + ';">'
+        + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + totalKg + '</div><div class="gc-analytics-donut-label">kg</div></div>'
         + '</div>'
         + '<div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">' + totalItems + ' ' + _t('panel.gearCloset.itemsInCloset', 'items in closet') + '</div>'
         // Library facts only — no base/worn split or load verdict, because a
