@@ -1543,14 +1543,9 @@
   };
 
   /**
-   * Optional Specs toggle badges: compact per-section indicators on the
-   * toggle bar showing the REAL selected values (🌡️ temp ranges · 🏔️
-   * activities · # tag names · 📝 notes snippet) so the user knows what's
-   * filled without opening the drawer. Refreshed on dialog open, after every
-   * pill/tag/notes change, and by the Auto-Fill path (which clicks the
-   * pills). Values collapse to the first two + "+N" to fit the bar, and ALL
-   * interpolated text is escaped — TEMP_LABELS includes '<0°C', which would
-   * otherwise open a tag in innerHTML (AGENTS.md §3.6).
+   * Legacy no-op: the Usage & details toggle/badges were removed from the
+   * polished dialog. Kept as a safe callable because other dialog code still
+   * invokes it after field changes.
    */
   const globalSyncEditGearAdvBadges = function () {
     const topDoc = window.parent?.document || document;
@@ -3155,16 +3150,8 @@
             <span class="bp-spec-hint" id="bp-spec-hint">${_bpZoneLine(bpComfortKgVal) ? _bpZoneLine(bpComfortKgVal) + ' · <span class="bp-zone-sub">used for trip advisories</span>' : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.'}</span>
           </div>
 
-          <!-- 7. Usage & details (optional) -->
-          <button type="button" class="advanced-toggle-bar" id="advanced-toggle-trigger" aria-expanded="false">
-            <span class="adv-toggle-main">
-              <span id="adv-toggle-text">✨ Usage &amp; details <span class="adv-toggle-optional">(optional)</span></span>
-              <span class="adv-toggle-badges" id="adv-toggle-badges" aria-hidden="true" hidden></span>
-            </span>
-            <span id="adv-toggle-arrow" aria-hidden="true">▼</span>
-          </button>
-
-          <div class="advanced-drawer" id="advanced-drawer">
+          <!-- 7. Usage & details (always visible in the polished dialog) -->
+          <div class="advanced-drawer open" id="advanced-drawer">
 
             <!-- Best for temp (summary chip + multi-select picker) — Clothing-only -->
             <div class="field-group" id="best-temp-group">
@@ -3928,49 +3915,7 @@
       });
     });
 
-    // Optional Specs open/closed is a USER PREFERENCE, not a per-open accident
-    // (user request 2026-11: "persist this, if collapsed or expanded"). The
-    // drawer re-opens the way the user left it, on every item and after a
-    // reload.
-    //
-    // Key: td_gear_edit_advanced_open — owner: this dialog (the ONLY reader
-    // and writer). Shape: the strings '1' (open) / '0' (closed); a missing key
-    // means the shipped default, COLLAPSED. No migration is needed: nothing
-    // else has ever written this key, and anything other than '1' is treated
-    // as closed. Sensitive data: none (one boolean preference). Removal plan:
-    // delete this block and drop the key; a leftover key is inert.
-    const ADV_SPECS_KEY = 'td_gear_edit_advanced_open';
-    const readAdvSpecsOpen = () => {
-      try {
-        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
-        return !!(ls && ls.getItem(ADV_SPECS_KEY) === '1');
-      } catch (_) { return false; }
-    };
-    const writeAdvSpecsOpen = (open) => {
-      try {
-        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
-        if (ls) ls.setItem(ADV_SPECS_KEY, open ? '1' : '0');
-      } catch (_) { /* private mode: the toggle still works, it just isn't remembered */ }
-    };
-
-    const advToggle = topDoc.getElementById('advanced-toggle-trigger');
-    if (advToggle) {
-      const drawer = topDoc.getElementById('advanced-drawer');
-      const arrow = topDoc.getElementById('adv-toggle-arrow');
-      // ONE applier for the stored read and the click, so the aria state, the
-      // chevron and the drawer can never disagree about whether it is open.
-      const applyAdvSpecsOpen = (open) => {
-        if (drawer) drawer.classList.toggle('open', open);
-        advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (arrow) arrow.innerText = open ? '▲' : '▼';
-      };
-      applyAdvSpecsOpen(readAdvSpecsOpen());
-      advToggle.addEventListener('click', () => {
-        const open = !(drawer && drawer.classList.contains('open'));
-        applyAdvSpecsOpen(open);
-        writeAdvSpecsOpen(open);
-      });
-    }
+    // Usage & details are always shown in the polished dialog (no collapsible toggle).
 
     const magicWandBtn = topDoc.getElementById('magic-wand-trigger');
     if (magicWandBtn) {

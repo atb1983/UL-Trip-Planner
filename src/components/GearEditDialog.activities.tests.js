@@ -59,7 +59,7 @@ function makeDoc() {
   // wirings keep their own (null-safe) paths. They are created lazily because
   // the dialog queries them after the modal body is captured.
   const els = {};
-  const want = ['advanced-toggle-trigger', 'advanced-drawer', 'adv-toggle-arrow'];
+  const want = ['advanced-drawer'];
   return {
     _els: els,
     getElementById: (id) => {
@@ -656,42 +656,14 @@ function hiddenActivityValue(bodyHtml) {
     'the unplaceable-layer fallback is the catch-all bucket');
 }
 
-// ── Optional Specs drawer: the open/closed state is REMEMBERED (user request
-// 2026-11: "persist this, if collapsed or expanded"). It used to reset to
-// collapsed on every item and every reload, so a user who works with the
-// optional fields reopened it each time.
+// ── Usage & details: always visible in the polished dialog (no collapsible
+// toggle/persistence). The drawer must be open on every dialog mount.
 {
-  // Default: nothing stored → the shipped collapsed state.
   const fresh = openDialog({}, { name: 'x' });
-  const drawer = fresh.doc._els['advanced-drawer'];
-  const toggle = fresh.doc._els['advanced-toggle-trigger'];
-  const arrow = fresh.doc._els['adv-toggle-arrow'];
-  assert.ok(!drawer.classList.contains('open'), 'a fresh dialog starts collapsed');
-  assert.strictEqual(toggle.getAttribute('aria-expanded'), 'false', 'and says so to assistive tech');
-  assert.strictEqual(arrow.innerText, '▼', 'with the collapsed chevron');
-
-  // Stored open → the drawer opens that way, on ANY item.
-  const remembered = openDialog({ td_gear_edit_advanced_open: '1' }, { name: 'y' });
-  const rDrawer = remembered.doc._els['advanced-drawer'];
-  const rToggle = remembered.doc._els['advanced-toggle-trigger'];
-  assert.ok(rDrawer.classList.contains('open'), 'a stored open state reopens the drawer');
-  assert.strictEqual(rToggle.getAttribute('aria-expanded'), 'true', 'aria-expanded follows the stored state');
-  assert.strictEqual(remembered.doc._els['adv-toggle-arrow'].innerText, '▲', 'and the chevron points up');
-
-  // A click writes the new state AND applies it (one applier, no drift), so
-  // the stored preference is what the next open will read.
-  toggle.fire('click');
-  assert.ok(drawer.classList.contains('open'), 'the click opens the drawer');
-  assert.strictEqual(fresh.ls.getItem('td_gear_edit_advanced_open'), '1', 'and persists the open state');
-  toggle.fire('click');
-  assert.ok(!drawer.classList.contains('open'), 'a second click closes it');
-  assert.strictEqual(fresh.ls.getItem('td_gear_edit_advanced_open'), '0', 'and persists the collapsed state');
-  assert.strictEqual(toggle.getAttribute('aria-expanded'), 'false', 'aria-expanded stays in step');
-
-  // A junk stored value is not "open" — only the documented '1' is.
-  const junk = openDialog({ td_gear_edit_advanced_open: 'yes' }, { name: 'z' });
-  assert.ok(!junk.doc._els['advanced-drawer'].classList.contains('open'),
-    "anything other than the documented '1' reads as collapsed");
+  assert.ok(fresh.html.indexOf('id="advanced-drawer"') !== -1, 'Usage & details drawer is rendered');
+  assert.ok(/id="advanced-drawer"[^>]*class="[^"]*\bopen\b/.test(fresh.html) || /class="[^"]*\bopen\b[^"]*"[^>]*id="advanced-drawer"/.test(fresh.html),
+    'Usage & details drawer is open by default');
+  assert.ok(fresh.html.indexOf('id="advanced-toggle-trigger"') === -1, 'the collapsible toggle is removed');
 }
 
 console.log('GearEditDialog.activities.tests.js: all assertions passed');
