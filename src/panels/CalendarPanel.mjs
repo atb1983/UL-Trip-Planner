@@ -3028,18 +3028,23 @@
    *  `role="button"` + tabindex here, Enter/Space in `_onKeydown`. */
   function _digestRowHtml(ev) {
     var st = _classify(ev, _todayMs());
+    var isActive = _isActiveTripEvent(ev);
+    var displaySt = isActive ? 'current' : st;
     var days = _spanDays(ev);
-    var meta = [_esc(_statusLabel(st))];
+    var meta = [_esc(_statusLabel(displaySt))];
     if (ev.activity) meta.push(_esc(ev.activity));
     meta.push(_esc(days + ' ' + _t(days === 1 ? 'panel.calendar.day' : 'panel.calendar.days', days === 1 ? 'day' : 'days')));
     // Undated trips have no start date to show.
     var dist = ev.undated ? _esc(_t('panel.calendar.noDate', 'No date set')) : _esc(_dayLabel(ev.startMs));
-    return '<div class="panel-featured-item cp-cond-item" role="button" tabindex="0" data-cp-cond-trip="' + _escAttr(ev.id) + '">'
+    var badge = isActive
+      ? '<span class="cp-agenda-badge cp-badge--active cp-cond-badge">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>'
+      : '';
+    return '<div class="panel-featured-item cp-cond-item' + (isActive ? ' cp-cond-item--active' : '') + '" role="button" tabindex="0" data-cp-cond-trip="' + _escAttr(ev.id) + '">'
       // The shared 34px icon box draws the state glyph; the meta line still
       // STATES the state in words, so nothing here is glyph- or colour-only.
-      + '<div class="panel-featured-ico' + ((st === 'current' || st === 'today') ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + _ico(STATUS_ICON[st] || STATUS_ICON.current) + '</div>'
+      + '<div class="panel-featured-ico' + ((st === 'current' || st === 'today') ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + _ico(STATUS_ICON[displaySt] || STATUS_ICON[st] || STATUS_ICON.current) + '</div>'
       + '<div class="panel-featured-body">'
-      + '<div class="panel-featured-name">' + _esc(ev.name) + '</div>'
+      + '<div class="panel-featured-name">' + _esc(ev.name) + (badge ? ' ' + badge : '') + '</div>'
       + '<div class="panel-featured-cat">' + meta.join(' \u00b7 ') + '</div>'
       + '</div>'
       + '<div class="panel-featured-dist">' + dist + '</div>'
