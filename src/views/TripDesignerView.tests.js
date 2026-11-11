@@ -984,8 +984,8 @@ function minimalI18nDict() {
     'designer.header.title':    { en: 'YOUR NEXT ADVENTURE', es: 'TU PRÓXIMA AVENTURA' },
     'designer.header.sub':      { en: 'Tell us where, when, and how', es: 'Dinos dónde, cuándo y cómo' },
     'designer.action.create':    { en: 'CREATE TRIP', es: 'CREAR VIAJE' },
-    'designer.action.createAndPrep': { en: '🚀 CREATE TRIP & START PREP', es: '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN' },
-    'designer.action.updateAndContinue': { en: '📝 UPDATE AND CONTINUE TRIP', es: '📝 ACTUALIZAR Y CONTINUAR VIAJE' },
+    'designer.action.createAndPrep': { en: 'Create trip', es: 'Crear viaje' },
+    'designer.action.updateAndContinue': { en: 'Update and continue', es: 'Actualizar y continuar' },
     'designer.action.nextStepsHint': { en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' },
     'designer.when.pastStart': { en: '⏰ Pick a start date and time in the future — a trip can\'t start in the past.', es: '⏰ Elige una fecha y hora de inicio futuras — un viaje no puede empezar en el pasado.' },
     'designer.steps.plan':   { en: 'Plan',   es: 'Plan' },
@@ -1480,7 +1480,7 @@ async function runTests() {
   // breadcrumb strip sits above the Trip Summary card (gear packing is a
   // tool, not a numbered step — user request: step 2 reads Brief).
   await tester.group('handoff UX: CTA + next-step caption + pre-flight breadcrumbs', (t) => {
-    t.assert(/designer\.action\.createAndPrep\': \{ en: '🚀 CREATE TRIP & START PREP', es: '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN' \}/.test(htmlSrc),
+    t.assert(/designer\.action\.createAndPrep\': \{ en: 'Create trip', es: 'Crear viaje' \}/.test(htmlSrc),
       'createAndPrep i18n key has EN + ES entries');
     t.assert(/designer\.action\.nextStepsHint\': \{ en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' \}/.test(htmlSrc),
       'nextStepsHint i18n key has EN + ES entries');
@@ -1495,8 +1495,8 @@ async function runTests() {
     t.assert(/'designer\.steps\.ontrail': \{ en: 'On Trail',       es: 'En Ruta' \}/.test(htmlSrc)
       && /'designer\.steps\.wrap':    \{ en: 'Wrap',           es: 'Cierre' \}/.test(htmlSrc),
       'the two new stages carry real EN + ES copy (not a passthrough of the English)');
-    t.assert(/data-i18n="designer\.action\.createAndPrep">🚀 CREATE TRIP & START PREP/.test(mjsSrc),
-      'sticky CTA uses the createAndPrep label + i18n hook');
+    t.assert(/data-i18n="designer\.action\.createAndPrep">Create trip</.test(mjsSrc),
+      'sticky CTA uses the createAndPrep label + i18n hook (sentence case, no emoji)');
     t.assert(/data-i18n="designer\.action\.nextStepsHint"/.test(mjsSrc),
       'sticky bar renders the next-step micro-caption (data-i18n hook)');
     // The journey band is ONE component now (PrepSteps.mjs) and it rides the
@@ -1563,11 +1563,16 @@ async function runTests() {
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
     t.assert(sb.canvas._innerHTML.includes('TU PRÓXIMA AVENTURA'), 'locale=es: header.title renders Spanish');
-    t.assert(sb.canvas._innerHTML.includes('CREAR VIAJE'), 'locale=es: action.create renders Spanish');
+    // This surface no longer renders #td-btn-create (the sticky bar is its one
+    // CTA), so action.create is asserted through the resolver the bar uses
+    // rather than a raw substring — the old substring passed only because the
+    // longer createAndPrep label happened to begin with the same words.
+    t.assert(sb.sandbox.tdResolveBadgeText('designer.action.create', 'CREATE TRIP') === 'CREAR VIAJE',
+      'locale=es: action.create resolves Spanish');
     t.assert(sb.canvas._innerHTML.indexOf('CREATE TRIP') === -1, 'locale=es does NOT leak English action.create');
-    t.assert(sb.canvas._innerHTML.includes('EMPEZAR LA PREPARACIÓN'),
+    t.assert(sb.canvas._innerHTML.includes('Crear viaje'),
       'locale=es: createAndPrep CTA renders Spanish');
-    t.assert(sb.canvas._innerHTML.indexOf('CREATE TRIP & START PREP') === -1,
+    t.assert(sb.canvas._innerHTML.indexOf('Create trip') === -1,
       'locale=es does NOT leak the English createAndPrep label');
     // Where-section pills translate via data-i18n + tdResolveBadgeText resets.
     const originPill = sb.canvas.querySelector('#td-pill-origin-text');
@@ -5248,7 +5253,7 @@ async function runTests() {
       'edit: mount consumes + clears the flag');
     t.assert(/if \(editActivePending\) \{[\s\S]*?tdHydrateEditDraft\(canvasEl\)/.test(mjsSrc),
       'edit: mount hydrates from the draft when flagged');
-    t.assert(/designer\.action\.updateAndContinue\': \{ en: '📝 UPDATE AND CONTINUE TRIP', es: '📝 ACTUALIZAR Y CONTINUAR VIAJE' \}/.test(htmlSrc),
+    t.assert(/designer\.action\.updateAndContinue\': \{ en: 'Update and continue', es: 'Actualizar y continuar' \}/.test(htmlSrc),
       'edit: updateAndContinue i18n key has EN + ES entries');
     t.assert(/at-btn-back-designer/.test(atSrc),
       'edit: ActiveTripView renders the ← Trip Designer breadcrumb button');
@@ -5517,8 +5522,8 @@ async function runTests() {
     t.assert(st && st.distance === 42,
       'edit: distance restored (got: ' + (st && st.distance) + ')');
     const deployBtn = sb.canvas.querySelector('#td-btn-deploy-sticky');
-    t.assert(deployBtn && deployBtn.textContent.indexOf('UPDATE AND CONTINUE TRIP') !== -1,
-      'edit: deploy CTA shows "Update and continue the trip" (got: ' +
+    t.assert(deployBtn && deployBtn.textContent.indexOf('Update and continue') !== -1,
+      'edit: deploy CTA shows "Update and continue" (got: ' +
         (deployBtn ? deployBtn.textContent : 'no button') + ')');
     t.assert(deployBtn && deployBtn.getAttribute('data-i18n') === 'designer.action.updateAndContinue',
       'edit: deploy CTA data-i18n swapped to updateAndContinue');
@@ -5630,8 +5635,8 @@ async function runTests() {
     t.assert(st2 && st2.startDate && Date.parse(st2.startDate) < Date.now(),
       'past-start guard: edit mount restores the stale startDate as-is (no silent shift)');
     const uBtn = sb2.canvas.querySelector('#td-btn-deploy-sticky');
-    t.assert(uBtn && uBtn.textContent.indexOf('UPDATE AND CONTINUE TRIP') !== -1,
-      'past-start guard: edit CTA reads UPDATE AND CONTINUE TRIP');
+    t.assert(uBtn && uBtn.textContent.indexOf('Update and continue') !== -1,
+      'past-start guard: edit CTA reads Update and continue');
     t.assert(uBtn.getAttribute('aria-disabled') === 'true' && uBtn.disabled === true,
       'past-start guard: UPDATE is DISABLED while the stale start is in the past');
     const whenSec2 = sb2.canvas.querySelector('#td-sec-when');

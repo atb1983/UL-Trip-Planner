@@ -7445,7 +7445,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailSosBlocker': 'No emergency contact — nobody has a number to call',
     'dashboard.widget.tripDialerCompanion.trailOpen': 'Open {label}',
     'designer.action.create': 'CREATE TRIP',
-    'designer.action.createAndPrep': '🚀 CREATE TRIP & START PREP',
+    'designer.action.createAndPrep': 'Create trip',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Saved on this device — will upload when you reconnect',
     'designer.save.quota': 'Saved on this device only — not enough storage to queue the upload. Free up space and save again to sync.',
@@ -7460,7 +7460,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)
     'at.outbox.pending': 'Pending upload',
     'designer.action.nextStepsHint': 'Next step: brief the weather and confirm the forecast',
-    'designer.action.updateAndContinue': '📝 UPDATE AND CONTINUE TRIP',
+    'designer.action.updateAndContinue': 'Update and continue',
     // Trip Designer side-panel disclosure: the collapse button's accessible
     // name + tooltip, the expand tab's, and the expand tab's visible label.
     'designer.side.collapse': 'Collapse sidebar',
@@ -17184,7 +17184,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailSosBlocker': 'Sin contacto de emergencia: nadie tiene un número',
     'dashboard.widget.tripDialerCompanion.trailOpen': 'Abrir {label}',
     'designer.action.create': 'CREAR VIAJE',
-    'designer.action.createAndPrep': '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN',
+    'designer.action.createAndPrep': 'Crear viaje',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Guardado en este dispositivo: se subirá cuando te reconectes',
     'designer.save.quota': 'Guardado solo en este dispositivo: no hay suficiente espacio para encolar la subida. Libera espacio y guarda de nuevo para sincronizar.',
@@ -17199,7 +17199,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)
     'at.outbox.pending': 'Pendiente de subir',
     'designer.action.nextStepsHint': 'Siguiente paso: revisar el tiempo y confirmar el pronóstico',
-    'designer.action.updateAndContinue': '📝 ACTUALIZAR Y CONTINUAR VIAJE',
+    'designer.action.updateAndContinue': 'Actualizar y continuar',
     // Trip Designer side-panel disclosure (par de claves designer.side.*)
     'designer.side.collapse': 'Contraer barra lateral',
     'designer.side.expand': 'Expandir barra lateral',

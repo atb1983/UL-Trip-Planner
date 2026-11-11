@@ -7978,10 +7978,13 @@
       background: linear-gradient(135deg, #34d399 0%, var(--td-success, #10b981) 100%);
       color: #ffffff;
       font-family: 'Sora', sans-serif;
-      font-weight: 850;
-      font-size: 13px;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
+      font-weight: 800;
+      /* Sentence case, one size up: the filled green block already carries the
+         emphasis, so an all-caps 850-weight label only added volume — and the
+         word "TRIP" repeated the bar's own header. */
+      font-size: 14px;
+      letter-spacing: 0;
+      text-transform: none;
       cursor: pointer;
       transition: all 0.2s ease;
       /* position + overflow: the ready-state shine sweep (::after) needs
@@ -10434,10 +10437,10 @@
     // Active Trip (Weather review + gear packing) doesn't read as "the
     // form vanished". The caption is a static strip under the button;
     // the dynamic .td-sticky-hint below stays for field-count status.
-    'designer.action.createAndPrep': { en: '🚀 CREATE TRIP & START PREP', es: '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN' },
+    'designer.action.createAndPrep': { en: 'Create trip', es: 'Crear viaje' },
     // Active Trip → Trip Designer edit flow: the deploy CTA swaps to an
     // update action when editing an existing deployed trip.
-    'designer.action.updateAndContinue': { en: '📝 UPDATE AND CONTINUE TRIP', es: '📝 ACTUALIZAR Y CONTINUAR VIAJE' },
+    'designer.action.updateAndContinue': { en: 'Update and continue', es: 'Actualizar y continuar' },
     'designer.action.nextStepsHint': { en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' },
     // Pre-flight breadcrumbs above the Trip Summary card (Task 1): a
     // compact Plan → Brief → Depart indicator. aria-hidden on the

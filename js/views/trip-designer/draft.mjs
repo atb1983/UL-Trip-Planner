@@ -823,7 +823,7 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   var deployBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
   if (deployBtn) {
     deployBtn.textContent = tdResolveBadgeText('designer.action.updateAndContinue',
-      '📝 UPDATE AND CONTINUE TRIP');
+      'Update and continue');
     deployBtn.setAttribute('data-i18n', 'designer.action.updateAndContinue');
   }
 
