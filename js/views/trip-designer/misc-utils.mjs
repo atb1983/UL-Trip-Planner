@@ -159,19 +159,80 @@ globalThis.tdReadTripHistory = function tdReadTripHistory() {
     if (!raw) return null;
     var logs = JSON.parse(raw);
     if (!Array.isArray(logs) || !logs.length) return null;
-    // Count activities
+
+    function _num(v) {
+      var n = Number(v);
+      return isFinite(n) && n > 0 ? n : 0;
+    }
+    function _pickDist(l, mp) {
+      var cands = [
+        l && l.distance, l && l.distanceKm, l && l.km, l && l.tripDistance,
+        mp && mp.distance, mp && mp.distanceKm, mp && mp.km, mp && mp.tripDistance
+      ];
+      for (var ci = 0; ci < cands.length; ci++) {
+        var n = _num(cands[ci]);
+        if (n > 0) return n;
+      }
+      return 0;
+    }
+    function _pickName(l) {
+      var cands = [l && l.title, l && l.name, l && l.tripName, l && l.locationName];
+      for (var ni = 0; ni < cands.length; ni++) {
+        var s = (cands[ni] == null) ? '' : String(cands[ni]).trim();
+        if (s) return s;
+      }
+      return '';
+    }
+
+    // Count activities + learn per-activity patterns from completed trips.
     var actCounts = {};
     var totalDays = 0;
     var crewCounts = {};
+    var activityProfiles = {};
     for (var i = 0; i < logs.length; i++) {
       var l = logs[i];
-      var act = (l && l.missionParams && l.missionParams.activity) || '';
-      var days = (l && l.missionParams && typeof l.missionParams.durationDays === 'number') ? l.missionParams.durationDays : 0;
-      var crew = (l && l.missionParams && l.missionParams.crew) || '';
+      var mp = (l && l.missionParams && typeof l.missionParams === 'object') ? l.missionParams : {};
+      var act = String(mp.activity || l.activity || '').toLowerCase().trim();
+      var days = (typeof mp.durationDays === 'number') ? mp.durationDays : _num(l.durationDays);
+      var crew = String(mp.crew || l.crew || '').trim();
+      var dist = _pickDist(l, mp);
+      var nm = _pickName(l);
+
       if (act) actCounts[act] = (actCounts[act] || 0) + 1;
       if (days > 0) totalDays += days;
       if (crew) crewCounts[crew] = (crewCounts[crew] || 0) + 1;
+
+      if (act) {
+        var prof = activityProfiles[act];
+        if (!prof) {
+          prof = activityProfiles[act] = {
+            count: 0, totalDays: 0, daysCount: 0,
+            totalDistance: 0, distCount: 0,
+            names: [], nameCounts: {}, recentDistances: []
+          };
+        }
+        prof.count += 1;
+        if (days > 0) { prof.totalDays += days; prof.daysCount += 1; }
+        if (dist > 0) {
+          prof.totalDistance += dist; prof.distCount += 1;
+          if (prof.recentDistances.length < 12) prof.recentDistances.push(dist);
+        }
+        if (nm) {
+          var nkey = nm.toLowerCase();
+          prof.nameCounts[nkey] = (prof.nameCounts[nkey] || 0) + 1;
+          if (prof.nameCounts[nkey] === 1 && prof.names.length < 12) prof.names.push(nm);
+        }
+      }
     }
+
+    for (var ap in activityProfiles) {
+      if (!Object.prototype.hasOwnProperty.call(activityProfiles, ap)) continue;
+      var p = activityProfiles[ap];
+      p.avgDuration = p.daysCount > 0 ? Math.max(1, Math.round(p.totalDays / p.daysCount)) : 0;
+      p.avgDistance = p.distCount > 0 ? (p.totalDistance / p.distCount) : 0;
+      delete p.totalDays; delete p.daysCount; delete p.totalDistance; delete p.distCount;
+    }
+
     var topActivity = '';
     var topActCount = 0;
     for (var a in actCounts) {
@@ -186,7 +247,15 @@ globalThis.tdReadTripHistory = function tdReadTripHistory() {
     // `activityCounts` is the frequency map the adaptive suggestions weight
     // by (the quick preset chips' ORDER and Surprise Me's activity pick);
     // topActivity/topActivityCount are the single-winner summary of it.
-    return { topActivity: topActivity, topActivityCount: topActCount, activityCounts: actCounts, avgDuration: avgDuration || 2, topCrew: topCrew || 'solo', topCrewCount: topCrewCount, crewCounts: crewCounts, tripCount: logs.length };
+    // `activityProfiles` adds learned per-activity patterns (avg distance/
+    // duration, recent names) for more tailored idea suggestions.
+    return {
+      topActivity: topActivity, topActivityCount: topActCount, activityCounts: actCounts,
+      avgDuration: avgDuration || 2,
+      topCrew: topCrew || 'solo', topCrewCount: topCrewCount, crewCounts: crewCounts,
+      tripCount: logs.length,
+      activityProfiles: activityProfiles
+    };
   } catch (_) { return null; }
 };;
 
