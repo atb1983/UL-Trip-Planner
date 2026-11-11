@@ -2700,6 +2700,41 @@
   .gc-grid { grid-template-columns: 1fr; }
   .vis-grid { grid-template-columns: 1fr 1fr; }
 }
+/* Phones (≤420px): the inspector is full-screen, so nothing may depend on
+   hover or on a two-column layout. These rules are about CLIPPING — every
+   value here either shortens a fixed box or drops a column that could not
+   fit at 375px. */
+@media (max-width: 420px) {
+  /* Full-view hero: 34px tile, tighter gutters, actions on their own row. */
+  .gc-hero--full { margin: 4px 12px 0; padding: 12px; gap: 2px; }
+  .gc-hero--full .gc-hero-ico { width: 34px; height: 34px; border-radius: 9px; }
+  .gc-hero--full .gc-hero-title { font-size: 15px; }
+  .gc-hero--full .gc-hero-main { gap: 10px; }
+  .gc-hero--full .gc-hero-actions { gap: 6px; margin-left: 0; flex-wrap: wrap; }
+  .gc-hero-actions .btn-can { height: 34px; padding: 0 10px; font-size: 10px; }
+  .gc-hero-reco-btn { max-width: 100%; white-space: normal; text-align: left; }
+  .gc-browse-controls { margin: 10px 14px 6px; }
+  .gc-search-wrap { margin: 12px 14px; }
+  .gc-grid, #gc-view-visual { padding-left: 14px; padding-right: 14px; }
+  #gc-view-table { margin-left: 14px; margin-right: 14px; }
+  .gc-group-hdr { padding-left: 0; padding-right: 0; }
+
+  /* Detail subpanel: one spec column, shorter banner, smaller weight figure. */
+  .sp-detail-wrap { padding-top: 2px; gap: 10px; }
+  .sp-detail-media { height: 120px; }
+  .sp-detail-hero-visual { min-height: 160px; padding: 14px 10px; }
+  .sp-detail-hero-ico { font-size: 40px; }
+  .sp-detail-hero-name { font-size: 15px; padding: 0 8px; }
+  .sp-detail-specs { grid-template-columns: 1fr; }
+  .sp-detail-weight-hero { padding: 12px; gap: 10px; }
+  .sp-detail-weight-val { font-size: 22px; }
+  .sp-detail-weight-ico { width: 32px; height: 32px; }
+  .sp-detail-badges { gap: 4px; }
+  .sp-detail-actions { gap: 6px; }
+  #shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .insp-subpanel-footer { padding: 10px 12px 12px; }
+
+}
+
 @media (max-width: 400px) {
   .gc-grid { grid-template-columns: 1fr; }
   .vis-grid { grid-template-columns: 1fr; }
@@ -2882,6 +2917,18 @@
 }
 .gcr-matrix .gcr-band-hd { }
 .gcr-matrix .gcr-band { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-secondary, #94a3b8); white-space: nowrap; }
+
+/* Recommendations sheet on a phone. This block sits AFTER the `.gcr-*` base
+   rules on purpose: an earlier `@media` would lose the cascade to them (the
+   matrix padding is declared further down this file). Full-bleed sheet, and
+   the matrix cells give back padding now that the sheet owns the width. */
+@media (max-width: 420px) {
+  .gcr-backdrop { padding: 0; align-items: flex-start; }
+  .gcr-modal { border-radius: 0; max-height: 100vh; }
+  .gcr-body { padding: 14px 14px 18px; }
+  .gcr-matrix th, .gcr-matrix td { padding: 6px 5px; }
+  .gcr-snap span { font-size: 12px; }
+}
 .gcr-cell-mark { font-weight: 600; }
 /* The matrix states EXCEPTIONS. A covered cell is the normal case, so it is a
    dim mark on the surface; only partial (amber) and gap (red) earn colour. A
