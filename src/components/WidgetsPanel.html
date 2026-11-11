@@ -739,7 +739,7 @@
   .wg-sec-chevron {
     font-size: 16px;
     font-weight: 800;
-    color: var(--gs-accent, var(--accent, #06b6d4));
+    color: var(--text-secondary, #94a3b8);
     transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
     display: inline-flex;
     align-items: center;
@@ -747,21 +747,22 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 30%, transparent);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     flex-shrink: 0;
     line-height: 1;
   }
 
   .wg-grid-section-head:hover .wg-sec-chevron {
-    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 25%, transparent);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #e2e8f0);
   }
 
   .wg-grid-section.collapsed .wg-sec-chevron {
     transform: rotate(-90deg);
     color: var(--text-tertiary, #64748b);
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.1);
   }
 
   .wg-grid-section.collapsed .wg-grid-section-cards {
@@ -1330,7 +1331,7 @@
     margin-left: 8px;
     font-size: 16px;
     font-weight: 800;
-    color: var(--gs-accent, var(--accent, #06b6d4));
+    color: var(--text-secondary, #94a3b8);
     transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
     display: inline-flex;
     align-items: center;
@@ -1338,22 +1339,23 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 30%, transparent);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     vertical-align: middle;
     line-height: 1;
     flex-shrink: 0;
   }
 
   .wg-group-head:hover .wg-sec-chevron {
-    background: color-mix(in srgb, var(--gs-accent, var(--accent, #06b6d4)) 25%, transparent);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #e2e8f0);
   }
 
   .wg-group-head.collapsed .wg-sec-chevron {
     transform: rotate(-90deg);
     color: var(--text-tertiary, #64748b);
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.1);
   }
 
   .wg-group-row.hidden {
