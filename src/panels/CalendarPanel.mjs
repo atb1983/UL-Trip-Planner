@@ -103,7 +103,7 @@
   /** Search scope: 'all' = every matching trip, 'thisMonth' = only trips whose
    *  start falls inside the cursor month, 'undated' = only trips without a
    *  readable start date. Scope is independent of the status filter. */
-  var _searchScope = 'all';   // 'all' | 'thisMonth' | 'undated'
+  var _searchScope = 'all';   // scope controls removed; always show all dates
   var _selDay = '';           // 'YYYY-MM-DD' the user last picked, '' = none
   var _menuOpen = false;
   var _pickerOpen = false;    // the month/year picker behind the nav label
@@ -169,7 +169,7 @@
     var s = _readState();
     if (s.view === 'agenda' || s.view === 'month' || s.view === 'week') _view = s.view;
     if (s.status === 'past' || s.status === 'current' || s.status === 'future' || s.status === 'all') _status = s.status;
-    if (s.scope === 'all' || s.scope === 'thisMonth' || s.scope === 'undated') _searchScope = s.scope;
+    _searchScope = 'all';
     var m = /^(\d{4})-(\d{2})$/.exec(String(s.month || ''));
     if (m) _cursor = { y: Number(m[1]), m: Number(m[2]) - 1 };
     var wk = _dayKeyToMs(s.week);
@@ -513,9 +513,7 @@
       // Status filter: undated trips only appear when status is 'all' (they have
       // no date to classify as past/current/future).
       if (_status !== 'all' && _classify(ev, today) !== _status) continue;
-      // Search scope.
-      if (_searchScope === 'thisMonth' && !_inCursorMonth(ev)) continue;
-      if (_searchScope === 'undated' && !ev.undated) continue;
+      // Date-scope chips removed; show all dates.
       if (!_searchHit(ev)) continue;
       out.push(ev);
     }
@@ -600,7 +598,6 @@
   /** The three trip states get the map's own glyphs: 🏁 finished, 🚀 the trip you
    *  are on (the map's "active trip"), ✈️ what is still ahead. */
   var STATUS_ICON = { all: 'calendar', past: 'flag', current: 'rocket', future: 'plane' };
-  var SCOPE_ICON = { all: 'calendar', thisMonth: 'map', undated: 'pin' };
   /** A trip's color key maps to a CSS class. The palette is fixed (the store
    *  publishes it as `window.PlannedTrips.palette`) — colour is never the only
    *  meaning. This map is the panel's own mirror of those keys, and the
@@ -616,25 +613,6 @@
   function _colorClass(ev) {
     var key = _effectiveColor(ev);
     return key && COLOR_CLASS[key] ? COLOR_CLASS[key] : '';
-  }
-  /** A search-scope chip. Scope is independent of the status filter, and there
-   *  is deliberately NO "All" chip here: the status row already carries the
-   *  one All, and two chips reading "All" side by side were announced as the
-   *  same control twice ("All, pressed, All, pressed"). Pressing the active
-   *  scope chip clears it back to every date, which is what `aria-pressed`
-   *  already promises. */
-  function _scopeChip(scope, count) {
-    var on = _searchScope === scope;
-    return '<button type="button" class="cp-chip' + (on ? ' is-on' : '') + '" data-cp-scope="' + scope + '"'
-      + ' aria-pressed="' + (on ? 'true' : 'false') + '"'
-      + (on ? ' title="' + _escAttr(_t('panel.calendar.scopeClear', 'Show all dates')) + '"' : '') + '>'
-      + _ico(SCOPE_ICON[scope]) + _esc(_scopeLabel(scope)) + (scope === 'undated' ? '<span class="cp-chip-n">' + count + '</span>' : '')
-      + '</button>';
-  }
-  function _scopeLabel(scope) {
-    return scope === 'thisMonth'
-      ? _t('panel.calendar.scopeThisMonth', 'This month')
-      : _t('panel.calendar.scopeUndated', 'Undated');
   }
   /** The palette the colour select offers, read from the STORE at call time.
    *
@@ -710,9 +688,6 @@
       // value belongs to, and the (formerly duplicated) "All" was ambiguous.
       + '<div class="cp-chip-group" role="group" aria-label="' + _escAttr(_t('panel.calendar.filterStatus', 'Filter by trip status')) + '">'
       + _statusChip('all', c.all) + _statusChip('past', c.past) + _statusChip('current', c.current) + _statusChip('future', c.future)
-      + '</div>'
-      + '<div class="cp-chip-group" role="group" aria-label="' + _escAttr(_t('panel.calendar.filterDate', 'Filter by date')) + '">'
-      + _scopeChip('thisMonth', c.thisMonth) + _scopeChip('undated', c.undated)
       + '</div>'
       + '</div>'
       + '<div class="cp-hero-tools">'
@@ -2301,13 +2276,6 @@
     if (hit('[data-cp-prev]')) { _goMonth(slot, -1, '[data-cp-prev]'); return; }
     if ((el = hit('[data-cp-next]'))) { _goMonth(slot, 1, '[data-cp-next]'); return; }
     if ((el = hit('[data-cp-status]'))) { _setStatus(slot, el.getAttribute('data-cp-status')); return; }
-    if ((el = hit('[data-cp-scope]'))) {
-      // A pressed scope chip clears itself — that is the only way back to
-      // "every date" now that the duplicate All chip is gone.
-      var scope = el.getAttribute('data-cp-scope');
-      _setScope(slot, scope === _searchScope ? 'all' : scope);
-      return;
-    }
     if ((el = hit('[data-cp-day-pick]'))) {
       // Quick-add: tapping an EMPTY day cell (no visible trips that day) opens
       // the future-trip form pre-filled with the tapped date. A cell that holds
