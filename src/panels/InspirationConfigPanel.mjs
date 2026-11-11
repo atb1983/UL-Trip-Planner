@@ -52,7 +52,7 @@ function _inspirationConfigBuildBodyHtml() {
     return ''
       + '<div class="insp-cfg-row' + (pluginOk ? '' : ' insp-cfg-row--unavailable') + '">'
       +   '<div class="insp-cfg-body">'
-      +     '<div class="insp-cfg-title">' + item.icon + ' ' + _cfgT(item.titleKey,item.title) + '</div>'
+      +     '<div class="insp-cfg-title"><span class="insp-cfg-ico" aria-hidden="true">' + item.icon + '</span>' + _cfgT(item.titleKey,item.title) + '</div>'
       +     '<div class="insp-cfg-desc">' + _cfgT(item.descKey,item.desc) + '</div>'
       +     disabledHint
       +   '</div>'
