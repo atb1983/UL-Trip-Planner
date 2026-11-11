@@ -1257,10 +1257,26 @@
 
   .wg-table .wg-th-sel,
   .wg-table .wg-td-sel {
-    width: 40px;
-    text-align: center;
-    padding-left: 10px;
-    padding-right: 6px;
+    width: 36px;
+    text-align: left;
+    padding-left: 8px;
+    padding-right: 2px;
+  }
+
+  .wg-table .wg-select-check {
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, background 0.15s ease;
+  }
+
+  .wg-table tbody tr[data-widget-id]:hover .wg-select-check,
+  .wg-table tbody tr[data-widget-id]:focus-within .wg-select-check,
+  .wg-table .wg-select-check[aria-pressed="true"],
+  .wg-table .wg-select-check.is-selected,
+  .wg-table .wg-select-check:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .wg-table .wg-th-icon {
