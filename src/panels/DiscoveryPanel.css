@@ -350,6 +350,12 @@
 .disc-full .panel-bulk-bar .panel-bulk-count{display:inline-flex;align-items:center;align-self:center;gap:6px;min-height:34px;flex:0 0 auto;white-space:nowrap;line-height:1}
 .disc-full .panel-bulk-bar .panel-bulk-count{font-size:12px;font-weight:800}
 .disc-full .panel-bulk-bar .panel-bulk-count .n{color:var(--accent,#06b6d4);font-family:'Sora',sans-serif;font-size:14px}
+/* Leading group: count + select-all share one line, sized like the buttons. */
+.disc-full .panel-bulk-bar .panel-bulk-lead{display:flex;align-items:center;gap:10px;flex:0 0 auto;min-width:0}
+.disc-full .panel-bulk-bar .panel-bulk-lead .panel-select-all-wrap{height:34px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;margin:0}
+/* A contextual action that would no-op is hidden, not merely disabled: a
+   disabled button still reserves a slot and asks to be read. */
+.disc-full .panel-bulk-bar [hidden]{display:none}
 
 /* ═══════════════════════════════════════════════════════════════════
    DETAIL SUBPANEL

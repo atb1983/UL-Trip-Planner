@@ -119,6 +119,18 @@ function run() {
   t.assert(src.indexOf('_applyGroupBy') === -1,
     'the class-visibility _applyGroupBy hack is gone (group-by is render-level)');
 
+  // Select-all is a bulk control, so it lives in the bulk bar's leading group
+  // (with the count), not in the browse toolbar above the grid.
+  t.assert(src.indexOf("S.buildBulkBar('disc-bulk'") !== -1 &&
+    src.indexOf('for="disc-select-all-cb"') !== -1,
+    'select-all is rendered inside the bulk bar');
+  const toolbarBlock = src.slice(src.indexOf("'<div class=\"disc-toolbar disc-toolbar-combined\">'"));
+  t.assert(toolbarBlock.slice(0, 900).indexOf('disc-select-all-cb') === -1,
+    'the browse toolbar no longer carries a second select-all control');
+  t.assert(src.indexOf('saveBtn.hidden = count > 0 && savedCount === count') !== -1 &&
+    src.indexOf('unsaveBtn.hidden = savedCount === 0') !== -1,
+    'bulk bar hides the action that would no-op for the current selection');
+
   // Selection is not permanent chrome: the checkbox is revealed by hovering
   // the card/row or by keyboard focus, stays visible when checked, and is
   // always visible on touch (no hover state).
@@ -129,6 +141,9 @@ function run() {
     'hover, keyboard focus, and checked state reveal the grid checkbox');
   t.assert(/\.disc-row-cb \.panel-card-chk\{[^}]*opacity:0;pointer-events:none\}/.test(css),
     'table row checkbox is hidden until the row is hovered/focused');
+  t.assert(/\.panel-bulk-lead\{display:flex;[^}]*gap:10px/.test(css) &&
+    /\.panel-bulk-bar \[hidden\]\{display:none\}/.test(css),
+    'bulk bar lays out count + select-all on one line and removes hidden actions');
   t.assert(/@media \(hover: none\)\{\s*\.disc-row-cb \.panel-card-chk\{opacity:1/.test(css),
     'touch devices keep the table checkbox visible (no hover state)');
 
