@@ -340,5 +340,18 @@ t('every configured basemap host is on the tile allowlist (offline parity)', () 
   });
 });
 
+// ── Push click targets: same-origin only ──────────────────────────────
+// The worker hands `notification.data.url` to client.navigate()/openWindow(),
+// so a server-authored payload must not be able to point the app window at a
+// foreign origin.
+t('push click URLs are constrained to this origin', () => {
+  assert.strictEqual(OC.safeNotificationUrl('/trips/1', ORIGIN), ORIGIN + '/trips/1');
+  assert.strictEqual(OC.safeNotificationUrl(ORIGIN + '/a?b=1#c', ORIGIN), ORIGIN + '/a?b=1#c');
+  assert.strictEqual(OC.safeNotificationUrl('https://evil.example/x', ORIGIN), ORIGIN + '/');
+  assert.strictEqual(OC.safeNotificationUrl('javascript:alert(1)', ORIGIN), ORIGIN + '/');
+  assert.strictEqual(OC.safeNotificationUrl('', ORIGIN), ORIGIN + '/');
+  assert.strictEqual(OC.safeNotificationUrl(null, ORIGIN), ORIGIN + '/');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

@@ -240,6 +240,33 @@ function isHtmlContentType(value) {
   return typeof value === 'string' && /^text\/html\b/i.test(value);
 }
 
+/**
+ * A push notification's click target, constrained to this origin.
+ *
+ * Push payloads are authored by the server, but they are data: `client.navigate()`
+ * and `clients.openWindow()` accept whatever they are handed, so a payload with
+ * an absolute foreign URL would turn the app window into a phishing hop. Only a
+ * same-origin URL survives; anything else (cross-origin, unparseable, empty)
+ * falls back to the root. Returns an ABSOLUTE same-origin URL so the worker can
+ * compare it against `client.url` before navigating.
+ *
+ * @param {string} value - push payload `url`
+ * @param {string} [baseOrigin] - origin to allow (tests); defaults to location
+ * @returns {string}
+ */
+function safeNotificationUrl(value, baseOrigin) {
+  var base = baseOrigin;
+  if (!base && typeof location !== 'undefined' && location && location.origin) base = location.origin;
+  if (!base) return '/';
+  try {
+    var u = new URL(String(value || '/'), base);
+    if (u.origin !== String(base)) return String(base).replace(/\/$/, '') + '/';
+    return u.href;
+  } catch (_) {
+    return String(base).replace(/\/$/, '') + '/';
+  }
+}
+
 function isTileUrl(urlStr) {
   if (!urlStr) return false;
   var host;
@@ -348,6 +375,7 @@ var OfflineCache = {
   isHtmlContentType: isHtmlContentType,
   isDevServerUrl: isDevServerUrl,
   isShellModuleUrl: isShellModuleUrl,
+  safeNotificationUrl: safeNotificationUrl,
   strategyFor: strategyFor
 };
 
@@ -369,5 +397,6 @@ export {
   isHtmlContentType,
   isDevServerUrl,
   isShellModuleUrl,
+  safeNotificationUrl,
   strategyFor
 };

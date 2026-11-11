@@ -48,9 +48,43 @@ function makeLocalStorage() {
   };
 }
 
+/** A minimal IndexedDB stand-in. `opts.failPut` makes writes throw the way a
+ *  quota-exhausted store does, which is the moment the fallback migration runs. */
+function makeFakeIndexedDB(items, opts) {
+  opts = opts || {};
+  const store = new Map((items || []).map((it) => [it.id, it]));
+  const db = {
+    objectStoreNames: { contains: () => true },
+    createObjectStore() {},
+    transaction() {
+      const tx = { oncomplete: null, onerror: null, onabort: null, error: null };
+      tx.objectStore = () => ({
+        getAll() { return { result: Array.from(store.values()) }; },
+        put(item) {
+          if (opts.failPut) throw new Error('QuotaExceededError');
+          store.set(item.id, item);
+          return { result: item.id };
+        },
+        delete(id) { store.delete(id); return { result: undefined }; },
+        clear() { store.clear(); return { result: undefined }; },
+      });
+      setTimeout(() => { if (tx.oncomplete) tx.oncomplete(); }, 0);
+      return tx;
+    },
+  };
+  return {
+    _store: store,
+    open() {
+      const req = { result: db, onupgradeneeded: null, onsuccess: null, onerror: null };
+      setTimeout(() => { if (req.onsuccess) req.onsuccess(); }, 0);
+      return req;
+    },
+  };
+}
+
 /**
- * Load offline-outbox.mjs in a sandbox. No `indexedDB` global → the module
- * uses the localStorage fallback path (deterministic for tests). Returns
+ * Load offline-outbox.mjs in a sandbox. Without `indexedDB` the module uses the
+ * localStorage fallback path (deterministic for tests). Returns
  * { outbox, window: windowObj, events, apiLog }.
  */
 function loadOutbox(opts) {
@@ -84,6 +118,7 @@ function loadOutbox(opts) {
     navigator: opts.navigator,
   };
   if (opts.navigator !== undefined) sandbox.navigator = opts.navigator;
+  if (opts.indexedDB) sandbox.indexedDB = opts.indexedDB;
   require('vm').createContext(sandbox);
   require('vm').runInContext(fs.readFileSync(path.join(__dirname, 'offline-outbox.mjs'), 'utf8'), sandbox);
   if (!windowObj.OfflineOutbox) throw new Error('offline-outbox.mjs did not set window.OfflineOutbox');
@@ -316,6 +351,27 @@ async function runTests() {
     require('vm').runInContext(fs.readFileSync(path.join(__dirname, 'offline-outbox.mjs'), 'utf8'), sandbox);
     return windowObj.OfflineOutbox;
   }
+
+  await tester.group('IDB write failure migrates queued items to the localStorage fallback', async (t) => {
+    const queued = {
+      id: 'ob-seed', kind: 'trip.save', payload: ['active', DRAFT], idempotencyKey: 'seed',
+      createdAt: Date.now() - 10, attempts: 0, status: 'pending', error: null,
+    };
+    const fake = makeFakeIndexedDB([queued], { failPut: true });
+    const outbox = loadOutbox({ indexedDB: fake });
+
+    const before = await outbox.pending();
+    t.assert(before.length === 1 && before[0].id === 'ob-seed',
+      'the seeded IDB item is visible before the failure');
+
+    const item = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'new' });
+    t.assert(item && item.idempotencyKey === 'new', 'enqueue succeeds on the fallback after the failed write');
+
+    const after = await outbox.pending();
+    t.assert(after.length === 2, 'the item already in IDB survives the fallback (got ' + after.length + ')');
+    t.assert(after.some((it) => it.id === 'ob-seed') && after.some((it) => it.idempotencyKey === 'new'),
+      'both the migrated item and the new one are queued');
+  });
 
   await tester.group('file parses cleanly', async (t) => {
     const src = fs.readFileSync(path.join(__dirname, 'offline-outbox.mjs'), 'utf8');
