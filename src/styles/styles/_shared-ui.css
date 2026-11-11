@@ -478,8 +478,10 @@
    padding: 3px 9px; border-radius: 999px;
    font-size: 10px; font-weight: 700; white-space: nowrap;
    color: var(--text-secondary, #94a3b8);
-   background: rgba(255,255,255,0.05);
-   border: 1px solid rgba(255,255,255,0.09);
+   /* A very faint accent wash on the canonical pill: the row stays quiet, but
+      it reads as part of the tinted hero instead of a strip of grey. */
+   background: color-mix(in srgb, var(--accent, #06b6d4) 5%, transparent);
+   border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 13%, transparent);
    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
  }
  .trip-chip .trip-chip-ico {
