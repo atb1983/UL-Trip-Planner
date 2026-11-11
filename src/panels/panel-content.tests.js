@@ -6611,34 +6611,10 @@ async function runTests() {
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
 
-    // The select-all sits to the LEFT of the search wrap, before #gc-panel-search.
-    const master = slotEl.querySelector('#gc-select-all-search');
-    const searchWrap = slotEl.querySelector('.gc-search-wrap');
-    const masterLabel = slotEl.querySelector('#gc-master-select-all');
-    t.assert(!!master && !!searchWrap && !!masterLabel, 'a Select-all checkbox and the search bar both render');
-    // Select-all is the first (leftmost) element in the toolbar row.
-    const row = masterLabel.parentElement;
-    t.assert(!!row && Array.prototype.slice.call(row.children)[0] === masterLabel,
-      'Select-all sits to the left of the search bar');
-
-    const itemCbs = () => Array.prototype.slice.call(slotEl.querySelectorAll('.gc-item-checkbox'))
-      .filter(cb => cb.getAttribute('data-idx') !== null);
-
-    // Selecting all via the search-bar checkbox checks every item + shows the bulk bar.
-    master.checked = true;
-    master.dispatchEvent({ type: 'change' });
-    t.assert(itemCbs().length > 0 && itemCbs().every(cb => cb.checked),
-      'select-all checks every item checkbox');
-    const bulk = slotEl.querySelector('#gc-bulk-bar');
-    t.assert(bulk && !bulk.hidden, 'bulk actions bar appears once items are selected');
-    t.assert(master.checked === true && master.indeterminate === false,
-      'select-all reflects the all-selected state');
-
-    // Deselecting one item flips the master to indeterminate (partial).
-    itemCbs()[0].checked = false;
-    itemCbs()[0].dispatchEvent({ type: 'change' });
-    t.assert(master.checked === false && master.indeterminate === true,
-      'deselecting one item makes the master checkbox indeterminate');
+    // Browse-toolbar master select-all was intentionally removed to reduce clutter.
+    t.assert(slotEl.querySelector('#gc-select-all-search') === null, 'toolbar master select-all is removed');
+    t.assert(slotEl.querySelector('#gc-master-select-all') === null, 'toolbar master select-all label is removed');
+    t.assert(!!slotEl.querySelector('.gc-search-wrap'), 'search bar still renders');
   });
 
   // ─── GearClosetPanel table name-cell visual chip ────────────────────────
