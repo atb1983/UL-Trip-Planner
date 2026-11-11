@@ -751,7 +751,7 @@
     // Build the inner header (hero + actions) — shared by empty & non-empty.
     // Overflow menu (⋯) lives inside the actions row, right-aligned.
     var overflowHtml = (total > 0 ? '<div class="panel-overflow-wrap" id="disc-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="disc-overflow-btn" type="button" title="' + _discT('panel.discovery.overflowTitle', 'View, sort & filter options') + '" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
-            '<div class="panel-overflow-popover" id="disc-overflow-popover" role="menu" hidden>' +
+            '<div class="panel-overflow-popover" id="disc-overflow-popover" role="menu" aria-label="' + _discT('panel.discovery.overflowTitle', 'View, sort & filter options') + '" hidden>' +
               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _discT('panel.discovery.view', 'View') + '</div>' +
                 '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-grid" role="menuitemradio" aria-checked="true">▦ ' + _discT('panel.discovery.grid', 'Grid') + '</button><button class="panel-overflow-chk" id="disc-ov-table" role="menuitemradio" aria-checked="false">☰ ' + _discT('panel.discovery.table', 'Table') + '</button></div>' +
               '</div>' +
