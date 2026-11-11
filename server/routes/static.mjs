@@ -5,8 +5,8 @@
  * Extracted from server.js to keep the entrypoint thin.
  */
 
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { readFileSync, statSync } from 'fs';
+import { join, resolve, relative, isAbsolute, sep } from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { applyTurnstileSiteKey } from '../turnstile-site-key.js';
@@ -48,18 +48,37 @@ export function registerStaticRoutes(app, { ensureAuthenticated, runtimeConfig, 
     }
   });
 
-  // Serve CSV files from root (authenticated)
+  // Serve CSV files from the project root (authenticated).
+  //
+  // `req.path` is attacker-controlled. `decodeURIComponent` turns `%2F` into a
+  // separator, and a plain `../` survives URL parsing too, so resolving the
+  // decoded path against the root let `/..%2F..%2Fetc%2Fpasswd.csv` normalise
+  // out of the project and read any `.csv` file on the host. Resolve, then
+  // require containment under the root, reject dot-segments, and require a
+  // regular file. The absolute path is never logged.
+  const csvRoot = resolve(__dirname, '..', '..');
   app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
-    const decodedPath = decodeURIComponent(req.path);
-    const filePath = join(__dirname, '..', '..', decodedPath);
-    bootLog('CSV', `> [CSV] Request path: "${req.path}" | Decoded: "${decodedPath}" | Filepath: "${filePath}"`);
-    if (readFileSync(filePath, { encoding: 'utf8', flag: 'r' }).length >= 0) {
-      // File exists (readFileSync would throw if not)
-      res.sendFile(filePath);
-    } else {
-      console.warn(`> [CSV] File not found: "${filePath}"`);
-      res.status(404).send('CSV file not found');
+    let decodedPath;
+    try {
+      decodedPath = decodeURIComponent(req.path);
+    } catch (_) {
+      return res.status(400).send('Invalid CSV path');
     }
+    const filePath = resolve(csvRoot, '.' + decodedPath);
+    const relativePath = relative(csvRoot, filePath);
+    const escapesRoot = !relativePath || relativePath.startsWith('..') || isAbsolute(relativePath);
+    const hasDotSegment = relativePath.split(sep).some((part) => part.startsWith('.'));
+    if (escapesRoot || hasDotSegment) {
+      return res.status(404).send('CSV file not found');
+    }
+    let stat;
+    try {
+      stat = statSync(filePath);
+    } catch (_) {
+      return res.status(404).send('CSV file not found');
+    }
+    if (!stat.isFile()) return res.status(404).send('CSV file not found');
+    return res.sendFile(filePath);
   });
 
   // Serve login page

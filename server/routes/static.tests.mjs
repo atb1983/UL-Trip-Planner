@@ -13,7 +13,7 @@ import { registerStaticRoutes } from './static.mjs';
 
 function register() {
   const routes = [];
-  const app = { get(path, handler) { routes.push({ path: String(path), handler }); } };
+  const app = { get(path, ...handlers) { routes.push({ path: String(path), handler: handlers[handlers.length - 1] }); } };
   registerStaticRoutes(app, {
     ensureAuthenticated: (_req, _res, next) => next(),
     runtimeConfig: {},
@@ -80,6 +80,23 @@ try {
 } finally {
   if (previousVite === undefined) delete global.__viteDevServer;
   else global.__viteDevServer = previousVite;
+}
+
+// The `.csv` download route reads its path from the URL. `%2F..%2F` must not
+// escape the project root: an authenticated arbitrary-file read is the bug this
+// containment check exists for.
+{
+  const csv = routes.find((route) => /csv/.test(route.path));
+  assert.ok(csv, 'the .csv download route is registered');
+
+  const traversal = fileRes();
+  await csv.handler({ path: '/..%2F..%2F..%2Fetc%2Fpasswd.csv' }, traversal.res);
+  assert.equal(traversal.served.length, 0, 'traversal never reaches sendFile');
+  assert.equal(traversal.res.statusCode, 404, 'traversal answers 404');
+
+  const malformed = fileRes();
+  await csv.handler({ path: '/%E0%A4%A.csv' }, malformed.res);
+  assert.equal(malformed.res.statusCode, 400, 'malformed percent-encoding answers 400');
 }
 
 // The auth pages must still be registered alongside it — this file owns those

@@ -270,10 +270,10 @@
       // step around the current readout. Hidden when a host opts out
       // (opts.steppers === false).
       var fineTuneNoun = r.isVolume ? 'capacity' : 'weight';
-      displayHtml = '<div class="twt-steppers" role="group" aria-label="Fine-tune ' + fineTuneNoun + '">'
-        + '<button type="button" class="twt-step twt-step--minus" id="' + id('step-minus') + '" aria-label="Decrease ' + fineTuneNoun + '">−</button>'
+      displayHtml = '<div class="twt-steppers" role="group" aria-label="Fine-tune ' + _escAttr(fineTuneNoun) + '">'
+        + '<button type="button" class="twt-step twt-step--minus" id="' + id('step-minus') + '" aria-label="Decrease ' + _escAttr(fineTuneNoun) + '">−</button>'
         + displayHtml
-        + '<button type="button" class="twt-step twt-step--plus" id="' + id('step-plus') + '" aria-label="Increase ' + fineTuneNoun + '">+</button>'
+        + '<button type="button" class="twt-step twt-step--plus" id="' + id('step-plus') + '" aria-label="Increase ' + _escAttr(fineTuneNoun) + '">+</button>'
       + '</div>';
     }
 
