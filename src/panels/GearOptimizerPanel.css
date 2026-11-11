@@ -320,8 +320,9 @@
 .gop-overflow-btn:hover { border-color: var(--accent, #22d3ee); color: var(--text-primary, #f8fafc); background: var(--gop-cyan-soft); }
 .gop-overflow-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 .gop-overflow-title {
-  padding: 6px 10px 5px; color: var(--text-primary, #f8fafc);
+  padding: 6px 10px 4px; color: var(--text-primary, #f8fafc);
   font-size: 11px; font-weight: 850; letter-spacing: .2px;
+  margin: 0;
 }
 .gop-overflow-popover {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 272px;
@@ -329,17 +330,19 @@
   background: #111823; border: 1px solid var(--gop-border-strong); border-radius: 12px;
   box-shadow: 0 16px 40px rgba(0,0,0,0.6);
   padding: 6px;
+  display: flex; flex-direction: column; gap: 0;
 }
 .gop-overflow-popover[hidden] { display: none; }
-.gop-ov-section { padding: 2px 0; }
-.gop-ov-section + .gop-ov-section { border-top: 1px solid var(--gop-border); margin-top: 4px; padding-top: 8px; }
+.gop-ov-section { padding: 2px 0; margin: 0; }
+.gop-ov-section + .gop-ov-section { border-top: 1px solid var(--gop-border); margin-top: 4px; padding-top: 6px; }
 .gop-ov-section-label {
   font-size: 9px; color: var(--text-tertiary, #64748b); text-transform: uppercase; letter-spacing: 0.7px;
   font-weight: 800; padding: 4px 10px 2px;
+  margin: 0;
 }
 /* The relocated scenario controls fill their section: a 3-up mode switch and
    the simulator toggle read as one control per row, not a squeezed toolbar. */
-.gop-ov-section > .gop-segmented { display: flex; width: 100%; }
+.gop-ov-section > .gop-segmented { display: flex; width: 100%; margin: 0; }
 .gop-ov-section > .gop-segmented > .gop-mode-btn,
 .gop-ov-section > .gop-segmented > .gop-segment { flex: 1 1 0; justify-content: center; }
 /* A 44px-tall full-width row reads as a continuation of the uppercase label
@@ -349,13 +352,13 @@
    section child so it cannot leak, and it covers the LOCKED shape too — that is
    a `<span class="gop-sim-primary gop-sim-primary--locked">` in manual mode, a
    sibling at the same depth, and the two must not sit at different heights. */
-.gop-ov-section > .gop-sim-primary { display: flex; width: 100%; justify-content: space-between; margin-top: 6px; }
-.gop-ov-row { display: flex; gap: 4px; padding: 2px 6px; }
+.gop-ov-section > .gop-sim-primary { display: flex; width: 100%; justify-content: space-between; margin-top: 4px; }
+.gop-ov-row { display: flex; gap: 4px; padding: 2px 6px; margin: 0; }
 /* Stacked rows separate from EACH OTHER, not from the section edges: the
    label above and the section border below already say where the group starts
    and ends, so a margin on every row would double the padding at both edges
    and leave the middle tight. Same idiom as `.gop-ov-section + .gop-ov-section`. */
-.gop-ov-row + .gop-ov-row { margin-top: 6px; }
+.gop-ov-row + .gop-ov-row { margin-top: 4px; }
 .gop-ov-chk {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   /* 44px is this panel's canonical control height (`.gop-primary`,
@@ -626,8 +629,10 @@
   background: #1b2432; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px;
   padding: 6px; box-shadow: 0 20px 48px rgba(0, 0, 0, 0.8); backdrop-filter: blur(20px);
   display: flex; flex-direction: column; gap: 2px; animation: gopChipPopIn 0.15s ease;
+  margin: 0;
 }
 .gop-filter-menu[hidden] { display: none; }
+.gop-filter-item { margin: 0; }
 .gop-filter-item {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 7px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; color: var(--text-secondary, #9aa7b8);
@@ -1561,11 +1566,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sim-popover-picker {
   position: absolute; top: calc(100% + 8px); left: 0; z-index: 600; width: 280px;
   background: #1b2432; border: 1px solid rgba(255,255,255,0.18); border-radius: 12px;
-  padding: 12px; box-shadow: 0 20px 48px rgba(0,0,0,0.8); backdrop-filter: blur(20px);
-  display: none; flex-direction: column; gap: 10px; animation: gopChipPopIn 0.15s ease;
+  padding: 10px 12px; box-shadow: 0 20px 48px rgba(0,0,0,0.8); backdrop-filter: blur(20px);
+  display: none; flex-direction: column; gap: 8px; animation: gopChipPopIn 0.15s ease;
+  margin: 0;
 }
 .sim-popover-picker.open { display: flex; }
-.sim-pop-head { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary, #94a3b8); }
+.sim-pop-head { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary, #94a3b8); margin: 0; }
 .sim-slider-wrap { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .sim-slider {
   flex: 1; height: 6px; border-radius: 999px; background: #334155; outline: none;
