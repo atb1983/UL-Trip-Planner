@@ -15,6 +15,63 @@
    panels use, so content still clears the sheet edge without a frame. */
 .stats-manager { width: 100%; padding: 4px 8px 12px; }
 
+/* ── Full-view tabs (Overview · Records · Log) ────────────────────────
+   Replaces the old chart-collapse toggle and the single long scroll: each
+   tab owns one job, and the sheet stops being a stack of every section. */
+.stats-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.stats-tab {
+  min-height: 44px; padding: 0 16px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary, #94a3b8);
+  font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.stats-tab:hover { background: rgba(255, 255, 255, 0.07); color: var(--text-primary, #f8fafc); }
+.stats-tab.active { background: rgba(6, 182, 212, 0.14); border-color: rgba(6, 182, 212, 0.38); color: var(--accent, #06b6d4); }
+.stats-tab:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.stats-tab-panel[hidden] { display: none !important; }
+
+/* ── Records tab ────────────────────────────────────────────────────── */
+.stats-records-head {
+  font-size: 10px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .6px; color: var(--text-secondary, #94a3b8); margin: 2px 0 8px;
+}
+.stats-records-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px; margin-bottom: 14px;
+}
+.stats-record-card {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding: 12px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.stats-record-ico { font-size: 15px; line-height: 1; }
+.stats-record-value {
+  font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 850;
+  color: var(--text-primary, #f8fafc); margin-top: 4px;
+}
+.stats-record-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .5px; color: var(--text-tertiary, #64748b);
+}
+.stats-record-name {
+  font-size: 11px; color: var(--text-secondary, #94a3b8);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* A chart with no reading is a one-line note, not an empty plot. */
+.sp-chart-empty {
+  padding: 14px 8px; margin-top: 6px; text-align: center;
+  font-size: 11px; color: var(--text-tertiary, #64748b);
+  border: 1px dashed rgba(255, 255, 255, 0.08); border-radius: 10px;
+}
+/* Cap the plot height (the SVGs carry inline height:auto, so this needs the
+   flag): at full width a 340×80 viewBox painted ~140px of mostly empty
+   plot — the vertical gaps reported in the sheet. */
+.sp-chart-card > svg { height: 120px !important; }
+
 /* ── Header ─────────────────────────────────────────────────────── */
 .stats-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; gap: 16px; flex-wrap: wrap; }
 .header-aside { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
