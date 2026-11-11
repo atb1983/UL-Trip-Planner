@@ -3228,9 +3228,10 @@
     // mutations must never survive logout — wipe them with the rest of the
     // user-owned data. (resetOwned already removes the localStorage
     // fallback key; this also clears the IndexedDB copy.)
-    if (typeof window.OfflineOutbox === 'object' && typeof window.OfflineOutbox.clear === 'function') {
-      try { window.OfflineOutbox.clear(); } catch (_) {}
-    }
+    const outboxWipe = (typeof window.OfflineOutbox === 'object' && window.OfflineOutbox
+      && typeof window.OfflineOutbox.clear === 'function')
+      ? Promise.resolve(window.OfflineOutbox.clear()).catch(function () {})
+      : Promise.resolve();
     try {
       indexedDB.deleteDatabase('GearDataDB');
     } catch (e) {
@@ -3257,13 +3258,19 @@
     // is idempotent). One retry covers transient network blips before we
     // fall through to the landing page; a rate-limited response still
     // resolves (non-2xx) and lands on the landing page.
+    // Landing waits for the outbox wipe (an IndexedDB transaction) even when
+    // the logout POST fails or is rate-limited: navigating first aborts the
+    // wipe and leaves the queue to replay under the next account.
+    const goLandingAfterWipe = () => {
+      Promise.resolve(outboxWipe).then(goLanding, goLanding);
+    };
     const attemptLogout = (retriesLeft) => {
       fetch('/api/auth/logout', { method: 'POST' })
-        .then(goLanding)
+        .then(goLandingAfterWipe)
         .catch(err => {
           console.error('Logout error:', err);
           if (retriesLeft > 0) attemptLogout(retriesLeft - 1);
-          else goLanding();
+          else goLandingAfterWipe();
         });
     };
     attemptLogout(1);

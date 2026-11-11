@@ -22,7 +22,7 @@
  * showNotification so they work even when the tab is backgrounded.
  */
 
-import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType, isHtmlContentType, SHELL_MODULE_PATHS, SHELL_BACKDROP_ASSETS } from '/js/offline-cache.mjs';
+import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType, isHtmlContentType, safeNotificationUrl, SHELL_MODULE_PATHS, SHELL_BACKDROP_ASSETS } from '/js/offline-cache.mjs';
 
 // Version + tile cache name come from the shared module so page-context
 // warm/check helpers can open the REAL tile cache by name (offline-map
@@ -232,14 +232,14 @@ self.addEventListener('push', (event) => {
     icon: data.icon || NOTIFICATION_ICON,
     badge: data.badge || NOTIFICATION_ICON,
     tag: String(data.tag || 'push').slice(0, 64),
-    data: { url: String(data.url || '/').slice(0, 512) },
+    data: { url: safeNotificationUrl(data.url) },
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/';
+  const url = safeNotificationUrl(event.notification.data && event.notification.data.url);
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of all) {

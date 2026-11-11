@@ -184,18 +184,42 @@
   }
 
   // ── Adapter dispatch (IDB primary, localStorage fallback) ────────────
+  // Switching to the fallback must not make what IDB already holds
+  // invisible: pending() would stop reporting items that were queued before
+  // the failure and flush() would never replay them, so one quota/IDB error
+  // silently lost the user's queued work. Read IDB one last time, merge those
+  // items into the fallback list, then switch.
+  function _migrateIdbToLocal() {
+    return _idbGetAll().catch(function () { return []; }).then(function (items) {
+      _idbFailed = true;
+      var merged = _lsGetAll();
+      (items || []).forEach(function (it) {
+        if (!it || !it.id) return;
+        var at = -1;
+        for (var i = 0; i < merged.length; i++) {
+          if (merged[i] && merged[i].id === it.id) { at = i; break; }
+        }
+        if (at === -1) merged.push(it); else merged[at] = it;
+      });
+      merged.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+      if (!_lsSave(merged)) throw new Error('Outbox storage full');
+    });
+  }
   function _getAll() {
     if (typeof indexedDB !== 'undefined' && !_idbFailed) {
-      return _idbGetAll().catch(function () { _idbFailed = true; return _lsGetAll(); });
+      return _idbGetAll().catch(function () {
+        return _migrateIdbToLocal().then(_lsGetAll, _lsGetAll);
+      });
     }
     return Promise.resolve(_lsGetAll());
   }
   function _put(item) {
     if (typeof indexedDB !== 'undefined' && !_idbFailed) {
       return _idbPut(item).catch(function (err) {
-        _idbFailed = true;
-        if (!_lsPut(item)) return Promise.reject(err);
-        return undefined;
+        return _migrateIdbToLocal().then(function () {
+          if (!_lsPut(item)) return Promise.reject(err);
+          return undefined;
+        }, function () { return Promise.reject(err); });
       });
     }
     if (!_lsPut(item)) return Promise.reject(new Error('Outbox storage full'));

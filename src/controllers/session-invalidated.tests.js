@@ -67,6 +67,7 @@ function makeHarness(opts) {
     resetOwned: 0,
     appCacheClear: 0,
     idbDelete: 0,
+    outboxClear: 0,
     logoutFetches: [],
     apiKeyStatusRefills: 0,
   };
@@ -74,6 +75,12 @@ function makeHarness(opts) {
   const win = {
     TripDialedStorage: { resetOwned: function () { calls.resetOwned++; } },
     AppCache: { clear: function () { calls.appCacheClear++; } },
+    OfflineOutbox: {
+      clear: function () {
+        calls.outboxClear++;
+        return o.outboxClear ? o.outboxClear() : Promise.resolve();
+      },
+    },
     top: null, // self-referential below
     location: { href: '' },
   };
@@ -142,10 +149,30 @@ function makeHarness(opts) {
     assert(sb.__calls.resetOwned === 1, 'TripDialedStorage.resetOwned wiped local user data');
     assert(sb.__calls.appCacheClear === 1, 'AppCache cleared (no cross-user cache leak)');
     assert(sb.__calls.idbDelete === 1, 'IndexedDB GearDataDB delete requested');
+    assert(sb.__calls.outboxClear === 1, 'offline outbox wipe requested (queued mutations must not survive sign-out)');
     assert(sb.__calls.logoutFetches.length === 1
       && sb.__calls.logoutFetches[0].method === 'POST'
       && sb.__calls.logoutFetches[0].url === '/api/auth/logout',
       'server logout POSTed (clears the session cookie)');
+  });
+
+  // 1b. The outbox wipe is an IndexedDB transaction: the landing navigation
+  //     must wait for it, or the transaction aborts and the queue survives to
+  //     replay under the next account.
+  await it('landing navigation waits for the outbox wipe', async () => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const sb = makeHarness({
+      initialIdentity: { email: 'x@example.com' },
+      outboxClear: () => gate,
+    });
+    sb.window.globalHandleSessionInvalidated();
+    await new Promise((r) => setTimeout(r, 10));
+    assert(sb.__calls.outboxClear === 1, 'outbox clear was requested');
+    assert(sb.window.location.href === '', 'navigation is held until the IndexedDB wipe settles');
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    assert(sb.window.location.href === '/', 'navigation lands after the wipe');
   });
 
   // 2. Re-entry guard — a second call is a no-op (no double wipe / double nav).
