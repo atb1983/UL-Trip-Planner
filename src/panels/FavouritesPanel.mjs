@@ -1208,8 +1208,6 @@
               '<div class="fav-v2-overflow-section">' +
                 '<button class="fav-v2-overflow-row fav-v2-overflow-toggle" id="fav-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="fav-v2-overflow-toggle-track"><span class="fav-v2-overflow-toggle-knob"></span></span> ' + _t('panel.favourites.groupByCategory', 'Group by category') + '</button>' +
               '</div>' +
-              '<div class="fav-v2-overflow-divider"></div>' +
-              '<button class="fav-v2-overflow-row fav-v2-overflow-action" id="fav-ov-refresh" role="menuitem">🔄 ' + _t('panel.favourites.refresh', 'Refresh') + '</button>' +
             '</div></div>' : '');
     var headerActionsHtml = '<div class="fav-v2-header-actions">' +
         (hasHome ? '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> ' + _t('panel.favourites.addLocation', 'Add Location') + '</button>' : '') +
@@ -1480,13 +1478,7 @@
       mount(slotEl, props);
     });
 
-    // Refresh
-    var ovRefresh = slotEl.querySelector('#fav-ov-refresh');
-    if (ovRefresh) ovRefresh.addEventListener('click', function () {
-      _allPlaces = null;
-      popover.hidden = true;
-      mount(slotEl, props);
-    });
+
   }
 
   // ═════════════════════════════════════════════════════════════════════
