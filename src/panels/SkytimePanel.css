@@ -193,7 +193,7 @@
   animation:skyPulse 3s ease-in-out infinite;position:relative;flex-shrink:0
 }
 .sky-hero-glyph img{width:100%;height:100%;object-fit:contain}
-.sky-hero-title{font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;line-height:1.2;margin-bottom:0;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;text-align:center}
+.sky-hero-title{font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;line-height:1.2;margin-bottom:0;display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;text-align:left}
 .sky-hero-subtitle{font-size:11px;line-height:1.4;font-weight:600;color:var(--text-secondary,#94a3b8);margin-top:4px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
 .sky-hero-day-label{font-size:inherit;font-weight:inherit;color:inherit;font-family:inherit;margin-left:0;display:inline-flex;align-items:center;justify-content:center}
 .sky-hero-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-tertiary,#64748b);margin-bottom:4px;padding-top:8px}
