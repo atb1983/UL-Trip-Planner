@@ -3212,9 +3212,10 @@
       // STATES the state in words, so nothing here is glyph- or colour-only.
       + '<div class="panel-featured-ico' + ((st === 'current' || st === 'today') ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + _ico(STATUS_ICON[displaySt] || STATUS_ICON[st] || STATUS_ICON.current) + '</div>'
       + '<div class="panel-featured-body">'
-      + '<div class="panel-featured-name' + (badge ? ' has-badge' : '') + '"><span class="panel-featured-name-text">' + _esc(ev.name) + '</span>' + badge + '</div>'
+      + '<div class="panel-featured-name"><span class="panel-featured-name-text">' + _esc(ev.name) + '</span></div>'
       + '<div class="panel-featured-cat">' + meta.join(' \u00b7 ') + '</div>'
       + '</div>'
+      + (badge ? '<div class="cp-cond-badge-wrap">' + badge + '</div>' : '')
       + '<div class="panel-featured-dist">' + dist + '</div>'
       + '</div>';
   }
