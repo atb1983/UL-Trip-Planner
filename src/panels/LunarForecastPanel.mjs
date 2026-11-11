@@ -159,7 +159,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
         + '<button class="panel-overflow-chk' + (_getLunarDays() === 60 ? ' active' : '') + '" data-days="60" type="button" role="menuitem">📅 60 ' + _lunarT('lunar.daysLabel', 'Days') + '</button>'
         + '</div></div>'
         + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _lunarT('lunar.calendarSection', 'Calendar') + '</div>'
-        + '<button type="button" class="panel-overflow-action lunar-cal-ev-btn" role="menuitem" aria-label="' + _lunarT('lunar.exportCalendarAria', 'Export dark-sky windows as .ics calendar file') + '">📅 ' + _lunarT('lunar.addAllCalendar', 'Add All Events to Calendar') + '</button>'
+        + '<button type="button" class="panel-overflow-action lunar-cal-ev-btn" role="menuitem" aria-label="' + _lunarT('lunar.exportCalendarAria', 'Export dark-sky windows as .ics calendar file') + '">📅 ' + _lunarT('lunar.addAllCalendar', 'Export All Events to Calendar') + '</button>'
         + '</div></div></div>'
       : '';
     // Home base CTA (canonical pattern — matches FavouritesPanel + DiscoveryPanel)
