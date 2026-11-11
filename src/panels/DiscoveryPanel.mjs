@@ -2436,21 +2436,7 @@
       });
     }
 
-    // Condensed view "change home" link — shows when home IS set
-    var changeHomeBtn = slotEl.querySelector('#disc-change-home-condensed');
-    if (changeHomeBtn) {
-      changeHomeBtn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        if (typeof window !== 'undefined' && typeof window.globalOpenSetLocationSubpanel === 'function') {
-          if (_setlocStop) _setlocStop();
-          _setlocStop = window.globalOpenSetLocationSubpanel({
-            onHomeChange: function () {
-              if (slotEl && slotEl.isConnected) mount(slotEl, props);
-            }
-          });
-        }
-      });
-    }
+    // Condensed hero home is intentionally non-interactive (shown as plain text).
 
     // ── Radius pill (hero) → popover dropdown ──────────────────
     var radiusPill = slotEl.querySelector('#disc-hero-radius-btn');
