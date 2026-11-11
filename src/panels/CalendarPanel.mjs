@@ -1380,7 +1380,7 @@
           + '<button type="button" class="cp-daypanel-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + _actIco(ev.activity)
-          + '<span class="cp-pill-dot cp-st--' + stClass + ' ' + _colorClass(ev) + '" aria-hidden="true"></span>'
+          + '<span class="cp-pill-dot cp-st--' + (isActive ? 'current' : stClass) + ' ' + _colorClass(ev) + '" aria-hidden="true"></span>'
           + '<span class="cp-daypanel-main">'
           +   '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
           +   (metaParts.length ? '<span class="cp-daypanel-meta">' + metaParts.join(' · ') + '</span>' : '')
