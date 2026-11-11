@@ -1659,11 +1659,10 @@
       name: '',
       type: 'trip',
       activity: '',
-      // The day the user picked, else today: planning "some time far away" starts
-      // from what is already on screen rather than from an empty field.
+      // Start from the selected/today context, but do not assume duration.
       startDate: start,
-      endDate: start,
-      durationDays: '1',
+      endDate: '',
+      durationDays: '',
       distanceKm: '', elevationGain: '', location: '', description: '',
       // Explicit colour override; empty means "use the type's default colour".
       color: '', remind: '', status: 'planned', recurrence: '',
