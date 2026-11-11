@@ -159,6 +159,9 @@ function run() {
     css.indexOf('border:1px solid rgba(249,115,22,0.45)') !== -1 &&
     css.indexOf('.disc-search-split .disc-hero-add-btn.panel-btn-primary,') !== -1,
     'split search control owns a single outer border (inner buttons carry none)');
+  t.assert(src.indexOf('Cached suggestions available') === -1 &&
+    src.indexOf("'Suggestions unavailable offline'") !== -1,
+    'the cached-suggestion banner is hidden; only the offline status renders');
   t.assert(src.indexOf("role=\"menu\" aria-label=\"'") !== -1,
     'the overflow menu is named for assistive tech');
   t.assert(/#disc-overflow-popover\{[^}]*min-width:min\(252px/.test(css) &&
