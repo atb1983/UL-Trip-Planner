@@ -340,6 +340,24 @@ present(renderer, 'wg-pro-badge', 'widget-renderer renders Pro badge');
 present(renderer, 'wg-card--locked', 'widget-renderer renders locked card state');
 present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconciles the Widgets rail badge on render');
 
+// User request: the grid card's selection check moved from the right edge to
+// the head's leading slot, and only appears on hover / keyboard focus /
+// selection (always visible on touch). It keeps its 28px slot while hidden so
+// revealing it cannot reflow the icon and title.
+{
+  const headIdx = renderer.indexOf('<div class="wg-card-head">');
+  const checkIdx = renderer.indexOf('class="wg-select-check', headIdx);
+  const iconIdx = renderer.indexOf('class="wg-card-icon"', headIdx);
+  if (headIdx === -1 || checkIdx === -1 || iconIdx === -1 || !(checkIdx < iconIdx)) {
+    throw new Error('the grid card selection check must lead the card head, before the icon');
+  }
+}
+present(widgetsPanelSource, '.wg-card .wg-select-check {', 'WidgetsPanel hides the card check at rest');
+present(widgetsPanelSource, '.wg-card:hover .wg-select-check,', 'WidgetsPanel reveals the card check on hover');
+present(widgetsPanelSource, '.wg-card:focus-within .wg-select-check,', 'keyboard focus reveals the card check');
+present(widgetsPanelSource, '.wg-card .wg-select-check[aria-pressed="true"],', 'selected cards keep their check visible');
+present(widgetsPanelSource, '.wg-card .wg-select-check { opacity: 1; pointer-events: auto; }', 'touch devices always show the card check');
+
 // User request: the 👁 inspect/preview button is redundant with the card
 // tap (the whole card opens the preview) — removed from grid cards, its
 // CSS, and its event bindings.
