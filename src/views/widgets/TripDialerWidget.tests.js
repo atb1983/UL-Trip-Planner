@@ -3081,12 +3081,13 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('data-bind="tp-sos">Not set<') !== -1,
       'Emergency SOS cell shows Not set without a contact');
 
-    // (c) With an emergency contact the SOS cell + crew pip flip to ready.
+    // (c) With an emergency contact the crew pip flips to ready and the SOS
+    // cell is hidden once configured/completed.
     lsMock._store.td_user_profile = JSON.stringify({ emergencyName: 'Ana', emergencyPhone: '+34 600 000 000' });
     const slot2 = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
-    t.assert(slot2._innerHTML.indexOf('data-bind="tp-sos">Configured ✓<') !== -1,
-      'Emergency SOS cell shows Configured with a contact');
+    t.assert(slot2._innerHTML.indexOf('id="tp-metric-sos"') === -1 && slot2._innerHTML.indexOf('data-bind="tp-sos"') === -1,
+      'Emergency SOS cell is hidden when configured/completed');
     t.assert(slot2._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="crew"') !== -1
       && slot2._innerHTML.indexOf('aria-label="Readiness 100% across') !== -1,
       'crew pillar pip flips to done + the dial reads 100% readiness once a contact exists');
