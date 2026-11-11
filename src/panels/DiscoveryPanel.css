@@ -387,14 +387,14 @@
 .disc-detail-overflow-wrap{position:relative;flex-shrink:0}
 .disc-detail-more-btn{width:40px;height:40px;border-radius:var(--radius-sm,8px);display:inline-flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;background:rgba(255,255,255,0.06) !important;border:1px solid rgba(255,255,255,0.12) !important;color:var(--text-primary,#f8fafc) !important;cursor:pointer;transition:all .15s ease;padding:0}
 .disc-detail-more-btn:hover{background:rgba(255,255,255,0.12) !important;border-color:rgba(255,255,255,0.25) !important}
-.disc-detail-menu{position:absolute;bottom:calc(100% + 8px);right:0;min-width:200px;background:var(--bg-surface,#1e293b);border:1px solid var(--border-strong,rgba(255,255,255,0.15));border-radius:var(--radius,12px);padding:6px;box-shadow:0 16px 36px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.05);backdrop-filter:blur(16px);z-index:100;display:flex;flex-direction:column;gap:2px;animation:discMenuPop .15s ease-out}
+.disc-detail-menu{position:absolute;bottom:calc(100% + 8px);right:0;min-width:208px;background:rgba(30,41,59,0.96);border:1px solid rgba(255,255,255,0.10);border-radius:12px;padding:8px 6px;box-shadow:0 14px 30px rgba(0,0,0,0.38);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:100;display:flex;flex-direction:column;gap:1px;animation:discMenuPop .15s ease-out}
 .disc-detail-menu[hidden]{display:none !important}
 @keyframes discMenuPop{from{opacity:0;transform:translateY(6px) scale(0.96)}to{opacity:1;transform:translateY(0) scale(1)}}
-.disc-menu-group-label{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--text-tertiary,#64748b);padding:6px 8px 2px}
-.disc-menu-item{display:flex;align-items:center;gap:8px;width:100%;margin-top:0;padding:8px 10px;font-size:12px;font-weight:600;color:var(--text-primary,#f8fafc);background:transparent;border:none;border-radius:6px;text-align:left;cursor:pointer;font-family:inherit;transition:background .12s ease,color .12s ease}
-.disc-menu-item:hover{background:rgba(255,255,255,0.08);color:#fff}
-.disc-menu-item span{font-size:14px;flex-shrink:0}
-.disc-menu-divider{height:1px;background:rgba(255,255,255,0.08);margin:4px 0}
+.disc-menu-group-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:rgba(148,163,184,0.78);padding:6px 10px 4px;margin-top:2px}
+.disc-menu-item{display:flex;align-items:center;gap:10px;width:100%;margin-top:0;padding:8px 10px 8px 14px;font-size:12.5px;font-weight:500;color:rgba(226,232,240,0.92);background:transparent;border:none;border-radius:8px;text-align:left;cursor:pointer;font-family:inherit;transition:background .12s ease,color .12s ease}
+.disc-menu-item:hover{background:rgba(255,255,255,0.06);color:#f8fafc}
+.disc-menu-item span,.disc-menu-item .disc-menu-ico{display:inline-flex;align-items:center;justify-content:center;width:16px;font-size:13px;flex-shrink:0;opacity:0.8;color:rgba(148,163,184,0.95)}
+.disc-menu-divider{height:1px;background:rgba(255,255,255,0.07);margin:6px 4px}
 
 /* ═══════════════════════════════════════════════════════════════════
    EDIT FORM
@@ -484,3 +484,5 @@
 
 /* Match tightened detail image height */
 .disc-detail-img{height:150px}
+
+.disc-menu-item.disc-detail-fav-btn--saved .disc-menu-ico{color:#fbbf24;opacity:0.95}
