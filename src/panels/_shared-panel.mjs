@@ -630,10 +630,12 @@
     var formClass = 'panel-edit-form';
     if (opts.formClassExtra) formClass += ' ' + opts.formClassExtra;
 
-    var html = '<div class="' + formClass + '">' +
-      '<div class="panel-edit-header" id="panel-edit-title">' + _esc(opts.titleText || '') + '</div>' +
-      '<div class="panel-edit-sub">' + (opts.subText || '') + '</div>' +
-      '<div class="panel-loc-preview' + previewExtra + '" id="panel-loc-preview" style="' + (opts.previewStyle || '') + '">' +
+    var html = '<div class="' + formClass + '">';
+    if (opts.hideHeader !== true) {
+      html += '<div class="panel-edit-header" id="panel-edit-title">' + _esc(opts.titleText || '') + '</div>' +
+        '<div class="panel-edit-sub">' + (opts.subText || '') + '</div>';
+    }
+    html += '<div class="panel-loc-preview' + previewExtra + '" id="panel-loc-preview" style="' + (opts.previewStyle || '') + '">' +
         '<span>' + (hasImage ? '' : (opts.previewEmoji || '📍')) + '</span>' +
         '<span class="panel-loc-check" aria-hidden="true">✓</span>' +
         '<div class="panel-loc-badge">' + (alreadyValidated ? _esc(opts.categoryLabel || 'Validated') : 'Unverified') + '</div>' +
@@ -645,8 +647,11 @@
     '</div>';
 
     // Step 2: Details (hidden until validated)
+    var step2Hint = (typeof opts.step2HintHtml === 'string')
+      ? opts.step2HintHtml
+      : '<p class="panel-step-2-hint">Location confirmed — add the details below.</p>';
     html += '<div class="panel-step-2' + (alreadyValidated ? ' revealed' : '') + '" id="panel-step-2">' +
-      '<p class="panel-step-2-hint">Location confirmed — add the details below.</p>' +
+      step2Hint +
       (opts.step2Html || '') +
       '<div class="panel-edit-actions">' +
         (opts.actionButtonsHtml || '') +

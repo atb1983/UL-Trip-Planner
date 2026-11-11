@@ -348,17 +348,17 @@
 .disc-detail-fav-btn--saved{background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(5,150,105,0.06));border:1px solid rgba(16,185,129,0.30);color:var(--accent-green,#10b981)}
 .disc-detail-fav-btn--saved:hover{box-shadow:0 8px 22px rgba(16,185,129,0.14)}
 .disc-icon-btn{width:42px;height:42px;min-width:42px;border-radius:8px;padding:0;font-size:18px}
-.disc-detail{padding:20px 20px 6px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto}
+.disc-detail{padding:14px 14px 8px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto}
 .insp-subpanel-overlay[data-subpanel="disc-detail"] .insp-subpanel-body,
 .insp-subpanel-overlay[data-subpanel="disc-edit"] .insp-subpanel-body{display:flex;flex-direction:column;padding:0}
-.disc-detail-header{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.disc-detail-header{display:flex;align-items:center;gap:12px;margin:0}
 .disc-detail-ico{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3)}
 .disc-detail-title{font-family:'Sora',sans-serif;font-size:18px;font-weight:800}
 .disc-detail-region{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px}
-.disc-detail-img{width:100%;height:160px;border-radius:12px;background-size:cover;background-position:center;margin-bottom:14px;border:1px solid rgba(255,255,255,0.08);background-color:rgba(255,255,255,0.03)}
+.disc-detail-img{width:100%;height:150px;border-radius:12px;background-size:cover;background-position:center;margin:0;border:1px solid rgba(255,255,255,0.08);background-color:rgba(255,255,255,0.03)}
 .disc-detail-img--gradient{display:flex;align-items:center;justify-content:center;font-size:48px}
 /* ── OSM map preview (matches Favourites fav-v2-detail-map-preview) ── */
-.disc-detail-map-preview{display:block;width:100%;height:140px;border-radius:12px;margin-bottom:14px;border:1px solid rgba(255,255,255,0.10);position:relative;overflow:hidden;cursor:pointer;transition:border-color .15s ease;text-decoration:none;/* Pre-boot placeholder: the canonical preview host paints the real map once
+.disc-detail-map-preview{display:block;width:100%;height:132px;border-radius:12px;margin:0;border:1px solid rgba(255,255,255,0.10);position:relative;overflow:hidden;cursor:pointer;transition:border-color .15s ease;text-decoration:none;/* Pre-boot placeholder: the canonical preview host paints the real map once
    Leaflet is up (and the seam leaves this alone if it cannot draw), so the box
    must never read as broken in the meantime. */background:radial-gradient(120% 100% at 50% 0%,rgba(6,182,212,0.10),rgba(7,10,19,0.55))}
 /* The canonical host (mapLeaflet.mapPreviewHtml, id:null) fills the wrapper,
@@ -369,20 +369,19 @@
 .disc-detail-map-overlay{position:absolute;bottom:0;left:0;right:0;padding:6px 12px;background:linear-gradient(transparent,rgba(0,0,0,0.55));z-index:1;display:flex;align-items:flex-end}
 .disc-detail-map-preview-coords{font-size:10px;font-weight:700;color:#fff;font-family:'Sora',monospace;text-shadow:0 1px 3px rgba(0,0,0,0.5)}
 .disc-detail-map-label{font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.6);margin-bottom:2px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-.disc-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
-.disc-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.disc-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
 /* ── Star rating row ── */
 .disc-detail-stat{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center}
 .disc-detail-stat-v{font-size:16px;font-weight:800;font-family:'Sora',sans-serif}
 .disc-detail-stat-v--accent{color:var(--accent,#06b6d4)}
 .disc-detail-stat-v--success{color:var(--accent-green,#10b981)}
 .disc-detail-stat-l{font-size:10px;color:var(--text-secondary,#94a3b8)}
-.disc-detail-description{padding:12px 14px;margin-bottom:14px;border-radius:8px;background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);font-size:12px;line-height:1.65;color:var(--text-secondary,#94a3b8);font-style:italic}
-.disc-detail-notes{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px}
+.disc-detail-description{padding:10px 12px;margin:0;border-radius:8px;background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);font-size:12px;line-height:1.6;color:var(--text-secondary,#94a3b8);font-style:italic}
+.disc-detail-notes{display:flex;flex-direction:column;gap:8px;line-height:1.55;font-size:13px;color:var(--text-secondary,#94a3b8);margin:0}
 .disc-detail-notes strong{color:var(--text-primary,#f8fafc)}
-.disc-detail-wiki-link{display:inline-flex;align-items:center;gap:6px;margin-bottom:14px;padding:8px 12px;border-radius:8px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.22);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;text-decoration:none;transition:all .15s ease;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.disc-detail-wiki-link{display:inline-flex;align-items:center;gap:6px;margin:0;padding:8px 12px;border-radius:8px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.22);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;text-decoration:none;transition:all .15s ease;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .disc-detail-wiki-link:hover{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.35);color:#67e8f9}
-.disc-detail-actions{display:flex;flex-direction:row;align-items:center;gap:8px;position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:var(--glass-strong,rgba(7,10,19,0.92));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:12px 16px;z-index:10;border-top:1px solid rgba(255,255,255,0.08)}
+.disc-detail-actions{display:flex;flex-direction:row;align-items:center;gap:8px;position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:transparent;padding:10px 0 2px;z-index:10;border-top:1px solid rgba(255,255,255,0.08)}
 .disc-detail-actions .disc-plan-btn--green{flex:1;min-width:0;height:40px;background:linear-gradient(135deg,#10b981 0%,#059669 100%) !important;border:1px solid rgba(16,185,129,0.4) !important;color:#ffffff !important;font-weight:700;font-size:13px;border-radius:var(--radius-sm,8px);display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 14px rgba(16,185,129,0.25);cursor:pointer;transition:all .15s ease}
 .disc-detail-actions .disc-plan-btn--green:hover{background:linear-gradient(135deg,#059669 0%,#047857 100%) !important;box-shadow:0 6px 20px rgba(16,185,129,0.35);transform:translateY(-1px)}
 .disc-detail-overflow-wrap{position:relative;flex-shrink:0}
@@ -400,16 +399,27 @@
 /* ═══════════════════════════════════════════════════════════════════
    EDIT FORM
    ═══════════════════════════════════════════════════════════════════ */
-.disc-edit-form .panel-loc-preview{height:180px}
-.disc-edit-form .panel-field{margin-bottom:14px}
-.disc-coord-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.disc-edit-form .panel-loc-preview{height:140px;min-height:140px}
+.disc-edit-form .panel-field{margin:0}
+.disc-coord-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .disc-desc-input{font-style:italic;color:var(--text-secondary,#94a3b8)}
 .disc-desc-input:not(:placeholder-shown){color:var(--text-primary,#f8fafc);font-style:normal}
-.disc-image-row{display:flex;gap:8px;align-items:stretch}
+.disc-image-row{display:flex;gap:8px;align-items:center}
 .disc-image-input{flex:1}
 .disc-image-thumb{width:60px;min-height:44px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background-color:rgba(255,255,255,0.03);background-size:cover;background-position:center;flex-shrink:0;transition:border-color .15s ease}
 .disc-image-thumb.has-img{border-color:rgba(6,182,212,0.30);background-color:transparent}
-.disc-validate-btn{width:100%;margin-bottom:16px}
+.disc-validate-btn{width:100%;margin:0}
+
+
+/* Compact edit-form layout (consistent with favourites edit) */
+.disc-edit-form.panel-edit-form{padding:14px 14px 0;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto}
+.disc-edit-form .panel-step-1,.disc-edit-form .panel-step-2.revealed{display:flex;flex-direction:column;gap:10px}
+.disc-edit-form .panel-field-label{margin-bottom:4px}
+.disc-edit-form .panel-edit-actions{position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:transparent;padding:10px 0;border-top:1px solid rgba(255,255,255,0.08)}
+.disc-edit-form .panel-edit-actions .panel-btn-save,.disc-edit-form .panel-edit-actions .panel-btn{flex:1;min-width:0}
+.disc-edit-form .panel-edit-actions .disc-edit-delete-btn{background:#1a1f2e !important;background-image:none !important;border:1px solid rgba(255,255,255,0.12) !important;color:#e2e8f0 !important;box-shadow:none !important}
+.disc-edit-form .panel-edit-actions .disc-edit-delete-btn:hover{background:#23293a !important;border-color:rgba(255,255,255,0.18) !important;color:#fff !important}
+
 
 /* ═══════════════════════════════════════════════════════════════════
    LAYOUT BREAKPOINTS
