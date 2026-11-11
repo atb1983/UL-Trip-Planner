@@ -51,7 +51,7 @@ The real Briefing surface contains equivalents for:
 | `.tdc-card` | `.br-card--tripprep` |
 | Bot badge `🤖` | Generic `🚀` chip |
 | `Companion` role tag | No role tag |
-| Phase pill in card header | Phase/readiness row below header |
+| Phase pill in card header | Phase/readiness pill below header |
 | `tdc-focus-box` with label, priority tag, and detailed copy | Single `.br-tp-blocker` line |
 | Three telemetry cells | Departs plus optional Crew and Gear cells |
 | Base Weight telemetry | Not present |

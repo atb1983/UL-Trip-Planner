@@ -926,11 +926,7 @@ export function renderCompanionCardHtml(params) {
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
-    +   '<div class="br-tp-row">'
-    +     '<span class="br-tp-pill ' + pillClass + '">' + _tdccEsc(pill) + '</span>'
-    +     '<span class="br-tp-pct">' + verdict.pct + '%</span>'
-    +   '</div>'
-    +   '<div class="br-tp-track" aria-hidden="true"><i style="width:' + verdict.pct + '%;"></i></div>'
+    +   '<span class="br-tp-pill ' + pillClass + '">' + _tdccEsc(pill) + '</span>'
     +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'

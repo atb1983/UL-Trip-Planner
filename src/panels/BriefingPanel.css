@@ -190,14 +190,10 @@
    did not load the Briefing panel. */
 
 /* ── Trip Prep companion card ───────────────────────────────────── */
-.br-tp-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
 .br-tp-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 8px;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.4px;
@@ -226,26 +222,6 @@
 @keyframes brTpPulse {
   0%, 100% { opacity: 0.95; }
   50% { opacity: 0.45; }
-}
-.br-tp-pct {
-  font-family: var(--font-mono, monospace);
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--br-accent, #818cf8);
-}
-.br-tp-track {
-  height: 5px;
-  border-radius: var(--radius-full, 9999px);
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-  margin-bottom: 10px;
-}
-.br-tp-track i {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-full, 9999px);
-  background: linear-gradient(90deg, var(--br-accent, #818cf8), var(--success, #10b981));
-  transition: width 0.4s ease;
 }
 /* 5-Micro-Pillars status dot radar */
 .br-micro-radar {
@@ -412,8 +388,8 @@
   line-height: 1.15;
   color: var(--text-primary, #f8fafc);
 }
-/* The route track: same geometry as .br-tp-track, plus the position marker
-   that makes "where am I" readable at a glance. */
+/* The on-trail route track, with the position marker that makes
+   "where am I" readable at a glance. */
 .br-ot-route {
   position: relative;
   height: 8px;

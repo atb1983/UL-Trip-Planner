@@ -128,9 +128,12 @@ test('TripDialerCompanionCard: calculates readiness & radar state correctly', ()
 
   const html = renderCompanionCardHtml({ draft, gear, env, departs: '3d left' });
   assert.match(html, /br-card--tripprep/);
+  assert.match(html, /br-tp-pill/);
   assert.match(html, /br-micro-radar/);
   assert.match(html, /2 of 3 gear packed/);
   assert.match(html, /80% · 1 check to review/, 'one outstanding check reads singular');
+  assert.doesNotMatch(html, /br-tp-pct|br-tp-track/,
+    'readiness is stated once, not as a pill plus a duplicate number and bar');
   assert.match(html, /3d left/);
 });
 
