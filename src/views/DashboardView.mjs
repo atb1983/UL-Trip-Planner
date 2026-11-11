@@ -479,11 +479,7 @@ var HERO_TEMPLATE = `
                same canonical icons, and the same durationType styling. Hidden
                by default; the active-trip branch reveals only the chips with
                real values, and the no-trip branch hides the whole row. -->
-          <div class="dw-chips-hint" id="dw-chips-hint" aria-hidden="true" hidden>
-            <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
-            <span id="dw-chips-hint-text" data-i18n="common.loading">Loading…</span>
-          </div>
-          <div class="dashboard-trip-chips" id="dashboard-trip-chips" hidden>
+          <div class="dashboard-trip-chips" id="dashboard-trip-chips">
             <!-- User request: fewer hero pills — date + duration merge into
                  one pill and activity + distance into another (same pairing
                  as the Active Trip hero). Children keep the canonical
@@ -3040,42 +3036,7 @@ function globalMountDashboardView(canvasEl, props) {
           }
         } catch (_) { /* defensive */ }
         tripChipsEl.hidden = !hasAnyChip;
-        // Compact hint for hover-reveal chips
-        try {
-          var hintEl = heroRoot.querySelector('#dw-chips-hint-text');
-          if (hintEl) {
-            var hintParts = [];
-            // Day stat
-            var dayNum = atDraft && atDraft.todayDay != null ? atDraft.todayDay : null;
-            if (dayNum != null) {
-              var _dayLbl = (typeof window !== 'undefined' && window.globalT) ? window.globalT('common.dayN', 'Day {n}') : 'Day {n}';
-              if (_dayLbl === 'common.dayN') _dayLbl = 'Day {n}';
-              hintParts.push(String(_dayLbl).replace('{n}', String(dayNum)));
-            }
-            if (tripChipValues.activity) {
-              var actLabel = '';
-              if (tripChipValues.activity === 'custom') {
-                actLabel = tripChipValues.customActivityName || ((typeof window !== 'undefined' && window.globalT && window.globalT('designer.chip.activity.custom', 'adventure')) || 'adventure');
-              } else if (window.TripSummaryChips && typeof window.TripSummaryChips.formatActivity === 'function') {
-                actLabel = window.TripSummaryChips.formatActivity(tripChipValues.activity, tripChipValues.customActivityName);
-              } else {
-                actLabel = String(tripChipValues.activity);
-              }
-              if (actLabel) hintParts.push(actLabel);
-            }
-            if (tripChipValues.crew) {
-              // Never the raw member list — see _heroCrewHintLabel.
-              var crewLabel = _heroCrewHintLabel(tripChipValues.crew);
-              if (crewLabel) hintParts.push(crewLabel);
-            }
-            hintEl.textContent = hintParts.length ? hintParts.join(' · ') : (atDraft ? _t('dashboard.hero.activeTrip', 'Active trip') : _t('dashboard.hero.noTripPlanned', 'No trip planned'));
-            // The hint ships `hidden` so no-trip loads never flash the
-            // Loading placeholder; reveal it only now that it carries real
-            // content (the no-trip branch below keeps it hidden).
-            var hintBoxEl = heroRoot.querySelector('#dw-chips-hint');
-            if (hintBoxEl) hintBoxEl.hidden = false;
-          }
-        } catch (_) { /* hint may be missing in test stubs */ }
+
       }
     } catch (_) { /* cosmetic — never block the hero swap */ }
 

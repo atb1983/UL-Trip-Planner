@@ -984,125 +984,40 @@ async function runTests() {
       'AT hydrators are never invoked by the dashboard');
   });
 
-  // Regression (user report): the dashboard hero's compact chips hint
-  // (#dw-chips-hint) stayed stuck on its "Loading…" placeholder when no
-  // trip was active. The hover rule
-  // (.dashboard-hero-card:not(:hover):not(:focus-within) .dw-chips-hint
-  // { display:flex }) overrides the UA's [hidden] { display:none }, so the
-  // no-trip branch's hidden=true was never visually applied — same failure
-  // the telemetry capsule / ul-cta already guard with a [hidden] re-assert
-  // (B10 pattern).
-  await tester.group('Hero chips hint: hidden when there is nothing to reveal, never showing the Loading placeholder', (t) => {
-    // Static: template ships the hint hidden; CSS re-asserts [hidden].
-    t.assert(/id="dw-chips-hint" aria-hidden="true" hidden/.test(mjsSrc),
-      'hero template ships #dw-chips-hint with hidden so no-trip loads never flash the Loading placeholder');
-    t.assert(/\.dw-chips-hint\[hidden\]/.test(htmlSrc),
-      'dashboard CSS re-asserts [hidden] (hover rule sets display:flex, which overrides the hidden attr)');
+  // User request: remove the hover-reveal hint and always show trip chips.
+  await tester.group('Hero chips: no teaser hint, trip chips always visible when present', (t) => {
+    t.assert(mjsSrc.indexOf('id="dw-chips-hint"') === -1,
+      'hero template no longer renders #dw-chips-hint');
+    t.assert(htmlSrc.indexOf('.dw-chips-hint') === -1,
+      'dashboard CSS no longer styles the removed chips hint');
+    t.assert(htmlSrc.indexOf('.dashboard-hero-card:hover .dashboard-trip-chips') === -1,
+      'trip chips are not hover-revealed');
+    t.assert(htmlSrc.indexOf('.dashboard-trip-chips') !== -1,
+      'trip chips row still has base styles');
 
-    const runHintMount = (opts) => {
+    const runMount = (opts) => {
       const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
-      // The dashboard mirrors the canonical TripSummaryChips row only when
-      // the shared component is present — stub it so the active branch
-      // hydrates the chips + hint (same shape the AT hero relies on).
       sb.sandbox.window.TripSummaryChips = { syncChips: function () {} };
-      if (opts.draft) {
+      if (opts && opts.draft) {
         sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(opts.draft));
       }
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      sb.sandbox.window.globalMountDashboardView(sb.canvas, opts.stats ? { stats: opts.stats } : undefined);
-      return sb.canvas.querySelector('#dw-chips-hint');
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, opts && opts.stats ? { stats: opts.stats } : undefined);
+      return sb.canvas;
     };
 
-    // The hint's gate is "is there anything to REVEAL", not "is a trip active".
-    // It used to be the latter — the no-trip branch hid it — but the teaser now
-    // paints the stat chips sitting directly above it, so the stat-chip hover
-    // gate owns its visibility and a brand-new user (no stats) keeps it hidden.
-    //
-    // That gate is NOT observable through this file's DOM shim, and the reason
-    // is worth recording: a class selector resolves to a mock node keyed by the
-    // fingerprint `class="<name>"`, which is a DIFFERENT object from the nodes a
-    // descendant query returns. So `distChip.hidden = true` is written to one
-    // mock and `statWrap.querySelectorAll('.trip-chip')` reads another, and the
-    // two can never agree. An assertion here would be testing the shim.
-    //
-    // What IS observable is the half that gates on trip state, because it reads
-    // the row by ID: with an active trip the stat row is hidden outright.
-    const activeStatRow = (function () {
-      const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
-      sb.sandbox.window.TripSummaryChips = { syncChips: function () {} };
-      sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
-        JSON.stringify({ origin: 'PCT', activity: 'Hike', startDate: startAt(0, '06:00') }));
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      sb.sandbox.window.globalMountDashboardView(sb.canvas);
-      const row = sb.canvas.querySelector('#dashboard-stat-chips');
-      return row ? row.hidden : null;
-    })();
-    t.assert(activeStatRow === true,
-      'an active trip hides the stat row outright, so the teaser has nothing to reveal '
-      + '(got ' + activeStatRow + ')');
+    const active = runMount({ draft: { origin: 'PCT', activity: 'Hike', startDate: startAt(0, '06:00') } });
+    t.assert(active.querySelector('#dw-chips-hint') === null, 'hint element is absent');
+    const tripChips = active.querySelector('#dashboard-trip-chips');
+    t.assert(tripChips !== null, 'trip chips container exists');
+    const activeStatRow = active.querySelector('#dashboard-stat-chips');
+    t.assert(activeStatRow ? activeStatRow.hidden === true : false,
+      'active trip still hides the welcome stat row');
 
-    // User request (2026-11): the stat chips are always on, so the teaser has
-    // nothing to stand in for — it stays hidden even when stats exist, which is
-    // exactly the case it used to be revealed for.
-    const withStatsHint = runHintMount({ draft: null, stats: { tripsCount: 7, totalKm: 142 } });
-    t.assert(withStatsHint.hidden === true,
-      'stats present → the stat chips carry the facts, so the teaser stays hidden');
+    const noTrip = runMount({ draft: null, stats: { tripsCount: 7, totalKm: 142 } });
+    t.assert(noTrip.querySelector('#dw-chips-hint') === null, 'hint element is absent without a trip');
     t.assert(htmlSrc.indexOf('.dashboard-hero-card:hover .dashboard-stat-chips') === -1,
-      'the stat chip row is no longer hover-gated (user request: show it always)');
-
-    // Active trip → hint revealed (its placeholder was replaced with content).
-    const activeTripHint = runHintMount({ draft: { origin: 'PCT', activity: 'Hike', startDate: startAt(0, '06:00') } });
-    t.assert(activeTripHint !== null, 'hint element is present in the hero (active trip)');
-    t.assert(activeTripHint.hidden === false, 'active trip → hint shown once hydrated');
-  });
-
-  // Regression (user report): the hero hint printed the crew's raw MEMBER IDS
-  // — "hike · __self__" — because it read `draft.crew` as if it were copy.
-  // A draft's crew is a comma-separated id list, and the canonical chip row
-  // painted DIRECTLY above the hint already states it properly ("Solo" /
-  // "N people" via TripSummaryChips.formatCrew), so the teaser must ask that
-  // one formatter — re-deriving a label here is how an id reached the screen.
-  // Asked at CALL time (the include order is fixed but the paint is not), and
-  // with no chip row there is nothing to tease: the part is dropped, never
-  // printed as an id.
-  await tester.group('Hero chips hint: the crew half asks the chip row, never prints a member id', (t) => {
-    const runHintText = (draft, chips) => {
-      const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
-      sb.sandbox.window.TripSummaryChips = chips;
-      if (draft) sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      sb.sandbox.window.globalMountDashboardView(sb.canvas);
-      const el = sb.canvas.querySelector('#dw-chips-hint-text');
-      return el === null ? null : String(el.textContent || '');
-    };
-
-    const soloDraft = { origin: 'PCT', activity: 'hike', startDate: startAt(0, '06:00'), crew: '__self__' };
-
-    const soloText = runHintText(soloDraft, { syncChips: function () {}, formatCrew: function () { return 'Solo'; } });
-    t.assert(soloText !== null && soloText.indexOf('Solo') !== -1,
-      "the hint carries the chip row's own crew label (got " + JSON.stringify(soloText) + ')');
-    t.assert(soloText !== null && soloText.indexOf('__self__') === -1,
-      'the raw member id never reaches the hint (got ' + JSON.stringify(soloText) + ')');
-
-    const groupDraft = { origin: 'PCT', activity: 'hike', startDate: startAt(0, '06:00'), crew: '__self__,sam,alex' };
-    const groupText = runHintText(groupDraft, { syncChips: function () {}, formatCrew: function () { return '3 people'; } });
-    t.assert(groupText !== null && groupText.indexOf('3 people') !== -1,
-      'a multi-person crew teases as the count (got ' + JSON.stringify(groupText) + ')');
-    t.assert(groupText !== null && groupText.indexOf('__self__') === -1 && groupText.indexOf('sam') === -1,
-      'and never as any of its ids (got ' + JSON.stringify(groupText) + ')');
-
-    // No chip-row formatter on the bridge → the part is omitted, not printed.
-    const bareText = runHintText(soloDraft, { syncChips: function () {} });
-    t.assert(bareText !== null && bareText.indexOf('__self__') === -1,
-      'with no chip-row formatter the crew part is dropped, not printed as an id (got ' + JSON.stringify(bareText) + ')');
-    t.assert(bareText !== null && bareText.indexOf('hike') !== -1,
-      'and the activity half still paints (got ' + JSON.stringify(bareText) + ')');
-
-    // No crew at all → the hint never grows a third segment.
-    const noCrewText = runHintText({ origin: 'PCT', activity: 'hike', startDate: startAt(0, '06:00') },
-      { syncChips: function () {}, formatCrew: function () { return 'Solo'; } });
-    t.assert(noCrewText !== null && noCrewText.indexOf('Solo') === -1,
-      'a draft with no crew never grows a crew segment (got ' + JSON.stringify(noCrewText) + ')');
+      'welcome stat chips remain always-on');
   });
 
   // Regression (user report): the dashboard hero chip row read "⚡ Quick Trip ·
