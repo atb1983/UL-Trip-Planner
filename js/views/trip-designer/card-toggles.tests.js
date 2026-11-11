@@ -7,14 +7,14 @@
  * the card, and this is missing the collapsable/expandable canon button" — both
  * card heads are wired to the ONE collapse owner (`_tdToggleCardWithHead`
  * behind `tdToggleEnvCard` / `tdToggleScoreCard`). Collapse/expand is the
- * shared decorative `.td-sec-chevron` in the Conditions head (CSS rotates it),
- * while the Score head keeps the canonical `.br-card-toggle` button.
+ * shared decorative `.td-sec-chevron` in BOTH heads (CSS rotates it off
+ * `.collapsed`), so the head is the only control and no nested glyph button
+ * has a state of its own to keep in step.
  *
  * What this file pins is the invariant that makes those entrances safe: the
- * card's `.collapsed` class is the single state, and `aria-expanded` — plus the
- * ▾/▸ glyph where the head has a canonical button — follow it. A card expanded
- * by tapping its header must not keep showing the "collapsed" mark, and a card
- * collapsed by the button must not leave `aria-expanded="true"` behind.
+ * card's `.collapsed` class is the single state, and `aria-expanded` on the
+ * head follows it. A card expanded by tapping its header must not keep
+ * reporting the collapsed state to assistive tech.
  *
  * The real `environment.mjs` is loaded (the same strip-imports sandbox the
  * i18n suite uses), so this measures the module, not a copy of its rules.
@@ -121,19 +121,18 @@ assert(typeof sb.tdToggleRisksCard === 'function', 'tdToggleRisksCard still exis
 }
 
 // Trip Score card: same contract, its own head id — a card whose head is never
-// updated is the bug this owner exists to prevent.
+// updated is the bug this owner exists to prevent. Its head closes with the
+// shared chevron too, so it has no nested button to sync.
 {
   const f = fakeCard('#td-env-score-toggle');
+  f.head._btn = null;
   sb.tdToggleScoreCard(f.card);
   assert(f.card.classList.contains('collapsed'), 'score: the card carries .collapsed');
   assert(f.head.getAttribute('aria-expanded') === 'false', 'score: the head reports aria-expanded=false');
-  assert(f.btn.getAttribute('aria-expanded') === 'false', 'score: the head BUTTON reports aria-expanded=false');
-  assert(f.btn.textContent === '\u25B8', 'score: the canonical button glyph flips too');
   sb.tdToggleScoreCard(f.card);
   assert(!f.card.classList.contains('collapsed')
-    && f.head.getAttribute('aria-expanded') === 'true'
-    && f.btn.textContent === '\u25BE',
-    'score: expanding restores class + aria + glyph together');
+    && f.head.getAttribute('aria-expanded') === 'true',
+    'score: expanding restores class + aria together');
 }
 
 // The WRONG head id must not be claimed: the env owner looks at the conditions
@@ -147,9 +146,9 @@ assert(typeof sb.tdToggleRisksCard === 'function', 'tdToggleRisksCard still exis
     'cross-check: it does NOT touch the score head (each card owns its own header)');
 }
 
-// The button is optional at the call site (older markup / a head without the
-// canonical control): the toggle must still flip the card + the head rather
-// than throwing or bailing out.
+// No designer head carries the canonical button any more, but the owner must
+// stay safe if markup hands it one or leaves it out: the toggle still flips
+// the card + the head rather than throwing or bailing out.
 {
   const f = fakeCard('#td-env-head-toggle');
   f.head._btn = null;

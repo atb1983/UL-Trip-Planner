@@ -2029,10 +2029,9 @@
   /* ── Canonical card-head controls in the designer (user request) ────────
      Both card heads wear the widget chrome's ⛶ (.wam-expand) for "open full
      view". Collapse/expand is the shared decorative .td-sec-chevron span in
-     both: the Conditions head swaps a nested ▾ button for it so the role=button
-     header is the ONLY collapse control, while the Score head keeps the
-     canonical .br-card-toggle button (whose ▸/▾ glyph is written by
-     _tdToggleCardWithHead in js/views/trip-designer/environment.mjs).
+     both — the same affordance the sun, lunar, offline and Quick Risks cards
+     use — so the role=button header is the ONLY collapse control and CSS
+     rotation owns the glyph. No nested ▾ button is rendered inside a head.
      .wam-expand is positioned absolutely for widget headers (WidgetActionMenu),
      so inside these in-flow heads it takes the place of the .ic it replaced. */
   .td-insp-head .wam-expand,
@@ -2054,7 +2053,6 @@
     border-color: rgba(255, 255, 255, 0.12);
     color: var(--text-primary, #f8fafc);
   }
-  .td-risk-card-h .br-card-toggle { margin-left: 2px; }
   /* Touch floor for those same controls, AFTER the sizing rule and for the
      reason spelled out on `.td-env-head-refresh` above: the 26px box is the
      desktop chrome, and a finger gets the real 44px target. It has to be
@@ -2063,8 +2061,7 @@
      rule would lose the cascade without it. */
   @media (pointer: coarse) {
     .td-insp-head .wam-expand,
-    .td-risk-card-h .wam-expand,
-    #td-env-score-toggle .br-card-toggle { min-width: 44px; min-height: 44px; }
+    .td-risk-card-h .wam-expand { min-width: 44px; min-height: 44px; }
   }
   .td-canvas-env-card.td-env-demo {
     border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 30%, transparent);
