@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "7610fa67ca136c3e",
+      "dest": "9b40ec6e8478ed4c",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -127,8 +127,8 @@
         "src/panels/InspirationConfigPanel.mjs": "3a4ee785b7ce6704",
         "src/panels/LanguagePanel.css": "9a040f08f201e3e1",
         "src/panels/LanguagePanel.mjs": "ab56081aa0e723c0",
-        "src/panels/LunarForecastPanel.css": "9e297c6da811ccdc",
-        "src/panels/LunarForecastPanel.mjs": "e93b1840e45f0a9b",
+        "src/panels/LunarForecastPanel.css": "c9eacb28f2db3445",
+        "src/panels/LunarForecastPanel.mjs": "b474366aaa78d0d3",
         "src/panels/MapPanel.css": "8ec71c78f6d1cd2f",
         "src/panels/NetworkConfigPanel.css": "a7aa34b9c7eb1cd0",
         "src/panels/NetworkConfigPanel.mjs": "613460af037bc27c",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "0b50ccd57b4654ae",
+        "src/utils/ver.html": "233b322026814cdf",
         "src/views/ActiveTripView.html": "4fdfdb67a474d0be",
         "src/views/ActiveTripView.mjs": "1bd70144541230f8",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "37e7ad6e0b51606f",
+      "dest": "3a488ed913119046",
       "inputs": {
         "src/views/Landing.html": "d370d30355b9c05d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "84025130f21a3348",
+      "dest": "fd041056469e00b7",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
