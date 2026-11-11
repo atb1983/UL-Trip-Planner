@@ -140,6 +140,12 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     var planTripBtn = showCalendar && planMoonTs
       ? '<button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + planMoonTs + '" aria-label="' + _esc(_lunarT('lunar.planTripAria', 'Plan a trip during this dark-sky window')) + '">🧭 ' + _esc(_lunarT('lunar.planTrip', 'Plan Trip')) + '</button>'
       : '';
+    var heroSearch = showCalendar
+      ? '<span class="lunar-hero-search">'
+        + '<span class="lunar-search-icon" aria-hidden="true">🔍</span>'
+        + '<input type="text" id="lunar-panel-search" placeholder="' + _lunarT('lunar.searchPlaceholder', 'Filter by date or phase name…') + '" aria-label="' + _lunarT('lunar.searchAria', 'Filter lunar forecast') + '" class="search-input-canonical" />'
+        + '</span>'
+      : '';
     var overflowBtn = showCalendar
       ? '<div class="lunar-hero-overflow-wrap panel-overflow-wrap" id="lunar-overflow-wrap">'
         + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="lunar-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _lunarT('lunar.moreOptions', 'More options') + '">⋯</button>'
@@ -202,7 +208,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<span class="lunar-hero-stat">💡 <b>' + selectedIllum + '%</b><span class="lunar-stat-caption">' + _lunarT('lunar.illuminatedLower', 'illuminated') + '</span></span>'
       + (showCalendar ? '<span class="lunar-hero-stat lunar-hero-rise-set"><span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> <span><b>' + _lunarT('lunar.moonrise', 'Moonrise') + '</b> ' + _esc(selectedRs.moonrise) + '</span><span class="lunar-set-icon" aria-hidden="true">🌙↓</span> <span><b>' + _lunarT('lunar.moonset', 'Moonset') + '</b> ' + _esc(selectedRs.moonset) + '</span></span>' : '')
       + '</div>'
-      + (showCalendar ? '<div class="lunar-hero-plan" aria-label="' + _esc(_lunarT('lunar.tripPlanningAria', 'Trip planning')) + '">' + planTripBtn + '</div>' : '')
+      + (showCalendar ? '<div class="lunar-hero-plan" aria-label="' + _esc(_lunarT('lunar.tripPlanningAria', 'Trip planning')) + '">' + heroSearch + planTripBtn + '</div>' : '')
       + '</div>'
       + '</div>';
   }
@@ -293,11 +299,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     html += '<div class="lunar-loc-warning" id="lunar-loc-warning" role="status">📍 <span>' + _lunarT('lunar.setHomeAccuracy', 'Set your home base for accurate moonrise/moonset times') + '</span></div>';
   }
 
-  // Toolbar: search only. The overflow menu belongs to the full hero.
-  html += '<div class="lunar-full-toolbar">'
-    + '<span class="lunar-search-icon" aria-hidden="true">🔍</span>'
-    + '<input type="text" id="lunar-panel-search" placeholder="' + _lunarT('lunar.searchPlaceholder', 'Filter by date or phase name…') + '" aria-label="' + _lunarT('lunar.searchAria', 'Filter lunar forecast') + '" class="search-input-canonical" />'
-+ '</div>';
+  // Search moved into hero (left of Plan Trip).
 
   // Stat pills row — a focus/anchor trio. Current phase leads; the new/full
   // pills are filter shortcuts (their dates live in the hero meta line and
