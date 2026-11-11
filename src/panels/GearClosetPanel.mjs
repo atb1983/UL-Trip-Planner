@@ -2607,10 +2607,11 @@
       // category/subcategory hierarchy erased.
       var cv = 0;
       _walkGroups(_visGroups, 1,
-        function (grp, depth) {
+        function (grp, depth, path) {
           var lbl = _esc(grp.label);
+          var tint = grp.tint ? ' style="--gc-group-tint:' + _esc(grp.tint) + '"' : '';
           if (grp.subgroups && grp.subgroups.length) {
-            html += '<div class="vis-carousel-subhead" data-gc-car-depth="' + depth + '">'
+            html += '<div class="vis-carousel-subhead" data-gc-car-depth="' + depth + '" data-gc-car-path="' + _esc(path) + '"' + tint + '>'
               + grp.iconHtml + ' ' + lbl
               + '<span class="vis-section-count">' + grp.items.length + '</span>'
               + '</div>';
@@ -2621,7 +2622,7 @@
             cvHtml += _visCardHtml(grp.items[cvj], items.indexOf(grp.items[cvj]));
           }
           var idx = cv++;
-          html += '<div class="vis-carousel-section" data-gc-car-depth="' + depth + '">'
+          html += '<div class="vis-carousel-section" data-gc-car-depth="' + depth + '" data-gc-car-path="' + _esc(path) + '">'
             + '<div class="vis-section">' + grp.iconHtml + ' ' + lbl
             + '<span class="vis-section-count">' + grp.items.length + '</span>'
             + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</div>'
@@ -2938,6 +2939,47 @@
         // "visible/total" so the hidden remainder is clear; else just total.
         var cnt = kids[i].querySelector && kids[i].querySelector('.gc-group-count');
         if (cnt) cnt.textContent = (visible > 0 && visible < total) ? visible + '/' + total : String(total);
+      }
+    }
+
+    // Card view carousel: same rule one level deeper. A track whose cards are
+    // all filtered out disappears, and a subhead with no visible track under
+    // it goes with it — otherwise a search left the carousel showing empty
+    // sections under headings for groups that matched nothing.
+    var carSect = slotEl.querySelector('#gc-visual-carousel-sect');
+    if (carSect) {
+      var carList = Array.prototype.slice.call(carSect.children);
+      for (var ci = 0; ci < carList.length; ci++) {
+        var cEl = carList[ci];
+        if (!cEl.classList.contains('vis-carousel-section')) continue;
+        var cCards = cEl.querySelectorAll('.vis-card');
+        var cVisible = 0;
+        for (var cc = 0; cc < cCards.length; cc++) {
+          if ((cCards[cc].style.display || '') !== 'none') cVisible++;
+        }
+        cEl.style.display = cVisible > 0 ? '' : 'none';
+        var cCnt = cEl.querySelector && cEl.querySelector('.vis-section-count');
+        if (cCnt) {
+          cCnt.textContent = (cVisible > 0 && cVisible < cCards.length)
+            ? cVisible + '/' + cCards.length : String(cCards.length);
+        }
+      }
+      for (var ci2 = 0; ci2 < carList.length; ci2++) {
+        var shEl = carList[ci2];
+        if (!shEl.classList.contains('vis-carousel-subhead')) continue;
+        var shDepth = Number(shEl.getAttribute('data-gc-car-depth')) || 1;
+        var hasVisibleChild = false;
+        for (var cj = ci2 + 1; cj < carList.length; cj++) {
+          if (carList[cj].classList.contains('vis-carousel-subhead')) {
+            var nd = Number(carList[cj].getAttribute('data-gc-car-depth')) || 1;
+            if (nd <= shDepth) break;
+            continue;
+          }
+          if (carList[cj].classList.contains('vis-carousel-section')
+            && (Number(carList[cj].getAttribute('data-gc-car-depth')) || 1) > shDepth
+            && carList[cj].style.display !== 'none') { hasVisibleChild = true; break; }
+        }
+        shEl.style.display = hasVisibleChild ? '' : 'none';
       }
     }
     _updateFilterStatus(slotEl);
