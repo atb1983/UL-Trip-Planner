@@ -384,6 +384,9 @@ function _openLunarNightDetail(nightIndex) {
   var dateStr = L.lunarDateLabel(d);
   var nextFull = L.lunarNextFullMoon();
   var hint = L.lunarHint(illum);
+  var home = _readHomeLocation();
+  var hasHome = home.lat != null && home.lon != null;
+  var riseSetOpts = hasHome ? { longitude: home.lon } : undefined;
   var rs = typeof L.lunarRiseSetForDate === 'function'
     ? L.lunarRiseSetForDate(d.getTime(), riseSetOpts)
     : L.lunarRiseSet(f, riseSetOpts);
