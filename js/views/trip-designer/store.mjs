@@ -15,6 +15,13 @@ globalThis._createTdStateStore = function _createTdStateStore() {
       activity: '',
       intensity: '',
       crew: '',
+      // Where this trip was STARTED FROM (a planned calendar event, or a
+      // logged/history record). Persisted into the created draft so the
+      // calendar can recognise the running trip by identity, without guessing
+      // from a name.
+      sourcePlannedTripId: '',
+      sourceOccurrenceDate: '',
+      sourceLoggedTripId: '',
       startDate: '',
       startSource: '',
       durationDays: 0.1,

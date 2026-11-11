@@ -208,6 +208,22 @@ async function run() {
     assert.ok(calls.restored.length > 0, 'the hydrator ran (this is not a pass by inaction)');
   });
 
+  await check('a prefill seed keeps the intent it was started from', () => {
+    const { sb } = build();
+    sb.tdHydrateInspirationDraft(canvas, {
+      origin: 'Malagon', activity: 'Hiking', startDate: '2026-10-02',
+      sourcePlannedTripId: 'pt-9', sourceOccurrenceDate: '2026-10-02',
+      sourceLoggedTripId: 'log-4',
+    });
+    // The created draft has to carry these back, or the calendar can only
+    // guess which row the running trip belongs to from its name.
+    assert.equal(sb.__state.sourcePlannedTripId, 'pt-9',
+      'the planned link reached the state store');
+    assert.equal(sb.__state.sourceOccurrenceDate, '2026-10-02',
+      '…with its occurrence date');
+    assert.equal(sb.__state.sourceLoggedTripId, 'log-4', 'the logged link too');
+  });
+
   await check('the prefill with no payload does nothing at all', () => {
     const { sb, storage, calls } = build();
     sb.tdHydrateInspirationDraft(canvas);

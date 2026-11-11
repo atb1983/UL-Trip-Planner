@@ -1915,6 +1915,14 @@ function _tripDetailNum(trip, keys) {
       var seed = tripDesignerSeed(record);
       if (opts.sourcePlannedTripId && !seed.sourcePlannedTripId) seed.sourcePlannedTripId = String(opts.sourcePlannedTripId);
       if (opts.sourceOccurrenceDate && !seed.sourceOccurrenceDate) seed.sourceOccurrenceDate = String(opts.sourceOccurrenceDate);
+      // A trip started from a HISTORY/log record has no planned event to point
+      // at. The log record's own id is the link back to the row the user
+      // started from, so the calendar can recognise the running trip instead of
+      // falling back to a name match.
+      if (!seed.sourcePlannedTripId && !seed.sourceLoggedTripId && record && record.id
+          && (opts.isLogged || opts.startSimilar)) {
+        seed.sourceLoggedTripId = String(record.id);
+      }
       if (seed.sourcePlannedTripId && opts.markPlannedStarted !== false && !opts.startSimilar) {
         _markPlannedTripStarted(seed.sourcePlannedTripId, seed.sourceOccurrenceDate);
       }
