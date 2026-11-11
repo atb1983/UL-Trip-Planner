@@ -91,5 +91,17 @@ const CATALOGUE = [TIPS, HIDDEN];
     'a widget with no Active Trip slot reads as n/a (null), not hidden');
 }
 
-console.log('\n✓ widget-persistence: dashboard visibility follows the catalogue default when no key is persisted');
-console.log('4 groups passed, 0 failed');
+// 5. Active Trip slots honour hideDefault when no key is persisted (Insights).
+{
+  const INSIGHTS = { id: 'slot-insights-at', pluginId: 'insights', tripSlot: 'slot-insights-at', hideDefault: true };
+  const win = makeSandbox(makeStore({}), CATALOGUE.concat([INSIGHTS]));
+  assert(win.__wg.isVisibleOnSurface(INSIGHTS, 'trip', {}) === false,
+    'an absent AT key follows hideDefault (Insights starts OFF)');
+  assert(win.__wg.isVisibleOnSurface(INSIGHTS, 'trip', { 'slot-insights-at': true }) === true,
+    'an explicit Active Trip true shows it again');
+  assert(win.__wg.isVisibleOnSurface(INSIGHTS, 'trip', { 'slot-insights-at': false }) === false,
+    'an explicit Active Trip false stays hidden');
+}
+
+console.log('\n✓ widget-persistence: visibility follows the catalogue default when no key is persisted');
+console.log('5 groups passed, 0 failed');

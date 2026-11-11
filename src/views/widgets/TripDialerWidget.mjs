@@ -2581,6 +2581,73 @@ function _draftCardHtml(locale, draft) {
 // How many dashboard cards the feed surfaces before summarising the rest.
 var DASH_SUGGESTION_CAP = 4;
 
+// Sky & light opportunities moved here from the Insights card (user request
+// 2026-11). They are positive, time-boxed conditions — not warnings — so they
+// belong in the Trip Dialer's suggestion carousel instead of competing with
+// hazards on the Insights card. Both are strictly plugin- and data-gated: no
+// cached pass / no engine reading means no card, never a made-up one.
+function _pushSkyOpportunities(locale, draft, wData, sugs) {
+  // Starlink pass: use the cached celestial snapshot only. A suggestion must
+  // not start an expensive CelesTrak/SGP4 fetch.
+  if (isPluginEnabled('celestial') && !isSuggestionDismissed('starlink_pass')) {
+    try {
+      var svc = (typeof window !== 'undefined') ? window.StarlinkDataService : null;
+      var snap = (svc && typeof svc.getCached === 'function') ? svc.getCached() : null;
+      var passes = (snap && snap.passes && Array.isArray(snap.passes.passes)) ? snap.passes.passes : [];
+      if (passes.length) {
+        var next = passes[0] || {};
+        var at = new Date(next.timeMs != null ? next.timeMs : next.time);
+        if (!isNaN(at.getTime())) {
+          var when = '';
+          try {
+            when = at.toLocaleTimeString(locale === 'es' ? 'es-ES' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+          } catch (_) { when = ''; }
+          sugs.push({
+            cls: 'tp-sug-succ tp-tint-teal', icon: '🛰️', id: 'tp-sug-starlink',
+            title: _t(locale, 'widget.insights.adv.satellitePass', 'Starlink pass tonight {n}', { n: when ? '· ' + when : '' }),
+            html: _t(locale, 'widget.insights.adv.satellitePassSub',
+              '{n} passes predicted. Look up after dusk — trains of satellites may be visible.',
+              { n: passes.length }),
+            actionCls: 'tp-btn-action tp-btn-sec',
+            actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCelestial', '🔭 Sky Outlook'),
+            actionId: 'tp-act-starlink',
+            dismissId: 'tp-dsm-starlink', rule: 'starlink_pass', weight: 38
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  // Balanced Light: read the SAME opportunity object the Insights card used to
+  // render, so the cloud/rain thresholds stay owned by TripOpportunityEngine.
+  if (isPluginEnabled('insights') && isPluginEnabled('weather')
+      && !isSuggestionDismissed('balanced_light')) {
+    try {
+      var engine = (typeof window !== 'undefined' && window.TripOpportunityEngine)
+        ? window.TripOpportunityEngine
+        : (typeof TripOpportunityEngine !== 'undefined' ? TripOpportunityEngine : null);
+      if (engine && typeof engine.evaluateOpportunities === 'function') {
+        var opps = engine.evaluateOpportunities(draft, wData) || [];
+        var bal = null;
+        for (var i = 0; i < opps.length; i++) {
+          if (opps[i] && opps[i].id === 'opp_overcast_diffuse') { bal = opps[i]; break; }
+        }
+        if (bal) {
+          sugs.push({
+            cls: 'tp-sug-succ tp-tint-teal', icon: bal.icon || '☁️', id: 'tp-sug-balanced-light',
+            title: bal.badge || _t(locale, 'widget.insights.opp.badge.balanced', 'Balanced Light'),
+            html: bal.title + (bal.sub ? ' — ' + bal.sub : ''),
+            actionCls: 'tp-btn-action tp-btn-sec',
+            actionLabel: _t(locale, 'dashboard.widget.tripDialer.actForecast', '🌤️ View Forecast'),
+            actionId: 'tp-act-balanced-light',
+            dismissId: 'tp-dsm-balanced-light', rule: 'balanced_light', weight: 42
+          });
+        }
+      }
+    } catch (_) {}
+  }
+}
+
 // On-trail progress seams (audit 2026-09 D9). The REAL check-in store is
 // js/waypoint-checkins.mjs (window.WaypointCheckins, key `td_wp_checkins`) and
 // the REAL pace math is window.PaceEngine.checkInPace. Both are optional: when
@@ -3805,8 +3872,13 @@ function mountTripDialerWidget(slotEl, props) {
           ? window.TripOpportunityEngine
           : (typeof TripOpportunityEngine !== 'undefined' ? TripOpportunityEngine : null);
         if (_engine && typeof _engine.evaluateOpportunities === 'function') {
-          var _opps = _engine.evaluateOpportunities(draft, wData);
-          if (_opps && _opps.length > 0) {
+          // Balanced Light gets its OWN card below (it is a lighting
+          // opportunity, not the generic tactical pick), so keep it out of
+          // this one to avoid showing the same advice twice.
+          var _opps = (_engine.evaluateOpportunities(draft, wData) || []).filter(function (o) {
+            return !(o && o.id === 'opp_overcast_diffuse');
+          });
+          if (_opps.length > 0) {
             var _topOpp = _opps[0];
             var _isTactical = _topOpp.type === 'tactical_shift';
             sugs.push({
@@ -4389,6 +4461,12 @@ function mountTripDialerWidget(slotEl, props) {
     }
   }
 
+  // Sky/light opportunities that used to live on the Insights card. Both are
+  // recommendations, never hazards, so they rank below logistics.
+  if (surface !== 'dashboard' && (phase === 'prep' || phase === 'active')) {
+    _pushSkyOpportunities(locale, draft, wData, sugs);
+  }
+
   // Sort suggestions deterministically according to the priority matrix
   var RULE_PRIORITIES = {
     // Physical hazards first, advisories and logistics after (audit 2026-09
@@ -4407,6 +4485,8 @@ function mountTripDialerWidget(slotEl, props) {
     first_aid_kit: 82,
     gear_pack: 80,
     prime_opportunity: 79,
+    balanced_light: 42,
+    starlink_pass: 38,
     pre_trip_check: 78,
     // The shop is the last prep step: the picks exist, only the buying is left.
     meal_shopping: 76,
@@ -5318,6 +5398,30 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-celestial', function () { dismissSuggestionId('celestial_event'); mountTripDialerWidget(slotEl, props); });
+
+  // Starlink pass: the same FULL Celestial Outlook the celestial_event card
+  // opens, with its own dismissal rule.
+  wireById('tp-act-starlink', function () {
+    dismissSuggestionId('starlink_pass');
+    openCelestialOutlookFullPanel();
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dsm-starlink', function () { dismissSuggestionId('starlink_pass'); mountTripDialerWidget(slotEl, props); });
+
+  // Balanced Light: the forecast is the surface that shows the cloud/rain
+  // detail behind the recommendation.
+  wireById('tp-act-balanced-light', function () {
+    dismissSuggestionId('balanced_light');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Forecast');
+      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('forecast');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dsm-balanced-light', function () { dismissSuggestionId('balanced_light'); mountTripDialerWidget(slotEl, props); });
 
   // crew_check → the merged Crew & SOS card. A solo-no-SOS gap opens
   // Profile → Emergency (same seam as the hero SOS chip's setup flow,

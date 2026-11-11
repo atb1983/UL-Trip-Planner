@@ -463,19 +463,17 @@ test('THE FIXED DEFECT READS AS CLEAN: InsightsWidget\'s Starlink + lunar reads 
     `the celestial Starlink/lunar reads are gated; got ${JSON.stringify(rows.filter((r) => r.plugin === 'celestial'))}`);
 });
 
-test('the source of the fixed defect still carries the gate it is credited with', () => {
-  // Guard against "the finding disappeared because the seam stopped being read",
-  // which would make the test above pass for the wrong reason.
-  //
-  // The predicate is now the SHARED owner (js/plugin-enabled.mjs) rather than a
-  // private copy, so this pins both halves: that the call is the owner's, and
-  // that the owner is actually imported. A regex over the call alone would be
-  // satisfied by a file that calls `isPluginEnabled` with nothing behind it.
-  const src = fs.readFileSync(join(REPO_ROOT, 'src/views/widgets/InsightsWidget.mjs'), 'utf8');
-  assert.ok(/isPluginEnabled\('celestial'\)\s*&&[\s\S]{0,120}window\.StarlinkDataService/.test(src),
-    'the Starlink block must still be gated on the celestial plugin');
-  assert.ok(/^import\s+\{\s*isPluginEnabled\s*\}\s+from\s+'\/js\/plugin-enabled\.mjs';/m.test(src),
-    'the predicate must come from the shared owner, not a local definition');
+test('Starlink moved to the Trip Dialer without losing its celestial gate', () => {
+  // The Insights card no longer carries the Starlink row (user request
+  // 2026-11), so the old "seam stopped being read" guard moved with it: the
+  // Trip Dialer suggestion must ask the shared celestial predicate BEFORE it
+  // reads the cached Starlink snapshot.
+  const insights = fs.readFileSync(join(REPO_ROOT, 'src/views/widgets/InsightsWidget.mjs'), 'utf8');
+  assert.ok(!/window\.StarlinkDataService/.test(insights),
+    'Insights no longer advertises Starlink passes');
+  const dialer = fs.readFileSync(join(REPO_ROOT, 'src/views/widgets/TripDialerWidget.mjs'), 'utf8');
+  assert.ok(/isPluginEnabled\('celestial'\)\s*&&[\s\S]{0,200}window\.StarlinkDataService/.test(dialer),
+    'the Trip Dialer Starlink suggestion asks the celestial plugin first');
 });
 
 test('the migrated widgets carry NO private plugin-enabled copy (the consolidation holds)', () => {

@@ -209,6 +209,9 @@ function makeSandbox(store, catalogue) {
   const catalogue = [
     { id: 'slot-pitch-at' },
     { id: 'slot-hydration', tripSlot: 'slot-hydration-at' },
+    // The Insights card starts hidden; its AT slot is the one existing case
+    // where the catalogue's hideDefault seeds a false into the loaded map.
+    { id: 'slot-insights-at', tripSlot: 'slot-insights-at', hideDefault: true },
   ];
 
   // Explicitly pinned AT values survive load.
@@ -219,6 +222,7 @@ function makeSandbox(store, catalogue) {
     const win = makeSandbox(store, catalogue);
     const vis = win.WidgetPersistence.load();
     assert(vis['slot-pitch-at'] === false, 'explicitly pinned AT false survives load');
+    assert(vis['slot-insights-at'] === false, 'hideDefault AT slot (Insights) seeds hidden');
     // Unpinned AT slot stays template-default even when the catalogue
     // declares the widget (no silent force-show from catalogue presence).
     assert(vis['slot-hydration-at'] === undefined, 'unpinned AT slot stays undefined');

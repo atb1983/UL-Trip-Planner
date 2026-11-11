@@ -634,81 +634,9 @@ import {
       advisories[advisories.length - 1]._adviceOnly = true;
     }
 
-    // ── Starlink satellite passes (best-effort, cached server data) ─
-    // A positive "tonight's sky" tip when the StarlinkDataService reports
-    // passes over the trip location. Never a hazard: advice-only so it
-    // stays out of the warning counts and review-hazards dialog.
-    //
-    // Celestial-plugin gate (user request: "only show starlink passes if
-    // Celestial outlook plugin is enabled"). This block was the ONE sky advice
-    // that did not consult the celestial gate — the lunar advisories
-    // above are gated inside fetchLunarData — so with the Celestial plugin off
-    // the card still advertised satellite passes from a surface the user had
-    // switched off. The seam already existed; this just asks it.
-    try {
-      if (isPluginEnabled('celestial') && typeof window !== 'undefined' && window.StarlinkDataService) {
-        var _slSnapshot = (typeof window.StarlinkDataService.getCached === 'function')
-          ? window.StarlinkDataService.getCached()
-          : null;
-        var _slPasses = (_slSnapshot && _slSnapshot.passes && Array.isArray(_slSnapshot.passes.passes))
-          ? _slSnapshot.passes.passes
-          : [];
-        if (_slPasses.length) {
-          var _nextPass = _slPasses[0];
-          var _when = '';
-          try {
-            _when = new Date(_nextPass.timeMs || _nextPass.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          } catch (_) { _when = ''; }
-          var _passTitle = _t('widget.insights.adv.satellitePass', 'Starlink pass tonight {n}', { n: _when ? '· ' + _when : '' });
-          // Is that pass INSIDE the trip's own window? A pass you will not be
-          // out for is still worth knowing, but it is not part of this trip's
-          // sky — it belongs with the other out-of-window entries (user
-          // request: "there are other elements outside the trip such as the
-          // starlink pass tonight that could be added to that outside your trip
-          // window"). Advice-only there too: an opportunity, never a hazard.
-          var _passMs = NaN;
-          try { _passMs = Number(_nextPass.timeMs || _nextPass.time); } catch (_) { _passMs = NaN; }
-          // Compared against the DRAFT's own window, not the weather payload's
-          // day range: a pass is outside the trip when it falls before the
-          // start or after the last day, and that is a fact about the draft
-          // alone (the same startMs..startMs+duration rule the trip window
-          // uses everywhere else).
-          var _winStartMs = NaN;
-          var _winEndMs = NaN;
-          try {
-            if (draft && draft.startDate) {
-              var _dStart = new Date(draft.startDate).getTime();
-              if (isFinite(_dStart)) {
-                var _dDays = Math.max(1, Math.round(Number(draft.durationDays) || 1));
-                var _d0 = new Date(_dStart); _d0.setHours(0, 0, 0, 0);
-                _winStartMs = _d0.getTime();
-                _winEndMs = _winStartMs + _dDays * 86400000;
-              }
-            }
-          } catch (_) { _winStartMs = NaN; _winEndMs = NaN; }
-          var _passOut = isFinite(_winStartMs) && isFinite(_passMs)
-            && (_passMs < _winStartMs || _passMs >= _winEndMs);
-          if (_passOut) {
-            outWinAdvisories.push({
-              icon: '🛰️',
-              title: _passTitle,
-              sub: _t('widget.insights.adv.satellitePassOutsideSub',
-                '{n} passes predicted; look up after dusk.',
-                { n: _slPasses.length }),
-              _adviceOnly: true,
-              outsideTrip: true
-            });
-          } else {
-            advisories.push({
-              icon: '🛰️',
-              title: _passTitle,
-              sub: _t('widget.insights.adv.satellitePassSub', '{n} passes predicted. Look up after dusk — trains of satellites may be visible.', { n: _slPasses.length }),
-              _adviceOnly: true
-            });
-          }
-        }
-      }
-    } catch (_) {}
+    // Starlink passes moved to the Trip Dialer suggestion feed (user request
+    // 2026-11). A satellite pass is an opportunity, not a condition warning,
+    // so it no longer competes with the trip's real advisories on this card.
 
     // ── Pitch conditions (shared campsite scorer) ───────────────────
     // The trip score already blends campsite quality (15%) when the Pitch
@@ -791,6 +719,11 @@ import {
         if (Array.isArray(opps) && opps.length > 0) {
           for (var oi = 0; oi < opps.length; oi++) {
             var opp = opps[oi];
+            // Balanced Light moved to the Trip Dialer suggestion feed (user
+            // request 2026-11): it is a photography/lighting opportunity, not
+            // a warning for the warning card. The engine still computes it so
+            // the Trip Dialer can surface it as a suggestion.
+            if (opp && opp.id === 'opp_overcast_diffuse') continue;
             advisories.push({
               icon: opp.icon,
               title: opp.title,

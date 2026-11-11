@@ -49,10 +49,11 @@
       // ── Active Trip grid slots (`slot-*-at`) ─────────────────────
       // The AT canvas mounts these in AT_STEP_FOCUS_SLOTS / AT_STEP_SECONDARY_SLOTS
       // (ActiveTripView.mjs). They are canonical so the gallery's per-surface
-      // toggles persist through WidgetPersistence. Unlike dashboard slots they
-      // are NEVER default-filled on load() — an absent key means "follow the AT
-      // step layout" (the template default), and only an explicit user toggle
-      // (true/false) overrides it. Kept in sync with atAllMovableSlots().
+      // toggles persist through WidgetPersistence. An absent key normally means
+      // "follow the AT step layout" (the template default), and only an explicit
+      // user toggle (true/false) overrides it — EXCEPT a catalogue widget marked
+      // hideDefault (slot-insights-at), which seeds false so the card starts
+      // hidden. Kept in sync with atAllMovableSlots().
       'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at',
       'slot-insights-at', 'slot-score-at', 'slot-hydration-at', 'slot-trip-route-at',
       'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at',
@@ -159,11 +160,19 @@
       for (var j = 0; j < CANONICAL_IDS.length; j++) {
         var cid = CANONICAL_IDS[j];
         if (!(cid in state)) {
-          if (cid.indexOf('-at') !== -1) continue;
           // Look up hideDefault from catalogue
           var widget = null;
           for (var k = 0; k < catalogue.length; k++) {
             if (catalogue[k].id === cid) { widget = catalogue[k]; break; }
+          }
+          if (cid.indexOf('-at') !== -1) {
+            // AT slots follow the step layout unless the catalogue marks the
+            // widget hidden by default. Only that explicit default is seeded
+            // (slot-insights-at); every other absent AT key stays undefined so
+            // the layout keeps owning it. The seed is not persisted until the
+            // user toggles the switch, so Customize can still show it.
+            if (widget && widget.hideDefault) state[cid] = false;
+            continue;
           }
           state[cid] = widget ? !widget.hideDefault : true;
         }

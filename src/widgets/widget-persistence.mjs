@@ -199,15 +199,19 @@
      * Whether a widget is currently visible on a surface.
      * Returns null when the widget is NOT AVAILABLE on that surface (n/a).
      * Dashboard: read the persisted map (defaults seeded by _loadVis).
-     * Active Trip: template-visible by default — only an explicit user
-     * false hides it (absent = follow the AT step layout).
+     * Active Trip: template-visible by default — an explicit false hides it,
+     * and an absent key follows the catalogue's hideDefault (the Insights card
+     * starts hidden). Every other absent AT key keeps the step layout default.
      */
     function _isVisibleOnSurface(w, surface, vis) {
       var keys = _surfaceKeys(w, surface);
       if (!keys.length) return null;
       vis = vis || {};
       if (surface === 'trip') {
-        return keys.every(function (k) { return vis[k] !== false; });
+        return keys.every(function (k) {
+          if (k in vis) return !!vis[k];
+          return !w.hideDefault;
+        });
       }
       // An ABSENT dashboard key means the catalogue default, not "off".
       // `_loadVis` only seeds entries for widgets whose plugin was enabled when
