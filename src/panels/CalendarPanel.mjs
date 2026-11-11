@@ -2748,6 +2748,13 @@
   function _condensedInnerHtml() {
     var c = _counts();
     var rows = _digestEvents();
+    var today = _todayMs();
+    var currentRows = [];
+    var upcomingRows = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (_classify(rows[i], today) === 'current') currentRows.push(rows[i]);
+      else upcomingRows.push(rows[i]);
+    }
     var html = '<div class="sheet-condensed cp-cond">'
       + '<div class="panel-condensed panel-hero-tint--cyan">'
       + '<div class="panel-condensed-header">'
@@ -2759,39 +2766,33 @@
       + '</div>'
       + '<div class="panel-mini-stats">'
       + '<div class="panel-mini-stat"><div class="v v--accent">' + c.all + '</div><div class="l">' + _esc(_t('panel.calendar.statTrips', 'Trips')) + '</div></div>'
-      // A trip in progress is the digest's live subject, not a future one: the
-      // stat read "Upcoming 0" beside a row that said "Current" (user request
-      // 2026-11: detect current trips separately from next up). Both labels are
-      // the panel's existing, localized status words — no new key, no
-      // colour-only claim.
-      + (c.current > 0
-        ? '<div class="panel-mini-stat"><div class="v v--accent">' + c.current + '</div><div class="l">' + _esc(_statusLabel('current')) + '</div></div>'
-        : '<div class="panel-mini-stat"><div class="v">' + c.future + '</div><div class="l">' + _esc(_t('panel.calendar.future', 'Upcoming')) + '</div></div>')
-      + '<div class="panel-mini-stat"><div class="v">' + c.past + '</div><div class="l">' + _esc(_t('panel.calendar.past', 'Past')) + '</div></div>'
-      + '</div>'
-      + '<div class="panel-featured">'
-      // What the featured row IS: a trip running today is "Current", anything
-      // ahead is "Next up" (user request 2026-11). The digest sorts current
-      // trips first, so the heading follows the first row rather than guessing.
-      + '<div class="panel-featured-title">' + _esc(rows.length && _classify(rows[0], _todayMs()) === 'current'
-        ? _statusLabel('current')
-        : _t('panel.calendar.nextUp', 'Next up')) + '</div>';
-    if (rows.length) {
-      for (var i = 0; i < rows.length && i < COND_ROWS; i++) html += _digestRowHtml(rows[i]);
-      if (rows.length > COND_ROWS) {
-        html += '<div class="cp-cond-more">'
-          + _esc(_t('widget.calendar.moreUpcoming', '+{n} more upcoming').replace('{n}', String(rows.length - COND_ROWS)))
-          + '</div>';
-      }
+      + '<div class="panel-mini-stat"><div class="v' + (c.current ? ' v--accent' : '') + '">' + c.current + '</div><div class="l">' + _esc(_statusLabel('current')) + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v">' + c.future + '</div><div class="l">' + _esc(_t('panel.calendar.future', 'Upcoming')) + '</div></div>'
+      + '</div>';
+
+    if (!rows.length) {
+      html += '<div class="panel-featured">'
+        + '<div class="cp-cond-none">' + _esc(_events.length
+          ? _t('widget.calendar.noUpcomingRows', 'No upcoming trip.')
+          : _t('panel.calendar.empty', 'No trips yet \u2014 plan one and it appears here.')) + '</div>'
+        + '</div>';
     } else {
-      // "Nothing upcoming" and "nothing at all" are different facts, and the
-      // digest ignores the status filter — so a filtered-out list is never the
-      // reason a row is missing here.
-      html += '<div class="cp-cond-none">' + _esc(_events.length
-        ? _t('widget.calendar.noUpcomingRows', 'No upcoming trip.')
-        : _t('panel.calendar.empty', 'No trips yet \u2014 plan one and it appears here.')) + '</div>';
+      if (currentRows.length) {
+        html += '<div class="panel-featured">'
+          + '<div class="panel-featured-title">' + _esc(_statusLabel('current')) + '</div>';
+        for (var ci = 0; ci < currentRows.length; ci++) html += _digestRowHtml(currentRows[ci]);
+        html += '</div>';
+      }
+      html += '<div class="panel-featured">'
+        + '<div class="panel-featured-title">' + _esc(_t('panel.calendar.future', 'Upcoming')) + '</div>';
+      if (upcomingRows.length) {
+        for (var ui = 0; ui < upcomingRows.length; ui++) html += _digestRowHtml(upcomingRows[ui]);
+      } else {
+        html += '<div class="cp-cond-none">' + _esc(_t('widget.calendar.noUpcomingRows', 'No upcoming trip.')) + '</div>';
+      }
+      html += '</div>';
     }
-    html += '</div>';                // .panel-featured
+
     html += _openFullBtnHtml();
     html += '</div></div>';          // .panel-condensed + .sheet-condensed
     return html;
