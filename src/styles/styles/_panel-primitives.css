@@ -2004,6 +2004,18 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .trip-detail-more-item:focus-visible {
   background: rgba(255,255,255,0.06); outline: none;
 }
+.trip-detail-more-item--danger { color: #fecaca; }
+.trip-detail-more-item--danger:hover,
+.trip-detail-more-item--danger:focus-visible { background: rgba(239,68,68,0.14); }
+.trip-detail-delete-confirm { display: flex; flex-direction: column; gap: 14px; }
+.trip-detail-delete-msg { margin: 0; color: var(--text-primary, #f8fafc); font-size: 13px; line-height: 1.5; }
+.trip-detail-delete-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.trip-detail-delete-confirm-btn {
+  background: rgba(239,68,68,0.16);
+  border: 1px solid rgba(239,68,68,0.35);
+  color: #fecaca;
+}
+.trip-detail-delete-confirm-btn:hover { background: rgba(239,68,68,0.24); }
 
 /* ── Start-trip gate (the "too far out to start" refusal) ────────────────
  *  The body of the shared-modal refusal raised by _tripDetailReplan when a

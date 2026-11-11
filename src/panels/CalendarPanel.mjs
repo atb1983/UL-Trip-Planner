@@ -2151,7 +2151,7 @@
     var opts = {};
     try {
       var cls = _classify(ev, _todayMs());
-      // Planned store events remain editable even if their date has passed (e.g. to reschedule/correct).
+      // Planned store events remain editable/deletable even if their date has passed (e.g. to reschedule/correct).
       var canEdit = !!(ev.planned || cls === 'current' || cls === 'future');
       if (canEdit) {
         opts.canEdit = true;
@@ -2161,6 +2161,21 @@
             if (insp && typeof insp.closeSubPanel === 'function') insp.closeSubPanel();
           } catch (_) {}
           _openForm(_slotRef, ev, 'edit');
+        };
+      }
+      if (ev.planned) {
+        opts.canDelete = true;
+        opts.onDelete = function (trip) {
+          try {
+            var id = String((trip && (trip.id || trip.tripId || trip._id)) || (ev && (ev.id || ev.trip && (ev.trip.id || ev.trip.tripId || ev.trip._id))) || '');
+            var PT = _planned();
+            if (id && PT && typeof PT.remove === 'function') PT.remove(id);
+            var insp = (typeof window !== 'undefined' && window.globalRightInspector) || null;
+            if (insp && typeof insp.closeSubPanel === 'function') insp.closeSubPanel();
+            _reloadEvents();
+            _paint(_slotRef);
+            _toast(_t('panel.calendar.futureTripDeleted', 'Future trip deleted.'), 'info');
+          } catch (_) { /* best-effort */ }
         };
       }
     } catch (_) { opts = {}; }
