@@ -2225,21 +2225,36 @@ function _tripDetailNum(trip, keys) {
           closeMore();
           try {
             var inspector = window.globalRightInspector;
-            // Open Trip History panel (same destination as "Open Full Trip History")
-            if (typeof window.globalShowPanel === 'function') {
-              window.globalShowPanel('history');
-            } else if (inspector && typeof inspector.open === 'function') {
-              inspector.open('trip-history');
+            // Close this trip-detail surface first. It may be an inspector
+            // subpanel or a shared modal (e.g. opened from calendar).
+            try { if (inspector && typeof inspector.closeSubPanel === 'function') inspector.closeSubPanel(); } catch (_) {}
+            try {
+              if (typeof window.globalHideSharedModal === 'function' && overlay && overlay.id) {
+                window.globalHideSharedModal(overlay.id);
+              }
+            } catch (_) {}
+
+            // Open Trip History in the inspector rail in fullscreen — same
+            // destination as "Open Full Trip History". Never use
+            // globalShowPanel('history'): it opens Trip History as a modal.
+            var openedHistory = false;
+            if (inspector) {
+              try { if (typeof inspector.open === 'function') inspector.open(); } catch (_) {}
+              if (typeof inspector.mountPanel === 'function') {
+                try { openedHistory = !!inspector.mountPanel('trip-history', null, { fullscreen: true }); } catch (_) { openedHistory = false; }
+              }
             }
-            // Expand to full history view, then open this trip's history details.
-            setTimeout(function () {
+            // No modal fallback: showing the history modal is explicitly not desired.
+
+            var openJournalDetail = function () {
               try {
                 var wrapper = null;
                 if (typeof document !== 'undefined') {
-                  // Prefer the wrapper hosting the history panel slot if present
-                  var slot = document.querySelector('[data-panel-id="trip-history"], [data-tab-id="trip-history"], #trip-history-panel, .trip-history-panel');
-                  if (slot && slot.closest) wrapper = slot.closest('.rail-sheet-wrapper');
-                  if (!wrapper) wrapper = document.querySelector('.rail-sheet-wrapper');
+                  wrapper = document.querySelector('#sheet-trip-history.rail-sheet-wrapper')
+                    || (inspector && inspector.container && inspector.container.closest
+                      ? inspector.container.closest('.rail-sheet-wrapper')
+                      : null)
+                    || document.querySelector('.rail-sheet-wrapper');
                 }
                 if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
               } catch (_) {}
@@ -2259,7 +2274,15 @@ function _tripDetailNum(trip, keys) {
                   window._sharedPanel.openTripDetail(trip, { isLogged: true });
                 }
               } catch (_) {}
-            }, 80);
+            };
+
+            if (openedHistory) {
+              // Let the history panel mount, then open the trip's journal detail.
+              setTimeout(openJournalDetail, 120);
+            } else {
+              // Panel may not be registered yet in this context; retry briefly.
+              setTimeout(openJournalDetail, 180);
+            }
           } catch (_) { /* best-effort navigation */ }
         });
       }
