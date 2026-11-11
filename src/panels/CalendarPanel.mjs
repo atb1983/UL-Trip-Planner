@@ -306,8 +306,12 @@
     return freq;
   }
 
+  function _notificationsPluginEnabled() {
+    try { return !(typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('plugin_notifications') === 'false'); }
+    catch (_) { return true; }
+  }
   function _remindBadge(ev) {
-    if (!ev.remind) return '';
+    if (!_notificationsPluginEnabled() || !ev || !ev.remind) return '';
     var label = ev.remind === 'dayBefore' ? _t('panel.calendar.remindDayBefore', 'Day before')
       : ev.remind === 'morningOf' ? _t('panel.calendar.remindMorningOf', 'Morning of')
       : _t('panel.calendar.remindSet', 'Reminder set');
@@ -382,6 +386,65 @@
     if (id) return String(id);
     return String(trip && (trip.tripName || trip.title || trip.name) || '') + '@' + (ev.startMs ? _dayKey(ev.startMs) : 'undated');
   }
+  function _addRecurrenceStepMs(ms, freq, step) {
+    var d = new Date(ms);
+    if (freq === 'daily') d.setDate(d.getDate() + step);
+    else if (freq === 'everyOtherDay') d.setDate(d.getDate() + (step * 2));
+    else if (freq === 'weekly') d.setDate(d.getDate() + (step * 7));
+    else if (freq === 'monthly') d.setMonth(d.getMonth() + step);
+    else return null;
+    var t = d.getTime();
+    return isFinite(t) ? t : null;
+  }
+  function _parseIsoDateMsLocal(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return null;
+    var p = String(iso).split('-');
+    var t = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
+    return isFinite(t) ? t : null;
+  }
+  /** Virtual occurrences for a recurring planned trip (read-time expansion). */
+  function _plannedOccurrences(trip, baseEv) {
+    var rec = trip && trip.recurrence;
+    var freq = rec && rec.freq ? String(rec.freq) : '';
+    if (!freq || !baseEv || baseEv.undated || baseEv.startMs == null || baseEv.endMs == null) return null;
+    var maxCount = (rec && typeof rec.count === 'number' && isFinite(rec.count)) ? Math.max(1, Math.min(365, Math.floor(rec.count))) : null;
+    var untilMs = rec && rec.until ? _parseIsoDateMsLocal(rec.until) : null;
+    if (untilMs != null) { var ue = new Date(untilMs); ue.setHours(23,59,59,999); untilMs = ue.getTime(); }
+    var today = _todayMs();
+    var horizonEnd = new Date(today); horizonEnd.setDate(horizonEnd.getDate() + 366); horizonEnd.setHours(23,59,59,999);
+    var limitMs = horizonEnd.getTime();
+    try {
+      var cursorEnd = new Date(_cursor.y, _cursor.m + 2, 0); cursorEnd.setHours(23,59,59,999);
+      if (isFinite(cursorEnd.getTime())) limitMs = Math.max(limitMs, cursorEnd.getTime());
+    } catch (_) {}
+    var hardCap = today + 730 * 86400000;
+    if (limitMs > hardCap) limitMs = hardCap;
+    if (untilMs != null) limitMs = Math.min(limitMs, untilMs);
+    var start0 = _startOfDayMs(baseEv.startMs);
+    var end0 = _startOfDayMs(baseEv.endMs);
+    var span = Math.max(1, Math.round((end0 - start0) / 86400000));
+    var baseId = baseEv.baseId || baseEv.id;
+    var out = [];
+    for (var step = 0, produced = 0; step < 800; step++) {
+      if (maxCount != null && produced >= maxCount) break;
+      var s = step === 0 ? start0 : _addRecurrenceStepMs(start0, freq, step);
+      if (s == null) break;
+      if (s > limitMs) break;
+      if (untilMs != null && s > untilMs) break;
+      var occ = {};
+      for (var k in baseEv) { if (Object.prototype.hasOwnProperty.call(baseEv, k)) occ[k] = baseEv[k]; }
+      occ.startMs = s;
+      occ.endMs = s + span * 86400000;
+      occ.baseId = baseId;
+      occ.seriesId = baseId;
+      occ.occurrenceIndex = produced;
+      occ.occurrenceKey = _dayKey(s);
+      occ.id = baseId + '@occ@' + occ.occurrenceKey;
+      out.push(occ);
+      produced++;
+    }
+    return out.length ? out : null;
+  }
   /**
    * One normalized EVENT per trip, through the shared event owner. A trip the
    * event owner cannot plan (no usable start date) is kept as UNDATED rather
@@ -407,8 +470,10 @@
     } else {
       undated = true;
     }
+    var baseId = _tripId(trip, { startMs: startMs || 0 });
     var ev = {
-      id: _tripId(trip, { startMs: startMs || 0 }),
+      id: baseId,
+      baseId: baseId,
       trip: trip,
       planned: !!planned,
       undated: undated,
@@ -427,6 +492,18 @@
       spanDays: spanDays,
       allDay: allDay,
     };
+    if (planned && !undated && ev.recurrence && ev.recurrence.freq) {
+      var occs = _plannedOccurrences(trip, ev);
+      if (occs && occs.length) {
+        for (var oi = 0; oi < occs.length; oi++) {
+          var oev = occs[oi];
+          if (seen[oev.id]) continue;
+          seen[oev.id] = true;
+          out.push(oev);
+        }
+        return;
+      }
+    }
     if (seen[ev.id]) return;
     seen[ev.id] = true;
     out.push(ev);
@@ -1032,6 +1109,39 @@
     // — the month grid keeps it in exactly that case.
     var nav = _events.length ? _monthNavHtml() : '';
     if (!list.length) return nav + _emptyHtml();
+    // Recurring planned series: show only the next relevant occurrence in agenda
+    // (current if happening, else next upcoming/past-nearest) to avoid flooding.
+    var collapsed = [];
+    var seenSeries = {};
+    var today = _todayMs();
+    for (var si = 0; si < list.length; si++) {
+      var sev = list[si];
+      var sid = (sev && sev.planned && sev.recurrence && sev.recurrence.freq && (sev.seriesId || sev.baseId)) ? String(sev.seriesId || sev.baseId) : '';
+      if (!sid) { collapsed.push(sev); continue; }
+      if (seenSeries[sid]) continue;
+      var best = null;
+      for (var sj = 0; sj < list.length; sj++) {
+        var cand = list[sj];
+        if (!cand || String(cand.seriesId || cand.baseId || '') !== sid) continue;
+        if (!best) { best = cand; continue; }
+        var cst = _classify(cand, today), bst = _classify(best, today);
+        var crank = cst === 'current' ? 0 : (cst === 'future' ? 1 : 2);
+        var brank = bst === 'current' ? 0 : (bst === 'future' ? 1 : 2);
+        if (crank !== brank) { if (crank < brank) best = cand; }
+        else if (cand.startMs != null && best.startMs != null && cand.startMs !== best.startMs) {
+          if (crank === 2) { if (cand.startMs > best.startMs) best = cand; }
+          else { if (cand.startMs < best.startMs) best = cand; }
+        }
+      }
+      if (best) { collapsed.push(best); seenSeries[sid] = true; }
+    }
+    collapsed.sort(function (a, b) {
+      if (a.startMs == null && b.startMs == null) return 0;
+      if (a.startMs == null) return 1;
+      if (b.startMs == null) return -1;
+      return a.startMs - b.startMs || String(a.name).localeCompare(String(b.name));
+    });
+    list = collapsed;
     // Split dated vs undated: undated trips have no start date, so they can't
     // paint in a month section. They surface in their own "Undated" section.
     var dated = [];
@@ -1494,13 +1604,15 @@
         + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm })
         + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain })
         + _fieldHtml('description', 'panel.calendar.fieldDescription', 'Description', { maxlength: 2000, ico: FIELD_ICO.description })
-        + '<label class="cp-field" for="cp-f-remind">'
-        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.remind) + '</span>' + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'
-        + '<select class="cp-input" id="cp-f-remind" name="cp-f-remind" data-cp-field="remind">'
-        + '<option value=""' + (_fieldValue('remind') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.remindNone', 'None')) + '</option>'
-        + '<option value="dayBefore"' + (_fieldValue('remind') === 'dayBefore' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindDayBefore', 'Day before')) + '</option>'
-        + '<option value="morningOf"' + (_fieldValue('remind') === 'morningOf' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindMorningOf', 'Morning of')) + '</option>'
-        + '</select></label>'
+        + (_notificationsPluginEnabled()
+          ? '<label class="cp-field" for="cp-f-remind">'
+            + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.remind) + '</span>' + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'
+            + '<select class="cp-input" id="cp-f-remind" name="cp-f-remind" data-cp-field="remind">'
+            + '<option value=""' + (_fieldValue('remind') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.remindNone', 'None')) + '</option>'
+            + '<option value="dayBefore"' + (_fieldValue('remind') === 'dayBefore' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindDayBefore', 'Day before')) + '</option>'
+            + '<option value="morningOf"' + (_fieldValue('remind') === 'morningOf' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindMorningOf', 'Morning of')) + '</option>'
+            + '</select></label>'
+          : '')
         + '<label class="cp-field" for="cp-f-recurrence">'
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.recurrence) + '</span>' + _esc(_t('panel.calendar.fieldRecurrence', 'Repeat')) + '</span>'
         + '<select class="cp-input" id="cp-f-recurrence" name="cp-f-recurrence" data-cp-field="recurrence">'
@@ -1725,6 +1837,16 @@
     }
     return true;
   }
+  function _basePlannedId(ref) {
+    if (!ref) return '';
+    if (typeof ref === 'object') {
+      if (ref.baseId) return String(ref.baseId);
+      if (ref.trip && (ref.trip.id || ref.trip.tripId || ref.trip._id)) return String(ref.trip.id || ref.trip.tripId || ref.trip._id);
+      if (ref.id) return String(ref.id).split('@occ@')[0];
+      return '';
+    }
+    return String(ref).split('@occ@')[0];
+  }
   function _openForm(slot, id) {
     if (!slot) return;
     if (!_plannedAvailable()) {
@@ -1735,7 +1857,7 @@
       return;
     }
     _closePopovers();
-    _formId = id ? String(id) : '';
+    _formId = _basePlannedId(id);
     var existing = _formId ? _planned().get(_formId) : null;
     // An unknown id (deleted on another device between the paint and the tap)
     // opens an empty NEW trip rather than an editor for nothing.
@@ -2165,7 +2287,7 @@
         opts.canDelete = true;
         opts.onDelete = function (trip) {
           try {
-            var id = String((trip && (trip.id || trip.tripId || trip._id)) || (ev && (ev.id || ev.trip && (ev.trip.id || ev.trip.tripId || ev.trip._id))) || '');
+            var id = String((trip && (trip.id || trip.tripId || trip._id)) || (ev && (ev.baseId || ev.id || ev.trip && (ev.trip.id || ev.trip.tripId || ev.trip._id))) || '').split('@occ@')[0];
             var PT = _planned();
             if (id && PT && typeof PT.remove === 'function') PT.remove(id);
             var insp = (typeof window !== 'undefined' && window.globalRightInspector) || null;
@@ -2708,13 +2830,33 @@
       if (st === 'undated') continue;
       up.push(_events[i]);
     }
-    up.sort(function (a, b) {
+    var collapsed = [];
+    var seenSeries = {};
+    for (var ui = 0; ui < up.length; ui++) {
+      var ev = up[ui];
+      var sid = (ev && ev.planned && ev.recurrence && ev.recurrence.freq && (ev.seriesId || ev.baseId)) ? String(ev.seriesId || ev.baseId) : '';
+      if (!sid) { collapsed.push(ev); continue; }
+      if (seenSeries[sid]) continue;
+      var best = ev;
+      for (var uj = ui + 1; uj < up.length; uj++) {
+        var cand = up[uj];
+        if (!cand || String(cand.seriesId || cand.baseId || '') !== sid) continue;
+        var cst = _classify(cand, today), bst = _classify(best, today);
+        var crank = cst === 'current' ? 0 : 1;
+        var brank = bst === 'current' ? 0 : 1;
+        if (crank !== brank) { if (crank < brank) best = cand; }
+        else if (cand.startMs != null && best.startMs != null && cand.startMs < best.startMs) best = cand;
+      }
+      collapsed.push(best);
+      seenSeries[sid] = true;
+    }
+    collapsed.sort(function (a, b) {
       var ac = _classify(a, today) === 'current' ? 0 : 1;
       var bc = _classify(b, today) === 'current' ? 0 : 1;
       if (ac !== bc) return ac - bc;
       return a.startMs - b.startMs;
     });
-    return up;
+    return collapsed;
   }
 
   /** One digest row. The status is stated in WORDS in the meta line, not by the
