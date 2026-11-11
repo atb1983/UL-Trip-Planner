@@ -1168,13 +1168,22 @@
         var ev = rows[i];
         var st = _classify(ev, _todayMs());
         var openLabel = ev.name + ' — ' + _statusLabel(st);
+        var typeLabel = (ev.type && typeof _typeLabel === 'function') ? _typeLabel(ev.type) : String(ev.type || '').trim();
+        var repeatLabel = _repeatLabel(ev);
+        var metaParts = [];
+        if (typeLabel) metaParts.push(_esc(typeLabel));
+        if (ev.activity) metaParts.push(_esc(ev.activity));
+        if (ev.origin) metaParts.push(_esc(ev.origin));
+        if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
         html += '<div class="cp-daypanel-row">'
           + '<button type="button" class="cp-daypanel-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + _actIco(ev.activity)
           + '<span class="cp-pill-dot cp-st--' + st + ' ' + _colorClass(ev) + '" aria-hidden="true"></span>'
-          + '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
-          + (ev.origin ? '<span class="cp-daypanel-loc">' + _esc(ev.origin) + '</span>' : '')
+          + '<span class="cp-daypanel-main">'
+          +   '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
+          +   (metaParts.length ? '<span class="cp-daypanel-meta">' + metaParts.join(' · ') + '</span>' : '')
+          + '</span>'
           + _remindBadge(ev)
           + '</button>'
           + _rowActionHtml(ev, '')
