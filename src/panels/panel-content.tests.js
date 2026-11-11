@@ -5318,6 +5318,22 @@ async function runTests() {
     t.assert((carSource.match(/class="vis-carousel-section"/g) || []).length === 2,
       'one carousel track per leaf subcategory (got '
         + (carSource.match(/class="vis-carousel-section"/g) || []).length + ')');
+    t.assert(/vis-carousel-subhead" data-gc-car-depth="1" data-gc-car-path="hiking"/.test(carSource),
+      'a subhead carries its tree path (the fold/indent address)');
+
+    // Filtering hides a carousel track with no visible card, and a subhead
+    // whose whole subtree is gone.
+    const searchBox = slotEl.querySelector('#gc-panel-search');
+    if (searchBox) {
+      searchBox.value = 'fleece';
+      searchBox.dispatchEvent({ type: 'input' });
+    }
+    const visTracks = Array.prototype.slice.call(slotEl.querySelectorAll('.vis-carousel-section'))
+      .filter((s) => (s.style.display || '') !== 'none');
+    t.assert(visTracks.length === 1, 'search leaves one carousel track (got ' + visTracks.length + ')');
+    const hikeHead = slotEl.querySelector('.vis-carousel-subhead[data-gc-car-path="hiking"]');
+    t.assert(hikeHead && (hikeHead.style.display || '') !== 'none',
+      'the activity subhead stays while its subtree still has a match');
 
     const cssSrc = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(cssSrc.indexOf('.gc-group-toggle') !== -1 && cssSrc.indexOf('.gc-collapsed-child') !== -1,
