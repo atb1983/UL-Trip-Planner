@@ -3862,6 +3862,7 @@
     var kit = _isKit(catKey);
     var covered = 0, partial = 0, gaps = 0, total = 0;
     var rows = '';
+    var needsHead = '';
     var needsLabel = _t('panel.gearOptimizer.scoreNeeds', 'Needs');
     var coveredWord = _t('panel.gearOptimizer.scoreStatCovered', 'covered');
     var partialWord = _t('panel.gearOptimizer.scoreStatPartial', 'partial');
@@ -3883,6 +3884,9 @@
           + '</div>';
       } else {
         rows = '<div class="gop-score-complete"><strong>✓ ' + _t('panel.gearOptimizer.coverageKitComplete', 'Kit complete — nothing to add.') + '</strong></div>';
+      }
+      if (kitMissing.length) {
+        needsHead = '<div class="gop-score-list-head"><h3>' + _t('panel.gearOptimizer.coverageGapsTitle', 'What each band still needs') + '</h3></div>';
       }
     } else {
       var acts = _actsForHero();
@@ -3907,6 +3911,17 @@
           + (chips ? '<div class="gop-score-detail-needs"><span class="gop-score-needs-lead">' + needsLabel + '</span>' + chips + '</div>' : '')
           + '</div>';
       }
+      // Nothing needs adding: the eight "✓ covered" lines repeated what the
+      // verdict, the stat row and the hero strip already say. One statement
+      // replaces the list; the per-band rows return as soon as a band is short.
+      if (!partial && !gaps) {
+        rows = '<div class="gop-score-complete"><strong>✓ '
+          + _t('panel.gearOptimizer.coverageAllBands', 'All {n} bands covered — nothing to add.').replace('{n}', total)
+          + '</strong></div>';
+      }
+      if (partial || gaps) {
+        needsHead = '<div class="gop-score-list-head"><h3>' + _t('panel.gearOptimizer.coverageGapsTitle', 'What each band still needs') + '</h3></div>';
+      }
     }
     var verdictTxt = kit
       ? (gaps ? _t('panel.gearOptimizer.scoreGaps', 'Gaps') : _t('panel.gearOptimizer.scoreDialed', 'Dialed'))
@@ -3927,7 +3942,7 @@
             + '<span class="gop-score-stat" data-state="gap"><b>' + gaps + '</b>' + gapWord + '</span>'
           + '</div>'
           + '<section class="gop-score-detail-list">'
-            + '<div class="gop-score-list-head"><h3>' + _t('panel.gearOptimizer.coverageGapsTitle', 'What each band still needs') + '</h3></div>'
+            + needsHead
             + rows
           + '</section>'
           + '<div class="gop-score-notes"><p><b>' + _t('panel.gearOptimizer.scoreHowLead', 'How it counts') + '</b> '
@@ -4634,14 +4649,15 @@
           '</p>' +
           hiddenHtml +
           '<section class="gop-score-detail-list">' +
-            '<div class="gop-score-list-head">' +
-              '<h3>' + (model.entries.length
-                ? _t('panel.gearOptimizer.scoreGapsShort', 'Where it falls short')
-                : _t('panel.gearOptimizer.scoreCompleteTitle', 'Current simulator condition is covered')) + '</h3>' +
-              (model.entries.length
-                ? '<span class="gop-score-list-meta">' + model.entries.length + '</span>'
-                : '') +
-            '</div>' +
+            // The head labels a list of SHORTFALLS. With none, `rows` is already
+            // the verdict, so a heading carrying the same sentence above it said
+            // it twice; the completion card is the statement.
+            (model.entries.length
+              ? '<div class="gop-score-list-head">' +
+                  '<h3>' + _t('panel.gearOptimizer.scoreGapsShort', 'Where it falls short') + '</h3>' +
+                  '<span class="gop-score-list-meta">' + model.entries.length + '</span>' +
+                '</div>'
+              : '') +
             rows +
           '</section>' +
           // Two essays became two sentences: the dialog's question is "why this

@@ -17127,6 +17127,15 @@ async function runTests() {
         && (scoreText.indexOf('Needs') !== -1
           || scoreText.indexOf('Current simulator condition is covered') !== -1),
         'score dialog explains the result, the scoring method, and the path to 100%');
+      // A complete condition used to print its verdict twice: once as the
+      // "Where it falls short" section heading and again in the completion
+      // card beneath it. The heading labels a list of shortfalls only.
+      const completeHits = (scoreText.match(/Current simulator condition is covered/g) || []).length;
+      t.assert(completeHits <= 1,
+        'the completed score dialog states its verdict once (got ' + completeHits + ')');
+      const scoreSrc = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+      t.assert(/if \(!partial && !gaps\) \{[\s\S]{0,400}?coverageAllBands/.test(scoreSrc),
+        'an all-covered coverage dialog collapses its band list into one statement instead of a heading plus eight identical rows');
       slot.querySelector('#btn-done-score-details').dispatchEvent(evt('click', { target: slot.querySelector('#btn-done-score-details') }));
       t.assert(scoreModal.hasAttribute('hidden'), 'Done closes the score details dialog');
       // Switching to Manual with the sim ON keeps the drawer open.
