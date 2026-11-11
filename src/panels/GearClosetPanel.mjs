@@ -2315,26 +2315,31 @@
         actChipsHtml += '</div>';
       }
 
-      // Search bar — canonical search component (same structure as
-      // Discovery/Favourites: .search-input-canonical + clear button; the
-      // shared buildPanelToolbar helper isn't used here because the panel
-      // composes search into its own full-view flow, not the shared toolbar).
-      // The toolbar ribbon = Select-all · activity chips · search (search
-      // right-aligns via flex:1), mirroring the optimizer's gop-act-row.
-      html += '<div class="gc-toolbar-row">'
-        + '<label class="gc-master-select-all" id="gc-master-select-all" title="' + _t('panel.gearCloset.selectAllTitle', 'Select all gear items') + '">'
-        + '<input type="checkbox" id="gc-select-all-search" aria-label="' + _t('panel.gearCloset.selectAllTitle', 'Select all gear items') + '" />'
-        + '<span>' + _t('panel.gearCloset.selectAll', 'Select all') + '</span></label>'
-        + actChipsHtml
-        + '<div class="gc-search-wrap">'
-        +   '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
-        +   '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="' + _t('panel.gearCloset.searchPlaceholder', 'Search gear by name, brand, category, or tags…') + '" aria-label="' + _t('panel.gearCloset.searchAria', 'Search gear by name, brand, category, or tags') + '" />'
-        +   '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="' + _t('panel.gearCloset.clearSearch', 'Clear search') + '" hidden>✕</button>'
-        + '</div>'
+      // Browse controls: search is primary, filters are secondary/organized.
+      html += '<div class="gc-browse-controls">'
+        + '<div class="gc-toolbar-row gc-toolbar-row--search">'
+        +   '<div class="gc-search-wrap">'
+        +     '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
+        +     '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="' + _t('panel.gearCloset.searchPlaceholder', 'Search gear by name, brand, category, or tags…') + '" aria-label="' + _t('panel.gearCloset.searchAria', 'Search gear by name, brand, category, or tags') + '" />'
+        +     '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="' + _t('panel.gearCloset.clearSearch', 'Clear search') + '" hidden>✕</button>'
+        +   '</div>'
+        + '</div>';
+      if (actChipsHtml) {
+        html += '<div class="gc-toolbar-row gc-toolbar-row--filters">'
+          + '<span class="gc-filter-label">' + _t('panel.gearCloset.activityFilter', 'Activity') + '</span>'
+          + actChipsHtml
+          + '</div>';
+      }
+      html += '<div class="gc-toolbar-row gc-toolbar-row--secondary">'
+        + '<label class="gc-master-select-all" id="gc-master-select-all" title="' + _t('panel.gearCloset.selectAllTitle', 'Select all visible items') + '">'
+        + '<input type="checkbox" id="gc-select-all-search" aria-label="' + _t('panel.gearCloset.selectAllVisible', 'Select all visible items') + '" />'
+        + '<span>' + _t('panel.gearCloset.selectAllVisible', 'Select all visible') + '</span></label>'
+        + '<div class="gc-filter-status" id="gc-filter-status" aria-live="polite"></div>'
         + '</div>'
         // Active pill-driven findings filter (hero/modal pill click) — rendered
         // by _recoApplyFindFilter with a ✕ Clear affordance; hidden by default.
-        + '<div class="gc-find-filter-bar" id="gc-find-filter-bar" hidden></div>';
+        + '<div class="gc-find-filter-bar" id="gc-find-filter-bar" hidden></div>'
+        + '</div>';
 
       // Category chips — single-line scrolling rail mirroring the optimizer's
       // gop-cat-rail: per-category tint (--cat-c), count pill + total weight
@@ -2652,6 +2657,52 @@
     var clearBtn = slotEl.querySelector('#gc-search-clear');
     if (clearBtn) clearBtn.hidden = !snap.search;
     _syncClosetGroupHeaders(slotEl);
+    _updateFilterStatus(slotEl);
+  }
+
+  function _updateFilterStatus(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var el = slotEl.querySelector('#gc-filter-status');
+    if (!el) return;
+    try {
+      var parts = [];
+      var si = slotEl.querySelector('#gc-panel-search');
+      var q = si ? String(si.value || '').trim() : '';
+      if (q) parts.push(_t('panel.gearCloset.filterSearch', 'Search'));
+      var catChip = slotEl.querySelector('.gc-chip.active[data-cat]');
+      var cat = catChip ? String(catChip.getAttribute('data-cat') || 'all') : 'all';
+      if (cat && cat !== 'all') parts.push(_t('panel.gearCloset.filterCategory', 'Category'));
+      var actChip = slotEl.querySelector('.gc-chip.active[data-activity]');
+      var act = actChip ? String(actChip.getAttribute('data-activity') || 'all') : 'all';
+      if (act && act !== 'all') parts.push(_t('panel.gearCloset.filterActivity', 'Activity'));
+      var findBar = slotEl.querySelector('#gc-find-filter-bar');
+      var hasFind = !!(findBar && !findBar.hidden && String(findBar.textContent || '').trim());
+      if (hasFind) parts.push(_t('panel.gearCloset.filterInsights', 'Insights'));
+      if (!parts.length) { el.innerHTML = ''; return; }
+      var label = _t('panel.gearCloset.filtersActive', 'Filters active') + ': ' + parts.join(' · ');
+      el.innerHTML = '<span>' + _esc(label) + '</span>'
+        + ' <button type="button" class="gc-filter-clear" data-gc-clear-filters="1">' + _esc(_t('panel.gearCloset.clearFilters', 'Clear')) + '</button>';
+      var btn = el.querySelector('[data-gc-clear-filters]');
+      if (btn && !btn._bound) {
+        btn._bound = true;
+        btn.addEventListener('click', function () {
+          try {
+            var search = slotEl.querySelector('#gc-panel-search');
+            if (search) {
+              search.value = '';
+              try { search.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { /* best-effort */ }
+            }
+            var allCat = slotEl.querySelector('.gc-chip[data-cat="all"]');
+            if (allCat) allCat.click();
+            var allAct = slotEl.querySelector('.gc-chip[data-activity="all"]');
+            if (allAct) allAct.click();
+            var findClear = slotEl.querySelector('#gc-find-filter-bar [data-reco-find-clear], #gc-find-filter-bar .gc-find-filter-clear, #gc-find-filter-bar button');
+            if (findClear && typeof findClear.click === 'function') findClear.click();
+            _updateFilterStatus(slotEl);
+          } catch (_) {}
+        });
+      }
+    } catch (_) { try { el.innerHTML = ''; } catch (_) {} }
   }
 
   // Replicated from _bindEvents' local _syncGroupHeaders (which is bind-scoped
@@ -2701,6 +2752,7 @@
         if (cnt) cnt.textContent = (visible > 0 && visible < total) ? visible + '/' + total : String(total);
       }
     }
+    _updateFilterStatus(slotEl);
   }
 
   function mount(slotEl) {
