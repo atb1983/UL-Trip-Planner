@@ -310,15 +310,15 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   // Filter chips — all 8 phase groups
   html += '<div class="lunar-filters">'
-    + '<button class="chip lunar-filter-btn active" data-phase="all">🌑 ' + _lunarT('lunar.allNights', 'All') + ' ' + lunarDays + ' ' + _lunarT('lunar.nights', 'Nights') + '</button>'
+    + '<button class="chip lunar-filter-btn active" data-phase="all">🌑 ' + _lunarT('lunar.allNights', 'All') + ' ' + lunarDays + '</button>'
     + '<button class="chip lunar-filter-btn" data-phase="new">🌑 ' + _lunarT('lunar.phase.new-moon', 'New Moon') + '</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="wax-cres">🌒 ' + _lunarT('lunar.phase.waxing-crescent', 'Waxing Crescent') + '</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="first-q">🌓 ' + _lunarT('lunar.phase.first-quarter', 'First Quarter') + '</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="wax-gib">🌔 ' + _lunarT('lunar.phase.waxing-gibbous', 'Waxing Gibbous') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="wax-cres">🌒 ' + _lunarT('lunar.phase.waxing-crescent', 'Waxing Crescent').replace('Waxing Crescent','Wax Cres') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="first-q">🌓 ' + _lunarT('lunar.phase.first-quarter', 'First Quarter').replace('First Quarter','First Qtr') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="wax-gib">🌔 ' + _lunarT('lunar.phase.waxing-gibbous', 'Waxing Gibbous').replace('Waxing Gibbous','Wax Gibb') + '</button>'
     + '<button class="chip lunar-filter-btn" data-phase="full">🌕 ' + _lunarT('lunar.phase.full-moon', 'Full Moon') + '</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="wan-gib">🌖 ' + _lunarT('lunar.phase.waning-gibbous', 'Waning Gibbous') + '</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="last-q">🌗 ' + _lunarT('lunar.phase.last-quarter', 'Last Quarter') + '</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="wan-cres">🌘 ' + _lunarT('lunar.phase.waning-crescent', 'Waning Crescent') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="wan-gib">🌖 ' + _lunarT('lunar.phase.waning-gibbous', 'Waning Gibbous').replace('Waning Gibbous','Wan Gibb') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="last-q">🌗 ' + _lunarT('lunar.phase.last-quarter', 'Last Quarter').replace('Last Quarter','Last Qtr') + '</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="wan-cres">🌘 ' + _lunarT('lunar.phase.waning-crescent', 'Waning Crescent').replace('Waning Crescent','Wan Cres') + '</button>'
     + '</div>';
 
   // Grid
@@ -360,12 +360,10 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   html += '</tbody></table></div>';
 
   // Dark-sky callout
-  html += '<div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;">'
-    + '<div class="lunar-dark-sky-card lunar-dark-sky-card-clickable" data-newmoon="' + newMoons[0].getTime() + '" style="flex:1;min-width:200px;animation-delay:0.1s">'
-    + '<div class="lunar-dark-sky-label">🌑 ' + _lunarT('lunar.upcomingDarkSky', 'Upcoming Dark-Sky Window') + '</div>'
-    + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[0]) + '</div>'
-    + '<div class="lunar-dark-sky-desc">' + _lunarT('lunar.newMoonWindow', 'New moon ±2 nights — best for stargazing') + '</div>'
-    + '<div class="lunar-dark-sky-actions"><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[0].getTime() + '">🧭 ' + _lunarT('lunar.planTrip', 'Plan Trip') + '</button></div>'
+  html += '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">'
+    + '<div class="lunar-dark-sky-card lunar-dark-sky-card-clickable" data-newmoon="' + newMoons[0].getTime() + '" style="flex:1;min-width:180px;animation-delay:0.1s">'
+    + '<div class="lunar-dark-sky-head"><span class="lunar-dark-sky-label">🌑 ' + _lunarT('lunar.upcomingDarkSky', 'Upcoming Dark-Sky Window') + '</span><span class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[0]) + '</span></div>'
+    + '<div class="lunar-dark-sky-foot"><span class="lunar-dark-sky-desc">' + _lunarT('lunar.newMoonWindow', 'New moon ±2 nights — best for stargazing') + '</span><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[0].getTime() + '">🧭 ' + _lunarT('lunar.planTrip', 'Plan Trip') + '</button></div>'
     + '</div>'
     + '</div>';
 
