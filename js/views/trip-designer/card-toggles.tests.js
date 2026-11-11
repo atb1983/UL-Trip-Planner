@@ -4,15 +4,16 @@
  * ==========================================================================
  *
  * User request (2026-10): "clicking on the header it should collapse and expand
- * the card, and this is missing the collapsable/expandable canon button" — the
- * Conditions and Trip Score card heads now carry the shared `.br-card-toggle`
- * beside the widget chrome's ⛶, and both are wired to the ONE collapse owner
- * (`_tdToggleCardWithHead` behind `tdToggleEnvCard` / `tdToggleScoreCard`).
+ * the card, and this is missing the collapsable/expandable canon button" — both
+ * card heads are wired to the ONE collapse owner (`_tdToggleCardWithHead`
+ * behind `tdToggleEnvCard` / `tdToggleScoreCard`). Collapse/expand is the
+ * shared decorative `.td-sec-chevron` in the Conditions head (CSS rotates it),
+ * while the Score head keeps the canonical `.br-card-toggle` button.
  *
- * What this file pins is the invariant that makes those two entrances safe:
- * the card's `.collapsed` class is the single state, and `aria-expanded` + the
- * ▾/▸ glyph on the head's canonical button follow it. A card expanded by
- * tapping its header must not keep showing the "collapsed" mark, and a card
+ * What this file pins is the invariant that makes those entrances safe: the
+ * card's `.collapsed` class is the single state, and `aria-expanded` — plus the
+ * ▾/▸ glyph where the head has a canonical button — follow it. A card expanded
+ * by tapping its header must not keep showing the "collapsed" mark, and a card
  * collapsed by the button must not leave `aria-expanded="true"` behind.
  *
  * The real `environment.mjs` is loaded (the same strip-imports sandbox the
@@ -102,22 +103,21 @@ assert(typeof sb.tdToggleEnvCard === 'function', 'tdToggleEnvCard is exported (c
 assert(typeof sb.tdToggleScoreCard === 'function', 'tdToggleScoreCard is exported (trip score card owner)');
 assert(typeof sb.tdToggleRisksCard === 'function', 'tdToggleRisksCard still exists (Quick Risks untouched)');
 
-// Conditions card: the head id is the one the card actually renders.
+// Conditions card: the head id is the one the card actually renders. Its head
+// closes with the shared decorative .td-sec-chevron, so there is no nested
+// toggle button to sync — the head is the ONE collapse control.
 {
   const f = fakeCard('#td-env-head-toggle');
+  f.head._btn = null;
   const collapsed = sb.tdToggleEnvCard(f.card);
   assert(collapsed === true, 'env: the first toggle collapses (card class is the state)');
   assert(f.card.classList.contains('collapsed'), 'env: the card carries .collapsed');
   assert(f.head.getAttribute('aria-expanded') === 'false', 'env: the head reports aria-expanded=false');
-  assert(f.btn.getAttribute('aria-expanded') === 'false', 'env: the head BUTTON reports aria-expanded=false');
-  assert(f.btn.textContent === '\u25B8', 'env: the canonical button glyph flips to the collapsed mark (got ' + f.btn.textContent + ')');
 
   const again = sb.tdToggleEnvCard(f.card);
   assert(again === false, 'env: the second toggle expands');
   assert(!f.card.classList.contains('collapsed'), 'env: the .collapsed class is gone');
   assert(f.head.getAttribute('aria-expanded') === 'true', 'env: the head reports aria-expanded=true');
-  assert(f.btn.getAttribute('aria-expanded') === 'true', 'env: the head BUTTON reports aria-expanded=true');
-  assert(f.btn.textContent === '\u25BE', 'env: the glyph is back to the expanded mark (got ' + f.btn.textContent + ')');
 }
 
 // Trip Score card: same contract, its own head id — a card whose head is never

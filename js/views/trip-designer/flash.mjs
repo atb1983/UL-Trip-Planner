@@ -724,7 +724,10 @@ globalThis.tdRefreshDesignerTitle = function tdRefreshDesignerTitle(canvasEl, st
 globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
   // Collapse/expand toggle — canonical chevron + .collapsed pattern (the
   // card used to be a native <details>/<summary>; removed so only the
-  // shared .td-sec-chevron toggle exists, matching the form sections).
+  // shared .td-sec-chevron toggle exists, matching the form sections and the
+  // sun / lunar / offline / Quick Risks cards). The chevron is decorative and
+  // CSS rotates it off .collapsed, so the head is the only control to wire:
+  // clicks landing on the head's action buttons are ignored below.
   var toggleHdr = card.querySelector('#td-env-head-toggle');
   if (toggleHdr && !toggleHdr._wired) {
     toggleHdr._wired = true;
@@ -748,18 +751,6 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
   // the ForecastFull widget in the right inspector, falling back to mounting
   // ForecastFull directly when that seam is absent. Same shape the widget
   // chrome's own expand handler uses (WidgetActionMenu).
-  // The canonical .br-card-toggle in this card's head is a SECOND entrance to
-  // the ONE collapse owner (tdToggleEnvCard): the head itself is a role=button
-  // toggle that ignores clicks landing on buttons, so without this the control
-  // the head now wears would be inert.
-  var envToggleBtn = card.querySelector('#td-env-head-toggle .br-card-toggle');
-  if (envToggleBtn && !envToggleBtn._wired) {
-    envToggleBtn._wired = true;
-    envToggleBtn.addEventListener('click', function (e) {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      tdToggleEnvCard(card);
-    });
-  }
   var fcBtn = card.querySelector('#td-env-forecast-btn');
   if (fcBtn && !fcBtn._wired) {
     fcBtn._wired = true;

@@ -2085,10 +2085,12 @@ globalThis.tdToggleRisksCard = function tdToggleRisksCard(card) {
  * The card's `.collapsed` class is the ONE state owner (the card CSS hides the
  * body off it), so every entry point goes through here instead of writing the
  * class itself. Two things follow the class so the header can never disagree
- * with the card: `aria-expanded` on the head (screen readers) and the shared
- * `.br-card-toggle` glyph + aria — a card expanded by tapping its header must
- * not keep showing the "collapsed" mark. User request: the head is the toggle
- * and the canonical buttons are the affordances.
+ * with the card: `aria-expanded` on the head (screen readers) and, where the
+ * head carries one, the shared `.br-card-toggle` glyph + aria — a card
+ * expanded by tapping its header must not keep showing the "collapsed" mark.
+ * The Conditions head closes with the shared decorative `.td-sec-chevron`
+ * instead (CSS rotates it off `.collapsed`), so it has no button to sync;
+ * the Score card still wears the canonical button.
  *
  * @param {Element} card the card element (`.td-insp-card` / `.td-risk-card`)
  * @param {string} headId selector for the card's interactive head
