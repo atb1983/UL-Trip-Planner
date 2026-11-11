@@ -799,8 +799,9 @@
       + _esc(label)
       + '<span class="cp-nav-caret" aria-hidden="true">&#9662;</span></button>'
       + '<button type="button" class="cp-icon-btn" data-cp-next aria-label="' + _escAttr(nextLbl) + '" title="' + _escAttr(nextLbl) + '">&rsaquo;</button>'
-      + '</div>'
+      + '<span class="cp-nav-sep" aria-hidden="true"></span>'
       + '<button type="button" class="cp-nav-today" data-cp-today title="' + _escAttr(todayLbl) + '">' + _ico('sun') + _esc(todayLbl) + '</button>'
+      + '</div>'
       + _pickerHtml()
       + '</div>';
   }
