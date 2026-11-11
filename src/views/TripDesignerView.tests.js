@@ -8354,6 +8354,63 @@ async function runTests() {
       'expand sets aria-expanded=true');
   });
 
+  // Group 15b2e2 — A refreshed forecast must reach the score (user report:
+  // "if forecast is updated, the trip score and risks should be updated too").
+  // Two paths made that untrue: the envelope pass re-renders the score with NO
+  // payload argument and it fell back to the payload the card remembered from
+  // the previous fetch, and a refresh over already-complete coverage returned
+  // before re-deriving the trip envelope the trips-wide deductions come from.
+  await tester.group('Conditions Preview: a refreshed forecast re-grades the score', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = '2026-08-07T12:00';
+    st.durationDays = 2;
+    st.forecastSource = 'live';
+    const card = sb.canvas.querySelector('#td-canvas-env');
+    t.assert(!!card, 'the conditions card resolves');
+    // The probe reads the payload the canonical scorer receives: which forecast
+    // the number is computed FROM is the contract under test.
+    const graded = [];
+    sb.sandbox.window.atComputeTripScore = function (draft, wx) {
+      graded.push(wx && wx.temp);
+      return { score: 72, deductions: [] };
+    };
+    // Paint forecast A; the card remembers it for later no-argument repaints.
+    sb.sandbox.window.__tdLastWeatherData = { temp: 14, wind: 6, rain: 10, days: [] };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st, card);
+    t.assert(graded.length > 0 && graded[graded.length - 1] === 14,
+      'first paint grades the forecast on screen (got ' + graded.join(',') + ')');
+
+    // A refresh lands forecast B. The envelope pass re-renders the score with no
+    // payload argument — it must grade B, not the remembered A.
+    sb.sandbox.window.__tdLastWeatherData = { temp: 31, wind: 40, rain: 90, days: [] };
+    const coversStub = sb.sandbox.tdEnvHasForecastFor;
+    sb.sandbox.tdEnvHasForecastFor = function () { return true; };
+    try {
+      sb.sandbox.tdEnvRenderTripScore(card, st);
+    } finally {
+      sb.sandbox.tdEnvHasForecastFor = coversStub;
+    }
+    t.assert(graded[graded.length - 1] === 31,
+      'a no-argument repaint grades the CURRENT forecast, not the previous one (got '
+        + graded[graded.length - 1] + ')');
+
+    // …and the refresh path re-derives the envelope even when coverage is
+    // already complete, instead of returning early.
+    const envSource = fs.readFileSync(
+      path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'environment.mjs'), 'utf8');
+    t.assert(!/cov\.complete\) && !_placeFetches\.length/.test(envSource)
+      && /if \(!cov\.total\) return Promise\.resolve\(cov\)/.test(envSource),
+      'a refresh over complete coverage still re-derives the trip envelope (no early return)');
+  });
+
   // Group 15b2f — Recommended-start/return pill apply feedback (user
   // report: "when I tap on td-env-pill-depart / td-env-pill-arrive it
   // doesn't work — it should let me apply those as we do when we click on

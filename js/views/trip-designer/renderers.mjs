@@ -1827,7 +1827,25 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   if (wxRaw && typeof wxRaw === 'object') {
     try { card.__tdEnvWx = wxRaw; } catch (_) { /* frozen card — the fetch path answers */ }
   }
-  var scoreWx = (wxRaw && typeof wxRaw === 'object') ? wxRaw : (card.__tdEnvWx || null);
+  // WHICH forecast this number grades. The caller's payload wins; with none, the
+  // CURRENT one wins when it describes this trip; only then the payload the card
+  // remembered. That middle step is what a refresh needs: the envelope pass
+  // re-renders the score with no payload argument, and it used to re-grade the
+  // PREVIOUS fetch — so a manual Refresh repainted the tiles and then wrote the
+  // old reading's score back over them (user report: "if forecast is updated,
+  // the trip score and risks should be updated too").
+  var scoreWx = (wxRaw && typeof wxRaw === 'object') ? wxRaw : null;
+  if (!scoreWx && typeof window !== 'undefined' && window.__tdLastWeatherData
+      && typeof tdEnvHasForecastFor === 'function'
+      && tdEnvHasForecastFor(state, window.__tdLastWeatherData)) {
+    scoreWx = window.__tdLastWeatherData;
+  }
+  if (!scoreWx) scoreWx = card.__tdEnvWx || null;
+  // Remember what was actually graded, so the next no-argument repaint grades
+  // the same forecast instead of whatever the card first held.
+  if (scoreWx && typeof scoreWx === 'object') {
+    try { card.__tdEnvWx = scoreWx; } catch (_) { /* frozen card */ }
+  }
 
   var score = 85;
   var deductions = [];
