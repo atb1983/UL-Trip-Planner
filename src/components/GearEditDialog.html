@@ -717,17 +717,18 @@
     border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
   }
 
-  /* Per-section count badges on the Optional Specs toggle (temp / activity /
+  .edit-modal-card .adv-toggle-main{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;flex:1;}
+  .edit-modal-card .adv-toggle-optional{font-weight:500;color:var(--text-tertiary,#64748b);font-size:10px;}
+  /* Per-section count badges on the Usage & details toggle (temp / activity /
      tags / notes) so the user sees what's been filled without opening the
-     drawer. Flex:1 pushes them next to the label with the arrow far right. */
+     drawer. Shown as a compact summary line, especially when collapsed. */
   .edit-modal-card .adv-toggle-badges {
-    flex: 1;
     display: inline-flex;
     align-items: center;
     gap: 5px;
     flex-wrap: wrap;
     min-width: 0;
-    margin: 0 6px 0 8px;
+    margin: 0;
   }
   .edit-modal-card .adv-toggle-badges[hidden] {
     display: none;
@@ -759,6 +760,25 @@
   .edit-modal-card .advanced-drawer.open {
     display: flex;
   }
+  /* Summary chips + focused pickers (gear edit UX density pass) */
+  .edit-modal-card .emc-picker-summary-row{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;}
+  .edit-modal-card .emc-picker-anchor{flex:1 1 180px;min-width:0;}
+  .edit-modal-card .emc-picker-chip{width:100%;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font:inherit;min-height:38px;box-sizing:border-box;}
+  .edit-modal-card .emc-picker-chip:hover{border-color:rgba(6,182,212,0.35);background:rgba(6,182,212,0.06);}
+  .edit-modal-card .emc-picker-chip:disabled{opacity:.55;cursor:not-allowed;}
+  .edit-modal-card .emc-picker-chip--wide{justify-content:flex-start;}
+  .edit-modal-card .emc-picker-chip-label{font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:.4px;flex:0 0 auto;}
+  .edit-modal-card .emc-picker-chip-value{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;}
+  .edit-modal-card .emc-picker-chip-caret{color:var(--text-secondary,#94a3b8);font-size:11px;flex:0 0 auto;}
+  .edit-modal-card .emc-picker-popover{padding:10px;max-height:min(60vh,420px);overflow:auto;}
+  .edit-modal-card .emc-picker-help{font-size:11px;color:var(--text-secondary,#94a3b8);margin:0 0 8px;line-height:1.35;}
+  .edit-modal-card .emc-picker-options{margin-top:4px;}
+  .edit-modal-card .emc-picker-popover .category-pills-row,
+  .edit-modal-card .emc-picker-popover .category-sub-row{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;white-space:normal;padding-bottom:0;}
+  .edit-modal-card .emc-picker-popover .category-sub-row[hidden]{display:none!important;}
+  .edit-modal-card .emc-picker-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.08));}
+  .edit-modal-card .emc-picker-footer--split{justify-content:space-between;align-items:center;}
+
 
   .edit-modal-card .popover-box {
     position: absolute;
@@ -2953,15 +2973,44 @@
             <span id="edit-gear-name-error" class="emc-field-error">Item name is required.</span>
           </div>
 
-          <!-- 2. Category Pills (single-select) + Subcategories — user
-               request: one main category + one sub. -->
+          <!-- 2. Category + Subcategory (summary chips + focused pickers) -->
           <div class="field-group">
-            <div class="field-label">Categories <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· pick one</span></div>
-            <div class="category-pills-row" id="gearPrimaryCats">
-              ${categoryPillsHtml}
-            </div>
-            <div class="category-sub-row" id="categorySubRow" ${activeMainCat ? '' : 'hidden'}>
-              ${subCatsHtml}
+            <div class="field-label">Category &amp; subcategory</div>
+            <div class="emc-picker-summary-row">
+              <div class="popover-anchor emc-picker-anchor">
+                <button type="button" class="emc-picker-chip" id="gear-category-chip" data-picker="category" aria-haspopup="dialog" aria-expanded="false">
+                  <span class="emc-picker-chip-label">Category</span>
+                  <span class="emc-picker-chip-value" id="gear-category-summary">${(activeMainCat && activeMainCat.label) || 'Choose category'}</span>
+                  <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="popover-box emc-picker-popover" id="gear-category-popover" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
+                  <div class="popover-header">
+                    <span>Category</span>
+                    <button type="button" class="popover-close-btn" aria-label="Close category picker">✕</button>
+                  </div>
+                  <div class="category-pills-row emc-picker-options" id="gearPrimaryCats">
+                    ${categoryPillsHtml}
+                  </div>
+                  <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
+                </div>
+              </div>
+              <div class="popover-anchor emc-picker-anchor">
+                <button type="button" class="emc-picker-chip" id="gear-subcategory-chip" data-picker="subcategory" aria-haspopup="dialog" aria-expanded="false" ${activeMainCat ? '' : 'disabled'}>
+                  <span class="emc-picker-chip-label">Subcategory</span>
+                  <span class="emc-picker-chip-value" id="gear-subcategory-summary">${(function(){ const tok = (initialSubTokens && initialSubTokens[0]) || (currentSubTokens && currentSubTokens[0]) || ''; const subId = tok ? String(tok).split('>').pop() : ''; if (activeMainCat && activeMainCat.subs) { const s = activeMainCat.subs.find(x => x.id === subId); if (s) return s.label; } return activeMainCat ? 'Choose subcategory' : 'Choose category first'; })()}</span>
+                  <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="popover-box emc-picker-popover" id="gear-subcategory-popover" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
+                  <div class="popover-header">
+                    <span>Subcategory</span>
+                    <button type="button" class="popover-close-btn" aria-label="Close subcategory picker">✕</button>
+                  </div>
+                  <div class="category-sub-row emc-picker-options" id="categorySubRow">
+                    ${subCatsHtml}
+                  </div>
+                  <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -3106,38 +3155,72 @@
             <span class="bp-spec-hint" id="bp-spec-hint">${_bpZoneLine(bpComfortKgVal) ? _bpZoneLine(bpComfortKgVal) + ' · <span class="bp-zone-sub">used for trip advisories</span>' : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.'}</span>
           </div>
 
-          <!-- 7. Advanced / Optional Specs Drawer Toggle -->
+          <!-- 7. Usage & details (optional) -->
           <button type="button" class="advanced-toggle-bar" id="advanced-toggle-trigger" aria-expanded="false">
-            <span id="adv-toggle-text">✨ Optional Specs</span>
-            <span class="adv-toggle-badges" id="adv-toggle-badges" aria-hidden="true" hidden></span>
+            <span class="adv-toggle-main">
+              <span id="adv-toggle-text">✨ Usage &amp; details <span class="adv-toggle-optional">(optional)</span></span>
+              <span class="adv-toggle-badges" id="adv-toggle-badges" aria-hidden="true" hidden></span>
+            </span>
             <span id="adv-toggle-arrow" aria-hidden="true">▼</span>
           </button>
 
           <div class="advanced-drawer" id="advanced-drawer">
 
-            <!-- Temperature Pills (multi-select) — Clothing-only (user
-                 request): non-Clothing items are temperature-agnostic, so
-                 the Best For Temp field hides and the value stays 'any'. -->
+            <!-- Best for temp (summary chip + multi-select picker) — Clothing-only -->
             <div class="field-group" id="best-temp-group">
-              <div class="field-label">Best For Temp <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
-              <div class="temp-pills-grid" role="group" aria-label="Best for temperature">
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'active' : ''}" data-temp="range_lt0" data-multi-val="range_lt0" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'true' : 'false'}">🏔️ &lt;0°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'active' : ''}" data-temp="range0_2" data-multi-val="range0_2" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'true' : 'false'}">🧊 0–2°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'active' : ''}" data-temp="range2_5" data-multi-val="range2_5" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'true' : 'false'}">❄️ 2–5°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'active' : ''}" data-temp="range5_8" data-multi-val="range5_8" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'true' : 'false'}">🥶 5–8°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'active' : ''}" data-temp="range8_12" data-multi-val="range8_12" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'true' : 'false'}">🌤️ 8–12°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}">🍃 12–15°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}">☀️ 15–18°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}">🔥 &gt;18º</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" title="Selecting this clears specific temperature selections">🌡️ ANY TEMP</button>
+              <div class="field-label">Best for temp</div>
+              <div class="popover-anchor emc-picker-anchor">
+                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-temp-chip" aria-haspopup="dialog" aria-expanded="false">
+                  <span class="emc-picker-chip-value" id="best-temp-summary">🌡️ Any temp</span>
+                  <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-temp-popover" style="left:0; top:calc(100% + 6px); width:min(460px, 94vw);">
+                  <div class="popover-header">
+                    <span>Best for temp</span>
+                    <button type="button" class="popover-close-btn" aria-label="Close temperature picker">✕</button>
+                  </div>
+                  <div class="emc-picker-help">Select all that apply. Choosing a specific range clears Any.</div>
+                  <div class="temp-pills-grid emc-picker-options" role="group" aria-label="Best for temperature">
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'active' : ''}" data-temp="range_lt0" data-multi-val="range_lt0" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'true' : 'false'}">🏔️ &lt;0°C</button>
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'active' : ''}" data-temp="range0_2" data-multi-val="range0_2" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'true' : 'false'}">🧊 0–2°C</button>
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'active' : ''}" data-temp="range2_5" data-multi-val="range2_5" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'true' : 'false'}">❄️ 2–5°C</button>
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'active' : ''}" data-temp="range5_8" data-multi-val="range5_8" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'true' : 'false'}">🥶 5–8°C</button>
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'active' : ''}" data-temp="range8_12" data-multi-val="range8_12" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'true' : 'false'}">🌤️ 8–12°C</button>
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}">🍃 12–15°C</button>
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}">☀️ 15–18°C</button>
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}">🔥 &gt;18º</button>
+                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" title="Selecting this clears specific temperature selections">🌡️ ANY TEMP</button>
+                  </div>
+                  <div class="emc-picker-footer emc-picker-footer--split">
+                    <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="temp" style="padding:7px 10px;font-size:11px;">Clear to Any</button>
+                    <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- Best For Activity Pills (multi-select) -->
-            <div class="field-group">
-              <div class="field-label">Best For Activity <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
-              <div class="activity-pills-row" role="group" aria-label="Best for activity">
-                ${activityPillsHtml}
+            <!-- Best for activity (summary chip + multi-select picker) -->
+            <div class="field-group" id="best-activity-group">
+              <div class="field-label">Best for activity</div>
+              <div class="popover-anchor emc-picker-anchor">
+                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-activity-chip" aria-haspopup="dialog" aria-expanded="false">
+                  <span class="emc-picker-chip-value" id="best-activity-summary">🌟 Any activity</span>
+                  <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-activity-popover" style="left:0; top:calc(100% + 6px); width:min(420px, 94vw);">
+                  <div class="popover-header">
+                    <span>Best for activity</span>
+                    <button type="button" class="popover-close-btn" aria-label="Close activity picker">✕</button>
+                  </div>
+                  <div class="emc-picker-help">Select all that apply. Choosing a specific activity clears Any.</div>
+                  <div class="activity-pills-row emc-picker-options" role="group" aria-label="Best for activity">
+                    ${activityPillsHtml}
+                  </div>
+                  <div class="emc-picker-footer emc-picker-footer--split">
+                    <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="activity" style="padding:7px 10px;font-size:11px;">Clear to Any</button>
+                    <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -3548,8 +3631,8 @@
     // re-calls this on every classification change.
     syncBackpackZones();
 
-    // Live rebuild of the subcategory row for the FIRST active main category
-    // (reads the hidden inputs, so it is safe to call after every toggle).
+    // Live rebuild of the subcategory picker contents for the active main
+    // category (reads the hidden inputs, so it is safe to call after every toggle).
     const renderSubRow = () => {
       const subRow = topDoc.getElementById('categorySubRow');
       if (!subRow) return;
@@ -3567,6 +3650,66 @@
         subInput.value = tokens.join(';');
       }
       subRow.hidden = !activeMain;
+      if (typeof syncCategorySubSummaries === 'function') syncCategorySubSummaries();
+    };
+
+    const syncCategorySubSummaries = () => {
+      const catInput = topDoc.getElementById('edit-gear-category');
+      const subInput = topDoc.getElementById('edit-gear-subcategory');
+      const catSummary = topDoc.getElementById('gear-category-summary');
+      const subSummary = topDoc.getElementById('gear-subcategory-summary');
+      const subChip = topDoc.getElementById('gear-subcategory-chip');
+      const cats = window.globalSplitGearMultiValue(catInput ? catInput.value : '');
+      const activeMain = mainCats.find(c => cats.includes(c.id)) || null;
+      if (catSummary) catSummary.textContent = (activeMain && activeMain.label) || 'Choose category';
+      const tokens = window.globalSplitGearMultiValue(subInput ? subInput.value : '');
+      let subLabel = activeMain ? 'Choose subcategory' : 'Choose category first';
+      let subDisabled = !activeMain;
+      if (activeMain && (!activeMain.subs || !activeMain.subs.length)) {
+        subLabel = 'No subcategories';
+        subDisabled = true;
+        if (subInput && subInput.value) subInput.value = '';
+      } else if (activeMain && activeMain.subs && tokens.length) {
+        const tok = tokens[0];
+        const subId = String(tok).split('>').pop();
+        const s = activeMain.subs.find(x => x.id === subId);
+        if (s) subLabel = s.label;
+      }
+      if (subSummary) subSummary.textContent = subLabel;
+      if (subChip) subChip.disabled = subDisabled;
+      const subPop = topDoc.getElementById('gear-subcategory-popover');
+      if (subPop && subDisabled) subPop.classList.remove('open');
+    };
+
+    const syncTempActivitySummaries = () => {
+      const escTxt = (s) => String(s == null ? '' : s);
+      const tempInput = topDoc.getElementById('edit-gear-best-temp');
+      const tempSummary = topDoc.getElementById('best-temp-summary');
+      if (tempSummary) {
+        const vals = window.globalSplitGearMultiValue(tempInput ? tempInput.value : 'any');
+        const labels = vals.map(v => TEMP_LABELS[v] || v).filter(Boolean);
+        if (!labels.length || (labels.length === 1 && (vals[0] === 'any' || /any/i.test(labels[0])))) {
+          tempSummary.textContent = '🌡️ ' + (TEMP_LABELS.any || 'Any temp');
+        } else {
+          tempSummary.textContent = labels.slice(0, 2).join(', ') + (labels.length > 2 ? (' +' + (labels.length - 2)) : '');
+        }
+      }
+      const actInput = topDoc.getElementById('edit-gear-best-activity');
+      const actSummary = topDoc.getElementById('best-activity-summary');
+      if (actSummary) {
+        const vals = window.globalSplitGearMultiValue(actInput ? actInput.value : 'any');
+        const ACTIVITY_LABELS = { any: 'Any activity', walk: 'Walk', hiking: 'Hiking', cycling: 'Cycling', running: 'Running', custom: 'Custom' };
+        const customName = (() => {
+          try { if (window.CustomActivity && typeof window.CustomActivity.read === 'function') { const c = window.CustomActivity.read(); return c ? String(c.name || '').trim() : ''; } } catch (_) {}
+          return '';
+        })();
+        const labels = vals.map(v => (v === 'custom' ? (customName || 'Custom') : (ACTIVITY_LABELS[v] || v)));
+        if (!labels.length || (labels.length === 1 && vals[0] === 'any')) {
+          actSummary.textContent = '🌟 Any activity';
+        } else {
+          actSummary.textContent = labels.slice(0, 2).join(', ') + (labels.length > 2 ? (' +' + (labels.length - 2)) : '');
+        }
+      }
     };
 
     // Best For Temp is a Clothing-only field (user request): a sleeping pad,
@@ -3593,6 +3736,7 @@
         });
         globalSyncEditGearAdvBadges();
       }
+      if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
     };
 
     // PRIMARY main-category pills — SINGLE-select (user request): clicking
@@ -3629,6 +3773,7 @@
         // Backpack-as-gear: a swap to Essentials auto-selects Pack (first
         // sub) → open the drawer; away from it → hide.
         if (window._gearSyncBackpackSpecs) window._gearSyncBackpackSpecs();
+        if (typeof syncCategorySubSummaries === 'function') syncCategorySubSummaries();
         // Live-refresh the photo popover's empty-state emoji when the
         // category changes (it reads edit-gear-category at render time) — and
         // the avatar beside the name, which now shows that same emoji when the
@@ -3669,6 +3814,7 @@
         // Backpack-as-gear: picking the Pack sub opens the specs drawer
         // (manual path — the flag follows the sub token).
         if (window._gearSyncBackpackSpecs) window._gearSyncBackpackSpecs();
+        if (typeof syncCategorySubSummaries === 'function') syncCategorySubSummaries();
         _gearFieldsTouched = true;
       });
     }
@@ -3765,6 +3911,7 @@
         const groupEl = topDoc.querySelector('.temp-pills-grid');
         if (groupEl) window.globalToggleGearMultiPill(groupEl, tempVal, tempInput);
         globalSyncEditGearAdvBadges();
+        if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
         _gearFieldsTouched = true;
       });
     });
@@ -3776,6 +3923,7 @@
         const groupEl = topDoc.querySelector('.activity-pills-row');
         if (groupEl) window.globalToggleGearMultiPill(groupEl, actVal, actInput);
         globalSyncEditGearAdvBadges();
+        if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
         _gearFieldsTouched = true;
       });
     });
@@ -3900,6 +4048,47 @@
     }
 
     // Tags: the inline input is wired here (no inline onkeydown handler).
+    // Summary chip pickers (category/subcategory/temp/activity)
+    const _wirePickerChip = (chipId, popoverId) => {
+      const chip = topDoc.getElementById(chipId);
+      if (chip) chip.addEventListener('click', (e) => { if (chip.disabled) return; togglePopover(popoverId, e); });
+    };
+    _wirePickerChip('gear-category-chip', 'gear-category-popover');
+    _wirePickerChip('gear-subcategory-chip', 'gear-subcategory-popover');
+    _wirePickerChip('best-temp-chip', 'best-temp-popover');
+    _wirePickerChip('best-activity-chip', 'best-activity-popover');
+
+    topDoc.querySelectorAll('.emc-picker-clear[data-clear-multi]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const kind = btn.getAttribute('data-clear-multi');
+        if (kind === 'temp') {
+          const groupEl = topDoc.querySelector('.temp-pills-grid');
+          const input = topDoc.getElementById('edit-gear-best-temp');
+          if (groupEl && input) {
+            const cur = window.globalSplitGearMultiValue(input.value);
+            cur.forEach(v => { if (v && v !== 'any') window.globalToggleGearMultiPill(groupEl, v, input); });
+            if (!window.globalSplitGearMultiValue(input.value).includes('any')) window.globalToggleGearMultiPill(groupEl, 'any', input);
+          }
+        } else if (kind === 'activity') {
+          const groupEl = topDoc.querySelector('.activity-pills-row');
+          const input = topDoc.getElementById('edit-gear-best-activity');
+          if (groupEl && input) {
+            const cur = window.globalSplitGearMultiValue(input.value);
+            cur.forEach(v => { if (v && v !== 'any') window.globalToggleGearMultiPill(groupEl, v, input); });
+            if (!window.globalSplitGearMultiValue(input.value).includes('any')) window.globalToggleGearMultiPill(groupEl, 'any', input);
+          }
+        }
+        globalSyncEditGearAdvBadges();
+        if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
+        _gearFieldsTouched = true;
+        e.stopPropagation();
+      });
+    });
+
+    // Initial summary sync for new picker UI
+    if (typeof syncCategorySubSummaries === 'function') syncCategorySubSummaries();
+    if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
+
     const tagInputEl = topDoc.getElementById('edit-gear-tag-input');
     if (tagInputEl) {
       tagInputEl.addEventListener('keydown', (e) => {
