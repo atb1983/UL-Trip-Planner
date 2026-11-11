@@ -762,7 +762,16 @@
   }
   /* Summary chips + focused pickers (gear edit UX density pass) */
   .edit-modal-card .emc-picker-summary-row{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;}
-  .edit-modal-card .emc-picker-anchor{flex:1 1 180px;min-width:0;}
+  .edit-modal-card .emc-picker-summary-row > .emc-picker-anchor{flex:1 1 180px;min-width:0;}
+  /* Outside the summary row an anchor is content-sized. It used to inherit
+     `flex: 1 1 180px`, and inside a column .field-group that basis is
+     VERTICAL — so each Best-for chip sat in a 180px-tall empty box (the gaps
+     reported in the usage drawer). */
+  .edit-modal-card .emc-picker-anchor{flex:0 0 auto;min-width:0;}
+  /* Best for temp + Best for activity side by side, the same two-up rhythm as
+     Category & subcategory (user request). */
+  .edit-modal-card .emc-picker-pair-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;}
+  .edit-modal-card .emc-picker-pair-row > .field-group{flex:1 1 220px;min-width:0;}
   .edit-modal-card .emc-picker-chip{width:100%;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font:inherit;min-height:44px;box-sizing:border-box;}
   .edit-modal-card .emc-picker-chip:hover{border-color:rgba(6,182,212,0.35);background:rgba(6,182,212,0.06);}
   .edit-modal-card .emc-picker-chip:disabled{opacity:.55;cursor:not-allowed;}
@@ -3182,6 +3191,11 @@
           <!-- 7. Usage & details (always visible in the polished dialog) -->
           <div class="advanced-drawer open" id="advanced-drawer">
 
+            <!-- Best for temp + Best for activity share one row (user request:
+                 put the two pickers next to each other, as Category &
+                 subcategory does). Clothing hides the temp half on every other
+                 category, leaving activity at full width. -->
+            <div class="emc-picker-pair-row">
             <!-- Best for temp (summary chip + multi-select picker) — Clothing-only -->
             <div class="field-group" id="best-temp-group">
               <div class="field-label">Best for temp</div>
@@ -3239,6 +3253,7 @@
                 </div>
               </div>
             </div>
+            </div><!-- /.emc-picker-pair-row -->
 
             <!-- Tags -->
             <div class="field-group">
