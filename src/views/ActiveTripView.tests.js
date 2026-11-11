@@ -4460,6 +4460,37 @@ tester.group('Group 17 — canonical trip score: live-service penalties (widget 
   tester.assertEq(calm.deductions.length, 0, 'calm day has no deduction rows');
 });
 
+tester.group('Group 17-B — the score reads the draft forecast source (demo scenario, not the default clear payload)', function () {
+  // User report 2026-11: the hero hazards listed a HIGH 100% rain row for the
+  // trip window while the Trip Score card read 100 / "No deductions". The
+  // scorer fetched its own reading with a HARDCODED 'live' source while every
+  // other surface (advisories, hero, Conditions) fetched with
+  // draft.forecastSource — in demo mode that is the scenario being previewed
+  // (rain), so the ring graded the default clear payload instead. The draft's
+  // source now reaches the service, so the score and the hazards describe ONE
+  // forecast.
+  const seen = [];
+  const win = makeDefaultSandboxWindow();
+  win.__tdWeatherService = {
+    getWeatherData: function (query, force, source) {
+      seen.push(source);
+      return source === 'demo'
+        ? { current: { temp: 18, wind: 6, rain: 100, uvi: 1 } }
+        : { current: { temp: 18, wind: 6, rain: 0, uvi: 1 } };
+    },
+  };
+  const sb = runOrchestratorInSandbox(win);
+  const demo = sb.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'demo' });
+  tester.assert(seen[seen.length - 1] === 'demo',
+    'the scorer asks the service for the draft source (got ' + seen[seen.length - 1] + ')');
+  tester.assert(demo.score < 100 && demo.deductions.some(function (d) { return d.icon === '🌧️'; }),
+    'the demo scenario\'s 100% rain is charged instead of the default clear payload (got '
+      + demo.score + ')');
+  const live = sb.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  tester.assert(seen[seen.length - 1] === 'live', 'a live draft still asks for live');
+  tester.assertEq(live.score, 100, 'the live payload is graded as before');
+});
+
 tester.group('Group 17-C — the payload the caller displays is the one the score grades', function () {
   // User report: the Conditions card listed a 37 °C heatwave (HIGH) while the
   // Trip Score beside it read 100/100 "Well dialed". The card's payload is the

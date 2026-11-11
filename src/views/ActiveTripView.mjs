@@ -4141,7 +4141,14 @@ function atComputeTripScore(draft, wxOverride) {
       if (atIsPluginEnabled('weather')) {
         var ws = atWxService();
         if (ws && typeof ws.getWeatherData === 'function') {
-          wData = ws.getWeatherData(wxQuery, false, 'live');
+          // THE SCENARIO THE USER IS LOOKING AT, not always 'live'. The
+          // advisories, hero and Conditions card all fetch with
+          // draft.forecastSource (demo mode previews a scenario such as rain);
+          // hardcoding 'live' here scored the DEFAULT clear payload and printed
+          // 100/"No deductions" beside a 100% rain hazard from the same trip
+          // window (user report 2026-11: "fix that score"). `fcSource` above is
+          // the draft's own source, so score and hazards read ONE forecast.
+          wData = ws.getWeatherData(wxQuery, false, fcSource);
         }
       }
     } catch (_) {}
