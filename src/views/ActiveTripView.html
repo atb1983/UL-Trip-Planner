@@ -4804,7 +4804,11 @@
       linear-gradient(175deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
     border: 1px solid rgba(255,255,255,0.22);
     border-radius: 20px;
-    padding: 11px 26px;
+    /* Padding matches the card's own 14/18px outer margin rhythm: the old
+       26px sides inset the content further than the card sits from the
+       canvas, which read as a second frame and stole 12px the chip row
+       needed at mid widths. */
+    padding: 10px 20px;
     position: relative;
     overflow: hidden;
     margin: 14px 18px 14px 14px;
@@ -5827,12 +5831,12 @@
   .ha-roadmap {
     display: flex;
     align-items: center;
-    margin-top: 10px;
+    margin-top: 8px;
     gap: 8px;
     background: rgba(0, 0, 0, 0.25);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 14px;
-    padding: 6px;
+    padding: 5px;
     position: relative;
   }
   .ha-road-track {
@@ -5880,7 +5884,7 @@
     align-items: center;
     justify-content: center;
     gap: 5px;
-    padding: 8px 10px 7px;
+    padding: 6px 10px;
     border-radius: 12px;
     background: transparent;
     border: 1px solid transparent;
@@ -6502,9 +6506,9 @@
        floor + the CTA no longer fit one line, the CTA drops to its own line
        (the ≤900px query already wraps here) instead of crushing the pill. */
     flex-wrap: wrap;
-    gap: 16px;
-    margin-top: 12px;
-    padding-top: 10px;
+    gap: 12px;
+    margin-top: 10px;
+    padding-top: 8px;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
   .hf-hint {
@@ -9195,7 +9199,7 @@
        centered against its milestone instead of wrapping independently. */
     .ha-roadmap { gap: 4px; padding: 4px; }
     .ha-road-track { flex-basis: 18px; height: 3px; }
-    .ha-step { min-width: 0; padding: 8px 5px; gap: 4px; }
+    .ha-step { min-width: 0; padding: 6px 5px; gap: 4px; }
     .ha-step .ha-sl { font-size: 10px; }
     .ha-step .ha-ss { font-size: 8px; }
     /* Narrow footer: stack the hint above the CTA, let the morphing CTA
