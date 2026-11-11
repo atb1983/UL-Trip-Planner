@@ -45,6 +45,25 @@ const COLLECTION = 'planned_trips';
  */
 const PLANNED_TRIP_TYPES = new Set(['trip', 'business', 'race', 'training']);
 
+function _cleanOccurrenceLinks(raw) {
+  if (!Array.isArray(raw)) return null;
+  var out = [];
+  for (var i = 0; i < raw.length && out.length < 400; i++) {
+    var it = raw[i];
+    if (!it || typeof it !== 'object') continue;
+    var date = (typeof it.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(it.date.trim())) ? it.date.trim()
+      : (typeof it.occurrenceKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(it.occurrenceKey.trim()) ? it.occurrenceKey.trim() : '');
+    if (!date) continue;
+    var row = { date: date };
+    if (it.logId) row.logId = String(it.logId).trim().slice(0, 120);
+    if (it.archiveId) row.archiveId = String(it.archiveId).trim().slice(0, 120);
+    if (it.completedAt) row.completedAt = String(it.completedAt).slice(0, 40);
+    if (it.status) row.status = String(it.status).trim().slice(0, 40);
+    out.push(row);
+  }
+  return out.length ? out : null;
+}
+
 function toPlannedTripDto(doc) {
   if (!doc || typeof doc !== 'object') return null;
   const id = doc.id != null ? String(doc.id) : '';
@@ -66,7 +85,13 @@ function toPlannedTripDto(doc) {
   if (typeof doc.durationDays === 'number' && isFinite(doc.durationDays)) dto.durationDays = doc.durationDays;
   if (typeof doc.distanceKm === 'number' && isFinite(doc.distanceKm)) dto.distanceKm = doc.distanceKm;
   if (typeof doc.elevationGain === 'number' && isFinite(doc.elevationGain)) dto.elevationGain = doc.elevationGain;
-  if (doc.location) dto.location = doc.location;
+  if (doc.location) doc.location = doc.location;
+  if (doc.linkedLogId) dto.linkedLogId = String(doc.linkedLogId);
+  if (doc.sourceLogId) dto.sourceLogId = String(doc.sourceLogId);
+  if (doc.startedAt) dto.startedAt = String(doc.startedAt);
+  if (doc.completedAt) dto.completedAt = String(doc.completedAt);
+  var occLinks = _cleanOccurrenceLinks(doc.occurrenceLinks || doc.completedOccurrences);
+  if (occLinks) dto.occurrenceLinks = occLinks;
   var description = doc.description || doc.notes;
   if (description) dto.description = String(description);
   return dto;
@@ -99,6 +124,12 @@ function toDocument(trip, userId, now) {
   if (typeof trip.distanceKm === 'number') doc.distanceKm = trip.distanceKm;
   if (typeof trip.elevationGain === 'number') doc.elevationGain = trip.elevationGain;
   if (trip.location) doc.location = String(trip.location).trim();
+  if (trip.linkedLogId) doc.linkedLogId = String(trip.linkedLogId).trim().slice(0, 120);
+  if (trip.sourceLogId) doc.sourceLogId = String(trip.sourceLogId).trim().slice(0, 120);
+  if (trip.startedAt) doc.startedAt = String(trip.startedAt).slice(0, 40);
+  if (trip.completedAt) doc.completedAt = String(trip.completedAt).slice(0, 40);
+  var occLinks = _cleanOccurrenceLinks(trip.occurrenceLinks || trip.completedOccurrences);
+  if (occLinks) doc.occurrenceLinks = occLinks;
   var description = trip.description != null ? trip.description : trip.notes;
   if (description) doc.description = String(description).trim();
   return doc;
@@ -167,6 +198,11 @@ function createPlannedTripsHandler({ getDb, now = () => new Date() }) {
               remind: doc.remind,
               status: doc.status,
               recurrence: doc.recurrence,
+              linkedLogId: doc.linkedLogId,
+              sourceLogId: doc.sourceLogId,
+              startedAt: doc.startedAt,
+              completedAt: doc.completedAt,
+              occurrenceLinks: doc.occurrenceLinks,
             },
             $unset: { notes: "" },
             $setOnInsert: { userId, id: doc.id, createdAt: doc.createdAt },

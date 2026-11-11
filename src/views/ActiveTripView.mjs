@@ -17214,6 +17214,13 @@ function atComposeArchiveEntry(draftOrEntry, result) {
     var isPrebuiltEntry = arguments.length < 2 && !!(draftOrEntry && draftOrEntry.missionParams);
     if (isPrebuiltEntry) {
       logEntry = draftOrEntry;
+      try {
+        var _srcFacts = (arguments.length >= 2 && result && typeof result === 'object') ? result : {};
+        if (logEntry && typeof logEntry === 'object') {
+          if (!logEntry.sourcePlannedTripId) logEntry.sourcePlannedTripId = _srcFacts.sourcePlannedTripId || _srcFacts.plannedTripId || (logEntry.missionParams && (logEntry.missionParams.sourcePlannedTripId || logEntry.missionParams.plannedTripId)) || '';
+          if (!logEntry.sourceOccurrenceDate) logEntry.sourceOccurrenceDate = _srcFacts.sourceOccurrenceDate || _srcFacts.occurrenceKey || _srcFacts.occurrenceDate || (logEntry.missionParams && (logEntry.missionParams.sourceOccurrenceDate || logEntry.missionParams.occurrenceKey || logEntry.missionParams.occurrenceDate)) || '';
+        }
+      } catch (_) {}
     }
     if (!logEntry) {
       var draft = draftOrEntry;
@@ -17301,6 +17308,8 @@ function atComposeArchiveEntry(draftOrEntry, result) {
         ascent: _archAsc,
         elevationGain: _archAsc,
         durationDays: _archDays,
+        sourcePlannedTripId: _archFirst(_facts.sourcePlannedTripId, _facts.plannedTripId, missionParams.sourcePlannedTripId, missionParams.plannedTripId),
+        sourceOccurrenceDate: _archFirst(_facts.sourceOccurrenceDate, _facts.occurrenceKey, _facts.occurrenceDate, missionParams.sourceOccurrenceDate, missionParams.occurrenceKey, missionParams.occurrenceDate),
       };
     }
     // THE PACKED BASE WEIGHT, from the pack itself (grams, carry only).
@@ -17646,6 +17655,7 @@ function atComposeArchiveEntry(draftOrEntry, result) {
     // must not block completion, and an offline finish queues the same entry
     // for replay instead of dropping it.
     atPersistArchivedTrip(logEntry);
+    atResolvePlannedTripAfterArchive(logEntry);
     // Consume the per-trip pitch-shown marker NOW that the entry is actually
     // archived, so the NEXT trip starts fresh (never leaks across trips).
     // Consumption lives here rather than in atComposeArchiveEntry because
@@ -17657,6 +17667,48 @@ function atComposeArchiveEntry(draftOrEntry, result) {
       }
     } catch (_) {}
   } catch (_) { /* archival is best-effort — never block completion */ }
+}
+
+/** Resolve a planned calendar event after a trip is logged/archived.
+ *  Carries the linkage so the planned intent and logged fact don't appear as duplicates. */
+function atResolvePlannedTripAfterArchive(logEntry) {
+  try {
+    if (!logEntry || typeof logEntry !== 'object') return;
+    var plannedId = String(logEntry.sourcePlannedTripId || (logEntry.missionParams && logEntry.missionParams.sourcePlannedTripId) || '').trim().split('@occ@')[0];
+    if (!plannedId) return;
+    var PT = (typeof window !== 'undefined') ? window.PlannedTrips : null;
+    if (!PT || typeof PT.get !== 'function' || typeof PT.save !== 'function') return;
+    var rec = PT.get(plannedId);
+    if (!rec || typeof rec !== 'object') return;
+    var patch = {};
+    for (var k in rec) { if (Object.prototype.hasOwnProperty.call(rec, k)) patch[k] = rec[k]; }
+    var logId = String(logEntry.archiveId || logEntry.id || logEntry._id || '').trim();
+    var completedAt = (logEntry.completedAt ? new Date(logEntry.completedAt).toISOString() : new Date().toISOString());
+    var occDate = String(logEntry.sourceOccurrenceDate || (logEntry.missionParams && logEntry.missionParams.sourceOccurrenceDate) || '').trim();
+    if (!occDate && logEntry.startTs) {
+      try { var d = new Date(logEntry.startTs); if (!isNaN(d.getTime())) occDate = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); } catch (_) {}
+    }
+    var hasRecurrence = !!(patch.recurrence && patch.recurrence.freq);
+    if (hasRecurrence && occDate) {
+      var links = Array.isArray(patch.occurrenceLinks) ? patch.occurrenceLinks.slice() : [];
+      var found = false;
+      for (var i = 0; i < links.length; i++) {
+        if (links[i] && String(links[i].date || links[i].occurrenceKey || '') === occDate) {
+          links[i] = Object.assign({}, links[i], { date: occDate, logId: logId || links[i].logId, completedAt: completedAt, status: 'completed' });
+          found = true; break;
+        }
+      }
+      if (!found) links.push({ date: occDate, logId: logId, completedAt: completedAt, status: 'completed' });
+      patch.occurrenceLinks = links;
+      // Keep series status meaningful; do not mark whole recurring series completed.
+      if (patch.status === 'inProgress') patch.status = 'planned';
+    } else {
+      patch.status = 'completed';
+      if (logId) patch.linkedLogId = logId;
+      patch.completedAt = completedAt;
+    }
+    PT.save(patch);
+  } catch (_) { /* best-effort — never block archive */ }
 }
 
 /** Persist an archived entry to the account (RPC `saveTripLog` → `trip_logs`).

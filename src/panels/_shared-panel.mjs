@@ -1837,6 +1837,12 @@ function _tripDetailNum(trip, keys) {
     var km = _spTripKm(record, null);
     if (km === null) km = num(mp.estimatedDistance);
     if (km !== null && km > 0) seed.estimatedDistance = km;
+    // Planned-event linkage: when starting from a calendar/planned event, carry
+    // its identity so completion can resolve the source intent (not duplicate).
+    var sourcePlannedTripId = str(record.sourcePlannedTripId, record.plannedTripId, mp.sourcePlannedTripId);
+    if (sourcePlannedTripId) seed.sourcePlannedTripId = sourcePlannedTripId;
+    var sourceOccurrenceDate = str(record.sourceOccurrenceDate, record.occurrenceKey, record.occurrenceDate, mp.sourceOccurrenceDate, mp.occurrenceKey);
+    if (sourceOccurrenceDate) seed.sourceOccurrenceDate = sourceOccurrenceDate;
     return seed;
   }
 
@@ -1874,11 +1880,30 @@ function _tripDetailNum(trip, keys) {
    * read inside the callback would seed from nothing mid-trip. Callers that
    * pass the live draft resolve it before calling here.
    */
+  function _markPlannedTripStarted(sourcePlannedTripId, sourceOccurrenceDate) {
+    try {
+      var PT = window.PlannedTrips;
+      if (!PT || typeof PT.get !== 'function' || typeof PT.save !== 'function') return;
+      var rec = PT.get(sourcePlannedTripId);
+      if (!rec || typeof rec !== 'object') return;
+      var patch = {};
+      for (var k in rec) { if (Object.prototype.hasOwnProperty.call(rec, k)) patch[k] = rec[k]; }
+      // Mark intent as started/in progress (per-occurrence for recurring handled on completion; base moves to inProgress).
+      if (patch.status !== 'completed' && patch.status !== 'cancelled') patch.status = 'inProgress';
+      if (!patch.startedAt) patch.startedAt = new Date().toISOString();
+      PT.save(patch);
+    } catch (_) { /* best-effort */ }
+  }
   function planTripFromRecord(record, opts) {
     if (typeof window === 'undefined') return;
     opts = opts || {};
     try {
       var seed = tripDesignerSeed(record);
+      if (opts.sourcePlannedTripId && !seed.sourcePlannedTripId) seed.sourcePlannedTripId = String(opts.sourcePlannedTripId);
+      if (opts.sourceOccurrenceDate && !seed.sourceOccurrenceDate) seed.sourceOccurrenceDate = String(opts.sourceOccurrenceDate);
+      if (seed.sourcePlannedTripId && opts.markPlannedStarted !== false && !opts.startSimilar) {
+        _markPlannedTripStarted(seed.sourcePlannedTripId, seed.sourceOccurrenceDate);
+      }
       var proceed = function () {
         try {
           // Prefill seam: the next mount HYDRATES this seed instead of mounting
@@ -2097,11 +2122,13 @@ function _tripDetailNum(trip, keys) {
     return false;
   }
 
-  function _tripDetailReplan(trip) {
+  function _tripDetailReplan(trip, actionOpts) {
     if (!trip || typeof window === 'undefined') return;
+    actionOpts = actionOpts || {};
     // A trip that is ALREADY RUNNING is not replanned or started again: the
     // button resumes it (user request 2026-11).
     if (_tripIsCurrent(trip) && _resumeRunningTrip()) return;
+    var isPast = _tripIsPast(trip);
     // THE GATE. Beyond the forecast window there is nothing to start a trip
     // against, so refuse in words rather than opening a designer for a departure
     // no forecast can describe.
@@ -2109,7 +2136,10 @@ function _tripDetailNum(trip, keys) {
     if (tooSoonBy > 0) { _tripStartTooSoonDialog(trip, tooSoonBy); return; }
     planTripFromRecord(trip, {
       mountCanvas: true,
-      toast: t('panel.history.replanToast', 'Trip details loaded — review and replan.')
+      toast: t('panel.history.replanToast', 'Trip details loaded — review and replan.'),
+      sourcePlannedTripId: actionOpts.sourcePlannedTripId || '',
+      sourceOccurrenceDate: actionOpts.sourceOccurrenceDate || '',
+      startSimilar: !!(actionOpts.startSimilar || isPast || actionOpts.isLogged)
     });
   }
 
@@ -2128,6 +2158,8 @@ function _tripDetailNum(trip, keys) {
     var isCurrent = _tripIsCurrent(trip);
     var isPast = _tripIsPast(trip);
     var isLoggedTrip = !!(opts.isLogged || (trip && (trip._isLoggedTrip || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt || trip.source === 'history' || trip.source === 'trip_log' || trip.source === 'mission_history')));
+    var sourcePlannedTripId = String((opts && (opts.sourcePlannedTripId || opts.plannedTripId)) || (trip && (trip.sourcePlannedTripId || trip.plannedTripId || trip.baseId || trip.id)) || '').split('@occ@')[0];
+    var sourceOccurrenceDate = String((opts && (opts.sourceOccurrenceDate || opts.occurrenceKey || opts.occurrenceDate)) || (trip && (trip.sourceOccurrenceDate || trip.occurrenceKey || trip.occurrenceDate)) || '');
     var startLabel = isCurrent
       ? '▶ ' + _esc(t('panel.history.resumeTrip', 'Resume trip'))
       : (isPast
@@ -2259,7 +2291,15 @@ function _tripDetailNum(trip, keys) {
       }
       var replanBtn = overlay.querySelector('.trip-detail-replan');
       if (replanBtn) {
-        replanBtn.addEventListener('click', function () { closeMore(); _tripDetailReplan(trip); });
+        replanBtn.addEventListener('click', function () {
+          closeMore();
+          _tripDetailReplan(trip, {
+            sourcePlannedTripId: (!isPast && !isCurrent && !isLoggedTrip) ? sourcePlannedTripId : '',
+            sourceOccurrenceDate: (!isPast && !isCurrent && !isLoggedTrip) ? sourceOccurrenceDate : '',
+            startSimilar: !!(isPast || isLoggedTrip),
+            isLogged: isLoggedTrip
+          });
+        });
       }
     }
     return overlay;
