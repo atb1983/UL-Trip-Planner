@@ -898,10 +898,12 @@
     var distText = minDist != null ? (minDist + ' km') : '—';
 
     var html = '<div class="panel-condensed panel-hero-tint--pink">' +
-      '<div class="panel-condensed-header">' +
+      '<div class="panel-condensed-header fav-condensed-header">' +
         '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('favourites', '⭐') : '⭐') + '</div>' +
-'<div class="panel-condensed-title">' + S.t('panel.favourites.condensedTitle', 'Saved Favourites') + '</div>' +
-        '<div class="panel-condensed-sub">' + (hasHome ? '📍 ' + _esc(home.name) + ' · ' + total + ' saved locations' : 'Set your home base to add favourites') + '</div>' +
+        '<div class="fav-condensed-header-text">' +
+          '<div class="panel-condensed-title">' + S.t('panel.favourites.condensedTitle', 'Saved Favourites') + '</div>' +
+          '<div class="panel-condensed-sub">' + (hasHome ? '📍 ' + _esc(home.name) + ' · ' + total + ' saved locations' : 'Set your home base to add favourites') + '</div>' +
+        '</div>' +
       '</div>' +
       '<div class="panel-mini-stats">' +
         '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">Saved</div></div>' +

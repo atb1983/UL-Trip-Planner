@@ -48,6 +48,13 @@
 .fav-v2-toolbar > *{margin-top:0;margin-bottom:0}
 .fav-v2-toolbar button,.fav-v2-toolbar input,.fav-v2-toolbar label{margin:0}
 
+/* Condensed header: title on line 1, location/count on line 2 */
+.fav-v2-condensed .fav-condensed-header,.panel-condensed.panel-hero-tint--pink .fav-condensed-header{display:flex;align-items:center;gap:12px;padding:18px 20px 10px}
+.fav-v2-condensed .fav-condensed-header .panel-condensed-emoji,.panel-condensed.panel-hero-tint--pink .fav-condensed-header .panel-condensed-emoji{margin-bottom:0;flex-shrink:0}
+.fav-v2-condensed .fav-condensed-header-text,.panel-condensed.panel-hero-tint--pink .fav-condensed-header-text{display:flex;flex-direction:column;min-width:0;gap:2px}
+.fav-v2-condensed .fav-condensed-header-text .panel-condensed-sub,.panel-condensed.panel-hero-tint--pink .fav-condensed-header-text .panel-condensed-sub{margin-top:0;line-height:1.35}
+
+
 .fav-v2-search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:120px;height:36px}
 .fav-v2-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)}
 
