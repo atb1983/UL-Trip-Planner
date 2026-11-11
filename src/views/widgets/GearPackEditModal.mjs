@@ -280,14 +280,18 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em[data-gp-em-mode="summary"] .gp-em-side{display:none;} ' +
     '.gp-em[data-gp-em-mode="packmap"] .gp-em-body{grid-template-columns:minmax(0,1fr);} ' +
     '.gp-em[data-gp-em-mode="summary"] .gp-em-body{grid-template-columns:minmax(0,1fr);} ' +
-    '.gp-em-foot{display:flex;align-items:stretch;justify-content:stretch;gap:14px;padding:12px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
+    '.gp-em-foot{display:flex;align-items:stretch;justify-content:stretch;gap:10px;padding:8px 16px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
     /* THE LOAD MAP'S EXPORT, in the pack's one action row (user request: move the
        export PDF to `.gp-em-foot`). The pill itself is the map's own
        `.glm-export` — that sheet is mounted with the map — so only the footer's
        touch floor and alignment are stated here. */
-    '.gp-em-foot .gp-em-foot-export{flex:0 0 auto;align-self:center;display:flex;} .gp-em-foot .gp-em-foot-export .glm-export{min-height:44px;margin-left:0;align-self:center;} ' +
-    '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;flex-direction:row;align-items:center;gap:16px;padding:10px 14px;} ' +
-    '.gp-em-foot .gw-pp-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:200px;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:nowrap;padding:11px 18px;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
+    '.gp-em-foot .gp-em-foot-export{flex:0 0 auto;align-self:center;display:flex;} .gp-em-foot .gp-em-foot-export .glm-export{min-height:44px;margin-left:0;align-self:center;} .gp-em-foot--review .gw-progress-card{grid-template-columns:minmax(140px,1fr) auto auto;} ' +
+    // COMPACT FOOTER (2026-11): one row, not three stacked bands. The status
+    // and track share the left cell, the two bulk writes sit beside them, and
+    // Confirm owns the right edge. The 44px control floor stays on every
+    // button; what shrinks is the padding and the space BETWEEN bands.
+    '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;display:grid;grid-template-columns:minmax(140px,1fr) auto minmax(190px,240px);align-items:center;gap:10px;padding:6px 10px;} ' +
+    '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:nowrap;padding:8px 14px;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
     /* THE ACTIONS ROW IS ONE ROW, and always was meant to be: `.gw-pp-actions` had
        NO base rule at all, so its four buttons were inline-blocks that wrapped the
        moment their labels stopped fitting — which is why the footer changed shape
@@ -295,8 +299,8 @@ function injectGearPackEditModalStyles(doc) {
        so the group reads as one control rather than a ragged list.
        `min-width:0` is load-bearing: without it a flex item refuses to shrink below
        its content, so the row still overflows instead of fitting. */
-    '.gp-em-foot .gw-pp-actions{display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;width:100%;} ' +
-    '.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;} ' +
+    '.gp-em-foot .gw-pp-actions{display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;width:auto;flex:0 0 auto;} ' +
+    '.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;} ' +
     /* The LABEL is its own box so it can ellipsis. On a flex button the bare text
        node becomes an anonymous flex item and `text-overflow` never applies to it,
        so without this span the guard below is silently inert and the row overflows
@@ -320,7 +324,7 @@ function injectGearPackEditModalStyles(doc) {
     // …and `flex-wrap`, because a row of three buttons on a phone is three
     // targets fighting for 320px. Wrapping puts the OK on its own line — a gap
     // is honest, an overlap is not.
-    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
+    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{display:flex;justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
     /* The review steps (How to Pack · Summary) keep the progress card and one short
        Done button, so the confirm column does not need its 200px hold for a CTA
        caption — letting it shrink keeps the progress line the wide element. */
@@ -482,7 +486,7 @@ function injectGearPackEditModalStyles(doc) {
        still has 484px at 640px and needs no help — and stretching it would
        undo the content-sized OK the tests pin for this footer. The ≤600 block below
        still covers both cards, as it always did. */
-    '@media (max-width:768px){.gp-em-foot .gw-progress-card:not(.gp-em-foot--ack){flex-direction:column;align-items:stretch;gap:10px;}} ' +
+    '@media (max-width:768px){.gp-em-foot .gw-progress-card:not(.gp-em-foot--ack){flex-direction:column;display:flex;align-items:stretch;gap:8px;}} ' +
     '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:1 1 0;font-family:inherit;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. BOTH action rows take this rule: the dead-weight row has longer labels still (\u201cShow unused only\u201d, \u201cMark all as used\u201d), so the glyph is even less affordable beside them. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico,.gp-em-foot .gp-em-dw-acts .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. BOTH action rows take this rule too: below 400px the dead-weight row keeps its four labels (the longest pair included) in the same way the checklist row does — by keeping their whole text and scrolling. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar,.gp-em-foot .gp-em-dw-acts::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
   try { doc.head.appendChild(style); } catch (_) {}
   return true;
@@ -1875,11 +1879,11 @@ function renderGearPackEditFooter(footEl, context) {
     '<div class="gw-pp-col">' +
       '<div class="gw-pp-top"><span class="gw-pp-status">' + progressStatus + '</span></div>' +
       '<div class="gw-pp-track"><div class="gw-pp-fill' + (shownPacked === 0 ? ' warn' : '') + '" style="width:' + shownPct + '%;"></div></div>' +
-      '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"' +
-        (actionsDisabled ? ' title="' + esc(emptyHint) + '"' : '') + '>' +
-        '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco(ICO_PACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></button>' +
-        '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco(ICO_UNPACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></button>' +
-      '</div>' +
+    '</div>' +
+    '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"' +
+      (actionsDisabled ? ' title="' + esc(emptyHint) + '"' : '') + '>' +
+      '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco(ICO_PACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></button>' +
+      '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco(ICO_UNPACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></button>' +
     '</div>' +
     '<div class="gw-confirm-wrap">' +
       '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
