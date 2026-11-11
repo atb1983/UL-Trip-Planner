@@ -2070,12 +2070,16 @@ function _tripDetailNum(trip, keys) {
         : '🚀 ' + _esc(t('panel.history.replan', 'Start trip')));
     var moreLabel = t('panel.tripDetail.moreActions', 'More actions');
     var canEdit = !!(opts && typeof opts.onEdit === 'function' && (opts.canEdit === true || (opts.canEdit !== false && !isPast)));
+    var canDelete = !!(opts && typeof opts.onDelete === 'function' && (opts.canDelete === true || opts.canDelete !== false));
     var menuHtml = '';
     if (canEdit) {
       menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-edit" data-trip-detail-edit="1" role="menuitem">✏️ ' + _esc(t('panel.tripDetail.editEvent', 'Edit event')) + '</button>';
     }
     menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-calendar" data-trip-detail-calendar="1" role="menuitem">📅 ' + _esc(t('panel.history.calendar', 'Add to Google Calendar')) + '</button>';
     menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-share" data-trip-detail-share="1" role="menuitem">📤 ' + _esc(t('panel.history.share', 'Share')) + '</button>';
+    if (canDelete) {
+      menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-more-item--danger trip-detail-delete" data-trip-detail-delete="1" role="menuitem">🗑️ ' + _esc(t('panel.tripDetail.deleteEvent', 'Delete event')) + '</button>';
+    }
     var actionsHtml = '<div class="trip-detail-actions" data-trip-detail-actions="1">'
       + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">' + startLabel + '</button>'
       + '<div class="trip-detail-actions-more">'
@@ -2121,6 +2125,53 @@ function _tripDetailNum(trip, keys) {
           try {
             if (opts && typeof opts.onEdit === 'function') opts.onEdit(trip);
           } catch (_) { /* caller owns edit flow */ }
+        });
+      }
+      var deleteBtn = overlay.querySelector('.trip-detail-delete');
+      if (deleteBtn) {
+        deleteBtn.addEventListener('click', function () {
+          closeMore();
+          try {
+            var name = tripDisplayName(trip);
+            var title = t('panel.tripDetail.deleteEventTitle', 'Delete event?');
+            var body = t('panel.tripDetail.deleteEventBody', 'Delete “{name}”? This cannot be undone.').replace('{name}', name);
+            var confirmLabel = t('panel.tripDetail.deleteEventConfirm', 'Delete');
+            var cancelLabel = t('panel.tripDetail.deleteEventCancel', 'Cancel');
+            var modalId = 'trip-detail-delete-confirm';
+            function doDelete() {
+              try { if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal(modalId); } catch (_) {}
+              try { if (opts && typeof opts.onDelete === 'function') opts.onDelete(trip); } catch (_) {}
+            }
+            if (typeof window.globalShowSharedModal === 'function') {
+              var modal = null;
+              try {
+                modal = window.globalShowSharedModal({
+                  id: modalId,
+                  icon: '🗑️',
+                  title: title,
+                  localMount: true,
+                  bodyHtml: '<div class="trip-detail-delete-confirm">'
+                    + '<p class="trip-detail-delete-msg">' + _esc(body) + '</p>'
+                    + '<div class="trip-detail-delete-actions">'
+                    + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-trip-detail-delete-cancel="1">' + _esc(cancelLabel) + '</button>'
+                    + '<button type="button" class="panel-btn panel-btn-sm trip-detail-delete-confirm-btn" data-trip-detail-delete-confirm="1">' + _esc(confirmLabel) + '</button>'
+                    + '</div></div>'
+                });
+              } catch (_) { modal = null; }
+              // Wire confirmation buttons on the modal overlay.
+              setTimeout(function () {
+                try {
+                  var root = modal || document.querySelector('[data-shared-modal-id="' + modalId + '"], #' + modalId) || document.body;
+                  var ok = root.querySelector('[data-trip-detail-delete-confirm]');
+                  var cancel = root.querySelector('[data-trip-detail-delete-cancel]');
+                  if (cancel) cancel.addEventListener('click', function () { try { window.globalCloseSharedModal(modalId); } catch (_) {} }, { once: true });
+                  if (ok) ok.addEventListener('click', function () { doDelete(); }, { once: true });
+                } catch (_) {}
+              }, 0);
+            } else {
+              // No shared modal seam available; do not delete without confirmation.
+            }
+          } catch (_) { /* best-effort */ }
         });
       }
       var shareBtn = overlay.querySelector('.trip-detail-share');
