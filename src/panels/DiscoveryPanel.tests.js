@@ -131,6 +131,17 @@ function run() {
     src.indexOf('unsaveBtn.hidden = savedCount === 0') !== -1,
     'bulk bar hides the action that would no-op for the current selection');
 
+  // Radius is a persistent filter, and growing it must fetch the wider area
+  // rather than only hiding rows (the old behaviour looked broken: choosing
+  // 100 km left the 50 km result set untouched).
+  t.assert(src.indexOf('function _applyDiscRadiusFilter') !== -1 &&
+    src.indexOf('_applyDiscRadiusFilter(_readDiscoveryRadius())') !== -1,
+    'scan radius is a render-level filter re-applied on every mount');
+  t.assert(src.indexOf("classList.toggle('disc-radius-hidden'") !== -1 &&
+    src.indexOf('nextKm > prevKm') !== -1 &&
+    src.indexOf("scanBtn.click()") !== -1,
+    'a larger radius re-runs the canonical scan, so new area is actually fetched');
+
   // Selection is not permanent chrome: the checkbox is revealed by hovering
   // the card/row or by keyboard focus, stays visible when checked, and is
   // always visible on touch (no hover state).
@@ -144,6 +155,13 @@ function run() {
   t.assert(/\.panel-bulk-lead\{display:flex;[^}]*gap:10px/.test(css) &&
     /\.panel-bulk-bar \[hidden\]\{display:none\}/.test(css),
     'bulk bar lays out count + select-all on one line and removes hidden actions');
+  t.assert(css.indexOf('.disc-search-split{') !== -1 &&
+    css.indexOf('border:1px solid rgba(249,115,22,0.45)') !== -1 &&
+    css.indexOf('.disc-search-split .disc-hero-add-btn.panel-btn-primary,') !== -1,
+    'split search control owns a single outer border (inner buttons carry none)');
+  t.assert(css.indexOf('outline-offset:-3px') !== -1 &&
+    css.indexOf('.disc-card-item.disc-radius-hidden{display:none !important}') !== -1,
+    'focus rings stay visible inside the clipped split control; radius rows hide by class');
   t.assert(/@media \(hover: none\)\{\s*\.disc-row-cb \.panel-card-chk\{opacity:1/.test(css),
     'touch devices keep the table checkbox visible (no hover state)');
 
