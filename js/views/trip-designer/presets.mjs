@@ -270,8 +270,13 @@ globalThis.tdWirePresetPopovers = function tdWirePresetPopovers(canvasEl) {
  */
 globalThis.tdTuneSuggestionShape = function tdTuneSuggestionShape(sug, history) {
   if (!sug) return sug;
-  var tunedDur = (history && typeof history.avgDuration === 'number' && history.avgDuration > 0)
-    ? tdTuneSuggestionDuration(sug.durationDays, history.avgDuration)
+  var avgDur = (history && typeof history.avgDuration === 'number' && history.avgDuration > 0) ? history.avgDuration : 0;
+  try {
+    var prof = history && history.activityProfiles && sug.activity ? history.activityProfiles[String(sug.activity).toLowerCase()] : null;
+    if (prof && typeof prof.avgDuration === 'number' && prof.avgDuration > 0) avgDur = prof.avgDuration;
+  } catch (_) {}
+  var tunedDur = avgDur > 0
+    ? tdTuneSuggestionDuration(sug.durationDays, avgDur)
     : sug.durationDays;
   if (typeof sug.destDistance === 'number' && sug.destDistance > 0) {
     sug.distance = tdRoundDistanceKm(sug.destDistance);
@@ -605,11 +610,15 @@ globalThis.tdApplyIdeasGate = function tdApplyIdeasGate(canvasEl) {
   return state;
 };
 
-function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes) {
+function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes, history) {
   activity = String(activity || '').toLowerCase();
   if (!activity) return [];
   var intensity = (typeof tdIntensityFor === 'function') ? tdIntensityFor(activity) : '';
   var rot = (deal || 0);
+  var prof = null;
+  try {
+    prof = history && history.activityProfiles ? history.activityProfiles[activity] : null;
+  } catch (_) { prof = null; }
 
   var templatesByActivity = {
     run: [
@@ -659,6 +668,82 @@ function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes) 
     { name: 'Adventure', tripName: 'Adventure', durationDays: 2, distance: 20, packWeight: 6, icon: '🌍', theme: 'Adventure' },
     { name: 'Explore', tripName: 'Explore', durationDays: 1, distance: 15, packWeight: 6, icon: '🌍', theme: 'Explore' }
   ];
+  // Clone so we can rank per-user without mutating the shared template list.
+  templates = templates.map(function (t) { return Object.assign({}, t); });
+
+  // Learn from completed trips for this activity (sub-activity tailoring):
+  // prefer templates similar to the user's usual distances/durations and to
+  // keywords found in their past trip names (e.g. 5K, fartlek, sunrise, long).
+  if (prof && prof.count > 0) {
+    var nameBlob = '';
+    try {
+      var names = Array.isArray(prof.names) ? prof.names : [];
+      for (var ni = 0; ni < names.length; ni++) nameBlob += ' ' + String(names[ni] || '').toLowerCase();
+    } catch (_) {}
+    function _kwScore(text) {
+      var t = String(text || '').toLowerCase();
+      var score = 0;
+      var kws = [
+        '5k', '10k', 'half', 'marathon', 'fartlek', 'interval', 'tempo', 'easy', 'quick',
+        'long', 'sunrise', 'sunset', 'training', 'recovery', 'commute', 'coffee', 'hill',
+        'spin', 'summit', 'overnight', 'weekend', 'nature'
+      ];
+      for (var ki = 0; ki < kws.length; ki++) {
+        var kw = kws[ki];
+        if (nameBlob.indexOf(kw) !== -1 && t.indexOf(kw) !== -1) score += 4;
+      }
+      return score;
+    }
+    var avgDist = (typeof prof.avgDistance === 'number' && prof.avgDistance > 0) ? prof.avgDistance : 0;
+    var avgDur = (typeof prof.avgDuration === 'number' && prof.avgDuration > 0) ? prof.avgDuration : 0;
+    for (var ti = 0; ti < templates.length; ti++) {
+      var tpl = templates[ti];
+      var score = 0;
+      var label = (tpl.name || '') + ' ' + (tpl.theme || '') + ' ' + (tpl.tripName || '');
+      score += _kwScore(label);
+      if (avgDist > 0 && tpl.distance > 0) {
+        var diff = Math.abs(tpl.distance - avgDist);
+        score += Math.max(0, 8 - (diff / Math.max(1, avgDist / 2)));
+      }
+      if (avgDur > 0 && tpl.durationDays > 0) {
+        score += Math.max(0, 3 - Math.abs(tpl.durationDays - avgDur));
+      }
+      tpl._learnScore = score;
+    }
+    templates.sort(function (a, b) {
+      var ds = (b._learnScore || 0) - (a._learnScore || 0);
+      if (ds !== 0) return ds;
+      return 0;
+    });
+
+    // Add one personalized idea from the user's own recent trip names for this
+    // activity when it gives a clear signal (kept additive and de-duped).
+    try {
+      var ownNames = Array.isArray(prof.names) ? prof.names : [];
+      for (var oi = 0; oi < ownNames.length && oi < 2; oi++) {
+        var own = String(ownNames[oi] || '').trim();
+        if (!own || own.length < 3) continue;
+        var ownLc = own.toLowerCase();
+        // Skip if essentially same as an existing template name.
+        var dup = false;
+        for (var di = 0; di < templates.length; di++) {
+          if (String(templates[di].name || '').toLowerCase() === ownLc) { dup = true; break; }
+        }
+        if (dup) continue;
+        templates.unshift({
+          name: own,
+          tripName: own,
+          durationDays: avgDur || 1,
+          distance: avgDist || (templates[0] && templates[0].distance) || 5,
+          packWeight: (templates[0] && templates[0].packWeight) || 3,
+          icon: (templates[0] && templates[0].icon) || '🏃',
+          theme: 'From your trips',
+          _learnScore: 99
+        });
+        break;
+      }
+    } catch (_) {}
+  }
 
   if (templates.length > 1 && rot) {
     var start = rot % templates.length;
@@ -768,6 +853,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   suggestions = suggestions.filter(function (s) {
     return tdActivityAvailable(s.activity);
   });
+  // Read completed-trip history once: used for learned sub-activity ideas and
+  // for later personalization/tuning.
+  var history = tdReadTripHistory();
+
   // If the user has selected an activity in "What", generate ideas for it
   // (tailored shapes/themes) instead of only filtering mixed ideas down.
   var _selectedActivity = '';
@@ -787,7 +876,7 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         distance: 8, packWeight: 5, tripName: customName
       }];
     } else {
-      suggestions = _tdGenerateActivityIdeas(_selectedActivity, _tdIdeasDeal, inspirationIdeas, tdSuggestionArchetypes());
+      suggestions = _tdGenerateActivityIdeas(_selectedActivity, _tdIdeasDeal, inspirationIdeas, tdSuggestionArchetypes(), history);
     }
   } else {
     if (tdActivityAvailable('custom')) {
@@ -825,7 +914,6 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // the archetype order is kept (challenge → scenic → expedition), and every
   // zero-history activity keeps its place after the weighted ones — so with no
   // history the row is exactly the archetype order it always was.
-  var history = tdReadTripHistory();
   var actCounts = (history && history.activityCounts) ? history.activityCounts : null;
   var archetypeOrder = {};
   for (var ao = 0; ao < suggestions.length; ao++) archetypeOrder[suggestions[ao].id] = ao;
