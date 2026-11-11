@@ -1392,44 +1392,30 @@
 }
 
 /* ── BULK BAR ───────────────────────────────────────────────────── */
+/* Visual style is canonical (.panel-bulk-bar/.gc-bulk-bar in panel primitives);
+   keep gear-closet-specific layout/pinning and control treatments here. */
 .gc-bulk-bar[hidden] { display: none !important; }
-/* PINNED TO THE PANEL BOTTOM (user request: "pin this bar at the bottom of
-   the panel"). The bar is rendered OUTSIDE `.gc-v2-scroll`, as a flex child of
-   the full sheet between the scrollport and the shortcuts footer, so it stays
-   on screen while the closet scrolls. A sticky header inside the scrollport
-   could not do this: `bottom` on an element sitting at the top of its scroll
-   content never pulls it down.
-
-   The background is split into colour + image: `background:` with only a
-   gradient leaves background-color transparent, so rows would ghost through
-   the bar's translucent edge. The solid colour sits underneath the gradient
-   and the 16px backdrop blur finishes the job. */
 .gc-bulk-bar {
-  display: flex; align-items: center; gap: 10px;
   flex: 0 0 auto;
-  padding: 10px 16px 14px; /* small bottom padding (user request) */
-  background-color: rgba(15, 23, 42, 0.98);
-  background-image: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent) 0%, rgba(15,23,42,0.96) 100%);
-  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent); border-radius: 12px;
-  margin: 0 20px 12px; font-size: 12px; color: var(--text-secondary, #cbd5e1);
-  box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 20px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent);
+  flex-wrap: nowrap;
+  padding: 10px 16px;
+  margin: 0 20px 12px;
+  color: var(--text-secondary, #cbd5e1);
   position: relative; z-index: 90;
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
 }
-.gc-bulk-bar > * { margin-top: 0; margin-bottom: 0; }
 .gc-bulk-bar button, .gc-bulk-bar span { margin: 0; }
 .gc-bulk-select-all-lbl {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 11.5px; font-weight: 800; color: var(--text-primary, #ffffff);
+  font-size: 11.5px; font-weight: 700; color: var(--text-primary, #ffffff);
   cursor: pointer; user-select: none; font-family: 'Sora', sans-serif;
   margin: 0 !important;
 }
 .gc-bulk-select-all-lbl input[type="checkbox"] {
   accent-color: var(--accent, #06b6d4); cursor: pointer; width: 15px; height: 15px; margin: 0 !important;
 }
-.gc-bulk-bar-divider { opacity: 0.5; font-weight: 700; color: var(--text-secondary, #94a3b8); }
-.gc-bulk-bar .bulk-count { font-weight: 850; color: var(--text-accent, #22d3ee); font-family: 'Sora', sans-serif; font-size: 14px; text-shadow: 0 0 8px color-mix(in srgb, var(--text-accent, #22d3ee) 30%, transparent); }
-.gc-bulk-bar .bulk-wt { font-family: 'Sora', sans-serif; font-weight: 850; color: var(--text-primary, #ffffff); margin-left: auto; margin-right: 6px; }
+.gc-bulk-bar-divider { opacity: 0.6; font-weight: 700; color: var(--text-secondary, #94a3b8); }
+.gc-bulk-bar .bulk-count, .gc-bulk-bar #gc-bulk-count { font-weight: 800; color: var(--text-accent, #22d3ee); font-family: 'Sora', sans-serif; font-size: 13px; }
+.gc-bulk-bar .bulk-wt { font-family: 'Sora', sans-serif; font-weight: 700; color: var(--text-primary, #ffffff); margin-left: auto; margin-right: 6px; }
 .gc-bulk-bar .gc-bulk-delete { background: color-mix(in srgb, var(--critical, #ef4444) 18%, transparent); border-color: color-mix(in srgb, var(--critical, #ef4444) 40%, transparent); color: var(--critical, #f87171); }
 .gc-bulk-bar .gc-bulk-delete:hover { background: color-mix(in srgb, var(--critical, #ef4444) 30%, transparent); color: var(--text-primary, #ffffff); }
 .gc-bulk-bar .gc-bulk-export { background: color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent); border-color: color-mix(in srgb, var(--accent, #06b6d4) 40%, transparent); color: var(--text-accent, #22d3ee); }
