@@ -567,7 +567,8 @@ var HERO_TEMPLATE = `
         <button type="button" class="ul-cta ul-cta--primary dashboard-plan-cta" id="dashboard-btn-plan-new"
                 data-i18n-aria-label="dashboard.hero.action.planAria"
                 aria-label="Plan new trip — opens Trip Designer">
-          <span class="dashboard-cta-hint" id="dashboard-cta-hint" aria-hidden="true">👇 <span data-i18n="dashboard.hero.ctaHint.startHere">Start here</span></span>
+          <span class="dashboard-cta-hint" id="dashboard-cta-hint" aria-hidden="true"><span data-i18n="dashboard.hero.ctaHint.startHere">Start here</span></span>
+          <span class="plan-cta-ico" aria-hidden="true">🚀</span>
           <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
           <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
@@ -3270,6 +3271,17 @@ function globalMountDashboardView(canvasEl, props) {
   //   • New user (no stored trips, no active trip) → "Plan Your First Trip"
   //     (same button, text updated via data-i18n swap on #dw-plan-cta-label).
   //   • Everyone else (has history or default) → "Plan New Trip" (normal).
+  // The hero CTA wiring runs outside the module's `_t` closure, so resolve the
+  // two labels through the same global translator with an English fallback.
+  function _heroAria(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var translated = window.globalT(key);
+        if (translated && translated !== key) return translated;
+      }
+    } catch (_) { /* fall back to English */ }
+    return fallback;
+  }
   const resumeCta = heroRoot.querySelector('#dashboard-btn-resume-trip');
   const planWarnIco = (planCta && typeof planCta.querySelector === 'function') ? planCta.querySelector('.plan-warn-ico') : null;
   function _setWarn(on) {
@@ -3291,7 +3303,11 @@ function globalMountDashboardView(canvasEl, props) {
   // is dismissed. The helpers locate the mounted hero by element id and
   // self-guard: they no-op while window.isWelcomeActive is truthy.
   if (atActive) {
-    if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan a new trip — your active trip will be discarded'); }
+    if (isEl(planCta)) {
+      planCta.hidden = false;
+      planCta.setAttribute('aria-label', _heroAria('dashboard.hero.action.planActiveAria',
+        'Plan a new trip — your active trip will be discarded'));
+    }
     if (isEl(resumeCta)) resumeCta.hidden = false;
     _setWarn(true);
     window.globalClearDashboardStartHere();
@@ -3299,7 +3315,10 @@ function globalMountDashboardView(canvasEl, props) {
     // UX1: plan-first button consolidated into plan-new — both new-user
     // ("Plan Your First Trip") and returning ("Plan New Trip") profiles
     // use the same primary CTA. The greeting copy already differentiates.
-    if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan new trip — opens Trip Designer'); }
+    if (isEl(planCta)) {
+      planCta.hidden = false;
+      planCta.setAttribute('aria-label', _heroAria('dashboard.hero.action.planAria', 'Plan new trip — opens Trip Designer'));
+    }
     if (isEl(resumeCta)) resumeCta.hidden = true;
     _setWarn(false);
     window.globalArmDashboardStartHere();

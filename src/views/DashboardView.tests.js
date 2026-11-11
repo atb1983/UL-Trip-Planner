@@ -942,6 +942,16 @@ async function runTests() {
     const hint = sb.canvas.querySelector('#dashboard-cta-hint');
     t.assert(hint === null || !hint.classList.contains('show'),
       'START here badge stays hidden while an active trip is in progress');
+    // Resume is the safe primary; the destructive path is a quiet outline,
+    // so the two actions no longer shout at the same volume.
+    t.assert(!/\.dashboard-plan-cta\.warn\s*\{[^}]*animation:/.test(htmlSrc)
+      && /\.dashboard-plan-cta\.warn\s*\{[^}]*background:\s*transparent/.test(htmlSrc),
+      'warn is an outline, not a pulsing red primary');
+    t.assert(/\.dashboard-plan-cta\.warn \.plan-cta-ico\s*\{[^}]*display:\s*none/.test(htmlSrc),
+      'the rocket yields to the warning glyph in the destructive state');
+    t.assert(/dashboard\.hero\.action\.planActiveAria/.test(mjsSrc)
+      && /dashboard\.hero\.action\.planActiveAria': \{ en: '[^']+', es: '[^']+' \}/.test(htmlSrc),
+      'the active-state aria label resolves through both locales');
   });
 
   // User request (2026-09): the telemetry capsule (weather + trip timer)

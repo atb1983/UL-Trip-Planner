@@ -211,6 +211,8 @@
 
   .dashboard-hero-actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 8px;
     align-items: center;
     align-self: center;
@@ -279,15 +281,29 @@
      color:#fff beats .ul-cta--primary's cyan (same specificity, later
      source order) so the label stays readable on the warm gradient. */
   .dashboard-plan-cta.warn {
-    background: linear-gradient(135deg, #f97316 0%, #ef4444 100%);
-    border-color: rgba(239, 68, 68, 0.4);
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
-    animation: plan-warn-pulse 2.4s ease-in-out infinite;
+    /* Secondary on purpose: resuming is the safe primary action, so the
+       destructive path is an outline — it stays findable without
+       out-shouting the trip the user is already on. */
+    background: transparent;
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #fca5a5;
+    box-shadow: none;
+  }
+
+  .dashboard-plan-cta.warn:hover {
+    background: rgba(239, 68, 68, 0.10);
+    filter: none;
+    transform: none;
   }
 
   .dashboard-plan-cta.warn .plan-warn-ico {
     display: inline;
+  }
+
+  /* One glyph at a time: the warning mark replaces the rocket in the
+     destructive state instead of sitting beside it. */
+  .dashboard-plan-cta.warn .plan-cta-ico {
+    display: none;
   }
 
   @media (max-width: 1180px) {
@@ -388,23 +404,7 @@
     }
   }
 
-  @keyframes plan-warn-pulse {
-
-    0%,
-    100% {
-      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
-    }
-
-    50% {
-      box-shadow: 0 4px 20px rgba(239, 68, 68, 0.65);
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .dashboard-plan-cta.warn {
-      animation: none;
-    }
-
     .dashboard-plan-cta.attention {
       animation: none;
     }
@@ -1777,8 +1777,10 @@
     'dashboard.hero.chip.sunrise': { en: 'Sunrise', es: 'Amanecer' },
     'dashboard.hero.action.resume': { en: 'RESUME TRIP', es: 'Reanudar viaje' },
     'dashboard.hero.action.import': { en: '📥 Import CSV', es: '📥 Importar CSV' },
-    'dashboard.hero.action.plan': { en: '🚀 PLAN NEW TRIP', es: '🚀 PLANEAR NUEVO VIAJE' },
-    'dashboard.hero.action.planNext': { en: '📋 PLAN NEXT TRIP', es: '📋 PLANEAR PRÓXIMO VIAJE' },
+    'dashboard.hero.action.plan': { en: 'PLAN NEW TRIP', es: 'PLANEAR NUEVO VIAJE' },
+    'dashboard.hero.action.planAria': { en: 'Plan new trip — opens Trip Designer', es: 'Planificar un viaje nuevo — abre el Diseñador de viajes' },
+    'dashboard.hero.action.planActiveAria': { en: 'Plan a new trip — your active trip will be discarded', es: 'Planificar un viaje nuevo — tu viaje activo se descartará' },
+    'dashboard.hero.action.planNext': { en: 'PLAN NEXT TRIP', es: 'PLANEAR PRÓXIMO VIAJE' },
     'dashboard.hero.chip.newuser': {
       en: 'No trips yet — start with a preset or from scratch',
       es: 'Sin viajes aún — empieza con un plan predefinido o desde cero'
@@ -1809,7 +1811,7 @@
     'dashboard.tooltip.statElevation': { en: 'Elevation gain so far.', es: 'Ganancia de elevación hasta ahora.' },
     'dashboard.tooltip.statBpw': { en: 'Base pack weight.', es: 'Peso base de la mochila.' },
     'dashboard.tooltip.statSos': { en: 'Safety and emergency status.', es: 'Estado de seguridad y emergencias.' },
-    'dashboard.hero.action.planFirst': { en: '🚀 PLAN YOUR FIRST TRIP', es: '🚀 PLANEAR TU PRIMER VIAJE' },
+    'dashboard.hero.action.planFirst': { en: 'PLAN YOUR FIRST TRIP', es: 'PLANEAR TU PRIMER VIAJE' },
     'dashboard.hero.ctaHint.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'dashboard.hero.subquote.newuser': {
       en: '"Plan your first trip — forecast, pack list and stats come together here."',
