@@ -1706,14 +1706,14 @@ async function runNoEsmTests(t) {
 async function runActiveTripRowTests(t) {
   const TODAY = new Date('2026-11-11');
   const trip = { id: 'pt-test-1', tripName: 'test', startDate: '2026-11-11', durationDays: 1 };
-  const build = (confirm) => buildSandbox({
-    storage: {
+  const build = (confirm, draft) => buildSandbox({
+    storage: Object.assign({
       td_trips: JSON.stringify([trip]),
       td_active_trip_confirm_state: JSON.stringify(confirm),
       // The agenda is the surface the report is about; the month grid would
       // render no `cp-agenda-row` at all.
       'calendar.state': { view: 'agenda', month: '2026-11', status: 'all' },
-    },
+    }, draft ? { td_shell_designer_draft: JSON.stringify(draft) } : {}),
     tripCalendar: {},
     overrides: { fixedToday: TODAY },
   });
@@ -1740,6 +1740,53 @@ async function runActiveTripRowTests(t) {
   const done = bodyOf(build({ tripState: 'complete', tripId: 'pt-test-1' }).win);
   t.assert(done.indexOf('cp-badge--active') === -1,
     'a completed trip state leaves the row inactive');
+
+  const rowOf = (win) => (bodyOf(win).match(/<li class="cp-agenda-row[\s\S]*?<\/li>/) || [''])[0];
+
+  // The REAL shape of the report: the draft lives under the canonical key and
+  // the confirm state carries no trip id. `atReadTripDraft` is ActiveTripView's
+  // global — absent on the calendar's route — and the state machine persists
+  // only weather/gear flags, so the old check had no identity to compare.
+  const linked = rowOf(build({ tripState: 'active' }, {
+    sourcePlannedTripId: 'pt-test-1', tripName: 'test', startDate: '2026-11-11', durationDays: 1,
+  }).win);
+  t.assert(linked.indexOf('cp-badge--active') !== -1
+    && linked.indexOf('data-cp-resume-trip="pt-test-1"') !== -1,
+    'a draft under the canonical key is enough — no bridge global and no trip id in the state');
+
+  // A coords-only origin / cleared activity fails the STRICT atReadTripDraft
+  // gate; the running trip must still read as Active.
+  const lenient = rowOf(build({ tripState: 'active' }, {
+    sourcePlannedTripId: 'pt-test-1', startDate: '2026-11-11', durationDays: 1,
+  }).win);
+  t.assert(lenient.indexOf('cp-badge--active') !== -1,
+    'the lenient draft read still recognises a trip the strict gate rejects');
+
+  // A trip started from a LOGGED/history record seeds the draft with the
+  // record's facts but no id link. Name + start day are the identity that
+  // survives, so the same-day name match is the running trip.
+  const byFacts = rowOf(build({ tripState: 'active' }, {
+    tripName: 'test', startDate: '2026-11-11', durationDays: 1,
+  }).win);
+  t.assert(byFacts.indexOf('cp-badge--active') !== -1,
+    'a draft with no id link matches its row by name + start day');
+
+  // …but facts alone never crown a different trip.
+  const otherName = rowOf(build({ tripState: 'active' }, {
+    tripName: 'somewhere else', startDate: '2026-11-11',
+  }).win);
+  t.assert(otherName.indexOf('cp-badge--active') === -1,
+    'a same-day draft with another name leaves the row inactive');
+  const otherDay = rowOf(build({ tripState: 'active' }, {
+    tripName: 'test', startDate: '2026-11-12',
+  }).win);
+  t.assert(otherDay.indexOf('cp-badge--active') === -1,
+    'a same-name draft on another day leaves the row inactive');
+  const veto = rowOf(build({ tripState: 'active' }, {
+    tripName: 'test', startDate: '2026-11-11', sourcePlannedTripId: 'pt-other',
+  }).win);
+  t.assert(veto.indexOf('cp-badge--active') === -1,
+    'a link id pointing at another trip vetoes the name fallback');
 }
 
 // ── entry point ──────────────────────────────────────────────────────────────

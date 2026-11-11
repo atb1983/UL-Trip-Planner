@@ -1519,8 +1519,49 @@
   // reading the calendar, i.e. exactly when the row has to offer "Resume".
   // A running trip is now identified by the persisted confirmation state plus
   // the draft, whichever ids either carries.
+  // The live draft, read through every seam the app publishes.
+  //
+  // `atReadTripDraft` is ActiveTripView's global: it does not exist until that
+  // module loads, and it REJECTS a draft missing origin/activity/startDate (a
+  // coords-only origin, a cleared activity). Neither means "no trip is
+  // running", so the canonical key — resolved through `tdDraftKey()`, the seam
+  // every other trip reader uses — is the last resort. This is exactly what
+  // the page was missing: while the user reads the calendar, the strict global
+  // may not be loaded yet, and the confirm state persists no trip id.
+  var LIVE_DRAFT_KEY = 'td_shell_designer_draft';
+  function _readLiveDraft() {
+    try {
+      if (typeof window === 'undefined') return null;
+      var readers = ['atReadRawTripDraft', 'atReadTripDraft', 'globalGetDesignerDraft'];
+      for (var i = 0; i < readers.length; i++) {
+        var fn = window[readers[i]];
+        if (typeof fn !== 'function') continue;
+        var d = null;
+        try { d = fn(); } catch (_) { d = null; }
+        if (d && typeof d === 'object') return d;
+      }
+      var key = LIVE_DRAFT_KEY;
+      try {
+        if (typeof window.tdDraftKey === 'function') key = String(window.tdDraftKey() || key);
+      } catch (_) { key = LIVE_DRAFT_KEY; }
+      var raw = window.localStorage && window.localStorage.getItem(key);
+      var parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (_) { return null; }
+  }
+
+  function _normTripName(s) {
+    return String(s == null ? '' : s).trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+  }
+
+  function _startDayKey(value) {
+    if (value == null || value === '') return '';
+    var ms = (typeof value === 'number') ? value : new Date(value).getTime();
+    return isFinite(ms) ? _dayKey(ms) : '';
+  }
+
   function _readActiveTripIdentity() {
-    var out = { ids: {}, occ: '', active: false };
+    var out = { ids: {}, names: {}, startDays: {}, occ: '', linkId: '', active: false };
     try {
       if (typeof window === 'undefined') return out;
       var cs = null;
@@ -1529,12 +1570,22 @@
         if (raw) cs = JSON.parse(raw);
       } catch (_) { cs = null; }
       if (cs && (cs.tripState === 'active' || cs.tripState === 'pre-deploy')) out.active = true;
-      var draft = null;
-      if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
-      else if (typeof window.globalGetDesignerDraft === 'function') draft = window.globalGetDesignerDraft();
+      var draft = _readLiveDraft();
       var mode = window.globalShellMode;
       var deployed = !!(mode && typeof mode.get === 'function' && mode.get() === 'deployed');
-      if (deployed && draft && typeof draft === 'object') out.active = true;
+      var complete = !!(cs && cs.tripState === 'complete');
+      if (!complete) {
+        if (cs && (cs.tripState === 'active' || cs.tripState === 'pre-deploy')) out.active = true;
+        if (deployed && draft && typeof draft === 'object') out.active = true;
+        // A reload loses the in-memory mode mirror but the deploy stamp and
+        // the draft are persisted. Only consult it when there is no confirm
+        // state at all: a completed trip clears both keys at teardown.
+        if (!out.active && draft && !cs) {
+          var deployStamp = null;
+          try { deployStamp = window.localStorage && window.localStorage.getItem('mission_deployed_at'); } catch (_) { deployStamp = null; }
+          if (deployStamp) out.active = true;
+        }
+      }
       var addIds = function (obj) {
         if (!obj || typeof obj !== 'object') return;
         for (var k in obj) {
@@ -1551,15 +1602,38 @@
       if (draft && typeof draft === 'object') {
         addIds(draft.trip);
         addIds(draft.source);
+        addIds(draft.missionParams);
       }
       var occ = '';
-      var objs = [draft, cs, draft && draft.trip, draft && draft.source];
+      var objs = [draft, cs, draft && draft.trip, draft && draft.source, draft && draft.missionParams];
       for (var i = 0; i < objs.length && !occ; i++) {
         var o = objs[i];
         if (!o || typeof o !== 'object') continue;
         occ = String(o.sourceOccurrenceDate || o.occurrenceKey || o.occurrenceDate || '').trim();
       }
       out.occ = occ;
+      // Identity that survives when no id link was persisted: a trip started
+      // from a history/log record gets a draft seeded from that record's facts
+      // (`tripDesignerSeed` copies the plan, not the log id), so the name plus
+      // the start day are the two facts that still tie the draft to its row.
+      var addName = function (v) {
+        var n = _normTripName(v);
+        if (n && n !== 'untitled' && n !== 'untitledtrip') out.names[n] = true;
+      };
+      if (draft && typeof draft === 'object') {
+        addName(draft.tripName);
+        addName(draft.name);
+        addName(draft.title);
+        var addDay = function (v) {
+          var d = _startDayKey(v);
+          if (d) out.startDays[d] = true;
+        };
+        addDay(draft.startDate);
+        if (draft.trip) addDay(draft.trip.startDate);
+        if (draft.missionParams) addDay(draft.missionParams.startDate);
+        out.linkId = String(draft.sourcePlannedTripId || draft.plannedTripId
+          || draft.sourceLoggedTripId || draft.loggedTripId || draft.linkedLogId || '').trim();
+      }
       return out;
     } catch (_) { return { ids: {}, occ: '', active: false }; }
   }
@@ -1578,14 +1652,26 @@
         var base = String(cands[i] == null ? '' : cands[i]).split('@occ@')[0].trim();
         if (base && st.ids[base]) { matched = true; break; }
       }
-      if (!matched) return false;
       // A recurring occurrence is only the running one when the dates agree.
       var evOcc = String(ev.occurrenceKey || ev.occurrenceDate || ev.sourceOccurrenceDate || '').trim();
       if (!evOcc && String(ev.id || '').indexOf('@occ@') !== -1) {
         evOcc = String(String(ev.id).split('@occ@')[1] || '').trim();
       }
+      if (matched) {
+        if (st.occ && evOcc && st.occ !== evOcc) return false;
+        return st.active;
+      }
+      // No id link matched. A draft seeded from a history/log record carries no
+      // log id, so fall back to the facts the seed does carry — but only when
+      // no link id contradicts it, and only for an actually running trip.
+      if (!st.active || st.linkId) return false;
+      var evName = _normTripName(ev.name || tr.tripName || tr.name || tr.title);
+      if (!evName || !st.names[evName]) return false;
+      if (ev.undated || ev.startMs == null) return false;
+      var evDay = _startDayKey(ev.startMs);
+      if (!evDay || !st.startDays[evDay]) return false;
       if (st.occ && evOcc && st.occ !== evOcc) return false;
-      return st.active;
+      return true;
     } catch (_) { return false; }
   }
   function _isActiveTripEvent(ev) {
