@@ -55,28 +55,34 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
   // ─── Self-contained widget CSS — design tokens only ───────────
   var FORECAST_CSS = ''
-    + '.fc-hero{display:flex;align-items:center;gap:12px;margin:2px 0 8px;padding:8px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.05));border:1px solid rgba(6,182,212,0.22);position:relative;}'
+    + '.fc-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 14px;flex-wrap:wrap;margin:2px 0 10px;padding:10px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12) 0%,rgba(20,30,50,0.55) 100%);border:1px solid rgba(6,182,212,0.28);box-shadow:0 8px 20px rgba(0,0,0,0.18);position:relative;overflow:hidden;}'
     // USER REQUEST (2026-08): the condition icon is the SYSTEM emoji font
     // (no more custom SVG tiles), so the box sizes the glyph via font-size.
-    + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;font-size:24px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));animation:fcHeroFloat 4s ease-in-out infinite;}'
+    + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;font-size:28px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.3));animation:fcHeroFloat 4s ease-in-out infinite;}'
     + '.fc-hero-ico.fc-hero-ico-hover{animation:fcHeroPulse 1.2s ease-out 1}'
+    + '.fc-hero-left{display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1 1 180px;}'
     + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start;}'
-    // TODAY badge (user request): pill label with a pulsing live dot so the
+    // TODAY badge (user request): pill label with a live dot so the
     // hero card explicitly says it shows today/now conditions.
     + '.fc-hero-today{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.24);font-family:Sora,sans-serif;font-weight:800;font-size:9px;line-height:1.6;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px;white-space:nowrap;}'
     + '.fc-hero-today::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 5px rgba(6,182,212,0.45);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;}'
-    + '.fc-hero-cond{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);text-transform:capitalize;line-height:1.15;}'
-    + '.fc-hero-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.3;}'
-    + '.fc-hero-right{flex-shrink:0;text-align:right;}'
-    // NOW tag above the big temp (user request): current-conditions marker.
-    + '.fc-hero-nowline{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;margin-bottom:2px;}'
+    + '.fc-hero-cond{font-family:var(--font-heading,Sora);font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);text-transform:capitalize;line-height:1.15;margin-top:1px;}'
+    + '.fc-hero-takeaway{margin-top:3px;font-size:11px;line-height:1.35;color:var(--text-secondary,#94a3b8);font-weight:600;}'
+    + '.fc-hero-takeaway:empty{display:none;}'
+    + '.fc-hero-sub{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.35;margin-top:1px;}'
+    + '.fc-hero-right{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;min-width:72px;text-align:right;padding-top:1px;}'
+    + '.fc-hero-range{font-family:Sora,sans-serif;font-size:18px;font-weight:850;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;white-space:nowrap;}'
+    + '.fc-hero-range-cap{margin-top:3px;font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.04em;}'
+    // NOW row: current-conditions summary, de-emphasized relative to day summary.
+    + '.fc-hero-nowrow{flex:1 1 100%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.14);}'
+    + '.fc-hero-nowline{display:inline-flex;align-items:center;gap:6px;min-width:0;}'
     + '.fc-hero-nowline[hidden]{display:none}'
-    + '.fc-hero-now-dot{width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 5px rgba(6,182,212,0.5);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;opacity:0.85;}'
-    + '.fc-hero-now-tag{font-family:var(--font-mono,monospace);font-weight:800;font-size:8px;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);line-height:1;white-space:nowrap;}'
+    + '.fc-hero-now-dot{width:6px;height:6px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 5px rgba(6,182,212,0.5);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;opacity:0.85;}'
+    + '.fc-hero-now-tag{font-family:var(--font-mono,monospace);font-weight:800;font-size:8.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);line-height:1;white-space:nowrap;}'
+    + '.fc-hero-temp{font-family:Sora,sans-serif;font-weight:850;font-size:16px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
+    + '.fc-hero-nowhint{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;}'
     + '@keyframes fcNowPulse{0%,100%{opacity:1}50%{opacity:0.35}}'
     + '@media (prefers-reduced-motion:reduce){.fc-hero-today::before,.fc-hero-now-dot{animation:none!important}}'
-    + '.fc-hero-temp{font-family:Sora,sans-serif;font-weight:850;font-size:24px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;letter-spacing:-0.5px;}'
-    + '.fc-hero-range{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-top:3px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fc-card-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}'
     // Slim day cards (user request 2026-09: the 5-day strip took too much
     // vertical height). Temps share one row, emoji shrinks, padding/gaps
@@ -609,28 +615,36 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       '<span class="fc-mp-low" data-bind="fc-mp-low">--</span>' +
     '</div>';
 
-    // Today hero strip
+    // Today hero strip (aligned with Forecast Detail hierarchy; keeps hourly
+    // telemetry in the Today view below).
     var heroHtml =
       '<div class="fc-hero">' +
-        '<span class="fc-hero-ico" aria-hidden="true" data-bind="fc-hero-emoji">' + _conditionIcon('partly-cloudy', 38) + '</span>' +
-        '<div class="fc-hero-main">' +
-          // TODAY card identity (user request): badge label with a live dot;
-          // text hydrates at render with the localized Today + calendar date.
-          '<span class="fc-hero-today" data-bind="fc-hero-today">--</span>' +
-          '<span class="fc-hero-cond" data-bind="fc-hero-cond">--</span>' +
-          '<span class="fc-hero-sub" data-bind="fc-hero-sub"></span>' +
+        '<div class="fc-hero-left">' +
+          '<span class="fc-hero-ico" aria-hidden="true" data-bind="fc-hero-emoji">' + _conditionIcon('partly-cloudy', 38) + '</span>' +
+          '<div class="fc-hero-main">' +
+            // TODAY card identity (user request): badge label with a live dot;
+            // text hydrates at render with the localized Today + calendar date.
+            '<span class="fc-hero-today" data-bind="fc-hero-today">--</span>' +
+            '<span class="fc-hero-cond" data-bind="fc-hero-cond">--</span>' +
+            '<span class="fc-hero-takeaway" data-bind="fc-hero-takeaway"></span>' +
+            '<span class="fc-hero-sub" data-bind="fc-hero-sub"></span>' +
+          '</div>' +
         '</div>' +
         '<div class="fc-hero-right">' +
-          // NOW tag (user request): marks the big temp as current conditions
-          // when real current data exists; hidden otherwise (the temp then
-          // falls back to the day high and must not claim to be Now).
+          '<div class="fc-hero-range" data-bind="fc-hero-range">-- / --</div>' +
+          '<div class="fc-hero-range-cap">' + _esc(_t('widget.forecastFull.highLow', 'High / Low')) + '</div>' +
+        '</div>' +
+        '<div class="fc-hero-nowrow" data-bind="fc-hero-nowrow">' +
+          // NOW tag (user request): marks current conditions when real current
+          // data exists; hidden otherwise (temp falls back and must not claim Now).
           '<span class="fc-hero-nowline" data-bind="fc-hero-nowline" hidden>' +
+            '<span class="fc-hero-now-dot" aria-hidden="true"></span>' +
             '<span class="fc-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
           '</span>' +
-          '<span class="fc-hero-warn" data-bind="fc-hero-warn" hidden></span>' +
+          '<span class="fc-hero-nowhint">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
           '<div class="fc-hero-temp" data-bind="fc-hero-temp">--</div>' +
-          '<div class="fc-hero-range" data-bind="fc-hero-range">-- / --</div>' +
         '</div>' +
+        '<span class="fc-hero-warn" data-bind="fc-hero-warn" hidden></span>' +
       '</div>';
 
     // Today Mode View (mockup Mode 1 — active by default; per-metric labels
@@ -1114,7 +1128,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (hMmText) heroSubParts.push(hMmText);
       setText('fc-hero-sub', heroSubParts.join(' · '));
       setText('fc-hero-temp', temp != null ? Math.round(temp) + '°' : '--');
-      // Theme color grading: the big hero temp tints with the temperature
+      // Theme color grading: the hero temp tints with the temperature
       // (freezing → cold blue … hot → red), same grade scale as the day cards.
       setAttr('fc-hero-temp', 'class', 'fc-hero-temp fc-grade-' + grade);
       setText('fc-hero-range', (hHigh != null ? Math.round(hHigh) + '°' : '--') + ' / ' + (hLow != null ? Math.round(hLow) + '°' : '--'));
@@ -1123,12 +1137,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       setText('fc-hero-today', _t('widget.forecast.today', 'Today') + (hero.dateLabel ? ' · ' + hero.dateLabel : ''));
       // The NOW tag only claims "current" when real current data exists.
       var heroNowLine = slotEl.querySelector('[data-bind="fc-hero-nowline"]');
+      var hasCurrent = !!(weather.current && typeof weather.current.temp === 'number');
       if (heroNowLine) {
-        var hasCurrent = !!(weather.current && typeof weather.current.temp === 'number');
         heroNowLine.hidden = !hasCurrent;
         if (hasCurrent) { if (heroNowLine.removeAttribute) heroNowLine.removeAttribute('hidden'); }
         else if (heroNowLine.setAttribute) heroNowLine.setAttribute('hidden', '');
       }
+      var heroNowHint = slotEl.querySelector('.fc-hero-nowhint');
+      if (heroNowHint) heroNowHint.style.display = hasCurrent ? 'none' : '';
       // Hero warning (user request): the today hero carries the same unified
       // red/yellow ⚠ as the day cards when today has hazards. The tooltip
       // lists each hazard with its time. The rain text in the sub line also
@@ -1185,6 +1201,21 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         }
       } catch (_) { /* hero warning is progressive enhancement */ }
       try {
+        // Concise hazard takeaway (detail-aligned hierarchy): show first in-window
+        // hazard summary under condition for quick scan, while keeping sub/rain data.
+        var takeawayEl = slotEl.querySelector('[data-bind="fc-hero-takeaway"]');
+        if (takeawayEl) {
+          var takeaway = '';
+          if (heroHaz && Array.isArray(heroHaz.hazards) && heroHaz.hazards[0] && heroHaz.hazards[0].text) {
+            var firstHz = heroHaz.hazards[0];
+            var hzPlain = String(firstHz.text || '').replace(/<[^>]+>/g, '').replace(/\s*(?:around|near)\s+\d{1,2}:\d{2}\s*$/i, '').trim();
+            if (hzPlain) {
+              takeaway = hzPlain + (firstHz.time ? ' · ' + String(firstHz.time) : '');
+              if (takeaway.length > 90) takeaway = takeaway.slice(0, 87) + '…';
+            }
+          }
+          takeawayEl.textContent = takeaway;
+        }
         // `heroHaz` is already window-filtered above — the chip counts the same
         // list the hero warning does.
         var hazCount = (!isDemoWidget && heroHaz && heroHaz.hazards) ? heroHaz.hazards.length : 0;
