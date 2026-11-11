@@ -266,13 +266,16 @@ function _weekStripHtml(list, todayMs) {
   for (var i = 0; i < 7; i++) {
     var dayMs = weekStart + i * 86400000;
     var dayNum = new Date(dayMs).getDate();
+    // Hoisted: the value is escaped below, but keeping the `+` out of the
+    // attribute expression is what `audit:attr-escaping` can verify statically.
+    var dayTitle = _dow(dayMs) + ' ' + dayNum;
     var isToday = dayMs === todayMs;
     var onTrip = false;
     for (var k = 0; k < list.length; k++) {
       if (dayMs >= _startOfDay(list[k].startMs) && dayMs <= _lastDay(list[k])) { onTrip = true; break; }
     }
     cells += '<span class="wc-day' + (isToday ? ' is-today' : '') + (onTrip ? ' is-trip' : '') + '"'
-      + ' title="' + _esc(_dow(dayMs) + ' ' + dayNum) + '">'
+      + ' title="' + _esc(dayTitle) + '">'
       + '<span class="wc-day-k">' + _esc(_dow(dayMs)) + '</span>'
       + '<span class="wc-day-n">' + _esc(String(dayNum)) + '</span>'
       + (onTrip ? '<span class="wc-day-dot" aria-hidden="true"></span>' : '')

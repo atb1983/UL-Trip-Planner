@@ -775,6 +775,10 @@
     // the merge-aware _saveProfile, so the other profile fields survive.
     function _openEmergencyPanel() {
       var p = _readProfile();
+      // Built before the markup string: the example number starts with '+', and
+      // a bare `+` inside a concatenated attribute is what
+      // `audit:attr-escaping` reads as an unescaped value.
+      var emPhonePlaceholder = _t('panel.profile.emergencyPhonePlaceholder', '+34 600 123 456');
       if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
         var emHtml = '<div class="sp-detail-wrap">'
           + '<div class="sp-detail-hero">'
@@ -785,7 +789,7 @@
           + '</div>'
           + '<div class="sp-detail-body">'
           + '<div class="prof-edit-field"><label for="prof-em-name">' + _t('panel.profile.emergencyName', 'Contact name') + '</label><input type="text" id="prof-em-name" value="' + _esc(p.emergencyName) + '" class="prof-edit-input" placeholder="' + _escAttr(_t('panel.profile.emergencyNamePlaceholder', 'e.g. Maria')) + '" autocomplete="off"></div>'
-          + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="' + _escAttr(_t('panel.profile.emergencyPhonePlaceholder', '+34 600 123 456')) + '" autocomplete="off" inputmode="tel" pattern="[0-9+()\\s.\\-]*"></div>'
+          + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="' + _escAttr(emPhonePlaceholder) + '" autocomplete="off" inputmode="tel" pattern="[0-9+()\\s.\\-]*"></div>'
           + '<div class="prof-edit-field"><p class="prof-edit-hint">' + _t('panel.profile.emergencyHint2', 'Leave empty to clear. Shown on the active trip card.') + '</p></div>'
           + '<div class="prof-edit-field prof-edit-error" id="prof-em-error" role="alert" aria-live="polite"></div>'
           + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
@@ -987,6 +991,10 @@
   // the caller can refresh its own view of the contact.
   function openEmergencyEditor(onSaved) {
     var p = _readProfile();
+    // Built before the markup string: the example number starts with '+', and a
+    // bare `+` inside a concatenated attribute is what `audit:attr-escaping`
+    // reads as an unescaped value.
+    var emPhonePlaceholder = _t('panel.profile.emergencyPhonePlaceholder', '+34 600 123 456');
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       var emHtml = '<div class="sp-detail-wrap">'
         + '<div class="sp-detail-hero">'
@@ -997,7 +1005,7 @@
         + '</div>'
         + '<div class="sp-detail-body">'
         + '<div class="prof-edit-field"><label for="prof-em-name">' + _t('panel.profile.emergencyName', 'Contact name') + '</label><input type="text" id="prof-em-name" value="' + _esc(p.emergencyName) + '" class="prof-edit-input" placeholder="' + _escAttr(_t('panel.profile.emergencyNamePlaceholder', 'e.g. Maria')) + '" autocomplete="off"></div>'
-        + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="' + _escAttr(_t('panel.profile.emergencyPhonePlaceholder', '+34 600 123 456')) + '" autocomplete="off" inputmode="tel" pattern="[0-9+()\\s.\\-]*"></div>'
+        + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="' + _escAttr(emPhonePlaceholder) + '" autocomplete="off" inputmode="tel" pattern="[0-9+()\\s.\\-]*"></div>'
         + '<div class="prof-edit-field"><p class="prof-edit-hint">' + _t('panel.profile.emergencyHint2', 'Leave empty to clear. Shown on the active trip card.') + '</p></div>'
         + '<div class="prof-edit-field prof-edit-error" id="prof-em-error" role="alert" aria-live="polite"></div>'
         + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'

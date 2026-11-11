@@ -2679,7 +2679,7 @@
       var cv = 0;
       _walkGroups(_visGroups, 1,
         function (grp, depth, path) {
-          var lbl = _esc(grp.label);
+          var lbl = grp.label;
           var tint = grp.tint ? ' style="--gc-group-tint:' + _esc(grp.tint) + '"' : '';
           if (grp.subgroups && grp.subgroups.length) {
             html += '<div class="vis-carousel-subhead" data-gc-car-depth="' + depth + '" data-gc-car-path="' + _esc(path) + '"' + tint + '>'
@@ -2697,13 +2697,13 @@
           // carousel header paints its marker from --gc-group-tint, so the
           // card view's leaf bands match the grid/table headers.
           html += '<div class="vis-carousel-section" data-gc-car-depth="' + depth + '" data-gc-car-path="' + _esc(path) + '"' + tint + '>'
-            + '<div class="vis-section">' + grp.iconHtml + ' ' + lbl
+            + '<div class="vis-section">' + grp.iconHtml + ' ' + _esc(lbl)
             + '<span class="vis-section-count">' + grp.items.length + '</span>'
             + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</div>'
             + '<div class="carousel-wrap">'
-            + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + idx + '" aria-label="' + _t('panel.gearCloset.prevItems', 'Previous') + ' ' + lbl + ' ' + _t('panel.gearCloset.items', 'items') + '">‹</button>'
+            + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + idx + '" aria-label="' + _t('panel.gearCloset.prevItems', 'Previous') + ' ' + _esc(lbl) + ' ' + _t('panel.gearCloset.items', 'items') + '">‹</button>'
             + '<div class="carousel-track" id="gc-car-track-' + idx + '">' + cvHtml + '</div>'
-            + '<button type="button" class="carousel-arrow carousel-arrow--next" data-car-track="' + idx + '" aria-label="' + _t('panel.gearCloset.nextItems', 'Next') + ' ' + lbl + ' ' + _t('panel.gearCloset.items', 'items') + '">›</button>'
+            + '<button type="button" class="carousel-arrow carousel-arrow--next" data-car-track="' + idx + '" aria-label="' + _t('panel.gearCloset.nextItems', 'Next') + ' ' + _esc(lbl) + ' ' + _t('panel.gearCloset.items', 'items') + '">›</button>'
             + '</div></div>';
         },
         function () { /* leaves own their track; items render above */ });
@@ -3103,11 +3103,11 @@
 
   function _gcFilterItemHtml(key, ico, label, cmp, thrKey, unit) {
     var on = !!_gcQuickFilters[key];
-    var aria = _esc(_t('panel.gearFilters.thresholdAria', 'Quick-filter threshold')) + ' · ' + _esc(label);
+    var aria = _t('panel.gearFilters.thresholdAria', 'Quick-filter threshold') + ' · ' + label;
     return '<div class="gc-filter-item' + (on ? ' active' : '') + '" data-filter="' + key + '" role="checkbox" aria-checked="' + on + '" tabindex="0">'
       + '<span class="gc-filter-name">' + ico + ' ' + _esc(label) + '</span>'
       + '<span class="gc-filter-thr-wrap"><span aria-hidden="true">' + cmp + '</span>'
-      + '<input type="number" class="gc-filter-thr" data-thr="' + thrKey + '" value="' + _gcThresholds[thrKey] + '" min="' + (thrKey === 'coldMax' ? -30 : 0) + '" max="' + (thrKey === 'coldMax' ? 20 : 5000) + '" step="' + (thrKey === 'coldMax' ? 1 : 10) + '" inputmode="numeric" aria-label="' + aria + '" />'
+      + '<input type="number" class="gc-filter-thr" data-thr="' + thrKey + '" value="' + _gcThresholds[thrKey] + '" min="' + (thrKey === 'coldMax' ? -30 : 0) + '" max="' + (thrKey === 'coldMax' ? 20 : 5000) + '" step="' + (thrKey === 'coldMax' ? 1 : 10) + '" inputmode="numeric" aria-label="' + _esc(aria) + '" />'
       + '<span class="gc-filter-unit">' + _esc(unit) + '</span></span>'
       + '<span class="gc-filter-chk">' + (on ? '☑' : '◻') + '</span>'
       + '</div>';
@@ -5569,7 +5569,8 @@
         var lbl = cell.state === 'covered'
           ? _t('panel.gearCloset.cellCovered', 'Covered —') + ' ' + cell.frac + ' ' + _t('panel.gearCloset.layersPresent', 'layers present')
           : (cell.state === 'partial' ? _t('panel.gearCloset.cellPartial', 'Partial —') + ' ' + cell.frac + ' ' + _t('panel.gearCloset.layers', 'layers') : _t('panel.gearCloset.cellGap', 'Gap —') + ' ' + cell.frac + ' ' + _t('panel.gearCloset.layersMissing', 'layers missing'));
-        return '<td class="' + m + '" title="' + _esc(row.band.label) + ' · ' + lbl + '"><span class="gcr-cell-mark">'
+        var cellTitle = row.band.label + ' · ' + lbl;
+        return '<td class="' + m + '" title="' + _esc(cellTitle) + '"><span class="gcr-cell-mark">'
           + (cell.state === 'covered' ? '✓' : (cell.state === 'partial' ? '◐' : '✗')) + '</span></td>';
       }).join('');
       return '<tr><th scope="row" class="gcr-band">' + _esc(row.band.icon || '') + ' ' + _esc(row.band.label) + '</th>' + cells + '</tr>';
