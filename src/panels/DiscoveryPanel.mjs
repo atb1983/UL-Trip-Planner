@@ -583,11 +583,13 @@
         '<div class="disc-hero-title">' + S.t('panel.discovery.title', 'Discovery Feed') + '</div>' +
         '<div class="disc-hero-sub">' + S.t('panel.discovery.subtitle', 'Find and save interesting places around your home base.') + '</div>' +
         '<div class="disc-hero-sep" role="separator" aria-hidden="true"></div>' +
-        '<div class="disc-hero-stats">' +
-          '<span class="disc-hero-stat">🧭 <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
-          '<span class="disc-hero-stat">⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
+        '<div class="disc-hero-bar">' +
+          '<div class="disc-hero-stats">' +
+            '<span class="disc-hero-stat">🧭 <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
+            '<span class="disc-hero-stat">⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
+          '</div>' +
+          (actionsHtml || '') +
         '</div>' +
-        (actionsHtml || '') +
       '</div>' +
       '<div class="disc-hero-home' + (hasHome ? '' : ' disc-hero-home-unset') + '" id="disc-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.discovery.changeHome', 'Change home base') : S.t('panel.discovery.setHomeAria', 'Set home base')) + '">' +
         '<div class="disc-hero-home-label">' + S.t('panel.discovery.home', 'Home Base') + '</div>' +
@@ -750,8 +752,8 @@
               '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem">🔄 ' + _discT('panel.discovery.refresh', 'Refresh') + '</button>' +
               '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem">🗑️ ' + _discT('panel.discovery.bulkClear', 'Clear all') + '</button>' +
             '</div></div>' : '');
-    var belowStatsActions =
-      '<div class="disc-header-actions disc-header-actions--below-stats">' +
+    var heroActions =
+      '<div class="disc-header-actions disc-hero-bar-actions">' +
         (hasHome ? '<div class="disc-search-split" role="group" aria-label="' + _discT('panel.discovery.searchGroup', 'Search and scan radius') + '">' +
           '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> ' + _discT('panel.discovery.scan', 'Search Near By') + ' ' + _esc(home.name || _discT('panel.discovery.home', 'Home Base')) + '</button>' +
           '<button class="disc-hero-pill disc-hero-radius-btn" id="disc-hero-radius-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _discT('panel.discovery.radiusToggle', 'Adjust scan radius') + '"><span class="disc-hero-radius-val">' + _readDiscoveryRadius() + ' km</span><span class="disc-hero-radius-caret" aria-hidden="true">▾</span></button>' +
@@ -760,7 +762,7 @@
       '</div>';
     var headerInnerHtml =
       '<div class="disc-header">' +
-      _buildHeroBanner(places, belowStatsActions, overflowHtml) +
+      _buildHeroBanner(places, heroActions, overflowHtml) +
       '</div>';
 
     // Cancel (✕) button lets the user dismiss the scan overlay while the

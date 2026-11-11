@@ -71,8 +71,9 @@
 .disc-hero-slot{min-width:0;flex:1;display:flex;}
 
 /* ── Hero banner (matches FavouritesPanel canonical .fav-v2-hero) ──── */
-.disc-hero{background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#f97316) 30%,transparent) 0%,color-mix(in srgb,#0ea5e9 18%,transparent) 50%,color-mix(in srgb,#a855f7 22%,transparent) 100%);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#f97316) 42%,transparent);border-top:2px solid var(--panel-hero-tint,#f97316);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}
-.disc-hero-ico{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}
+.disc-hero{--panel-hero-tint:#c98a5a;background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#c98a5a) 14%,transparent) 0%,rgba(255,255,255,0.02) 100%);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#c98a5a) 22%,transparent);border-top:2px solid color-mix(in srgb,var(--panel-hero-tint,#c98a5a) 45%,transparent);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}
+.disc-hero.panel-hero-tinted.panel-hero-tint--orange{--panel-hero-tint:#c98a5a}
+.disc-hero-ico{width:50px;height:50px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:none}
 /* Discovery brand mark replaces the emoji glyph — doubled (48px) so it
    reads clearly inside the 50px tinted tile while keeping its effects. */
 .disc-hero-ico img.sheet-title-icon-img{width:48px;height:48px;object-fit:contain;display:block}
@@ -80,46 +81,48 @@
 .disc-hero-title{font-family:'Sora',sans-serif;font-weight:800;font-size:16px;margin-bottom:6px;color:var(--text-primary,#f8fafc)}
 .disc-hero-sub{font-size:11px;line-height:1.4;color:var(--text-secondary,#94a3b8);margin:0;max-width:60ch}
 /* Horizontal separator between the hero subtext and the stats row. */
-.disc-hero-sep{height:1px;border:0;margin:10px 0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--panel-hero-tint,#f97316) 55%,transparent),transparent);opacity:.75}
+.disc-hero-sep{height:1px;border:0;margin:10px 0;background:rgba(255,255,255,0.10);opacity:1}
 /* Stat pills (matches .cel-hero-stat / lunar hero pill styling) */
+.disc-hero-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .disc-hero-stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .disc-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);font-size:10.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);white-space:nowrap}
 .disc-hero-stat strong{color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;font-weight:800;font-size:11px}
-.disc-hero-accent{color:var(--accent,#06b6d4)}
-.disc-hero-warning{color:var(--warning,#f59e0b)}
+.disc-hero-accent{color:var(--text-primary,#e5e7eb)}
+.disc-hero-warning{color:var(--text-secondary,#cbd5e1)}
 
 /* ── Home base pill — matches Favourites .fav-v2-hero-home pattern ── */
-.disc-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.28)}
-.disc-hero-home:hover{background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.50)}
+.disc-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12)}
+.disc-hero-home:hover{background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.20)}
 .disc-hero-home:active{transform:scale(0.97)}
-.disc-hero-home:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.disc-hero-home:focus-visible{outline:2px solid rgba(201,138,90,0.55);outline-offset:2px}
 .disc-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
 .disc-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}
 
 /* Home base pill — unset state (dashed amber border) */
-.disc-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.40);color:var(--warning,#f59e0b)}
-.disc-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.60)}
-.disc-hero-home-unset .disc-hero-home-val{color:var(--warning,#f59e0b)}
+.disc-hero-home-unset{background:rgba(255,255,255,0.04);border:1px dashed rgba(255,255,255,0.22);color:var(--text-secondary,#94a3b8)}
+.disc-hero-home-unset:hover{background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.30)}
+.disc-hero-home-unset .disc-hero-home-val{color:var(--text-primary,#e5e7eb)}
 
 /* ── Scan radius pill — inline in header actions row (separate from hero home pill) ── */
-.disc-hero-pill{font-size:11px;color:var(--text-secondary,#94a3b8);flex-shrink:0;cursor:pointer;transition:all .15s ease;border-radius:8px;border:1px solid rgba(6,182,212,0.15);line-height:1.5;background:rgba(6,182,212,0.05);display:flex;flex-direction:row;align-items:center;gap:6px;align-self:stretch;padding:0 12px;text-align:left;white-space:nowrap}
-.disc-hero-pill:hover{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.30)}
+.disc-hero-pill{font-size:11px;color:var(--text-secondary,#94a3b8);flex-shrink:0;cursor:pointer;transition:all .15s ease;border-radius:8px;border:1px solid rgba(255,255,255,0.14);line-height:1.5;background:rgba(255,255,255,0.04);display:flex;flex-direction:row;align-items:center;gap:6px;align-self:stretch;padding:0 12px;text-align:left;white-space:nowrap}
+.disc-hero-pill:hover{background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.22)}
 .disc-hero-pill:active{transform:scale(0.97)}
-.disc-hero-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.disc-hero-pill:focus-visible{outline:2px solid rgba(201,138,90,0.55);outline-offset:2px}
 .disc-hero-pill-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0;color:var(--text-secondary,#94a3b8)}
-.disc-hero-pill-val{color:var(--accent,#06b6d4);font-weight:700;font-size:12px}
+.disc-hero-pill-val{color:var(--text-primary,#e5e7eb);font-weight:700;font-size:12px}
 /* Split search button: primary search + attached radius config control */
 .disc-search-split{display:inline-flex;align-items:stretch;border-radius:var(--radius,10px);overflow:hidden}
 .disc-search-split .disc-hero-add-btn{border-top-right-radius:0;border-bottom-right-radius:0;margin:0}
 .disc-search-split .disc-hero-pill{border-left:0;border-radius:0;padding:0 11px}
-.disc-hero-radius-btn[aria-expanded="true"]{background:rgba(6,182,212,0.22)}
-.disc-hero-radius-val{color:var(--accent,#06b6d4);font-weight:800;font-size:12px;line-height:1}
+.disc-hero-radius-btn[aria-expanded="true"]{background:rgba(255,255,255,0.08)}
+.disc-hero-radius-val{color:var(--text-primary,#e5e7eb);font-weight:700;font-size:12px;line-height:1}
 .disc-hero-radius-caret{font-size:9px;color:var(--text-secondary,#94a3b8);margin-left:3px;line-height:1}
 
 /* ── Header actions row (Search · Refresh · Map · view toggle) ─────── */
 .disc-header-actions{display:flex;flex-direction:row;align-items:center;gap:8px;flex-shrink:0;flex-wrap:nowrap}
 /* Actions placed BELOW the stats inside the hero body (left-aligned, wraps) */
 .disc-header-actions--below-stats{margin-top:10px;flex-wrap:wrap;justify-content:flex-start;width:100%}
+.disc-hero-bar-actions{margin-top:0;flex-wrap:wrap;justify-content:flex-end;width:auto;margin-left:auto}
 /* ⋯ overflow button — pinned to the hero's right (vertically centered) */
 .disc-hero > .panel-overflow-wrap{flex-shrink:0;display:flex;align-items:center;margin-left:auto;align-self:center}
 .disc-hero > .panel-overflow-wrap .panel-overflow-popover{top:calc(100% + 6px);right:0;}
@@ -136,6 +139,8 @@
 .disc-header-actions .panel-view-toggle{height:38px;box-sizing:border-box}
 .disc-header-actions .panel-view-chip{height:28px}
 .panel-btn.disc-hero-add-btn{flex-shrink:0;width:auto}
+.disc-hero .disc-hero-add-btn.panel-btn-primary{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);color:var(--text-primary,#f8fafc);box-shadow:none}
+.disc-hero .disc-hero-add-btn.panel-btn-primary:hover{background:rgba(255,255,255,0.13);border-color:rgba(255,255,255,0.24);filter:none}
 
 /* ═══════════════════════════════════════════════════════════════════
    TOOLBAR (select-all + search + sort)
