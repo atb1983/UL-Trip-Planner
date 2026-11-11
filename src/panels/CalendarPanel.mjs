@@ -1497,7 +1497,7 @@
       + '<button type="submit" class="cp-add" data-cp-form-save>'
       + _esc(editing
         ? _t('panel.calendar.futureTripSaveChanges', 'Save changes')
-        : _t('panel.calendar.futureTripSave', 'Create plan'))
+        : _t('panel.calendar.futureTripSave', 'Create Event'))
       + '</button>'
       + '</div>'
       + '</form>';
