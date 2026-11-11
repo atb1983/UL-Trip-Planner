@@ -612,6 +612,9 @@
     // one, then logged, then planned.
     try {
       var todayD = _todayMs();
+      function normName(s) {
+        return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      }
       function evLinkKeys(ev) {
         var keys = [];
         if (!ev) return keys;
@@ -684,6 +687,39 @@
         if (keep) filtered.push(out[fi]);
       }
       out = filtered;
+
+      // Heuristic fallback: collapse a non-planned (logged/active) trip with a
+      // planned occurrence on the same day and same name when explicit linkage
+      // fields are missing. Never merge planned-only items with each other.
+      try {
+        var dropIdx = {};
+        function dn(ev) {
+          try {
+            if (!ev || ev.startMs == null || !isFinite(ev.startMs)) return '';
+            return _dayKey(_startOfDayMs(ev.startMs)) + '|' + normName(ev.name);
+          } catch (_) { return ''; }
+        }
+        for (var ai = 0; ai < out.length; ai++) {
+          var a = out[ai];
+          if (!a || a.planned) continue;
+          var ka = dn(a);
+          if (!ka) continue;
+          for (var bi = 0; bi < out.length; bi++) {
+            if (ai === bi) continue;
+            var b = out[bi];
+            if (!b || !b.planned) continue;
+            if (dn(b) !== ka) continue;
+            // Prefer the non-planned/active/logged representation over the planned occurrence.
+            dropIdx[bi] = true;
+            mergeLinked(a, b);
+          }
+        }
+        if (Object.keys(dropIdx).length) {
+          var filtered2 = [];
+          for (var di = 0; di < out.length; di++) if (!dropIdx[di]) filtered2.push(out[di]);
+          out = filtered2;
+        }
+      } catch (_) {}
     } catch (_) {}
 
     function _hasSpecificTime(ev) {
