@@ -147,27 +147,22 @@ function _spDist(km) {
     return _t('panel.stats.level.' + String(name).toLowerCase(), name);
   }
 
-  // ── Charts-section collapse state (canonical persisted toggle — matches
-  // the Skytime elevation-section pattern: TripDialedStorage + fallback). ──
-  var STATS_CHARTS_COLLAPSED_KEY = 'stats_chart_collapsed';
+  // ── Full-view tabs: Overview / Records / Log ─────────────────────────
+  // The full sheet used to stack hero → highlights → four charts → yearly /
+  // longest → the whole log in one scroll, and its "Toggle charts" control was
+  // a second navigation grammar inside a section. Tabs replace both: the tab
+  // is a VIEW state, persisted beside the trip-log grid/table choice.
+  var STATS_TAB_KEY = 'td_stats_tab';
 
-  function _getChartCollapsed() {
+  function _getStatsTab() {
     try {
-      if (window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
-        return window.TripDialedStorage.get(STATS_CHARTS_COLLAPSED_KEY) === true;
-      }
-      return window.localStorage && window.localStorage.getItem(STATS_CHARTS_COLLAPSED_KEY) === 'true';
-    } catch (_) { return false; }
+      var v = window.localStorage && window.localStorage.getItem(STATS_TAB_KEY);
+      return (v === 'records' || v === 'log') ? v : 'overview';
+    } catch (_) { return 'overview'; }
   }
 
-  function _setChartCollapsed(collapsed) {
-    try {
-      if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
-        window.TripDialedStorage.set(STATS_CHARTS_COLLAPSED_KEY, collapsed, { migrate: true });
-      } else if (window.localStorage) {
-        window.localStorage.setItem(STATS_CHARTS_COLLAPSED_KEY, String(collapsed));
-      }
-    } catch (_) {}
+  function _setStatsTab(tab) {
+    try { if (window.localStorage) window.localStorage.setItem(STATS_TAB_KEY, tab); } catch (_) {}
   }
 
   // ── Interactive delight helpers (count-up, ring fill, month highlight) ──
@@ -522,6 +517,23 @@ function _spDist(km) {
     var yearlyTotals = Object.keys(yearlyMap).sort(function (a, b) { return b - a; })
       .map(function (k) { return yearlyMap[k]; });
 
+    // ── Personal records (Records tab): each best, with the trip that set it.
+    // Only real readings are kept — a record of 0 km is not a record.
+    var records = { longest: null, climb: null, pack: null, days: null, year: null };
+    for (var ri = 0; ri < tripsArr.length; ri++) {
+      var rt = tripsArr[ri];
+      var rtName = rt.name || rt.loc || '';
+      if (rt.km > 0 && (!records.longest || rt.km > records.longest.value)) records.longest = { value: rt.km, name: rtName };
+      if (rt.elev > 0 && (!records.climb || rt.elev > records.climb.value)) records.climb = { value: rt.elev, name: rtName };
+      if (rt.weight > 0 && (!records.pack || rt.weight > records.pack.value)) records.pack = { value: rt.weight, name: rtName };
+      if (rt.days > 0 && (!records.days || rt.days > records.days.value)) records.days = { value: rt.days, name: rtName };
+    }
+    for (var yi = 0; yi < yearlyTotals.length; yi++) {
+      if (!records.year || yearlyTotals[yi].km > records.year.value) {
+        records.year = { value: yearlyTotals[yi].km, year: yearlyTotals[yi].year, trips: yearlyTotals[yi].trips };
+      }
+    }
+
     // Derived "highlights"
     var finalKm = Math.round(totalDistance);
     var finalElev = Math.round(totalElevation);
@@ -547,6 +559,7 @@ function _spDist(km) {
       monthlyTrips: monthlyTrips,
       yearlyTotals: yearlyTotals,
       longestTrips: longestTrips,
+      records: records,
       weightSeries: weightSeries,
       totalDays: totalDays,
       totalNights: totalNights,
@@ -556,6 +569,18 @@ function _spDist(km) {
       bestMonth: _monthName(bestMonthIdx),
       bestMonthKm: monthlyDist[bestMonthIdx]
     };
+  }
+
+  /** True when at least one bucket of a monthly series carries a reading. */
+  function _seriesHasData(series) {
+    if (!series || !series.length) return false;
+    for (var i = 0; i < series.length; i++) if (Number(series[i]) > 0) return true;
+    return false;
+  }
+
+  /** A chart with no reading is a one-line note, not a 140px empty plot. */
+  function _chartEmptyHtml() {
+    return '<div class="sp-chart-empty">' + _t('panel.stats.noSeries', 'No data yet') + '</div>';
   }
 
   function _renderDistanceSvgChart(monthlyData) {
@@ -769,6 +794,39 @@ function _spDist(km) {
     return html;
   }
 
+  /** Records tab: the numbers worth remembering, each tied to the trip that
+   *  set it. A card carries value + label + the trip (or year) behind it, so
+   *  a record is a reading with context, not a trophy with no owner. */
+  function _buildRecordsHtml(records, stats) {
+    if (!records) return '';
+    var cards = [];
+    function card(icon, value, label, name) {
+      if (!value) return;
+      cards.push('<div class="stats-record-card">'
+        + '<span class="stats-record-ico" aria-hidden="true">' + icon + '</span>'
+        + '<div class="stats-record-value">' + value + '</div>'
+        + '<div class="stats-record-label">' + label + '</div>'
+        + (name ? '<div class="stats-record-name">' + _esc(name) + '</div>' : '')
+        + '</div>');
+    }
+    card('\u{1F4CF}', records.longest ? _spDist(records.longest.value) : '',
+      _t('panel.stats.recLongest', 'Longest trip'), records.longest && records.longest.name);
+    card('\u26F0\uFE0F', records.climb ? Math.round(records.climb.value) + ' m' : '',
+      _t('panel.stats.recClimb', 'Biggest climb'), records.climb && records.climb.name);
+    card('\u{1F392}', records.pack ? records.pack.value.toFixed(1) + ' kg' : '',
+      _t('panel.stats.recPack', 'Heaviest pack'), records.pack && records.pack.name);
+    card('\u{1F5D3}\uFE0F', records.days ? records.days.value + ' ' + _t('panel.stats.days', 'days') : '',
+      _t('panel.stats.recDays', 'Longest trip length'), records.days && records.days.name);
+    card('\u2B50', records.year ? String(records.year.year) : '',
+      _t('panel.stats.recYear', 'Biggest year'),
+      records.year ? records.year.trips + ' ' + _t('panel.stats.trips', 'trips') + ' · ' + records.year.value + ' km' : '');
+    card('\u{1F4C5}', stats && stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '',
+      _t('panel.stats.bestMonth', 'Best month'), stats && stats.bestMonthKm > 0 ? stats.bestMonthKm + ' km' : '');
+    if (!cards.length) return '';
+    return '<div class="stats-records-head">' + _t('panel.stats.recordsTitle', 'Personal records') + '</div>'
+      + '<div class="stats-records-grid">' + cards.join('') + '</div>';
+  }
+
   function _formatTripDate(raw) {
     if (!raw) return '\u2014';
     try {
@@ -927,6 +985,27 @@ function _spDist(km) {
       + '</div>'
       + '</div>';
 
+    // ── Tabs: Overview · Records · Log ──────────────────────────────
+    // `hidden` (not display:none classes) keeps the panels out of the a11y
+    // tree while inactive; the active tab owns the roving tabindex.
+    var statsTab = _getStatsTab();
+    var tabDefs = [
+      { id: 'overview', label: _t('panel.stats.tabOverview', 'Overview') },
+      { id: 'records', label: _t('panel.stats.tabRecords', 'Records') },
+      { id: 'log', label: _t('panel.stats.tabLog', 'Log') }
+    ];
+    html += '<div class="stats-tabs" role="tablist" aria-label="' + _t('panel.stats.sections', 'Stats sections') + '">';
+    for (var ti = 0; ti < tabDefs.length; ti++) {
+      var tabOn = (tabDefs[ti].id === statsTab);
+      html += '<button type="button" class="stats-tab' + (tabOn ? ' active' : '') + '" role="tab"'
+        + ' id="stats-tab-btn-' + tabDefs[ti].id + '" aria-selected="' + (tabOn ? 'true' : 'false') + '"'
+        + ' aria-controls="stats-tab-' + tabDefs[ti].id + '" data-stats-tab="' + tabDefs[ti].id + '"'
+        + ' tabindex="' + (tabOn ? '0' : '-1') + '">' + tabDefs[ti].label + '</button>';
+    }
+    html += '</div>';
+    html += '<div class="stats-tab-panel" id="stats-tab-overview" role="tabpanel" aria-labelledby="stats-tab-btn-overview"'
+      + (statsTab === 'overview' ? '' : ' hidden') + '>';
+
     // ── Highlights strip — useful derived stats (when there is data) ──
     if (stats.hasData && stats.tripsCount > 0) {
       html += '<div class="stats-summary-strip" aria-label="' + _t('panel.stats.highlights', 'Highlights') + '">'
@@ -942,34 +1021,38 @@ function _spDist(km) {
     if (stats.hasData) {
       // Canonical collapsible section: header + ⌄ toggle (persisted state),
       // mirroring the Skytime elevation-section pattern.
-      html += '<section class="stats-chart-section' + (_getChartCollapsed() ? ' collapsed' : '') + '" id="stats-chart-section" aria-label="' + _t('panel.stats.chartSection', 'Trends') + '">'
+      html += '<section class="stats-chart-section" id="stats-chart-section" aria-label="' + _t('panel.stats.chartSection', 'Trends') + '">'
         + '<div class="stats-chart-section-head">'
         +   '<h2 class="stats-chart-section-title">\u{1F4CA} ' + _t('panel.stats.chartSection', 'Trends') + '</h2>'
-        +   '<button type="button" class="stats-chart-toggle" id="stats-chart-toggle" aria-expanded="' + (!_getChartCollapsed()) + '" aria-controls="stats-chart-grid">'
-        +     '<span class="stats-chart-toggle-icon" aria-hidden="true">⌄</span><span class="stats-chart-toggle-label">' + _t('panel.stats.toggleCharts', 'Toggle charts') + '</span>'
-        +   '</button>'
         +   '<span class="stats-month-chip" id="stats-month-chip" hidden></span>'
         + '</div>'
         + '<div class="stats-chart-grid" id="stats-chart-grid">'
         + '<div class="sp-chart-card">'
         +   '<div class="sp-chart-head"><h2 class="sp-chart-title">' + _t('panel.stats.chartDistance', 'Distance Trend') + '</h2><div class="sp-chart-total sp-chart-total-cyan">' + stats.totalDistance + ' km ' + _t('panel.stats.total', 'Total') + '</div></div>'
-        +   _renderDistanceSvgChart(stats.monthlyDistance)
+        +   (_seriesHasData(stats.monthlyDistance) ? _renderDistanceSvgChart(stats.monthlyDistance) : _chartEmptyHtml())
         + '</div>'
         + '<div class="sp-chart-card">'
         +   '<div class="sp-chart-head"><h2 class="sp-chart-title">' + _t('panel.stats.chartElevation', 'Elevation Trend') + '</h2><div class="sp-chart-total sp-chart-total-amber">' + stats.totalElevation + ' m ' + _t('panel.stats.climbed', 'Climbed') + '</div></div>'
-        +   _renderElevationSvgBars(stats.monthlyElevation)
+        +   (_seriesHasData(stats.monthlyElevation) ? _renderElevationSvgBars(stats.monthlyElevation) : _chartEmptyHtml())
         + '</div>'
         + '<div class="sp-chart-card">'
         +   '<div class="sp-chart-head"><h2 class="sp-chart-title">' + _t('panel.stats.chartTrips', 'Trips per Month') + '</h2><div class="sp-chart-total">' + stats.tripsCount + ' ' + _t('panel.stats.trips', 'trips') + '</div></div>'
-        +   _renderTripsSvgBars(stats.monthlyTrips)
+        +   (_seriesHasData(stats.monthlyTrips) ? _renderTripsSvgBars(stats.monthlyTrips) : _chartEmptyHtml())
         + '</div>'
         + '<div class="sp-chart-card">'
         +   '<div class="sp-chart-head"><h2 class="sp-chart-title">' + _t('panel.stats.chartWeight', 'Base Weight Trend') + '</h2><div class="sp-chart-total" style="color:var(--success,#10b981);">' + stats.avgBaseWeight.toFixed(1) + ' kg</div></div>'
-        +   _renderWeightSvgLine(stats.weightSeries)
+        +   (stats.weightSeries && stats.weightSeries.length ? _renderWeightSvgLine(stats.weightSeries) : _chartEmptyHtml())
         + '</div>'
         + '</div>'
         + '</section>';
+    }
+    html += '</div>'; // end overview panel
 
+    // ── Records tab: personal bests + the yearly / longest tables ──────
+    html += '<div class="stats-tab-panel" id="stats-tab-records" role="tabpanel" aria-labelledby="stats-tab-btn-records"'
+      + (statsTab === 'records' ? '' : ' hidden') + '>';
+    if (stats.hasData) {
+      html += _buildRecordsHtml(stats.records, stats);
       html += '<div class="stats-extras-grid">'
         + '<div class="sp-chart-card stats-yearly-card">'
         +   '<div class="sp-chart-head"><h2 class="sp-chart-title">' + _t('panel.stats.yearly', 'Yearly Totals') + '</h2></div>'
@@ -981,8 +1064,11 @@ function _spDist(km) {
         + '</div>'
         + '</div>';
     }
+    html += '</div>'; // end records panel
 
-    // ── TRIP LOG VIEW (Grid & Table) ──
+    // ── Log tab: adventure log (grid & table) ──
+    html += '<div class="stats-tab-panel" id="stats-tab-log" role="tabpanel" aria-labelledby="stats-tab-btn-log"'
+      + (statsTab === 'log' ? '' : ' hidden') + '>';
     html += '<div id="stats-trips-view">';
     var trips = stats.trips || [];
     if (trips.length > 0) {
@@ -1042,7 +1128,6 @@ function _spDist(km) {
       html += '<div id="stats-view-table-wrap" style="' + (viewMode === 'table' ? '' : 'display:none;') + '">';
       html += '<table class="stats-table">'
         + '<thead><tr>'
-        + '<th class="stats-th-num">#</th>'
         + '<th>' + _t('panel.stats.trip', 'Trip') + '</th>'
         + '<th>' + _t('panel.stats.date', 'Date') + '</th>'
         + '<th>' + _t('panel.stats.distance', 'Distance') + '</th>'
@@ -1061,7 +1146,6 @@ function _spDist(km) {
         var tElev = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elev === 'number' ? t.elev : (typeof t.elevation === 'number' ? t.elevation : 0));
         var tWt = t.baseWeight || t.baseWt || '';
         html += '<tr class="trip-item-clickable" data-trip-idx="' + tr + '" data-trip-month="' + _tripMonthIndex(t) + '" role="button" tabindex="0">'
-          + '<td><div class="stats-row-drag" aria-label="' + _t('panel.stats.dragReorder', 'Drag to reorder') + '">\u22EE\u22EE</div></td>'
           + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + tIcon + '</div><div><div class="stats-trip-name">' + _esc(tName) + '</div>' + (tLoc ? '<div class="stats-trip-date">' + _esc(tLoc) + '</div>' : '') + '</div></div></td>'
           + '<td>' + (tDateFormatted !== '\u2014' ? '<div class="stats-trip-stat-label">' + _t('panel.stats.start', 'Start') + '</div><div class="stats-trip-stat-value">' + _esc(tDateFormatted) + '</div>' : '\u2014') + '</td>'
           + '<td><div class="stats-trip-stat-value">' + (tKm ? _spDist(tKm) : '\u2014') + '</div></td>'
@@ -1079,6 +1163,7 @@ function _spDist(km) {
         + '</div>';
     }
     html += '</div>'; // end trips view
+    html += '</div>'; // end log panel
 
     html += '</div></div>'; // end stats-manager / sheet-full-only
     }
@@ -1185,17 +1270,38 @@ function _spDist(km) {
       });
     }
 
-    // ── Charts-section expand/collapse toggle (canonical persisted state) ──
-    var chartSection = slotEl.querySelector('#stats-chart-section');
-    if (chartSection) {
-      var chartToggle = slotEl.querySelector('#stats-chart-toggle');
-      if (chartToggle) {
-        chartToggle.addEventListener('click', function () {
-          var collapsed = chartSection.classList.toggle('collapsed');
-          chartToggle.setAttribute('aria-expanded', String(!collapsed));
-          _setChartCollapsed(collapsed);
-        });
+    // ── Tabs (Overview / Records / Log) — a VIEW state, persisted like the
+    // trip-log grid/table choice. Roving tabindex + arrow/Home/End keys follow
+    // the WAI-ARIA tabs pattern, so the control is fully keyboard-operable.
+    var tabButtons = slotEl.querySelectorAll('.stats-tab');
+    function applyStatsTab(tab, focus) {
+      for (var ti2 = 0; ti2 < tabButtons.length; ti2++) {
+        var tabBtnEl = tabButtons[ti2];
+        var on = tabBtnEl.getAttribute('data-stats-tab') === tab;
+        if (on) tabBtnEl.classList.add('active'); else tabBtnEl.classList.remove('active');
+        tabBtnEl.setAttribute('aria-selected', on ? 'true' : 'false');
+        tabBtnEl.setAttribute('tabindex', on ? '0' : '-1');
+        var tabPanelEl = slotEl.querySelector('#stats-tab-' + tabBtnEl.getAttribute('data-stats-tab'));
+        if (tabPanelEl) tabPanelEl.hidden = !on;
+        if (on && focus && typeof tabBtnEl.focus === 'function') tabBtnEl.focus();
       }
+      _setStatsTab(tab);
+    }
+    for (var tabIdx = 0; tabIdx < tabButtons.length; tabIdx++) {
+      (function (tabBtnEl, idx) {
+        tabBtnEl.addEventListener('click', function () {
+          applyStatsTab(tabBtnEl.getAttribute('data-stats-tab'), false);
+        });
+        tabBtnEl.addEventListener('keydown', function (e) {
+          var key = e && e.key;
+          if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'Home' && key !== 'End') return;
+          e.preventDefault();
+          var next = key === 'Home' ? 0
+            : (key === 'End' ? tabButtons.length - 1
+              : (idx + (key === 'ArrowRight' ? 1 : -1) + tabButtons.length) % tabButtons.length);
+          applyStatsTab(tabButtons[next].getAttribute('data-stats-tab'), true);
+        });
+      })(tabButtons[tabIdx], tabIdx);
     }
 
     // ── Month cross-highlight: click a chart month to highlight that month

@@ -2067,6 +2067,45 @@ async function runTests() {
         + ((archHtml.match(/([0-9.]+) kg/) || [])[0] || 'none') + ')');
     t.assert(archHtml.indexOf('0.0 kg') === -1,
       'and the average is not the 0.0 this panel used to print for every archived trip');
+
+    // ── Full view audit: Overview / Records / Log tabs (2026-11) ──
+    // The sheet used to stack hero → highlights → four charts → yearly /
+    // longest → the whole log in one scroll, with a "Toggle charts" control
+    // inside the section. Three tabs each own one job.
+    t.assert(dataHtml.indexOf('class="stats-tabs"') !== -1
+      && dataHtml.indexOf('data-stats-tab="overview"') !== -1
+      && dataHtml.indexOf('data-stats-tab="records"') !== -1
+      && dataHtml.indexOf('data-stats-tab="log"') !== -1,
+      'full view is split into Overview / Records / Log tabs');
+    t.assert(dataHtml.indexOf('id="stats-tab-overview"') !== -1
+      && dataHtml.indexOf('id="stats-tab-records"') !== -1
+      && dataHtml.indexOf('id="stats-tab-log"') !== -1,
+      'each tab controls a real tabpanel');
+    t.assert(/aria-selected="true"[^>]*data-stats-tab="overview"/.test(dataHtml)
+      && (dataHtml.match(/aria-selected="true"/g) || []).length === 1,
+      'Overview is the only aria-selected tab by default');
+    t.assert(/function _seriesHasData/.test(statsSrc) && /function _chartEmptyHtml/.test(statsSrc),
+      'a monthly series with no readings renders a compact note, not an empty plot');
+    t.assert(dataHtml.indexOf('stats-chart-toggle') === -1,
+      'the retired "Toggle charts" control is gone — tabs are the one navigation');
+    t.assert(dataHtml.indexOf('stats-row-drag') === -1
+      && dataHtml.indexOf('stats-th-num') === -1,
+      'the dead drag handle and its empty table column are gone (no reorder exists)');
+
+    // Records tab: personal bests computed from the SAME normalized trips.
+    t.assert(dataHtml.indexOf('stats-records-grid') !== -1
+      && dataHtml.indexOf('Personal records') !== -1,
+      'Records tab renders the personal-records grid');
+    t.assert(dataHtml.indexOf('stats-record-value">88') !== -1
+      && dataHtml.indexOf('Longest trip') !== -1,
+      'the longest record carries the real 88 km value');
+    t.assert(dataHtml.indexOf('Biggest climb') !== -1
+      && dataHtml.indexOf('Heaviest pack') !== -1
+      && dataHtml.indexOf('Biggest year') !== -1,
+      'climb, pack and year records are present');
+    t.assert(/function _buildRecordsHtml/.test(statsSrc)
+      && statsSrc.indexOf('records: records') !== -1,
+      'records are derived once in _readStats and rendered by one builder');
   });
 
   // ─── Celestial Outlook config + Favourites fullscreen-layout contracts ──
