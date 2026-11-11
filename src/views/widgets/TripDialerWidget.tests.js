@@ -5213,6 +5213,39 @@ async function runTests() {
       'at two, Achievements reads "2 Unlocked" - the count reaches this cell too');
   });
 
+  await tester.group('sky opportunities feed the Trip Dialer suggestions', (t) => {
+    // User request 2026-11: Starlink and Balanced Light left the Insights
+    // card; the Trip Dialer is now their home. The rule builder is the seam,
+    // so exercise it directly instead of depending on the carousel's current
+    // sort position.
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.StarlinkDataService = {
+      getCached: function () {
+        return { passes: { passes: [
+          { timeMs: Date.now() + 3600000 },
+          { timeMs: Date.now() + 7200000 }
+        ] } };
+      }
+    };
+    sb.sandbox.window.TripOpportunityEngine = {
+      evaluateOpportunities: function () {
+        return [{
+          id: 'opp_overcast_diffuse', icon: '☁️', badge: 'Balanced Light',
+          title: 'Even, shadow-free daylight', sub: 'Diffused light.'
+        }];
+      }
+    };
+    const sugs = [];
+    sb.sandbox._pushSkyOpportunities('en', { origin: 'Test' }, { current: {} }, sugs);
+    t.assert(sugs.some(function (s) { return s.rule === 'starlink_pass' && s.actionId === 'tp-act-starlink'; }),
+      'cached Starlink passes become a Trip Dialer suggestion');
+    t.assert(sugs.some(function (s) { return s.rule === 'balanced_light' && s.actionId === 'tp-act-balanced-light'; }),
+      'Balanced Light becomes a Trip Dialer suggestion');
+    t.assert(sugs.every(function (s) { return /^tp-sug-/.test(s.id); }),
+      'both suggestions use the carousel card-id contract');
+  });
+
   await tester.group('unmountTripDialerWidget clears the slot', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });

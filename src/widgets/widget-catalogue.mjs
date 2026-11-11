@@ -97,7 +97,14 @@
       // its AT slot so the toggle writes td_widget_visibility for
       // slot-insights-at, which the Active Trip arrange honors. When the
       // insights plugin is disabled the slot clears.
-      { id: 'slot-insights-at', label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'insights', dashboardSlot: null, tripSlot: 'slot-insights-at', desc: 'Tactical warnings, advisories, and safety highlights for your trip.' },
+      //
+      // HIDDEN BY DEFAULT (user request 2026-11): the card is a warning feed,
+      // not a required planning surface, so it starts off and the gallery's
+      // Active Trip switch is the opt-in. `hideDefault` seeds the AT slot
+      // false in WidgetPersistence.load(); the AT step layout already treats
+      // an explicit false as a hide. The insights plugin stays enabled — its
+      // score, advisories and Trip Dialer opportunities do not go away.
+      { id: 'slot-insights-at', label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'insights', dashboardSlot: null, tripSlot: 'slot-insights-at', hideDefault: true, desc: 'Tactical warnings, advisories, and safety highlights for your trip.' },
       // Trip Score is an Active-Trip widget owned by the `insights` plugin
       // (user request 2026-08): the score is derived from the same
       // insight/advisory data as Trip Insights & Warnings, so the insights

@@ -783,44 +783,13 @@ async function runTests() {
       'no lunar-derived advisory when the celestial plugin is off');
   });
 
-  await tester.group('Starlink pass advisory is gated on the celestial plugin', (t) => {
-    // User report: with Celestial Outlook switched off the card still showed
-    // "🛰️ Starlink pass tonight · 06:19 — 8 passes predicted. Look up after
-    // dusk…". The lunar advisories were already gated inside fetchLunarData,
-    // and this block simply never asked the seam that was already in the file.
-    function withPlugin(flag) {
-      const sb = buildSandbox({
-        storage: {
-          'td_shell_designer_draft': '{"origin":"Test","startDate":"2026-08-14T06:00","intensity":"mod"}',
-          'plugin_celestial': flag
-        }
-      });
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      sb.sandbox.window.StarlinkDataService = {
-        getCached: function () {
-          return { passes: { passes: [{ timeMs: new Date('2026-08-14T06:19:00').getTime() }, { timeMs: new Date('2026-08-14T07:02:00').getTime() }] } };
-        }
-      };
-      const slot = buildMockSlot();
-      sb.sandbox.window.mountInsightsWidget(slot);
-      return slot._textByFingerprint['#ov-advice-list'] || '';
-    }
-    t.assert(withPlugin('true').indexOf('passes predicted') !== -1,
-      'precondition: the satellite advisory DOES render when celestial is on');
-    const off = withPlugin('false');
-    t.assert(off.indexOf('passes predicted') === -1 && off.indexOf('Starlink') === -1,
-      'no Starlink pass advisory when the celestial plugin is off (got: ' + off.slice(0, 160) + ')');
-  });
-
-  await tester.group('a Starlink pass OUTSIDE the trip window lands in the out-of-window list', (t) => {
-    // User request: "there are other elements outside the trip such as the
-    // starlink pass tonight that could be added to that outside your trip
-    // window". A pass dated before the trip is still worth knowing, but it is
-    // not this trip's sky — it is an OPPORTUNITY, so it carries the honest
-    // "outside your trip window" wording and stays out of the warning counts.
+  await tester.group('Starlink passes moved out of the Insights card', (t) => {
+    // User request 2026-11: Starlink is an opportunity, not a warning, and it
+    // now lives in the Trip Dialer suggestion feed. The card must not render a
+    // satellite row even when cached passes exist.
     const sb = buildSandbox({
       storage: {
-        'td_shell_designer_draft': '{"origin":"Test","activity":"hike","startDate":"2026-08-20T06:00","durationDays":2,"intensity":"mod"}',
+        'td_shell_designer_draft': '{"origin":"Test","startDate":"2026-08-14T06:00","intensity":"mod"}',
         'plugin_celestial': 'true'
       }
     });
@@ -833,21 +802,10 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsWidget(slot);
     const list = slot._textByFingerprint['#ov-advice-list'] || '';
-    // The digest card shows what applies to the trip; an out-of-window entry
-    // is not one of those (the out-of-window weather rows behave the same),
-    // so it must NOT be claimed here as tonight’s sky.
-    t.assert(list.indexOf('Starlink pass tonight') === -1,
-      'the digest does not claim an out-of-window pass as this trip’s sky (got: ' + list.slice(0, 220) + ')');
-    // …but it IS filed as an outside-the-window advisory, which is the list the
-    // full Insights panel splits into its own section.
-    t.assert(/outWinAdvisories\.push\(\{[\s\S]{0,300}satellitePassOutsideSub/.test(mjsSrc),
-      'the pass is pushed into the out-of-window list, with its own wording');
-    t.assert(/satellitePassOutsideSub[\s\S]{0,200}outsideTrip: true/.test(mjsSrc)
-      && /_passOut/.test(mjsSrc),
-      'and carries outsideTrip so no surface counts it as a hazard');
-    t.assert(/trains of satellites may be visible/.test(mjsSrc)
-      && /_passOut\) \{\s*outWinAdvisories/.test(mjsSrc),
-      'the in-window wording is reserved for passes inside the trip window');
+    t.assert(list.indexOf('Starlink') === -1 && list.indexOf('passes predicted') === -1,
+      'no Starlink advisory on the Insights card (got: ' + list.slice(0, 160) + ')');
+    t.assert(!/window\.StarlinkDataService/.test(mjsSrc),
+      'Insights no longer reads the Starlink service at all');
   });
 
   await tester.group('demo string feel ("-8°C") still fires cold advisories', (t) => {
