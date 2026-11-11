@@ -622,13 +622,13 @@ function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes, 
 
   var templatesByActivity = {
     run: [
-      { name: 'Quick Run', tripName: 'Quick Run', durationDays: 1, distance: 3, packWeight: 2, icon: '🏃', theme: 'Quick session' },
-      { name: 'Easy Pace Run', tripName: 'Easy Pace Run', durationDays: 1, distance: 5, packWeight: 2, icon: '🏃', theme: 'Easy pace' },
-      { name: '5K Run', tripName: '5K Run', durationDays: 1, distance: 5, packWeight: 2, icon: '🏃', theme: '5K' },
-      { name: 'Fartlek Training', tripName: 'Fartlek Training', durationDays: 1, distance: 6, packWeight: 2, icon: '🏃', theme: 'Interval training' },
-      { name: '10K Run', tripName: '10K Run', durationDays: 1, distance: 10, packWeight: 2, icon: '🏃', theme: '10K' },
-      { name: 'Training Run', tripName: 'Training Run', durationDays: 1, distance: 12, packWeight: 3, icon: '🏃', theme: 'Training' },
-      { name: 'Sunrise Run', tripName: 'Sunrise Run', durationDays: 1, distance: 6, packWeight: 2, icon: '🌅', theme: 'Sunrise' },
+      { name: 'Quick Run', tripName: 'Quick Run', durationDays: 0.1, distance: 3, packWeight: 2, icon: '🏃', theme: 'Quick session' },
+      { name: 'Easy Pace Run', tripName: 'Easy Pace Run', durationDays: 0.1, distance: 5, packWeight: 2, icon: '🏃', theme: 'Easy pace' },
+      { name: '5K Run', tripName: '5K Run', durationDays: 0.1, distance: 5, packWeight: 2, icon: '🏃', theme: '5K' },
+      { name: 'Fartlek Training', tripName: 'Fartlek Training', durationDays: 0.1, distance: 6, packWeight: 2, icon: '🏃', theme: 'Interval training' },
+      { name: '10K Run', tripName: '10K Run', durationDays: 0.1, distance: 10, packWeight: 2, icon: '🏃', theme: '10K' },
+      { name: 'Training Run', tripName: 'Training Run', durationDays: 0.1, distance: 12, packWeight: 3, icon: '🏃', theme: 'Training' },
+      { name: 'Sunrise Run', tripName: 'Sunrise Run', durationDays: 0.1, distance: 6, packWeight: 2, icon: '🌅', theme: 'Sunrise' },
       { name: 'Half Marathon', tripName: 'Half Marathon', durationDays: 1, distance: 21, packWeight: 3, icon: '🏃', theme: 'Race prep' }
     ],
     cycle: [
@@ -1001,7 +1001,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
       // The chip's TITLE is already the user's activity name, so the
       // description states only the shape — repeating the name read as
       // duplicated data (user report).
-      sug.desc = sug.durationDays + 'd · ' + sug.distance + 'km';
+      var _cdur = (typeof tdFormatSuggestedDuration === 'function')
+        ? tdFormatSuggestedDuration(sug.durationDays)
+        : (sug.durationDays + 'd');
+      sug.desc = _cdur + ' · ' + sug.distance + 'km';
     } else {
       sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
     }
@@ -1074,7 +1077,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
       ? (s.name || tdResolveBadgeText('designer.what.activity.custom', 'Custom'))
       : tdActivityLabelI18n(s.activity);
     infoLines.push('Activity: ' + activityText);
-    infoLines.push('Duration: ' + s.durationDays + 'd');
+    var _durInfo = (typeof tdFormatSuggestedDuration === 'function')
+      ? tdFormatSuggestedDuration(s.durationDays)
+      : (s.durationDays + 'd');
+    infoLines.push('Duration: ' + _durInfo);
     infoLines.push('Distance: ' + s.distance + 'km');
     var crewText = _tdPresetCrewText(s.crew);
     if (crewText) infoLines.push('Crew: ' + crewText);
