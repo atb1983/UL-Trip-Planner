@@ -823,6 +823,46 @@
       + '</div>';
   }
 
+  // Compact temperature span badge for the table temp column.
+  // Shows min→max temp points when multiple bands are selected; falls back to
+  // plain labels for single/any. Uses Gear Optimizer's span badge vocabulary.
+  function _tempCellHtml(item) {
+    var tokens = _tempTokens(item);
+    var plain = [];
+    for (var i = 0; i < tokens.length; i++) {
+      plain.push(String(TEMP_LABELS[tokens[i]] || tokens[i] || '').trim());
+    }
+    var plainText = plain.join(', ');
+    if (!tokens.length || (tokens.length === 1 && tokens[0] === 'any')) {
+      return { html: _esc(plainText || (TEMP_LABELS && TEMP_LABELS.any) || 'Any Temp'), title: plainText || 'Any Temp' };
+    }
+    if (tokens.length === 1) {
+      return { html: _esc(plainText), title: plainText };
+    }
+    var ordered = tokens.slice().sort(function (a, b) { return _tempRank(a) - _tempRank(b); });
+    function pointLabel(tk) {
+      var s = String(TEMP_LABELS[tk] || tk || '');
+      // Strip leading emoji/symbols for a compact point label (e.g. "🍃 12–15°C" -> "12–15°C")
+      s = s.replace(/^[^\w<>\d-]+/u, '').trim();
+      return s || String(tk);
+    }
+    var minTk = ordered[0];
+    var maxTk = ordered[ordered.length - 1];
+    var minL = pointLabel(minTk);
+    var maxL = pointLabel(maxTk);
+    var spanInner;
+    if (minTk === maxTk) {
+      spanInner = '<span class="span-t-point span-cold">' + _esc(minL) + '</span>';
+    } else {
+      spanInner = '<span class="span-t-point span-cold">' + _esc(minL) + '</span> <span class="span-arrow">→</span> <span class="span-t-point span-warm">' + _esc(maxL) + '</span>';
+    }
+    var html = '<span class="compact-span-badge gc-temp-span">'
+      + '<span class="span-lbl">' + _esc(_t('panel.gearOptimizer.span', 'Span:')) + '</span>'
+      + '<span class="span-gradient-track">' + spanInner + '</span>'
+      + '</span>';
+    return { html: html, title: plainText };
+  }
+
   // Table row markup (extracted for the same Group-by reason as
   // _gcCardHtml). The name cell renders the item's own visual chip
   // (photo > subcategory icon > detected emoji > category emoji).
@@ -834,7 +874,7 @@
     // consumers; the Type COLUMN itself is removed (user request).
     var type = isW ? _t('panel.gearCloset.worn', 'Worn') : (isC ? _t('panel.gearCloset.consumed', 'Consumed') : _t('panel.gearCloset.carry', 'Carry'));
     var sub = _subLabel(item);
-    var tempLabel = _tempTokens(item).map(function (tk) { return TEMP_LABELS[tk] || tk; }).join(', ');
+    var tempCell = _tempCellHtml(item);
     var linkUrl = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
     // The activities the grouping does NOT show (each item lives in one group
     // now, see `_computeGroups`): stated on the row so the extra tag survives.
