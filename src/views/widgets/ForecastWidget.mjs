@@ -400,18 +400,51 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     } catch (_) { return ''; }
   }
 
-  /** Open the home-base/set-location flow, matching the topbar location badge. */
+  /** Open the canonical place/location details view for the forecasted place. */
   function _openPlaceDetails(slotEl) {
-    void slotEl;
     try {
       if (typeof window === 'undefined') return;
-      if (typeof window.globalHandleLocationBadgeClick === 'function') {
-        window.globalHandleLocationBadgeClick();
-        return;
+      var name = '';
+      var lat = null, lon = null;
+      try {
+        if (slotEl && typeof slotEl.querySelector === 'function') {
+          var nameEl = slotEl.querySelector('[data-bind="fc-meta-loc"]');
+          if (nameEl && nameEl.textContent) name = String(nameEl.textContent).trim();
+        }
+      } catch (_) {}
+      try {
+        var tripAware = _resolveTripSurface(slotEl);
+        var sel = tripAware ? _tripForecastLoc() : null;
+        if (sel) {
+          if (!name && sel.label) name = String(sel.label).trim();
+          if (typeof sel.lat === 'number') lat = sel.lat;
+          if (typeof sel.lon === 'number') lon = sel.lon;
+          else if (typeof sel.lng === 'number') lon = sel.lng;
+        } else {
+          var home = getHomeLocation();
+          if (home) {
+            if (!name && home.name) name = String(home.name).trim();
+            if (typeof home.lat === 'number') lat = home.lat;
+            if (typeof home.lon === 'number') lon = home.lon;
+            else if (typeof home.lng === 'number') lon = home.lng;
+          }
+        }
+      } catch (_) {}
+      if (!name || name === '--') return;
+
+      var opts = { name: name };
+      if (typeof lat === 'number' && typeof lon === 'number') { opts.lat = lat; opts.lon = lon; }
+
+      // Canonical opener (place-details panel); SetLocationPanel now renders the
+      // polished canonical location detail view. Preserve hook contract.
+      if (typeof window.globalOpenPlaceDetails === 'function') {
+        try { if (window.globalOpenPlaceDetails(opts)) return; } catch (_) {}
       }
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('set-location');
-        return;
+        try { window.globalRightInspector.mountPanel('place-details', Object.assign({ viewOnly: true }, opts), { push: true }); return; } catch (_) {}
+      }
+      if (typeof window.globalHandleLocationBadgeClick === 'function') {
+        try { window.globalHandleLocationBadgeClick(); return; } catch (_) {}
       }
       var sheet = (typeof document !== 'undefined' && document.getElementById)
         ? document.getElementById('sheet-set-location')
@@ -420,7 +453,6 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         sheet.removeAttribute('hidden');
         sheet.classList.add('open');
         sheet.style.display = '';
-        return;
       }
     } catch (_) { /* best-effort */ }
   }

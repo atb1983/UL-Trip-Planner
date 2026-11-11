@@ -377,69 +377,86 @@
   }
 
   function _placeDetailsHtml(place) {
-    var CARD = 'background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px 12px;margin-bottom:10px;';
-    var K = 'font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-tertiary,#64748b);margin-bottom:5px;';
-    var V = 'font-size:12px;line-height:1.55;color:var(--text-secondary,#94a3b8);margin:0;';
-
     if (!place.name) {
       return '<div style="padding:16px;font-family:Inter,sans-serif;color:var(--text-secondary,#94a3b8);font-size:12px;">'
         + _escPh(_t('placeDetails.empty', 'No location to show yet. Set a home base or start a trip with a route.'))
         + '</div>';
     }
 
-    var html = '<div style="padding:16px;font-family:Inter,sans-serif;">';
-
-    // Place name + coordinates (the two things every reader wants first).
-    html += '<div style="margin-bottom:12px;">'
-      + '<div style="font-family:Sora,sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.3;">' + _escPh(place.name) + '</div>'
-      + (place.coordText ? '<div style="font-size:10px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:2px;">' + _escPh(place.coordText) + '</div>' : '')
-      + (place.category ? '<div style="display:inline-block;margin-top:6px;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--accent,#06b6d4);border:1px solid rgba(6,182,212,0.3);border-radius:999px;padding:2px 8px;">' + _escPh(place.category) + '</div>' : '')
-      + '</div>';
-
-    // Location info card (Wikipedia thumbnail + summary) — same structure
-    // as SetLocationPicker's sl-location-info card, populated with the
-    // resolved place data. Replaces separate photo/wiki blocks to avoid
-    // duplication when rich info is available.
-    var hasLocationInfo = !!(place.extract || place.wikipediaUrl || place.photo);
-    if (hasLocationInfo) {
-      html += '<div class="sl-location-info" style="display:block;margin-bottom:10px;">'
-        + '<div class="sl-location-info-inner">'
-        + (place.photo
-            ? '<img class="sl-location-info-img" alt="" loading="lazy" src="' + _escPh(place.photo) + '"/>'
-            : '<img class="sl-location-info-img" alt="" loading="lazy" style="display:none"/>')
-        + '<div class="sl-location-info-body">'
-        + '<div class="sl-location-info-title">' + _escPh(place.name) + '</div>'
-        + (place.extract ? '<div class="sl-location-info-summary">' + _escPh(place.extract) + '</div>' : '')
-        + (place.wikipediaUrl
-            ? '<a class="sl-location-info-link" href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer">' + _escPh(_t('placeDetails.openWikipedia', 'Wikipedia')) + ' ↗</a>'
-            : '')
-        + '</div>'
-        + '</div>'
-        + '</div>';
+    var S = (typeof window !== 'undefined' && window._sharedPanel) ? window._sharedPanel : null;
+    var heroHtml = '';
+    if (place.photo) {
+      heroHtml = '<div class="panel-loc-preview fav-v2-loc-preview-has-img location-detail-hero" style="background-image:url(\'' + _escPh(place.photo) + '\');background-size:cover;background-position:center;height:140px;margin-bottom:0">' +
+        (place.category ? '<div class="panel-loc-badge">' + _escPh(place.category) + '</div>' : '') +
+      '</div>';
+    } else {
+      var ico = '📍';
+      heroHtml = '<div class="panel-loc-preview location-detail-hero" style="background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.10));height:120px;margin-bottom:0">' +
+        '<span>' + ico + '</span>' +
+        (place.category ? '<div class="panel-loc-badge">' + _escPh(place.category) + '</div>' : '') +
+      '</div>';
     }
 
-    // Map — the CANONICAL compact read-only preview host, when the In-App Map
-    // plugin is on. mapLeaflet.mapPreviewHtml owns the markup and the host
-    // id/classes it carries are the contract MapView.html / MapPanel.css key
-    // every inline-chrome rule on (see the CANONICAL MAP PREVIEW note in
-    // mapLeaflet.js) — a bespoke wrapper id like the old `#pd-map` matched
-    // none of them, so this thumbnail rendered the whole fullscreen modal,
-    // framed header included, inside a 150px box.
-    //
-    // Coordinates are already printed above, so a disabled plugin costs
-    // nothing but the picture.
-    if (place.hasCoords && place.mapEnabled) {
-      html += _placeMapPreviewHostHtml();
+    var stats = [];
+    if (place.coordText) {
+      stats.push({ value: place.coordText, label: _t('panel.favourites.detailCoords', 'Coordinates'), valueClass: 'fav-v2-detail-stat-v--coords' });
+    }
+    if (place.category) {
+      stats.push({ value: place.category, label: _t('panel.discovery.colCategory', 'Category') });
     }
 
-    // Notes — the user's own words on the matching saved favourite.
-    if (place.notes) {
-      html += '<div style="' + CARD + '">'
-        + '<div style="' + K + '">' + _escPh(_t('placeDetails.notes', 'Notes')) + '</div>'
-        + '<p style="' + V + ';white-space:pre-wrap;">' + _escPh(place.notes) + '</p>'
-        + '</div>';
+    var mapHtml = (place.hasCoords && place.mapEnabled) ? _placeMapPreviewHostHtml() : null;
+    // Wrap canonical host in expected preview wrapper for consistent styling? buildLocationDetail can take mapPreviewHtml as inner host.
+    // We pass inner host; builder wraps with .fav-v2-detail-map-preview + overlay when mapPreviewHtml != null.
+    // Our _placeMapPreviewHostHtml returns the mp-cond-map host; keep it.
+    var mapPreviewId = 'place-detail-map-preview';
+    var mapAria = _t('placeDetails.locationPreview', 'Location preview') + ': ' + place.name;
+
+    var detailOpts = {
+      name: place.name,
+      icon: '📍',
+      categoryLabel: place.category || '',
+      heroHtml: heroHtml,
+      stats: stats,
+      mapPreviewHtml: mapHtml,
+      mapPreviewId: mapPreviewId,
+      mapAriaLabel: mapAria,
+      mapHintLabel: _t('placeDetails.locationPreview', 'Location preview'),
+      wikipediaUrl: place.wikipediaUrl || '',
+      wikipediaLabel: _t('placeDetails.openWikipedia', 'Wikipedia') + ': ' + place.name,
+      description: place.extract || '',
+      notes: place.notes || '',
+      notesLabel: _t('placeDetails.notes', 'Notes'),
+      notesEmpty: '',
+      actionsHtml: ''
+    };
+
+    if (S && typeof S.buildLocationDetail === 'function') {
+      var html = S.buildLocationDetail(detailOpts);
+      // Omit notes block entirely when empty for this read-only view
+      if (!place.notes) {
+        html = html.replace(/<div class="fav-v2-detail-notes location-detail-notes"><p><strong>[^<]*:<\/strong>\s*<\/p><\/div>/, '');
+        html = html.replace(/<div class="fav-v2-detail-notes location-detail-notes"><p><strong>[^<]*:<\/strong> <\/p><\/div>/, '');
+      }
+      return html;
     }
-    return html + '</div>';
+
+    // Fallback (no shared builder): minimal readable output preserving key content
+    var fb = '<div class="fav-v2-detail location-detail" style="padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+      heroHtml +
+      '<div class="fav-v2-detail-header"><div class="fav-v2-detail-ico">📍</div><div><div class="fav-v2-detail-title">' + _escPh(place.name) + '</div>' +
+      (place.category ? '<div class="fav-v2-detail-loc">📍 ' + _escPh(place.category) + '</div>' : '') + '</div></div>';
+    if (stats.length) {
+      fb += '<div class="fav-v2-detail-stats">';
+      for (var i = 0; i < stats.length; i++) fb += '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v' + (stats[i].valueClass ? ' ' + stats[i].valueClass : '') + '">' + _escPh(stats[i].value) + '</div><div class="fav-v2-detail-stat-l">' + _escPh(stats[i].label) + '</div></div>';
+      fb += '</div>';
+    }
+    if (mapHtml) fb += '<div class="fav-v2-detail-map-preview location-detail-map-preview" id="place-detail-map-preview">' + mapHtml + '</div>';
+    if (place.wikipediaUrl) fb += '<a href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" class="fav-v2-detail-wiki-link">📖 ' + _escPh(_t('placeDetails.openWikipedia', 'Wikipedia') + ': ' + place.name) + '</a>';
+    if (place.extract) fb += '<div class="fav-v2-detail-description"><p>' + _escPh(place.extract) + '</p></div>';
+    if (place.notes) fb += '<div class="fav-v2-detail-notes"><p><strong>' + _escPh(_t('placeDetails.notes', 'Notes')) + ':</strong> ' + _escPh(place.notes) + '</p></div>';
+    fb += '</div>';
+    return fb;
   }
 
   /** Collect every field the read-only card can render, from props then storage. */
@@ -504,7 +521,10 @@
     // Scoped to THIS slot: the page legitimately holds several
     // #map-inline-container hosts (MapPanel, SavedRoutes, the picker), and
     // the shared boot must mount into ours, never a hidden sibling.
-    var container = slotEl.querySelector('#map-inline-container');
+    // Canonical location-detail map preview may wrap the host.
+    var container = slotEl.querySelector('#place-detail-map-preview #map-inline-container')
+      || slotEl.querySelector('.location-detail-map-preview #map-inline-container')
+      || slotEl.querySelector('#map-inline-container');
     if (!container || !container.isConnected) return;
     try {
       window.mapLeaflet.bootMapPreview({
