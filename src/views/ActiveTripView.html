@@ -9267,7 +9267,10 @@
   .at-fp-card {
     display: flex;
     flex-direction: column;
-    width: min(880px, 100%);
+    /* A brief body does not need a reading-width sheet: 720px holds the chip
+       row and the fact tiles on one line each, and a narrower card reads as
+       the quick confirmation it is instead of a report to review. */
+    width: min(720px, 100%);
     max-height: 88vh;
     background: linear-gradient(160deg, rgba(15, 23, 42, 0.97), rgba(10, 14, 28, 0.99));
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -9279,7 +9282,7 @@
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    padding: 16px 20px 12px;
+    padding: 13px 18px 10px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
   .at-fp-head-ico { font-size: 22px; line-height: 1; }
@@ -9297,20 +9300,22 @@
   }
   .at-fp-body {
     overflow-y: auto;
-    padding: 16px 20px;
-    /* A DEFINITE height, not content-sized. The mounted Trip Details sheet is a
-       different height on every tab (a long Briefing, a one-card Gear care) and
-       the dialog used to grow/shrink with it, so every tab press resized the
-       whole modal (user request: "do not change the size of the dialog when we
-       change the tabs"). The body scrolls; the chrome never moves. */
-    height: clamp(320px, 56vh, 640px);
+    padding: 14px 18px;
+    /* SHRINK-WRAPS (user request 2026-11: "make the dialog a bit smaller — too
+       much real estate wasted"). This used to be a definite clamp(320px, 56vh,
+       640px) because the mounted Trip Details sheet changed height with every
+       tab, and resizing the dialog on a tab press was worse than the empty
+       space. The body now holds the compact facts strip alone, so a fixed
+       height never did anything but reserve a box taller than its content: a
+       max-height keeps a long trip scrollable without making a short one tall. */
+    max-height: clamp(200px, 44vh, 400px);
     box-sizing: border-box;
   }
   .at-fp-foot {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
-    padding: 12px 20px 16px;
+    padding: 10px 18px 12px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
   .at-fp-btn {
@@ -9359,28 +9364,57 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
   /* The mounted Trip Details drawer header is redundant inside the modal
      (the modal owns its title + footer CTAs) — hide only that chrome. */
   .at-fp-host .drawer-chrome-head { display: none !important; }
-  .at-fp-fallback { font-size: 13px; line-height: 1.6; color: #cbd5e1; }
-  .at-fp-row {
+  .at-fp-fallback { font-size: 12.5px; line-height: 1.55; color: #cbd5e1; }
+  /* Facts strip — the compact body's whole content, as equal tiles instead of a
+     key/value table. The table's 120px label column spent a third of the card
+     on three uppercase words, and every row cost its own padding + dashed rule
+     for one number. auto-fit keeps the tiles on one line while they fit and
+     wraps them when they do not, so a trip with one fact and a trip with five
+     differ in height, not in shape. */
+  .at-fp-facts {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
-    align-items: baseline;
-    padding: 5px 0;
-    border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
   }
-  .at-fp-row:last-child { border-bottom: none; }
-  .at-fp-row-k {
-    min-width: 120px;
-    color: var(--text-tertiary, #94a3b8);
-    font-size: 11.5px;
-    text-transform: uppercase;
+  .at-fp-fact {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    /* Tiles share the row but never stretch to fill it: a trip with ONE fact
+       would otherwise render a single full-width box — the same wasted space
+       in another shape. */
+    flex: 1 1 108px;
+    max-width: 180px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(148, 163, 184, 0.06);
+  }
+  .at-fp-fact-ico { font-size: 12px; line-height: 1.2; }
+  .at-fp-fact-v {
+    font-size: 14px;
+    font-weight: 800;
+    color: #f1f5f9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .at-fp-fact-k {
+    font-size: 9.5px;
+    font-weight: 700;
     letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #94a3b8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .at-fp-row-v { color: #f1f5f9; font-weight: 600; }
   @media (max-width: 600px) {
     .at-fp-overlay { padding: 8px; align-items: flex-end; }
     .at-fp-card { max-height: 94vh; border-radius: 16px 16px 0 0; }
@@ -9401,6 +9435,7 @@
   }
   .at-fp-card--full .at-fp-body {
     height: auto;
+    max-height: none;
     flex: 1 1 auto;
     min-height: 0;
   }
