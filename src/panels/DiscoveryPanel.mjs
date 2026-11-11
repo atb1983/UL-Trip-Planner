@@ -599,38 +599,42 @@
     '</div>';
   }
 
-  function _buildToolbar() {
-    return S.buildPanelToolbar({
-      selectAllId: 'disc-select-all-cb',
-      selectAllLabel: S.t('panel.discovery.selectAll', 'Select all'),
-      searchId: 'disc-filter-input',
-      searchPlaceholder: S.t('panel.discovery.search', 'Filter discovered locations…'),
-      sortOptions: [],  // sort moves to overflow menu — no inline seg
-      sortActive: '',
-      classPrefix: CP
-    });
-  }
-
-  function _buildCatChips(places) {
+  function _buildCatChipsInnerHtml(places) {
     var counts = {};
-    for (var i = 0; i < places.length; i++) {
+    for (var i = 0; i < (places || []).length; i++) {
       var cat = places[i].category || 'Other';
       counts[cat] = (counts[cat] || 0) + 1;
     }
-
-    var cats = [];
+    var total = (places || []).length;
+    var html = '<button class="disc-cat-chip active" data-cat="all" type="button">All (' + total + ')</button>';
     for (var cs = 0; cs < SORTED_CATS.length; cs++) {
       var cn = SORTED_CATS[cs];
-      cats.push({ id: cn, emoji: CAT_EMOJI[cn] || '📍', label: _catLabel(cn), count: counts[cn] || 0 });
+      var cnt = counts[cn] || 0;
+      if (cnt === 0) continue;
+      html += '<button class="disc-cat-chip" data-cat="' + _esc(cn) + '" type="button">' + (CAT_EMOJI[cn] || '📍') + ' ' + _esc(_catLabel(cn)) + ' (' + cnt + ')</button>';
     }
+    return html;
+  }
 
-    return S.buildCatChips({
-      categories: cats,
-      total: places.length,
-      activeId: 'all',
-      classPrefix: CP,
-      showEmpty: false
-    });
+  function _buildToolbar(places) {
+    var chips = '<div class="disc-cat-chips disc-toolbar-filters" role="group" aria-label="' + _esc(_discT('panel.discovery.categoryFilter', 'Category filter')) + '">' +
+      _buildCatChipsInnerHtml(places) + '</div>';
+    return '<div class="disc-toolbar disc-toolbar-combined">' +
+      '<label class="panel-select-all-wrap" for="disc-select-all-cb">' +
+        '<input type="checkbox" id="disc-select-all-cb">' +
+        '<span id="disc-select-all-cb-label">' + _esc(S.t('panel.discovery.selectAll', 'Select all')) + '</span>' +
+      '</label>' +
+      chips +
+      '<div class="disc-search-wrap">' +
+        '<span class="disc-search-ico" aria-hidden="true">🔍</span>' +
+        '<input class="search-input-canonical" type="text" id="disc-filter-input" placeholder="' + _esc(S.t('panel.discovery.search', 'Filter discovered locations…')) + '" aria-label="' + _esc(S.t('panel.discovery.search', 'Filter discovered locations…')) + '">' +
+        '<button type="button" class="disc-search-clear" id="disc-filter-input-clear" aria-label="' + _esc(_discT('panel.discovery.clearSearch', 'Clear search')) + '" style="display:none">✕</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function _buildCatChips(places) {
+    return '<div class="disc-cat-chips" role="group" aria-label="' + _esc(_discT('panel.discovery.categoryFilter', 'Category filter')) + '">' + _buildCatChipsInnerHtml(places) + '</div>';
   }
 
   function _buildGridCard(p, idx) {
@@ -832,11 +836,8 @@
       searchOverlayHtml +
       headerInnerHtml +
 
-      // ── Toolbar (select-all + search) ────────────────────
-      _buildToolbar() +
-
-      // ── Category chips ──────────────────────────────────
-      _buildCatChips(places) +
+      // ── Combined toolbar: select-all, filters, search ────
+      _buildToolbar(places) +
 
       // ── Grid view ───────────────────────────────────────
       '<div id="disc-grid-container" class="disc-grid">';
