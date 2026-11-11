@@ -161,10 +161,10 @@
     var dayLabel = activeOffset === 0 ? S.t('panel.sky.today', 'Today') : activeOffset === 1 ? S.t('panel.sky.tomorrow', 'Tomorrow') : days[d.getDay()];
     var dateLabel = months[d.getMonth()] + ' ' + d.getDate();
     var leftDisabled = activeOffset <= -3;
-    return '<span class="sky-nav-inline">'
-      + '<button class="sky-nav-bar-btn' + (leftDisabled ? ' sky-nav-bar-btn--disabled' : '') + '" id="sky-nav-prev" type="button" aria-label="' + S.t('panel.sky.prev', 'Previous day') + '"' + (leftDisabled ? ' disabled' : '') + '><span aria-hidden="true">‹</span></button>'
-      + '<span class="sky-nav-bar-label"><span aria-hidden="true">📅</span> ' + dayLabel + ' · ' + dateLabel + '</span>'
-      + '<button class="sky-nav-bar-btn sky-nav-bar-btn--right" id="sky-nav-next" type="button" aria-label="' + S.t('panel.sky.next', 'Next day') + '"><span aria-hidden="true">›</span></button>'
+    return '<span class="lunar-nav-inline sky-nav-inline">'
+      + '<button class="lunar-nav-btn sky-nav-bar-btn' + (leftDisabled ? ' sky-nav-bar-btn--disabled' : '') + '" id="sky-nav-prev" type="button" aria-label="' + S.t('panel.sky.prev', 'Previous day') + '"' + (leftDisabled ? ' disabled' : '') + '>‹</button>'
+      + '<span class="lunar-hero-day-label sky-nav-bar-label"><span aria-hidden="true">📅</span> ' + dayLabel + ' · ' + dateLabel + '</span>'
+      + '<button class="lunar-nav-btn sky-nav-bar-btn sky-nav-bar-btn--right" id="sky-nav-next" type="button" aria-label="' + S.t('panel.sky.next', 'Next day') + '">›</button>'
       + '</span>';
   }
 
