@@ -878,9 +878,8 @@
           '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="' + _esc(_ft('panel.fav.notesPlaceholder', 'Access notes, best season, water sources…')) + '" rows="2">' + _esc(place.notes || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-edit-actions">' +
+          (!isNew ? '<button class="panel-btn panel-btn-danger fav-v2-edit-delete-btn" id="fav-edit-delete" type="button">🗑️ ' + _esc(_ft('panel.fav.delete', 'Delete')) + '</button>' : '') +
           '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 ' + _esc(_ft('panel.fav.save', 'Save')) + '</button>' +
-          '<button class="panel-btn panel-btn-ghost" id="fav-edit-cancel" type="button">✕ ' + S.t('panel.common.cancel', 'Cancel') + '</button>' +
-          (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">🗑️ ' + _esc(_ft('panel.fav.delete', 'Delete')) + '</button>' : '') +
         '</div>' +
       '</div>' +
     '</div>';
@@ -1773,7 +1772,6 @@
   function _wireFavEditForm(container, isNew, placeObj) {
     if (!container) return;
     var saveBtn = container.querySelector('#fav-edit-save');
-    var cancelBtn = container.querySelector('#fav-edit-cancel');
     var deleteBtn = container.querySelector('#fav-edit-delete');
     var validateBtn = container.querySelector('#fav-validate-btn');
     var step2 = container.querySelector('#fav-step-2');
@@ -2149,13 +2147,6 @@
     // "Clear fields" button was removed (user request): clearing the form
     // mid-edit was confusing next to Save, and Cancel is the canonical
     // escape hatch for the editor.
-    if (cancelBtn) {
-      cancelBtn.addEventListener('click', function () {
-        if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-          try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
-        }
-      });
-    }
 
     // ── Image URL live preview + thumbnail ──────────────────────────
     var imageInput = container.querySelector('#fav-field-image');
