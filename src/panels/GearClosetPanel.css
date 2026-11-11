@@ -1266,13 +1266,53 @@
   color: var(--text-secondary, #94a3b8);
   white-space: nowrap;
   font-size: 10px;
-  max-width: 96px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: 168px;
 }
 #gc-view-table th[data-sort="temp"],
 .gc-table .gc-td-temp {
   width: 1%;
+}
+/* Compact temperature span badge inside table temp column */
+.gc-td-temp .compact-span-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 750;
+  vertical-align: middle;
+}
+.gc-td-temp .span-lbl {
+  font-size: 9px;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+.gc-td-temp .span-gradient-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(90deg, rgba(103, 232, 249, 0.18), rgba(196, 181, 253, 0.18) 35%, rgba(252, 211, 77, 0.18) 75%, rgba(248, 113, 113, 0.18));
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  padding: 1px 6px;
+  border-radius: 999px;
+  min-width: 0;
+}
+.gc-td-temp .span-t-point {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 800;
+}
+.gc-td-temp .span-t-point.span-cold { color: #67e8f9; }
+.gc-td-temp .span-t-point.span-warm { color: #f87171; }
+.gc-td-temp .span-arrow { font-size: 9px; color: var(--text-tertiary, #64748b); }
+@media (max-width: 900px) {
+  .gc-td-temp .span-lbl { display: none; }
 }
 .gc-td-link { text-align: center; }
 .gc-td-link-ico {
