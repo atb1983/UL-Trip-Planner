@@ -5,8 +5,9 @@
  * Extracted from server.js to keep the entrypoint thin.
  */
 
-import { readFileSync, statSync } from 'fs';
-import { join, resolve, relative, isAbsolute, sep } from 'path';
+import { readFileSync } from 'fs';
+import { join, resolve } from 'path';
+import csvDownloadPath from '../csv-download-path.cjs';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { applyTurnstileSiteKey } from '../turnstile-site-key.js';
@@ -48,37 +49,16 @@ export function registerStaticRoutes(app, { ensureAuthenticated, runtimeConfig, 
     }
   });
 
-  // Serve CSV files from the project root (authenticated).
-  //
-  // `req.path` is attacker-controlled. `decodeURIComponent` turns `%2F` into a
-  // separator, and a plain `../` survives URL parsing too, so resolving the
-  // decoded path against the root let `/..%2F..%2Fetc%2Fpasswd.csv` normalise
-  // out of the project and read any `.csv` file on the host. Resolve, then
-  // require containment under the root, reject dot-segments, and require a
-  // regular file. The absolute path is never logged.
+  // Serve CSV files from the project root (authenticated). The shared resolver
+  // owns containment so this route and the live one in server.js cannot drift.
   const csvRoot = resolve(__dirname, '..', '..');
+  const { resolveCsvDownloadPath } = csvDownloadPath;
   app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
-    let decodedPath;
-    try {
-      decodedPath = decodeURIComponent(req.path);
-    } catch (_) {
-      return res.status(400).send('Invalid CSV path');
+    const resolved = resolveCsvDownloadPath(csvRoot, req.path);
+    if (!resolved.ok) {
+      return res.status(resolved.status).send(resolved.status === 400 ? 'Invalid CSV path' : 'CSV file not found');
     }
-    const filePath = resolve(csvRoot, '.' + decodedPath);
-    const relativePath = relative(csvRoot, filePath);
-    const escapesRoot = !relativePath || relativePath.startsWith('..') || isAbsolute(relativePath);
-    const hasDotSegment = relativePath.split(sep).some((part) => part.startsWith('.'));
-    if (escapesRoot || hasDotSegment) {
-      return res.status(404).send('CSV file not found');
-    }
-    let stat;
-    try {
-      stat = statSync(filePath);
-    } catch (_) {
-      return res.status(404).send('CSV file not found');
-    }
-    if (!stat.isFile()) return res.status(404).send('CSV file not found');
-    return res.sendFile(filePath);
+    return res.sendFile(resolved.filePath);
   });
 
   // Serve login page

@@ -9,7 +9,11 @@
 // built page (or the template in dev), and keep it public in both auth states.
 
 import assert from 'node:assert/strict';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { registerStaticRoutes } from './static.mjs';
+import csvDownloadPath from '../csv-download-path.cjs';
 
 function register() {
   const routes = [];
@@ -97,6 +101,25 @@ try {
   const malformed = fileRes();
   await csv.handler({ path: '/%E0%A4%A.csv' }, malformed.res);
   assert.equal(malformed.res.statusCode, 400, 'malformed percent-encoding answers 400');
+}
+
+// The shared resolver is what both this route and the live route in server.js
+// use; traversal must be rejected before any file is touched.
+{
+  const { resolveCsvDownloadPath } = csvDownloadPath;
+  const tmpRoot = await mkdtemp(join(tmpdir(), 'td-csv-'));
+  await writeFile(join(tmpRoot, 'ok.csv'), 'a,b\n1,2\n');
+  try {
+    const ok = resolveCsvDownloadPath(tmpRoot, '/ok.csv');
+    assert.equal(ok.ok, true, 'a CSV inside the root resolves');
+    assert.equal(ok.filePath, join(tmpRoot, 'ok.csv'), '…to the file itself');
+    assert.equal(resolveCsvDownloadPath(tmpRoot, '/..%2F..%2Fetc%2Fpasswd.csv').ok, false, 'encoded traversal is rejected');
+    assert.equal(resolveCsvDownloadPath(tmpRoot, '/../../etc/passwd.csv').ok, false, 'plain traversal is rejected');
+    assert.equal(resolveCsvDownloadPath(tmpRoot, '/%E0%A4%A.csv').status, 400, 'malformed encoding is a 400');
+    assert.equal(resolveCsvDownloadPath(tmpRoot, '/missing.csv').status, 404, 'a missing file is a 404');
+  } finally {
+    await rm(tmpRoot, { recursive: true, force: true });
+  }
 }
 
 // The auth pages must still be registered alongside it — this file owns those

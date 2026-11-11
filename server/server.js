@@ -108,6 +108,7 @@ const { bootLog } = require('../src/utils/BootLog.mjs');
 // cache-fetch failures) so diagnostics are redacted + JSON-structured.
 const { logOperationalEvent } = require('./operational-log.js');
 const { serveBuiltBundle, clientBundlePresent } = require('./app-bundle.js');
+const { resolveCsvDownloadPath } = require('./csv-download-path.cjs');
 // Phase 36 PR-N — server-side API-key merge helpers. The /api/auth/api-keys
 // endpoint now returns a pre-merged `effectiveApiKeys` field
 // (devEnvKeys priority, user.apiKeys as floor) so consumers don't have to
@@ -2663,21 +2664,20 @@ app.get('/', async (req, res, next) => {
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
     if (global.__viteDevServer) global.__viteDevServer.ssrFixStacktrace(err);
-    res.status(500).send("Failed to render page: " + err.message);
+    console.error("[static] Failed to render page:", err.message);
+    res.status(500).send("Failed to render page");
   }
 });
 
-// Serve CSV files from root
+// Serve CSV files from the project root (authenticated). The resolver owns
+// containment: a decoded `%2F..%2F` must never leave the root, and the
+// absolute path is never logged.
 app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
-  const decodedPath = decodeURIComponent(req.path);
-  const filePath = path.join(__dirname, '..', decodedPath);
-  bootLog('CSV', `> [CSV] Request path: "${req.path}" | Decoded: "${decodedPath}" | Filepath: "${filePath}"`);
-  if (fs.existsSync(filePath)) {
-    res.sendFile(filePath);
-  } else {
-    console.warn(`> [CSV] File not found: "${filePath}"`);
-    res.status(404).send('CSV file not found');
+  const resolved = resolveCsvDownloadPath(path.join(__dirname, '..'), req.path);
+  if (!resolved.ok) {
+    return res.status(resolved.status).send(resolved.status === 400 ? 'Invalid CSV path' : 'CSV file not found');
   }
+  return res.sendFile(resolved.filePath);
 });
 
 // Serve login page
@@ -2692,7 +2692,8 @@ app.get('/login.html', async (req, res) => {
     // substitute TURNSTILE_SITE_KEY so the Cloudflare demo key never ships.
     res.status(200).set({ 'Content-Type': 'text/html' }).end(applyTurnstileSiteKey(html));
   } catch (err) {
-    res.status(500).send("Failed to render login page: " + err.message);
+    console.error("[static] Failed to render login page:", err.message);
+    res.status(500).send("Failed to render login page");
   }
 });
 
@@ -2706,7 +2707,8 @@ app.get('/forgot-password.html', async (req, res) => {
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
-    res.status(500).send("Failed to render forgot password page: " + err.message);
+    console.error("[static] Failed to render forgot password page:", err.message);
+    res.status(500).send("Failed to render forgot password page");
   }
 });
 
@@ -2720,7 +2722,8 @@ app.get('/reset-password.html', async (req, res) => {
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
-    res.status(500).send("Failed to render reset password page: " + err.message);
+    console.error("[static] Failed to render reset password page:", err.message);
+    res.status(500).send("Failed to render reset password page");
   }
 });
 
@@ -2731,7 +2734,8 @@ app.get('/terms.html', async (req, res) => {
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
-    res.status(500).send("Failed to render terms page: " + err.message);
+    console.error("[static] Failed to render terms page:", err.message);
+    res.status(500).send("Failed to render terms page");
   }
 });
 
