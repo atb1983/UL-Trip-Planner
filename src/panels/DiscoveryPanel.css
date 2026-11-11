@@ -84,8 +84,8 @@
 /* Horizontal separator between the hero subtext and the stats row. */
 .disc-hero-sep{height:1px;border:0;margin:10px 0;background:rgba(255,255,255,0.10);opacity:1}
 /* Stat pills (matches .cel-hero-stat / lunar hero pill styling) */
-.disc-hero-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.disc-hero-stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.disc-hero-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}
+.disc-hero-stats{display:flex;gap:8px;flex-wrap:nowrap;align-items:center;flex:0 0 auto}
 .disc-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);font-size:10.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);white-space:nowrap}
 .disc-hero-stat strong{color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;font-weight:800;font-size:11px}
 .disc-hero-accent{color:var(--text-primary,#e5e7eb)}
@@ -124,7 +124,7 @@
 .disc-header-actions{display:flex;flex-direction:row;align-items:center;gap:8px;flex-shrink:0;flex-wrap:nowrap}
 /* Actions placed BELOW the stats inside the hero body (left-aligned, wraps) */
 .disc-header-actions--below-stats{margin-top:10px;flex-wrap:wrap;justify-content:flex-start;width:100%}
-.disc-hero-bar-actions{margin-top:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;width:auto;margin-left:auto}
+.disc-hero-bar-actions{margin-top:0;display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:8px;width:auto;margin-left:auto;flex:0 0 auto}
 /* ⋯ overflow button — pinned to the hero's right (vertically centered) */
 .disc-hero > .panel-overflow-wrap{flex-shrink:0;display:flex;align-items:center;margin-left:auto;align-self:center}
 .disc-hero > .panel-overflow-wrap .panel-overflow-popover{top:calc(100% + 6px);right:0;}
@@ -424,10 +424,10 @@
 /* ═══════════════════════════════════════════════════════════════════
    LAYOUT BREAKPOINTS
    ═══════════════════════════════════════════════════════════════════ */
-.panel-layout-condensed .disc-header-actions{width:100%;justify-content:flex-start}
+.panel-layout-condensed .disc-header-actions{width:auto;justify-content:flex-end}
 .panel-layout-condensed .disc-hero{min-width:0;width:100%}
 
-.panel-layout-inspector .disc-header-actions{width:100%;justify-content:flex-start}
+.panel-layout-inspector .disc-header-actions{width:auto;justify-content:flex-end}
 .panel-layout-inspector .disc-hero{min-width:0;width:100%}
 
 .panel-layout-full .disc-hero{min-width:260px}
