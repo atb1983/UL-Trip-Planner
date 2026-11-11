@@ -778,7 +778,7 @@
         || _catIcon(item.category);
       photo = '<span class="vis-fallback-emoji" aria-hidden="true">' + glyph + '</span>';
     }
-    return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + t.label + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + t.label + '" data-weight-class="' + (t.cls === 'worn' ? 'worn' : (t.cls === 'cons' ? 'consumable' : 'carry')) + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="vis-photo' + (img ? '' : ' vis-photo--fallback') + '"' + (img ? '' : ' style="background:' + _catGradient(item.category) + '"') + '>'
       +   photo
       +   '<div class="vis-chip-row">'
@@ -810,7 +810,7 @@
     // under the brand/category (user request: it's important info).
     var brandCat = (item.brand ? item.brand + ' · ' : '') + _catLabel(item.category || 'Other');
     var sub = _subLabel(item);
-    return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (typeCls === 'worn' ? 'worn' : (typeCls === 'cons' ? 'consumable' : 'carry')) + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="gc-card-top">'
       + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + idx + '" />'
       + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _cardVisual(item) + '</div>'
@@ -892,7 +892,7 @@
     var alsoTxt = alsoActs.length
       ? _t('panel.gearCloset.alsoActivity', 'also {list}').replace('{list}', alsoActs.map(_actLabelFor).join(', '))
       : '';
-    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (isW ? 'worn' : (isC ? 'consumable' : 'carry')) + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + idx + '" /></td>'
       // Name/Brand/Weight: the CELL VALUE itself is the edit control (user
       // choice: no pencil — a dotted underline on hover signals
@@ -2083,8 +2083,11 @@
   var _groupBy = 'subcategory';
   var _viewMode = 'visual';
   // Quick filters from the browse ribbon (td_gc_quick_filters, JSON
-  // { lightweight, heavy, cold }) — same three the optimizer offers.
-  var _gcQuickFilters = { lightweight: false, heavy: false, cold: false };
+  // { lightweight, heavy, cold, weightClass }). The first three match the
+  // optimizer's; weightClass is the closet's own carry / worn / consumable
+  // filter — ONE filter with three mutually exclusive choices, so the badge
+  // counts it as one regardless of which class is selected.
+  var _gcQuickFilters = { lightweight: false, heavy: false, cold: false, weightClass: null };
   // The limits those three filters compare against. They are USER-EDITABLE
   // (the number in each menu row) and shared with the Gear Optimizer through
   // ONE key, so "heavy" means the same weight on both surfaces: a closet that
@@ -2139,10 +2142,13 @@
       try {
         var f = JSON.parse(rawFlt);
         if (f && typeof f === 'object') {
+          var wc = (f.weightClass === 'carry' || f.weightClass === 'worn' || f.weightClass === 'consumable')
+            ? f.weightClass : null;
           _gcQuickFilters = {
             lightweight: !!f.lightweight,
             heavy: !!f.heavy,
-            cold: !!f.cold
+            cold: !!f.cold,
+            weightClass: wc
           };
         }
       } catch (_) { }
@@ -2554,12 +2560,21 @@
         + '<div class="gc-filter-wrap" id="gc-filter-wrap">'
         + '<button type="button" class="gc-filter-pill" id="gc-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '" aria-label="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '">⚡ ' + _t('panel.gearCloset.filters', 'Filters')
         + '<span class="gc-filter-badge" id="gc-filter-badge"'
-        + (_gcQuickFilters.lightweight || _gcQuickFilters.heavy || _gcQuickFilters.cold ? '>' : ' hidden>')
-        + (Number(!!_gcQuickFilters.lightweight) + Number(!!_gcQuickFilters.heavy) + Number(!!_gcQuickFilters.cold)) + '</span></button>'
+        + (_gcFilterCount() > 0 ? '>' : ' hidden>')
+        + _gcFilterCount() + '</span></button>'
         + '<div class="gc-filter-menu" id="gc-filter-menu" role="group" aria-label="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '" hidden>'
         + _gcFilterItemHtml('lightweight', '🪶', _t('panel.gearCloset.filterLightweight', 'Lightweight'), '≤', 'lightMax', _t('panel.gearFilters.grams', 'g'))
         + _gcFilterItemHtml('heavy', '⚖️', _t('panel.gearCloset.filterHeavy', 'Heavy'), '>', 'heavyMin', _t('panel.gearFilters.grams', 'g'))
         + _gcFilterItemHtml('cold', '🥶', _t('panel.gearCloset.filterCold', 'Cold-rated'), '≤', 'coldMax', _t('panel.gearFilters.celsius', '°C'))
+        + '<div class="gc-filter-sep" aria-hidden="true"></div>'
+        + '<div class="gc-filter-class" role="group" aria-label="' + _t('panel.gearCloset.weightClass', 'Weight class') + '">'
+        +   '<div class="gc-filter-class-label">' + _t('panel.gearCloset.weightClass', 'Weight class') + '</div>'
+        +   '<div class="gc-filter-class-opts">'
+        +     _gcClassFilterBtn('carry', '🎒', _t('panel.gearCloset.carry', 'Carry'))
+        +     _gcClassFilterBtn('worn', '👕', _t('panel.gearCloset.worn', 'Worn'))
+        +     _gcClassFilterBtn('consumable', '⚡', _t('panel.gearCloset.filterConsumable', 'Consumable'))
+        +   '</div>'
+        + '</div>'
         + '</div>'
         + '</div>'
         + '</div>'
@@ -3071,6 +3086,21 @@
   // input is a sibling of the row's checkbox role — the row's click/keydown
   // handlers ignore events that originate inside it, so typing a value never
   // toggles the filter.
+  // The weight-class filter is ONE filter with three mutually exclusive
+  // choices, so it contributes a single unit to the pill's badge.
+  function _gcFilterCount() {
+    return Number(!!_gcQuickFilters.lightweight)
+      + Number(!!_gcQuickFilters.heavy)
+      + Number(!!_gcQuickFilters.cold)
+      + (_gcQuickFilters.weightClass ? 1 : 0);
+  }
+  function _gcClassFilterBtn(cls, ico, label) {
+    var on = _gcQuickFilters.weightClass === cls;
+    return '<button type="button" class="gc-filter-class-btn' + (on ? ' active' : '') + '"'
+      + ' data-weight-class-opt="' + cls + '" aria-pressed="' + on + '">'
+      + ico + ' ' + _esc(label) + '</button>';
+  }
+
   function _gcFilterItemHtml(key, ico, label, cmp, thrKey, unit) {
     var on = !!_gcQuickFilters[key];
     var aria = _esc(_t('panel.gearFilters.thresholdAria', 'Quick-filter threshold')) + ' · ' + _esc(label);
@@ -3117,6 +3147,8 @@
         if (ok && _gcQuickFilters.lightweight && (!isFinite(w) || w > _gcThresholds.lightMax)) ok = false;
         if (ok && _gcQuickFilters.heavy && !(isFinite(w) && w > _gcThresholds.heavyMin)) ok = false;
         if (ok && _gcQuickFilters.cold && !_isColdRated(el.getAttribute('data-temp'))) ok = false;
+        if (ok && _gcQuickFilters.weightClass
+          && el.getAttribute('data-weight-class') !== _gcQuickFilters.weightClass) ok = false;
         el.style.display = ok ? '' : 'none';
       }
     }
@@ -4170,7 +4202,7 @@
     var filterMenu = slotEl.querySelector('#gc-filter-menu');
     var filterBadge = slotEl.querySelector('#gc-filter-badge');
     function syncFilterBadge() {
-      var n = Number(!!_gcQuickFilters.lightweight) + Number(!!_gcQuickFilters.heavy) + Number(!!_gcQuickFilters.cold);
+      var n = _gcFilterCount();
       if (filterBadge) {
         if (n > 0) { filterBadge.hidden = false; filterBadge.textContent = String(n); }
         else { filterBadge.hidden = true; filterBadge.textContent = '0'; }
@@ -4217,6 +4249,30 @@
             }
           });
         })(filterItems[fi]);
+      }
+
+      // Weight class: one filter, three mutually exclusive choices. Clicking
+      // the active choice clears the filter; choosing another moves it.
+      var classBtns = filterMenu.querySelectorAll('[data-weight-class-opt]');
+      function syncClassBtns() {
+        for (var ci = 0; ci < classBtns.length; ci++) {
+          var on = _gcQuickFilters.weightClass === classBtns[ci].getAttribute('data-weight-class-opt');
+          classBtns[ci].setAttribute('aria-pressed', String(on));
+          classBtns[ci].classList.toggle('active', on);
+        }
+      }
+      for (var cbi = 0; cbi < classBtns.length; cbi++) {
+        (function (btn) {
+          btn.addEventListener('click', function (e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            var cls = btn.getAttribute('data-weight-class-opt');
+            _gcQuickFilters.weightClass = _gcQuickFilters.weightClass === cls ? null : cls;
+            syncClassBtns();
+            syncFilterBadge();
+            _writePref('td_gc_quick_filters', JSON.stringify(_gcQuickFilters));
+            _applyClosetBrowseFilters(slotEl);
+          });
+        })(classBtns[cbi]);
       }
     }
 
