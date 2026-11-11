@@ -400,6 +400,23 @@
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 .cp-agenda-row:hover { background: rgba(255, 255, 255, 0.055); border-color: var(--border-strong, rgba(255, 255, 255, 0.12)); }
+.cp-agenda-badge.cp-badge--logged {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: var(--text-secondary, #cbd5e1);
+}
+.cp-agenda-row.cp-trip--logged {
+  background: rgba(148, 163, 184, 0.035);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+.cp-agenda-row.cp-trip--logged:hover { background: rgba(148, 163, 184, 0.06); }
+.cp-daypanel-row.cp-trip--logged {
+  background: rgba(148, 163, 184, 0.035);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.12);
+}
+.cp-daypanel-row.cp-trip--logged:hover { background: rgba(148, 163, 184, 0.06); }
+
 .cp-agenda-row.cp-st--past { border-left-color: var(--text-tertiary, #64748b); }
 .cp-agenda-row.cp-st--current { border-left-color: var(--success, #10b981); }
 .cp-agenda-row.cp-st--future { border-left-color: var(--accent, #06b6d4); }
