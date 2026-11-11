@@ -63,16 +63,16 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start;}'
     // TODAY badge (user request): pill label with a pulsing live dot so the
     // hero card explicitly says it shows today/now conditions.
-    + '.fc-hero-today{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:rgba(6,182,212,0.13);border:1px solid rgba(6,182,212,0.32);font-family:Sora,sans-serif;font-weight:800;font-size:9px;line-height:1.6;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;white-space:nowrap;}'
-    + '.fc-hero-today::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 6px rgba(6,182,212,0.7);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;}'
+    + '.fc-hero-today{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.24);font-family:Sora,sans-serif;font-weight:800;font-size:9px;line-height:1.6;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px;white-space:nowrap;}'
+    + '.fc-hero-today::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 5px rgba(6,182,212,0.45);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;}'
     + '.fc-hero-cond{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);text-transform:capitalize;line-height:1.15;}'
     + '.fc-hero-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.3;}'
     + '.fc-hero-right{flex-shrink:0;text-align:right;}'
     // NOW tag above the big temp (user request): current-conditions marker.
     + '.fc-hero-nowline{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;margin-bottom:2px;}'
     + '.fc-hero-nowline[hidden]{display:none}'
-    + '.fc-hero-now-dot{width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 6px rgba(6,182,212,0.8);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;}'
-    + '.fc-hero-now-tag{font-family:var(--font-mono,monospace);font-weight:850;font-size:8px;letter-spacing:0.09em;text-transform:uppercase;color:var(--accent,#06b6d4);line-height:1;white-space:nowrap;}'
+    + '.fc-hero-now-dot{width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 5px rgba(6,182,212,0.5);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;opacity:0.85;}'
+    + '.fc-hero-now-tag{font-family:var(--font-mono,monospace);font-weight:800;font-size:8px;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);line-height:1;white-space:nowrap;}'
     + '@keyframes fcNowPulse{0%,100%{opacity:1}50%{opacity:0.35}}'
     + '@media (prefers-reduced-motion:reduce){.fc-hero-today::before,.fc-hero-now-dot{animation:none!important}}'
     + '.fc-hero-temp{font-family:Sora,sans-serif;font-weight:850;font-size:24px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;letter-spacing:-0.5px;}'

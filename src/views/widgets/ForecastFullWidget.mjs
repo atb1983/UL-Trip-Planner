@@ -120,6 +120,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-selected-ico{font-size:38px;line-height:1;flex-shrink:0;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));}'
     + '.fcf-selected-date{font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);}'
     + '.fcf-selected-cond{font-family:var(--font-heading,Sora);font-weight:850;font-size:18px;line-height:1.2;color:var(--text-primary,#f8fafc);margin:1px 0;}'
+    + '.fcf-selected-takeaway{margin-top:4px;font-size:11px;line-height:1.35;color:var(--text-secondary,#94a3b8);font-weight:600;}'
     + '.fcf-selected-right{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;}'
     + '.fcf-selected-range{font-family:var(--font-heading,Sora);font-weight:850;font-size:20px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;}'
     // Hero range spans already carry .fcf-grade-* on both high and low; keep
@@ -138,10 +139,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-selected-date{display:flex;align-items:center;gap:6px;}'
     + '.fcf-today-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.42);color:var(--accent,#22d3ee);font-family:var(--font-mono,monospace);font-size:8.5px;font-weight:850;letter-spacing:0.07em;text-transform:uppercase;line-height:1.4;white-space:nowrap;box-shadow:0 0 10px rgba(6,182,212,0.25);}'
     + '.fcf-hero-date{white-space:nowrap;}'
-    + '.fcf-hero-now{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;flex:1 1 100%;min-width:0;margin-top:11px;padding-top:10px;border-top:1px solid rgba(6,182,212,0.2);}'
+    + '.fcf-hero-now{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;flex:1 1 100%;min-width:0;margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.14);opacity:0.92;}'
     + '.fcf-hero-now-main{display:inline-flex;align-items:center;gap:7px;min-width:0;}'
-    + '.fcf-hero-now-live{width:7px;height:7px;border-radius:50%;background:var(--accent,#22d3ee);box-shadow:0 0 7px rgba(6,182,212,0.8);flex-shrink:0;animation:fcfHeroNowPulse 2.2s ease-in-out infinite;}'
-    + '.fcf-hero-now-tag{font-family:var(--font-mono,monospace);font-size:9px;font-weight:850;letter-spacing:0.09em;text-transform:uppercase;color:var(--accent,#22d3ee);white-space:nowrap;}'
+    + '.fcf-hero-now-live{width:6px;height:6px;border-radius:50%;background:var(--accent,#22d3ee);box-shadow:0 0 6px rgba(6,182,212,0.55);flex-shrink:0;animation:fcfHeroNowPulse 2.2s ease-in-out infinite;}'
+    + '.fcf-hero-now-tag{font-family:var(--font-mono,monospace);font-size:8.5px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
     + '.fcf-hero-now-ico{font-size:15px;line-height:1;}'
     + '.fcf-hero-now-temp{font-family:var(--font-heading,Sora);font-weight:850;font-size:15px;line-height:1;font-variant-numeric:tabular-nums;}'
     + '.fcf-hero-now-feel{font:600 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
@@ -728,18 +729,29 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var low = typeof day.actualLow === 'number' ? day.actualLow : null;
     var condition = _dayCondition(day);
     var haz = _hazardForDay(day, index);
+    var hazBadgeHtml = _hazardBadge(haz);
     var isToday = index === 0;
     var dateLabel = (day && day.dateLabel) || '';
     var dateHtml = isToday
       ? '<span class="fcf-today-badge">● ' + _esc(_t('widget.forecast.today', 'Today')) + '</span>' +
         (dateLabel ? ' <span class="fcf-hero-date">' + _esc(dateLabel) + '</span>' : '')
       : _esc(_dayDate(day, index));
+    var takeaway = '';
+    if (haz && Array.isArray(haz.hazards) && haz.hazards[0] && haz.hazards[0].text) {
+      var firstHaz = haz.hazards[0];
+      var hzText = String(typeof hazardTextPlain === 'function' ? hazardTextPlain(firstHaz.text) : String(firstHaz.text || '').replace(/<[^>]+>/g, '')).replace(/\s*(?:around|near)\s+\d{1,2}:\d{2}\s*$/i, '').trim();
+      if (hzText) {
+        takeaway = hzText + (firstHaz.time ? ' · ' + String(firstHaz.time) : '');
+        if (takeaway.length > 90) takeaway = takeaway.slice(0, 87) + '…';
+      }
+    }
     return '<section class="fcf-selected' + (isToday ? ' fcf-selected-today' : '') + '" aria-labelledby="fcf-selected-title-' + index + '">' +
       '<div class="fcf-selected-left">' +
         '<span class="fcf-selected-ico" aria-hidden="true">' + _condEmoji(condition) + '</span>' +
         '<div class="fcf-selected-main">' +
           '<div class="fcf-selected-date" id="fcf-selected-title-' + index + '">' + dateHtml + '</div>' +
           '<div class="fcf-selected-cond">' + _esc(_shortCond(condition) || '--') + '</div>' +
+          (takeaway ? '<div class="fcf-selected-takeaway">' + _esc(takeaway) + '</div>' : '') +
         '</div>' +
       '</div>' +
       '<div class="fcf-selected-right">' +
@@ -751,7 +763,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         '<div class="fcf-range-caption">' + _esc(_t('widget.forecastFull.hiLo', 'High / Low')) + '</div>' +
       '</div>' +
       _buildHeroNow(wx, day, isToday) +
-      _hazardBadge(haz) +
+      hazBadgeHtml +
     '</section>';
   }
 
@@ -1045,7 +1057,12 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   function _buildDayTrend(day, index) {
     var chart = _trendChartSvg(day, index);
     if (!chart) return '';
-    return _moduleShell('fcf-trend-shell', 'widget.forecastFull.trendTitle', 'Temperature Trend Curve', '',
+    var hi = typeof day.actualHigh === 'number' ? Math.round(day.actualHigh) : null;
+    var lo = typeof day.actualLow === 'number' ? Math.round(day.actualLow) : null;
+    var meta = (hi != null || lo != null)
+      ? '<span class="fcf-module-meta">' + _esc((hi != null ? hi + '°' : '--') + ' / ' + (lo != null ? lo + '°' : '--')) + '</span>'
+      : '';
+    return _moduleShell('fcf-trend-shell', 'widget.forecastFull.trendTitle', 'Temperature Trend Curve', meta,
       chart, index, 'trend', _t('widget.forecastFull.trendTitle', 'Temperature Trend Curve'),
       { persist: true, defaultCollapsed: true });
   }
@@ -1088,6 +1105,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         name: _dayName(day, selectedIndex),
         atMsFor: function (hz) { return hazardFireMs(day, hz.time); },
         showRemind: hazardRemindersAvailable(),
+        actionsOpen: true,
         labels: {
           severe: _t('widget.forecastFull.sevSevere', 'Severe'),
           caution: _t('widget.forecastFull.sevCaution', 'Caution'),

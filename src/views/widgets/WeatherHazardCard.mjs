@@ -224,8 +224,9 @@
         ? (labels.severe || 'Severe')
         : (labels.caution || 'Caution');
       var noteHtml = hz.note ? ('<span class="fcf-haz-note" style="display:block;font-size:10px;font-weight:600;opacity:0.85;margin-top:2px;">' + _esc(hz.note) + '</span>') : '';
+      var actionsOpen = !!ctx.actionsOpen;
       html += '<div class="fcf-haz-card ' + cardSevClass + (hz.outsideTrip ? ' outside-trip' : '') + '">' +
-        '<button type="button" class="fcf-haz-item" aria-expanded="false" data-fcf-haz-toggle="1"' +
+        '<button type="button" class="fcf-haz-item" aria-expanded="' + (actionsOpen ? 'true' : 'false') + '" data-fcf-haz-toggle="1"' +
         ' data-fcf-haz-name="' + _esc(name) + '"' +
         ' data-fcf-haz-at="' + _esc(atMs) + '"' +
         ' data-fcf-haz-sub="' + _esc(txt) + '">' +
