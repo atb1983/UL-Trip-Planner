@@ -785,7 +785,7 @@ globalThis.MAP_PREVIEW_UNAVAILABLE_TEMPLATE = '<div class="td-insp-card td-canva
   + '</div>';
 globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
 <div class="td-insp-card td-canvas-env-card" id="td-canvas-env">
-  <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
+  <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content" aria-label="Show or hide conditions" data-i18n-aria-label="designer.env.toggleConditions">
     <div class="h">
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Trip conditions</span>
@@ -843,11 +843,16 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            handler that owns the action (flash.mjs tdWireEnvRefresh →
            globalOpenWidgetFullPanel('Forecast')) are unchanged, so the button
            is the same entrance it always was; only the control is canonical
-           now. → For collapse/expand the head uses the shared .br-card-toggle
-           (user request), wired to the card's single collapse owner
-           (tdToggleEnvCard) rather than a second mechanism. -->
+           now. For collapse/expand the head closes with the SAME shared
+           .td-sec-chevron + .collapsed pattern the sun, lunar, offline and
+           Quick Risks cards use, wired to the card's single collapse owner
+           (tdToggleEnvCard) rather than a second mechanism. The chevron is
+           decorative markup rotated by CSS, so the head is the ONE collapse
+           control and names itself through designer.env.toggleConditions
+           (its subtree also holds the refresh and full-view buttons, which
+           would otherwise be read out as its name). -->
       <button type="button" class="wam-expand td-env-forecast-btn" id="td-env-forecast-btn" data-wam-expand="Forecast" aria-label="Open full view" title="Open full forecast" data-i18n-aria-label="designer.env.openFullView" data-i18n-title="designer.env.openForecast"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
-      <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Show or hide conditions" title="Show or hide conditions" data-i18n-aria-label="designer.env.toggleConditions" data-i18n-title="designer.env.toggleConditions">▾</button>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
   </div>
   <div class="td-env-content" role="region" aria-label="Conditions details" data-i18n-aria-label="designer.env.conditionsDetailsAria" id="td-env-content">

@@ -19872,10 +19872,17 @@ async function runTests() {
       'the head opener is the canonical ⛶ (.wam-expand), and it still owns the Forecast full view');
     t.assert(/id="td-env-forecast-btn"[^>]*>⛅</.test(stateSrc) === false,
       'the ⛅ glyph is gone from the head opener (replaced by the canonical ⛶)');
-    // The head now closes with the shared collapse control instead of a bare
-    // chevron span (user request).
-    t.assert(/aria-label="Show or hide conditions"[^>]*>▾</.test(stateSrc),
-      'the conditions head carries the canonical .br-card-toggle');
+    // The head closes with the SAME decorative chevron the sun, lunar, offline
+    // and Quick Risks cards use (user request: one collapse affordance across
+    // the view). The head itself is the control, so no nested toggle button
+    // sits inside the role=button header; the chevron carries no label.
+    const envHeadSrc = stateSrc.slice(stateSrc.indexOf('id="td-env-head-toggle"'),
+      stateSrc.indexOf('id="td-env-content"'));
+    t.assert(envHeadSrc.indexOf('<span class="td-sec-chevron" aria-hidden="true">') !== -1
+      && envHeadSrc.indexOf('br-card-toggle') === -1,
+      'the conditions head closes with the shared .td-sec-chevron, not a nested toggle button');
+    t.assert(/id="td-env-head-toggle"[^>]*aria-label="Show or hide conditions"/.test(stateSrc),
+      'and the head names itself through designer.env.toggleConditions');
 
     // (b) The wiring: ONE action behind a second entrance, and the wiring owns
     //     neither the visibility nor the ability of the control it serves.

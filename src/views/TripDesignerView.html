@@ -2027,14 +2027,14 @@
   }
 
   /* ── Canonical card-head controls in the designer (user request) ────────
-     The conditions + score card heads now wear the same controls the widget
-     chrome does: ⛶ (.wam-expand) for "open full view" and ▾ (.br-card-toggle)
-     for collapse/expand. .wam-expand is positioned absolutely for widget
-     headers (WidgetActionMenu), so inside these in-flow heads it takes the
-     place of the .ic button it replaced. Sizes match that .ic chrome; the
-     ◂/▸ glyph itself is written by the card toggle (see _tdToggleCardWithHead
-     in js/views/trip-designer/environment.mjs), because these cards collapse
-     off `.collapsed` rather than the shared inline-display mechanism. */
+     Both card heads wear the widget chrome's ⛶ (.wam-expand) for "open full
+     view". Collapse/expand is the shared decorative .td-sec-chevron span in
+     both: the Conditions head swaps a nested ▾ button for it so the role=button
+     header is the ONLY collapse control, while the Score head keeps the
+     canonical .br-card-toggle button (whose ▸/▾ glyph is written by
+     _tdToggleCardWithHead in js/views/trip-designer/environment.mjs).
+     .wam-expand is positioned absolutely for widget headers (WidgetActionMenu),
+     so inside these in-flow heads it takes the place of the .ic it replaced. */
   .td-insp-head .wam-expand,
   .td-risk-card-h .wam-expand {
     position: static;
@@ -2064,7 +2064,6 @@
   @media (pointer: coarse) {
     .td-insp-head .wam-expand,
     .td-risk-card-h .wam-expand,
-    #td-env-head-toggle .br-card-toggle,
     #td-env-score-toggle .br-card-toggle { min-width: 44px; min-height: 44px; }
   }
   .td-canvas-env-card.td-env-demo {
