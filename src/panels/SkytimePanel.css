@@ -53,13 +53,13 @@
 /* ═══════════════════════════════════════════════════════════════════
    NAV BAR — prev/current/next day navigation (matches lunar pattern)
    ═══════════════════════════════════════════════════════════════════ */
-.sky-nav-inline.lunar-nav-inline{display:inline-flex;align-items:center;justify-content:center;gap:2px;width:fit-content;padding:2px;border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);vertical-align:middle;line-height:1;flex-shrink:0;margin-left:8px}
+.sky-nav-inline.lunar-nav-inline{display:inline-flex;align-items:center;justify-content:center;gap:1px;width:fit-content;padding:2px;border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.03);vertical-align:middle;line-height:1;flex-shrink:0;flex-wrap:nowrap;margin-left:6px}
 .sky-nav-inline button,.sky-nav-inline input,.sky-nav-inline label{margin:0;box-sizing:border-box}
-.sky-nav-inline .lunar-nav-btn{width:28px;height:28px;min-height:28px;margin:0;padding:0;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font:700 16px/1 'Inter',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.sky-nav-inline .lunar-nav-btn{width:26px;height:26px;min-height:26px;margin:0;padding:0;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#64748b);font:700 15px/1 'Inter',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s ease,color .15s ease,border-color .15s ease}
 .sky-nav-inline .lunar-nav-btn:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.10);color:var(--text-primary,#f8fafc)}
 .sky-nav-inline .lunar-nav-btn:disabled,.sky-nav-inline .lunar-nav-btn.sky-nav-bar-btn--disabled{opacity:.35;cursor:default;background:transparent;border-color:transparent;color:var(--text-secondary,#94a3b8)}
 .sky-nav-inline .lunar-nav-btn:disabled:hover,.sky-nav-inline .lunar-nav-btn.sky-nav-bar-btn--disabled:hover{background:transparent;border-color:transparent;color:var(--text-secondary,#94a3b8)}
-.sky-nav-inline .lunar-hero-day-label{font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;min-height:28px;padding:0 8px;border-radius:6px;line-height:1;font-family:'Sora',sans-serif}
+.sky-nav-inline .lunar-hero-day-label{font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;min-height:26px;padding:0 7px;border-radius:6px;line-height:1;font-family:'Sora',sans-serif}
 @media (max-width:520px){.sky-nav-inline.lunar-nav-inline{margin-left:4px}.sky-nav-inline .lunar-hero-day-label{font-size:10px;padding:0 6px}}
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -195,7 +195,7 @@
 .sky-hero-glyph img{width:100%;height:100%;object-fit:contain}
 .sky-hero-title{font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;line-height:1.2;margin-bottom:0;display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;text-align:left}
 .sky-hero-subtitle{font-size:11px;line-height:1.4;font-weight:600;color:var(--text-secondary,#94a3b8);margin-top:4px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
-.sky-hero-day-label{font-size:inherit;font-weight:inherit;color:inherit;font-family:inherit;margin-left:0;display:inline-flex;align-items:center;justify-content:center}
+.sky-hero-day-label{font-size:inherit;font-weight:inherit;color:inherit;font-family:inherit;margin-left:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;white-space:nowrap}
 .sky-hero-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-tertiary,#64748b);margin-bottom:4px;padding-top:8px}
 .sky-hero-stats > span:not(.sky-hero-stat-sep){display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid rgba(255,255,255,0.08);border-radius:999px;background:rgba(255,255,255,0.03);white-space:nowrap;color:var(--text-secondary,#94a3b8)}
 .sky-hero-stats strong{color:var(--text-primary,#e2e8f0);font-weight:700;font-family:'Sora',sans-serif}
