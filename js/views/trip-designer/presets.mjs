@@ -762,6 +762,16 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     var _shapeRot = _tdIdeasDeal % suggestions.length;
     suggestions = suggestions.slice(_shapeRot).concat(suggestions.slice(0, _shapeRot));
   }
+  // If the user has selected an activity in "What", show ideas only for it.
+  var _selectedActivity = '';
+  try {
+    var _st = (typeof tdGetState === 'function') ? tdGetState() : null;
+    _selectedActivity = (_st && _st.activity) ? String(_st.activity) : '';
+  } catch (_) {}
+  if (_selectedActivity) {
+    suggestions = suggestions.filter(function (s) { return s.activity === _selectedActivity; });
+  }
+
   var destPool = tdReadSuggestionDestinationPool();
   // A re-deal (the row's 🔄) rotates the place pool, so the SAME shapes are
   // dressed with the NEXT places: a different idea, not a different
