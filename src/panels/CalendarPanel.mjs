@@ -1370,7 +1370,7 @@
         + ' title="' + _escAttr(edit) + '" aria-label="' + _escAttr(edit) + '">&#9998;</button>';
     }
     var details = _t('panel.calendar.viewTripDetails', 'View trip details');
-    return '<button type="button" class="' + cls + '" data-cp-open-trip="' + _escAttr(ev.id) + '"'
+    return '<button type="button" class="' + cls + '" data-cp-view-history-trip="' + _escAttr(ev.id) + '"'
       + ' title="' + _escAttr(details) + '" aria-label="' + _escAttr(details) + '">📖</button>';
   }
   function _emptyHtml() {
@@ -2426,6 +2426,58 @@
   function _toast(msg, kind) {
     try { if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info'); } catch (_) {}
   }
+  function _viewEventInTripHistory(ev) {
+    if (!ev || !ev.trip) return;
+    var trip = ev.trip;
+    try {
+      var inspector = window.globalRightInspector;
+      // Close this panel's surface context if needed, then open Trip History
+      // in the inspector rail (fullscreen) and open this trip's journal detail.
+      // Avoid globalShowPanel('history'): it opens Trip History as a modal.
+      try { if (inspector && typeof inspector.closeSubPanel === 'function') inspector.closeSubPanel(); } catch (_) {}
+      try {
+        var CP = window.CalendarPanel;
+        if (CP && typeof CP.unmount === 'function' && _slotRef) {
+          // no-op for view; keep panel mounted
+        }
+      } catch (_) {}
+      var openedHistory = false;
+      if (inspector) {
+        try { if (typeof inspector.open === 'function') inspector.open(); } catch (_) {}
+        if (typeof inspector.mountPanel === 'function') {
+          try { openedHistory = !!inspector.mountPanel('trip-history', null, { fullscreen: true }); } catch (_) { openedHistory = false; }
+        }
+      }
+      var openJournalDetail = function () {
+        try {
+          var wrapper = null;
+          if (typeof document !== 'undefined') {
+            wrapper = document.querySelector('#sheet-trip-history.rail-sheet-wrapper')
+              || (inspector && inspector.container && inspector.container.closest
+                ? inspector.container.closest('.rail-sheet-wrapper')
+                : null)
+              || document.querySelector('.rail-sheet-wrapper');
+          }
+          if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
+        } catch (_) {}
+        try {
+          var insp = window.globalRightInspector;
+          var opened = false;
+          if (insp && typeof insp.openSubPanel === 'function') {
+            try {
+              opened = !!insp.openSubPanel('journal', {
+                title: _t('widget.trip.detailsTitle', 'Trip Details'),
+                icon: '📓',
+                props: { mode: 'summary', readOnly: true, trip: trip }
+              });
+            } catch (_) { opened = false; }
+          }
+          if (!opened) _openTripDetail(ev);
+        } catch (_) { _openTripDetail(ev); }
+      };
+      setTimeout(openJournalDetail, openedHistory ? 120 : 180);
+    } catch (_) { _openTripDetail(ev); }
+  }
   function _resumeEvent(ev) {
     if (!ev) return;
     try {
@@ -2692,6 +2744,7 @@
     }
     if ((el = hit('[data-cp-export-trip]'))) { _exportTrip(el.getAttribute('data-cp-export-trip')); return; }
     if ((el = hit('[data-cp-resume-trip]'))) { _resumeEvent(_eventById(el.getAttribute('data-cp-resume-trip'))); return; }
+    if ((el = hit('[data-cp-view-history-trip]'))) { _viewEventInTripHistory(_eventById(el.getAttribute('data-cp-view-history-trip'))); return; }
     // A listed trip (agenda row, day-panel row) opens the SHARED trip detail.
     if ((el = hit('[data-cp-open-trip]'))) { _openTripDetail(_eventById(el.getAttribute('data-cp-open-trip'))); return; }
     if ((el = hit('[data-cp-trip]'))) {
