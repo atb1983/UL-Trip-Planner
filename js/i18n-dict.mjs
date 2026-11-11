@@ -9075,6 +9075,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // (the card + the full view); panel-chrome keys stay `panel.calendar.*`
     // and are shared by both (same words, one entry — AGENTS.md §9.7).
     'panel.calendar.current': 'Current',
+    'panel.calendar.activeTrip': 'Active',
     'panel.calendar.today': 'Today',
     'panel.calendar.repeat': 'Repeats',
     'panel.calendar.past': 'Past',
@@ -9113,6 +9114,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.tripsLower': 'trips',
     'panel.calendar.exportTrip': 'Add to calendar',
     'panel.calendar.logged': 'Logged',
+    'panel.calendar.planned': 'Planned',
     'panel.calendar.viewTripDetails': 'View trip details',
     'panel.calendar.exportFailed': 'This trip has no usable start date to export.',
     'panel.calendar.exported': 'Exported {n} upcoming trip(s) as .ics.',
@@ -10022,6 +10024,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.openFull': 'Abrir calendario',
     'panel.calendar.searchPlaceholder': 'Buscar viajes...',
     'panel.calendar.current': 'En curso',
+    'panel.calendar.activeTrip': 'Activo',
     'panel.calendar.today': 'Hoy',
     'panel.calendar.repeat': 'Se repite',
     'panel.calendar.past': 'Pasados',
@@ -10055,6 +10058,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.tripsLower': 'viajes',
     'panel.calendar.exportTrip': 'Añadir al calendario',
     'panel.calendar.logged': 'Registrado',
+    'panel.calendar.planned': 'Planificado',
     'panel.calendar.viewTripDetails': 'Ver detalles del viaje',
     'panel.calendar.exportFailed': 'Este viaje no tiene una fecha de inicio válida para exportar.',
     'panel.calendar.exported': 'Se exportaron {n} viaje(s) próximos como .ics.',

@@ -302,6 +302,17 @@
     if (status === 'cancelled') return _t('panel.calendar.statusCancelled', 'Cancelled');
     return _t('panel.calendar.all', 'All');
   }
+  function _eventTimeLabel(ev) {
+    if (!ev || ev.undated || ev.allDay) return '';
+    var ms = (typeof ev.startMs === 'number' && isFinite(ev.startMs)) ? ev.startMs : null;
+    if (ms == null) return '';
+    try {
+      var d = new Date(ms);
+      // All-day/date-only events start at midnight; avoid showing a meaningless 00:00.
+      if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) return '';
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (_) { return ''; }
+  }
   /** A reminder badge on a row. Delivery is the shell's business — this only
    *  surfaces the user's stored choice as text (never a colour-only claim). */
   function _repeatLabel(ev) {
@@ -1087,7 +1098,7 @@
       var dayLabel = _dayLabel(cell.ms) + ' — ' + dayEvents.length + ' '
         + _t(dayEvents.length === 1 ? 'panel.calendar.tripLower' : 'panel.calendar.tripsLower',
           dayEvents.length === 1 ? 'trip' : 'trips');
-      html += '<div class="' + cls + '" role="gridcell" data-cp-day="' + cell.key + '">'
+      html += '<div class="' + cls + '" role="gridcell" data-cp-day="' + cell.key + '" data-cp-day-pick="' + cell.key + '">'
         + '<button type="button" class="cp-day-num" data-cp-day-pick="' + cell.key + '"'
         + (isToday ? ' aria-current="date"' : '')
         + ' aria-label="' + _escAttr(dayLabel) + '">'
@@ -1276,15 +1287,26 @@
     html += '</ul>';
     return nav + html;
   }
+  function _isActiveTripEvent(ev) {
+    if (!ev) return false;
+    var st = _classify(ev, _todayMs());
+    return st === 'current' || ev.status === 'inProgress' || ev.status === 'active';
+  }
   /**
    * A row's second control. WHICH action depends on what the row IS:
    *
+   *   • an actively running trip can be RESUMED;
    *   • a planned/editable trip can be EDITED (future-event form);
    *   • a logged/history trip gets a shortcut to its trip details/history view;
    *     export is still available from the trip detail actions.
    */
   function _rowActionHtml(ev, extraClass) {
     var cls = 'cp-icon-btn' + (extraClass ? ' ' + extraClass : '');
+    if (_isActiveTripEvent(ev)) {
+      var resume = _t('panel.history.resumeTrip', 'Resume trip');
+      return '<button type="button" class="' + cls + ' cp-action--resume" data-cp-resume-trip="' + _escAttr(ev.id) + '"'
+        + ' title="' + _escAttr(resume) + '" aria-label="' + _escAttr(resume) + '">▶</button>';
+    }
     if (ev.planned) {
       var edit = _t('panel.calendar.futureTripEdit', 'Edit future event');
       return '<button type="button" class="' + cls + '" data-cp-edit-trip="' + _escAttr(ev.id) + '"'
@@ -1333,16 +1355,28 @@
       for (var i = 0; i < rows.length; i++) {
         var ev = rows[i];
         var st = _classify(ev, _todayMs());
-        var openLabel = ev.name + ' — ' + _statusLabel(st);
+        var stClass = (st === 'completed' || st === 'cancelled') ? 'past' : st;
+        var isActive = _isActiveTripEvent(ev);
+        var isLogged = !ev.planned;
+        var displaySt = isActive ? 'current' : st;
+        var openLabel = ev.name + ' — ' + _statusLabel(displaySt);
         var typeLabel = (ev.type && typeof _typeLabel === 'function') ? _typeLabel(ev.type) : String(ev.type || '').trim();
         var repeatLabel = _repeatLabel(ev);
+        var timeLabel = _eventTimeLabel(ev);
         var metaParts = [];
-        if (typeLabel) metaParts.push(_esc(typeLabel));
+        if (timeLabel) metaParts.push('🕒 ' + _esc(timeLabel));
         if (ev.activity) metaParts.push(_esc(ev.activity));
         if (ev.origin) metaParts.push(_esc(ev.origin));
         if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
-        var stClass = (st === 'completed' || st === 'cancelled') ? 'past' : st;
-        html += '<div class="cp-daypanel-row' + (ev.planned ? '' : ' cp-trip--logged') + '">'
+        var prefixBadges = '';
+        if (isActive) {
+          prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
+        } else {
+          if (typeLabel) prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
+          if (isLogged) prefixBadges += '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>';
+          else if (ev.planned) prefixBadges += '<span class="cp-agenda-badge cp-badge--planned">' + _esc(_t('panel.calendar.planned', 'Planned')) + '</span>';
+        }
+        html += '<div class="cp-daypanel-row' + (isLogged ? ' cp-trip--logged' : '') + (isActive ? ' cp-trip--active' : '') + '">'
           + '<button type="button" class="cp-daypanel-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + _actIco(ev.activity)
@@ -1351,7 +1385,7 @@
           +   '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
           +   (metaParts.length ? '<span class="cp-daypanel-meta">' + metaParts.join(' · ') + '</span>' : '')
           + '</span>'
-          + (!ev.planned ? '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>' : '')
+          + prefixBadges
           + _remindBadge(ev)
           + '</button>'
           + _rowActionHtml(ev, '')
@@ -2319,6 +2353,17 @@
   function _toast(msg, kind) {
     try { if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info'); } catch (_) {}
   }
+  function _resumeEvent(ev) {
+    if (!ev) return;
+    try {
+      // Resume the actively running trip in the app's Active Trip mode.
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('deployed');
+        return;
+      }
+    } catch (_) {}
+    _openTripDetail(ev);
+  }
   /** A listed trip opens the ONE shared trip detail — `_sharedPanel.openTripDetail`
    *  (the documented builder plus its Add-to-calendar / Share / Replan actions),
    *  the same surface HistoryPanel's rows open. The panel already holds the trip
@@ -2572,6 +2617,7 @@
       return;
     }
     if ((el = hit('[data-cp-export-trip]'))) { _exportTrip(el.getAttribute('data-cp-export-trip')); return; }
+    if ((el = hit('[data-cp-resume-trip]'))) { _resumeEvent(_eventById(el.getAttribute('data-cp-resume-trip'))); return; }
     // A listed trip (agenda row, day-panel row) opens the SHARED trip detail.
     if ((el = hit('[data-cp-open-trip]'))) { _openTripDetail(_eventById(el.getAttribute('data-cp-open-trip'))); return; }
     if ((el = hit('[data-cp-trip]'))) {
