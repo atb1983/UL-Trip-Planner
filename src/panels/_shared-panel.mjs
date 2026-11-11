@@ -1288,6 +1288,83 @@ function _tripDetailNum(trip, keys) {
     return (typeof crew === 'string' && crew) ? crew : '';
   }
 
+  function _tripDetailIsoToLabel(iso) {
+    if (!iso || typeof iso !== 'string') return '';
+    var m = String(iso).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return String(iso).trim();
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (isNaN(d.getTime())) return String(iso).trim();
+    return TRIP_DETAIL_MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+
+  function _tripDetailDateRangeLabel(trip) {
+    var startIso = typeof trip.startDate === 'string' ? trip.startDate.trim() : '';
+    var endIso = typeof trip.endDate === 'string' ? trip.endDate.trim() : '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(startIso)) {
+      var s = _tripDetailIsoToLabel(startIso);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(endIso) && endIso !== startIso) {
+        return s + ' – ' + _tripDetailIsoToLabel(endIso);
+      }
+      return s || _tripDetailDateLabel(trip);
+    }
+    return _tripDetailDateLabel(trip);
+  }
+
+  function _tripDetailTypeLabel(type) {
+    var v = String(type || '').trim().toLowerCase();
+    if (!v) return '';
+    var map = { trip: 'Trip', business: 'Business', race: 'Race', training: 'Training' };
+    var fallback = map[v] || (v.charAt(0).toUpperCase() + v.slice(1));
+    return t('panel.calendar.type.' + v, fallback);
+  }
+
+  function _tripDetailStatusLabel(status) {
+    var v = String(status || '').trim();
+    if (!v) return '';
+    if (v === 'planned') return t('panel.calendar.statusPlanned', 'Planned');
+    if (v === 'inProgress') return t('panel.calendar.statusInProgress', 'In progress');
+    if (v === 'completed') return t('panel.calendar.statusCompleted', 'Completed');
+    if (v === 'cancelled') return t('panel.calendar.statusCancelled', 'Cancelled');
+    return v;
+  }
+
+  function _tripDetailRemindLabel(remind) {
+    var v = String(remind || '').trim();
+    if (!v) return '';
+    if (v === 'dayBefore') return t('panel.calendar.remindDayBefore', 'Day before');
+    if (v === 'morningOf') return t('panel.calendar.remindMorningOf', 'Morning of');
+    return t('panel.calendar.remindSet', 'Reminder set');
+  }
+
+  function _tripDetailRepeatLabel(recurrence) {
+    var freq = '';
+    if (recurrence && typeof recurrence === 'object') freq = String(recurrence.freq || '').trim();
+    else freq = String(recurrence || '').trim();
+    if (!freq) return '';
+    var map = {
+      daily: 'Daily',
+      everyOtherDay: 'Every other day',
+      weekly: 'Weekly',
+      monthly: 'Monthly'
+    };
+    var fallback = map[freq] || freq;
+    return t('panel.calendar.repeat.' + freq, fallback);
+  }
+
+  function _tripDetailDurationDisplay(trip, hrs) {
+    var explicitDays = _tripDetailNum(trip, ['durationDays']);
+    if (explicitDays !== null && explicitDays > 0 && _tripDetailNum(trip, ['durationHrs', 'hours']) === null) {
+      var rounded = Math.round(explicitDays);
+      if (Math.abs(explicitDays - rounded) < 0.001) {
+        return rounded === 1 ? t('panel.calendar.durationOneDay', '1 day') : (rounded + ' ' + t('panel.calendar.durationDays', 'days'));
+      }
+      return String(explicitDays) + ' ' + t('panel.calendar.durationDays', 'days');
+    }
+    if (hrs === null) return '';
+    var h = Math.round(hrs);
+    return h === 1 ? t('panel.calendar.durationOneHour', '1 hr') : (h + ' ' + t('panel.calendar.durationHours', 'hrs'));
+  }
+
   /** Build the shared trip-detail HTML. Returns '' when trip is missing. */
   function buildTripDetailHtml(trip) {
     if (!trip || typeof trip !== 'object') return '';
@@ -1297,10 +1374,16 @@ function _tripDetailNum(trip, keys) {
     // normalizes coords-only trips (activity label + formatted coords) so a
     // raw "38.9840,-3.9298" never leaks through as the trip name.
     var name = tripDisplayName(trip);
-    var dateLabel = _tripDetailDateLabel(trip);
+    var dateLabel = _tripDetailDateRangeLabel(trip);
     var location = tripLocationLabel(trip);
     var activity = (typeof trip.activity === 'string' && trip.activity) ? trip.activity : '';
     var crew = _tripDetailCrew(trip);
+    var typeLabel = _tripDetailTypeLabel(trip.type);
+    var statusLabel = _tripDetailStatusLabel(trip.status);
+    var remindLabel = _tripDetailRemindLabel(trip.remind);
+    var repeatLabel = _tripDetailRepeatLabel(trip.recurrence);
+    var startIso = (typeof trip.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trip.startDate.trim())) ? trip.startDate.trim() : '';
+    var endIso = (typeof trip.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trip.endDate.trim())) ? trip.endDate.trim() : '';
 
     var km = _spTripKm(trip, null);
     var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
@@ -1313,9 +1396,23 @@ function _tripDetailNum(trip, keys) {
     if (bw === null && trip.missionParams && typeof trip.missionParams === 'object') {
       bw = _tripDetailNum(trip.missionParams, ['baseWeight', 'packWeight']);
     }
-    var notes = (typeof trip.notes === 'string' && trip.notes.trim()) ? trip.notes.trim() : '';
+    var notesRaw = (typeof trip.notes === 'string' && trip.notes.trim()) ? trip.notes.trim()
+      : (typeof trip.description === 'string' && trip.description.trim() ? trip.description.trim() : '');
+    var notes = notesRaw;
     var photo = trip.photoUrl || trip.coverPhoto || trip.photo || trip.image || trip.heroPhoto || (Array.isArray(trip.photos) && trip.photos[0]) || '';
     if (typeof photo !== 'string') photo = '';
+
+    var metaBits = [];
+    if (dateLabel) metaBits.push(_esc(dateLabel));
+    if (location) metaBits.push(_esc(location));
+    if (typeLabel) metaBits.push(_esc(typeLabel));
+    if (statusLabel) metaBits.push(_esc(statusLabel));
+
+    var pillHtml = '';
+    if (activity) pillHtml += '<span class="trip-detail-activity-pill">' + _tripDetailActivityEmoji(trip) + ' ' + _esc(activity) + '</span>';
+    if (!activity && typeLabel) pillHtml += '<span class="trip-detail-activity-pill">' + _esc(typeLabel) + '</span>';
+    if (remindLabel) pillHtml += '<span class="trip-detail-activity-pill">⏰ ' + _esc(remindLabel) + '</span>';
+    if (repeatLabel) pillHtml += '<span class="trip-detail-activity-pill">🔁 ' + _esc(repeatLabel) + '</span>';
 
     var html = '<div class="trip-detail-wrap">';
     if (photo) {
@@ -1328,26 +1425,32 @@ function _tripDetailNum(trip, keys) {
       + '<div class="trip-detail-ico">' + _tripDetailActivityEmoji(trip) + '</div>'
       + '<div class="trip-detail-info">'
       +   '<div class="trip-detail-trip-name">' + _esc(name) + '</div>'
-      +   '<div class="trip-detail-trip-meta">' + _esc(dateLabel)
-      +     (location ? ' · ' + _esc(location) : '') + '</div>'
-      +   (activity ? '<span class="trip-detail-activity-pill">' + _tripDetailActivityEmoji(trip) + ' ' + _esc(activity) + '</span>' : '')
+      +   '<div class="trip-detail-trip-meta">' + metaBits.join(' · ') + '</div>'
+      +   (pillHtml ? '<div class="trip-detail-pill-row">' + pillHtml + '</div>' : '')
       + '</div>'
       + '</div>';
 
     var cards = [];
-    if (km !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">📏</span><div class="trip-detail-stat-v">' + _fmtUnitDist(km) + '</div><div class="trip-detail-stat-l">Distance</div></div>');
-    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + _fmtUnitElev(elev) + '</div><div class="trip-detail-stat-l">Elevation Gain</div></div>');
-    if (hrs !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⏱️</span><div class="trip-detail-stat-v trip-detail-stat-v--warn">' + Math.round(hrs) + ' hrs</div><div class="trip-detail-stat-l">Duration</div></div>');
-    if (bw !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">🎒</span><div class="trip-detail-stat-v trip-detail-stat-v--success">' + bw.toFixed(1) + ' kg</div><div class="trip-detail-stat-l">Base Weight</div></div>');
+    if (km !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">📏</span><div class="trip-detail-stat-v">' + _fmtUnitDist(km) + '</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.distance', 'Distance')) + '</div></div>');
+    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + _fmtUnitElev(elev) + '</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.elevationGain', 'Elevation Gain')) + '</div></div>');
+    if (hrs !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⏱️</span><div class="trip-detail-stat-v trip-detail-stat-v--warn">' + _esc(_tripDetailDurationDisplay(trip, hrs)) + '</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.duration', 'Duration')) + '</div></div>');
+    if (bw !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">🎒</span><div class="trip-detail-stat-v trip-detail-stat-v--success">' + bw.toFixed(1) + ' kg</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.baseWeight', 'Base Weight')) + '</div></div>');
     if (cards.length) {
       html += '<div class="trip-detail-stats">' + cards.join('') + '</div>';
     }
 
     var rows = [];
-    if (activity) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">Activity</span><span class="trip-detail-row-v">' + _esc(activity) + '</span></p>');
-    if (location) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">Location</span><span class="trip-detail-row-v">' + _esc(location) + '</span></p>');
-    if (crew) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">Crew</span><span class="trip-detail-row-v">' + _esc(crew) + '</span></p>');
-    if (notes) rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l">Notes</div><div class="trip-detail-notes-v">' + _esc(notes) + '</div></div>');
+    if (typeLabel) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.type', 'Type')) + '</span><span class="trip-detail-row-v">' + _esc(typeLabel) + '</span></p>');
+    if (statusLabel) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.status', 'Status')) + '</span><span class="trip-detail-row-v">' + _esc(statusLabel) + '</span></p>');
+    if (startIso) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.startDate', 'Start date')) + '</span><span class="trip-detail-row-v">' + _esc(_tripDetailIsoToLabel(startIso)) + '</span></p>');
+    if (endIso && endIso !== startIso) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.endDate', 'End date')) + '</span><span class="trip-detail-row-v">' + _esc(_tripDetailIsoToLabel(endIso)) + '</span></p>');
+    if (dateLabel && startIso && endIso && endIso !== startIso) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.dateRange', 'Date range')) + '</span><span class="trip-detail-row-v">' + _esc(dateLabel) + '</span></p>');
+    if (activity) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.activity', 'Activity')) + '</span><span class="trip-detail-row-v">' + _esc(activity) + '</span></p>');
+    if (location) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.location', 'Location')) + '</span><span class="trip-detail-row-v">' + _esc(location) + '</span></p>');
+    if (remindLabel) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.reminder', 'Reminder')) + '</span><span class="trip-detail-row-v">' + _esc(remindLabel) + '</span></p>');
+    if (repeatLabel) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.repeat', 'Repeat')) + '</span><span class="trip-detail-row-v">' + _esc(repeatLabel) + '</span></p>');
+    if (crew) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.crew', 'Crew')) + '</span><span class="trip-detail-row-v">' + _esc(crew) + '</span></p>');
+    if (notes) rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l">' + _esc(t('panel.tripDetail.notes', 'Notes')) + '</div><div class="trip-detail-notes-v">' + _esc(notes) + '</div></div>');
 
     // Weather & conditions recap
     var wx = trip.weather || trip.weatherConditions || trip.conditions;
@@ -1493,7 +1596,7 @@ function _tripDetailNum(trip, keys) {
     var parts = [];
     if (km !== null) parts.push(_fmtUnitDist(km));
     if (elev !== null) parts.push(_fmtUnitElev(elev));
-    if (hrs !== null) parts.push(Math.round(hrs) + ' hrs');
+    if (hrs !== null) parts.push(_tripDetailDurationDisplay(trip, hrs));
     if (bw !== null) parts.push(bw.toFixed(1) + ' kg');
     return parts;
   }
