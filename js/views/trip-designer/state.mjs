@@ -1255,14 +1255,18 @@ globalThis.SUN_PREVIEW_TEMPLATE = `
   <!-- Canonical collapsible header (user request: "td-env-sun-card needs
        a header and a collapsable/expandable toggle (canonical)"): the
        .td-insp-head is the role=button toggle (same pattern as the
-       Conditions card / Quick Risks) — the header shows title + chevron,
-       the daylight value + arc/times body hide under .collapsed. All
-       data-binds/ids preserved for the render pipeline + CSS night selectors. -->
+       Conditions card / Quick Risks). The header shows title + chevron AND
+       the condensed value — a collapsed card that hid the remaining time
+       answered its own title with nothing, so the renderer mirrors the body
+       value into .td-env-sun-head-val, which CSS reveals only under
+       .collapsed. All data-binds/ids preserved for the render pipeline +
+       CSS night selectors. -->
   <div class="td-insp-head td-env-sun-toggle" id="td-env-sun-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-sun-body">
     <div class="h">
       <span class="emoji" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
       <span class="title" data-bind="env-daylight-label" data-i18n="designer.env.daylight">Daylight left</span>
     </div>
+    <span class="td-env-sun-head-val" data-bind="env-daylight-head">—</span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-env-sun-body" id="td-env-sun-body">
