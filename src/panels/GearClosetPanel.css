@@ -1079,6 +1079,36 @@
 }
 .gc-table tr.selected td { background: color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent); }
 .gc-table td:first-child { width: 36px; }
+/* Table row affordances (checkbox + edit pencil): kept subtle until useful.
+   Reveal on row hover/focus-within and keep visible when selected/checked/focused
+   so selection state and keyboard access remain clear without constant clutter. */
+.gc-table .gc-item-checkbox {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.gc-table tbody tr:hover .gc-item-checkbox,
+.gc-table tbody tr:focus-within .gc-item-checkbox,
+.gc-table tbody tr.selected .gc-item-checkbox,
+.gc-table .gc-item-checkbox:checked,
+.gc-table .gc-item-checkbox:focus,
+.gc-table .gc-item-checkbox:focus-visible {
+  opacity: 1;
+}
+.gc-table .gc-edit-item-btn {
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.15s ease;
+}
+.gc-table tbody tr:hover .gc-edit-item-btn,
+.gc-table tbody tr:focus-within .gc-edit-item-btn,
+.gc-table .gc-edit-item-btn:focus,
+.gc-table .gc-edit-item-btn:focus-visible {
+  opacity: 0.85;
+}
+.gc-table .gc-edit-item-btn:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+}
+.gc-table td:last-child { width: 44px; text-align: center; padding-left: 4px; padding-right: 8px; }
 /* This cell MUST stay a table cell. It used to be `display: inline-flex` to
    centre the icon chip and the two-line name, which took the td out of table
    layout: the generic `.gc-table td` separator then painted around the SHORTER
@@ -1205,7 +1235,18 @@
 .gc-td-brand { color: var(--text-secondary, #94a3b8); }
 .gc-td-cat { color: var(--text-secondary, #94a3b8); }
 .gc-td-wt { font-family: 'Sora', sans-serif; font-weight: 750; white-space: nowrap; text-align: right; }
-.gc-td-temp { color: var(--text-secondary, #94a3b8); white-space: nowrap; font-size: 10.5px; }
+.gc-td-temp {
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+  font-size: 10px;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#gc-view-table th[data-sort="temp"],
+.gc-table .gc-td-temp {
+  width: 1%;
+}
 .gc-td-link { text-align: center; }
 .gc-td-link-ico {
   display: inline-flex;
