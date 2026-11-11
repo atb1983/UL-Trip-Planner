@@ -39,19 +39,44 @@
        menu so the robot stays big without squeezing the description. */
     .wg-hero-top {
       flex-wrap: wrap;
+      .wg-hero-stats .wg-hero-search {
+      flex: 1 1 100%;
+      max-width: none;
+      margin-left: 0;
     }
+  }
     .wg-hero-robot-tile {
       width: 56px;
       height: 56px;
       border-radius: 12px;
+      .wg-hero-stats .wg-hero-search {
+      flex: 1 1 100%;
+      max-width: none;
+      margin-left: 0;
     }
+  }
     .wg-hero-head {
       flex-basis: 100%;
       margin-top: 4px;
       max-width: 100%;
+      .wg-hero-stats .wg-hero-search {
+      flex: 1 1 100%;
+      max-width: none;
+      margin-left: 0;
     }
+  }
     .wg-hero-desc {
       max-width: none;
+      .wg-hero-stats .wg-hero-search {
+      flex: 1 1 100%;
+      max-width: none;
+      margin-left: 0;
+    }
+  }
+    .wg-hero-stats .wg-hero-search {
+      flex: 1 1 100%;
+      max-width: none;
+      margin-left: 0;
     }
   }
 
@@ -154,10 +179,29 @@
 
   .wg-hero-stats {
     display: flex;
-    gap: 6px;
+    align-items: center;
+    gap: 8px;
     flex-wrap: wrap;
     padding-top: 8px;
     border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .wg-hero-stats-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .wg-hero-stats .wg-hero-search {
+    margin-left: auto;
+    flex: 0 1 280px;
+    min-width: 160px;
+    max-width: 360px;
+    height: 30px;
+  }
+  .wg-hero-stats .wg-hero-search .search-input-canonical {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 12px;
   }
 
   .wg-hero-actions {
@@ -199,9 +243,9 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    padding: 0 0 10px;
+    padding: 0 0 8px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
   /* Margin reset per AGENTS.md §4 — consistent vertical alignment */
   .wg-toolbar > * { margin-top: 0; margin-bottom: 0; }
