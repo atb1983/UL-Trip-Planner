@@ -1106,15 +1106,17 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <!-- The head IS the collapse/expand control, exactly like Quick Risks
            above (user request: "clicking on the header it should collapse and
            expand the card"): role=button + aria-expanded/aria-controls, wired
-           to tdToggleScoreCard. It also wears the two canonical controls the
-           other cards carry — the shared .br-card-toggle (▾) and the widget
-           chrome's ⛶ .wam-expand, which opens the full Score view. -->
-      <div class="td-risk-card-h td-score-card-h" id="td-env-score-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-score-body">
+           to tdToggleScoreCard. It closes with the same shared
+           .td-sec-chevron span every other card here uses (CSS rotates it off
+           .collapsed) and keeps the widget chrome's ⛶ .wam-expand for the full
+           Score view, so no nested toggle button sits in the header. It names
+           itself because its subtree also holds those real buttons. -->
+      <div class="td-risk-card-h td-score-card-h" id="td-env-score-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-score-body" aria-label="Show or hide trip score" data-i18n-aria-label="designer.score.toggle">
         <span class="td-risk-card-title td-score-card-title"><span class="br-chip" aria-hidden="true">📊</span> <span data-i18n="designer.env.score.title">Trip Score</span></span>
         <div class="td-score-h-right" style="display:flex;align-items:center;gap:6px;">
           <span class="td-score-val-badge" id="td-env-score-badge" data-bind="env-score-badge">—</span>
           <button type="button" class="wam-expand" data-wam-expand="Score" aria-label="Open full view" title="Open full score" data-i18n-aria-label="designer.env.openFullView" data-i18n-title="designer.score.openFull"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
-          <button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Show or hide trip score" title="Show or hide trip score" data-i18n-aria-label="designer.score.toggle" data-i18n-title="designer.score.toggle">▾</button>
+          <span class="td-sec-chevron" aria-hidden="true">▾</span>
         </div>
       </div>
       <!-- ONE statement, no dial (audit 2026-11-10): the head already prints

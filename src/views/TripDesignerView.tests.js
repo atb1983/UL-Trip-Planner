@@ -18232,12 +18232,11 @@ async function runTests() {
 
     // v2 (user request: five bands, "nested collapsibles in the body 2 → 0"):
     // the score is a ROW inside the Assessment band — it does not nest another
-    // collapsible INSIDE itself. User request (2026-10): the row's own head is
-    // the card's collapse/expand control again (like Quick Risks), and it wears
-    // the two canonical controls — the shared .br-card-toggle and the widget
-    // chrome's ⛶ .wam-expand. So the assertion flipped from ABSENCE to
-    // CONTRACT: the head must be the interactive toggle, must carry exactly
-    // those controls, and must NOT grow a bespoke chevron of its own.
+    // collapsible INSIDE itself. The row's own head is the card's
+    // collapse/expand control (like Quick Risks) and closes with the SAME
+    // shared .td-sec-chevron span as every other card, beside the widget
+    // chrome's ⛶ .wam-expand. So the head must be the interactive toggle, must
+    // carry those two affordances, and must NOT nest a second toggle button.
     const toggleHdr = sb.canvas.querySelector('#td-env-score-toggle');
     t.assert(toggleHdr !== null, 'score row keeps its id (#td-env-score-toggle)');
     t.assert(toggleHdr && toggleHdr.getAttribute('role') === 'button',
@@ -18250,13 +18249,14 @@ async function runTests() {
     const rowStart = scoreRowHtml.indexOf('id="td-env-score-toggle"');
     const rowEnd = scoreRowHtml.indexOf('td-risk-card-body', rowStart);
     const rowHtml = scoreRowHtml.slice(rowStart, rowEnd);
-    t.assert(rowStart !== -1 && rowEnd !== -1 && rowHtml.indexOf('br-card-toggle') !== -1,
-      'score head carries the canonical .br-card-toggle');
+    t.assert(rowStart !== -1 && rowEnd !== -1
+      && rowHtml.indexOf('<span class="td-sec-chevron" aria-hidden="true">') !== -1,
+      'score head closes with the shared .td-sec-chevron, like every other card');
     t.assert(rowHtml.indexOf('data-wam-expand="Score"') !== -1
       && rowHtml.indexOf('wam-expand-ico') !== -1,
       'score head carries the canonical ⛶ expand control (data-wam-expand="Score")');
-    t.assert(rowHtml.indexOf('td-sec-chevron') === -1,
-      'score head grows no bespoke chevron — the canonical controls are the affordances');
+    t.assert(rowHtml.indexOf('br-card-toggle') === -1,
+      'and no nested toggle button sits inside the role=button head');
     // …and the head is WIRED by the render pass, not merely marked up: the
     // handler is what makes the affordance real, so a markup-only change would
     // fail here.

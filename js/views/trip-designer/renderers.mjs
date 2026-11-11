@@ -1758,13 +1758,13 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   scoreCard.hidden = false;
 
   // The score card's head is interactive (user request: "clicking on the
-  // header it should collapse and expand the card") and wears the two
-  // canonical controls — the shared .br-card-toggle and the widget chrome's
-  // ⛶ .wam-expand. All three are entrances to the two actions this card
-  // already owned: the collapse state (tdToggleScoreCard — the SAME owner
-  // Quick Risks uses) and opening the full score panel
+  // header it should collapse and expand the card") and closes with the
+  // shared .td-sec-chevron span — the same collapse affordance as the other
+  // designer cards — plus the widget chrome's ⛶ .wam-expand. Those are the two
+  // actions this card owns: the collapse state (tdToggleScoreCard — the SAME
+  // owner Quick Risks uses) and opening the full score panel
   // (_tdOpenScoreFullPanel). The head is a role=button that ignores clicks
-  // landing on buttons, so the controls are wired individually.
+  // landing on buttons, so the ⛶ is wired individually.
   var scoreHeadEl = scoreCard.querySelector('#td-env-score-toggle');
   if (scoreHeadEl && !scoreHeadEl._wired) {
     scoreHeadEl._wired = true;
@@ -1778,14 +1778,6 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
         e.preventDefault();
         if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
       }
-    });
-  }
-  var scoreToggleBtn = scoreCard.querySelector('#td-env-score-toggle .br-card-toggle');
-  if (scoreToggleBtn && !scoreToggleBtn._wired) {
-    scoreToggleBtn._wired = true;
-    scoreToggleBtn.addEventListener('click', function (e) {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
     });
   }
   var scoreFullBtn = scoreCard.querySelector('#td-env-score-toggle [data-wam-expand="Score"]');
