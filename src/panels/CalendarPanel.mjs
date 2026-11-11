@@ -906,9 +906,20 @@
       + '</div>';
   }
   function _pillHtml(ev) {
-    return '<button type="button" class="cp-pill cp-st--' + (function(s){return (s==='completed'||s==='cancelled')?'past':s;})(_classify(ev, _todayMs())) + ' ' + _colorClass(ev) + '" data-cp-trip="' + _escAttr(ev.id) + '"'
-      + ' title="' + _escAttr(ev.name + (ev.activity ? ' · ' + ev.activity : '')) + '">'
-      + '<span class="cp-pill-dot" aria-hidden="true"></span><span class="cp-pill-nm">' + _esc(ev.name) + '</span></button>';
+    var st = _classify(ev, _todayMs());
+    var stClass = (st === 'completed' || st === 'cancelled') ? 'past' : st;
+    var isLogged = !ev.planned;
+    var isRepeat = !!(ev.recurrence && ev.recurrence.freq);
+    var isActive = (st === 'current');
+    var marks = '';
+    if (isActive) marks += '<span class="cp-pill-mark cp-pill-mark--active" aria-hidden="true">▶</span>';
+    else if (isLogged) marks += '<span class="cp-pill-mark cp-pill-mark--logged" aria-hidden="true">✓</span>';
+    if (isRepeat) marks += '<span class="cp-pill-mark cp-pill-mark--repeat" aria-hidden="true">↻</span>';
+    var label = (isActive ? (_t('panel.calendar.current', 'Current') + ': ') : (isLogged ? (_t('panel.calendar.logged', 'Logged') + ': ') : ''))
+      + ev.name + (ev.activity ? ' · ' + ev.activity : '') + (isRepeat ? ' · ' + (_repeatLabel(ev) || _t('panel.calendar.repeat', 'Repeats')) : '');
+    return '<button type="button" class="cp-pill cp-st--' + stClass + ' ' + _colorClass(ev) + (isLogged ? ' cp-pill--logged' : '') + (isRepeat ? ' cp-pill--repeat' : '') + (isActive ? ' cp-pill--active' : '') + '" data-cp-trip="' + _escAttr(ev.id) + '"'
+      + ' title="' + _escAttr(label) + '" aria-label="' + _escAttr(label) + '">'
+      + '<span class="cp-pill-dot" aria-hidden="true"></span>' + marks + '<span class="cp-pill-nm">' + _esc(ev.name) + '</span></button>';
   }
   /** The 7 cells of the week that CONTAINS `ms`, Monday-first — the same
    *  Monday-first rule `_monthCells` uses, so a week view and a month row are
@@ -1030,8 +1041,19 @@
           if (c < sp.to) cls += ' joins-r';
           if (sp.contL && c === sp.from) cls += ' is-cut-l';
           if (sp.contR && c === sp.to) cls += ' is-cut-r';
-          segs += '<span class="' + cls + ' ' + _colorClass(sp.ev) + ' cp-st--' + (function(s){return (s==='completed'||s==='cancelled')?'past':s;})(_classify(sp.ev, _todayMs())) + '">'
-            + '<span class="cp-span-nm">' + _esc(sp.ev.name) + '</span></span>';
+          var spSt = _classify(sp.ev, _todayMs());
+          var spStClass = (spSt === 'completed' || spSt === 'cancelled') ? 'past' : spSt;
+          var spLogged = !sp.ev.planned;
+          var spRepeat = !!(sp.ev.recurrence && sp.ev.recurrence.freq);
+          var spActive = (spSt === 'current');
+          var spMarks = '';
+          if (c === sp.from) {
+            if (spActive) spMarks += '<span class="cp-span-mark" aria-hidden="true">▶</span>';
+            else if (spLogged) spMarks += '<span class="cp-span-mark" aria-hidden="true">✓</span>';
+            if (spRepeat) spMarks += '<span class="cp-span-mark" aria-hidden="true">↻</span>';
+          }
+          segs += '<span class="' + cls + ' ' + _colorClass(sp.ev) + ' cp-st--' + spStClass + (spLogged ? ' cp-pill--logged' : '') + (spRepeat ? ' cp-pill--repeat' : '') + (spActive ? ' cp-pill--active' : '') + '">'
+            + spMarks + '<span class="cp-span-nm">' + _esc(sp.ev.name) + '</span></span>';
         }
         html += '<div class="cp-span-col">' + segs + '</div>';
       }

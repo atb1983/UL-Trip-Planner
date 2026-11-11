@@ -9076,6 +9076,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // and are shared by both (same words, one entry — AGENTS.md §9.7).
     'panel.calendar.current': 'Current',
     'panel.calendar.today': 'Today',
+    'panel.calendar.repeat': 'Repeats',
     'panel.calendar.past': 'Past',
     'panel.calendar.future': 'Upcoming',
     'panel.calendar.all': 'All',
@@ -10022,6 +10023,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.searchPlaceholder': 'Buscar viajes...',
     'panel.calendar.current': 'En curso',
     'panel.calendar.today': 'Hoy',
+    'panel.calendar.repeat': 'Se repite',
     'panel.calendar.past': 'Pasados',
     'panel.calendar.future': 'Próximos',
     'panel.calendar.all': 'Todos',

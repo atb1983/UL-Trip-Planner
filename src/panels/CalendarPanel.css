@@ -292,8 +292,14 @@
   transition: filter 0.15s ease;
 }
 .cp-pill:hover { filter: brightness(1.15); }
-.cp-pill-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-pill-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #06b6d4); flex-shrink: 0; }
+.cp-pill-mark, .cp-span-mark { flex-shrink: 0; font-size: 9px; line-height: 1; opacity: 0.95; }
+.cp-pill-mark--active, .cp-pill--active .cp-pill-dot { filter: saturate(1.2); }
+.cp-pill--active { box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.55); font-weight: 800; }
+.cp-pill--logged { box-shadow: inset 2px 0 0 rgba(148, 163, 184, 0.75); }
+.cp-pill--repeat .cp-pill-mark--repeat { color: var(--text-secondary, #cbd5e1); }
+.cp-pill--active.cp-pill--repeat .cp-pill-mark--repeat { color: inherit; }
 .cp-more { font-size: 9.5px; font-weight: 700; color: var(--text-tertiary, #64748b); padding-left: 4px; }
 
 /* Status colours are ONE vocabulary: past / current / future are the same three
@@ -334,7 +340,7 @@
 .cp-span-lane--tall .cp-span { min-height: 20px; }
 .cp-span-col { min-width: 0; display: flex; }
 .cp-span {
-  flex: 1; min-width: 0; height: 15px; display: flex; align-items: center;
+  flex: 1; min-width: 0; height: 15px; display: flex; align-items: center; gap: 3px;
   padding: 0 4px; border-radius: 0;
   background: rgba(6, 182, 212, 0.20);
   border: 1px solid transparent;
@@ -353,9 +359,12 @@
 /* Bridge the 4px column gap — exactly the `.cp-span-lane` gap above. */
 .cp-span.joins-l { margin-left: -4px; }
 .cp-span.joins-r { margin-right: -4px; }
-.cp-span-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Only the first segment shows the name; the rest are the bar's body. */
-.cp-span:not(.is-start) .cp-span-nm { display: none; }
+.cp-span-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* Only the first segment shows the name/marks; the rest are the bar's body. */
+.cp-span:not(.is-start) .cp-span-nm,
+.cp-span:not(.is-start) .cp-span-mark { display: none; }
+.cp-span.cp-pill--active { box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.5); font-weight: 800; }
+.cp-span.cp-pill--logged { box-shadow: inset 2px 0 0 rgba(148, 163, 184, 0.7); }
 /* The SAME three status tones as the pills, so a bar and a pill of the same
    trip read alike. */
 .cp-span.cp-st--past { background: rgba(100, 116, 139, 0.26); }
