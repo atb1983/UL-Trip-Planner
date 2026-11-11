@@ -609,13 +609,61 @@ function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes) 
   activity = String(activity || '').toLowerCase();
   if (!activity) return [];
   var intensity = (typeof tdIntensityFor === 'function') ? tdIntensityFor(activity) : '';
-  var cfg = {
-    walk:   { icon: '🚶', durs: [1, 2, 3], dists: [6, 10, 16],  pack: 4, names: ['Easy Walk', 'Scenic Walk', 'Long Walk'] },
-    hike:   { icon: '🥾', durs: [1, 2, 3], dists: [10, 18, 28], pack: 8, names: ['Day Hike', 'Trail Hike', 'Weekend Trek'] },
-    run:    { icon: '🏃', durs: [1, 1, 2], dists: [6, 10, 15],  pack: 3, names: ['Easy Run', 'Trail Run', 'Long Run'] },
-    cycle:  { icon: '🚴', durs: [1, 2, 3], dists: [20, 40, 65], pack: 6, names: ['Easy Ride', 'Scenic Ride', 'Long Ride'] },
-    custom: { icon: '✏️', durs: [1, 2],    dists: [8, 15],      pack: 6, names: ['Custom Outing', 'Custom Trip'] }
-  }[activity] || { icon: '🌍', durs: [1, 2, 3], dists: [10, 20, 30], pack: 6, names: ['Trip Idea', 'Adventure', 'Explore'] };
+  var rot = (deal || 0);
+
+  var templatesByActivity = {
+    run: [
+      { name: 'Quick Run', tripName: 'Quick Run', durationDays: 1, distance: 3, packWeight: 2, icon: '🏃', theme: 'Quick session' },
+      { name: 'Easy Pace Run', tripName: 'Easy Pace Run', durationDays: 1, distance: 5, packWeight: 2, icon: '🏃', theme: 'Easy pace' },
+      { name: '5K Run', tripName: '5K Run', durationDays: 1, distance: 5, packWeight: 2, icon: '🏃', theme: '5K' },
+      { name: 'Fartlek Training', tripName: 'Fartlek Training', durationDays: 1, distance: 6, packWeight: 2, icon: '🏃', theme: 'Interval training' },
+      { name: '10K Run', tripName: '10K Run', durationDays: 1, distance: 10, packWeight: 2, icon: '🏃', theme: '10K' },
+      { name: 'Training Run', tripName: 'Training Run', durationDays: 1, distance: 12, packWeight: 3, icon: '🏃', theme: 'Training' },
+      { name: 'Sunrise Run', tripName: 'Sunrise Run', durationDays: 1, distance: 6, packWeight: 2, icon: '🌅', theme: 'Sunrise' },
+      { name: 'Half Marathon', tripName: 'Half Marathon', durationDays: 1, distance: 21, packWeight: 3, icon: '🏃', theme: 'Race prep' }
+    ],
+    cycle: [
+      { name: 'Easy Spin', tripName: 'Easy Spin', durationDays: 1, distance: 15, packWeight: 4, icon: '🚴', theme: 'Recovery ride' },
+      { name: 'Coffee Ride', tripName: 'Coffee Ride', durationDays: 1, distance: 25, packWeight: 4, icon: '☕', theme: 'Social ride' },
+      { name: 'Commute Ride', tripName: 'Commute Ride', durationDays: 1, distance: 10, packWeight: 4, icon: '🚴', theme: 'Commute' },
+      { name: 'Hill Intervals', tripName: 'Hill Intervals', durationDays: 1, distance: 20, packWeight: 4, icon: '⛰️', theme: 'Intervals' },
+      { name: '30K Ride', tripName: '30K Ride', durationDays: 1, distance: 30, packWeight: 5, icon: '🚴', theme: 'Training' },
+      { name: 'Sunrise Ride', tripName: 'Sunrise Ride', durationDays: 1, distance: 20, packWeight: 4, icon: '🌅', theme: 'Sunrise' },
+      { name: 'Training Ride', tripName: 'Training Ride', durationDays: 1, distance: 40, packWeight: 5, icon: '🚴', theme: 'Training' },
+      { name: 'Long Ride', tripName: 'Long Ride', durationDays: 1, distance: 60, packWeight: 6, icon: '🚴', theme: 'Endurance' }
+    ],
+    walk: [
+      { name: 'Easy Walk', tripName: 'Easy Walk', durationDays: 1, distance: 4, packWeight: 3, icon: '🚶', theme: 'Easy' },
+      { name: 'Neighborhood Walk', tripName: 'Neighborhood Walk', durationDays: 1, distance: 5, packWeight: 3, icon: '🚶', theme: 'Local' },
+      { name: 'Sunset Walk', tripName: 'Sunset Walk', durationDays: 1, distance: 6, packWeight: 3, icon: '🌇', theme: 'Sunset' },
+      { name: 'Long Walk', tripName: 'Long Walk', durationDays: 1, distance: 10, packWeight: 4, icon: '🚶', theme: 'Endurance' },
+      { name: 'Nature Walk', tripName: 'Nature Walk', durationDays: 1, distance: 8, packWeight: 4, icon: '🌿', theme: 'Nature' },
+      { name: 'Weekend Walk', tripName: 'Weekend Walk', durationDays: 2, distance: 14, packWeight: 5, icon: '🚶', theme: 'Weekend' }
+    ],
+    hike: [
+      { name: 'Day Hike', tripName: 'Day Hike', durationDays: 1, distance: 10, packWeight: 7, icon: '🥾', theme: 'Day hike' },
+      { name: 'Sunrise Hike', tripName: 'Sunrise Hike', durationDays: 1, distance: 8, packWeight: 6, icon: '🌄', theme: 'Sunrise' },
+      { name: 'Summit Hike', tripName: 'Summit Hike', durationDays: 1, distance: 14, packWeight: 8, icon: '⛰️', theme: 'Summit' },
+      { name: 'Trail Hike', tripName: 'Trail Hike', durationDays: 1, distance: 18, packWeight: 8, icon: '🥾', theme: 'Trail' },
+      { name: 'Overnight Hike', tripName: 'Overnight Hike', durationDays: 2, distance: 24, packWeight: 10, icon: '🏕️', theme: 'Overnight' },
+      { name: 'Weekend Trek', tripName: 'Weekend Trek', durationDays: 3, distance: 36, packWeight: 11, icon: '🥾', theme: 'Weekend' }
+    ],
+    custom: [
+      { name: 'Custom Session', tripName: 'Custom Session', durationDays: 1, distance: 8, packWeight: 5, icon: '✏️', theme: 'Custom' },
+      { name: 'Custom Outing', tripName: 'Custom Outing', durationDays: 2, distance: 15, packWeight: 6, icon: '✏️', theme: 'Custom' }
+    ]
+  };
+
+  var templates = templatesByActivity[activity] || [
+    { name: 'Trip Idea', tripName: 'Trip Idea', durationDays: 1, distance: 10, packWeight: 6, icon: '🌍', theme: 'Idea' },
+    { name: 'Adventure', tripName: 'Adventure', durationDays: 2, distance: 20, packWeight: 6, icon: '🌍', theme: 'Adventure' },
+    { name: 'Explore', tripName: 'Explore', durationDays: 1, distance: 15, packWeight: 6, icon: '🌍', theme: 'Explore' }
+  ];
+
+  if (templates.length > 1 && rot) {
+    var start = rot % templates.length;
+    templates = templates.slice(start).concat(templates.slice(0, start));
+  }
 
   var out = [];
   var seen = {};
@@ -627,47 +675,34 @@ function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes) 
     out.push(idea);
   }
 
+  // Prefer activity-specific templates; if inspiration ideas exist, borrow their
+  // place-friendly badges/themes when they don't replace the concrete activity idea.
   var insp = (inspirationIdeas || []).filter(function (x) { return x; });
-  for (var i = 0; i < insp.length && out.length < 4; i++) {
-    var src = insp[(i + (deal || 0)) % insp.length] || {};
-    var idx = (i + (deal || 0)) % cfg.durs.length;
+  for (var i = 0; i < templates.length && out.length < 6; i++) {
+    var t = templates[i];
+    var src = insp.length ? insp[(i + rot) % insp.length] : null;
+    var srcTheme = (src && (src.badge || src.theme || src.name)) || '';
+    var srcLc = String(srcTheme || '').trim().toLowerCase();
+    var keepInspTheme = srcTheme && srcLc !== 'other' && srcLc !== String(t.name || '').toLowerCase();
     push({
-      id: (src.id || ('insp-' + activity)) + '-act-' + activity + '-' + i + '-' + (deal || 0),
-      ideaKey: src.ideaKey || '',
-      icon: cfg.icon || src.icon || '🌍',
-      name: src.name || src.badge || cfg.names[i % cfg.names.length],
-      badge: src.badge || src.name || '',
-      theme: src.badge || src.theme || '',
+      id: 'act-' + activity + '-' + i + '-' + rot,
+      ideaKey: (src && src.ideaKey) || '',
+      icon: t.icon || '🌍',
+      name: t.name,
+      badge: t.theme || t.name,
+      theme: t.theme || (keepInspTheme ? srcTheme : ''),
       activity: activity,
       intensity: intensity,
-      durationDays: cfg.durs[idx],
-      crew: src.crew || 'solo',
-      distance: cfg.dists[idx],
-      packWeight: cfg.pack,
-      tripName: src.tripName || src.name || cfg.names[i % cfg.names.length],
-      tripNameFromCategory: !!src.tripNameFromCategory
+      durationDays: t.durationDays,
+      crew: (src && src.crew) || 'solo',
+      distance: t.distance,
+      packWeight: t.packWeight,
+      tripName: t.tripName || t.name,
+      tripNameFromCategory: false
     });
   }
 
-  var offset = (deal || 0) % cfg.durs.length;
-  for (var j = 0; j < cfg.names.length && out.length < 4; j++) {
-    var idx2 = (j + offset) % cfg.durs.length;
-    push({
-      id: 'gen-' + activity + '-' + j + '-' + (deal || 0),
-      icon: cfg.icon,
-      name: cfg.names[j],
-      desc: '',
-      activity: activity,
-      intensity: intensity,
-      durationDays: cfg.durs[idx2],
-      crew: 'solo',
-      distance: cfg.dists[idx2],
-      packWeight: cfg.pack,
-      tripName: cfg.names[j]
-    });
-  }
-
-  return out;
+  return out.slice(0, 6);
 }
 
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
