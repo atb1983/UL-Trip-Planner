@@ -1391,6 +1391,8 @@
       + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '')
       + (opts.maxlength ? ' maxlength="' + opts.maxlength + '"' : '')
       + (opts.placeholder ? ' placeholder="' + _escAttr(opts.placeholder) + '"' : '')
+      + (opts.min ? ' min="' + _escAttr(opts.min) + '"' : '')
+      + (opts.max ? ' max="' + _escAttr(opts.max) + '"' : '')
       + (opts.required ? ' required aria-required="true"' : '')
       + ' />';
     if (!opts.range) return '<label class="cp-field" for="' + id + '">'
