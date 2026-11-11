@@ -429,7 +429,15 @@
 /* Hero rows (top row, sub line, progress track) breathe on ONE rhythm: the
    flex gap. No child carries its own vertical margin, so the spacing is the
    same in every panel that reuses this hero grammar. */
-.stats-condensed-hero { padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 14px; }
+.stats-condensed-hero {
+  /* The tinted card is an object in the sheet, not the sheet itself: without
+     this inset its background ran flush into the drawer's edges. */
+  margin: 12px;
+  padding: 16px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .stats-condensed-icon { font-size: 24px; margin-bottom: 2px; display: block; }
 .stats-condensed-title { font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 850; color: var(--text-primary, #f8fafc); letter-spacing: -0.2px; }
 .stats-condensed-sub { font-size: 10px; color: var(--text-secondary, #94a3b8); font-weight: 600; }
