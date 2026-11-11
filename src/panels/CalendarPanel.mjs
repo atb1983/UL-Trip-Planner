@@ -497,6 +497,14 @@
     var d = new Date(ev.startMs);
     return d.getFullYear() === _cursor.y && d.getMonth() === _cursor.m;
   }
+  /** Any day the trip covers falls inside the cursor month (so a multi-day trip
+   *  that started earlier but still spans into this month is included). */
+  function _touchesCursorMonth(ev) {
+    if (ev.undated || ev.startMs == null || ev.endMs == null) return false;
+    var monthStart = new Date(_cursor.y, _cursor.m, 1).getTime();
+    var monthEnd = new Date(_cursor.y, _cursor.m + 1, 0); monthEnd.setHours(23, 59, 59, 999);
+    return _lastDayMs(ev) >= monthStart && _startOfDayMs(ev.startMs) <= monthEnd.getTime();
+  }
   function _visibleEvents() {
     var today = _todayMs();
     var out = [];
@@ -1181,6 +1189,11 @@
   function _bodyHtml(list) {
     list = list || _visibleEvents();
     if (!_events.length) return _emptyHtml();
+    if (_view === 'agenda' && _searchScope !== 'undated') {
+      var monthList = [];
+      for (var i = 0; i < list.length; i++) if (_touchesCursorMonth(list[i])) monthList.push(list[i]);
+      list = monthList;
+    }
     var wrap = _view === 'month'
       ? _monthHtml(list) + _dayPanelHtml(list)
       : (_view === 'week'
