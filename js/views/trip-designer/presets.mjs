@@ -605,6 +605,71 @@ globalThis.tdApplyIdeasGate = function tdApplyIdeasGate(canvasEl) {
   return state;
 };
 
+function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes) {
+  activity = String(activity || '').toLowerCase();
+  if (!activity) return [];
+  var intensity = (typeof tdIntensityFor === 'function') ? tdIntensityFor(activity) : '';
+  var cfg = {
+    walk:   { icon: '🚶', durs: [1, 2, 3], dists: [6, 10, 16],  pack: 4, names: ['Easy Walk', 'Scenic Walk', 'Long Walk'] },
+    hike:   { icon: '🥾', durs: [1, 2, 3], dists: [10, 18, 28], pack: 8, names: ['Day Hike', 'Trail Hike', 'Weekend Trek'] },
+    run:    { icon: '🏃', durs: [1, 1, 2], dists: [6, 10, 15],  pack: 3, names: ['Easy Run', 'Trail Run', 'Long Run'] },
+    cycle:  { icon: '🚴', durs: [1, 2, 3], dists: [20, 40, 65], pack: 6, names: ['Easy Ride', 'Scenic Ride', 'Long Ride'] },
+    custom: { icon: '✏️', durs: [1, 2],    dists: [8, 15],      pack: 6, names: ['Custom Outing', 'Custom Trip'] }
+  }[activity] || { icon: '🌍', durs: [1, 2, 3], dists: [10, 20, 30], pack: 6, names: ['Trip Idea', 'Adventure', 'Explore'] };
+
+  var out = [];
+  var seen = {};
+  function push(idea) {
+    if (!idea || idea.activity !== activity) return;
+    var k = [idea.name, idea.theme || '', idea.durationDays, idea.distance].join('|');
+    if (seen[k]) return;
+    seen[k] = true;
+    out.push(idea);
+  }
+
+  var insp = (inspirationIdeas || []).filter(function (x) { return x; });
+  for (var i = 0; i < insp.length && out.length < 4; i++) {
+    var src = insp[(i + (deal || 0)) % insp.length] || {};
+    var idx = (i + (deal || 0)) % cfg.durs.length;
+    push({
+      id: (src.id || ('insp-' + activity)) + '-act-' + activity + '-' + i + '-' + (deal || 0),
+      ideaKey: src.ideaKey || '',
+      icon: cfg.icon || src.icon || '🌍',
+      name: src.name || src.badge || cfg.names[i % cfg.names.length],
+      badge: src.badge || src.name || '',
+      theme: src.badge || src.theme || '',
+      activity: activity,
+      intensity: intensity,
+      durationDays: cfg.durs[idx],
+      crew: src.crew || 'solo',
+      distance: cfg.dists[idx],
+      packWeight: cfg.pack,
+      tripName: src.tripName || src.name || cfg.names[i % cfg.names.length],
+      tripNameFromCategory: !!src.tripNameFromCategory
+    });
+  }
+
+  var offset = (deal || 0) % cfg.durs.length;
+  for (var j = 0; j < cfg.names.length && out.length < 4; j++) {
+    var idx2 = (j + offset) % cfg.durs.length;
+    push({
+      id: 'gen-' + activity + '-' + j + '-' + (deal || 0),
+      icon: cfg.icon,
+      name: cfg.names[j],
+      desc: '',
+      activity: activity,
+      intensity: intensity,
+      durationDays: cfg.durs[idx2],
+      crew: 'solo',
+      distance: cfg.dists[idx2],
+      packWeight: cfg.pack,
+      tripName: cfg.names[j]
+    });
+  }
+
+  return out;
+}
+
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
   if (!canvasEl) return;
   if (globalThis.tdApplyIdeasGate(canvasEl) === 'off') return;
