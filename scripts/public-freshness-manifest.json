@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "e1abf839d79ab8cc",
+      "dest": "c671b6502ced4bd6",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -145,7 +145,7 @@
         "src/panels/RightConfigPanel.css": "8938bb5bb93a4d72",
         "src/panels/SavedRoutesPanel.css": "25b0233008f56dce",
         "src/panels/SetLocationPanel.mjs": "e7b387cbac25db6c",
-        "src/panels/SkytimePanel.css": "e487453d1c84d8a6",
+        "src/panels/SkytimePanel.css": "161e1893f5ff1637",
         "src/panels/SkytimePanel.mjs": "07eafc6f83650f7c",
         "src/panels/SkytimePanelRender.mjs": "c24b9695adb7fde8",
         "src/panels/SpaceInvadersPanel.css": "d3bd05b542b163f2",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "982c29ff06e82fcb",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "f274fa8e96bf2ed6",
+        "src/utils/ver.html": "d3604fcb0f8dfa29",
         "src/views/ActiveTripView.html": "4fdfdb67a474d0be",
         "src/views/ActiveTripView.mjs": "1bd70144541230f8",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "f8ddd571b6ea1a62",
+      "dest": "e19892cd9404b761",
       "inputs": {
         "src/views/Landing.html": "d370d30355b9c05d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "089e344dc1ab4346",
+      "dest": "2754476c3d3f3627",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
