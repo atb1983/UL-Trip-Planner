@@ -44,6 +44,14 @@
   .td-canvas-map-card {
     max-width: 420px;
   }
+  /* `hidden` has to WIN over the display these cards carry (the same trap the
+     wrap hub hit): the finished trip's Summary step hides both planning cards
+     (atSyncSummaryStepAsideCards), and a card-level display rule outranks the
+     UA [hidden] default — so the attribute alone would leave the card up. */
+  .td-canvas-map-card[hidden],
+  .td-canvas-off-card[hidden] {
+    display: none !important;
+  }
 
   /* Map card collapse/expand toggle — canonical chevron + .collapsed pattern
      (same as env / risks / sun cards). The .td-insp-head is the role=button

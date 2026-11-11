@@ -14073,6 +14073,29 @@ tester.group('Group 34-B — collapsed (mini) widgets count + filter as visible'
 // (mountWeatherFull, mountInsightsFull, etc.). The monolithic atHydrateInspectorPanels
 // no longer exists in ActiveTripView.mjs, so this group is obsolete.
 
+// ─── The finished Summary step hides both side-column PLANNING cards ─────────
+// User request 2026-11: "hide [Trip Map Preview] and [Offline & freshness] if
+// summary mode". The map card answers this inside its own refresh pass, but
+// that pass only runs when the card is hydrated, so the step decides both in
+// ONE place and the offline card's own renderer cannot re-show its half.
+tester.group('Summary step hides the map + offline planning cards', () => {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/function atSyncSummaryStepAsideCards\(canvas, step\)/.test(src),
+    'one helper owns both cards');
+  tester.assert(/var activeStep = atResolveActiveStep\(step\);\n\s*\/\/ The side column's planning cards[\s\S]{0,120}?atSyncSummaryStepAsideCards\(canvas, activeStep\)/.test(src),
+    'the step layout asks it on every mount and every step switch');
+  tester.assert(/mapCard\.hidden = summary \|\| !atMapPluginEnabled\(\);/.test(src),
+    'the map card hides on the summary step and keeps its map-plugin gate elsewhere');
+  tester.assert(/if \(summary\) \{\n\s*offCard\.hidden = true;/.test(src)
+    && /offCard\.hidden = !allowed;/.test(src),
+    'the offline card hides on the summary step and keeps its offline-support gate elsewhere');
+  tester.assert(/if \(atResolveActiveStep\(\) === 'summary'\) \{ card\.hidden = true; return; \}/.test(src),
+    'offline hydration cannot re-show the card the step hid');
+  const css = fs.readFileSync(__dirname + '/TripDesignerView.html', 'utf8');
+  tester.assert(/\.td-canvas-map-card\[hidden\],[\s\S]{0,60}?\.td-canvas-off-card\[hidden\] \{[\s\S]{0,60}?display: none !important;/.test(css),
+    'and `hidden` beats each card\u2019s own display rules');
+});
+
 // ─── Shared Trip Map Preview card (extracted from TripDesignerView) ───────────
 // The reusable TripMapPreviewCard module (loaded before ActiveTripView.mjs
 // in the sandbox) mounts in the AT side column and is hydrated by the
