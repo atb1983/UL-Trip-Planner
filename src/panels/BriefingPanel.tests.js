@@ -459,7 +459,7 @@ async function runTests() {
       'the real owner published its bridge for this inlined panel');
 
     // The card as the toggle sees it: a head + separator that must stay visible,
-    // and the four regions that collapse away.
+    // and the three regions that collapse away.
     function prepCard() {
       const btn = {
         textContent: '', _attrs: {}, _handlers: {},
@@ -475,7 +475,7 @@ async function runTests() {
       });
       const head = mk('br-card-head');
       const sep = mk('br-card-sep');
-      const body = ['br-tp-row', 'br-tp-track', 'br-micro-radar', 'br-tp-grid'].map(mk);
+      const body = ['br-tp-pill', 'br-micro-radar', 'br-tp-grid'].map(mk);
       const headWithBtn = { style: {}, classList: head.classList, matches: head.matches, contains: (n) => n === btn };
       const children = [headWithBtn, sep].concat(body);
       const card = { children: children, querySelector: (s) => (s === '.br-card-toggle' ? btn : null) };
@@ -505,7 +505,7 @@ async function runTests() {
     t.assert(!f.head.style.display && !f.sep.style.display,
       'the head AND the separator stay visible — otherwise the card collapses whole and cannot be reopened');
     t.assert(f.body.every((c) => c.style.display === 'none'),
-      'the pill row, track, radar and cells all hide while collapsed');
+      'the pill, radar and cells all hide while collapsed');
 
     // The half the private copy could not do at all.
     t.assert(sb.window.localStorage.getItem('td_trip_dialer_companion_expanded') === '0',

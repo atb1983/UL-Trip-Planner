@@ -841,11 +841,7 @@ function _brTripDialerCompanionHtml(draft) {
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
-    +   '<div class="br-tp-row">'
-    +     '<span class="br-tp-pill ' + pillClass + '">' + _brEsc(pill) + '</span>'
-    +     '<span class="br-tp-pct">' + verdict.pct + '%</span>'
-    +   '</div>'
-    +   '<div class="br-tp-track" aria-hidden="true"><i style="width:' + verdict.pct + '%;"></i></div>'
+    +   '<span class="br-tp-pill ' + pillClass + '">' + _brEsc(pill) + '</span>'
     +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'
