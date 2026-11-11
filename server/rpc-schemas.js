@@ -235,7 +235,7 @@ const plannedTrip = z.strictObject({
   status: z.enum(['planned', 'inProgress', 'completed', 'cancelled']).optional(),
   // Recurrence rule — stored on the record; occurrence expansion is a follow-up.
   recurrence: z.object({
-    freq: z.enum(['daily', 'weekly', 'monthly']),
+    freq: z.enum(['daily', 'everyOtherDay', 'weekly', 'monthly']),
     until: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     count: z.number().int().min(1).max(365).optional(),
   }).optional(),

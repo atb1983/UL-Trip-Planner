@@ -144,7 +144,7 @@ function cleanStatus(value) {
  *  record; the panel expands occurrences at read time in a follow-up pass.
  *  Without expansion, a recurring trip paints once on its start date — the
  *  data model is in place, the expansion is the next lift. */
-const RECURRENCE_FREQS = ['daily', 'weekly', 'monthly'];
+const RECURRENCE_FREQS = ['daily', 'everyOtherDay', 'weekly', 'monthly'];
 function cleanRecurrence(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const freq = cleanRecurrenceFreq(raw.freq);
