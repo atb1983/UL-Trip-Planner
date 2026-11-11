@@ -192,7 +192,7 @@
 .lunar-cell.full{background:linear-gradient(135deg,rgba(226,232,240,0.2),rgba(203,213,225,0.15));border:1px solid rgba(226,232,240,0.3)}
 .lunar-cell .lunar-cell-glyph{font-size:26px;line-height:1;transition:transform 0.3s cubic-bezier(0.2,0.8,0.2,1),filter 0.3s ease;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.55))}
 .lunar-cell:hover .lunar-cell-glyph{transform:scale(1.18) translateY(-2px);filter:drop-shadow(0 6px 12px rgba(0,0,0,0.7))}
-.lunar-cell .lunar-cell-day{font-size:11px;font-weight:700;margin-top:4px;opacity:0.85}
+.lunar-cell .lunar-cell-day{font-size:10px;font-weight:700;margin-top:4px;opacity:0.9;line-height:1.1;text-align:center;white-space:nowrap}
 .lunar-sq-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-top:2px;flex-shrink:0;transition:transform 0.2s;box-shadow:0 0 4px currentColor}
 .lunar-cell:hover .lunar-sq-dot{transform:scale(1.4)}
 .lunar-cell .lunar-cell-bar{position:absolute;bottom:0;left:0;right:0;height:4px;background:var(--accent,#06b6d4);border-radius:0 0 14px 14px;opacity:0.75;transition:height 0.3s,opacity 0.3s}
