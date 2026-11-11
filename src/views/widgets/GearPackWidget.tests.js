@@ -859,11 +859,13 @@ async function runTests() {
       'strategy menu action rows removed from markup + CSS');
     t.assert(!/gp-strategy-divider/.test(mjsSrc),
       'strategy menu divider removed from markup + CSS');
-    // Delta doc §4: ghost pulse animation + product-link/tag helpers present.
-    t.assert(/@keyframes ghostPulse/.test(mjsSrc),
-      'ghostPulse keyframes present for NOT-IN-CLOSET rows');
-    t.assert(/\.gp-item-missing\s*\{[^}]*animation:ghostPulse/.test(mjsSrc),
-      'missing rows animate with ghostPulse');
+    // Ghost rows are marked by the dashed purple surface, not by motion. The
+    // infinite pulse was removed (2026-11) because it made placeholders the
+    // loudest rows on the checklist.
+    t.assert(!/@keyframes ghostPulse/.test(mjsSrc),
+      'the old ghostPulse keyframes are removed');
+    t.assert(!/\.gp-item-missing\s*\{[^}]*animation:/.test(mjsSrc),
+      'missing rows stay static instead of pulsing forever');
     t.assert(/function _safeUrl/.test(coreSrc),
       'product URL protocol guard helper exists in GearPackCore (_safeUrl)');
     t.assert(/import \{[^}]*_safeUrl[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(renderSrc),
@@ -1909,6 +1911,9 @@ async function runTests() {
 
     t.assert(slot._innerHTML.indexOf('gp-pack-context') !== -1,
       'one pack-context panel renders');
+    t.assert(/\.gp-pack-context \{[^}]*background:rgba\(255,255,255,0\.02\)/.test(mjsSrc)
+      && !/\.gp-pack-context \{[^}]*linear-gradient/.test(mjsSrc),
+      'the pack context is a neutral control row, not a cyan gradient banner');
     t.assert(slot._innerHTML.indexOf('gp-strategy-bar') === -1,
       'old separate strategy bar is gone');
     t.assert(slot._innerHTML.indexOf('data-gp-wx-open="1"') !== -1

@@ -9574,8 +9574,10 @@ function _gpRunPackAll(names, opts) {
       '.gp-wx-enable-btn:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-weight { cursor:pointer; border-bottom:1px dashed rgba(255,255,255,0.15); transition:all 0.15s; padding-bottom:1px; } ' +
       '.gp-weight:hover { border-bottom-color:var(--accent,#06b6d4); color:var(--text-primary,#f8fafc); } ' +
-      '.gp-item-missing { animation:ghostPulse 2.5s ease-in-out infinite; } ' +
-      '@keyframes ghostPulse { 0%, 100% { border-color:rgba(168,85,247,0.35); box-shadow:0 0 8px rgba(168,85,247,0.08); } 50% { border-color:rgba(168,85,247,0.55); box-shadow:0 0 16px rgba(168,85,247,0.2); } } ' +
+      // The dashed purple row already says "not in closet"; the old infinite
+      // pulse made it the loudest thing on the checklist. Static keeps the
+      // signal without the motion.
+
       // ONE CONTROL GROUP. The field is `.gp-qa-wrap`, not the input: the wrap
       // owns the border, the surface and the focus ring, so the icon, the
       // context chip, the text and the clear ✕ all live INSIDE the box. The
@@ -9693,8 +9695,12 @@ function _gpRunPackAll(names, opts) {
       '.gp-qa-add-new { display:block; width:100%; margin:0; padding:8px 12px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer; background:rgba(168,85,247,0.12); border:1px dashed rgba(168,85,247,0.4); color:#c4b5fd; font-family:inherit; transition:all 0.15s; } ' +
       '.gp-qa-add-new:hover { background:rgba(168,85,247,0.22); border-color:rgba(168,85,247,0.6); color:#ddd6fe; } ' +
       // ── Pack Context (one chrome box: strategy + weather status/detail) ──
-      '.gp-pack-context { display:flex; flex-direction:column; margin-bottom:14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); overflow:hidden; } ' +
-      '.gp-pack-context.gp-pc--nw { background:linear-gradient(135deg,rgba(245,158,11,0.07),rgba(15,23,42,0.55)); border-color:rgba(245,158,11,0.16); } ' +
+      // QUIET SHELL (2026-11): the pack context is a control row, not a banner.
+      // The cyan gradient wash competed with the checklist it introduces; one
+      // neutral surface plus a hairline leaves the strategy chip and weather
+      // pills as the only coloured things on the line.
+      '.gp-pack-context { display:flex; flex-direction:column; margin-bottom:14px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.07); border-radius:var(--radius,12px); overflow:hidden; } ' +
+      '.gp-pack-context.gp-pc--nw { background:rgba(245,158,11,0.035); border-color:rgba(245,158,11,0.14); } ' +
       // ONE ROW (user request): strategy, then the weather pills, then the `?`
       // and the panel shortcuts. No bottom rule — there is no second row under
       // it any more, and a divider with nothing beneath it reads as a seam.
@@ -9973,8 +9979,11 @@ function _gpRunPackAll(names, opts) {
       '.gp-progress-count { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:15px; white-space:nowrap; } ' +
       '.gp-progress-sep { color:var(--text-tertiary,#64748b); font-weight:400; } ' +
       '.gp-progress-total { color:var(--text-tertiary,#64748b); } ' +
-      '.gp-group { margin-bottom:10px; border-radius:14px; border:1px solid rgba(255,255,255,0.07); background:rgba(15,23,42,0.45); box-shadow:0 6px 20px rgba(0,0,0,0.25); transition:border-color 0.2s ease,box-shadow 0.2s ease; } ' +
-      '.gp-group:hover { border-color:rgba(255,255,255,0.12); box-shadow:0 8px 24px rgba(0,0,0,0.35); } ' +
+      // FLAT GROUP SHELL: the checklist is the content, so a group is a quiet
+      // section with a hairline, not a second card floating over the pack card.
+      // The shadows were removed; hover now only lifts the border.
+      '.gp-group { margin-bottom:10px; border-radius:12px; border:1px solid rgba(255,255,255,0.06); background:rgba(15,23,42,0.28); transition:border-color 0.2s ease; } ' +
+      '.gp-group:hover { border-color:rgba(255,255,255,0.11); } ' +
       '.gp-group:last-child { margin-bottom:0; } ' +
       // ── PR-GP-1: the mode CHIP + the card-local `⋯` popover ──────────────
       // Replaces `.gp-strategy-segment`, which needed 543.5px to hold one line.
@@ -10174,14 +10183,14 @@ function _gpRunPackAll(names, opts) {
       '.gp-sub-chip { font-size:9.5px; font-weight:750; letter-spacing:0.3px; padding:3px 10px; border-radius:99px; border:1px dashed rgba(148,163,184,0.32); background:rgba(148,163,184,0.06); color:var(--text-tertiary,#64748b); cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
       '.gp-sub-chip:hover { background:rgba(148,163,184,0.16); border-style:solid; border-color:rgba(148,163,184,0.50); color:var(--text-secondary,#94a3b8); transform:translateY(-1px); } ' +
       '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
-      '.gp-item { display:flex; align-items:center; gap:9px; padding:8px 12px; min-height:40px; margin:2px 4px; border-radius:10px; border:1px solid transparent; cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
+      '.gp-item { display:flex; align-items:center; gap:9px; padding:8px 12px; min-height:40px; margin:2px 4px; border-radius:10px; border:1px solid transparent; cursor:pointer; transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease; position:relative; } ' +
       // The card's lower edge is not a row's edge: without this the last row sat
       // 2px off the rounded border while the header padded 10px at the top — the
       // card looked short at the bottom. 6px + the row's own 2px = 8px, between
       // the header's 10 and the 12 between cards, so the whole column reads as
       // one scale instead of three.
       '.gp-item:last-child { margin-bottom:6px; } ' +
-      '.gp-item:hover { background:rgba(6,182,212,0.06); border-color:rgba(6,182,212,0.18); transform:translateX(2px); } ' +
+      '.gp-item:hover { background:rgba(6,182,212,0.06); border-color:rgba(6,182,212,0.18); } ' +
       '.gp-item:active { background:rgba(6,182,212,0.08); } ' +
       '.gp-layer-strip { width:3.5px; height:28px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-layer-color, currentColor); } ' +
       '.gp-thumb { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
