@@ -1580,59 +1580,11 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'compact: both confirmed → no review class');
   });
 
-  // User request: once the trip is LIVE the trail-step CTA becomes
-  // LOG MY TRIP — the tap opens the Journal panel (the user stays on the
-  // trail step after launching; the journal is a deliberate next action).
-  await tester.group('active trip: CTA says LOG MY TRIP and routes to the journal panel, never re-deploys', (t) => {
+  // Active trips no longer render the launch CTA (LOG MY TRIP / FINISH TRIP)
+  // in the Active Trip full widget.
+  await tester.group('active trip: launch CTA is removed', (t) => {
     const sb = buildSandbox({
       storage: {
-        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
-        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-
-    // Compact (Focus grid) card.
-    const compactSlot = buildMockSlot();
-    const compactBtn = {
-      _handler: null,
-      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
-      fire() { if (this._handler) this._handler(); },
-    };
-    compactSlot._els['.atf-launch-btn'] = compactBtn;
-    sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true, state: 'active' });
-    t.assert(compactSlot._innerHTML.indexOf('LOG MY TRIP') !== -1
-      && compactSlot._innerHTML.indexOf('START TRIP') === -1,
-      'active trip compact CTA reads LOG MY TRIP (not START TRIP)');
-    compactBtn.fire();
-    t.assert(sb.panelCalls.indexOf('journal') !== -1 && sb.deployCalls.count === 0,
-      'active compact tap opens the journal panel and does NOT re-deploy');
-
-    // Full (trail-side inspector) panel.
-    const fullSlot = buildMockSlot();
-    const fullBtn = {
-      _handler: null,
-      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
-      fire() { if (this._handler) this._handler(); },
-    };
-    fullSlot._els['.atf-launch-btn'] = fullBtn;
-    sb.sandbox.window.mountActiveTripFull(fullSlot, { state: 'active' });
-    t.assert(fullSlot._innerHTML.indexOf('LOG MY TRIP') !== -1
-      && fullSlot._innerHTML.indexOf('START TRIP') === -1,
-      'active trip full CTA reads LOG MY TRIP (not START TRIP)');
-    fullBtn.fire();
-    t.assert(sb.panelCalls.indexOf('journal') !== -1 && sb.deployCalls.count === 0,
-      'active full tap opens the journal panel and does NOT re-deploy');
-  });
-
-  // User request: "don't show the log my trip if the journal is not
-  // available". With the Trip Journal plugin off the active-trip CTA reads
-  // FINISH TRIP and routes to the summary (matching the AT canvas deploy
-  // row), never LOG MY TRIP.
-  await tester.group('journal off: active trip CTA reads FINISH TRIP, never LOG MY TRIP', (t) => {
-    const sb = buildSandbox({
-      storage: {
-        'plugin_journal': 'false',
         'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
       },
@@ -1640,65 +1592,16 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 
     const compactSlot = buildMockSlot();
-    const compactBtn = {
-      _handler: null,
-      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
-      fire() { if (this._handler) this._handler(); },
-    };
-    compactSlot._els['.atf-launch-btn'] = compactBtn;
     sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true, state: 'active' });
-    t.assert(compactSlot._innerHTML.indexOf('FINISH TRIP') !== -1
-      && compactSlot._innerHTML.indexOf('LOG MY TRIP') === -1,
-      'journal off: active compact CTA reads FINISH TRIP (never LOG MY TRIP)');
-    compactBtn.fire();
-    t.assert(sb.panelCalls.indexOf('summary') !== -1 && sb.panelCalls.indexOf('journal') === -1
-      && sb.deployCalls.count === 0,
-      'journal off: active compact tap routes to the summary (no journal, no re-deploy)');
+    t.assert(compactSlot._innerHTML.indexOf('atf-launch-btn') === -1,
+      'active compact view does not render the launch CTA');
+    t.assert(compactSlot._innerHTML.indexOf('LOG MY TRIP') === -1 && compactSlot._innerHTML.indexOf('FINISH TRIP') === -1,
+      'active compact view shows no LOG MY TRIP / FINISH TRIP label');
 
     const fullSlot = buildMockSlot();
-    const fullBtn = {
-      _handler: null,
-      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
-      fire() { if (this._handler) this._handler(); },
-    };
-    fullSlot._els['.atf-launch-btn'] = fullBtn;
     sb.sandbox.window.mountActiveTripFull(fullSlot, { state: 'active' });
-    t.assert(fullSlot._innerHTML.indexOf('FINISH TRIP') !== -1
-      && fullSlot._innerHTML.indexOf('LOG MY TRIP') === -1,
-      'journal off: active full CTA reads FINISH TRIP (never LOG MY TRIP)');
-    fullBtn.fire();
-    t.assert(sb.panelCalls.indexOf('summary') !== -1 && sb.panelCalls.indexOf('journal') === -1
-      && sb.deployCalls.count === 0,
-      'journal off: active full tap routes to the summary');
-  });
-
-  // User request 2026-11: FINISH TRIP on a live trip must do what the AT
-  // canvas's #at-finish-trip-cta does (complete + wrap), not merely open the
-  // summary panel of a trip that is still running.
-  await tester.group('journal off: FINISH TRIP completes the trip, like the canvas finish CTA', (t) => {
-    const sb = buildSandbox({
-      storage: {
-        'plugin_journal': 'false',
-        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
-        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const finished = { count: 0 };
-    sb.sandbox.window.atCompleteActiveTrip = function () { finished.count++; };
-    const slot = buildMockSlot();
-    const btn = {
-      _handler: null,
-      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
-      fire() { if (this._handler) this._handler(); },
-    };
-    slot._els['.atf-launch-btn'] = btn;
-    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
-    btn.fire();
-    t.assert(finished.count === 1,
-      'the FINISH TRIP footer runs the completion flow (not just a panel swap)');
-    t.assert(sb.panelCalls.indexOf('summary') === -1,
-      '…and never settles for showing the summary of a trip that is still live');
+    t.assert(fullSlot._innerHTML.indexOf('LOG MY TRIP') === -1 && fullSlot._innerHTML.indexOf('FINISH TRIP') === -1,
+      'active full view shows no LOG MY TRIP / FINISH TRIP label');
   });
 
   await tester.group('completed trip: launch CTA is hidden (trip is over)', (t) => {

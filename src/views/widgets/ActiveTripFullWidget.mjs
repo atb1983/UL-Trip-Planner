@@ -4331,11 +4331,9 @@ function mountActiveTripFull(slotEl, props) {
           _atfOfflineReadinessHtml() +
         '</div>' +
         '<div class="atf-footer">' +
-          '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
-            (state === 'active'
-              ? (journalOn ? '📓 ' + _esc(_t('at.footer.logTrip', 'LOG MY TRIP')) : '🏁 ' + _esc(_t('at.footer.finishTrip', 'FINISH TRIP')))
-              : (launchReview ? '⚠️ ' + _esc(_t('at.footer.startTripShort', 'START TRIP')) : '🚀 ' + _esc(_t('at.footer.startTripShort', 'START TRIP')))) +
-          '</button>' +
+          (state === 'active' ? '' : '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+            (launchReview ? '⚠️ ' + _esc(_t('at.footer.startTripShort', 'START TRIP')) : '🚀 ' + _esc(_t('at.footer.startTripShort', 'START TRIP'))) +
+          '</button>') +
         '</div>' +
       '</div>';
     slotEl.innerHTML = compactHtml;
@@ -4343,20 +4341,7 @@ function mountActiveTripFull(slotEl, props) {
     var compactLaunch = slotEl.querySelector('.atf-launch-btn');
     if (compactLaunch) {
       compactLaunch.addEventListener('click', function () {
-        if (state === 'active') {
-          // User request: once the trip is live the trail-step CTA is
-          // LOG MY TRIP — the tap moves the user to the Journal panel
-          // (deploy already happened; we never re-launch). With the journal
-          // plugin off there is no journal — the CTA reads FINISH TRIP and
-          // finishes the trip exactly like the AT canvas's own finish CTA.
-          if (journalOn) {
-            if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
-          } else {
-            _atfFinishTrip();
-          }
-        } else {
-          _atfDeployOrReview();
-        }
+        _atfDeployOrReview();
       });
     }
     // Compact conditions strip review CTA (2026-09 audit pass): the Focus
@@ -4787,12 +4772,10 @@ function mountActiveTripFull(slotEl, props) {
             '</div>'
           : '';
         return '<div class="atf-footer">' + safety +
-        '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
-          '<span>' + (state === 'active' ? (journalOn ? '📓' : '🏁') : (launchReview ? '⚠️' : '🚀')) + '</span>' +
-          '<span>' + _esc(state === 'active'
-            ? (journalOn ? _t('at.footer.logTrip', 'LOG MY TRIP') : _t('at.footer.finishTrip', 'FINISH TRIP'))
-            : _t('at.footer.startTrip', 'START TRIP · LAUNCH TIMER')) + '</span>' +
-        '</button>' +
+        (state === 'active' ? '' : '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+          '<span>' + (launchReview ? '⚠️' : '🚀') + '</span>' +
+          '<span>' + _esc(_t('at.footer.startTrip', 'START TRIP · LAUNCH TIMER')) + '</span>' +
+        '</button>') +
         '</div>' +
         '</div>';
       })()
@@ -5447,18 +5430,7 @@ function mountActiveTripFull(slotEl, props) {
   var launchBtn = slotEl.querySelector('.atf-launch-btn');
   if (launchBtn) {
     launchBtn.addEventListener('click', function () {
-      if (state === 'active') {
-        // Journal on → LOG MY TRIP moves to the Journal panel. Journal off →
-        // the CTA is FINISH TRIP, and it must complete the trip the way the AT
-        // canvas's #at-finish-trip-cta does (see _atfFinishTrip).
-        if (journalOn) {
-          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
-        } else {
-          _atfFinishTrip();
-        }
-      } else {
-        _atfDeployOrReview();
-      }
+      _atfDeployOrReview();
     });
   }
 
