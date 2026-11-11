@@ -18,53 +18,55 @@
 
 /* ── Hero ──────────────────────────────────────────────────────────────── */
 .cp-hero {
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.20) 0%, rgba(59, 130, 246, 0.07) 100%);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.42) 0%, rgba(15, 23, 42, 0.28) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: var(--radius, 12px);
-  box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.3));
-  /* NO padding of its own (user request: "remove the extra padding"). The two
-     blocks inside already carry the inset — `.cp-hero-main` 18px and
-     `.cp-hero-bar` 0 18px — so a padding here is a SECOND owner of the same
-     inset and they add up: measured in Chromium, the hero's chips sat 45px
-     from its own edge while `.cp-body`'s content sat 18px, i.e. 26px of
-     padding nobody asked for on top of the sheet's 18px rhythm. One owner.
-
-     The card is OUTSET from the sheet's content box instead (user request:
-     "card outset all around"): 18px each side, the same inset `.cp-body`
-     gives the list under it, so the card's edges line up with that list rather
-     than running the full width of the content box. The VERTICAL space was
-     already owned — `.cp-panel`'s stack gap below the card, the sheet's own
-     padding above it — so nothing is added here that would double it. */
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.18);
   margin: 0 18px;
 }
-.cp-hero-main { display: flex; align-items: flex-start; gap: 14px; padding: 18px 18px 12px; }
-.cp-hero-ico { font-size: 26px; line-height: 1; }
-.cp-hero-txt { flex: 1; min-width: 0; }
-.cp-hero-title { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 18px; color: var(--text-primary, #f8fafc); }
-.cp-hero-sub { font-size: 12px; color: var(--text-secondary, #9aa7b8); margin-top: 2px; }
-.cp-hero-acts { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.cp-hero-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 18px 16px; }
-.cp-hero-tools { display: flex; align-items: center; gap: 8px; }
-
-/* The sheet's one primary action, so it wears the accent family rather than a
-   flat chip: accent → accent-blue gradient, a soft accent shadow, and dark ink
-   that clears contrast on BOTH ends of the gradient. */
-.cp-add {
-  min-height: 36px; padding: 0 15px; cursor: pointer;
-  background: linear-gradient(135deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #3b82f6) 100%);
-  color: #ffffff; font-weight: 800; font-size: 12.5px;
-  /* It states its own size/weight, so it must name a family too (`font` is not
-     inherited, so a rule that only sizes text renders in the platform UI font).
-     `inherit` is the same choice `.cp-icon-btn` makes: the button keeps the
-     panel's Inter rather than picking a second typeface. */
-  font-family: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.22); border-radius: var(--radius-sm, 8px); white-space: nowrap;
-  box-shadow: 0 6px 18px rgba(6, 182, 212, 0.28);
-  transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+.cp-hero-main { display: flex; align-items: flex-start; gap: 12px; padding: 18px 18px 12px; flex-wrap: wrap; }
+.cp-hero-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+  background: rgba(6, 182, 212, 0.1);
+  border: 1px solid rgba(6, 182, 212, 0.16);
+  flex-shrink: 0;
 }
-.cp-add:hover { filter: brightness(1.08); box-shadow: 0 8px 22px rgba(6, 182, 212, 0.36); }
-.cp-add:active { transform: translateY(1px); box-shadow: 0 4px 12px rgba(6, 182, 212, 0.28); }
-.cp-add--ghost { background: transparent; color: var(--accent, #06b6d4); border-color: currentColor; font-weight: 700; font-family: inherit; }
+.cp-hero-ico .panel-icon-img { width: 20px; height: 20px; }
+.cp-hero-txt { flex: 1 1 180px; min-width: 0; }
+.cp-hero-title { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 700; font-size: 17px; color: var(--text-primary, #f8fafc); line-height: 1.2; }
+.cp-hero-sub { font-size: 12px; color: var(--text-secondary, #9aa7b8); margin-top: 4px; line-height: 1.4; }
+.cp-hero-acts { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
+.cp-hero-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 12px;
+  flex-wrap: wrap;
+  padding: 0 18px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.cp-hero-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+
+/* The sheet's primary action: accent-tinted, readable, and consistent with panel controls. */
+.cp-add {
+  min-height: 36px; padding: 0 14px; cursor: pointer;
+  background: rgba(6, 182, 212, 0.14);
+  color: #ecfeff; font-weight: 600; font-size: 12.5px;
+  font-family: inherit;
+  border: 1px solid rgba(6, 182, 212, 0.3); border-radius: var(--radius-sm, 8px); white-space: nowrap;
+  box-shadow: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.cp-add:hover { background: rgba(6, 182, 212, 0.2); border-color: rgba(6, 182, 212, 0.42); filter: none; box-shadow: none; }
+.cp-add:active { background: rgba(6, 182, 212, 0.24); transform: none; box-shadow: none; }
+.cp-add--ghost { background: transparent; color: var(--accent, #06b6d4); border-color: currentColor; font-weight: 600; font-family: inherit; }
 
 /* Every icon control in the panel shares one hover/active/focus vocabulary. */
 .cp-icon-btn {
@@ -108,19 +110,19 @@
 }
 .cp-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; cursor: pointer;
-  background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-secondary, #9aa7b8);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: 99px;
-  font-size: 12px; font-weight: 700; font-family: inherit;
+  background: rgba(255, 255, 255, 0.03); color: var(--text-secondary, #9aa7b8);
+  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px;
+  font-size: 12px; font-weight: 600; font-family: inherit;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.cp-chip:hover { color: var(--text-primary, #f8fafc); border-color: var(--border-strong, rgba(255, 255, 255, 0.12)); }
-.cp-chip.is-on { background: rgba(6, 182, 212, 0.18); border-color: var(--accent, #06b6d4); color: var(--text-primary, #f8fafc); }
-.cp-chip-n { font-size: 10px; font-weight: 800; color: var(--text-tertiary, #64748b); }
-.cp-chip.is-on .cp-chip-n { color: var(--accent, #06b6d4); }
+.cp-chip:hover { color: var(--text-primary, #f8fafc); border-color: rgba(148, 163, 184, 0.18); background: rgba(255,255,255,0.05); }
+.cp-chip.is-on { background: rgba(6, 182, 212, 0.14); border-color: rgba(6, 182, 212, 0.35); color: var(--text-primary, #f8fafc); }
+.cp-chip-n { font-size: 10px; font-weight: 700; color: var(--text-tertiary, #64748b); }
+.cp-chip.is-on .cp-chip-n { color: #67e8f9; }
 .cp-search {
-  min-height: 36px; min-width: 160px; padding: 0 10px;
-  background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-primary, #f8fafc);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-sm, 8px); font-size: 12.5px;
+  min-height: 36px; min-width: 180px; padding: 0 12px;
+  background: rgba(255, 255, 255, 0.03); color: var(--text-primary, #f8fafc);
+  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius-sm, 8px); font-size: 12.5px;
   font-family: inherit;
 }
 .cp-search::placeholder { color: var(--text-tertiary, #64748b); }
@@ -167,11 +169,11 @@
 .cp-nav-lbl {
   display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; cursor: pointer;
   background: transparent; color: var(--text-primary, #f8fafc); border: 1px solid transparent;
-  border-radius: 6px; font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 13.5px;
+  border-radius: 6px; font-family: var(--font-display, 'Sora', sans-serif); font-weight: 700; font-size: 13.5px;
   transition: background 0.15s ease, border-color 0.15s ease; white-space: nowrap;
 }
 .cp-nav-lbl:hover { background: rgba(255, 255, 255, 0.06); }
-.cp-nav-lbl[aria-expanded="true"] { background: rgba(6, 182, 212, 0.16); border-color: var(--accent, #06b6d4); }
+.cp-nav-lbl[aria-expanded="true"] { background: rgba(6, 182, 212, 0.14); border-color: rgba(6, 182, 212, 0.35); }
 .cp-nav-caret { font-size: 9px; line-height: 1; color: currentColor; opacity: 0.75; }
 .cp-nav-today {
   display: inline-flex; align-items: center; gap: 6px;
@@ -260,21 +262,23 @@
 .cp-day.is-out.is-weekend { background: var(--surface-1, rgba(255, 255, 255, 0.03)); }
 /* A day with trips is tinted; a day with SEVERAL says so as well, so a busy
    weekend is legible before the pills are read. */
-.cp-day.has-trips { background: rgba(6, 182, 212, 0.10); border-color: rgba(6, 182, 212, 0.28); }
-.cp-day.is-dense { box-shadow: inset 3px 0 0 rgba(6, 182, 212, 0.55); }
-.cp-day.is-today { border-color: var(--accent, #06b6d4); background: rgba(6, 182, 212, 0.16); }
-.cp-day.is-sel { border-color: var(--accent, #06b6d4); box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.35); }
+.cp-day.has-trips { background: rgba(6, 182, 212, 0.08); border-color: rgba(6, 182, 212, 0.22); }
+.cp-day.is-dense { box-shadow: inset 3px 0 0 rgba(6, 182, 212, 0.4); }
+.cp-day.is-today { border-color: rgba(6, 182, 212, 0.55); background: rgba(6, 182, 212, 0.1); }
+.cp-day.is-sel { border-color: rgba(6, 182, 212, 0.7); box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.25); background: rgba(6, 182, 212, 0.14); }
+.cp-day.is-today.is-sel { box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.35), 0 0 0 1px rgba(6, 182, 212, 0.2); }
 /* The day number is the cell's primary control. 44px tall so the touch target
    clears the baseline even in a 7-column grid on a 320px phone (a day cell is
    the one place a month grid cannot avoid being narrow). */
 .cp-day-num {
   display: block; width: 100%; min-height: 44px; cursor: pointer;
   background: transparent; border: 0; border-radius: 6px;
-  color: var(--text-secondary, #9aa7b8); font-size: 12px; font-weight: 800; font-family: inherit;
+  color: var(--text-secondary, #9aa7b8); font-size: 12px; font-weight: 700; font-family: inherit;
   font-variant-numeric: tabular-nums;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.cp-day.is-today .cp-day-num { color: var(--accent, #06b6d4); }
+.cp-day.is-today .cp-day-num { color: #67e8f9; font-weight: 800; }
+.cp-day.is-sel .cp-day-num { color: var(--text-primary, #f8fafc); }
 .cp-day-num:hover { background: rgba(255, 255, 255, 0.08); color: var(--text-primary, #f8fafc); }
 .cp-day-list { display: flex; flex-direction: column; gap: 3px; padding: 3px 3px 4px; }
 .cp-pill {
@@ -353,23 +357,23 @@
 }
 
 /* ── Day panel (the picked day, under the grid) ────────────────────────── */
-.cp-daypanel { border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: var(--radius, 12px); padding: 12px 14px; background: var(--surface-1, rgba(255, 255, 255, 0.03)); }
+.cp-daypanel { border: 1px solid rgba(148, 163, 184, 0.14); border-radius: var(--radius, 12px); padding: 10px 12px; background: rgba(255, 255, 255, 0.03); }
 .cp-daypanel-head {
   display: flex; align-items: center; gap: 6px;
-  font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 12.5px;
-  color: var(--text-primary, #f8fafc); margin-bottom: 8px;
+  font-family: var(--font-display, 'Sora', sans-serif); font-weight: 700; font-size: 12.5px;
+  color: var(--text-primary, #f8fafc); margin-bottom: 6px; padding: 2px 4px;
 }
-.cp-daypanel-none { font-size: 11.5px; color: var(--text-tertiary, #64748b); }
-.cp-daypanel-row { display: flex; align-items: center; gap: 10px; min-height: 44px; border-radius: var(--radius-sm, 8px); padding: 0 6px; }
+.cp-daypanel-none { font-size: 12px; color: var(--text-tertiary, #64748b); padding: 6px 4px 2px; }
+.cp-daypanel-row { display: flex; align-items: center; gap: 10px; min-height: 44px; border-radius: var(--radius-sm, 8px); padding: 4px 6px; transition: background 0.15s ease; }
 .cp-daypanel-open {
   display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;
-  min-height: 44px; padding: 0; background: transparent; border: 0; color: inherit;
+  min-height: 36px; padding: 0; background: transparent; border: 0; color: inherit;
   text-align: left; cursor: pointer; font-family: inherit;
 }
-.cp-daypanel-row + .cp-daypanel-row { border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06)); }
+.cp-daypanel-row + .cp-daypanel-row { border-top: 1px solid rgba(255, 255, 255, 0.06); margin-top: 2px; padding-top: 6px; }
 .cp-daypanel-row:hover { background: rgba(255, 255, 255, 0.04); }
-.cp-daypanel-nm { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-primary, #f8fafc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-daypanel-loc { font-size: 11px; color: var(--text-tertiary, #64748b); }
+.cp-daypanel-nm { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text-primary, #f8fafc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-daypanel-loc { font-size: 11px; color: var(--text-tertiary, #64748b); white-space: nowrap; }
 
 /* ── Agenda ────────────────────────────────────────────────────────────── */
 .cp-agenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -495,14 +499,13 @@
 .cp-form-btn--danger { color: var(--critical, #f87171); border-color: rgba(248, 113, 113, 0.38); }
 .cp-form-btn--danger:hover { color: var(--critical, #f87171); border-color: var(--critical, #f87171); background: rgba(248, 113, 113, 0.10); }
 
-/* "Future trip" sits BESIDE the primary "Add Trip", so it must not compete with
-   it: an accent outline rather than a second accent fill. */
+/* "Future trip" sits BESIDE the primary "Add Trip", so it stays subtle. */
 .cp-add--future {
-  background: rgba(6, 182, 212, 0.12); color: #ffffff;
-  border-color: rgba(6, 182, 212, 0.42); font-weight: 700; box-shadow: none;
+  background: rgba(255, 255, 255, 0.03); color: var(--text-primary, #f8fafc);
+  border-color: rgba(148, 163, 184, 0.18); font-weight: 600; box-shadow: none;
 }
-.cp-add--future:hover { background: rgba(6, 182, 212, 0.20); filter: none; box-shadow: none; }
-.cp-add--future:active { background: rgba(6, 182, 212, 0.26); transform: none; box-shadow: none; }
+.cp-add--future:hover { background: rgba(6, 182, 212, 0.12); border-color: rgba(6, 182, 212, 0.3); color: #ecfeff; filter: none; box-shadow: none; }
+.cp-add--future:active { background: rgba(6, 182, 212, 0.16); transform: none; box-shadow: none; }
 
 /* A disabled control states its own state: no hover reaction, and a hit target
    the user can still read. */
