@@ -20350,9 +20350,9 @@ async function runTests() {
     t.assert(/\.gc-group-row td \{[^}]*padding:\s*0 !important/.test(gcCss)
       && /^\.gc-group-row td\.gc-group-hdr-cell \{/m.test(gcCss),
       'the depth-1 header cell outranks the group row padding reset (measured 1px inset before)');
-    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*8px 12px 8px 36px/.test(gcCss)
-      && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,160}padding:\s*7px 12px 7px 60px/.test(gcCss),
-      'the nested depths keep the indent ladder, re-based on the 12px side padding (36px / 60px)');
+    t.assert(/\.gc-group-row td\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*8px 12px 8px 40px/.test(gcCss)
+      && /\.gc-group-row td\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,200}padding:\s*7px 12px 7px 76px/.test(gcCss),
+      'the table depth rules outrank the base cell padding (td-qualified, 40px / 76px)');
     t.assert(/\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*width:\s*4px/.test(gcCss)
       && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*border-radius:\s*50%/.test(gcCss),
       'the depth-3 marker is a small dot INSIDE the centred row, not on the td baseline');
