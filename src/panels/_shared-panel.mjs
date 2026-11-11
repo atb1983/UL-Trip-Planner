@@ -2050,14 +2050,20 @@ function _tripDetailNum(trip, keys) {
     if (!trip || typeof window === 'undefined') return null;
     var html = buildTripDetailHtml(trip);
     if (!html) return null;
-    html += '<div class="trip-detail-actions">'
-      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-calendar" data-trip-detail-calendar="1">📅 ' + t('panel.history.calendar', 'Add to Google Calendar') + '</button>'
-      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-share" data-trip-detail-share="1">📤 ' + t('panel.history.share', 'Share') + '</button>'
-      + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">'
-        + (_tripIsCurrent(trip)
-          ? '▶ ' + t('panel.history.resumeTrip', 'Resume trip')
-          : '🔁 ' + t('panel.history.replan', 'Start trip'))
-      + '</button>'
+    var isCurrent = _tripIsCurrent(trip);
+    var startLabel = isCurrent
+      ? '▶ ' + _esc(t('panel.history.resumeTrip', 'Resume trip'))
+      : '🚀 ' + _esc(t('panel.history.replan', 'Start trip'));
+    var moreLabel = t('panel.tripDetail.moreActions', 'More actions');
+    html += '<div class="trip-detail-actions" data-trip-detail-actions="1">'
+      + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">' + startLabel + '</button>'
+      + '<div class="trip-detail-actions-more">'
+      +   '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-more" data-trip-detail-more="1" aria-haspopup="menu" aria-expanded="false" aria-label="' + _esc(moreLabel) + '" title="' + _esc(moreLabel) + '">⋯</button>'
+      +   '<div class="trip-detail-more-menu" data-trip-detail-menu="1" role="menu" aria-label="' + _esc(moreLabel) + '">'
+      +     '<button type="button" class="trip-detail-more-item trip-detail-calendar" data-trip-detail-calendar="1" role="menuitem">📅 ' + _esc(t('panel.history.calendar', 'Add to Google Calendar')) + '</button>'
+      +     '<button type="button" class="trip-detail-more-item trip-detail-share" data-trip-detail-share="1" role="menuitem">📤 ' + _esc(t('panel.history.share', 'Share')) + '</button>'
+      +   '</div>'
+      + '</div>'
       + '</div>';
     var inspector = window.globalRightInspector;
     if (!inspector || typeof inspector.openSubPanel !== 'function') return null;
@@ -2067,17 +2073,37 @@ function _tripDetailNum(trip, keys) {
       props: { html: html, trip: trip }
     });
     if (overlay) {
+      var moreBtn = overlay.querySelector('[data-trip-detail-more]');
+      var menu = overlay.querySelector('[data-trip-detail-menu]');
+      var moreWrap = overlay.querySelector('.trip-detail-actions-more');
+      function closeMore() {
+        if (menu) menu.classList.remove('is-open');
+        if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+      }
+      if (moreBtn && menu) {
+        moreBtn.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          var open = !menu.classList.contains('is-open');
+          if (open) { menu.classList.add('is-open'); moreBtn.setAttribute('aria-expanded', 'true'); }
+          else closeMore();
+        });
+        overlay.addEventListener('click', function (e) {
+          var tEl = e && e.target;
+          if (moreWrap && tEl && moreWrap.contains && moreWrap.contains(tEl)) return;
+          closeMore();
+        });
+      }
       var shareBtn = overlay.querySelector('.trip-detail-share');
       if (shareBtn) {
-        shareBtn.addEventListener('click', function () { _tripDetailShare(trip); });
+        shareBtn.addEventListener('click', function () { closeMore(); _tripDetailShare(trip); });
       }
       var calBtn = overlay.querySelector('.trip-detail-calendar');
       if (calBtn) {
-        calBtn.addEventListener('click', function () { _tripDetailCalendar(trip); });
+        calBtn.addEventListener('click', function () { closeMore(); _tripDetailCalendar(trip); });
       }
       var replanBtn = overlay.querySelector('.trip-detail-replan');
       if (replanBtn) {
-        replanBtn.addEventListener('click', function () { _tripDetailReplan(trip); });
+        replanBtn.addEventListener('click', function () { closeMore(); _tripDetailReplan(trip); });
       }
     }
     return overlay;

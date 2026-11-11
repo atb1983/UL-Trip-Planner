@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-11T09:58:34.847Z
+  Generated: 2026-11-11T10:03:13.251Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -10672,9 +10672,69 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .trip-detail-notes { padding: 12px 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; }
 .trip-detail-notes-l { font-size: 10px; font-weight: 700; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
 .trip-detail-notes-v { font-size: 12.5px; line-height: 1.6; color: var(--text-primary, #f8fafc); white-space: pre-wrap; overflow-wrap: anywhere; }
-.trip-detail-actions { display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); padding-top: 14px; }
-.trip-detail-actions .trip-detail-share { height: 36px; }
-.trip-detail-actions .trip-detail-replan { height: 36px; }
+.trip-detail-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: auto;
+  border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  padding: 12px 0 2px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.88) 18%, rgba(15, 23, 42, 0.98) 100%);
+  backdrop-filter: blur(6px);
+}
+.trip-detail-actions .panel-btn,
+.trip-detail-actions .trip-detail-more {
+  min-height: 44px;
+  height: 44px;
+}
+.trip-detail-actions .trip-detail-replan { flex: 1 1 auto; justify-content: center; }
+.trip-detail-actions-more { position: relative; flex: 0 0 auto; }
+.trip-detail-actions .trip-detail-more {
+  min-width: 44px;
+  width: 44px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+.trip-detail-more-menu {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(15, 23, 42, 0.98);
+  box-shadow: 0 16px 36px rgba(0,0,0,0.35);
+}
+.trip-detail-more-menu.is-open { display: flex; flex-direction: column; gap: 4px; }
+.trip-detail-more-item {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-primary, #f8fafc);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.trip-detail-more-item:hover,
+.trip-detail-more-item:focus-visible {
+  background: rgba(255,255,255,0.06);
+  outline: none;
+}
 
 /* ── Start-trip gate (the "too far out to start" refusal) ────────────────
  *  The body of the shared-modal refusal raised by _tripDetailReplan when a
