@@ -51,9 +51,9 @@
   z-index:-1;animation:lunarPulse 3s ease-in-out infinite
 }
 .lunar-hero-phase{font-size:18px;font-weight:850;color:#ffffff;font-family:"Sora",sans-serif;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,0.5);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;min-width:0}
-.lunar-hero-day-label{font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;min-height:28px;padding:0 8px;border-radius:6px;line-height:1}
-.lunar-nav-inline{display:inline-flex;align-items:center;justify-content:center;gap:2px;width:fit-content;padding:2px;border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);vertical-align:middle;line-height:1;flex-shrink:0}
-.lunar-nav-btn{width:28px;height:28px;min-height:28px;margin:0;padding:0;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font:700 16px/1 'Inter',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.lunar-hero-day-label{font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;min-height:26px;padding:0 7px;border-radius:6px;line-height:1;font-family:'Sora',sans-serif}
+.lunar-nav-inline{display:inline-flex;align-items:center;justify-content:center;gap:1px;width:fit-content;padding:2px;border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.03);vertical-align:middle;line-height:1;flex-shrink:0;flex-wrap:nowrap}
+.lunar-nav-btn{width:26px;height:26px;min-height:26px;margin:0;padding:0;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#64748b);font:700 15px/1 'Inter',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s ease,color .15s ease,border-color .15s ease}
 .lunar-nav-btn:hover:not(:disabled){background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc)}
 .lunar-nav-btn:disabled{opacity:.35;cursor:default}
 .lunar-nav-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
