@@ -478,7 +478,7 @@ import {
             title: oWindH
               ? _t('widget.insights.adv.laterGustsAt', 'High gusts to {n} km/h at {t}', { n: Math.round(oWindPeak), t: oWindH })
               : _t('widget.insights.adv.laterGusts', 'High gusts to {n} km/h', { n: Math.round(oWindPeak) }),
-            sub: _t('widget.insights.adv.laterGustsSub', 'Peak wind expected after your trip window — informational.'),
+            sub: _t('widget.insights.adv.laterGustsSub', 'Peak wind after your trip window.'),
             outsideTrip: true, severity: 'med'
           });
         }
@@ -488,7 +488,7 @@ import {
             title: oRainH
               ? _t('widget.insights.adv.laterRainAt', 'Heavy rain up to {n}% at {t}', { n: Math.round(oRainPeak), t: oRainH })
               : _t('widget.insights.adv.laterRain', 'Heavy rain up to {n}%', { n: Math.round(oRainPeak) }),
-            sub: _t('widget.insights.adv.laterRainSub', 'Precipitation peaks after your trip window — informational.'),
+            sub: _t('widget.insights.adv.laterRainSub', 'Rain peaks after your trip window.'),
             outsideTrip: true, severity: 'med'
           });
         }
@@ -693,7 +693,7 @@ import {
               icon: '🛰️',
               title: _passTitle,
               sub: _t('widget.insights.adv.satellitePassOutsideSub',
-                'Outside your trip window — informational. {n} passes predicted; look up after dusk.',
+                '{n} passes predicted; look up after dusk.',
                 { n: _slPasses.length }),
               _adviceOnly: true,
               outsideTrip: true
@@ -1019,11 +1019,7 @@ import {
       var ordered = inWinAdv.concat(outWinAdv);
       var outsideHeadDone = false;
       var outsideHeadHtml = '<div style="margin-top:14px;padding-top:12px;border-top:1px dashed rgba(148,163,184,0.22);">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">' +
-          '<span style="font-family:\'Sora\',sans-serif;font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:rgba(148,163,184,0.95);">\u23F3 ' + _t('widget.insights.outside.title', 'Outside your trip window') + '</span>' +
-          '<span style="font-size:9px;font-weight:800;letter-spacing:0.4px;padding:1px 7px;border-radius:99px;color:rgba(148,163,184,0.95);background:rgba(148,163,184,0.10);border:1px solid rgba(148,163,184,0.22);white-space:nowrap;">' + outWinAdv.length + ' ' + _t('widget.insights.outside.unitShort', 'informational') + '</span>' +
-        '</div>' +
-        '<div style="font-size:10.5px;line-height:1.45;color:var(--text-tertiary,#64748b);margin-bottom:8px;">' + _t('widget.insights.outside.note', 'These peaks fall before or after your trip dates \u2014 planning context, not a risk for this trip.') + '</div>';
+        '<div style="font-family:\'Sora\',sans-serif;font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:rgba(148,163,184,0.95);margin-bottom:8px;">\u23F3 ' + _t('widget.insights.outside.title', 'Outside your trip window') + '</div>';
       var maxItems = ordered.length;
       for (var j = 0; j < maxItems; j++) {
         var a = ordered[j];

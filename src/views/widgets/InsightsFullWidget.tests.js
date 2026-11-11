@@ -248,6 +248,8 @@ async function runTests() {
     t.assert(inWinAt < dividerAt && dividerAt < outsideAt,
       'the out-of-window row sits AFTER the divider, not inside the risk list');
     t.assert(/border-top:1px dashed/.test(listHtml), 'the separator is a real divider');
+    t.assert(listHtml.indexOf('informational') === -1,
+      'the outside section carries no redundant "informational" badge or note');
     t.assert(listHtml.indexOf('rgba(148,163,184,0.06)') !== -1,
       'out-of-window rows drop the red/amber risk wash for neutral grey');
     // The header counts are the RISK profile of the trip: an informational

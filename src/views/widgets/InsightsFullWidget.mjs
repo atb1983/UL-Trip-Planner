@@ -679,15 +679,10 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
     var listEl = slotEl.querySelector('#at-insp-insights-list');
     if (listEl && typeof listEl.innerHTML !== 'undefined') {
       var html = '';
-      // Out-of-window section header: dashed divider + muted title + an
-      // informational count, so the block reads as context rather than as
-      // more risks. Inserted the first time an outsideTrip row appears.
+      // Out-of-window section header: dashed divider + muted title, so the block reads as context rather than
+      // as more risks. Inserted the first time an outsideTrip row appears.
       var outsideHeadHtml = '<div style="margin-top:14px;padding-top:12px;border-top:1px dashed rgba(148,163,184,0.22);">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">' +
-          '<span style="font-family:\'Sora\',sans-serif;font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:rgba(148,163,184,0.95);">\u23F3 ' + _t('widget.insights.outside.title', 'Outside your trip window') + '</span>' +
-          '<span style="font-size:9px;font-weight:800;letter-spacing:0.4px;padding:1px 7px;border-radius:99px;color:rgba(148,163,184,0.95);background:rgba(148,163,184,0.10);border:1px solid rgba(148,163,184,0.22);white-space:nowrap;">' + outWinAdv.length + ' ' + _t('widget.insights.outside.unitShort', 'informational') + '</span>' +
-        '</div>' +
-        '<div style="font-size:10.5px;line-height:1.45;color:var(--text-tertiary,#64748b);margin-bottom:8px;">' + _t('widget.insights.outside.note', 'These peaks fall before or after your trip dates \u2014 planning context, not a risk for this trip.') + '</div>';
+        '<div style="font-family:\'Sora\',sans-serif;font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:rgba(148,163,184,0.95);margin-bottom:8px;">\u23F3 ' + _t('widget.insights.outside.title', 'Outside your trip window') + '</div>';
       var ordered = inWinAdv.concat(outWinAdv);
       var outsideHeadDone = false;
       for (var j = 0; j < ordered.length; j++) {
