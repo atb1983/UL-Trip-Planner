@@ -1879,12 +1879,9 @@ var AT_HERO_TEMPLATE = `
          per-card actions already open their detail surface, and the
          journal/summary view is one card away). -->
     <div class="at-wrap-hub-footer">
-      <div class="at-wrap-footer-left">
-        <span class="at-wrap-footer-icon" aria-hidden="true">💡</span>
-        <div class="at-wrap-footer-hint">
-          <strong data-i18n="wrapHub.footer.tipLabel">Tip:</strong> <span data-i18n="wrapHub.footer.hint">Complete the optional wrap tasks above, then return to your dashboard.</span>
-        </div>
-      </div>
+      <!-- ONE action, no tip line (user request 2026-11: "simplify … less
+           loud"): the header's progress already says what is left, so the tip
+           spent a whole row saying it a second time. -->
       <div class="at-wrap-footer-actions">
         <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" data-i18n-aria-label="at.wrap.dashboardAria" aria-label="Return to Dashboard">
           <span aria-hidden="true">🏠</span> <span data-i18n="wrapHub.footer.dashboardCta">Return to Dashboard →</span>
@@ -11080,7 +11077,12 @@ function atHydrateWrapHub(canvas) {
     } else {
       cardGear.className = 'at-wrap-card status-attention';
       badgeGear.className = 'at-wrap-card-badge amber';
-      badgeGear.textContent = '⚠️ ' + dwCount + ' ' + _atT('wrapHub.gear.unused', 'Unused');
+      // STATE in the badge, COUNT in the pill (user request 2026-11: "make it
+      // more consistent"): every other card's badge says what is owed or done
+      // ("⚠️ Review" / "✓ Reviewed") and only the pill carries a number. The
+      // gear badge used to read "⚠️ 0 Unused" — a warning glyph over a zero,
+      // one line above a pill stating the same zero.
+      badgeGear.textContent = _atT('wrapHub.gear.badge', '⚠️ Review');
     }
   }
   // THE PILL STATES THE TRIP'S OWN FACT, not the card's state: the badge above

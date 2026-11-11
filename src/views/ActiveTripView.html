@@ -7115,9 +7115,14 @@
      hub keeps its own structure (a menu of destinations, never a stepper), but
      it sits on the same geometry as the panel it opens (user request: align the
      two surfaces' tokens). */
+  /* Quiet chrome (user request 2026-11: "less loud, more consistent"): the
+     header used to be a three-colour gradient bar with a glowing progress
+     track above six tinted cards. It is a caption for the grid, so it takes the
+     same hairline surface the footer uses — one hub, two quiet bars, colour
+     reserved for the cards' state. */
   .at-wrap-hub-header {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.10) 0%, rgba(6, 182, 212, 0.07) 50%, rgba(168, 85, 247, 0.08) 100%);
-    border: 1px solid rgba(16, 185, 129, 0.22);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 11px;
     padding: 7px 14px;
     display: flex;
@@ -7157,7 +7162,7 @@
   }
   .at-wrap-progress-bar-bg {
     width: 80px;
-    height: 6px;
+    height: 4px;
     background: rgba(0, 0, 0, 0.4);
     border-radius: 99px;
     overflow: hidden;
@@ -7166,27 +7171,32 @@
   .at-wrap-progress-bar-fill {
     height: 100%;
     width: 50%;
-    background: linear-gradient(90deg, #34d399, #06b6d4);
+    background: #34d399;
     border-radius: 99px;
     transition: width 0.35s ease;
   }
 
   .at-wrap-actions-grid {
     display: grid;
-    /* auto-fit: with plugin-gated cards hidden (gear/journal off) the
-       remaining cards fill the row instead of leaving empty tracks. */
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    /* THREE EQUAL COLUMNS (user request: "more consistent"). auto-fit with a
+       170px floor put six cards on one line inside the canvas the inspector
+       leaves, where the name, the sub-line and the badge fought for the same
+       150px row, and it wrapped the odd card onto a line of its own. Three
+       columns keep every card the same width at every desktop size; the two
+       narrow queries step down to two and one. Plugin-gated cards are hidden
+       outright, so they never leave a resized neighbour behind. */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     align-items: stretch;
   }
   @media (max-width: 1024px) {
     .at-wrap-actions-grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 600px) {
     .at-wrap-actions-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
@@ -7213,13 +7223,12 @@
     font-size: 12px;
     font-weight: 500;
     line-height: 1.35;
-    /* Max width (user request): cards never stretch beyond 280px — the
-       grid track still fills the row, the capped card centers inside it
-       (margin auto keeps the vertical 0 that neutralizes the legacy
-       _forms.css button margin leak). */
+    /* The TRACK owns the width now (equal columns above), so the 280px cap and
+       its auto centring are gone: a capped card left a gap beside it and made
+       two cards in one row read as two different sizes. `margin: 0` stays to
+       neutralize the legacy _forms.css button margin leak. */
     width: 100%;
-    max-width: 280px;
-    margin: 0 auto;
+    margin: 0;
     overflow: hidden;
   }
   .at-wrap-card::before {
@@ -7228,7 +7237,7 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 2.5px;
+    height: 2px;
     background: transparent;
     transition: all 0.2s ease;
   }
@@ -7256,13 +7265,15 @@
      and used to be the gear card's amber — the same amber Export wears, which is
      the collision this map removes. The gear card still turns green
      (`status-done`) once audited; its unpainted state is red, its plugin's. */
+  /* A review that is OWED is amber — the same state colour its badge wears. It
+     used to be gearManager's red, and a red panel reads as an error over a card
+     that is only asking for a pass across the pack. */
   .at-wrap-card.status-attention {
-    border-color: rgba(248, 113, 113, 0.3);
-    background: linear-gradient(180deg, rgba(248, 113, 113, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
+    border-color: rgba(245, 158, 11, 0.32);
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.07) 0%, rgba(18, 28, 50, 0.7) 100%);
   }
   .at-wrap-card.status-attention::before {
-    background: #f87171;
-    box-shadow: 0 0 8px rgba(248, 113, 113, 0.4);
+    background: #f59e0b;
   }
   /* Hydration & Nutrition wears the plugin's OWN sky tint (the catalogue's
      `slot-hydration` accent), so the wrap hub's first card is identifiable
@@ -7270,54 +7281,27 @@
      purple/blue/yellow another card already owns (user request: "we need a tint
      line at the top as with the other at wrap card, it should be unique to that
      plugin"). */
-  .at-wrap-card.status-hnp {
-    border-color: rgba(125, 211, 252, 0.3);
-    background: linear-gradient(180deg, rgba(125, 211, 252, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
-  }
-  .at-wrap-card.status-hnp::before {
-    background: #7dd3fc;
-    box-shadow: 0 0 8px rgba(125, 211, 252, 0.4);
-  }
+  /* ONE HAIRLINE OF IDENTITY, ONE SURFACE FOR ALL SIX (user request 2026-11:
+     "simplify and make it less loud, make it more consistent"). Each card used
+     to wear its plugin colour TWICE — a tinted panel plus a glowing 2.5px bar —
+     so six cards read as six alerts of six severities, and the same colour meant
+     identity on one card and state on another. Identity is the bar alone now
+     (2px, no glow): enough to tell the cards apart before reading them, quiet
+     enough to sit under the trip's own numbers. A coloured PANEL means state
+     only — `status-attention` above, `status-done` below. */
+  .at-wrap-card.status-hnp::before { background: #7dd3fc; }
   /* Per-card identity tints (user request): journal = purple, milestones =
      blue, share & export = yellow. The status-done (green) state still
      paints completed cards (audited gear, logged journal). */
-  .at-wrap-card.status-journal {
-    border-color: rgba(180, 130, 80, 0.35);
-    background: linear-gradient(180deg, rgba(180, 130, 80, 0.1) 0%, rgba(18, 28, 50, 0.7) 100%);
-  }
-  .at-wrap-card.status-journal::before {
-    background: #b48250;
-    box-shadow: 0 0 8px rgba(180, 130, 80, 0.4);
-  }
-  .at-wrap-card.status-milestones {
-    border-color: rgba(250, 204, 21, 0.3);
-    background: linear-gradient(180deg, rgba(250, 204, 21, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
-  }
-  .at-wrap-card.status-milestones::before {
-    background: #facc15;
-    box-shadow: 0 0 8px rgba(250, 204, 21, 0.4);
-  }
+  .at-wrap-card.status-journal::before { background: #b48250; }
+  .at-wrap-card.status-milestones::before { background: #facc15; }
   /* Gear care had NO tint at all (it fell back to the neutral card), so it read
      as "unowned" beside five coloured ones. Teal is deliberately a colour no
      other wrap card uses; the card is core (it describes the trip's kit, not a
      plugin surface), and the gear card next to it already wears gearManager's
      red. */
-  .at-wrap-card.status-care {
-    border-color: rgba(45, 212, 191, 0.3);
-    background: linear-gradient(180deg, rgba(45, 212, 191, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
-  }
-  .at-wrap-card.status-care::before {
-    background: #2dd4bf;
-    box-shadow: 0 0 8px rgba(45, 212, 191, 0.4);
-  }
-  .at-wrap-card.status-export {
-    border-color: rgba(245, 158, 11, 0.3);
-    background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
-  }
-  .at-wrap-card.status-export::before {
-    background: #f59e0b;
-    box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
-  }
+  .at-wrap-card.status-care::before { background: #2dd4bf; }
+  .at-wrap-card.status-export::before { background: #f59e0b; }
   /* DONE wears the journey's own green (`.hnp-jstep.is-done`): the 52,211,153
      token family, a soft edge and a faint wash — so a completed wrap card and a
      finished plan stage read as the same state in two surfaces, instead of two
@@ -7403,20 +7387,16 @@
     color: #fbbf24;
     border: 1px solid rgba(245, 158, 11, 0.3);
   }
-  .at-wrap-card-badge.purple {
-    background: rgba(168, 85, 247, 0.15);
-    color: #c084fc;
-    border: 1px solid rgba(168, 85, 247, 0.35);
-  }
-  .at-wrap-card-badge.blue {
-    background: rgba(59, 130, 246, 0.15);
-    color: #60a5fa;
-    border: 1px solid rgba(59, 130, 246, 0.35);
-  }
+  /* Badge COLOUR states the review, never the card's identity (same call as the
+     hairline): only amber (owed) and emerald (done) are painted, and the
+     identity classes the template still carries resolve to one quiet outline
+     chip, so six badges no longer arrive in five colours. */
+  .at-wrap-card-badge.purple,
+  .at-wrap-card-badge.blue,
   .at-wrap-card-badge.yellow {
-    background: rgba(245, 158, 11, 0.15);
-    color: #fbbf24;
-    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary, #94a3b8);
+    border: 1px solid rgba(255, 255, 255, 0.12);
   }
   /* The ✓ badge is the journey's done CIRCLE: same fill, same border, same
      #a7f3d0 text as `.hnp-jstep.is-done .hnp-jstep-no`. */
@@ -7431,11 +7411,10 @@
     flex-direction: column;
     gap: 4px;
   }
+  /* The reading is a line of text, not a second box inside the card (user
+     request: "less loud") — one bordered surface per card, and the number sits
+     on it in the mono voice. */
   .at-wrap-card-pill {
-    background: rgba(0, 0, 0, 0.25);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 6px;
-    padding: 3px 6px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -7771,7 +7750,9 @@
     font-family: var(--font-display, 'Sora', sans-serif);
     font-size: 10.5px;
     font-weight: 700;
-    color: var(--accent, #06b6d4);
+    /* One CTA voice for the whole grid; its card's colour lives in the hairline
+       above, and the hover is what makes the door obvious. */
+    color: var(--text-tertiary, #94a3b8);
     display: inline-flex;
     align-items: center;
     gap: 3px;
@@ -7781,15 +7762,6 @@
     color: #fff;
     gap: 5px;
   }
-  /* The CTA reads the SAME colour as its card's strip (see the per-card map
-     above) — a brown card with a purple CTA was two answers about one card. */
-  .at-wrap-card.status-hnp .at-wrap-card-cta { color: #7dd3fc; }
-  .at-wrap-card.status-attention .at-wrap-card-cta { color: #fca5a5; }
-  .at-wrap-card.status-journal .at-wrap-card-cta { color: #d3b291; }
-  .at-wrap-card.status-care .at-wrap-card-cta { color: #5eead4; }
-  .at-wrap-card.status-milestones .at-wrap-card-cta { color: #fde047; }
-  .at-wrap-card.status-export .at-wrap-card-cta { color: #fbbf24; }
-  .at-wrap-card.status-done .at-wrap-card-cta { color: #6ee7b7; }
 
   /* The two doors out of a LOGGED trip (user decision: read-only by default,
      but not frozen with no way back). Quiet strip — it is an escape hatch, not
@@ -8329,15 +8301,17 @@
     color: #fff;
   }
 
-  /* Bottom Wrap Footer */
+  /* Bottom Wrap Footer — ONE action, so it no longer splits left/right: the
+     "💡 Tip" block it used to balance only repeated what the header's progress
+     already says. Same hairline surface as the header: one hub, two quiet bars. */
   .at-wrap-hub-footer {
-    background: rgba(0, 0, 0, 0.3);
+    background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 11px;
-    padding: 9px 14px;
+    padding: 8px 12px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 12px;
     flex-wrap: wrap;
     margin-top: 2px;
@@ -8345,22 +8319,6 @@
   .at-wrap-card-hidden,
   .at-wrap-export-item-hidden {
     display: none !important;
-  }
-  .at-wrap-footer-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .at-wrap-footer-icon {
-    font-size: 15px;
-    line-height: 1;
-  }
-  .at-wrap-footer-hint {
-    font-size: 11px;
-    color: var(--text-secondary, #94a3b8);
-  }
-  .at-wrap-footer-hint strong {
-    color: var(--text-primary, #f8fafc);
   }
   .at-wrap-footer-actions {
     display: flex;
@@ -8388,10 +8346,13 @@
     background: rgba(255, 255, 255, 0.12);
     border-color: rgba(255, 255, 255, 0.22);
   }
+  /* The hub's one exit wears the SAME emerald as the hero's own return-to-
+     dashboard CTA (#at-deploy-btn.complete.emerald): one action, one colour,
+     and purple was the loudest thing left on a finished trip's surface. */
   .at-wrap-btn-primary {
-    background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     color: #fff;
-    border: 1px solid rgba(167, 139, 250, 0.6);
+    border: 1px solid rgba(52, 211, 153, 0.6);
     padding: 7px 16px;
     border-radius: 8px;
     font-size: 11.5px;
@@ -8402,14 +8363,14 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    box-shadow: 0 2px 12px rgba(139, 92, 246, 0.35);
+    box-shadow: 0 2px 12px rgba(16, 185, 129, 0.28);
     width: auto;
     margin: 0;
     transition: all 0.18s ease;
   }
   .at-wrap-btn-primary:hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 16px rgba(139, 92, 246, 0.5);
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.45);
     filter: brightness(1.08);
   }
 
