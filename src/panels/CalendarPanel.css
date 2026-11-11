@@ -410,28 +410,44 @@
    this block supplies only the form — no positioning, nothing to clip, and no
    card of its own inside the modal's card. */
 .cp-form {
-  display: flex; flex-direction: column; gap: 12px;
+  display: flex; flex-direction: column; gap: 14px;
 }
 .cp-form-title { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); }
-.cp-form-hint { margin-top: -6px; font-size: 11.5px; color: var(--text-secondary, #9aa7b8); }
+.cp-form-hint { margin: 0; font-size: 12px; color: var(--text-secondary, #9aa7b8); line-height: 1.45; }
 
 /* The dialog is the form's frame, so its card is the one width that fits the
    field grid — narrower than the shared default only because this form has three
    short inputs, and the cap is what keeps a phone from stretching them. */
-#cp-future-trip-form .shared-modal-card { max-width: 620px; }
+#cp-future-trip-form .shared-modal-card { max-width: 640px; }
 
 /* One column on a phone, two when there is room: the fields are short and the
    dialog is narrow, so a fixed two-column grid would clip the date control. */
-.cp-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.cp-form-grid--more { margin-top: 2px; }
-.cp-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cp-field-l { font-size: 11px; font-weight: 700; letter-spacing: 0.2px; color: var(--text-secondary, #9aa7b8); }
+.cp-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 12px; }
+.cp-form-grid--primary {
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.cp-form-grid--more {
+  margin-top: 0;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.18);
+}
+.cp-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cp-field-l {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.01em;
+  color: var(--text-secondary, #9aa7b8);
+  display: inline-flex; align-items: center;
+}
 /* The label's leading glyph. Inline (not a block) so it sits on the label's
    baseline; `margin-right` rather than a `gap`, because `.cp-field-l` is not a
    flex container and a gap there would do nothing. It inherits the label's
    colour, so it reads as part of the label rather than as an icon floating
    beside it — and at 200% zoom the label simply wraps, glyph included. */
-.cp-field-ico { margin-right: 4px; font-size: 1.05em; line-height: 1; }
+.cp-field-ico { margin-right: 6px; font-size: 1em; line-height: 1; opacity: 0.95; }
 /* The colour field's swatch preview. `background: currentColor` is the whole
    trick: the `.cp-color--*` classes already own the palette by setting `color`,
    so the dot needs no second colour map to drift from. "Default" is a hollow
@@ -450,15 +466,21 @@
   color: var(--text-tertiary, #64748b);
 }
 .cp-input {
-  width: 100%; min-height: 40px; padding: 0 10px;
-  background: var(--surface-1, rgba(255, 255, 255, 0.04));
+  width: 100%; min-height: 40px; padding: 0 11px;
+  background: rgba(255, 255, 255, 0.03);
   color: var(--text-primary, #f8fafc);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.10));
-  border-radius: var(--radius-sm, 8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
   font-family: inherit; font-size: 13px;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 .cp-input::placeholder { color: var(--text-tertiary, #64748b); }
-.cp-input:hover { border-color: var(--border-strong, rgba(255, 255, 255, 0.16)); }
+.cp-input:hover { border-color: rgba(148, 163, 184, 0.2); background: rgba(255,255,255,0.04); }
+.cp-input:focus-visible {
+  outline: none;
+  border-color: rgba(6, 182, 212, 0.45);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
+}
 
 /* ── The numbers: a track and an exact field, ONE value ────────────────── */
 /* A numeric field takes the whole row: the track is what a finger drags and it
@@ -466,7 +488,13 @@
    precise entry (41.5 km) the track cannot express. `1 / -1` spans however many
    columns the auto-fit grid laid out — it never invents an implicit one. */
 .cp-field--num { grid-column: 1 / -1; }
-.cp-range-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cp-range-row {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
 .cp-range {
   flex: 1 1 auto; min-width: 0; height: 20px; margin: 0; cursor: pointer;
   /* The one property every engine honours for a native range, and the accent
@@ -474,30 +502,37 @@
   accent-color: var(--accent, #06b6d4);
 }
 /* Tabular figures so the number does not shuffle sideways as the thumb moves. */
-.cp-field--num .cp-input { flex: 0 0 78px; width: 78px; text-align: right; font-variant-numeric: tabular-nums; }
+.cp-field--num .cp-input { flex: 0 0 88px; width: 88px; text-align: right; font-variant-numeric: tabular-nums; }
 /* A thumb gets the 44px band around the track, not just the 20px groove it can
    see (AGENTS.md §5.2). */
 @media (pointer: coarse) { .cp-range { height: 44px; } }
 .cp-form-more {
-  align-self: flex-start; min-height: 32px; padding: 0 6px; cursor: pointer;
-  background: transparent; border: 0; border-radius: var(--radius-sm, 8px);
-  color: var(--accent, #06b6d4); font-family: inherit; font-size: 12px; font-weight: 700;
+  align-self: flex-start; min-height: 34px; padding: 0 10px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 999px;
+  color: var(--text-secondary, #9aa7b8); font-family: inherit; font-size: 12px; font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.cp-form-more:hover { background: rgba(6, 182, 212, 0.12); }
+.cp-form-more:hover { background: rgba(6, 182, 212, 0.1); border-color: rgba(6,182,212,0.25); color: #ecfeff; }
 .cp-form-err {
   color: var(--critical, #f87171); font-size: 12px; font-weight: 600;
+  margin: 0; padding: 8px 10px; border-radius: 10px;
+  background: rgba(248, 113, 113, 0.08); border: 1px solid rgba(248, 113, 113, 0.2);
 }
-.cp-form-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.cp-form-acts {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
+  padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
 .cp-form-btn {
-  min-height: 36px; padding: 0 14px; cursor: pointer;
-  background: transparent; color: var(--text-secondary, #9aa7b8);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
-  border-radius: var(--radius-sm, 8px);
-  font-family: inherit; font-size: 12.5px; font-weight: 700;
+  min-height: 38px; padding: 0 14px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.03); color: var(--text-secondary, #9aa7b8);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  font-family: inherit; font-size: 12.5px; font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.cp-form-btn:hover { color: var(--text-primary, #f8fafc); border-color: var(--border-strong, rgba(255, 255, 255, 0.20)); background: rgba(255, 255, 255, 0.06); }
-.cp-form-btn--danger { color: var(--critical, #f87171); border-color: rgba(248, 113, 113, 0.38); }
-.cp-form-btn--danger:hover { color: var(--critical, #f87171); border-color: var(--critical, #f87171); background: rgba(248, 113, 113, 0.10); }
+.cp-form-btn:hover { color: var(--text-primary, #f8fafc); border-color: rgba(148,163,184,0.22); background: rgba(255, 255, 255, 0.06); }
+.cp-form-btn--danger { color: var(--critical, #f87171); border-color: rgba(248, 113, 113, 0.28); }
+.cp-form-btn--danger:hover { color: #fecaca; border-color: rgba(248,113,113,0.4); background: rgba(248, 113, 113, 0.1); }
 
 /* "Future trip" sits BESIDE the primary "Add Trip", so it stays subtle. */
 .cp-add--future {
