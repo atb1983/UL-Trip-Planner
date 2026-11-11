@@ -534,47 +534,88 @@
   border-color: var(--text-accent, #22d3ee);
   box-shadow: 0 0 18px rgba(6, 182, 212, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
-/* Browse controls: search dominant, filters organized below. */
-.gc-browse-controls { margin: 12px 20px 8px; display: grid; gap: 10px; }
-.gc-toolbar-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  min-width: 0;
-}
-.gc-toolbar-row--search .gc-search-wrap {
-  flex: 1;
-  margin: 0;
-  width: 100%;
-}
-.gc-toolbar-row--filters {
-  align-items: center;
-  gap: 10px;
-}
-.gc-toolbar-row--filters .gc-chips--activity {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 0;
-  margin: 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.gc-toolbar-row--filters .gc-chips--activity::-webkit-scrollbar { display: none; }
-.gc-toolbar-row--secondary {
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+/* Browse ribbon — ONE row with the optimizer's exact order and metrics
+   (gop-act-row parity): Activity label + pills · search · ⚡ Filters. */
+.gc-browse-controls { margin: 12px 20px 8px; display: flex; flex-direction: column; gap: 6px; }
+.gc-browse-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .gc-filter-label {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 800;
   color: var(--text-tertiary, #64748b);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.8px;
   flex: 0 0 auto;
 }
+#gc-act-chips { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 1 auto; min-width: 0; }
+#gc-act-chips .gc-chip { min-height: 40px; padding: 7px 13px; }
+/* Search owns the remaining width and sits right of the chips, like the
+   optimizer's .gop-search-wrap (44px pill, no inner shadow / glow). */
+.gc-browse-row .gc-search-wrap {
+  flex: 1 1 240px;
+  min-width: 160px;
+  max-width: 460px;
+  margin: 0 0 0 auto;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+.gc-browse-row .gc-search-wrap:focus-within {
+  border-color: var(--accent, #22d3ee);
+  box-shadow: none;
+}
+/* Quick Filters pill (optimizer parity). */
+.gc-filter-wrap { position: relative; flex-shrink: 0; }
+.gc-filter-pill {
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary, #9aa7b8);
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 7px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  transition: border-color 0.14s, color 0.14s, background-color 0.14s;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  margin: 0;
+}
+.gc-filter-pill:hover,
+.gc-filter-pill[aria-expanded="true"] {
+  border-color: var(--accent, #22d3ee);
+  color: var(--accent, #22d3ee);
+  background: color-mix(in srgb, var(--accent, #22d3ee) 12%, transparent);
+}
+.gc-filter-badge {
+  min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px;
+  background: var(--accent, #22d3ee); color: #04121a;
+  font-size: 9px; font-weight: 900;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.gc-filter-badge[hidden] { display: none; }
+.gc-filter-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 700; min-width: 210px;
+  background: #1b2432; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px;
+  padding: 6px; box-shadow: 0 20px 48px rgba(0, 0, 0, 0.8);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.gc-filter-menu[hidden] { display: none; }
+.gc-filter-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 9px; border-radius: 8px;
+  font-size: 11px; font-weight: 700; color: var(--text-secondary, #9aa7b8);
+  cursor: pointer; outline: none;
+}
+.gc-filter-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--text-primary, #f8fafc); }
+.gc-filter-item:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
+.gc-filter-item.active { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+.gc-filter-chk { font-size: 12px; color: var(--text-tertiary, #64748b); }
+.gc-filter-item.active .gc-filter-chk { color: #fbbf24; }
 .gc-filter-status {
   margin-left: auto;
   font-size: 12px;

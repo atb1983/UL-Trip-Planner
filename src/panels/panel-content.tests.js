@@ -5207,6 +5207,67 @@ async function runTests() {
     t.assert(lsStore['td_gc_view'] === 'table', 'View choice persisted to td_gc_view=table');
   });
 
+  // ─── GearClosetPanel browse ribbon: optimizer parity + quick filters ───
+  await tester.group('GearClosetPanel: browse ribbon mirrors the optimizer and its quick filters work', (t) => {
+    const lsStore = {};
+    const lsSpy = {
+      getItem: (k) => (k in lsStore ? lsStore[k] : null),
+      setItem: (k, v) => { lsStore[k] = String(v); },
+      removeItem: (k) => { delete lsStore[k]; },
+    };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy,
+      cachedGearItems: [
+        { id: '1', name: 'Headlamp', weight: 80, category: 'Accessories', bestForActivity: 'hiking' },
+        { id: '2', name: 'Tent', weight: 1200, category: 'Shelter', bestForTemp: 'range5_8', bestForActivity: 'hiking' },
+        { id: '3', name: 'Mug', weight: 300, category: 'Cook & Hydration', bestForTemp: 'range12_15', bestForActivity: 'walk' },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    t.assert(slotEl.querySelector('#gc-filter-pill') !== null
+      && slotEl.querySelectorAll('.gc-filter-item').length === 3,
+      'the ribbon ships the ⚡ Filters pill with its three options');
+    t.assert(slotEl.querySelector('.gc-toolbar-row--search') === null,
+      'the old stacked search row is gone (one ribbon row)');
+    const ribbonHtml = slotEl.innerHTML || '';
+    const iChips = ribbonHtml.indexOf('id="gc-act-chips"');
+    const iSearch = ribbonHtml.indexOf('id="gc-panel-search"');
+    const iPill = ribbonHtml.indexOf('id="gc-filter-pill"');
+    t.assert(slotEl.querySelector('.gc-browse-row') !== null
+      && iChips > -1 && iChips < iSearch && iSearch < iPill,
+      'activity chips, search and the filter pill share one row, in that order (got '
+      + iChips + '/' + iSearch + '/' + iPill + ')');
+
+    const visibleCount = (sel) => Array.prototype.slice.call(slotEl.querySelectorAll(sel))
+      .filter((e) => (e.style.display || '') !== 'none').length;
+    const toggle = (key) => {
+      const el = slotEl.querySelector('.gc-filter-item[data-filter="' + key + '"]');
+      if (el) el.dispatchEvent({ type: 'click' });
+    };
+
+    toggle('lightweight');
+    t.assert(JSON.parse(lsStore['td_gc_quick_filters'] || '{}').lightweight === true,
+      'Lightweight persists to td_gc_quick_filters');
+    t.assert(slotEl.querySelector('#gc-filter-badge').textContent === '1',
+      'the badge counts the active filter');
+    t.assert(visibleCount('.gc-card') === 1 && visibleCount('.vis-card') === 2,
+      'only the ≤100g item stays in the grid and card views (got '
+      + visibleCount('.gc-card') + ' / ' + visibleCount('.vis-card') + ')');
+    toggle('lightweight');
+
+    toggle('heavy');
+    t.assert(visibleCount('.gc-card') === 2, 'Heavy keeps the >200g items');
+    toggle('heavy');
+
+    toggle('cold');
+    t.assert(visibleCount('.gc-card') === 2,
+      'Cold-rated keeps the ≤8°C item and the any-temperature one');
+    toggle('cold');
+  });
+
   // ─── GearClosetPanel browse preferences (view / sort / group) persist ───
   await tester.group('GearClosetPanel: view, sort and group choices persist across mounts', (t) => {
     const lsStore = {};
