@@ -668,19 +668,40 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   suggestions = suggestions.filter(function (s) {
     return tdActivityAvailable(s.activity);
   });
-  if (tdActivityAvailable('custom')) {
-    var customDef = tdLoadCustomActivity();
-    // The owner's read, which also migrates a legacy-only device on first use. The
-    // flat-key fallback this replaces was the third reader that could answer from a
-    // store the writer had already stopped updating (D20).
-    var customName = (customDef && (customDef.name || '').trim()) || 'Custom Activity';
-    suggestions.push({
-      id: 'custom-activity', icon: '✏️', name: customName,
-      desc: customName + ' · 2d · 8km', activity: 'custom',
-      durationDays: 2, crew: 'solo',
-      distance: 8, packWeight: 5, tripName: customName
-    });
+  // If the user has selected an activity in "What", generate ideas for it
+  // (tailored shapes/themes) instead of only filtering mixed ideas down.
+  var _selectedActivity = '';
+  try {
+    var _st = (typeof tdGetState === 'function') ? tdGetState() : null;
+    _selectedActivity = (_st && _st.activity) ? String(_st.activity) : '';
+  } catch (_) {}
+
+  if (_selectedActivity && tdActivityAvailable(_selectedActivity)) {
+    if (_selectedActivity === 'custom') {
+      var customDef = tdLoadCustomActivity();
+      var customName = (customDef && (customDef.name || '').trim()) || 'Custom Activity';
+      suggestions = [{
+        id: 'custom-activity', icon: '✏️', name: customName,
+        desc: customName + ' · 2d · 8km', activity: 'custom',
+        durationDays: 2, crew: 'solo',
+        distance: 8, packWeight: 5, tripName: customName
+      }];
+    } else {
+      suggestions = _tdGenerateActivityIdeas(_selectedActivity, _tdIdeasDeal, inspirationIdeas, tdSuggestionArchetypes());
+    }
+  } else {
+    if (tdActivityAvailable('custom')) {
+      var customDef2 = tdLoadCustomActivity();
+      var customName2 = (customDef2 && (customDef2.name || '').trim()) || 'Custom Activity';
+      suggestions.push({
+        id: 'custom-activity', icon: '✏️', name: customName2,
+        desc: customName2 + ' · 2d · 8km', activity: 'custom',
+        durationDays: 2, crew: 'solo',
+        distance: 8, packWeight: 5, tripName: customName2
+      });
+    }
   }
+
   // Nothing available (every activity switched off): hide the row entirely
   // rather than resurrecting an unavailable chip.
   // AN EMPTY ROW MUST SAY WHY (user report 2026-11-10: the row "doesn't tell
@@ -761,15 +782,6 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   if (_tdIdeasDeal && suggestions.length > 1) {
     var _shapeRot = _tdIdeasDeal % suggestions.length;
     suggestions = suggestions.slice(_shapeRot).concat(suggestions.slice(0, _shapeRot));
-  }
-  // If the user has selected an activity in "What", show ideas only for it.
-  var _selectedActivity = '';
-  try {
-    var _st = (typeof tdGetState === 'function') ? tdGetState() : null;
-    _selectedActivity = (_st && _st.activity) ? String(_st.activity) : '';
-  } catch (_) {}
-  if (_selectedActivity) {
-    suggestions = suggestions.filter(function (s) { return s.activity === _selectedActivity; });
   }
 
   var destPool = tdReadSuggestionDestinationPool();
