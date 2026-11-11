@@ -1016,74 +1016,14 @@
     }
     return { lanes: lanes, overflow: overflow };
   }
-  /**
-   * The multi-day band above a row of day cells — ONE renderer, used by the
-   * month grid (six times, once per week) and by the week view (once).
-   *
-   * NO INLINE STYLES: this panel has none and `scripts/ai-validate.mjs` Rule 1
-   * forbids them. So a bar is not positioned by percentage; it is drawn as one
-   * SEGMENT per covered day, each filling its own column and bridging the column
-   * gap with a negative margin when the trip continues. Adjacent segments meet
-   * exactly, so seven segments read as one continuous bar — and the caps
-   * (`is-start` / `is-end`) are what tell you where the trip really begins.
-   *
-   * `aria-hidden`: the band is a visual reading of trips the cells below and the
-   * agenda already name in full. It is a decoration of the grid, not a second
-   * source of truth for assistive tech — which is also why the day cells keep
-   * their own pills for single-day trips and their own day-count labels.
-   */
-  function _spanBandHtml(cells, list, tall) {
-    var spans = _weekSpans(cells, list);
-    if (!spans.length) return '';
-    var packed = _packLanes(spans, SPAN_LANES);
-    var html = '<div class="cp-spans" aria-hidden="true">';
-    for (var l = 0; l < packed.lanes.length; l++) {
-      html += '<div class="cp-span-lane' + (tall ? ' cp-span-lane--tall' : '') + '">';
-      for (var c = 0; c < cells.length; c++) {
-        var segs = '';
-        for (var s = 0; s < packed.lanes[l].length; s++) {
-          var sp = packed.lanes[l][s];
-          if (c < sp.from || c > sp.to) continue;
-          var cls = 'cp-span';
-          if (c === sp.from) cls += ' is-start';
-          if (c === sp.to) cls += ' is-end';
-          // Bridge the column gap only where the trip actually continues.
-          if (c > sp.from) cls += ' joins-l';
-          if (c < sp.to) cls += ' joins-r';
-          if (sp.contL && c === sp.from) cls += ' is-cut-l';
-          if (sp.contR && c === sp.to) cls += ' is-cut-r';
-          var spSt = _classify(sp.ev, _todayMs());
-          var spStClass = (spSt === 'completed' || spSt === 'cancelled') ? 'past' : spSt;
-          var spLogged = !sp.ev.planned;
-          var spRepeat = !!(sp.ev.recurrence && sp.ev.recurrence.freq);
-          var spActive = (spSt === 'current');
-          var spMarks = '';
-          if (c === sp.from) {
-            if (spActive) spMarks += '<span class="cp-span-mark" aria-hidden="true">▶</span>';
-            else if (spLogged) spMarks += '<span class="cp-span-mark" aria-hidden="true">✓</span>';
-            if (spRepeat) spMarks += '<span class="cp-span-mark" aria-hidden="true">↻</span>';
-          }
-          segs += '<span class="' + cls + ' ' + _colorClass(sp.ev) + ' cp-st--' + spStClass + (spLogged ? ' cp-pill--logged' : '') + (spRepeat ? ' cp-pill--repeat' : '') + (spActive ? ' cp-pill--active' : '') + '">'
-            + spMarks + '<span class="cp-span-nm">' + _esc(sp.ev.name) + '</span></span>';
-        }
-        html += '<div class="cp-span-col">' + segs + '</div>';
-      }
-      html += '</div>';
-    }
-    if (packed.overflow) {
-      html += '<div class="cp-spans-more">+'
-        + _esc(String(packed.overflow)) + '</div>';
-    }
-    html += '</div>';
-    return html;
-  }
   /** One row of the grid: the span band, then the seven day cells. Extracted
    *  so the month grid and the week view are the SAME seven columns and cannot
    *  drift apart — the week view is this function called once, not a second
    *  grid implementation. */
   function _weekRowHtml(cells, list, today, tall) {
-    var html = _spanBandHtml(cells, list, tall);
-    html += '<div class="cp-week-cells' + (tall ? ' cp-week-cells--tall' : '') + '">';
+    var spans = _weekSpans(cells, list);
+    var packed = spans.length ? _packLanes(spans, SPAN_LANES) : { lanes: [], overflow: 0 };
+    var html = '<div class="cp-week-cells' + (tall ? ' cp-week-cells--tall' : '') + '">';
     for (var c = 0; c < 7; c++) {
       var cell = cells[c];
       var dayEvents = _eventsOnDay(cell.ms, list);
@@ -1102,8 +1042,49 @@
         + '<button type="button" class="cp-day-num" data-cp-day-pick="' + cell.key + '"'
         + (isToday ? ' aria-current="date"' : '')
         + ' aria-label="' + _escAttr(dayLabel) + '">'
-        + new Date(cell.ms).getDate() + '</button>'
-        + '<div class="cp-day-list">';
+        + new Date(cell.ms).getDate() + '</button>';
+
+      // Multi-day span segments integrated into the cell (one continuous bar
+      // across the week, rendered per covered day). aria-hidden: the day
+      // panel/list already exposes these trips accessibly.
+      if (packed.lanes.length) {
+        html += '<div class="cp-cell-spans" aria-hidden="true">';
+        for (var l = 0; l < packed.lanes.length; l++) {
+          var segs = '';
+          for (var s = 0; s < packed.lanes[l].length; s++) {
+            var sp = packed.lanes[l][s];
+            if (c < sp.from || c > sp.to) continue;
+            var segCls = 'cp-span';
+            if (c === sp.from) segCls += ' is-start';
+            if (c === sp.to) segCls += ' is-end';
+            // Bridge the grid gap only where the trip actually continues.
+            if (c > sp.from) segCls += ' joins-l';
+            if (c < sp.to) segCls += ' joins-r';
+            if (sp.contL && c === sp.from) segCls += ' is-cut-l';
+            if (sp.contR && c === sp.to) segCls += ' is-cut-r';
+            var spSt = _classify(sp.ev, _todayMs());
+            var spStClass = (spSt === 'completed' || spSt === 'cancelled') ? 'past' : spSt;
+            var spLogged = !sp.ev.planned;
+            var spRepeat = !!(sp.ev.recurrence && sp.ev.recurrence.freq);
+            var spActive = (spSt === 'current');
+            var spMarks = '';
+            if (c === sp.from) {
+              if (spActive) spMarks += '<span class="cp-span-mark" aria-hidden="true">▶</span>';
+              else if (spLogged) spMarks += '<span class="cp-span-mark" aria-hidden="true">✓</span>';
+              if (spRepeat) spMarks += '<span class="cp-span-mark" aria-hidden="true">↻</span>';
+            }
+            segs += '<span class="' + segCls + ' ' + _colorClass(sp.ev) + ' cp-st--' + spStClass + (spLogged ? ' cp-pill--logged' : '') + (spRepeat ? ' cp-pill--repeat' : '') + (spActive ? ' cp-pill--active' : '') + '">'
+              + spMarks + '<span class="cp-span-nm">' + _esc(sp.ev.name) + '</span></span>';
+          }
+          html += '<div class="cp-cell-span-lane' + (tall ? ' cp-cell-span-lane--tall' : '') + '">' + segs + '</div>';
+        }
+        if (packed.overflow && c === cells.length - 1) {
+          html += '<div class="cp-spans-more">+' + _esc(String(packed.overflow)) + '</div>';
+        }
+        html += '</div>';
+      }
+
+      html += '<div class="cp-day-list">';
       var max = 3;
       // Pills are for SINGLE-day trips only. A multi-day trip is already drawn
       // as a bar across the days it covers; painting it here too is exactly the
