@@ -1551,34 +1551,53 @@
   font-size: 11.5px; font-weight: 650; letter-spacing: 0;
   text-transform: none;
   color: var(--text-secondary, #94a3b8);
-  background: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 14px 2px 7px;
+  /* The band needs a SURFACE in both grid views (user report: grid view's
+     headers had none, so they read as loose text floating between cards).
+     Same ~4% wash as the table's band; nested levels step down below. */
+  background: rgba(255, 255, 255, 0.038);
+  border-radius: 8px;
+  padding: 10px 12px;
+  /* The whole header folds the group (the chevron is the keyboard/AT
+     affordance), so it must look clickable. */
+  cursor: pointer;
+  transition: background-color 0.12s ease;
 }
+.gc-group-hdr:hover { background: rgba(255, 255, 255, 0.06); }
 .gc-group-hdr::before {
   content: ''; flex: 0 0 auto;
   width: 6px; height: 6px; border-radius: 2px;
   background: var(--gc-group-tint, #94a3b8);
   opacity: 0.9;
 }
-.gc-group-hdr:first-child { padding-top: 4px; }
 /* Fold control: the chevron is the keyboard/AT affordance; the whole header is
    the pointer target (a 44px row), so the 18px button is a documented
    touch-target exception (AGENTS.md §5.2). */
 .gc-group-toggle {
   flex: 0 0 auto;
-  width: 18px; height: 18px;
+  width: 20px; height: 20px;
   margin: 0; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
   background: none; border: 0; border-radius: 4px;
   color: var(--text-tertiary, #64748b);
-  font-size: 10px; line-height: 1; cursor: pointer;
+  font-size: 11px; line-height: 1; cursor: pointer;
   transition: color 0.12s ease, background-color 0.12s ease;
 }
 .gc-group-toggle:hover { color: var(--text-primary, #f8fafc); background: rgba(255, 255, 255, 0.06); }
 .gc-group-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
 .gc-group-toggle > span { display: block; transition: transform 0.15s ease; }
-.gc-group-collapsed > .gc-group-toggle > span { transform: rotate(-90deg); }
+/* Descendant, not child: the table nests the toggle inside .gc-group-hdr-in,
+   so a `>` selector left its chevron pointing down (and the accent chip off)
+   in exactly the view that had no other fold cue. */
+.gc-group-collapsed .gc-group-toggle > span { transform: rotate(-90deg); }
+/* A folded section must LOOK folded (user report: "we don't know if a header is
+   collapsed or not"). Three cues, none colour-only: the chevron points right,
+   the toggle sits on an accent chip, and the band brightens while the count
+   dims — a closed drawer, not an empty group. Shared by the grid, the card
+   grid and the table's header row. */
+.gc-group-collapsed .gc-group-toggle { color: var(--accent, #06b6d4); background: rgba(6, 182, 212, 0.14); }
+.gc-group-hdr.gc-group-collapsed { background: rgba(255, 255, 255, 0.075); }
+.gc-group-collapsed > .gc-group-count { opacity: 0.55; }
+.gc-group-collapsed .gc-group-hdr-in > .gc-group-count { opacity: 0.55; }
 /* Folded descendants keep existing in the DOM (so filters, counts and
    selection still see them) and are only hidden from the reader. */
 .gc-collapsed-child { display: none !important; }
@@ -1590,16 +1609,16 @@
    family, the indent + rail carry the depth. */
 .gc-group-hdr[data-gc-depth="2"] {
   font-size: 11px;
-  padding: 10px 2px 5px 28px;
+  padding: 9px 12px 9px 28px;
+  background: rgba(255, 255, 255, 0.03);
   border-left: 1px solid rgba(255, 255, 255, 0.1);
-  border-bottom-color: rgba(255, 255, 255, 0.04);
 }
 .gc-group-hdr[data-gc-depth="3"] {
   font-size: 10.5px;
   font-weight: 600;
-  padding: 8px 2px 4px 60px;
+  padding: 8px 12px 8px 60px;
+  background: rgba(255, 255, 255, 0.022);
   border-left: 1px solid rgba(255, 255, 255, 0.07);
-  border-bottom: 0;
 }
 .gc-group-hdr[data-gc-depth="3"]::before {
   content: '';
@@ -1690,6 +1709,10 @@
 /* The table's row-hover rule zeroes every td; the header keeps its band, a
    touch brighter, so hovering the fold target still reads as one row. */
 .gc-group-row:hover > td.gc-group-hdr-cell { background: rgba(255, 255, 255, 0.06) !important; }
+/* Same folded cue as the grid band: a closed section reads brighter, and the
+   row advertises the fold it performs. */
+.gc-group-row.gc-group-collapsed > td.gc-group-hdr-cell { background: rgba(255, 255, 255, 0.075) !important; }
+.gc-group-row > td.gc-group-hdr-cell { cursor: pointer; }
 
 /* The depth-3 marker lives INSIDE the centred row (it is a flex item with the
    rest), not on the td — a ::before on the cell would sit on the text baseline
@@ -2690,9 +2713,20 @@
   display: flex; align-items: center; gap: 8px;
   font-size: 11.5px; font-weight: 650; letter-spacing: 0; text-transform: none;
   color: var(--text-secondary, #94a3b8); margin: 20px 0 10px;
+  /* Card view's grouped carousels carry the SAME section band as the grid and
+     table headers (user report: "card view is missing the group by headers").
+     Without the surface these read as loose labels beside the cards. */
+  background: rgba(255, 255, 255, 0.038);
+  border-radius: 8px;
+  padding: 9px 12px;
 }
 .vis-section:first-child { margin-top: 0; }
-.vis-section::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.06); }
+.vis-section::before {
+  content: ''; flex: 0 0 auto;
+  width: 6px; height: 6px; border-radius: 2px;
+  background: var(--gc-group-tint, #94a3b8);
+  opacity: 0.9;
+}
 .vis-section-count {
   font-size: 10.5px; font-weight: 600;
   color: var(--text-tertiary, #64748b); background: none;
@@ -2795,6 +2829,9 @@
   display: flex; align-items: center; gap: 8px;
   font-size: 11.5px; font-weight: 650; color: var(--text-secondary, #94a3b8);
   margin: 18px 0 8px;
+  background: rgba(255, 255, 255, 0.038);
+  border-radius: 8px;
+  padding: 9px 12px;
 }
 /* Same tint mark as .gc-group-hdr: without it these read as loose labels and
    the Activity/Category levels disappeared next to the photo cards. */
@@ -2872,7 +2909,7 @@
   #gc-view-table { margin-left: 14px; margin-right: 14px; }
   /* Keep the ladder on phones, just tighter (zeroing padding-left flattened
      the hierarchy exactly where the screen is narrowest). */
-  .gc-group-hdr { padding-right: 0; }
+  .gc-group-hdr { padding-right: 12px; }
   .gc-group-hdr[data-gc-depth="2"] { padding-left: 16px; }
   .gc-group-hdr[data-gc-depth="3"] { padding-left: 32px; }
 

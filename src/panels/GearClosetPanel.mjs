@@ -2678,7 +2678,10 @@
             cvHtml += _visCardHtml(grp.items[cvj], items.indexOf(grp.items[cvj]));
           }
           var idx = cv++;
-          html += '<div class="vis-carousel-section" data-gc-car-depth="' + depth + '" data-gc-car-path="' + _esc(path) + '">'
+          // The tint travels to the SECTION too, not just the label: the
+          // carousel header paints its marker from --gc-group-tint, so the
+          // card view's leaf bands match the grid/table headers.
+          html += '<div class="vis-carousel-section" data-gc-car-depth="' + depth + '" data-gc-car-path="' + _esc(path) + '"' + tint + '>'
             + '<div class="vis-section">' + grp.iconHtml + ' ' + lbl
             + '<span class="vis-section-count">' + grp.items.length + '</span>'
             + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</div>'
