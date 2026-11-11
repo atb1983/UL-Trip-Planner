@@ -747,6 +747,49 @@
 .cp-color--indigo .cp-agenda-row { border-left: 4px solid #6366f1; }
 .cp-color--purple .cp-agenda-row { border-left: 4px solid #a855f7; }
 
+/* Status semantics override event color tints for status indicators:
+   active/current = green, today/future = blue, past = grey (logged past darker). */
+.cp-color--accent .cp-st--current .cp-pill-dot, .cp-color--success .cp-st--current .cp-pill-dot,
+.cp-color--warning .cp-st--current .cp-pill-dot, .cp-color--critical .cp-st--current .cp-pill-dot,
+.cp-color--indigo .cp-st--current .cp-pill-dot, .cp-color--purple .cp-st--current .cp-pill-dot,
+.cp-st--current .cp-pill-dot, .cp-pill-dot.cp-st--current { background: var(--success, #10b981) !important; background-color: var(--success, #10b981) !important; }
+.cp-color--accent .cp-st--today .cp-pill-dot, .cp-color--success .cp-st--today .cp-pill-dot,
+.cp-color--warning .cp-st--today .cp-pill-dot, .cp-color--critical .cp-st--today .cp-pill-dot,
+.cp-color--indigo .cp-st--today .cp-pill-dot, .cp-color--purple .cp-st--today .cp-pill-dot,
+.cp-st--today .cp-pill-dot, .cp-pill-dot.cp-st--today { background: var(--accent, #06b6d4) !important; background-color: var(--accent, #06b6d4) !important; }
+.cp-color--accent .cp-st--future .cp-pill-dot, .cp-color--success .cp-st--future .cp-pill-dot,
+.cp-color--warning .cp-st--future .cp-pill-dot, .cp-color--critical .cp-st--future .cp-pill-dot,
+.cp-color--indigo .cp-st--future .cp-pill-dot, .cp-color--purple .cp-st--future .cp-pill-dot,
+.cp-st--future .cp-pill-dot, .cp-pill-dot.cp-st--future { background: var(--accent, #06b6d4) !important; background-color: var(--accent, #06b6d4) !important; }
+.cp-color--accent .cp-st--past .cp-pill-dot, .cp-color--success .cp-st--past .cp-pill-dot,
+.cp-color--warning .cp-st--past .cp-pill-dot, .cp-color--critical .cp-st--past .cp-pill-dot,
+.cp-color--indigo .cp-st--past .cp-pill-dot, .cp-color--purple .cp-st--past .cp-pill-dot,
+.cp-st--past .cp-pill-dot, .cp-pill-dot.cp-st--past { background: var(--text-tertiary, #64748b) !important; background-color: var(--text-tertiary, #64748b) !important; }
+/* Logged past dots darker */
+.cp-st--past.cp-trip--logged .cp-pill-dot, .cp-pill-dot.cp-st--past.cp-trip--logged,
+.cp-color--accent .cp-st--past.cp-trip--logged .cp-pill-dot, .cp-color--success .cp-st--past.cp-trip--logged .cp-pill-dot,
+.cp-color--warning .cp-st--past.cp-trip--logged .cp-pill-dot, .cp-color--critical .cp-st--past.cp-trip--logged .cp-pill-dot,
+.cp-color--indigo .cp-st--past.cp-trip--logged .cp-pill-dot, .cp-color--purple .cp-st--past.cp-trip--logged .cp-pill-dot { background: #475569 !important; background-color: #475569 !important; }
+
+/* Span backgrounds: keep semantic status colors over event color tints */
+.cp-color--accent .cp-span.cp-st--current, .cp-color--success .cp-span.cp-st--current, .cp-color--warning .cp-span.cp-st--current, .cp-color--critical .cp-span.cp-st--current, .cp-color--indigo .cp-span.cp-st--current, .cp-color--purple .cp-span.cp-st--current,
+.cp-span.cp-st--current { background: rgba(16, 185, 129, 0.24) !important; }
+.cp-color--accent .cp-span.cp-st--today, .cp-color--success .cp-span.cp-st--today, .cp-color--warning .cp-span.cp-st--today, .cp-color--critical .cp-span.cp-st--today, .cp-color--indigo .cp-span.cp-st--today, .cp-color--purple .cp-span.cp-st--today,
+.cp-span.cp-st--today { background: rgba(6, 182, 212, 0.20) !important; }
+.cp-color--accent .cp-span.cp-st--future, .cp-color--success .cp-span.cp-st--future, .cp-color--warning .cp-span.cp-st--future, .cp-color--critical .cp-span.cp-st--future, .cp-color--indigo .cp-span.cp-st--future, .cp-color--purple .cp-span.cp-st--future,
+.cp-span.cp-st--future { background: rgba(6, 182, 212, 0.20) !important; }
+.cp-color--accent .cp-span.cp-st--past, .cp-color--success .cp-span.cp-st--past, .cp-color--warning .cp-span.cp-st--past, .cp-color--critical .cp-span.cp-st--past, .cp-color--indigo .cp-span.cp-st--past, .cp-color--purple .cp-span.cp-st--past,
+.cp-span.cp-st--past { background: rgba(100, 116, 139, 0.26) !important; }
+.cp-color--accent .cp-span.cp-st--past.cp-pill--logged, .cp-color--success .cp-span.cp-st--past.cp-pill--logged, .cp-color--warning .cp-span.cp-st--past.cp-pill--logged, .cp-color--critical .cp-span.cp-st--past.cp-pill--logged, .cp-color--indigo .cp-span.cp-st--past.cp-pill--logged, .cp-color--purple .cp-span.cp-st--past.cp-pill--logged,
+.cp-span.cp-st--past.cp-pill--logged { background: rgba(71, 85, 105, 0.42) !important; }
+
+/* Agenda row left border: status semantics win over event color */
+.cp-agenda-row.cp-st--current { border-left: 3px solid var(--success, #10b981) !important; }
+.cp-agenda-row.cp-st--today, .cp-agenda-row.cp-st--future { border-left: 3px solid var(--accent, #06b6d4) !important; }
+.cp-agenda-row.cp-st--past { border-left: 3px solid var(--text-tertiary, #64748b) !important; }
+.cp-agenda-row.cp-st--past.cp-trip--logged { border-left: 3px solid #475569 !important; }
+
+
 /* ── Print ─────────────────────────────────────────────────────────────── */
 @media print {
   .cp-panel { background: #fff; color: #000; box-shadow: none; margin: 0; gap: 8px; }
