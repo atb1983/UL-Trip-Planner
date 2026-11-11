@@ -240,7 +240,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
         + 'aria-label="' + L.lunarDateLabel(d) + ' ' + pname + ' ' + il + '% Stargazing ' + cellSq.label + '" tabindex="0" role="gridcell">'
         + '<span class="lunar-cell-glyph">' + gl + '</span>'
         + '<span class="lunar-sq-dot" style="background:' + cellSq.color + '" title="' + cellSq.label + '"></span>'
-        + '<span class="lunar-cell-day">' + d.getDate() + '</span>'
+        + '<span class="lunar-cell-day">' + _esc(L.lunarDateLabel(d)) + '</span>'
         + '<div class="lunar-cell-bar" style="height:' + barH + 'px;opacity:' + barOp + ';background:' + cellSq.color + '"></div>'
         + '</div>';
     }
