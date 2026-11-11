@@ -197,6 +197,19 @@
 .hnp-idea-pick{grid-column:1;grid-row:1 / span 2;align-self:center;display:grid;place-items:center;flex:0 0 auto;width:30px;min-height:34px;margin:0;cursor:pointer}
 .hnp-idea-pick input[type="checkbox"]{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent,#06b6d4)}
 .hnp-idea-pick input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:3px}
+/* The checkbox is BATCH-SELECT chrome, not row identity. Six visible empty boxes
+   beside six meal names made the list read as a spreadsheet (user request:
+   "improve"). On a pointer device it now appears on row hover/focus, or stays
+   visible once ticked; touch devices keep it permanently, where there is no
+   hover to reveal it. Opacity rather than display so the name never jumps
+   sideways as the box appears. */
+@media (hover:hover){
+  .hnp-idea-row .hnp-idea-pick{opacity:0;transition:opacity .12s ease}
+  .hnp-idea-row:hover .hnp-idea-pick,
+  .hnp-idea-row:focus-within .hnp-idea-pick,
+  .hnp-idea.is-pick-checked .hnp-idea-pick{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){.hnp-idea-pick{transition:none}}
 /* Meal icon + pantry cart badge sit between the checkbox and the name, as one
    left-aligned group. Same vertical centre as the row. */
 .hnp-idea-ico{grid-column:2;grid-row:1 / span 2;align-self:center;font-size:15px;line-height:1;flex-shrink:0}
