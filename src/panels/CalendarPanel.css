@@ -45,14 +45,18 @@
 .cp-hero-acts { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
 .cp-hero-bar {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 10px 12px;
   flex-wrap: wrap;
   padding: 0 18px 16px;
+  margin-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 .cp-hero-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.cp-hero-bar .cp-chip { min-height: 36px; }
+.cp-hero-bar .cp-search { min-height: 36px; height: 36px; }
+.cp-hero-bar .cp-icon-btn { min-width: 36px; min-height: 36px; height: 36px; }
 
 /* The sheet's primary action: accent-tinted, readable, and consistent with panel controls. */
 .cp-add {
@@ -616,6 +620,7 @@
   .cp-hero { margin: 0 12px; }
   .cp-hero-main { padding: 14px 12px 10px; }
   .cp-hero-bar { padding: 0 12px 12px; }
+  .cp-hero-bar { margin-top: 6px; }
   .cp-offline { margin: 0 12px 12px; }
   /* A wrapped group starts a new line, where a left rule reads as a stray
      tick rather than a separator. */
