@@ -1888,39 +1888,36 @@ async function runTests() {
       'bulk bar surface is colorful: cyan/purple washes over the glass base, cyan border, no flat black');
     t.assert(/fav-v2-edit-form \.panel-loc-preview\{height:180px;min-height:180px;flex-shrink:0/.test(favCss),
       'loc preview has min-height + flex-shrink:0 so it never gets squeezed in the scroll view');
-    t.assert(/fav-v2-detail-map-preview\{min-height:200px;flex-shrink:0/.test(favCss),
-      'detail map preview has min-height:200px + flex-shrink:0 so it never collapses in the detail scroll view');
-    // Detail view (fav-detail subpanel) — surfaces lifted to match the
-    // Add/Edit form treatment: ambient glow, card header, brighter stat
-    // tiles, notes card, description block.
-    t.assert(/fav-v2-detail\{background:[^}]*radial-gradient/.test(favCss)
-      && /fav-v2-detail-header\{[^}]*background:linear-gradient/.test(favCss)
-      && /fav-v2-detail-notes\{[^}]*background:rgba\(255,255,255,0.05/.test(favCss)
-      && /fav-v2-detail-stat\{[^}]*background:linear-gradient\(160deg,rgba\(255,255,255,0.08/.test(favCss),
-      'detail view is reskinned light: ambient bg, card header, brighter stat tiles + notes card');
+    t.assert(/fav-v2-detail-map-preview\{[^}]*height:160px/.test(favCss)
+      && /fav-v2-detail-map-preview\{min-height:160px;flex-shrink:0/.test(favCss),
+      'detail map preview is compact but stable (160px height/min-height + flex-shrink:0)');
+    // Detail view (fav-detail subpanel) — canonical polished surfaces:
+    // calmer/less loud, readable hierarchy, compact spacing.
+    t.assert(/\.fav-v2-detail\{[^}]*background:transparent/.test(favCss)
+      && /\.fav-v2-detail-header\{[^}]*background:rgba\(255,255,255,0\.03\)/.test(favCss)
+      && /\.fav-v2-detail-notes\{[^}]*border:1px solid rgba\(255,255,255,0\.07\)/.test(favCss)
+      && /\.fav-v2-detail-stat\{[^}]*background:rgba\(255,255,255,0\.03\)/.test(favCss),
+      'detail view is canonical and polished: calm surfaces, readable hierarchy, compact spacing');
     const favSrc = readSrc(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
-    t.assert(/background:' \+ catGrad \+ ';height:160px/.test(favSrc),
-      'detail no-image preview banner matches the image-variant height (160px)');
-    // Detail view de-dup (2026-08): category lives in the preview badge +
-    // header only; lat/lon collapse into one combined Coordinates card; the
-    // map overlay shows an action hint instead of repeating the coords.
-    // Scope to the detail-builder markup only (the Add/Edit form has its
-    // own Category/Latitude/Longitude field labels outside this slice).
-    const detailStart = favSrc.indexOf("'<div class=\"fav-v2-detail\">'") + 1;
-    const detailEnd = favSrc.indexOf("openSubPanel('fav-detail'");
-    const detailSrc = favSrc.slice(detailStart, detailEnd);
+    t.assert(/location-detail-hero" style="background:' \+ catGrad \+ ';height:140px;/.test(favSrc),
+      'detail no-image preview hero is compact (140px) in canonical location detail');
+    // Detail view de-dup/canonicalization: category lives in hero/header;
+    // lat/lon collapse into one combined Coordinates card; canonical builder
+    // owns the detail markup. Scope to the detail subpanel builder only.
+    const detailStart = favSrc.indexOf('function _openDetailSubpanel(placeObj)');
+    const detailEnd = favSrc.indexOf("openSubPanel('fav-detail'", detailStart);
+    const detailSrc = favSrc.slice(Math.max(0, detailStart), detailEnd > detailStart ? detailEnd : favSrc.length);
     t.assert(favSrc.indexOf('fav-v2-detail-stat-v--accent') === -1
-      && detailSrc.indexOf('Category') === -1
       && detailSrc.indexOf('Latitude') === -1
       && detailSrc.indexOf('Longitude') === -1,
-      'detail view drops the Category + Lat/Lon stat cards (no duplicated data)');
+      'detail view drops the separate Lat/Lon stat cards (no duplicated data)');
     t.assert(detailSrc.indexOf('Coordinates') !== -1
       && detailSrc.indexOf('fav-v2-detail-stat-v--coords') !== -1
-      && detailSrc.indexOf('fav-v2-detail-map-preview-hint') !== -1
-      && detailSrc.indexOf('panel.favourites.detailOpenMap') !== -1,
-      'detail view shows one combined Coordinates card + a map action hint');
-    t.assert(/fav-v2-detail-loc">📍 ' \+ _esc\(catLabel\)/.test(favSrc),
-      'detail header loc uses the normalized catLabel (matches the preview badge)');
+      && detailSrc.indexOf('panel.favourites.detailOpenMap') !== -1
+      && /S\.buildLocationDetail/.test(detailSrc),
+      'detail view shows one combined Coordinates card, map action, and uses canonical location detail builder');
+    t.assert(/categoryLabel:\s*catLabel/.test(favSrc),
+      'detail header uses the normalized catLabel (matches the preview badge)');
     t.assert(favCss.indexOf('fav-v2-detail-map-preview-coords') === -1
       && favCss.indexOf('fav-v2-detail-map-preview-hint') !== -1
       && favCss.indexOf('fav-v2-detail-stat-v--coords') !== -1,
