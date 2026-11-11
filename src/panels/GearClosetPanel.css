@@ -32,20 +32,20 @@
 
 /* Condensed digest summary (quiet essentials: categories + avg item). */
 .gc-v2-condensed .gc-cond-summary {
-  margin: 10px 0 14px;
+  margin: 12px 0 14px;
   padding: 12px 14px;
-  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 12px;
   background: rgba(255,255,255,0.03);
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 .gc-cond-summary-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 .gc-cond-summary-k {
   color: var(--text-secondary, #94a3b8);
@@ -63,7 +63,7 @@
   color: var(--text-tertiary, #64748b);
   opacity: 0.7;
 }
-.gc-cond-summary-v { color: var(--text-primary, #f8fafc); font-weight: 700; font-variant-numeric: tabular-nums; }
+.gc-cond-summary-v { color: var(--text-primary, #f8fafc); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 
 /* ── Hero header (canonical tint contract) ────────────────────────────
@@ -87,11 +87,12 @@
   align-items: center;
   gap: 16px;
   padding: 16px 20px;
-  border-radius: 18px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  /* Quiet surface: the tint strip on ::before is the panel's identity, so the
+     banner itself carries no second shadow/glow layer (user request: a bit
+     less loud). */
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   margin-bottom: 16px;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   position: relative;
   z-index: 50;
 }
@@ -100,14 +101,13 @@
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 24px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .gc-hero-ico-img {
   /* The gear-closet SVG fills the 48×48 hero tile — the container stays a
@@ -135,11 +135,10 @@
 
 .gc-hero-title {
   font-family: 'Sora', sans-serif;
-  font-weight: 850;
-  font-size: 19px;
-  letter-spacing: -0.3px;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.2px;
   color: var(--text-primary, #ffffff);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
 }
 
 .gc-hero-stats {
@@ -152,23 +151,34 @@
   color: var(--text-secondary, #94a3b8);
 }
 
+/* Headline stats are TEXT, not chrome (user request: less loud). Plain
+   inline-flex labels separated by a mid-dot — a pill per number turned two
+   facts into two more widgets. Interactive needs (the reco shortcut) keep
+   their pill: .gc-hero-reco-btn below. */
 .gc-hero-stats span {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 3px 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
   line-height: normal;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease;
   vertical-align: middle;
+  white-space: nowrap;
 }
-.gc-hero-stats span:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.16);
+.gc-hero-stats span + span::before {
+  content: '';
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+  margin-right: 3px;
 }
+.gc-hero-stats span:hover { background: none; border-color: transparent; }
 
 /* Full-hero shortcut to Trip Dialer Recommendations — same pill shape as the
    findings pills but interactive. Neutralizes the legacy unscoped
@@ -339,7 +349,7 @@
   position: relative; z-index: 1;
 }
 .gc-donut-val { font-family: 'Sora', sans-serif; font-weight: 900; font-size: 17px; line-height: 1; letter-spacing: -0.5px; color: var(--text-primary, #ffffff); }
-.gc-donut-label { font-size: 7.5px; color: var(--text-secondary, #94a3b8); font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; margin-top: 2px; }
+.gc-donut-label { font-size: 9.5px; color: var(--text-secondary, #94a3b8); font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; margin-top: 2px; }
 .gc-donut-body {
   flex: 1; min-width: 0;
   border-left: 1px solid rgba(255,255,255,0.12);
@@ -349,7 +359,7 @@
 .gc-donut-badges { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 
 /* ── Badge pills ────────────────────────────────────────────────── */
-.gc-badge { font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.gc-badge { font-size: 10.5px; font-weight: 700; letter-spacing: 0.2px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
 .gc-badge--super { background: color-mix(in srgb, var(--success, #10b981) 18%, transparent); color: var(--text-success, #34d399); border: 1px solid color-mix(in srgb, var(--success, #10b981) 35%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--text-success, #34d399) 30%, transparent); }
 .gc-badge--light { background: color-mix(in srgb, var(--warning, #f59e0b) 16%, transparent); color: var(--text-warning, #fbbf24); border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent); }
 .gc-badge--heavy { background: color-mix(in srgb, var(--critical, #ef4444) 16%, transparent); color: var(--critical, #f87171); border: 1px solid color-mix(in srgb, var(--critical, #ef4444) 35%, transparent); }
@@ -385,9 +395,9 @@
 }
 .gc-heavy-body { min-width: 0; }
 .gc-heavy-name { font-size: 12px; font-weight: 700; color: var(--text-primary, #ffffff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gc-heavy-sub { font-size: 9.5px; color: var(--text-secondary, #94a3b8); margin-top: 1px; display: flex; align-items: center; gap: 4px; }
-.gc-heavy-sub .pct { font-weight: 800; color: var(--text-accent, #22d3ee); }
-.gc-heavy-wt { font-size: 13px; font-weight: 850; color: var(--text-accent, #22d3ee); font-family: 'Sora', sans-serif; flex-shrink: 0; text-shadow: 0 0 8px color-mix(in srgb, var(--text-accent, #22d3ee) 30%, transparent); }
+.gc-heavy-sub { font-size: 10.5px; color: var(--text-secondary, #94a3b8); margin-top: 1px; display: flex; align-items: center; gap: 4px; }
+.gc-heavy-sub .pct { font-weight: 700; color: var(--text-secondary, #94a3b8); }
+.gc-heavy-wt { font-size: 12.5px; font-weight: 600; color: var(--text-primary, #f8fafc); font-family: 'Sora', sans-serif; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 
 /* ── EMPTY STATE ────────────────────────────────────────────────── */
 .gc-empty { position: relative; text-align: center; padding: 56px 24px 48px; overflow: hidden; }
@@ -852,7 +862,7 @@
 .gc-analytics-donut-ring { width: 72px; height: 72px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; position: relative; background: conic-gradient(from -90deg, var(--accent, #06b6d4) 0% 62%, var(--accent-purple, #a78bfa) 62% 84%, var(--warning, #f59e0b) 84% 100%); box-shadow: 0 0 16px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent); border: 1.5px solid rgba(255,255,255,0.18); }
 .gc-analytics-donut-center { width: 50px; height: 50px; border-radius: 50%; background: rgba(15,23,42,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
 .gc-analytics-donut-val { font-family: 'Sora', sans-serif; font-weight: 900; font-size: 14px; line-height: 1; letter-spacing: -0.3px; color: var(--text-primary, #ffffff); }
-.gc-analytics-donut-label { font-size: 7.5px; color: var(--text-secondary, #94a3b8); font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-top: 1px; }
+.gc-analytics-donut-label { font-size: 9px; color: var(--text-secondary, #94a3b8); font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; margin-top: 1px; }
 .gc-analytics-donut-body { min-width: 0; }
 .gc-analytics-donut-pills { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
 .gc-analytics-donut-title { font-size: 13px; font-weight: 800; color: var(--text-primary, #ffffff); font-family: 'Sora', sans-serif; }
@@ -865,38 +875,36 @@
 .gc-analytics-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--bar-c, var(--accent, #06b6d4)), color-mix(in srgb, var(--bar-c, var(--accent, #06b6d4)) 55%, #ffffff)); transition: width 0.5s ease; box-shadow: 0 0 6px color-mix(in srgb, var(--bar-c, var(--accent, #06b6d4)) 40%, transparent); }
 .gc-analytics-bar-val { font-size: 10.5px; font-weight: 850; color: var(--text-primary, #ffffff); font-family: 'Sora', sans-serif; width: 54px; text-align: right; }
 
-/* ── ENHANCED GRID VIEW — Cards ─────────────────────────────────── */
+/* ── GRID VIEW — Cards ──────────────────────────────────────────────
+   ONE card surface shared with the Card (visual) view: a flat fill, a single
+   hairline border, one 12px radius, no gradients / backdrop blur / glow. A
+   grid is scanned, not admired — every extra glow competed with the item
+   photo, the weight and the selection state (user request: less loud, more
+   consistent, easier to read). */
 .gc-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-  gap: 10px; padding: 2px 20px 16px; /* #gc-view-grid top 2px (user request) */
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px; padding: 4px 20px 20px;
 }
 .gc-card {
-  background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%);
-  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-  border-radius: var(--radius, 12px); padding: 14px; cursor: pointer;
-  transition: all 0.2s ease; position: relative; overflow: hidden;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: var(--shadow-card, 0 8px 32px rgba(0,0,0,0.3));
-}
-.gc-card::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent, #06b6d4) 60%, transparent), transparent);
-  opacity: 0; transition: opacity 0.2s;
+  display: flex; flex-direction: column;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px; padding: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  position: relative;
 }
 .gc-card:hover {
-  border-color: color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
-  background: rgba(255,255,255,0.05);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-hover, 0 12px 40px rgba(0,0,0,0.45), 0 0 0 1px rgba(6,182,212,0.15));
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.14);
 }
-.gc-card:hover::before { opacity: 1; }
-.gc-card.selected {
-  border-color: var(--accent, #06b6d4);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent) 0%, color-mix(in srgb, var(--accent, #06b6d4) 3%, transparent) 100%);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+/* Selection is the one state that earns the accent, and it says so in ONE
+   place: the border. */
+.gc-card.selected,
+.gc-card.selected:hover {
+  border-color: var(--text-accent, #22d3ee);
+  background: color-mix(in srgb, var(--accent, #06b6d4) 8%, transparent);
 }
-.gc-card.selected::before { opacity: 1; background: linear-gradient(90deg, var(--accent, #06b6d4), color-mix(in srgb, var(--accent, #06b6d4) 50%, transparent)); }
 
 .gc-card-top { display: flex; align-items: flex-start; gap: 10px; }
 .gc-card-checkbox {
@@ -916,8 +924,8 @@
   opacity: 1;
 }
 .gc-card-ico-wrap {
-  width: 36px; height: 36px; border-radius: var(--radius-sm, 8px);
-  background: rgba(255,255,255,0.04); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  width: 36px; height: 36px; border-radius: 10px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
   display: flex; align-items: center; justify-content: center;
   font-size: 18px; flex-shrink: 0;
   overflow: hidden;
@@ -927,71 +935,77 @@
   margin: 0 !important; padding: 0 !important;
 }
 .gc-card.selected .gc-card-ico-wrap {
-  background: rgba(6,182,212,0.10);
-  border-color: rgba(6,182,212,0.20);
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.12);
 }
 .gc-card-body { flex: 1; min-width: 0; padding-top: 1px; }
-/* Two-line item names (user request) WITHOUT changing the card's height: the
-   name block always reserves BOTH lines, so a name that wraps can never grow
-   its grid row (a single-line neighbour stays pixel-identical), and the
-   footer gives back exactly what the reserved second line costs — its top
-   margin/padding were 10px + 8px and are now 2px + 1px (-15px, the height of
-   one 12px line at line-height 1.25). */
+/* Name: one type scale across grid + card views, clamped to 2 lines. No
+   reserved second line — grid rows already stretch their cards to a shared
+   height, so the reservation only added empty space under one-line names. */
 .gc-card-name {
-  font-size: 12px; font-weight: 700; color: var(--text-primary, #f8fafc);
-  letter-spacing: -0.1px;
-  line-height: 1.25;
-  min-height: 2.5em; /* = 2 lines at 12px/1.25 */
+  font-size: 13px; font-weight: 600; color: var(--text-primary, #f8fafc);
+  line-height: 1.35;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   white-space: normal; overflow: hidden; text-overflow: ellipsis;
   overflow-wrap: anywhere;
 }
-.gc-card-brand { font-size: 10px; color: var(--text-tertiary, #64748b); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-card-brand { font-size: 10.5px; color: var(--text-tertiary, #64748b); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Subcategory line under the brand/category (user request: it's important
-   context on every card). Muted but distinct from the brand line, so a
-   'Active Layer' item reads at a glance. */
+   context on every card). Quiet second step of the same meta ladder: no
+   accent arrow — the colour step is what marks it as the narrower fact. */
 .gc-card-sub {
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-secondary, #94a3b8);
-  margin-top: 2px;
+  margin-top: 1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.gc-card-sub::before { content: '▸ '; color: var(--accent, #06b6d4); opacity: 0.7; }
 
 /* Backpack-as-gear: compact capacity chip on backpack cards (matches the
    dialog's Backpack Specs + detail spec card). */
 .gc-card-cap {
   display: inline-flex; align-items: center; gap: 4px;
-  margin-top: 5px; padding: 2px 7px; border-radius: 99px;
-  font-size: 9.5px; font-weight: 800; letter-spacing: 0.2px;
-  color: #6ee7b7; background: rgba(16, 185, 129, 0.10);
-  border: 1px solid rgba(16, 185, 129, 0.3); width: fit-content;
+  margin-top: 4px; padding: 0; border-radius: 0;
+  font-size: 10px; font-weight: 600;
+  color: #6ee7b7; background: none;
+  border: none; width: fit-content;
 }
 
+/* Footer sits at the card's bottom edge whichever height the row settled on,
+   with one hairline and real breathing room above it. */
 .gc-card-footer {
   display: flex; align-items: center; justify-content: space-between;
-  /* Condensed (user request) — see .gc-card-name: this is the space the
-     reserved second name line takes, so the card's total height is unchanged. */
-  margin-top: 2px; padding-top: 1px;
-  border-top: 1px solid rgba(255,255,255,0.04);
+  gap: 8px;
+  margin-top: auto; padding-top: 8px;
+  border-top: 1px solid rgba(255,255,255,0.05);
 }
+/* The weight is a NUMBER, not an accent: primary text + tabular figures, so a
+   column of cards reads as an aligned column of weights (was cyan + glow). */
 .gc-card-wt {
-  font-family: 'Sora', sans-serif; font-weight: 850; font-size: 13px;
-  color: var(--accent, #06b6d4); letter-spacing: -0.3px;
+  font-family: 'Sora', sans-serif; font-weight: 700; font-size: 12.5px;
+  color: var(--text-primary, #f8fafc); letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
   display: flex; align-items: baseline; gap: 1px;
 }
-.gc-card-wt .unit { font-size: 9px; font-weight: 700; color: var(--text-tertiary, #64748b); }
-.gc-card-actions { display: flex; align-items: center; gap: 6px; }
+.gc-card-wt .unit { font-size: 10px; font-weight: 600; color: var(--text-tertiary, #64748b); }
+.gc-card-actions { display: flex; align-items: center; gap: 8px; }
+/* Weight class (Carry / Worn / Consumed): a 5px dot carries the colour and a
+   small label carries the word — an 8px uppercase tinted chip shouted a
+   secondary fact. */
 .gc-card-type {
-  font-size: 8px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
-  padding: 2px 7px; border-radius: 4px;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none;
+  padding: 0; border-radius: 0; background: none; white-space: nowrap;
 }
-.gc-card-type.base { background: rgba(6,182,212,0.08); color: var(--accent, #06b6d4); }
-.gc-card-type.worn { background: rgba(167,139,250,0.08); color: var(--accent-purple, #a78bfa); }
-.gc-card-type.cons { background: rgba(245,158,11,0.08); color: var(--warning, #f59e0b); }
+.gc-card-type::before {
+  content: ''; width: 5px; height: 5px; border-radius: 50%;
+  background: currentColor; flex: 0 0 auto;
+}
+.gc-card-type.base { background: none; color: var(--text-tertiary, #94a3b8); }
+.gc-card-type.worn { background: none; color: #c4b5fd; }
+.gc-card-type.cons { background: none; color: #fcd34d; }
 .gc-card-edit {
   font-size: 13px; cursor: pointer; opacity: 0.7; transition: all 0.15s;
   background: none; border: none; padding: 3px; border-radius: 4px;
@@ -1020,7 +1034,15 @@
   bottom: -8px;
   left: 0;
 }
-.gc-card-edit:hover { opacity: 1; background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent); }
+/* Secondary action: revealed on hover/focus like the table's, so a grid of
+   cards shows one affordance instead of N pencils. Touch has no hover — it
+   stays visible there (the whole card also opens the detail, which has Edit). */
+.gc-card-edit { opacity: 0; }
+.gc-card:hover .gc-card-edit,
+.gc-card:focus-within .gc-card-edit,
+.gc-card-edit:focus-visible { opacity: 0.7; }
+.gc-card-edit:hover { opacity: 1; background: rgba(255,255,255,0.08); }
+@media (hover: none) { .gc-card-edit { opacity: 0.6; } }
 
 /* ── TABLE VIEW ─────────────────────────────────────────────────── */
 .gc-table-wrap { padding: 0; }
@@ -1042,17 +1064,21 @@
   border-radius: 12px;
 }
 #gc-view-table.gc-table-shown { display: block; }
-.gc-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.gc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+/* Column headers: the LABEL is the header. An icon per column plus uppercase
+   plus a sort caret made a 7-column header row the busiest thing in the panel
+   (see .gc-th-ico below), so the label reads at body weight and only the
+   sorted column is emphasised. */
 .gc-table th {
-  text-align: left; font-size: 9.5px; color: var(--text-tertiary, #64748b);
-  text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800;
-  padding: 10px 12px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.1));
+  text-align: left; font-size: 10.5px; color: var(--text-tertiary, #64748b);
+  text-transform: none; letter-spacing: 0.01em; font-weight: 600;
+  padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.07);
   cursor: pointer; user-select: none; white-space: nowrap;
   transition: color 0.15s;
   vertical-align: middle;
 }
-.gc-table th:hover { color: var(--text-secondary, #94a3b8); }
-.gc-table th.sorted { color: var(--accent, #06b6d4); }
+.gc-table th:hover { color: var(--text-primary, #f8fafc); }
+.gc-table th.sorted { color: var(--text-accent, #22d3ee); }
 /* Column-header icon + label are ONE centred row (the th stays table-cell, and
    the sort caret is its ::after, so it keeps its own place in the flow). The
    mark is 1.15em of a 9.5px uppercase label — enough presence to scan the
@@ -1062,7 +1088,7 @@
   display: inline-flex; align-items: center; gap: 6px;
   vertical-align: middle;
 }
-.gc-th-ico { font-size: 1.15em; opacity: 0.8; }
+.gc-th-ico { display: none; }
 /* Sortable column-header indicator (user request: sort by any field). The
    active column shows a caret — ▲ ascending, ▼ descending — via aria-sort. */
 .gc-table th[data-sort] {
@@ -1089,22 +1115,22 @@
   border-top: 4px solid var(--accent, #06b6d4);
 }
 .gc-table td {
-  padding: 9px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   vertical-align: middle;
   transition: background 0.15s;
 }
-.gc-table tbody tr { transition: background 0.15s, box-shadow 0.15s; }
-.gc-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
-/* Row hover: a clear lift — accent-tinted background across every cell +
-   a subtle left accent bar so the row reads as interactive at a glance. */
+.gc-table tbody tr { transition: background 0.15s; }
+/* No zebra striping: the row hairline already separates rows, and alternating
+   fills on a 7-column table read as a barcode. Hover is a plain lightening of
+   the row — the pointer is the affordance, not a coloured bar. */
 .gc-table tbody tr:hover td {
-  background: color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent);
+  background: rgba(255, 255, 255, 0.04);
 }
-.gc-table tbody tr:hover td:first-child {
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent, #06b6d4) 70%, transparent);
+.gc-table tr.selected td { background: color-mix(in srgb, var(--accent, #06b6d4) 7%, transparent); }
+.gc-table tr.selected td:first-child {
+  box-shadow: inset 2px 0 0 var(--text-accent, #22d3ee);
 }
-.gc-table tr.selected td { background: color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent); }
 .gc-table td:first-child { width: 36px; }
 /* Table row affordances (checkbox + edit pencil): kept subtle until useful.
    Reveal on row hover/focus-within and keep visible when selected/checked/focused
@@ -1211,13 +1237,14 @@
   width: 32px; height: 32px; flex-shrink: 0;
   /* The cell is no longer a flex box, so the gap between the chip and the value
      is this margin (it replaces the `gap: 8px` that used to sit on the td). */
-  margin-right: 8px;
+  margin-right: 10px;
   border-radius: 9px;
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 18px;
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(167, 139, 250, 0.13) 100%);
-  border: 1px solid rgba(6, 182, 212, 0.22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  /* Neutral tile (was a cyan→violet gradient): the row's own photo/icon is the
+     colour, and a tinted plate behind it made every row a second accent. */
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   overflow: hidden;
 }
 .gc-td-name-ico--img { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.1); }
@@ -1250,7 +1277,7 @@
 .gc-td-name-inner { display: inline-flex; flex-direction: column; line-height: 1.25; }
 .gc-td-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
 .gc-td-sub {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 500;
   color: var(--text-tertiary, #64748b);
   max-width: 240px;
@@ -1258,83 +1285,89 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.gc-td-sub::before { content: '▸ '; color: var(--accent, #06b6d4); opacity: 0.7; }
-.gc-td-brand { color: var(--text-secondary, #94a3b8); }
+.gc-td-brand { color: var(--text-tertiary, #64748b); }
 .gc-td-cat { color: var(--text-secondary, #94a3b8); }
-.gc-td-wt { font-family: 'Sora', sans-serif; font-weight: 750; white-space: nowrap; text-align: right; }
+.gc-td-wt {
+  font-family: 'Sora', sans-serif; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap; text-align: right;
+}
 .gc-td-temp {
   color: var(--text-secondary, #94a3b8);
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 11.5px;
   max-width: 168px;
 }
 #gc-view-table th[data-sort="temp"],
 .gc-table .gc-td-temp {
   width: 1%;
 }
-/* Compact temperature span badge inside table temp column */
+/* Temperature cell: ONE quiet reading ("8–12°C" or "5–8°C → 8–12°C"). The
+   gradient track + "SPAN:" caption + boxed pill was three layers of chrome
+   around two numbers (user request: less dense). The cold/warm hues stay as
+   the only colour, and the caption is dropped at every width. */
 .gc-td-temp .compact-span-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 2px 6px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 750;
+  background: none;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: 11.5px;
+  font-weight: 500;
   vertical-align: middle;
 }
-.gc-td-temp .span-lbl {
-  font-size: 9px;
-  text-transform: uppercase;
-  color: var(--text-tertiary, #64748b);
-  font-weight: 800;
-  letter-spacing: 0.3px;
-}
+.gc-td-temp .span-lbl { display: none; }
 .gc-td-temp .span-gradient-track {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  background: linear-gradient(90deg, rgba(103, 232, 249, 0.18), rgba(196, 181, 253, 0.18) 35%, rgba(252, 211, 77, 0.18) 75%, rgba(248, 113, 113, 0.18));
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  padding: 1px 6px;
-  border-radius: 999px;
+  gap: 5px;
+  background: none;
+  border: none;
+  padding: 0;
+  border-radius: 0;
   min-width: 0;
 }
 .gc-td-temp .span-t-point {
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 10px;
-  font-weight: 800;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
-.gc-td-temp .span-t-point.span-cold { color: #67e8f9; }
-.gc-td-temp .span-t-point.span-warm { color: #f87171; }
-.gc-td-temp .span-arrow { font-size: 9px; color: var(--text-tertiary, #64748b); }
-@media (max-width: 900px) {
-  .gc-td-temp .span-lbl { display: none; }
-}
+.gc-td-temp .span-t-point.span-cold { color: #7dd3fc; }
+.gc-td-temp .span-t-point.span-warm { color: #fca5a5; }
+.gc-td-temp .span-arrow { font-size: 10px; color: var(--text-tertiary, #64748b); }
 .gc-td-link { text-align: center; }
+/* 28×28 — documented exception to the 44px baseline: the link is a secondary
+   per-row affordance inside an already-clickable row (the card/detail carry
+   the primary targets). It is revealed on row hover/focus so seven columns of
+   boxed icons do not outweigh the item names. */
 .gc-td-link-ico {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* 36×36 — documented exception to the 44px baseline: dense table row
-     (the row itself + the name cell are also tap targets). */
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--text-secondary, #94a3b8);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--text-tertiary, #64748b);
+  background: transparent;
+  border: 1px solid transparent;
   text-decoration: none;
-  transition: all 0.12s ease;
+  opacity: 0;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
 }
+.gc-table-row:hover .gc-td-link-ico,
+.gc-table-row:focus-within .gc-td-link-ico,
+.gc-td-link-ico:focus-visible { opacity: 1; }
+@media (hover: none) { .gc-td-link-ico { opacity: 0.75; } }
 .gc-td-link-ico:hover {
-  color: var(--accent, #06b6d4);
-  background: color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent);
-  border-color: var(--accent, #06b6d4);
+  color: var(--text-accent, #22d3ee);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 .gc-td-link-ico:focus-visible {
   outline: 2px solid var(--accent, #06b6d4);
@@ -1408,94 +1441,73 @@
 .gc-inline-editor-act--x:hover { color: var(--critical, #ef4444); border-color: var(--critical, #ef4444); }
 
 /* ── GROUP-BY headers (grid + table) ───────────────────────────────
-   Each header carries its group's canonical tint via --gc-group-tint
-   (GearTaxonomy.color for the category; see _computeGroups) — label, count
-   pill and a soft left-leaning gradient band all use it. Fallbacks keep the
-   neutral look when the group has no category (activity mode) or the bridge
-   is missing. */
+   A group header is a SECTION LABEL, not a banner. The tint survives as one
+   small mark plus the label's own weight, the gradient band and uppercase
+   tracking are gone (user request: less loud, less dense — three tinted
+   bands per screen competed with the items they described). */
 .gc-group-hdr {
   grid-column: 1 / -1;
-  display: flex; align-items: center; gap: 6px;
-  font-size: 11px; font-weight: 850; letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--gc-group-tint, #94a3b8) 82%, #fff);
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 13%, transparent),
-    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 3%, transparent) 55%,
-    transparent 80%);
-  border-radius: 8px;
-  padding: 10px 6px 6px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11.5px; font-weight: 650; letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary, #94a3b8);
+  background: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 14px 2px 7px;
 }
-.gc-group-hdr:first-child { padding-top: 2px; }
-/* Nested group headers (user request: the activity grouping reads activity →
-   category → subcategory). Depth comes from data-gc-depth: level 1 keeps the
-   full band, deeper levels step in and shrink so the hierarchy reads without
-   another tint system. */
+.gc-group-hdr::before {
+  content: ''; flex: 0 0 auto;
+  width: 6px; height: 6px; border-radius: 2px;
+  background: var(--gc-group-tint, #94a3b8);
+  opacity: 0.9;
+}
+.gc-group-hdr:first-child { padding-top: 4px; }
+/* Nested group headers step IN and step DOWN in size, nothing else: the tint
+   mark carries the family, the indent carries the depth. */
 .gc-group-hdr[data-gc-depth="2"] {
-  font-size: 10px;
-  letter-spacing: 0.3px;
-  padding: 8px 6px 4px 12px;
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 9%, transparent),
-    transparent 60%);
+  font-size: 11px;
+  padding: 10px 2px 5px 12px;
+  border-bottom-color: rgba(255, 255, 255, 0.04);
 }
 .gc-group-hdr[data-gc-depth="3"] {
-  font-size: 9.5px;
-  letter-spacing: 0.2px;
-  padding: 6px 6px 3px 24px;
-  text-transform: none;
-  /* A quieter step of the parent's tinted band: the subcategory still reads as
-     its own block without competing with the category header above it. */
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 7%, transparent),
-    transparent 55%);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 8px 2px 4px 26px;
+  border-bottom: 0;
 }
 .gc-group-hdr[data-gc-depth="3"]::before {
-  content: '▸';
-  color: var(--gc-group-tint, var(--accent, #06b6d4));
-  opacity: 0.7;
-  margin-right: 2px;
+  content: '';
+  width: 4px; height: 4px; border-radius: 50%;
+  background: var(--gc-group-tint, var(--accent, #06b6d4));
+  opacity: 0.6;
 }
+/* Count: reads as "· 3" after the label — a pill with a tinted fill + border
+   per group was the densest element on the card surface. */
 .gc-group-hdr .gc-group-count {
-  font-size: 9.5px; font-weight: 800;
-  color: var(--gc-group-tint, var(--accent, #06b6d4));
-  background: color-mix(in srgb, var(--gc-group-tint, var(--accent, #06b6d4)) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--gc-group-tint, var(--accent, #06b6d4)) 32%, transparent);
-  border-radius: 999px;
-  padding: 1px 7px;
+  font-size: 10.5px; font-weight: 600;
+  color: var(--text-tertiary, #64748b);
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
   margin-left: 2px;
 }
+.gc-group-hdr .gc-group-count::before { content: '· '; }
 .gc-group-row td { padding: 0 !important; }
 .gc-group-row:hover td { background: transparent !important; box-shadow: none !important; }
 .gc-table tbody tr.gc-group-row:nth-child(even) { background: transparent; }
-/* Specificity is load-bearing: `.gc-group-row td { padding: 0 !important }`
-   (0,1,1) outranks a bare class (0,1,0), so the DEPTH-1 header cell was losing
-   its padding AND its `border-bottom: none` to that reset — measured at 1px of
-   inset against the card edge, while depths 2/3 (their attribute selector wins)
-   showed 19/31px. The row>td compound is what puts this rule back on top. */
+/* Same treatment as the grid header, expressed as a table row: a section band
+   with a tint mark, a hairline underneath, and nothing shouting. */
 .gc-group-row td.gc-group-hdr-cell {
-  font-size: 10.5px; font-weight: 850; letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--gc-group-tint, #94a3b8) 82%, #fff);
+  font-size: 11.5px; font-weight: 650; letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary, #94a3b8);
   /* Side padding so the group label is not flush against the table card's own
-     rounded edge, and SYMMETRIC vertical padding so the band centres what it
-     holds (user request). The per-level indent ladder below is re-based on the
-     10px, so depth still reads. */
-  padding: 7px 10px !important;
-  /* A hairline closes the band, so the header reads as its own row instead of
-     bleeding into the rows above it (user request: "add some small border").
-     It is drawn on the TOP edge and inherits the group's own tint, so a nested
-     group still reads as belonging to its parent. `inset` keeps it inside the
-     cell box so it cannot shift the row's height. */
-  border-top: 1px solid color-mix(in srgb, var(--gc-group-tint, #94a3b8) 26%, transparent);
-  /* The reset above neutralised border-bottom on this cell; the group's own
-     bottom rule is the table's row separator and must not come back, or every
-     header draws a second line under itself. */
-  border-bottom: none !important;
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 12%, transparent),
-    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 2%, transparent) 60%,
-    transparent 85%) !important;
+     rounded edge. */
+  padding: 9px 12px !important;
+  border-top: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  background: rgba(255, 255, 255, 0.02) !important;
 }
 /* The cell's contents are ONE centred row — label + count pill + "+" on a
    single centre line. The td keeps display:table-cell (a flex td loses its
@@ -1503,8 +1515,14 @@
    (the grid header) parity. `gap` owns the spacing, so the children's own
    inline margins are zeroed here rather than left to stack on top of it. */
 .gc-group-hdr-in {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; align-items: center; gap: 8px;
   vertical-align: middle; max-width: 100%;
+}
+.gc-group-hdr-cell .gc-group-hdr-in::before {
+  content: ''; flex: 0 0 auto;
+  width: 6px; height: 6px; border-radius: 2px;
+  background: var(--gc-group-tint, #94a3b8);
+  opacity: 0.9;
 }
 .gc-group-hdr-in > .gc-group-count,
 .gc-group-hdr-in > .gc-add-in-group { margin-left: 0 !important; }
@@ -1521,32 +1539,32 @@
 .gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group { flex: 0 0 auto; }
 .gc-group-hdr-cell .gc-group-hdr-in > .gc-group-count { margin-left: auto !important; }
 /* Same depth ladder for the table view's header rows. */
-.gc-group-hdr-cell[data-gc-depth="2"] { font-size: 9.5px; padding: 6px 10px 6px 18px !important; }
+.gc-group-hdr-cell[data-gc-depth="2"] { font-size: 11px; padding: 8px 12px 8px 22px !important; }
 .gc-group-hdr-cell[data-gc-depth="3"] {
-  font-size: 9px; padding: 5px 10px 5px 30px !important;
-  text-transform: none;
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--gc-group-tint, #94a3b8) 7%, transparent),
-    transparent 55%) !important;
+  font-size: 10.5px; font-weight: 600;
+  padding: 7px 12px 7px 34px !important;
+  background: transparent !important;
+  border-bottom: none !important;
 }
 /* The depth-3 marker lives INSIDE the centred row (it is a flex item with the
    rest), not on the td — a ::before on the cell would sit on the text baseline
    beside the row instead of on its centre line. */
 .gc-group-hdr-cell[data-gc-depth="3"] .gc-group-hdr-in::before {
-  content: '▸';
-  color: var(--gc-group-tint, var(--accent, #06b6d4));
-  opacity: 0.7;
+  content: '';
+  width: 4px; height: 4px; border-radius: 50%;
+  background: var(--gc-group-tint, var(--accent, #06b6d4));
+  opacity: 0.6;
 }
 .gc-group-hdr-cell .gc-group-count {
-  font-size: 9.5px; font-weight: 800;
-  color: var(--gc-group-tint, var(--accent, #06b6d4));
-  background: color-mix(in srgb, var(--gc-group-tint, var(--accent, #06b6d4)) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--gc-group-tint, var(--accent, #06b6d4)) 32%, transparent);
-  border-radius: 999px;
-  padding: 1px 7px;
-  margin-left: 8px; /* breathing room between the group label and the pill
-                       (.gc-group-hdr-in's gap owns it inside the table row) */
+  font-size: 10.5px; font-weight: 600;
+  color: var(--text-tertiary, #64748b);
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin-left: 6px; /* breathing room between the group label and the count */
 }
+.gc-group-hdr-cell .gc-group-count::before { content: '· '; }
 .gc-table-edit-btn { font-size: 13px; cursor: pointer; opacity: 0.4; transition: all 0.15s; background: none; border: none; padding: 3px 6px; border-radius: 4px; color: var(--text-secondary, #94a3b8); font-family: inherit; margin: 0 !important; width: auto !important; flex: 0 0 auto; vertical-align: middle; }
 .gc-table-edit-btn:hover { opacity: 1; color: var(--accent, #06b6d4); background: rgba(255,255,255,0.06); }
 
@@ -1565,14 +1583,14 @@
   font-size: 14px;
   font-weight: 800;
   line-height: 1;
-  color: var(--accent, #06b6d4);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-secondary, #94a3b8);
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   cursor: pointer;
-  opacity: 0.65;
+  opacity: 0.5;
   vertical-align: middle;
-  transition: opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  transition: opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 .gc-group-hdr:hover .gc-add-in-group,
 .gc-group-row:hover .gc-add-in-group,
@@ -1580,9 +1598,9 @@
 .gc-add-in-group:hover,
 .gc-add-in-group:focus-visible { opacity: 1; }
 .gc-add-in-group:hover {
-  color: #fff;
-  background: color-mix(in srgb, var(--accent, #06b6d4) 22%, transparent);
-  border-color: var(--accent, #06b6d4);
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 .gc-add-in-group:focus-visible {
   outline: 2px solid var(--accent, #06b6d4);
@@ -2543,36 +2561,39 @@
 .vis-mode-toggle button:hover { color: var(--text-primary, #f8fafc); }
 .vis-mode-toggle button.active { background: color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent); color: #fff; }
 
+/* Carousel section label = the same section language as the grid/table group
+   headers: plain label, hairline to the right, "· N" count. */
 .vis-section {
   display: flex; align-items: center; gap: 8px;
-  font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase;
-  color: var(--text-secondary, #94a3b8); margin: 18px 0 12px;
+  font-size: 11.5px; font-weight: 650; letter-spacing: 0; text-transform: none;
+  color: var(--text-secondary, #94a3b8); margin: 20px 0 10px;
 }
 .vis-section:first-child { margin-top: 0; }
-.vis-section::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0.1), transparent); }
+.vis-section::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.06); }
 .vis-section-count {
-  font-family: 'Sora', sans-serif; font-size: 9.5px; font-weight: 800;
-  color: var(--accent, #06b6d4); background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
-  border-radius: 999px; padding: 2px 8px;
+  font-size: 10.5px; font-weight: 600;
+  color: var(--text-tertiary, #64748b); background: none;
+  border-radius: 0; padding: 0;
 }
+.vis-section-count::before { content: '· '; }
 
 .vis-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px;
 }
+/* Same card contract as .gc-card: one radius, one hairline, one flat surface,
+   and a hover that only changes those two values. The photo is the loud thing
+   on this card — it does not need a glow under it. */
 .vis-card {
-  position: relative; border-radius: 16px; overflow: hidden;
-  background: var(--surface, #111827);
-  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  position: relative; border-radius: 12px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: border-color 0.15s ease;
   aspect-ratio: 3 / 4;
   display: flex; flex-direction: column;
-  box-shadow: var(--shadow-card, 0 8px 32px rgba(0,0,0,0.3));
 }
 .vis-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent);
-  box-shadow: 0 16px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(6,182,212,0.2), 0 0 24px color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .vis-photo {
@@ -2591,8 +2612,8 @@
   display: flex; align-items: center; justify-content: center;
 }
 .vis-fallback-emoji {
-  font-size: 58px; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.5));
-  opacity: 0.92; transform: translateY(-6%); position: relative; z-index: 1;
+  font-size: 44px;
+  opacity: 0.9; transform: translateY(-6%); position: relative; z-index: 1;
 }
 
 .vis-chip-row {
@@ -2600,33 +2621,45 @@
   display: flex; justify-content: space-between; align-items: center;
   z-index: 2; pointer-events: none;
 }
+/* Overlay chips: one translucent dark plate for both facts, colour only in the
+   type word's dot — three saturated pill fills floating on the photo read as
+   decoration on top of content. */
 .vis-type-chip {
-  font-size: 9px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase;
-  padding: 3px 9px; border-radius: 999px; backdrop-filter: blur(8px);
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none;
+  padding: 3px 9px; border-radius: 999px;
+  background: rgba(11, 15, 26, 0.72); border: 1px solid rgba(255,255,255,0.12);
 }
-.vis-type-chip--base { color: #67e8f9; background: rgba(6,182,212,0.28); border: 1px solid rgba(6,182,212,0.5); }
-.vis-type-chip--worn { color: #d8b4fe; background: rgba(167,139,250,0.28); border: 1px solid rgba(167,139,250,0.5); }
-.vis-type-chip--cons { color: #fde68a; background: rgba(245,158,11,0.28); border: 1px solid rgba(245,158,11,0.5); }
+.vis-type-chip::before {
+  content: ''; width: 5px; height: 5px; border-radius: 50%;
+  background: currentColor; flex: 0 0 auto;
+}
+.vis-type-chip--base { color: #cbd5e1; }
+.vis-type-chip--worn { color: #c4b5fd; }
+.vis-type-chip--cons { color: #fcd34d; }
 .vis-wt-chip {
-  font-family: 'Sora', sans-serif; font-weight: 800; font-size: 10.5px;
-  color: #fff; background: rgba(11,15,26,0.72); border: 1px solid rgba(255,255,255,0.14);
-  padding: 3px 9px; border-radius: 999px; backdrop-filter: blur(8px);
+  font-family: 'Sora', sans-serif; font-weight: 700; font-size: 10.5px;
+  color: #fff; background: rgba(11,15,26,0.72); border: 1px solid rgba(255,255,255,0.12);
+  padding: 3px 9px; border-radius: 999px;
+  font-variant-numeric: tabular-nums;
 }
 
 .vis-body {
   position: relative; z-index: 2; margin-top: auto; padding: 12px 14px 14px;
 }
+/* Card-view name + meta use the SAME scale as the grid card (13px name, 11px
+   meta) so switching views changes the layout, not the typography. */
 .vis-name {
-  font-family: 'Sora', sans-serif; font-weight: 800; font-size: 14.5px; line-height: 1.2;
-  letter-spacing: -0.2px; color: var(--text-primary, #f8fafc);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 600; font-size: 13px; line-height: 1.35;
+  color: var(--text-primary, #f8fafc);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  white-space: normal; overflow: hidden; overflow-wrap: anywhere;
 }
 .vis-meta {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  margin-top: 6px; font-size: 10.5px; color: var(--text-secondary, #94a3b8);
+  margin-top: 4px; font-size: 11px; color: var(--text-secondary, #94a3b8);
 }
-.vis-sub { font-weight: 600; color: #b7c3d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vis-sub::before { content: '▸ '; color: var(--accent, #06b6d4); opacity: 0.8; }
+.vis-sub { font-weight: 500; color: var(--text-secondary, #94a3b8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vis-dot { opacity: 0.4; }
 .vis-brand { color: var(--text-tertiary, #64748b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -2661,7 +2694,9 @@
   .gc-hero:not(.gc-hero--full) { flex-wrap: wrap; }
   .gc-hero-main { flex-wrap: wrap; }
   .gc-hero-actions { width: 100%; justify-content: flex-end; }
-  .gc-grid { grid-template-columns: 1fr 1fr; }
+  /* One card per row on a phone: two 150px cards per row truncated every
+     name, and the grid is scanned by name. */
+  .gc-grid { grid-template-columns: 1fr; }
   .vis-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 400px) {
@@ -2670,15 +2705,11 @@
   .vis-toolbar { flex-direction: column; align-items: flex-start; }
 }
 
-/* ── ANIMATIONS ─────────────────────────────────────────────────── */
+/* ── ANIMATIONS ───────────────────────────────────────────────────
+   Bar fills animate because a width change is the information. Cards no
+   longer stagger in: a grid of 30 cards each fading + sliding was a page
+   load on every filter, and it is not the content's job to perform. */
 @media (prefers-reduced-motion: no-preference) {
-  .gc-card { animation: gcFadeIn 0.3s ease-out both; }
-  .gc-card:nth-child(2) { animation-delay: 0.03s; }
-  .gc-card:nth-child(3) { animation-delay: 0.06s; }
-  .gc-card:nth-child(4) { animation-delay: 0.09s; }
-  .gc-card:nth-child(5) { animation-delay: 0.12s; }
-  .gc-card:nth-child(6) { animation-delay: 0.15s; }
-  @keyframes gcFadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   .gc-bars-fill { animation: gcBarFill 0.6s ease-out both; }
   @keyframes gcBarFill { from { width: 0 !important; } }
 }

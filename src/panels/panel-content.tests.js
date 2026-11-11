@@ -6655,8 +6655,8 @@ async function runTests() {
     // hero stat pills center their children.
     const cssSrc = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(cssSrc.indexOf('.gc-td-name-ico') !== -1 && cssSrc.indexOf('width: 32px; height: 32px') !== -1
-      && cssSrc.indexOf('background: linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(167, 139, 250, 0.13) 100%)') !== -1,
-      'name-cell chip CSS is a 32px tinted tile');
+      && cssSrc.indexOf('background: rgba(255, 255, 255, 0.04)') !== -1,
+      'name-cell chip CSS is a 32px neutral tile (the row\'s photo/icon carries the colour)');
     t.assert(cssSrc.indexOf('.gc-group-hdr {') !== -1 && cssSrc.indexOf('.gc-group-row') !== -1
       && cssSrc.indexOf('gc-group-count') !== -1,
       'grid + table group-header CSS exists');
@@ -7460,10 +7460,10 @@ async function runTests() {
       && tableWrapRule.indexOf('border-radius: 12px') !== -1
       && tableWrapRule.indexOf('border: 1px solid rgba(255, 255, 255, 0.08)') !== -1,
       'table container has a card background + border + rounded corners');
-    t.assert(cssSrc.indexOf('.gc-table tbody tr:nth-child(even) { background:') !== -1
+    t.assert(cssSrc.indexOf('.gc-table tbody tr:nth-child(even) { background:') === -1
       && cssSrc.indexOf('.gc-table tbody tr:hover td {') !== -1
-      && cssSrc.indexOf('box-shadow: inset 3px 0 0') !== -1,
-      'rows have a base fill + clear hover highlight with a left accent bar');
+      && cssSrc.indexOf('box-shadow: inset 3px 0 0') === -1,
+      'rows are separated by hairlines only — no zebra fill and no accent bar; hover is a plain lightening');
     t.assert(cssSrc.indexOf('vertical-align: middle;') !== -1
       && cssSrc.indexOf('.gc-td-name') !== -1
       && cssSrc.indexOf('align-items: center') !== -1,
@@ -7489,8 +7489,8 @@ async function runTests() {
         'no name-cell special case re-declares or cancels that separator');
       t.assert(cssSrc.indexOf('border-bottom: 0 !important') === -1,
         'and the !important border clear that treated the symptom is gone');
-      t.assert(/margin-right: 8px/.test(base) === false && /\.gc-td-name-ico \{[\s\S]{0,220}?margin-right: 8px/.test(cssSrc),
-        'the chip keeps the gap the removed `gap: 8px` used to provide');
+      t.assert(/margin-right: 8px/.test(base) === false && /\.gc-td-name-ico \{[\s\S]{0,220}?margin-right: 10px/.test(cssSrc),
+        'the chip keeps (and widens) the gap the removed `gap: 8px` used to provide');
     }
     // Sticky actions: the bar sticks to the bottom of the scrollable subpanel
     // body with a backdrop gradient. Assert the declarations exist anywhere in
@@ -20065,11 +20065,11 @@ async function runTests() {
     // 1. Two-line item names WITHOUT changing the card height: the name block
     //    always reserves both lines and the footer gives that space back.
     const nameBlock = gcCss.match(/\.gc-card-name \{[^}]*\}/);
-    t.assert(!!nameBlock && /-webkit-line-clamp:\s*2/.test(nameBlock[0]) && /min-height:\s*2\.5em/.test(nameBlock[0]),
-      'a card name clamps to 2 lines and always reserves both (min-height 2.5em)');
+    t.assert(!!nameBlock && /-webkit-line-clamp:\s*2/.test(nameBlock[0]) && !/min-height/.test(nameBlock[0]),
+      'a card name clamps to 2 lines and reserves no second line (grid rows already share a height)');
     const footBlock = gcCss.match(/\.gc-card-footer \{[^}]*\}/);
-    t.assert(!!footBlock && /margin-top:\s*2px/.test(footBlock[0]) && /padding-top:\s*1px/.test(footBlock[0]),
-      'the card footer is condensed by exactly the reserved second line (card height unchanged)');
+    t.assert(!!footBlock && /margin-top:\s*auto/.test(footBlock[0]) && /padding-top:\s*8px/.test(footBlock[0]),
+      'the footer sits at the card bottom with real breathing room above its hairline');
     // Slice the rule rather than regex to its closing brace: the legacy
     // button-leak comment inside this rule contains a literal `}`.
     const editBtn = gcCss.slice(gcCss.indexOf('.gc-card-edit {'), gcCss.indexOf('.gc-card-edit::before'));
@@ -20202,8 +20202,8 @@ async function runTests() {
       'the table group header wraps label + count + "+" in one .gc-group-hdr-in row');
     const hdrIn = gcCss.match(/\.gc-group-hdr-in \{[^}]*\}/);
     t.assert(!!hdrIn && /display:\s*inline-flex/.test(hdrIn[0]) && /align-items:\s*center/.test(hdrIn[0])
-      && /gap:\s*6px/.test(hdrIn[0]) && /vertical-align:\s*middle/.test(hdrIn[0]),
-      'the header row centres label + count pill + "+" on one line (inline-flex)');
+      && /gap:\s*8px/.test(hdrIn[0]) && /vertical-align:\s*middle/.test(hdrIn[0]),
+      'the header row centres label + count + "+" on one line (inline-flex)');
     // …and in the TABLE cell those two controls hug the cell's RIGHT edge (user
     // request: "move the badge count and the + button all the way to the right").
     // The wrapper fills the band and the pill's auto margin swallows the free
@@ -20216,28 +20216,29 @@ async function runTests() {
     t.assert(/\.gc-group-hdr-cell \.gc-group-hdr-in > \.gc-add-in-group \{[^}]*flex:\s*0 0 auto/.test(gcCss),
       '…and neither control is squeezed while a long label wraps at narrow widths');
     const hdrCell = gcCss.match(/\.gc-group-row td\.gc-group-hdr-cell \{[^}]*\}/);
-    t.assert(!!hdrCell && /padding:\s*7px 10px/.test(hdrCell[0])
-      && /border-bottom:\s*none/.test(hdrCell[0]),
-      'the header cell has side padding and SYMMETRIC vertical padding (centred band)');
+    t.assert(!!hdrCell && /padding:\s*9px 12px/.test(hdrCell[0])
+      && /border-bottom:\s*1px solid/.test(hdrCell[0]),
+      'the header cell has side padding and SYMMETRIC vertical padding, closed by one hairline');
     // A hairline on the TOP edge closes the band, so the header reads as its own
     // row (user request). It must INHERIT the group tint, so a nested group
     // still reads as belonging to its parent, and it must not resurrect the
     // bottom rule the reset above deliberately removed.
-    t.assert(!!hdrCell && /border-top:\s*1px solid color-mix\(in srgb, var\(--gc-group-tint/.test(hdrCell[0]),
-      'the header cell draws a small tinted border on its top edge (got: '
+    t.assert(/\.gc-group-hdr-cell \.gc-group-hdr-in::before \{[^}]*var\(--gc-group-tint/.test(gcCss),
+      'the group is marked by a tint dot on its label row, not a tinted banner edge (got: '
         + (hdrCell ? hdrCell[0].replace(/\s+/g, ' ').slice(0, 160) : 'no rule') + ')');
-    t.assert(!!hdrCell && /border-bottom:\s*none !important/.test(hdrCell[0]),
-      'the top hairline does not resurrect the bottom rule — the row separator stays the only one');
+    t.assert(!!hdrCell && !/border-top:\s*[1-9]/.test(hdrCell[0]),
+      'the header cell draws no visible top edge — its single bottom hairline is the band separator');
     // …and it must outrank `.gc-group-row td { padding: 0 !important }`, which
     // silently stripped the depth-1 band's padding AND its border-bottom.
     t.assert(/\.gc-group-row td \{[^}]*padding:\s*0 !important/.test(gcCss)
       && /^\.gc-group-row td\.gc-group-hdr-cell \{/m.test(gcCss),
       'the depth-1 header cell outranks the group row padding reset (measured 1px inset before)');
-    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*6px 10px 6px 18px/.test(gcCss)
-      && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,120}padding:\s*5px 10px 5px 30px/.test(gcCss),
-      'the nested depths keep the indent ladder, re-based on the 10px side padding');
-    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*content:\s*'▸'/.test(gcCss),
-      'the depth-3 ▸ marker is a flex item INSIDE the centred row, not on the td baseline');
+    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*8px 12px 8px 22px/.test(gcCss)
+      && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,120}padding:\s*7px 12px 7px 34px/.test(gcCss),
+      'the nested depths keep the indent ladder, re-based on the 12px side padding');
+    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*width:\s*4px/.test(gcCss)
+      && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*border-radius:\s*50%/.test(gcCss),
+      'the depth-3 marker is a small dot INSIDE the centred row, not on the td baseline');
     t.assert(gcCss.indexOf('.gc-group-hdr-cell[data-gc-depth="3"]::before') === -1,
       'the old td-level depth-3 marker is gone (it would sit beside the row, not on its centre)');
     // ── The overflow menu's option chips, at REST ─────────────────────────
