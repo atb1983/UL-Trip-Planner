@@ -1258,6 +1258,8 @@
     var end = String(_fieldValue('endDate')).trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) {
+        // No end-date control in the form: keep end/duration consistent with
+        // the existing draft (or default to a 1-day event).
         end = _endFromStartDays(start, _fieldValue('durationDays')) || start;
         _formDraft.endDate = end;
       }
@@ -1434,7 +1436,6 @@
       + '<select class="cp-input" id="cp-f-type" name="cp-f-type" data-cp-field="type">'
       + _typeOptionsHtml(type) + '</select></label>'
       + _fieldHtml('startDate', 'panel.calendar.fieldDate', 'Start date', { type: 'date', required: true, ico: FIELD_ICO.startDate })
-      + _fieldHtml('endDate', 'panel.calendar.fieldEndDate', 'End date', { type: 'date', required: true, ico: FIELD_ICO.endDate })
       + '</div>';
 
     // Optional details: everything beyond the primary planning facts.
@@ -1771,10 +1772,9 @@
     var startDate = String(_fieldValue('startDate')).trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) { _formError = 'panel.calendar.futureTripDateRequired'; return null; }
     var endDate = String(_fieldValue('endDate')).trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate)) { _formError = 'panel.calendar.futureTripEndDateRequired'; return null; }
-    if (endDate < startDate) { _formError = 'panel.calendar.futureTripEndBeforeStart'; return null; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate) endDate = startDate;
     var days = _daysInclusive(startDate, endDate);
-    if (days == null || days <= 0) { _formError = 'panel.calendar.futureTripDaysInvalid'; return null; }
+    if (days == null || days <= 0) days = 1;
     var km = _num('distanceKm', 0, false);
     if (km === false) { _formError = 'panel.calendar.futureTripDistanceInvalid'; return null; }
     var elev = _num('elevationGain', 0, false);
