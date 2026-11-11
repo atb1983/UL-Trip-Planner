@@ -2948,16 +2948,22 @@
   }
 
   function _condensedInnerHtml() {
-    var c = _counts();
-    var rows = _digestEvents();
+    var rows = _digestEvents(); // today + active current + future, recurring series collapsed to 1
     var today = _todayMs();
-    var currentRows = [];
+    var activeRows = [];
+    var todayRows = [];
     var upcomingRows = [];
     for (var i = 0; i < rows.length; i++) {
       var rst = _classify(rows[i], today);
-      if (rst === 'current' || rst === 'today') currentRows.push(rows[i]);
-      else upcomingRows.push(rows[i]);
+      if (rst === 'current') activeRows.push(rows[i]);
+      else if (rst === 'today') todayRows.push(rows[i]);
+      else if (rst === 'future') upcomingRows.push(rows[i]);
     }
+    var currentRows = activeRows.concat(todayRows);
+    var tripsCount = rows.length; // today + active + future, without counting repeated occurrences
+    var todayActiveCount = activeRows.length + todayRows.length;
+    var upcomingCount = upcomingRows.length;
+    var secondLabel = activeRows.length ? _statusLabel('current') : _statusLabel('today');
     var html = '<div class="sheet-condensed cp-cond">'
       + '<div class="panel-condensed panel-hero-tint--cyan">'
       + '<div class="panel-condensed-header">'
@@ -2968,9 +2974,9 @@
       + '</div>'
       + '</div>'
       + '<div class="panel-mini-stats">'
-      + '<div class="panel-mini-stat"><div class="v v--accent">' + c.all + '</div><div class="l">' + _esc(_t('panel.calendar.statTrips', 'Trips')) + '</div></div>'
-      + '<div class="panel-mini-stat"><div class="v' + ((c.current || c.today) ? ' v--accent' : '') + '">' + (c.current + c.today) + '</div><div class="l">' + _esc((c.current && !c.today) ? _statusLabel('current') : _statusLabel('today')) + '</div></div>'
-      + '<div class="panel-mini-stat"><div class="v">' + c.future + '</div><div class="l">' + _esc(_t('panel.calendar.future', 'Upcoming')) + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v v--accent">' + tripsCount + '</div><div class="l">' + _esc(_t('panel.calendar.statTrips', 'Trips')) + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v' + (todayActiveCount ? ' v--accent' : '') + '">' + todayActiveCount + '</div><div class="l">' + _esc(secondLabel) + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v">' + upcomingCount + '</div><div class="l">' + _esc(_t('panel.calendar.future', 'Upcoming')) + '</div></div>'
       + '</div>';
 
     if (!rows.length) {
@@ -2980,14 +2986,12 @@
           : _t('panel.calendar.empty', 'No trips yet \u2014 plan one and it appears here.')) + '</div>'
         + '</div>';
     } else {
-      if (currentRows.length) {
-        var curGroupLabel = (function(){
-          for (var gi=0; gi<currentRows.length; gi++){ if (_classify(currentRows[gi], today)==='current') return _statusLabel('current'); }
-          return _statusLabel('today');
-        })();
+      if (activeRows.length || todayRows.length) {
+        var curGroupLabel = activeRows.length ? _statusLabel('current') : _statusLabel('today');
         html += '<div class="panel-featured">'
           + '<div class="panel-featured-title">' + _esc(curGroupLabel) + '</div>';
-        for (var ci = 0; ci < currentRows.length; ci++) html += _digestRowHtml(currentRows[ci]);
+        for (var ai = 0; ai < activeRows.length; ai++) html += _digestRowHtml(activeRows[ai]);
+        for (var ti = 0; ti < todayRows.length; ti++) html += _digestRowHtml(todayRows[ti]);
         html += '</div>';
       }
       html += '<div class="panel-featured">'
