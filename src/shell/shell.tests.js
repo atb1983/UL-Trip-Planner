@@ -1092,6 +1092,15 @@ async function runTests() {
     }
     t.assert(shellHtml.includes('id="shell"'), 'Shell.html must contain id="shell"');
     t.assert(shellHtml.includes('active-new-shell'), 'Shell.html must contain .active-new-shell CSS rule');
+    // The inspector backdrop is a frosted, cool-tinted scrim rather than flat
+    // black: the blur and tint are what make the sheet read as a layer over a
+    // live workspace. It is decorative; dismissal is duplicated by ✕.
+    t.assert(/\.rail-sheet-backdrop \{[^}]*background: rgba\(3, 7, 18, 0\.62\);[^}]*backdrop-filter: blur\(3px\)/.test(shellHtml),
+      'the inspector backdrop frosts and tints the workspace behind the sheet');
+    t.assert(/\.rail-sheet-backdrop \{\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/.test(shellHtml),
+      'the full-width mobile sheet drops the blur of its invisible backdrop');
+    t.assert(/rail-sheet-backdrop[^>]*aria-hidden="true"/.test(inspectorSrc),
+      'the backdrop is marked decorative (it has no content of its own)');
     // User request + canvas-stretch fix: the Dashboard right panel is always
     // a fixed overlay, so the inspector grid column is collapsed to 0 for the
     // whole dashboard mode (NOT gated on .inspector-open). Gating it on open

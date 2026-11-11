@@ -327,10 +327,17 @@
   .rail-sheet-backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.55);
+    /* Frosted scrim. A flat 55% black left the workspace looking like a
+       second, dead app behind the sheet; the blur recedes the canvas while
+       the cool tint (rather than neutral black) matches the sheet's glass.
+       It is also the click target that dismisses the sheet. */
+    background: rgba(3, 7, 18, 0.62);
+    -webkit-backdrop-filter: blur(3px) saturate(0.9);
+    backdrop-filter: blur(3px) saturate(0.9);
     opacity: 0;
-    transition: opacity 0.2s ease;
+    transition: opacity 0.25s ease;
     pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
   }
 
   #shell-inspector.inspector-open .rail-sheet-backdrop {
@@ -635,6 +642,10 @@
     .rail-sheet-panel {
       transition: none !important;
     }
+
+    .rail-sheet-backdrop {
+      transition: none !important;
+    }
   }
 
   /* ── Mobile/tablet inspector — PR-R4.1 ───────────────────────────
@@ -644,6 +655,13 @@
      tablet and phone widths. The backdrop provides the modal feel so
      the user understands they're in a focused panel. */
   @media (max-width: 768px) {
+    /* The sheet owns the full width here, so the backdrop is never visible:
+       drop its blur instead of compositing a full-viewport filter behind it. */
+    .rail-sheet-backdrop {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
     #shell-inspector.inspector-open {
       width: 100%;
     }

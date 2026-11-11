@@ -489,7 +489,7 @@ export class InspectorSlot {
 
     c.innerHTML = `
       <div class="rail-sheet-wrapper">
-        <div class="rail-sheet-backdrop" data-sheet-close="true"></div>
+        <div class="rail-sheet-backdrop" data-sheet-close="true" aria-hidden="true"></div>
         <div class="rail-sheet-panel" role="document">
           <div class="rail-sheet-head">
             <div class="h">
