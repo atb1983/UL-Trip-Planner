@@ -163,7 +163,7 @@
     var leftDisabled = activeOffset <= -3;
     return '<span class="lunar-nav-inline sky-nav-inline">'
       + '<button class="lunar-nav-btn sky-nav-bar-btn' + (leftDisabled ? ' sky-nav-bar-btn--disabled' : '') + '" id="sky-nav-prev" type="button" aria-label="' + S.t('panel.sky.prev', 'Previous day') + '"' + (leftDisabled ? ' disabled' : '') + '>‹</button>'
-      + '<span class="lunar-hero-day-label sky-nav-bar-label"><span aria-hidden="true">📅</span> ' + dayLabel + ' · ' + dateLabel + '</span>'
+      + '<span class="lunar-hero-day-label sky-nav-bar-label">' + dayLabel + ' · ' + dateLabel + '</span>'
       + '<button class="lunar-nav-btn sky-nav-bar-btn sky-nav-bar-btn--right" id="sky-nav-next" type="button" aria-label="' + S.t('panel.sky.next', 'Next day') + '">›</button>'
       + '</span>';
   }
