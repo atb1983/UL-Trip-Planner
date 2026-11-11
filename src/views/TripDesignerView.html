@@ -2887,11 +2887,11 @@
     border-top: none;
     border-radius: 0 0 var(--td-radius-lg) var(--td-radius-lg);
     padding: 6px 10px 6px;
-    margin-bottom: 8px;
-    /* No margin-bottom: .td-canvas-grid's 16px gap is the ONE owner of the
-       vertical space between the banner and the first form section. A margin
-       here stacked on top of it and left a dead band above the Where card
-       (user report: big gap between the presets and the form). */
+    /* The banner is OUTSIDE .td-canvas-grid now, so the grid's 16px gap no
+       longer reaches it: this margin is the ONE owner of the space between the
+       start band and the first form section. 8px left the band welded to the
+       Where card, tighter than every other gap on the canvas. */
+    margin-bottom: 16px;
     /* Anchor for the '👇 Start here' gate hint, which overlays the banner's
        top edge while it is the active starting-point gate. */
     position: relative;
@@ -3633,38 +3633,6 @@
   }
   .td-sticky-head {
     min-height: 52px;
-  }
-
-  .designer-card .quick-acts {
-    margin-left: auto;
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    /* Mockup default: nowrap (single row). 5 buttons at mockup
-       dimensions (padding 6/10 + font 10px) ≈ 280-320px which fits
-       beneath the title block on every viewport ≥ 720px.
-       On viewports < 760px the @media query below wraps the row to
-       a second line — that mirrors the mockup's narrow-screen
-       behavior. */
-    flex-direction: row;
-    flex-wrap: nowrap;
-    justify-content: flex-end;
-  }
-
-  /* Narrow-viewport polish (matches the 720px breakpoint). When .row1 has
-     wrapped because the canvas is too narrow, give .quick-acts the
-     full card width so the 5 buttons flow left-aligned across 2
-     balanced rows instead of hugging the right edge with awkward
-     trailing gaps. flex-wrap on .quick-acts itself is the safety
-     net for the ~720→~330px viewport belt where 5 × ~60px + 4 ×
-     8px = ~330px still exceeds the available width. */
-  @media (max-width: 720px) {
-    .designer-card .quick-acts {
-      width: 100%;
-      flex-wrap: wrap;
-      justify-content: flex-start;
-      margin-left: 0;
-    }
   }
 
   /* ── Quick-action buttons (.td-qa-btn is mockup .qa-btn equivalent) ── */
@@ -10736,6 +10704,9 @@
 
     // ── Quick presets ─────────────────────────────────────────────
     'designer.presets.title': { en: 'Quick Trip Presets', es: 'Preajustes rápidos' },
+    // The gate's own state (banner expanded, no starting point picked). It is
+    // chrome, not data, so it belongs in the dictionary beside the heading.
+    'designer.presets.notSet': { en: '— Not set', es: '— Sin definir' },
     'designer.presets.label': { en: 'Quick trip presets', es: 'Preajustes rápidos de viaje' },
     'designer.presets.toggleAria': { en: 'Toggle quick presets', es: 'Mostrar u ocultar preajustes' },
     // Suggested-chip names are starting-point NAMES, not data: a Spanish row
