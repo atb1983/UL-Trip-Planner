@@ -4784,19 +4784,13 @@ function mountTripDialerWidget(slotEl, props) {
     if (isPluginEnabled('travelHelper')) {
       var sosReady = readEmergencyContact();
       var sosOk = !!(sosReady && (sosReady.name || sosReady.phone));
-      var sosTxt = sosOk
-        ? _t(locale, 'dashboard.widget.tripDialer.sosReady', 'Configured ✓')
-        : _t(locale, 'dashboard.widget.tripDialer.sosNone', 'Not set');
-      // V2 value states: SOS green when configured, amber when missing; wind
-      // amber at/above 30 km/h (gust threshold), green when calm data present.
-      var sosState = sosOk ? 'is-succ' : 'is-warn';
-      // A CELL THAT STATES A GAP IS A DOOR TO CLOSING IT (user request
-      // 2026-11: "allow me to click here and change the emergency contact").
-      // The same chrome the Conditions cell uses in this grid — a real
-      // <button>, not a clickable <strong> — so Enter/Space and the focus ring
-      // come from the platform. The value stays bound inside it.
-      var sosAria = _t(locale, 'dashboard.widget.tripDialer.sosAria', 'Edit the emergency contact');
-      sosMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-sos" title="' + _esc(sosAria) + '" aria-label="' + _esc(sosAria) + '"><span class="tp-cell-lbl"><span aria-hidden="true">📡</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></button>';
+      // Hide the Emergency SOS cell once configured/completed.
+      if (!sosOk) {
+        var sosTxt = _t(locale, 'dashboard.widget.tripDialer.sosNone', 'Not set');
+        var sosState = 'is-warn';
+        var sosAria = _t(locale, 'dashboard.widget.tripDialer.sosAria', 'Edit the emergency contact');
+        sosMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-sos" title="' + _esc(sosAria) + '" aria-label="' + _esc(sosAria) + '"><span class="tp-cell-lbl"><span aria-hidden="true">📡</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></button>';
+      }
     }
     // Camp Wind is the Pitch plugin's telemetry (its wind model) — the cell
     // only renders when pitch is enabled, mirroring the gear cell gate
