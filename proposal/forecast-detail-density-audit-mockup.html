@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Forecast Detail — Density & Hierarchy Audit Mockup</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111827;
+      --surface: rgba(255,255,255,0.04);
+      --surface-2: rgba(255,255,255,0.03);
+      --border: rgba(148,163,184,0.18);
+      --border-soft: rgba(148,163,184,0.12);
+      --text: #f8fafc;
+      --text-2: #94a3b8;
+      --text-3: #64748b;
+      --accent: #06b6d4;
+      --accent-2: #22d3ee;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+      --font: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --font-head: Sora, Inter, system-ui, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: #060b14; color: var(--text); line-height: 1.4; }
+    .page { max-width: 1240px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    h1,h2,h3 { margin: 0; font-family: var(--font-head); }
+    h1 { font-size: 24px; }
+    .sub { color: var(--text-2); margin-top: 6px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+    .card { background: linear-gradient(180deg, rgba(17,24,39,0.96), rgba(15,23,42,0.96)); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    .card-hd { padding: 14px 16px; border-bottom: 1px solid var(--border-soft); display:flex; justify-content:space-between; gap:12px; align-items:center; }
+    .badge { font: 700 11px var(--mono); color: var(--text-2); background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); border-radius: 999px; padding: 4px 8px; }
+    .badge.good { color: #6ee7b7; border-color: rgba(16,185,129,.35); background: rgba(16,185,129,.08); }
+    .card-bd { padding: 16px; }
+    .note { margin-top: 14px; padding: 12px 14px; border: 1px dashed rgba(148,163,184,.28); border-radius: 12px; color: var(--text-2); font-size: 13px; background: rgba(255,255,255,.02); }
+    .note strong { color: var(--text); }
+    ul { margin: 8px 0 0 18px; padding: 0; color: var(--text-2); }
+    li { margin: 4px 0; }
+
+    /* Mock UI */
+    .phone { max-width: 420px; margin: 0 auto; background: #0f172a; border: 1px solid var(--border); border-radius: 18px; padding: 14px; display:flex; flex-direction:column; gap:12px; }
+    .row { display:flex; gap:8px; align-items:center; }
+    .between { justify-content: space-between; }
+    .pill { border:1px solid rgba(148,163,184,.22); background: rgba(255,255,255,.03); color: var(--text-2); border-radius:999px; padding:6px 10px; font:700 11px var(--font-head); }
+    .pill.active { color: var(--text); border-color: var(--accent); background: rgba(6,182,212,.14); }
+    .module { border:1px solid var(--border-soft); background: rgba(148,163,184,.055); border-radius: 12px; padding: 10px 12px; }
+    .mod-hd { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+    .mod-title { font:800 11px var(--font-head); letter-spacing:.03em; text-transform:uppercase; color: var(--text-2); }
+    .meta { font:700 10px var(--mono); color: #8494a8; }
+    .days { display:flex; gap:6px; overflow:auto; padding-bottom:2px; }
+    .day { min-width:72px; flex:0 0 72px; border:1px solid var(--border-soft); background: rgba(255,255,255,.03); border-radius:10px; padding:8px 6px; text-align:center; color:var(--text-2); }
+    .day.sel { border-color: var(--accent); background: rgba(6,182,212,.12); color: var(--text); box-shadow: inset 0 -2px var(--accent); }
+    .day .n { font:800 10px var(--font-head); text-transform:uppercase; }
+    .day .i { font-size:18px; margin:2px 0; }
+    .day .t { font:800 11px var(--mono); }
+    .hero { border:1px solid rgba(6,182,212,.28); background: linear-gradient(135deg, rgba(6,182,212,.10), rgba(20,30,50,.55)); border-radius: 14px; padding: 12px; display:grid; gap:10px; }
+    .hero-top { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+    .hero-main { display:flex; gap:10px; align-items:center; min-width:0; }
+    .hero-ico { font-size:34px; line-height:1; }
+    .hero-date { font:700 11px var(--mono); color: var(--text-2); display:flex; gap:6px; align-items:center; }
+    .today { color: var(--accent-2); background: rgba(6,182,212,.14); border:1px solid rgba(6,182,212,.35); border-radius:999px; padding:1px 7px; font-size:9px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+    .cond { font:850 17px var(--font-head); margin-top:2px; }
+    .hl { text-align:right; }
+    .hl .range { font:850 20px var(--font-head); }
+    .hl .cap { font:700 10px var(--mono); color:#8494a8; margin-top:2px; }
+    .now { display:flex; justify-content:space-between; gap:8px; align-items:center; padding-top:8px; border-top:1px solid rgba(148,163,184,.14); color: var(--text-2); font:700 10px var(--mono); }
+    .now strong { color: var(--text); font:800 13px var(--font-head); }
+    .now .left, .now .right { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .dot { width:7px; height:7px; border-radius:50%; background: var(--accent-2); box-shadow: 0 0 7px rgba(6,182,212,.7); }
+    .haz { border:1px solid rgba(239,68,68,.38); background: rgba(239,68,68,.10); border-radius:12px; padding:10px; display:grid; gap:8px; }
+    .haz-top { display:flex; gap:8px; align-items:flex-start; }
+    .sev { font:800 10px var(--mono); color:#ef4444; background: rgba(239,68,68,.18); border-radius:6px; padding:2px 6px; white-space:nowrap; }
+    .haz-t { font:800 12px var(--font); }
+    .haz-s { color: var(--text-2); font-size:11px; margin-top:2px; }
+    .actions { display:flex; gap:6px; flex-wrap:wrap; }
+    .btn { border:1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.2); color: var(--text-2); border-radius:999px; padding:5px 10px; font:800 10px var(--font); }
+    .btn.primary { color:#dffafe; border-color: rgba(6,182,212,.35); background: rgba(6,182,212,.10); }
+    .fold { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0 0; color: var(--text-2); font:800 11px var(--font-head); text-transform:uppercase; letter-spacing:.03em; }
+    .fold small { font:700 10px var(--mono); color:#8494a8; text-transform:none; letter-spacing:0; }
+    .hour-summary { color: var(--text-2); font-size:11px; margin-bottom:8px; }
+    .hours { display:flex; gap:6px; overflow:auto; }
+    .h { min-width:68px; border:1px solid var(--border-soft); background: rgba(255,255,255,.03); border-radius:8px; padding:7px 5px; text-align:center; }
+    .h .tm { font:700 10px var(--mono); color:#8494a8; }
+    .h .tp { font:800 13px var(--font-head); margin:2px 0; }
+    .h .d { font:700 10px var(--mono); color: var(--text-2); }
+    .h.peak { border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.08); }
+    .takeaway { font-size:12px; color: var(--text-2); }
+
+    .compare-list { display:grid; gap:8px; margin-top:10px; }
+    .compare-item { border:1px solid var(--border-soft); border-radius:10px; padding:10px 12px; background: rgba(255,255,255,.02); }
+    .compare-item h3 { font-size:13px; margin-bottom:4px; }
+    .compare-item p { margin:0; color: var(--text-2); font-size:13px; }
+
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>Forecast Detail — Density & Hierarchy Audit (Proposed Restructure)</h1>
+      <div class="sub">Goal: keep the same data/actions, but make the selected day easier to scan and less dense by strengthening hierarchy and progressive disclosure.</div>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <div class="card-hd">
+          <h2>Proposed selected-day layout</h2>
+          <span class="badge good">Less dense / clearer priority</span>
+        </div>
+        <div class="card-bd">
+          <div class="phone" aria-label="Proposed forecast detail mockup">
+            <div class="row between">
+              <div class="row" style="gap:6px"><span class="pill active">📍 ciudad real</span></div>
+              <span class="meta">Updated 19:26 · ↻</span>
+            </div>
+
+            <section class="module">
+              <div class="mod-hd"><div class="mod-title">5-Day Window</div><div class="meta">Tap a day</div></div>
+              <div class="days">
+                <div class="day sel"><div class="n">Today</div><div class="i">🌧️</div><div class="t">14° / 14°</div></div>
+                <div class="day"><div class="n">Thu</div><div class="i">🌧️</div><div class="t">17° / 13°</div></div>
+                <div class="day"><div class="n">Fri</div><div class="i">🌧️</div><div class="t">17° / 12°</div></div>
+                <div class="day"><div class="n">Sat</div><div class="i">☀️</div><div class="t">16° / 11°</div></div>
+                <div class="day"><div class="n">Sun</div><div class="i">☁️</div><div class="t">15° / 11°</div></div>
+              </div>
+            </section>
+
+            <section class="hero" aria-label="Selected day summary">
+              <div class="hero-top">
+                <div class="hero-main">
+                  <div class="hero-ico">🌧️</div>
+                  <div>
+                    <div class="hero-date"><span class="today">● Today</span><span>Wed 11/11</span></div>
+                    <div class="cond">Rain</div>
+                    <div class="takeaway">Heavy rain likely late tonight (peak 22:00).</div>
+                  </div>
+                </div>
+                <div class="hl">
+                  <div class="range">14° <span style="color:var(--text-2);font-size:15px">/ 14°</span></div>
+                  <div class="cap">High / Low</div>
+                </div>
+              </div>
+              <div class="now" aria-label="Current conditions, secondary">
+                <div class="left"><span class="dot" aria-hidden="true"></span><span>Now</span> <strong>14°</strong> <span>Feels 14° · Cloudy</span></div>
+                <div class="right"><span>🌧 0%</span><span>💨 10 km/h</span><span>💧 96%</span></div>
+              </div>
+            </section>
+
+            <section class="module" aria-label="Hazards">
+              <div class="mod-hd"><div class="mod-title">Weather Hazards & Alerts</div><div class="meta">1 active</div></div>
+              <div class="haz">
+                <div class="haz-top">
+                  <span class="sev">SEVERE</span>
+                  <div style="flex:1;min-width:0">
+                    <div class="haz-t">🌧️ Heavy rain · 100% · 5.4 mm</div>
+                    <div class="haz-s">Around 22:00 — expect significant rainfall.</div>
+                  </div>
+                  <span class="meta">22:00</span>
+                </div>
+                <div class="actions" aria-label="Hazard actions">
+                  <button class="btn primary" type="button">🔔 Remind me</button>
+                  <button class="btn" type="button">📅 Add to calendar</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="module" aria-label="Hourly">
+              <div class="mod-hd"><div class="mod-title">Hourly</div><div class="meta">Next hours · peak rain 22:00</div></div>
+              <div class="hour-summary">Rain builds late evening. Peak: <strong>100% / 5.4 mm at 22:00</strong>.</div>
+              <div class="hours">
+                <div class="h"><div class="tm">19:00</div><div>🌧️</div><div class="tp">14°</div><div class="d">40%</div></div>
+                <div class="h"><div class="tm">20:00</div><div>🌧️</div><div class="tp">14°</div><div class="d">65%</div></div>
+                <div class="h"><div class="tm">21:00</div><div>🌧️</div><div class="tp">14°</div><div class="d">85%</div></div>
+                <div class="h peak"><div class="tm">22:00</div><div>🌧️</div><div class="tp">14°</div><div class="d">100% · 5.4 mm</div></div>
+              </div>
+              <div class="fold"><span>Day telemetry</span><small>Rain 100% · Wind 7 km/h · Humidity 95%</small></div>
+              <div class="fold"><span>Temperature trend</span><small>Steady ~14° today</small></div>
+            </section>
+          </div>
+
+          <div class="note">
+            <strong>Key changes shown:</strong>
+            <ul>
+              <li><strong>Hero hierarchy:</strong> day condition + high/low + a one-line takeaway are primary; “Now” is secondary/lighter (still present, less dominant).</li>
+              <li><strong>Hazards actionable:</strong> primary actions visible without extra discovery; concise summary + time.</li>
+              <li><strong>Hourly scannability:</strong> short summary (“when/peak”) above chips; peak hour emphasized.</li>
+              <li><strong>Collapsed details stay informative:</strong> telemetry/trend rows show preview metadata so users know what’s inside before expanding.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-hd">
+          <h2>Audit findings & recommendations</h2>
+          <span class="badge">Prioritized</span>
+        </div>
+        <div class="card-bd">
+          <div class="compare-list">
+            <div class="compare-item">
+              <h3>1) Reduce hero density (high impact)</h3>
+              <p>Split “selected day summary” from “live now”. Keep now compact (1 line, muted) and avoid competing with the day’s high/low/condition. Add a short takeaway when hazards/peaks matter.</p>
+            </div>
+            <div class="compare-item">
+              <h3>2) Make hazards easier to act on (high impact)</h3>
+              <p>Show key actions (Remind/Add to calendar) directly on prominent alerts; keep extra detail collapsible. Use concise hazard copy: severity + what + peak/value + time.</p>
+            </div>
+            <div class="compare-item">
+              <h3>3) Improve hourly scanability (medium)</h3>
+              <p>Add a one-line summary (rain/wind window + peak) and visually mark peak/current hours. Keep horizontal scroll, but make “why scroll” obvious.</p>
+            </div>
+            <div class="compare-item">
+              <h3>4) Progressive disclosure defaults (medium)</h3>
+              <p>Expand hazards when present. Keep Telemetry/Hourly/Trend collapsible with meaningful preview meta in headers (range, peaks, time window) so collapsed state is still useful.</p>
+            </div>
+            <div class="compare-item">
+              <h3>5) Simplify repeated/verbose content (medium)</h3>
+              <p>Reduce duplicated long hazard strings across visible text/title/aria where possible; keep screen-reader labels precise but not needlessly repetitive. Prefer consistent section labels (“Hourly”, “Conditions/Telemetry”, “Temperature trend”).</p>
+            </div>
+            <div class="compare-item">
+              <h3>6) Chart & metrics clarity (low/medium)</h3>
+              <p>On small widths, reduce trend x-axis ticks and keep hi/lo annotations + range takeaway. In telemetry, emphasize primary values and de-emphasize redundant descriptors.</p>
+            </div>
+          </div>
+
+          <div class="note" style="margin-top:14px">
+            <strong>Implementation note (if applied to <code>src/views/widgets/ForecastFullWidget.mjs</code>):</strong>
+            preserve existing data contracts, fold persistence/IDs/ARIA wiring, hazard action handlers, tabpanel/tab behavior, and EN/ES strings; treat layout/copy changes as UX refinements with targeted tests/build verification.
+          </div>
+        </div>
+      </article>
+    </section>
+  </div>
+</body>
+</html>
