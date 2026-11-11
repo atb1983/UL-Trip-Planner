@@ -199,19 +199,6 @@
         + '</div>'
         + '</div>'
         + '</div>'
-        // ── Selection actions (canonical bulk bar, search moved to hero stats) ──
-        + '<div class="wg-toolbar wg-toolbar--selection">'
-        + '<div class="panel-bulk-bar gc-bulk-bar wg-bulk-bar show" id="gc-bulk-bar" aria-live="polite">'
-        + '<span class="panel-bulk-count wg-bulk-count"><span class="n" id="wg-sel-count-num">0</span> ' + S.t('widget.gallery.selected', 'selected') + '</span>'
-        + '<div class="panel-bulk-actions wg-bulk-actions">'
-        + '<button type="button" class="panel-btn panel-btn-sm panel-btn-ghost" id="wg-select-all-visible" title="' + S.t('widget.gallery.selectAllVisible', 'Select all') + '">' + S.t('widget.gallery.selectAllVisible', 'Select all') + '</button>'
-        + '<button type="button" class="panel-btn panel-btn-sm panel-btn-accent" id="wg-show-selected" disabled>' + S.t('widget.gallery.showSelected', 'Show selected') + '</button>'
-        + '<button type="button" class="panel-btn panel-btn-sm panel-btn-danger" id="wg-hide-selected" disabled>' + S.t('widget.gallery.hideSelected', 'Hide selected') + '</button>'
-        + '<span class="wg-bulk-sep" aria-hidden="true"></span>'
-        + '<button type="button" class="panel-btn panel-btn-sm panel-btn-ghost" id="wg-clear-selection" title="' + S.t('widget.gallery.clearSelection', 'Clear selection') + '">' + S.t('widget.gallery.clearSelection', 'Clear selection') + '</button>'
-        + '</div>'
-        + '</div>'
-        + '</div>'
         // ── Category / plugin filter (chips group by the current Group By
         // mode, so the header names the active grouping) ──
         + '<div class="wg-filter-label">' + (groupBy === 'plugin' ? S.t('widget.gallery.plugin', 'Plugin') : S.t('widget.gallery.category', 'Category')) + '</div>'
@@ -229,6 +216,19 @@
       + (view === 'table' ? itemsHtml : '<div class="wg-grid" id="wg-grid">' + itemsHtml + '</div>')
       + '</div>'
       + '</div>'
+      // ── Selection actions (sticky bottom bulk bar) ──
+        + '<div class="wg-toolbar wg-toolbar--selection wg-toolbar--bottom">'
+        + '<div class="panel-bulk-bar gc-bulk-bar wg-bulk-bar show" id="gc-bulk-bar" aria-live="polite">'
+        + '<span class="panel-bulk-count wg-bulk-count"><span class="n" id="wg-sel-count-num">0</span> ' + S.t('widget.gallery.selected', 'selected') + '</span>'
+        + '<div class="panel-bulk-actions wg-bulk-actions">'
+        + '<button type="button" class="panel-btn panel-btn-sm panel-btn-ghost" id="wg-select-all-visible" title="' + S.t('widget.gallery.selectAllVisible', 'Select all') + '">' + S.t('widget.gallery.selectAllVisible', 'Select all') + '</button>'
+        + '<button type="button" class="panel-btn panel-btn-sm panel-btn-accent" id="wg-show-selected" disabled>' + S.t('widget.gallery.showSelected', 'Show selected') + '</button>'
+        + '<button type="button" class="panel-btn panel-btn-sm panel-btn-danger" id="wg-hide-selected" disabled>' + S.t('widget.gallery.hideSelected', 'Hide selected') + '</button>'
+        + '<span class="wg-bulk-sep" aria-hidden="true"></span>'
+        + '<button type="button" class="panel-btn panel-btn-sm panel-btn-ghost" id="wg-clear-selection" title="' + S.t('widget.gallery.clearSelection', 'Clear selection') + '">' + S.t('widget.gallery.clearSelection', 'Clear selection') + '</button>'
+        + '</div>'
+        + '</div>'
+        + '</div>'
       // ── Footer ──
         + '<div class="wg-footer">'
         + '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + enabled.length + ' ' + S.t('widget.gallery.visible', 'visible') + '</span>'
