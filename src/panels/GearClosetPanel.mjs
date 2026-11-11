@@ -2330,15 +2330,9 @@
           + actChipsHtml
           + '</div>';
       }
-      html += '<div class="gc-toolbar-row gc-toolbar-row--secondary">'
-        + '<label class="gc-master-select-all" id="gc-master-select-all" title="' + _t('panel.gearCloset.selectAllTitle', 'Select all visible items') + '">'
-        + '<input type="checkbox" id="gc-select-all-search" aria-label="' + _t('panel.gearCloset.selectAllVisible', 'Select all visible items') + '" />'
-        + '<span>' + _t('panel.gearCloset.selectAllVisible', 'Select all visible') + '</span></label>'
-        + '<div class="gc-filter-status" id="gc-filter-status" aria-live="polite"></div>'
-        + '</div>'
-        // Active pill-driven findings filter (hero/modal pill click) — rendered
-        // by _recoApplyFindFilter with a ✕ Clear affordance; hidden by default.
-        + '<div class="gc-find-filter-bar" id="gc-find-filter-bar" hidden></div>'
+      // Active pill-driven findings filter (hero/modal pill click) — rendered
+      // by _recoApplyFindFilter with a ✕ Clear affordance; hidden by default.
+      html += '<div class="gc-find-filter-bar" id="gc-find-filter-bar" hidden></div>'
         + '</div>';
 
       // Category chips — single-line scrolling rail mirroring the optimizer's
