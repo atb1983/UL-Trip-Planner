@@ -1952,12 +1952,11 @@ async function runTests() {
       'Stats highlights strip has layout + label styles');
     t.assert(/statsHeroGlow/.test(statsCss) && /prefers-reduced-motion: reduce/.test(statsCss),
       'Stats hero glow exists and is killed under reduced motion');
-    // User request: the Achievements 'Unlocked Only' pill must fit its
-    // content, not stretch full-width. It neutralizes the legacy _forms.css
-    // `button { width:100% }` leak with an explicit width:auto (same contract
-    // as the History chip buttons).
-    t.assert(/#achievements-filter-unlocked-btn \{[\s\S]*?width:\s*auto;/.test(statsCss),
-      'the Unlocked Only filter pill nullifies the legacy button width leak (fit to content)');
+    // The hero's pills fit their labels rather than stretching: they carry the
+    // same nullification of the legacy _forms.css `button { width:100% }` leak
+    // that the retired toolbar chip needed.
+    t.assert(/\.stats-hero-pills \.stats-hero-stat \{[\s\S]*?width:\s*auto;/.test(statsCss),
+      'hero pills nullify the legacy button width leak (fit to content)');
     // User request: the category chips (🌟 Todo…) must not be pushed down by
     // the legacy _forms.css `button { margin-top:25px; width:100% }` leak.
     t.assert(/\.stats-cat-chip \{[\s\S]*?margin:\s*0;[\s\S]*?width:\s*auto;/.test(statsCss),
@@ -19827,17 +19826,14 @@ async function runTests() {
     t.assert(gridView.style.display === 'none' && listView.style.display !== 'none', 'switching to list shows list container');
     if (listChip) t.assert(listChip.getAttribute('aria-checked') === 'true' && gridChip.getAttribute('aria-checked') === 'false', 'list chip marked checked, grid chip unchecked after toggle');
 
-    // Unlocked-only filter button — ON by default for new users (2026-11)
-    const unlockFilterBtn = slot.querySelector('#achievements-filter-unlocked-btn');
-    t.assert(unlockFilterBtn !== null, 'unlocked only filter chip exists');
-    t.assert(unlockFilterBtn && unlockFilterBtn.classList.contains('active')
-      && unlockFilterBtn.getAttribute('aria-pressed') === 'true', 'unlocked filter starts active for new users');
-    if (unlockFilterBtn) {
-      unlockFilterBtn.dispatchEvent({ type: 'click' });
-      t.assert(!unlockFilterBtn.classList.contains('active'), 'unlocked filter chip toggles off');
-      unlockFilterBtn.dispatchEvent({ type: 'click' });
-      t.assert(unlockFilterBtn.classList.contains('active'), 'unlocked filter chip toggles back on');
-    }
+    // The unlocked-only filter has ONE door now: the hero's Earned pill. The
+    // toolbar chip that mirrored it was removed (same state, second control).
+    t.assert(slot.querySelector('#achievements-filter-unlocked-btn') === null,
+      'no duplicate unlocked-only chip in the toolbar');
+    const earnedPillMounted = slot.querySelector('[data-ach-quick="earned"]');
+    t.assert(earnedPillMounted !== null
+      && earnedPillMounted.getAttribute('aria-pressed') === 'true',
+      'the hero Earned pill is the filter, and starts on for a new user');
     // Persistence is a source contract (the sandbox storage swallows writes):
     // the default reads a missing key as ON and the toggle writes the choice.
     const achSrc = readSrc(path.join(__dirname, 'AchievementsPanel.mjs'), 'utf8');
@@ -19940,9 +19936,10 @@ async function runTests() {
     t.assert(/data-ach-quick="earned"[^>]*aria-pressed="true"/.test(html),
       'the hero Earned pill is a real filter, and starts pressed (new-user default)');
     t.assert(/data-ach-quick="cats"/.test(html), 'the Categories pill is a jump control');
-    t.assert(/<span class="stats-hero-stat stats-hs-cyan">/.test(html)
-      && /<span class="stats-hero-stat stats-hs-amber">/.test(html),
-      'the pills that only report a number are not buttons');
+    t.assert(html.indexOf('stats-hs-cyan') === -1,
+      'no Unlocked pill: the ring already states the percentage');
+    t.assert(/<span class="stats-hero-stat stats-hs-amber">/.test(html),
+      'the Level pill only reports a number, so it is not a button');
     t.assert(html.indexOf('Century Club — Locked, 25 / 100 km') !== -1,
       'a locked card states its progress in its accessible name');
     t.assert(/role="progressbar" aria-valuenow="25"/.test(html),
@@ -19958,22 +19955,17 @@ async function runTests() {
     win.AchievementsPanel.mount(slot, {});
     const heroPills = Array.from(slot.querySelectorAll('.stats-hero-stat'));
     const earnedPill = heroPills.find((p) => p.getAttribute('data-ach-quick') === 'earned');
-    const filterBtn = slot.querySelector('#achievements-filter-unlocked-btn');
-    t.assert(earnedPill && filterBtn, 'the Earned pill and the filter chip both mount');
-    if (earnedPill && filterBtn) {
-      // Starts ON (new-user default); the pill turns it off, the chip back on.
-      t.assert(earnedPill.getAttribute('aria-pressed') === 'true'
-        && filterBtn.classList.contains('active')
-        && filterBtn.getAttribute('aria-pressed') === 'true',
-        'the filter starts on — one state, two doors');
+    t.assert(earnedPill, 'the Earned pill mounts as the one filter control');
+    t.assert(slot.querySelector('#achievements-filter-unlocked-btn') === null,
+      'and no toolbar chip duplicates it');
+    if (earnedPill) {
+      t.assert(earnedPill.getAttribute('aria-pressed') === 'true',
+        'the filter starts on (new-user default)');
       earnedPill.dispatchEvent({ type: 'click' });
-      t.assert(earnedPill.getAttribute('aria-pressed') === 'false'
-        && !filterBtn.classList.contains('active'),
-        'pressing the pill turns the filter off through the same writer');
-      filterBtn.dispatchEvent({ type: 'click' });
-      t.assert(earnedPill.getAttribute('aria-pressed') === 'true'
-        && filterBtn.classList.contains('active'),
-        'and the chip turns it back on');
+      t.assert(earnedPill.getAttribute('aria-pressed') === 'false',
+        'pressing it turns the filter off');
+      earnedPill.dispatchEvent({ type: 'click' });
+      t.assert(earnedPill.getAttribute('aria-pressed') === 'true', '…and back on');
     }
     const chips = Array.from(slot.querySelectorAll('.stats-cat-chip'));
     const distanceChip = chips.find((c) => c.getAttribute('data-cat') === 'distance');

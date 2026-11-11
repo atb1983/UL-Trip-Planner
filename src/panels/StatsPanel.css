@@ -2,7 +2,9 @@
    StatsPanel — based on stats_panel_mockup.html + canon AGENTS.md tokens
    ═══════════════════════════════════════════════════════════════════ */
 
-.stats-data-status,.achievements-data-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700;}
+/* A permanent availability note, not an alert: no filled box, no weight — a
+   footnote above the hero instead of a banner competing with it. */
+.stats-data-status,.achievements-data-status{margin:0 12px 8px;padding:0;border-radius:0;color:var(--text-tertiary,#94a3b8);background:none;font-size:9.5px;font-weight:600;letter-spacing:.01em;}
 
 /* ── Full-width layout (no side panel — details use inspector subpanel) ── */
 /* ONE inset, no second card (user request: the panel rendered "2 outer
@@ -121,47 +123,6 @@
 }
 .stats-view-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
-/* The Achievements 'Unlocked Only' filter is a STANDALONE pill (not a
-   segmented view-toggle chip like .stats-view-chip) — it mirrors the
-   .stats-cat-chip pills beneath it so it reads as a real button. */
-#achievements-filter-unlocked-btn {
-  /* Neutralize the legacy unscoped `button { width: 100% }` leak
-     (_forms.css) so this pill shrink-fits its content instead of
-     stretching full-width inside the toolbar (user request). */
-  width: auto;
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(255,255,255,0.05);
-  color: var(--text-secondary, #94a3b8);
-  font-weight: 700;
-  font-size: 11px;
-  cursor: pointer;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  transition: all .15s ease;
-}
-#achievements-filter-unlocked-btn:hover {
-  background: rgba(255,255,255,0.09);
-  color: var(--text-primary, #f8fafc);
-  border-color: rgba(255,255,255,0.22);
-}
-#achievements-filter-unlocked-btn.active {
-  background: rgba(6,182,212,0.12);
-  color: var(--accent, #06b6d4);
-  border-color: rgba(6,182,212,0.45);
-  box-shadow: inset 0 0 0 1px rgba(6,182,212,0.20);
-}
-#achievements-filter-unlocked-btn:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4);
-  outline-offset: 2px;
-}
-
 /* ── Toolbar ────────────────────────────────────────────────────── */
 .stats-toolbar { display: flex; flex-wrap: nowrap; gap: 8px; margin-bottom: 12px; align-items: center; padding-left: 8px; padding-right: 8px; }
 /* Margin reset per AGENTS.md §3 — consistent vertical alignment */
@@ -237,8 +198,8 @@
 .stats-progress-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }
 
 /* ── Badge grid (3D Flow Cards) ─────────────────────────────────── */
-#achievements-grid-view { display: flex; flex-direction: column; gap: 12px; }
-.stats-badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+#achievements-grid-view { display: flex; flex-direction: column; }
+.stats-badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .stats-badge-card {
   position: relative;
   background: linear-gradient(160deg, #101726 0%, #090e17 100%);
@@ -269,7 +230,9 @@
 .stats-badge-card:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .stats-badge-stage {
   position: relative;
-  height: 75px;
+  /* 64px, not 75: the emblem + tag row is the whole stage, and the spare
+     strip was the tallest empty band in the panel. */
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -302,13 +265,13 @@
 }
 .stats-badge-card:hover .stats-badge-emoji { transform: scale(1.15) translateY(-2px); }
 .stats-badge-body {
-  padding: 10px 10px 6px;
+  padding: 9px 10px 4px;
   flex: 1;
 }
 .stats-badge-name { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 12.5px; margin-bottom: 3px; color: var(--text-primary, #f8fafc); }
 .stats-badge-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .stats-badge-footer {
-  padding: 6px 10px 8px;
+  padding: 4px 10px 8px;
   margin-top: auto;
 }
 .stats-badge-status {
@@ -433,10 +396,10 @@
   /* The tinted card is an object in the sheet, not the sheet itself: without
      this inset its background ran flush into the drawer's edges. */
   margin: 12px;
-  padding: 16px 16px 12px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .stats-condensed-icon { font-size: 24px; margin-bottom: 2px; display: block; }
 .stats-condensed-title { font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 850; color: var(--text-primary, #f8fafc); letter-spacing: -0.2px; }
@@ -848,8 +811,11 @@
 /* ── Hero zone + ⋯ overflow (canonical panel grammar) ────────────── */
 .stats-hero-zone {
   position: relative;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
+/* The hero's own bottom margin stacked on the zone's: 26px of air between
+   the hero and the toolbar, for two cards that belong together. */
+.stats-hero-zone .stats-hero-v2 { margin-bottom: 0; }
 .stats-hero-zone .panel-overflow-wrap {
   position: absolute;
   top: 50%;
@@ -873,6 +839,11 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
+}
+.stats-hero-pills .stats-hero-stat {
+  /* Fit the label, not the row: the legacy unscoped `button { width:100% }`
+     would otherwise stretch each pill across the hero. */
+  width: auto;
 }
 .stats-hero-stat {
   background: rgba(255, 255, 255, 0.04);

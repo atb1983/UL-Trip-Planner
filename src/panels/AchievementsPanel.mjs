@@ -343,10 +343,12 @@ function _apTripKm(rec, fallback) {
         : Math.max(0, nearest.threshold.target - stats.totalDistance);
     }
 
-    // ── Condensed view — canonical hero + metric-tile grammar (matches
-    // the Stats/Discovery/Favourites condensed pattern: tinted hero with a
-    // right-aligned level pill and progress track, then a row of mini
-    // metric tiles, statt of the older donut + separate NEXT card). ──
+    // ── Condensed view — the hero IS the digest. One tinted card: trophy,
+    // name, level pill, the unlocked ratio, the next thing that moves it, and
+    // the progress track. The old row of three metric tiles repeated the
+    // hero's own numbers (Earned, the same 6%, categories) in 60px of height,
+    // so it is gone; the full view keeps those readings where they can be
+    // read together. ──
     var html = '<div class="sheet-condensed stats-container">'
       + '<div class="achievements-data-status" role="status" aria-live="polite">'
       + _esc(_t('panel.stats.achievementsLocal', 'Progress available offline from this device'))
@@ -360,18 +362,16 @@ function _apTripKm(rec, fallback) {
       + '</div>'
       + '<div class="stats-condensed-sub">'
       +   earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.unlocked', 'unlocked')
-      +   (catMeta.total > 0 ? ' \u00B7 ' + catMeta.list.length + ' ' + _t('panel.stats.categories', 'categories') : '')
+      // ONE second clause: what unlocks the next badge. The categories count
+      // only fills in when there is no next step to state.
+      +   (nearest && nearestRemaining > 0
+        ? ' \u00B7 ' + nearestRemaining + ' ' + (nearest.threshold.type === 'trips'
+            ? (nearestRemaining === 1 ? _t('panel.stats.moreTrip', 'more trip') : _t('panel.stats.moreTrips', 'more trips'))
+            : _t('panel.stats.moreKm', 'more km'))
+          + ' ' + _t('panel.stats.toUnlock', 'to unlock') + ' ' + _esc(nearest.badge.name || nearest.badge.id)
+        : (catMeta.total > 0 ? ' \u00B7 ' + catMeta.list.length + ' ' + _t('panel.stats.categories', 'categories') : ''))
       + '</div>'
       + '<div class="stats-cd-track" role="progressbar" aria-valuenow="' + percent + '" aria-valuemin="0" aria-valuemax="100" aria-valuetext="' + _t('panel.stats.achProgressOf', '{e} of {t} unlocked').replace(/\{e\}/g, String(earnedCount)).replace(/\{t\}/g, String(totalCount)) + '" aria-label="' + _t('panel.stats.achProgress', 'Achievements progress') + '"><span class="stats-cd-fill" style="width:' + percent + '%;"></span></div>'
-      + '</div>';
-
-    // Mini metric tiles (3-across) — match the Stats condensed row
-    html += '<div class="stats-condensed-metrics">'
-      + '<div class="stats-condensed-metric stats-cm-cyan"><div class="stats-cm-val stats-cm-val-cyan">' + earnedCount + '</div><div class="stats-cm-lbl">' + _t('panel.stats.earned', 'Earned') + '</div></div>'
-      + '<div class="stats-condensed-metric stats-cm-amber"><div class="stats-cm-val stats-cm-val-amber">' + percent + '%</div><div class="stats-cm-lbl">' + _t('panel.stats.unlocked', 'Unlocked') + '</div></div>'
-      + (nearest && earnedCount < totalCount
-        ? '<div class="stats-condensed-metric stats-cm-yellow"><div class="stats-cm-val">' + nearestRemaining + '</div><div class="stats-cm-lbl">' + (nearest.threshold.type === 'trips' ? _t('panel.stats.moreTripsShort', 'more trips') : _t('panel.stats.moreKmShort', 'more km')) + '</div></div>'
-        : '<div class="stats-condensed-metric stats-cm-green"><div class="stats-cm-val stats-cm-val-green">' + totalCount + '</div><div class="stats-cm-lbl">' + _t('panel.stats.totalBadges', 'Total badges') + '</div></div>')
       + '</div>';
 
     // Empty state
@@ -396,7 +396,10 @@ function _apTripKm(rec, fallback) {
       var nb = nearest.badge;
       var nt = nearest.threshold;
       var nRemaining = nt.type === 'trips' ? Math.max(0, nt.target - stats.tripsCount) : Math.max(0, nt.target - stats.totalDistance);
-      nLabel = nRemaining + ' ' + (nt.type === 'trips' ? _t('panel.stats.moreTrips', 'more trip(s)') : _t('panel.stats.moreKm', 'more km')) + ' ' + _t('panel.stats.toUnlock', 'to unlock') + ' ' + (nb.name || nb.id);
+      var moreUnit = nt.type === 'trips'
+        ? (nRemaining === 1 ? _t('panel.stats.moreTrip', 'more trip') : _t('panel.stats.moreTrips', 'more trips'))
+        : _t('panel.stats.moreKm', 'more km');
+      nLabel = nRemaining + ' ' + moreUnit + ' ' + _t('panel.stats.toUnlock', 'to unlock') + ' ' + (nb.name || nb.id);
       nPct = Math.min(99, Math.round(nearest.progress * 100));
     }
 
@@ -417,14 +420,13 @@ function _apTripKm(rec, fallback) {
       +   '</div>'
       +   '<div class="stats-hero-body">'
       +     '<h1 class="stats-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</h1>'
-      +     '<div class="stats-sub">\u{1F3C6} ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + '</div>'
+      +     '<div class="stats-sub">' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + '</div>'
       +     '<hr class="stats-hero-divider" aria-hidden="true">'
       +     '<div class="stats-hero-pills">'
       +       '<button type="button" class="stats-hero-stat stats-hs-green" data-ach-quick="earned" aria-pressed="' + _unlockedDefault + '" title="' + _t('panel.stats.filterEarned', 'Show unlocked badges only') + '">\u{1F3C6} <strong data-count-up="' + earnedCount + '">' + earnedCount + '</strong> ' + _t('panel.stats.pillEarned', 'Earned') + '</button>'
-      // The Unlocked and Level pills only REPORT a number — they were buttons
-      // with no handler (audit): focusable, hoverable, inert. A span says the
-      // truth and cannot be tabbed to for nothing.
-      +       '<span class="stats-hero-stat stats-hs-cyan">\u{1F31F} <strong data-count-up="' + percent + '">' + percent + '%</strong> ' + _t('panel.stats.pillUnlocked', 'Unlocked') + '</span>'
+      // No Unlocked pill: the ring beside it already states the percentage,
+      // and the hero printed 6% twice, 40px apart. The remaining pills either
+      // filter (Earned) or jump (Categories); Level only reports.
       +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-ach-quick="cats" title="' + _t('panel.stats.jumpCats', 'Jump to the category filter') + '">\u{1F4CB} <strong>' + catMeta.list.length + '</strong> ' + _t('panel.stats.pillCats', 'Categories') + '</button>'
       +       (level ? '<span class="stats-hero-stat stats-hs-amber">\u{1F3C5} <strong>' + _esc(level) + '</strong> ' + _t('panel.stats.pillLevel', 'Level') + '</span>' : '')
       +     '</div>'
@@ -458,7 +460,6 @@ function _apTripKm(rec, fallback) {
       +   '<input class="stats-search-input" type="text" id="achievements-search" placeholder="' + _t('panel.stats.searchAch', 'Search achievements\u2026') + '" aria-label="' + _t('panel.stats.searchAch', 'Search achievements') + '">'
       +   '<button type="button" class="stats-search-clear" id="achievements-search-clear" hidden aria-label="' + _t('panel.stats.clearSearch', 'Clear search') + '">\u2715</button>'
       + '</div>'
-      + '<button type="button" class="stats-view-chip' + (_unlockedDefault ? ' active' : '') + '" id="achievements-filter-unlocked-btn" title="' + _t('panel.stats.unlockedOnlyTitle', 'Show unlocked badges only') + '" aria-pressed="' + _unlockedDefault + '">🏆 ' + _t('panel.stats.unlockedOnly', 'Unlocked Only') + '</button>'
       + '</div>';
 
     // ── Category Filter Chips ──
@@ -555,8 +556,9 @@ function _apTripKm(rec, fallback) {
    *  the condensed mini-track both fill from 0 → target %. */
   function _runAchProgress(slotEl, percent) {
     var rings = slotEl.querySelectorAll('[data-count-pct]');
-    var track = slotEl.querySelector('.stats-condensed-metrics') ? slotEl.querySelector('.stats-cd-fill') : null;
-    var trackEl = (track && track.parentNode && track.parentNode.classList.contains('stats-cd-track')) ? track : null;
+    // The condensed track no longer sits under a metrics row; query the
+    // track itself so the fill animation still runs.
+    var trackEl = slotEl.querySelector('.stats-cd-track .stats-cd-fill');
     if (!rings.length && !trackEl) return;
     var targets = [];
     for (var ri = 0; ri < rings.length; ri++) {
@@ -805,26 +807,18 @@ function _apTripKm(rec, fallback) {
       }
     }
 
-    var unlockFilterBtn = slotEl.querySelector('#achievements-filter-unlocked-btn');
-    // ONE state writer: the filter pill and the hero's Earned pill are two
-    // doors to the same filter, so they are never allowed to disagree about
-    // whether it is on (audit: the Earned pill was a button with no handler).
+    // ONE door, one writer: the hero's Earned pill IS the unlocked-only
+    // filter. The toolbar carried a second chip for the same state, so the
+    // two could only ever repeat each other.
     var earnedQuick = slotEl.querySelector('[data-ach-quick="earned"]');
     function setUnlockedOnly(next) {
       unlockedOnly = next === true;
-      if (unlockFilterBtn) {
-        unlockFilterBtn.classList[unlockedOnly ? 'add' : 'remove']('active');
-        unlockFilterBtn.setAttribute('aria-pressed', String(unlockedOnly));
-      }
       if (earnedQuick) earnedQuick.setAttribute('aria-pressed', String(unlockedOnly));
       try { window.localStorage.setItem('td_achievements_unlocked_only', unlockedOnly ? 'true' : 'false'); } catch (_) {}
       filterBadges();
     }
     // Apply the restored default to the freshly-rendered chrome, then filter.
     setUnlockedOnly(unlockedOnly);
-    if (unlockFilterBtn) {
-      _on(unlockFilterBtn, 'click', function () { setUnlockedOnly(!unlockedOnly); });
-    }
     if (earnedQuick) {
       _on(earnedQuick, 'click', function () { setUnlockedOnly(!unlockedOnly); });
     }
