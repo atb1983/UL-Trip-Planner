@@ -200,15 +200,17 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
   assert.strictEqual(captured.panelId, 'trip-detail', 'opens the trip-detail subpanel id');
   assert.strictEqual(captured.opts.title, 'Lake Loop', 'subpanel title is the trip name');
   assert.ok(captured.opts.props.html.includes('Lake Loop'), 'subpanel body carries the shared trip-detail HTML');
-  assert.ok(captured.opts.props.html.includes('trip-detail-share'), 'subpanel body includes the Share action');
+  var actionsHtml = String(captured.opts.footerActions || captured.opts.props.html || '');
+  assert.ok(actionsHtml.includes('trip-detail-share'), 'subpanel actions include the Share action');
   assert.strictEqual(typeof fakeBtn._fn, 'function', 'Share button gets a click handler');
-  assert.ok(captured.opts.props.html.includes('trip-detail-replan'), 'subpanel body includes the Replan action');
+  assert.ok(actionsHtml.includes('trip-detail-replan'), 'subpanel actions include the Replan action');
   assert.strictEqual(typeof fakeReplanBtn._fn, 'function', 'Replan button gets a click handler');
   // Calendar button: same subpanel, one OWNER for the event shape (the button
   // must exist and be wired, or the trip-detail surface has no export at all).
-  assert.ok(captured.opts.props.html.includes('trip-detail-calendar'),
-    'subpanel body includes the Add-to-calendar action');
+  assert.ok(actionsHtml.includes('trip-detail-calendar'),
+    'subpanel actions include the Add-to-calendar action');
   assert.strictEqual(typeof fakeCalBtn._fn, 'function', 'Add-to-calendar button gets a click handler');
+  assert.ok(actionsHtml.includes('data-trip-detail-more'), 'subpanel actions include the more-actions button');
 }
 
 // ─── Add to calendar: routes through js/trip-calendar.mjs, and refuses ──
@@ -588,7 +590,7 @@ const replanCanvas = { tagName: 'DIV' };
   const labels = {};
   win.globalRightInspector = {
     close() {},
-    openSubPanel: (id, opts) => { labels.html = opts.props.html; return { querySelector: () => null }; },
+    openSubPanel: (id, opts) => { labels.opts = opts; labels.html = String(opts.props.html || '') + String(opts.footerActions || ''); return { querySelector: () => null }; },
   };
   S.openTripDetail({ name: 'Label Check', startDate: '2026-08-23' });
   delete win.globalRightInspector;
@@ -604,6 +606,8 @@ const replanCanvas = { tagName: 'DIV' };
   // stylesheet and the e2e suite bind to.
   assert.ok(/data-trip-detail-replan="1"/.test(labels.html) && /trip-detail-replan"/.test(labels.html),
     'the data hook and class keep their original spelling so the CSS + e2e selectors do not break');
+  assert.ok(labels.opts && labels.opts.footerActions && /data-trip-detail-more/.test(labels.opts.footerActions),
+    'calendar/share actions live in the footer overflow menu');
 }
 // User report: the Hydration & Nutrition planner's "Open full planner" did
 // nothing. Its body is rebuilt on every refresh (`root.innerHTML = …`), which

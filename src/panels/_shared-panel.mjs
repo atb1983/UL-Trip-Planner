@@ -1405,14 +1405,21 @@ function _tripDetailNum(trip, keys) {
     var metaBits = [];
     if (dateLabel) metaBits.push(_esc(dateLabel));
     if (location) metaBits.push(_esc(location));
-    if (typeLabel) metaBits.push(_esc(typeLabel));
-    if (statusLabel) metaBits.push(_esc(statusLabel));
 
-    var pillHtml = '';
-    if (activity) pillHtml += '<span class="trip-detail-activity-pill">' + _tripDetailActivityEmoji(trip) + ' ' + _esc(activity) + '</span>';
-    if (!activity && typeLabel) pillHtml += '<span class="trip-detail-activity-pill">' + _esc(typeLabel) + '</span>';
-    if (remindLabel) pillHtml += '<span class="trip-detail-activity-pill">⏰ ' + _esc(remindLabel) + '</span>';
-    if (repeatLabel) pillHtml += '<span class="trip-detail-activity-pill">🔁 ' + _esc(repeatLabel) + '</span>';
+    var heroPills = [];
+    if (typeLabel) heroPills.push('<span class="trip-detail-pill">' + _esc(typeLabel) + '</span>');
+    if (statusLabel) heroPills.push('<span class="trip-detail-pill trip-detail-pill--status">' + _esc(statusLabel) + '</span>');
+    if (activity) heroPills.push('<span class="trip-detail-pill">' + _tripDetailActivityEmoji(trip) + ' ' + _esc(activity) + '</span>');
+
+    var detailChips = [];
+    if (startIso && endIso && endIso !== startIso) {
+      detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.dateRange', 'Date range')) + '</span><span class="trip-detail-chip-v">' + _esc(dateLabel) + '</span></span>');
+    } else if (startIso) {
+      detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.startDate', 'Start date')) + '</span><span class="trip-detail-chip-v">' + _esc(_tripDetailIsoToLabel(startIso)) + '</span></span>');
+    }
+    if (remindLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.reminder', 'Reminder')) + '</span><span class="trip-detail-chip-v">⏰ ' + _esc(remindLabel) + '</span></span>');
+    if (repeatLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.repeat', 'Repeat')) + '</span><span class="trip-detail-chip-v">🔁 ' + _esc(repeatLabel) + '</span></span>');
+    if (crew) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.crew', 'Crew')) + '</span><span class="trip-detail-chip-v">' + _esc(crew) + '</span></span>');
 
     var html = '<div class="trip-detail-wrap">';
     if (photo) {
@@ -1425,8 +1432,8 @@ function _tripDetailNum(trip, keys) {
       + '<div class="trip-detail-ico">' + _tripDetailActivityEmoji(trip) + '</div>'
       + '<div class="trip-detail-info">'
       +   '<div class="trip-detail-trip-name">' + _esc(name) + '</div>'
-      +   '<div class="trip-detail-trip-meta">' + metaBits.join(' · ') + '</div>'
-      +   (pillHtml ? '<div class="trip-detail-pill-row">' + pillHtml + '</div>' : '')
+      +   (metaBits.length ? '<div class="trip-detail-trip-meta">' + metaBits.join(' · ') + '</div>' : '')
+      +   (heroPills.length ? '<div class="trip-detail-pill-row">' + heroPills.join('') + '</div>' : '')
       + '</div>'
       + '</div>';
 
@@ -1440,16 +1447,7 @@ function _tripDetailNum(trip, keys) {
     }
 
     var rows = [];
-    if (typeLabel) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.type', 'Type')) + '</span><span class="trip-detail-row-v">' + _esc(typeLabel) + '</span></p>');
-    if (statusLabel) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.status', 'Status')) + '</span><span class="trip-detail-row-v">' + _esc(statusLabel) + '</span></p>');
-    if (startIso) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.startDate', 'Start date')) + '</span><span class="trip-detail-row-v">' + _esc(_tripDetailIsoToLabel(startIso)) + '</span></p>');
-    if (endIso && endIso !== startIso) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.endDate', 'End date')) + '</span><span class="trip-detail-row-v">' + _esc(_tripDetailIsoToLabel(endIso)) + '</span></p>');
-    if (dateLabel && startIso && endIso && endIso !== startIso) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.dateRange', 'Date range')) + '</span><span class="trip-detail-row-v">' + _esc(dateLabel) + '</span></p>');
-    if (activity) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.activity', 'Activity')) + '</span><span class="trip-detail-row-v">' + _esc(activity) + '</span></p>');
-    if (location) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.location', 'Location')) + '</span><span class="trip-detail-row-v">' + _esc(location) + '</span></p>');
-    if (remindLabel) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.reminder', 'Reminder')) + '</span><span class="trip-detail-row-v">' + _esc(remindLabel) + '</span></p>');
-    if (repeatLabel) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.repeat', 'Repeat')) + '</span><span class="trip-detail-row-v">' + _esc(repeatLabel) + '</span></p>');
-    if (crew) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">' + _esc(t('panel.tripDetail.crew', 'Crew')) + '</span><span class="trip-detail-row-v">' + _esc(crew) + '</span></p>');
+    if (detailChips.length) rows.push('<div class="trip-detail-chip-grid">' + detailChips.join('') + '</div>');
     if (notes) rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l">' + _esc(t('panel.tripDetail.notes', 'Notes')) + '</div><div class="trip-detail-notes-v">' + _esc(notes) + '</div></div>');
 
     // Weather & conditions recap
@@ -2055,7 +2053,7 @@ function _tripDetailNum(trip, keys) {
       ? '▶ ' + _esc(t('panel.history.resumeTrip', 'Resume trip'))
       : '🚀 ' + _esc(t('panel.history.replan', 'Start trip'));
     var moreLabel = t('panel.tripDetail.moreActions', 'More actions');
-    html += '<div class="trip-detail-actions" data-trip-detail-actions="1">'
+    var actionsHtml = '<div class="trip-detail-actions" data-trip-detail-actions="1">'
       + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">' + startLabel + '</button>'
       + '<div class="trip-detail-actions-more">'
       +   '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-more" data-trip-detail-more="1" aria-haspopup="menu" aria-expanded="false" aria-label="' + _esc(moreLabel) + '" title="' + _esc(moreLabel) + '">⋯</button>'
@@ -2070,9 +2068,12 @@ function _tripDetailNum(trip, keys) {
     var overlay = inspector.openSubPanel('trip-detail', {
       title: tripDisplayName(trip),
       icon: '📚',
-      props: { html: html, trip: trip }
+      props: { html: html, trip: trip },
+      footerActions: actionsHtml
     });
     if (overlay) {
+      var bodyEl = overlay.querySelector('.insp-subpanel-body');
+      if (bodyEl && bodyEl.classList) bodyEl.classList.add('insp-subpanel-body--trip-detail');
       var moreBtn = overlay.querySelector('[data-trip-detail-more]');
       var menu = overlay.querySelector('[data-trip-detail-menu]');
       var moreWrap = overlay.querySelector('.trip-detail-actions-more');
