@@ -1511,32 +1511,92 @@
     html += '</ul>';
     return nav + html;
   }
-  function _liveActiveTripMatchesEvent(ev) {
+  // What the browser knows about the ONE trip that is running, as a set of ids
+  // rather than a single field. The old check read `draft.sourcePlannedTripId`
+  // and the draft's own id only, so it could not recognise a trip started from
+  // a LOGGED record (linked by sourceLoggedTripId / linkedLogId), and it
+  // required the shell to be in 'deployed' — which is false while the user is
+  // reading the calendar, i.e. exactly when the row has to offer "Resume".
+  // A running trip is now identified by the persisted confirmation state plus
+  // the draft, whichever ids either carries.
+  function _readActiveTripIdentity() {
+    var out = { ids: {}, occ: '', active: false };
     try {
-      if (typeof window === 'undefined') return false;
-      var mode = window.globalShellMode;
-      var deployed = !!(mode && typeof mode.get === 'function' && mode.get() === 'deployed');
-      if (!deployed) return false;
+      if (typeof window === 'undefined') return out;
+      var cs = null;
+      try {
+        var raw = window.localStorage && window.localStorage.getItem('td_active_trip_confirm_state');
+        if (raw) cs = JSON.parse(raw);
+      } catch (_) { cs = null; }
+      if (cs && (cs.tripState === 'active' || cs.tripState === 'pre-deploy')) out.active = true;
       var draft = null;
       if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
       else if (typeof window.globalGetDesignerDraft === 'function') draft = window.globalGetDesignerDraft();
-      if (!draft || typeof draft !== 'object') return false;
-      var srcId = String(draft.sourcePlannedTripId || draft.plannedTripId || '').split('@occ@')[0].trim();
-      var srcOcc = String(draft.sourceOccurrenceDate || draft.occurrenceKey || draft.occurrenceDate || '').trim();
-      var evBase = String((ev && (ev.baseId || (ev.trip && (ev.trip.id || ev.trip.tripId || ev.trip._id)))) || '').split('@occ@')[0].trim();
-      var evOcc = String((ev && (ev.occurrenceKey || ev.occurrenceDate)) || '').trim();
-      if (srcId && evBase && srcId === evBase) {
-        if (!srcOcc || !evOcc) return true;
-        return srcOcc === evOcc;
+      var mode = window.globalShellMode;
+      var deployed = !!(mode && typeof mode.get === 'function' && mode.get() === 'deployed');
+      if (deployed && draft && typeof draft === 'object') out.active = true;
+      var addIds = function (obj) {
+        if (!obj || typeof obj !== 'object') return;
+        for (var k in obj) {
+          if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+          if (!/id$/i.test(k)) continue;
+          var v = obj[k];
+          if (typeof v !== 'string' && typeof v !== 'number') continue;
+          var base = String(v).split('@occ@')[0].trim();
+          if (base) out.ids[base] = true;
+        }
+      };
+      addIds(cs);
+      addIds(draft);
+      if (draft && typeof draft === 'object') {
+        addIds(draft.trip);
+        addIds(draft.source);
       }
-      // Fallback: active draft id matches this event id.
-      var draftId = String(draft.id || draft.tripId || draft._id || '').trim();
-      if (draftId && ev && draftId === String(ev.id || '').trim()) return true;
-      return false;
+      var occ = '';
+      var objs = [draft, cs, draft && draft.trip, draft && draft.source];
+      for (var i = 0; i < objs.length && !occ; i++) {
+        var o = objs[i];
+        if (!o || typeof o !== 'object') continue;
+        occ = String(o.sourceOccurrenceDate || o.occurrenceKey || o.occurrenceDate || '').trim();
+      }
+      out.occ = occ;
+      return out;
+    } catch (_) { return { ids: {}, occ: '', active: false }; }
+  }
+
+  function _liveActiveTripMatchesEvent(ev) {
+    try {
+      if (!ev) return false;
+      var st = _readActiveTripIdentity();
+      var tr = ev.trip || {};
+      var cands = [ev.id, ev.baseId, ev.sourcePlannedTripId, ev.sourceLoggedTripId,
+        ev.loggedTripId, ev.plannedTripId,
+        tr.id, tr.tripId, tr._id, tr.linkedLogId, tr.sourcePlannedTripId,
+        tr.plannedTripId, tr.sourceLoggedTripId, tr.loggedTripId];
+      var matched = false;
+      for (var i = 0; i < cands.length; i++) {
+        var base = String(cands[i] == null ? '' : cands[i]).split('@occ@')[0].trim();
+        if (base && st.ids[base]) { matched = true; break; }
+      }
+      if (!matched) return false;
+      // A recurring occurrence is only the running one when the dates agree.
+      var evOcc = String(ev.occurrenceKey || ev.occurrenceDate || ev.sourceOccurrenceDate || '').trim();
+      if (!evOcc && String(ev.id || '').indexOf('@occ@') !== -1) {
+        evOcc = String(String(ev.id).split('@occ@')[1] || '').trim();
+      }
+      if (st.occ && evOcc && st.occ !== evOcc) return false;
+      return st.active;
     } catch (_) { return false; }
   }
   function _isActiveTripEvent(ev) {
     if (!ev) return false;
+    // A LIVE running trip outranks the date classification. A scheduled item
+    // for today is classed 'today' (not 'current'), and a trip started from a
+    // logged record is classed 'past' — so the old status-only check left the
+    // row reading "Planned" with an Edit action while that very trip was
+    // running, and the user could not resume it from the calendar (report:
+    // "it is currently the active trip ... not detecting it").
+    if (_liveActiveTripMatchesEvent(ev)) return true;
     var st = _classify(ev, _todayMs());
     if (st === 'current') {
       // For planned records, "current" via explicit inProgress/active status
