@@ -206,10 +206,17 @@ async function runTests() {
     const mockData = { phase: 'full moon', illumination: 98, nextPhase: 'waning gibbous', nextDate: 'Waning gibbous · Jan 25' };
     sb.sandbox.window.mountLunarPhaseWidget(slot, { data: mockData });
     const nodes = slot.querySelectorAll('[data-bind="lunar-illumination"]');
-    t.assert(nodes.length === 3,
-      'template has 3 illumination bind targets (header meta, mini preview, hero copy) — got ' + nodes.length);
+    // One figure per STATE, not four at once: mini preview (collapsed) and the
+    // hero copy (expanded). The header meta and the floating badge on the ring
+    // restated the same number and are gone.
+    t.assert(nodes.length === 2,
+      'template has 2 illumination targets (mini preview, hero copy) — got ' + nodes.length);
     const allSet = nodes.every((n) => n.textContent === '98%');
     t.assert(allSet, 'every illumination target is set to the value (no "--%" placeholder survives)');
+    t.assert(slot._innerHTML.indexOf('lunar-orb-pct') === -1,
+      'the ring no longer repeats the percentage in a floating badge');
+    t.assert((mjsSrc.match(/BaseWidget\.header\('🌙', 'Lunar Phase', null/g) || []).length === 2,
+      'neither header template repeats the illumination beside the title');
   });
 
   await tester.group('unmountLunarPhaseWidget clears the slot', (t) => {

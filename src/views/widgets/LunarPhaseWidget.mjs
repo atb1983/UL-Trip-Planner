@@ -49,8 +49,6 @@
     // Track + fill use stroke-dasharray/stroke-dashoffset against `pathLength="100"`,
     // so JS only needs to set stroke-dashoffset = (100 - illum).
     + '.lunar-orb-ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible}'
-    + '.lunar-orb-pct{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;justify-content:center;padding:3px 8px;border-radius:99px;border:1px solid rgba(167,139,250,0.45);background:rgba(7,10,19,0.78);backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(0,0,0,0.35)}'
-    + '.lunar-orb-pct strong{font-family:Sora,sans-serif;font-weight:850;font-size:11px;color:rgba(255,255,255,0.96);font-variant-numeric:tabular-nums;letter-spacing:.3px}'
     + '.lunar-emoji-wrap .lunar-stars::before' + String.fromCharCode(123) + 'content:' + String.fromCharCode(39,39) + ';position:absolute;inset:-10px;background:transparent;box-shadow:'
       + '8px 12px 0 0 rgba(255,255,255,0.5),'
       + '52px 18px 0 0 rgba(255,255,255,0.3),'
@@ -89,7 +87,7 @@
     + '.lunar-empty{padding-bottom:8px;text-align:center}'
     + '.lunar-empty-text{font-size:11px;color:var(--text-tertiary,#64748b)}'
     // Reduced-motion: kill animations
-    + '@media (max-width:420px){.lunar-hero-card{gap:10px;padding:10px}.lunar-emoji-wrap{width:68px;height:68px}.lunar-emoji-wrap .lunar-emoji{font-size:34px}.lunar-orb-pct{bottom:4px;font-size:9.5px}.lunar-next-card{min-width:78px;padding-inline:7px}.lunar-phase-name{font-size:14px}.lunar-illum-copy strong{font-size:15px}}'
+    + '@media (max-width:420px){.lunar-hero-card{gap:10px;padding:10px}.lunar-emoji-wrap{width:68px;height:68px}.lunar-emoji-wrap .lunar-emoji{font-size:34px}.lunar-next-card{min-width:78px;padding-inline:7px}.lunar-phase-name{font-size:14px}.lunar-illum-copy strong{font-size:15px}}'
     + '@media (prefers-reduced-motion:reduce){.lunar-emoji-wrap .lunar-stars::before,.lunar-emoji-wrap .lunar-stars::after,.lunar-emoji-wrap .lunar-emoji{animation:none!important;transition:none!important}}';
 
   var LUNAR_EMOJI = {
@@ -102,8 +100,10 @@
     'last quarter': '🌗',
     'waning crescent': '🌘',
   };  var POPULATED_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🌙', 'Lunar Phase',
-      '<span data-bind="lunar-illumination">--%</span>',
+    // No header meta: the illumination is the card's own number, stated once —
+    // by the mini preview when collapsed and by the hero copy when expanded.
+    // Repeating it beside the title made the same 4% appear 3–4 times.
+    var h = window.BaseWidget.header('🌙', 'Lunar Phase', null,
       { titleId: 'lunar-phase-widget-title', i18nKey: 'widget.title.lunarPhase' });
     return '<style>' + LUNAR_CSS + '</style>' + window.BaseWidget.container(
       h +
@@ -128,7 +128,6 @@
               '<circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="3"/>'+
               '<circle data-bind="lunar-orb-ring-fill" cx="50" cy="50" r="46" fill="none" stroke="url(#lunarRingGrad)" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 50 50)" style="filter:drop-shadow(0 0 4px rgba(6,182,212,0.55))"/>'+
             '</svg>'+
-            '<div class="lunar-orb-pct" aria-hidden="true"><strong data-bind="lunar-orb-pct">--%</strong></div>'+
           '</div>'+
           '<div class="lunar-hero-content">'+
             '<div class="lunar-eyebrow" data-i18n="dashboard.widget.lunar.current">Current phase</div>'+
@@ -232,8 +231,8 @@
     var emoji = LUNAR_EMOJI[phaseKey] || '🌙';
     var setText = function (sel, val) {
       // data-bind="<sel>" may appear multiple times in the template
-      // (header meta, mini preview, hero copy) — fill ALL of them, not
-      // just the first match, so no "--%" placeholder survives.
+      // (mini preview, hero copy) — fill ALL of them, not just the first
+      // match, so no "--%" placeholder survives.
       var els = slotEl.querySelectorAll('[data-bind="' + sel + '"]');
       if (els && els.length) {
         for (var i = 0; i < els.length; i++) {
@@ -282,13 +281,11 @@
     var bar = slotEl.querySelector('[data-bind="lunar-illum-bar"]');
     var barFill = slotEl.querySelector('[data-bind="lunar-illum-bar-fill"]');
     var ringFill = slotEl.querySelector('[data-bind="lunar-orb-ring-fill"]');
-    var orbPct = slotEl.querySelector('[data-bind="lunar-orb-pct"]');
-    if (barFill || ringFill || orbPct) {
+    if (barFill || ringFill) {
       var safeIllum = Math.max(0, Math.min(100, Number(data.illumination) || 0));
       if (barFill && barFill.style) barFill.style.width = safeIllum + '%';
       if (bar && bar.setAttribute) bar.setAttribute('aria-valuenow', String(safeIllum));
       if (ringFill && ringFill.setAttribute) ringFill.setAttribute('stroke-dashoffset', String(100 - safeIllum));
-      if (orbPct) orbPct.textContent = safeIllum + '%';
     }
 
   }
