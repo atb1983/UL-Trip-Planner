@@ -1065,22 +1065,18 @@
     letter-spacing: 0.5px;
     text-transform: uppercase;
   }
-  /* Day index + weekday on ONE line (user request): "D1 WED". The chip used to
-     carry the weekday, the month AND the date, which made the row taller/wider
-     than the selector earns — the exact date is in the chip's accessible name
-     and in the conditions under it. Both type sizes were shaved 1px with the
-     strip's box, so the DAY INDEX stays the chip's loud element and the
-     weekday stays a quiet second read. */
-  .td-env-day-idx {
-    font-size: 10px;
-    font-weight: 800;
-  }
+  /* ONE label per day chip — the weekday (user request 2026-11: "we could
+     condense this a bit"). "D1 WED" said one fact twice: the ordinal is already
+     the card's own scope caption ("Day 1") as soon as that day is selected, and
+     the exact date rides the chip's accessible name, so the chip keeps the one
+     word only it can show. With the second span gone the size moves UP from the
+     retired quiet read: the weekday is now the chip's whole label. */
   .td-env-day-name {
-    font-size: 7px;
+    font-size: 8px;
     font-weight: 800;
     letter-spacing: 0.5px;
     text-transform: uppercase;
-    opacity: 0.75;
+    opacity: 0.9;
   }
 
   /* ── v2: Forecast-location chips (inside the merged freshness +

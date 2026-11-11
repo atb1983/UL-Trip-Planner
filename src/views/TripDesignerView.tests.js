@@ -11794,13 +11794,17 @@ async function runTests() {
     // date spans are gone — a three-span chip needed more height than this
     // selector earns, and the exact date still rides the accessible name.
     const dayChip = strip && strip._children[2];
-    t.assert(!!dayChip && dayChip._children.length === 2
-      && dayChip._children[0].className === 'td-env-day-idx'
-      && dayChip._children[0].textContent === 'D1'
-      && dayChip._children[1].className === 'td-env-day-name'
-      && String(dayChip._children[1].textContent).length > 0,
-      'a day chip is "D<n> + weekday" on ONE line (got '
+    t.assert(!!dayChip && dayChip._children.length === 1
+      && dayChip._children[0].className === 'td-env-day-name'
+      && String(dayChip._children[0].textContent).length > 0,
+      'a day chip is ONE word — the weekday (got '
         + JSON.stringify(dayChip && dayChip._children ? dayChip._children.map(function (c) { return c.textContent; }) : null) + ')');
+    // The width it gave back is the ordinal, and the ordinal did not leave the
+    // control: the accessible name leads with the SAME "Day n" the card's scope
+    // caption uses, then the exact date and that day's rain.
+    t.assert(/^Day 1 \u00B7 /.test(String(dayChip && dayChip.getAttribute('aria-label'))),
+      'the visible word does not lose the ordinal: the name leads with "Day 1" (got '
+        + String(dayChip && dayChip.getAttribute('aria-label')) + ')');
     t.assert(!/\.td-env-day-month\s*\{|td-env-day-month/.test(htmlSrc)
       && !/td-env-day-num/.test(htmlSrc),
       'the month/date spans and their rules are gone from the card too');
@@ -11831,13 +11835,13 @@ async function runTests() {
     const scopePad = pxIn(ruleOf('\\.td-env-day-chip--now,'), 'padding');
     t.assert(scopePad !== null && scopePad <= 2,
       'the two scope chips are no taller than the canonical pill (got ' + scopePad + 'px)');
-    // The type hierarchy survives the shave: the day index stays the loud
-    // element, the weekday stays a quiet second read, and neither grows.
-    const idxPx = pxIn(ruleOf('\\.td-env-day-idx\\s*\\{'), 'font-size');
+    // ONE type size now: the weekday IS the chip label, so it grows from the
+    // retired quiet second read and still stays at or under its compacted size.
     const namePx = pxIn(ruleOf('\\.td-env-day-name\\s*\\{'), 'font-size');
-    t.assert(idxPx !== null && namePx !== null && idxPx > namePx && idxPx <= 10 && namePx <= 8,
-      'the day index outranks the weekday, both at or under their compacted size (got index '
-        + idxPx + 'px, weekday ' + namePx + 'px)');
+    t.assert(namePx !== null && namePx <= 8,
+      'the weekday alone carries the chip label at or under its compacted size (got ' + namePx + 'px)');
+    t.assert(!/\.td-env-day-idx\s*\{/.test(htmlSrc),
+      'and the index rule is gone with the span it dressed');
     t.assert(strip && strip._children[1] && strip._children[1]._children[0]
       && strip._children[1]._children[0].getAttribute('data-i18n') === 'designer.env.day.all'
       && strip._children[1]._children[0].textContent === 'Trip',
@@ -12159,8 +12163,9 @@ async function runTests() {
         + day1Aria + '\u201D; chips=' + JSON.stringify(chips.map(function (c) {
           return String(c.getAttribute && c.getAttribute('data-date') || '');
         })) + ')');
-    t.assert(day1Chip && day1Chip._children.length === 2,
-      'the chip\u2019s VISIBLE label stays one line (D2 + weekday)');
+    t.assert(day1Chip && day1Chip._children.length === 1
+      && day1Chip._children[0].className === 'td-env-day-name',
+      'the chip\u2019s VISIBLE label stays ONE word (the weekday; the ordinal rides the name)');
 
     // ── An unlikely but heavy block is its own hazard row ───────────────────
     const allRisks = sb.sandbox.tdEnvWeatherRisks(st, wx) || [];
