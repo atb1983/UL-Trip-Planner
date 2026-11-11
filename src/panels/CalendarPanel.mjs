@@ -1297,7 +1297,7 @@
         + '<span class="cp-agenda-main">'
         + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
         + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
-        + '<span class="cp-agenda-badge cp-badge--' + stClass + '">' + _esc(_statusLabel(displaySt)) + '</span>'
+        + '<span class="cp-agenda-badge cp-badge--' + stClass + (isLogged && stClass === 'past' ? ' cp-trip--logged' : '') + '">' + _esc(_statusLabel(displaySt)) + '</span>'
         + prefixBadges
         + _remindBadge(ev)
         + '</button>'
@@ -1449,11 +1449,11 @@
           if (isLogged) prefixBadges += '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>';
           else if (ev.planned) prefixBadges += '<span class="cp-agenda-badge cp-badge--planned">' + _esc(_t('panel.calendar.planned', 'Planned')) + '</span>';
         }
-        html += '<div class="cp-daypanel-row' + (isLogged ? ' cp-trip--logged' : '') + (isActive ? ' cp-trip--active' : '') + '">'
+        html += '<div class="cp-daypanel-row cp-st--' + stClass + (isLogged ? ' cp-trip--logged' : '') + (isActive ? ' cp-trip--active' : '') + '">'
           + '<button type="button" class="cp-daypanel-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + _actIco(ev.activity)
-          + '<span class="cp-pill-dot cp-st--' + (isActive ? 'current' : stClass) + ' ' + _colorClass(ev) + '" aria-hidden="true"></span>'
+          + '<span class="cp-pill-dot cp-st--' + (isActive ? 'current' : stClass) + ' ' + _colorClass(ev) + (isLogged ? ' cp-trip--logged' : '') + '" aria-hidden="true"></span>'
           + '<span class="cp-daypanel-main">'
           +   '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
           +   (metaParts.length ? '<span class="cp-daypanel-meta">' + metaParts.join(' · ') + '</span>' : '')
