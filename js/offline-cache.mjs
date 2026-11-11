@@ -61,7 +61,9 @@
 // changes sw.js's bytes — it imports this constant — so the corrected policy is
 // picked up. RULE: any edit to the tile/connect hosts that the worker fetches
 // needs a bump here.
-var CACHE_VERSION = '2026-11-03a';    // bump: a mixed module graph, not a code defect
+// 2026-11-11a publishes the Insights simplification and the trip-score
+// forecast-source fix to workers still holding the previous build's modules.
+var CACHE_VERSION = '2026-11-11a';    // bump: a mixed module graph, not a code defect
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
