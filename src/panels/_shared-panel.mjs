@@ -1770,9 +1770,9 @@ function _tripDetailNum(trip, keys) {
    *     staleness rules (`RouteUiHelpers.resolveActiveRoute`), the hydrator
    *     restores no routeId, and "Load a route" from Saved Routes is the flow
    *     that owns it — and the offline window it warms.
-   *   - the DATES: the designer's default start is deliberate; re-planning
-   *     last spring's trip must not schedule the new one in the past.
-   *   - the NAME: a re-planned trip is a new trip and gets its own.
+   *
+   * Carried when present (best effort): name, start/end date, and description/notes,
+   * so starting from an event/trip can prefill the designer.
    */
   function tripDesignerSeed(record) {
     var seed = {};
@@ -1841,6 +1841,16 @@ function _tripDetailNum(trip, keys) {
     var km = _spTripKm(record, null);
     if (km === null) km = num(mp.estimatedDistance);
     if (km !== null && km > 0) seed.estimatedDistance = km;
+    // When starting a trip from an event, carry the event name, start date,
+    // and description/notes so the designer opens prefilled.
+    var tripName = str(record.tripName, record.name, record.title, mp.tripName, mp.name, mp.title);
+    if (tripName) seed.tripName = tripName;
+    var startDate = str(record.startDate, record.date, record.start, mp.startDate);
+    if (startDate) seed.startDate = startDate;
+    var endDate = str(record.endDate, mp.endDate);
+    if (endDate) seed.endDate = endDate;
+    var notes = str(record.description, record.notes, record.note, mp.description, mp.notes, mp.note);
+    if (notes) seed.notes = notes;
     // Planned-event linkage: when starting from a calendar/planned event, carry
     // its identity so completion can resolve the source intent (not duplicate).
     var sourcePlannedTripId = str(record.sourcePlannedTripId, record.plannedTripId, mp.sourcePlannedTripId);

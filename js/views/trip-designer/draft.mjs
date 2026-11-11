@@ -556,18 +556,42 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
     tdHydrateCustomPack(canvasEl, st);
   }
 
-  // When — duration + shape (chips + state via the canonical setter).
+  // When — start date first when provided (before duration/shape restore).
+  if (draft.startDate) {
+    st.startDate = String(draft.startDate);
+    try {
+      var sdInput = canvasEl.querySelector('#td-start-date, [data-td-start-date], input[name="startDate"]');
+      if (sdInput) sdInput.value = st.startDate;
+    } catch (_) {}
+  }
+  // Duration + shape (chips + state via the canonical setter).
   if (typeof draft.durationDays === 'number') {
     tdRestoreDuration(canvasEl, draft, draft.durationDays);
+  } else if (draft.startDate && draft.endDate && /^\d{4}-\d{2}-\d{2}$/.test(String(draft.startDate)) && /^\d{4}-\d{2}-\d{2}$/.test(String(draft.endDate))) {
+    try {
+      var sMs = Date.parse(String(draft.startDate) + 'T00:00:00');
+      var eMs = Date.parse(String(draft.endDate) + 'T00:00:00');
+      if (isFinite(sMs) && isFinite(eMs) && eMs >= sMs) {
+        var days = Math.max(1, Math.round((eMs - sMs) / 86400000) + 1);
+        tdRestoreDuration(canvasEl, draft, days);
+      }
+    } catch (_) {}
   }
 
-  // Details — distance + trip name.
+  // Details — distance + trip name + notes/description.
   if (typeof draft.estimatedDistance === 'number' && draft.estimatedDistance > 0) {
     st.distance = draft.estimatedDistance;
     tdSetDistanceValue(canvasEl, st.distance);
   }
   // Name + its provenance flag, together (tdRestoreTripName).
   if (typeof tdRestoreTripName === 'function') tdRestoreTripName(canvasEl, draft);
+  if (draft.notes) {
+    st.notes = String(draft.notes);
+    try {
+      var notesInput = canvasEl.querySelector('#td-notes, [data-td-notes], textarea[name="notes"]');
+      if (notesInput) notesInput.value = st.notes;
+    } catch (_) {}
+  }
 
   // Completion refresh. Suppress the amber flash — a prefill is not a
   // manual edit (same as the draft resume path).
