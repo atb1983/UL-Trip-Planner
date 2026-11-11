@@ -9,15 +9,16 @@
 
 /* ── Condensed drawer view — canonical Discovery card ──────────────── */
 .disc-condensed{display:flex;flex-direction:column;gap:12px;padding:16px 14px 14px;color:var(--text-primary,#f8fafc)}
-.disc-condensed-hero{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid color-mix(in srgb,var(--panel-hero-tint,#f97316) 42%,transparent);border-top:2px solid var(--panel-hero-tint,#f97316);border-radius:var(--radius-lg,16px);background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#f97316) 30%,transparent) 0%,color-mix(in srgb,#0ea5e9 18%,transparent) 50%,color-mix(in srgb,#a855f7 22%,transparent) 100%);box-shadow:0 10px 24px color-mix(in srgb,var(--panel-hero-tint,#f97316) 20%,transparent);position:relative;overflow:visible}
-.disc-condensed-icon{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:linear-gradient(135deg,rgba(6,182,212,0.25),rgba(16,185,129,0.14));border:1px solid rgba(6,182,212,0.30);font-size:21px;box-shadow:0 0 18px rgba(6,182,212,0.16)}
+.disc-condensed-hero{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid color-mix(in srgb,var(--panel-hero-tint,#c98a5a) 22%,transparent);border-top:2px solid color-mix(in srgb,var(--panel-hero-tint,#c98a5a) 45%,transparent);border-radius:var(--radius-lg,16px);background:linear-gradient(135deg,color-mix(in srgb,var(--panel-hero-tint,#c98a5a) 14%,transparent) 0%,rgba(255,255,255,0.02) 100%);box-shadow:none;position:relative;overflow:visible}
+.disc-condensed-hero.panel-hero-tinted.panel-hero-tint--orange{--panel-hero-tint:#c98a5a}
+.disc-condensed-icon{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-size:21px;box-shadow:none}
 .disc-condensed-hero-body{min-width:0;flex:1}
-.disc-condensed-kicker,.disc-condensed-section-kicker{display:block;color:var(--accent,#06b6d4);font-size:9px;font-weight:800;letter-spacing:1px;line-height:1.2;text-transform:uppercase}
+.disc-condensed-kicker,.disc-condensed-section-kicker{display:block;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:800;letter-spacing:1px;line-height:1.2;text-transform:uppercase}
 .disc-condensed-title{margin-top:3px;font-family:'Sora',sans-serif;font-size:16px;font-weight:800;line-height:1.15;color:var(--text-primary,#f8fafc)}
 .disc-condensed-sub{margin-top:5px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.disc-condensed-home{padding:0;border:0;background:transparent;margin:0;color:var(--text-primary,#f8fafc);font:inherit;font-weight:800;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(6,182,212,0.45);text-underline-offset:2px}
-.disc-condensed-home:hover{color:var(--accent,#06b6d4)}
-.disc-condensed-home:focus-visible,.disc-condensed-place:focus-visible,.disc-condensed-open-full:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.disc-condensed-home{padding:0;border:0;background:transparent;margin:0;color:var(--text-primary,#e5e7eb);font:inherit;font-weight:700;cursor:default;text-decoration:none}
+.disc-condensed-home:hover{color:var(--text-primary,#e5e7eb)}
+.disc-condensed-place:focus-visible,.disc-condensed-open-full:focus-visible{outline:2px solid rgba(201,138,90,0.55);outline-offset:2px}
 
 .disc-condensed-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .disc-condensed-stat{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:6px;align-items:center;padding:9px 8px;border:1px solid rgba(255,255,255,0.08);border-radius:11px;background:rgba(255,255,255,0.035);min-width:0}
