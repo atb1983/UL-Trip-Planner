@@ -205,7 +205,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '</div>'
       + '<div class="lunar-hero-summary">'
       + '<div class="lunar-hero-stats">'
-      + '<span class="lunar-hero-stat">💡 <b>' + selectedIllum + '%</b><span class="lunar-stat-caption">' + _lunarT('lunar.illuminatedLower', 'illuminated') + '</span></span>'
       + (showCalendar ? '<span class="lunar-hero-stat lunar-hero-rise-set"><span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> <span><b>' + _lunarT('lunar.moonrise', 'Moonrise') + '</b> ' + _esc(selectedRs.moonrise) + '</span><span class="lunar-set-icon" aria-hidden="true">🌙↓</span> <span><b>' + _lunarT('lunar.moonset', 'Moonset') + '</b> ' + _esc(selectedRs.moonset) + '</span></span>' : '')
       + '</div>'
       + (showCalendar ? '<div class="lunar-hero-plan" aria-label="' + _esc(_lunarT('lunar.tripPlanningAria', 'Trip planning')) + '">' + heroSearch + planTripBtn + '</div>' : '')
