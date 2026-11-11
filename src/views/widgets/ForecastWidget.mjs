@@ -60,7 +60,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // (no more custom SVG tiles), so the box sizes the glyph via font-size.
     + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;font-size:28px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.3));animation:fcHeroFloat 4s ease-in-out infinite;}'
     + '.fc-hero-ico.fc-hero-ico-hover{animation:fcHeroPulse 1.2s ease-out 1}'
-    + '.fc-hero-left{display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1 1 180px;}'
+    + '.fc-hero-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 180px;}'
     + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start;}'
     // TODAY badge (user request): pill label with a live dot so the
     // hero card explicitly says it shows today/now conditions.
@@ -74,12 +74,21 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-hero-range{font-family:Sora,sans-serif;font-size:18px;font-weight:850;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;white-space:nowrap;}'
     + '.fc-hero-range-cap{margin-top:3px;font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.04em;}'
     // NOW row: current-conditions summary, de-emphasized relative to day summary.
-    + '.fc-hero-nowrow{flex:1 1 100%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.14);}'
+    + '.fc-hero-nowrow{flex:1 1 100%;min-width:0;margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.14);}'
+    + '.fcf-hero-now{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;min-width:0;opacity:0.92;}'
+    + '.fcf-hero-now-main{display:inline-flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;}'
     + '.fc-hero-nowline{display:inline-flex;align-items:center;gap:6px;min-width:0;}'
     + '.fc-hero-nowline[hidden]{display:none}'
-    + '.fc-hero-now-dot{width:6px;height:6px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 5px rgba(6,182,212,0.5);animation:fcNowPulse 2.2s ease-in-out infinite;flex-shrink:0;opacity:0.85;}'
-    + '.fc-hero-now-tag{font-family:var(--font-mono,monospace);font-weight:800;font-size:8.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);line-height:1;white-space:nowrap;}'
-    + '.fc-hero-temp{font-family:Sora,sans-serif;font-weight:850;font-size:16px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
+    + '.fcf-hero-now-live{width:6px;height:6px;border-radius:50%;background:var(--accent,#22d3ee);box-shadow:0 0 6px rgba(6,182,212,0.55);flex-shrink:0;animation:fcNowPulse 2.2s ease-in-out infinite;}'
+    + '.fcf-hero-now-tag,.fc-hero-now-tag{font-family:var(--font-mono,monospace);font-size:8.5px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
+    + '.fcf-hero-now-ico{font-size:15px;line-height:1;}'
+    + '.fcf-hero-now-ico:empty{display:none;}'
+    + '.fc-hero-temp,.fcf-hero-now-temp{font-family:var(--font-heading,Sora);font-weight:850;font-size:15px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
+    + '.fcf-hero-now-feel{font:600 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
+    + '.fcf-hero-now-feel:empty{display:none;}'
+    + '.fcf-hero-now-cells{display:inline-flex;align-items:center;gap:12px;font:700 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);margin-left:auto;flex-wrap:wrap;}'
+    + '.fcf-hero-now-cell{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}'
+    + '.fcf-hero-now-cell:empty{display:none;}'
     + '.fc-hero-nowhint{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;}'
     + '@keyframes fcNowPulse{0%,100%{opacity:1}50%{opacity:0.35}}'
     + '@media (prefers-reduced-motion:reduce){.fc-hero-today::before,.fc-hero-now-dot{animation:none!important}}'
@@ -627,7 +636,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             '<span class="fc-hero-today" data-bind="fc-hero-today">--</span>' +
             '<span class="fc-hero-cond" data-bind="fc-hero-cond">--</span>' +
             '<span class="fc-hero-takeaway" data-bind="fc-hero-takeaway"></span>' +
-            '<span class="fc-hero-sub" data-bind="fc-hero-sub"></span>' +
+            '<span class="fc-hero-sub" data-bind="fc-hero-sub" hidden aria-hidden="true"></span>' +
           '</div>' +
         '</div>' +
         '<div class="fc-hero-right">' +
@@ -635,14 +644,24 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           '<div class="fc-hero-range-cap">' + _esc(_t('widget.forecastFull.highLow', 'High / Low')) + '</div>' +
         '</div>' +
         '<div class="fc-hero-nowrow" data-bind="fc-hero-nowrow">' +
-          // NOW tag (user request): marks current conditions when real current
-          // data exists; hidden otherwise (temp falls back and must not claim Now).
-          '<span class="fc-hero-nowline" data-bind="fc-hero-nowline" hidden>' +
-            '<span class="fc-hero-now-dot" aria-hidden="true"></span>' +
-            '<span class="fc-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
-          '</span>' +
-          '<span class="fc-hero-nowhint">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
-          '<div class="fc-hero-temp" data-bind="fc-hero-temp">--</div>' +
+          '<div class="fcf-hero-now" role="group" aria-label="' + _esc(_t('widget.forecastFull.now', 'Current conditions')) + '">' +
+            '<span class="fcf-hero-now-main">' +
+              // NOW marker (contract): data-bind + tag text/class used by tests.
+              '<span class="fc-hero-nowline" data-bind="fc-hero-nowline" hidden>' +
+                '<span class="fcf-hero-now-live" aria-hidden="true"></span>' +
+                '<span class="fcf-hero-now-tag fc-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
+              '</span>' +
+              '<span class="fc-hero-nowhint">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
+              '<span class="fcf-hero-now-ico" aria-hidden="true" data-bind="fc-hero-now-ico"></span>' +
+              '<span class="fc-hero-temp fcf-hero-now-temp" data-bind="fc-hero-temp">--</span>' +
+              '<span class="fcf-hero-now-feel" data-bind="fc-hero-now-feel"></span>' +
+            '</span>' +
+            '<span class="fcf-hero-now-cells">' +
+              '<span class="fcf-hero-now-cell" data-bind="fc-hero-now-rain"></span>' +
+              '<span class="fcf-hero-now-cell" data-bind="fc-hero-now-wind"></span>' +
+              '<span class="fcf-hero-now-cell" data-bind="fc-hero-now-humidity"></span>' +
+            '</span>' +
+          '</div>' +
         '</div>' +
         '<span class="fc-hero-warn" data-bind="fc-hero-warn" hidden></span>' +
       '</div>';
@@ -655,11 +674,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // Today hazards render as the shared fcf-haz-card action list; the
       // host stays empty+hidden on clear days and is filled at data time.
       '<div class="fcf-haz-list" data-bind="fc-haz-cards" hidden></div>' +
-      '<div class="fc-today-telemetry">' +
-        '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.feels', 'Feels Like')) + '</span><span class="tel-val" data-bind="fc-today-feel">--</span></div>' +
-        '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.windGusts', 'Wind Gusts')) + '</span><span class="tel-val" data-bind="fc-today-wind">--</span></div>' +
-        '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.humidity', 'Humidity')) + '</span><span class="tel-val" data-bind="fc-today-humidity">--</span></div>' +
-        '<div class="fc-today-tel-card"><span class="tel-lbl">' + _esc(_t('widget.forecast.today.clouds', 'Cloud Cover')) + '</span><span class="tel-val" data-bind="fc-today-clouds">--</span></div>' +
+      // Telemetry moved into hero "Now" row (detail-aligned); keep hidden
+      // data-bind stubs so existing fill logic/tests/contracts remain intact.
+      '<div class="fc-today-telemetry" hidden aria-hidden="true">' +
+        '<span class="tel-val" data-bind="fc-today-feel">--</span>' +
+        '<span class="tel-val" data-bind="fc-today-wind">--</span>' +
+        '<span class="tel-val" data-bind="fc-today-humidity">--</span>' +
+        '<span class="tel-val" data-bind="fc-today-clouds">--</span>' +
       '</div>' +
       '<div class="fc-today-hourly">' +
         // The title row is the collapse toggle (same fold idiom as Forecast
@@ -1145,6 +1166,29 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
       var heroNowHint = slotEl.querySelector('.fc-hero-nowhint');
       if (heroNowHint) heroNowHint.style.display = hasCurrent ? 'none' : '';
+      // Detail-aligned "Now" summary in hero (user request): mirror Forecast Detail
+      // now row cells; telemetry grid removed from visible Today view below.
+      try {
+        var curNow = (weather && weather.current) || {};
+        var heroStats = _dayStats(hero);
+        var nowFeel = typeof curNow.feel === 'number' ? curNow.feel : (typeof curNow.temp === 'number' ? curNow.temp : null);
+        var nowWind = typeof curNow.wind === 'number' ? curNow.wind : heroStats.wind;
+        var nowHum = typeof curNow.humidity === 'number' ? curNow.humidity : heroStats.humidity;
+        var nowRain = typeof curNow.rain === 'number' ? curNow.rain : (hRain > 0 ? hRain : null);
+        var nowMm = precipMmText(typeof curNow.precipMm === 'number' ? curNow.precipMm : dayPrecipPeak(hero));
+        var nowCond = (curNow && typeof curNow.condition === 'string' && curNow.condition) ? curNow.condition : hCond;
+        setHtml('fc-hero-now-ico', nowCond ? _conditionEmoji(nowCond) : '');
+        if (nowFeel != null) {
+          setText('fc-hero-now-feel', _t('widget.forecastFull.feels', 'Feels') + ' ' + Math.round(nowFeel) + '°');
+          setAttr('fc-hero-now-feel', 'class', 'fcf-hero-now-feel fc-grade-' + _tempGradeClass(nowFeel));
+        } else {
+          setText('fc-hero-now-feel', '');
+          setAttr('fc-hero-now-feel', 'class', 'fcf-hero-now-feel');
+        }
+        setText('fc-hero-now-rain', nowRain != null ? ('🌧️ ' + Math.round(nowRain) + '%' + (nowMm ? ' · ' + nowMm : '')) : '');
+        setText('fc-hero-now-wind', nowWind != null ? ('💨 ' + Math.round(nowWind) + ' km/h') : '');
+        setText('fc-hero-now-humidity', nowHum != null ? ('💧 ' + Math.round(nowHum) + '%') : '');
+      } catch (_) { /* now detail is progressive enhancement */ }
       // Hero warning (user request): the today hero carries the same unified
       // red/yellow ⚠ as the day cards when today has hazards. The tooltip
       // lists each hazard with its time. The rain text in the sub line also
