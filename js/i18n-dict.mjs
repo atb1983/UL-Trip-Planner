@@ -9171,6 +9171,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.statusInProgress': 'In progress',
     'panel.calendar.statusCompleted': 'Completed',
     'panel.calendar.statusCancelled': 'Cancelled',
+    'panel.calendar.missed': 'Not logged',
     'panel.calendar.fieldRecurrence': 'Repeat',
     'panel.calendar.recurrenceNone': 'Never',
     'panel.calendar.recurrenceDaily': 'Daily',

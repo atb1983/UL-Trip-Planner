@@ -234,12 +234,24 @@ const plannedTrip = z.strictObject({
   // Explicit status — overrides date classification. History sources never carry
   // it, so date classification stays the fallback.
   status: z.enum(['planned', 'inProgress', 'completed', 'cancelled']).optional(),
-  // Recurrence rule — stored on the record; occurrence expansion is a follow-up.
+  // Recurrence rule — stored on the record; occurrence expansion is read-time.
   recurrence: z.object({
     freq: z.enum(['daily', 'everyOtherDay', 'weekly', 'monthly']),
     until: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     count: z.number().int().min(1).max(365).optional(),
   }).optional(),
+  // Linkage to started/completed logged trips (prevents planned-vs-log duplicates).
+  linkedLogId: z.string().trim().max(120).optional(),
+  sourceLogId: z.string().trim().max(120).optional(),
+  startedAt: z.string().trim().max(40).optional(),
+  completedAt: z.string().trim().max(40).optional(),
+  occurrenceLinks: z.array(z.object({
+    date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/),
+    logId: z.string().trim().max(120).optional(),
+    archiveId: z.string().trim().max(120).optional(),
+    completedAt: z.string().trim().max(40).optional(),
+    status: z.string().trim().max(40).optional(),
+  })).max(400).optional(),
 });
 const savePlannedTrip = z.tuple([plannedTrip]);
 const deletePlannedTrip = z.tuple([plannedTripId]);

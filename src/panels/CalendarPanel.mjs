@@ -281,12 +281,17 @@
     // `_lastDayMs(ev)`, not `ev.endMs`: the end is exclusive, so a 1-day trip
     // must stop being "Current" the moment its ONE day is over rather than
     // staying current through the day after it.
-    if (_lastDayMs(ev) < todayMs) return 'past';
+    if (_lastDayMs(ev) < todayMs) {
+      // Past planned event/occurrence with no linked log is unresolved (missed).
+      if (ev.planned && !_plannedResolvedLogged(ev.trip, ev.occurrenceKey || ev.occurrenceDate)) return 'missed';
+      return 'past';
+    }
     if (_startOfDayMs(ev.startMs) <= todayMs) return 'current';
     return 'future';
   }
   function _statusLabel(status) {
     if (status === 'past') return _t('panel.calendar.past', 'Past');
+    if (status === 'missed') return _t('panel.calendar.missed', 'Not logged');
     if (status === 'current') return _t('panel.calendar.current', 'Current');
     if (status === 'future') return _t('panel.calendar.future', 'Upcoming');
     if (status === 'completed') return _t('panel.calendar.statusCompleted', 'Completed');
@@ -385,6 +390,24 @@
     var id = (trip && (trip.id || trip.tripId || trip._id)) || '';
     if (id) return String(id);
     return String(trip && (trip.tripName || trip.title || trip.name) || '') + '@' + (ev.startMs ? _dayKey(ev.startMs) : 'undated');
+  }
+  function _plannedOccurrenceLinked(trip, occDateKey) {
+    if (!trip || !occDateKey) return false;
+    var links = trip.occurrenceLinks || trip.completedOccurrences;
+    if (!Array.isArray(links)) return false;
+    for (var i = 0; i < links.length; i++) {
+      var it = links[i];
+      if (!it) continue;
+      var d = String(it.date || it.occurrenceKey || '');
+      if (d === occDateKey && (it.logId || it.archiveId || it.status === 'completed')) return true;
+    }
+    return false;
+  }
+  function _plannedResolvedLogged(trip, occDateKey) {
+    if (!trip || typeof trip !== 'object') return false;
+    if (trip.recurrence && trip.recurrence.freq && occDateKey) return _plannedOccurrenceLinked(trip, occDateKey);
+    if (trip.linkedLogId) return true;
+    return false;
   }
   function _addRecurrenceStepMs(ms, freq, step) {
     var d = new Date(ms);
@@ -497,6 +520,7 @@
       if (occs && occs.length) {
         for (var oi = 0; oi < occs.length; oi++) {
           var oev = occs[oi];
+          if (_plannedOccurrenceLinked(trip, oev.occurrenceKey)) continue;
           if (seen[oev.id]) continue;
           seen[oev.id] = true;
           out.push(oev);
@@ -504,6 +528,7 @@
         return;
       }
     }
+    if (planned && _plannedResolvedLogged(trip, null)) return;
     if (seen[ev.id]) return;
     seen[ev.id] = true;
     out.push(ev);
@@ -599,9 +624,12 @@
     var out = [];
     for (var i = 0; i < _events.length; i++) {
       var ev = _events[i];
-      // Status filter: undated trips only appear when status is 'all' (they have
-      // no date to classify as past/current/future).
-      if (_status !== 'all' && _classify(ev, today) !== _status) continue;
+      // Status filter: 'past' includes missed/completed/cancelled planned states.
+      var st = _classify(ev, today);
+      if (_status !== 'all') {
+        if (_status === 'past') { if (!(st === 'past' || st === 'missed' || st === 'completed' || st === 'cancelled')) continue; }
+        else if (st !== _status) continue;
+      }
       // Date-scope chips removed; show all dates.
       if (!_searchHit(ev)) continue;
       out.push(ev);
@@ -630,7 +658,9 @@
     var c = { all: _events.length, past: 0, current: 0, future: 0, undated: 0, thisMonth: 0 };
     for (var i = 0; i < _events.length; i++) {
       var ev = _events[i];
-      c[_classify(ev, today)]++;
+      var st = _classify(ev, today);
+      if (st === 'missed' || st === 'completed' || st === 'cancelled') c.past++;
+      else if (st === 'past' || st === 'current' || st === 'future' || st === 'undated') c[st]++;
       if (_inCursorMonth(ev)) c.thisMonth++;
     }
     return c;
@@ -870,7 +900,7 @@
       + '</div>';
   }
   function _pillHtml(ev) {
-    return '<button type="button" class="cp-pill cp-st--' + _classify(ev, _todayMs()) + ' ' + _colorClass(ev) + '" data-cp-trip="' + _escAttr(ev.id) + '"'
+    return '<button type="button" class="cp-pill cp-st--' + (function(s){return (s==='completed'||s==='cancelled')?'past':s;})(_classify(ev, _todayMs())) + ' ' + _colorClass(ev) + '" data-cp-trip="' + _escAttr(ev.id) + '"'
       + ' title="' + _escAttr(ev.name + (ev.activity ? ' · ' + ev.activity : '')) + '">'
       + '<span class="cp-pill-dot" aria-hidden="true"></span><span class="cp-pill-nm">' + _esc(ev.name) + '</span></button>';
   }
@@ -994,7 +1024,7 @@
           if (c < sp.to) cls += ' joins-r';
           if (sp.contL && c === sp.from) cls += ' is-cut-l';
           if (sp.contR && c === sp.to) cls += ' is-cut-r';
-          segs += '<span class="' + cls + ' ' + _colorClass(sp.ev) + ' cp-st--' + _classify(sp.ev, _todayMs()) + '">'
+          segs += '<span class="' + cls + ' ' + _colorClass(sp.ev) + ' cp-st--' + (function(s){return (s==='completed'||s==='cancelled')?'past':s;})(_classify(sp.ev, _todayMs())) + '">'
             + '<span class="cp-span-nm">' + _esc(sp.ev.name) + '</span></span>';
         }
         html += '<div class="cp-span-col">' + segs + '</div>';
@@ -1162,6 +1192,7 @@
         html += '<li class="cp-agenda-month" data-cp-agenda-month="' + em.getFullYear() + '-' + _pad2(em.getMonth() + 1) + '"><span>' + _esc(mk) + '</span></li>';
       }
       var st = _classify(ev, today);
+      var stClass = (st === 'completed' || st === 'cancelled') ? 'past' : st;
       var days = _spanDays(ev);
       var openLabel = ev.name + ' — ' + _dayLabel(ev.startMs) + ' — ' + _statusLabel(st);
       var typeLabel = (ev.type && typeof _typeLabel === 'function') ? _typeLabel(ev.type) : String(ev.type || '').trim();
@@ -1172,14 +1203,14 @@
       if (days > 0) metaParts.push(days + ' ' + _esc(days === 1 ? _t('panel.calendar.day', 'day') : _t('panel.calendar.days', 'days')));
       if (ev.origin) metaParts.push(_esc(ev.origin));
       if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
-      html += '<li class="cp-agenda-row cp-st--' + st + ' ' + _colorClass(ev) + (ev.planned ? '' : ' cp-trip--logged') + '">'
+      html += '<li class="cp-agenda-row cp-st--' + stClass + ' ' + _colorClass(ev) + (ev.planned ? '' : ' cp-trip--logged') + '">'
         + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
         + ' aria-label="' + _escAttr(openLabel) + '">'
         + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_dayLabel(ev.startMs)) + '</span>'
         + '<span class="cp-agenda-main">'
         + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
         + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
-        + '<span class="cp-agenda-badge cp-badge--' + st + '">' + _esc(_statusLabel(st)) + '</span>'
+        + '<span class="cp-agenda-badge cp-badge--' + stClass + '">' + _esc(_statusLabel(st)) + '</span>'
         + (!ev.planned ? '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>' : '')
         + _remindBadge(ev)
         + '</button>'
@@ -1282,11 +1313,12 @@
         if (ev.activity) metaParts.push(_esc(ev.activity));
         if (ev.origin) metaParts.push(_esc(ev.origin));
         if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
+        var stClass = (st === 'completed' || st === 'cancelled') ? 'past' : st;
         html += '<div class="cp-daypanel-row' + (ev.planned ? '' : ' cp-trip--logged') + '">'
           + '<button type="button" class="cp-daypanel-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + _actIco(ev.activity)
-          + '<span class="cp-pill-dot cp-st--' + st + ' ' + _colorClass(ev) + '" aria-hidden="true"></span>'
+          + '<span class="cp-pill-dot cp-st--' + stClass + ' ' + _colorClass(ev) + '" aria-hidden="true"></span>'
           + '<span class="cp-daypanel-main">'
           +   '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
           +   (metaParts.length ? '<span class="cp-daypanel-meta">' + metaParts.join(' · ') + '</span>' : '')
@@ -2271,6 +2303,10 @@
     try {
       var cls = _classify(ev, _todayMs());
       opts.isLogged = !ev.planned;
+      if (ev.planned) {
+        opts.sourcePlannedTripId = String(ev.baseId || (ev.trip && (ev.trip.id || ev.trip.tripId || ev.trip._id)) || '').split('@occ@')[0];
+        if (ev.occurrenceKey) opts.sourceOccurrenceDate = String(ev.occurrenceKey);
+      }
       // Planned store events remain editable/deletable even if their date has passed (e.g. to reschedule/correct),
       // but a trip currently in progress should be resumed rather than edited here.
       var canEdit = !!((ev.planned || cls === 'future') || (ev.planned && cls === 'past')) && cls !== 'current';
@@ -2822,7 +2858,7 @@
     var up = [];
     for (var i = 0; i < _events.length; i++) {
       var st = _classify(_events[i], today);
-      if (st === 'past') continue;
+      if (st === 'past' || st === 'missed' || st === 'completed' || st === 'cancelled') continue;
       // An UNDATED trip has no start to be "next" (user report: "we don't
       // have a next trip but it is still showing a row as if I have", beside
       // a card whose own stats read Upcoming 0). The digest answers "what is

@@ -132,11 +132,30 @@ function cleanRemind(value) {
  *  a cancelled trip never shows as upcoming even if its start date is ahead.
  *  History sources (past logs) never carry this field — they fall back to
  *  date classification — so `status` is additive, not a migration. */
-const STATUS_VALUES = ['planned', 'inProgress', 'completed', 'cancelled'];
+const STATUS_VALUES = ['planned', 'inProgress', 'completed', 'cancelled', 'missed'];
 function cleanStatus(value) {
   if (value == null) return '';
   const s = String(value).trim();
   return STATUS_VALUES.indexOf(s) !== -1 ? s : '';
+}
+
+function cleanOccurrenceLinks(raw) {
+  if (!Array.isArray(raw)) return null;
+  const out = [];
+  for (let i = 0; i < raw.length && out.length < 400; i++) {
+    const it = raw[i];
+    if (!it || typeof it !== 'object') continue;
+    const date = (typeof it.date === 'string' && ISO_DATE.test(it.date.trim())) ? it.date.trim()
+      : (typeof it.occurrenceKey === 'string' && ISO_DATE.test(it.occurrenceKey.trim()) ? it.occurrenceKey.trim() : '');
+    if (!date) continue;
+    const row = { date };
+    if (it.logId) row.logId = cleanText(it.logId, 120);
+    if (it.archiveId) row.archiveId = cleanText(it.archiveId, 120);
+    if (it.completedAt) row.completedAt = cleanText(it.completedAt, 40);
+    if (it.status) row.status = cleanText(it.status, 40);
+    out.push(row);
+  }
+  return out.length ? out : null;
 }
 
 /** A recurrence rule on a planned-trip record: how often it repeats and when
@@ -229,6 +248,16 @@ function normalize(raw) {
     status: cleanStatus(raw.status),
     recurrence: cleanRecurrence(raw.recurrence),
   };
+  const linkedLogId = cleanText(raw.linkedLogId, 120);
+  const sourceLogId = cleanText(raw.sourceLogId, 120);
+  const startedAt = cleanText(raw.startedAt, 40);
+  const completedAt = cleanText(raw.completedAt, 40);
+  const occurrenceLinks = cleanOccurrenceLinks(raw.occurrenceLinks || raw.completedOccurrences);
+  if (linkedLogId) record.linkedLogId = linkedLogId;
+  if (sourceLogId) record.sourceLogId = sourceLogId;
+  if (startedAt) record.startedAt = startedAt;
+  if (completedAt) record.completedAt = completedAt;
+  if (occurrenceLinks) record.occurrenceLinks = occurrenceLinks;
 
   // End date is the calendar-first input; durationDays remains the canonical
   // span for existing consumers (TripCalendar, stats). Normalize both ways so
