@@ -114,16 +114,16 @@
 /* Split search button: primary search + attached radius config control */
 .disc-search-split{display:inline-flex;align-items:stretch;border-radius:var(--radius,10px);overflow:hidden}
 .disc-search-split .disc-hero-add-btn{border-top-right-radius:0;border-bottom-right-radius:0;margin:0}
-.disc-search-split .disc-hero-pill{border-left:0;border-radius:0;padding:0 11px}
-.disc-hero-radius-btn[aria-expanded="true"]{background:rgba(255,255,255,0.08)}
-.disc-hero-radius-val{color:var(--text-primary,#e5e7eb);font-weight:700;font-size:12px;line-height:1}
-.disc-hero-radius-caret{font-size:9px;color:var(--text-secondary,#94a3b8);margin-left:3px;line-height:1}
+.disc-search-split .disc-hero-pill{border-left:1px solid rgba(249,115,22,0.28);border-radius:0;border-top:1px solid rgba(249,115,22,0.35);border-right:1px solid rgba(249,115,22,0.35);border-bottom:1px solid rgba(249,115,22,0.35);background:rgba(249,115,22,0.12);padding:0 11px;color:#fed7aa}
+.disc-hero-radius-btn[aria-expanded="true"]{background:rgba(249,115,22,0.22)}
+.disc-hero-radius-val{color:#fff7ed;font-weight:800;font-size:12px;line-height:1}
+.disc-hero-radius-caret{font-size:9px;color:#fdba74;margin-left:3px;line-height:1}
 
 /* ── Header actions row (Search · Refresh · Map · view toggle) ─────── */
 .disc-header-actions{display:flex;flex-direction:row;align-items:center;gap:8px;flex-shrink:0;flex-wrap:nowrap}
 /* Actions placed BELOW the stats inside the hero body (left-aligned, wraps) */
 .disc-header-actions--below-stats{margin-top:10px;flex-wrap:wrap;justify-content:flex-start;width:100%}
-.disc-hero-bar-actions{margin-top:0;flex-wrap:wrap;justify-content:flex-end;width:auto;margin-left:auto}
+.disc-hero-bar-actions{margin-top:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;width:auto;margin-left:auto}
 /* ⋯ overflow button — pinned to the hero's right (vertically centered) */
 .disc-hero > .panel-overflow-wrap{flex-shrink:0;display:flex;align-items:center;margin-left:auto;align-self:center}
 .disc-hero > .panel-overflow-wrap .panel-overflow-popover{top:calc(100% + 6px);right:0;}
@@ -140,8 +140,8 @@
 .disc-header-actions .panel-view-toggle{height:38px;box-sizing:border-box}
 .disc-header-actions .panel-view-chip{height:28px}
 .panel-btn.disc-hero-add-btn{flex-shrink:0;width:auto}
-.disc-hero .disc-hero-add-btn.panel-btn-primary{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);color:var(--text-primary,#f8fafc);box-shadow:none}
-.disc-hero .disc-hero-add-btn.panel-btn-primary:hover{background:rgba(255,255,255,0.13);border-color:rgba(255,255,255,0.24);filter:none}
+.disc-hero .disc-hero-add-btn.panel-btn-primary{background:rgba(249,115,22,0.22);border:1px solid rgba(249,115,22,0.45);color:#fff7ed;box-shadow:0 2px 10px rgba(249,115,22,0.12)}
+.disc-hero .disc-hero-add-btn.panel-btn-primary:hover{background:rgba(249,115,22,0.32);border-color:rgba(249,115,22,0.62);color:#ffffff;box-shadow:0 4px 14px rgba(249,115,22,0.18);filter:none}
 
 /* ═══════════════════════════════════════════════════════════════════
    TOOLBAR (select-all + search + sort)
