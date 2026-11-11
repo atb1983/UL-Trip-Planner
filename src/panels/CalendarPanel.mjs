@@ -1328,7 +1328,23 @@
     if (!_selDay) return '';
     var ms = _dayKeyToMs(_selDay);
     if (ms == null) return '';
-    var rows = _eventsOnDay(ms, list);
+    var rows = _eventsOnDay(ms, list).slice();
+    rows.sort(function (a, b) {
+      function timeKey(ev) {
+        if (!ev || ev.undated || ev.allDay) return null;
+        var t = (typeof ev.startMs === 'number' && isFinite(ev.startMs)) ? ev.startMs : null;
+        if (t == null) return null;
+        var d = new Date(t);
+        if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) return null;
+        return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+      }
+      var at = timeKey(a), bt = timeKey(b);
+      if (at == null && bt == null) return String(a && a.name || '').localeCompare(String(b && b.name || ''));
+      if (at == null) return 1;
+      if (bt == null) return -1;
+      if (at !== bt) return at - bt;
+      return String(a && a.name || '').localeCompare(String(b && b.name || ''));
+    });
     var html = '<div class="cp-daypanel"><div class="cp-daypanel-head">' + _esc(_dayLabel(ms)) + '</div>';
     if (!rows.length) {
       html += '<div class="cp-daypanel-none">' + _esc(_t('panel.calendar.noTripsThatDay', 'Nothing planned that day.')) + '</div>';
