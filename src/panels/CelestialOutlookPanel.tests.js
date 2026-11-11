@@ -342,10 +342,16 @@ assert.match(panelSrc, /function _celIcon\(type, event\)[\s\S]+?new moon[\s\S]+?
   'event icon resolver distinguishes moon phases and NEO variants');
 assert.ok((panelSrc.match(/_celIcon\([^)]*,\s*[^)]*\)/g) || []).length >= 6,
   'Cards, grid, table, and detail surfaces pass event context to the icon resolver');
-assert.ok(!panelSrc.includes("filter: 'next'"),
-  'next main event hero stat is informational and not clickable');
-assert.match(cssSrc, /\.cel-full-root \.cel-hero-stat\s*\{[\s\S]+?cursor:\s*default/,
-  'hero stats use non-interactive cursor styling');
+// The hero used to print Events / Next main event / Showers as pill buttons,
+// duplicating the All chip, the Meteors chip and the Next Up spotlight 40px
+// below. Those pills (and their filter wiring) are gone: the chips are the
+// one filter door and the spotlight owns the countdown.
+assert.ok(!panelSrc.includes("filter: 'meteor'") && !panelSrc.includes("filter: 'all'"),
+  'hero carries no duplicate filter pills');
+assert.ok(!panelSrc.includes('.cel-hero-stat[data-filter]'),
+  'hero stat filter wiring is removed with the pills');
+assert.ok(!cssSrc.includes('.cel-full-root .cel-hero-stat'),
+  'panel no longer styles a hero stat pill row');
 assert.match(panelSrc, /function _getCelView\(\)[\s\S]+?val === 'cards'/,
   'view mode accepts the internal cards mode');
 assert.match(panelSrc, /function _buildCelViewButtons\(S, activeIdx\)[\s\S]+?id:\s*'cards'/,
@@ -389,10 +395,15 @@ assert.match(cssSrc, /@media \(max-width: 500px\)[\s\S]+?\.cel-full-root \.cel-h
 assert.match(cssSrc, /\.cel-full-root \.cel-hero-subtitle\s*\{[\s\S]+?font-size:\s*11px/,
 
   'celestial hero subtitle has dedicated styling');
-assert.match(cssSrc, /\.cel-full-root \.cel-hero-stats\s*\{[\s\S]+?border-top:\s*1px solid/,
-  'celestial hero separates heading content from stats');
-assert.match(cssSrc, /\.cel-full-root \.cel-hero-stats\s*\{[\s\S]+?width:\s*100%/,
-  'celestial hero stats occupy the row below the separator');
+// The Table's icon column repeated what the Category column and the group
+// headers already say, so the table is four sortable columns plus the Inspect
+// action (the only keyboard door — rows are click-wired, not focusable).
+assert.ok(!panelSrc.includes('cel-th-icon') && !panelSrc.includes('cel-td-icon'),
+  'table drops the duplicate icon column');
+assert.ok(panelSrc.includes('<td colspan="5">'),
+  'table group rows span the remaining five columns');
+assert.ok(!panelSrc.includes('cel-deepsky-toggle-sub'),
+  'Visible Tonight no longer repeats the objects-visible count from the line above');
 assert.match(cssSrc, /\.cel-full-root \.cel-hero\s*\{[\s\S]+?backdrop-filter:\s*blur\(20px\)/,
   'celestial hero banner receives reskinned cosmic glassmorphism styling');
 
