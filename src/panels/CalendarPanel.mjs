@@ -1344,19 +1344,18 @@
    */
   var FIELD_ICO = {
     name: '\u{1F3AF}',        // 🎯 direct hit — what this trip is
+    type: '\u{1F3F7}\uFE0F',  // 🏷️ category / intent
     activity: '\u{1F3C3}',   // 🏃 person running — what the body does
     startDate: '\u{1F4C5}',  // 📅 calendar
-    durationDays: '\u{1F4C6}', // 📆 tear-off calendar — the span
+    endDate: '\u{1F4C6}',    // 📆 span end
+    durationDays: '\u{1F4C6}', // 📆 tear-off calendar — the span (details)
     distanceKm: '\u{1F4CF}', // 📏 straight ruler
     elevationGain: '\u{1F97E}', // 🥾 hiking boot — the climb, not a mountain glyph
     notes: '\u{1F4DD}',      // 📝 memo
-    // One distinct glyph per field. The colour, reminder, status and repeat
-    // fields all shared 🌈 before, so four different questions wore the same
-    // icon — decoration that actively misleads at a glance.
-    color: '\u{1F3A8}',       // 🎨 artist palette — the trip's colour
+    color: '\u{1F3A8}',       // 🎨 artist palette — explicit colour override
     remind: '\u{23F0}',       // ⏰ alarm clock — when to be reminded
     status: '\u{1F6A6}',      // 🚦 traffic light — the trip's state
-    recurrence: '\u{1F501}', // 🔁 repeat arrows — how often
+    recurrence: '\u{1F501}',  // 🔁 repeat arrows — how often
   };
   /** Where the thumb sits for the draft's own value: the value when the track
    *  can show it, else the nearest end. A stored record may hold more than the
@@ -1423,51 +1422,45 @@
   function _formHtml() {
     if (!_formOpen) return '';
     var editing = !!_formId;
+    var type = _cleanTypeKey(_fieldValue('type'));
+    var detailsId = 'cp-f-details';
     var html = '<form class="cp-form" data-cp-form novalidate aria-labelledby="cp-form-title">'
       + '<span class="cp-form-title sr-only" id="cp-form-title">' + _esc(_formTitle()) + '</span>'
-      + '<p class="cp-form-hint">' + _esc(_t('panel.calendar.futureTripHint', 'Just the basics — enough to put it on your calendar.')) + '</p>'
-      + '<div class="cp-form-grid">'
+      + '<p class="cp-form-hint">' + _esc(_t('panel.calendar.futureTripHint', 'Name, dates, and type — enough to put it on your calendar.')) + '</p>'
+      + '<div class="cp-form-grid cp-form-grid--primary">'
       + _fieldHtml('name', 'panel.calendar.fieldName', 'Trip name', { maxlength: 200, required: true, ico: FIELD_ICO.name })
-      + '<label class="cp-field" for="cp-f-activity">'
-      + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.activity) + '</span>' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
-      + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
-      + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
+      + '<label class="cp-field" for="cp-f-type">'
+      + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.type) + '</span>' + _esc(_t('panel.calendar.fieldType', 'Type')) + '</span>'
+      + '<select class="cp-input" id="cp-f-type" name="cp-f-type" data-cp-field="type">'
+      + _typeOptionsHtml(type) + '</select></label>'
       + _fieldHtml('startDate', 'panel.calendar.fieldDate', 'Start date', { type: 'date', required: true, ico: FIELD_ICO.startDate })
-      // Trip color: a fixed palette swatch, stored on the planned-trip record.
-      // The dot is a PREVIEW of the value, not a second control: the select's
-      // option text names the colour, so the choice never depends on seeing it.
-      + '<label class="cp-field" for="cp-f-color">'
-      + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldColor', 'Color')) + '</span>'
-      + '<span class="cp-color-row">'
-      + '<span class="cp-color-dot ' + (_colorClass({ color: _fieldValue('color') }) || 'cp-color-dot--none') + '" data-cp-color-preview aria-hidden="true"></span>'
-      + '<select class="cp-input" id="cp-f-color" name="cp-f-color" data-cp-field="color">'
-      + '<option value=""' + (_fieldValue('color') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.colorDefault', 'Default')) + '</option>'
-      + _colorOptionsHtml(_fieldValue('color')) + '</select></span></label>'
+      + _fieldHtml('endDate', 'panel.calendar.fieldEndDate', 'End date', { type: 'date', required: true, ico: FIELD_ICO.endDate })
       + '</div>';
 
-    // The optional REAL fields, behind one disclosure. They are the fields the
-    // shared trip-detail view and the calendar event already read (`durationDays`
-    // sets the span, `distanceKm`/`elevationGain` are its stat cards) — not a new
-    // vocabulary.
-    //
-    // There is no PLACE input. A trip's place is the trip DESIGner's business (it
-    // is the route's own `origin`/`destination`), and a second text box here
-    // wrote a `location` nothing on this panel could verify. `location` still
-    // ROUND-TRIPS on the draft below so editing a trip written before this field
-    // was removed cannot silently drop the place the user already stored.
-    var detailsId = 'cp-f-details';
+    // Optional details: everything beyond the primary planning facts.
+    // `location` still round-trips on draft/save so editing a legacy record
+    // cannot silently drop a stored place.
     html += '<button type="button" class="cp-form-more" data-cp-form-more aria-expanded="'
       + (_formDetails ? 'true' : 'false') + '" aria-controls="' + detailsId + '">'
       + (_formDetails ? '\u2212 ' : '+ ') + _esc(_t('panel.calendar.futureTripDetails', 'Add details')) + '</button>';
     if (_formDetails) {
+      var previewColor = _fieldValue('color') || _typeDefaultColor(type);
       html += '<div class="cp-form-grid cp-form-grid--more" id="' + detailsId + '">'
-        + _fieldHtml('durationDays', 'panel.calendar.fieldDays', 'Days', { inputmode: 'decimal', maxlength: 4, range: FIELD_RANGES.durationDays, ico: FIELD_ICO.durationDays })
+        + '<label class="cp-field" for="cp-f-activity">'
+        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.activity) + '</span>' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
+        + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
+        + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
+        // Explicit colour override: type provides the default presentation.
+        + '<label class="cp-field" for="cp-f-color">'
+        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldColor', 'Color')) + '</span>'
+        + '<span class="cp-color-row">'
+        + '<span class="cp-color-dot ' + (_colorClass({ color: previewColor, type: type }) || 'cp-color-dot--none') + '" data-cp-color-preview aria-hidden="true"></span>'
+        + '<select class="cp-input" id="cp-f-color" name="cp-f-color" data-cp-field="color">'
+        + '<option value=""' + (_fieldValue('color') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.colorDefault', 'Default')) + '</option>'
+        + _colorOptionsHtml(_fieldValue('color')) + '</select></span></label>'
         + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm })
         + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain })
         + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000, ico: FIELD_ICO.notes })
-        // Reminder: stored on the record and shown as a badge; delivery is the
-        // shell's business. It sits in the DETAILS because it is a notification
-        // preference, not one of the facts that puts the trip on the calendar.
         + '<label class="cp-field" for="cp-f-remind">'
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.remind) + '</span>' + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'
         + '<select class="cp-input" id="cp-f-remind" name="cp-f-remind" data-cp-field="remind">'
@@ -1475,7 +1468,6 @@
         + '<option value="dayBefore"' + (_fieldValue('remind') === 'dayBefore' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindDayBefore', 'Day before')) + '</option>'
         + '<option value="morningOf"' + (_fieldValue('remind') === 'morningOf' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindMorningOf', 'Morning of')) + '</option>'
         + '</select></label>'
-        // Explicit status: overrides date classification.
         + '<label class="cp-field" for="cp-f-status">'
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.status) + '</span>' + _esc(_t('panel.calendar.fieldStatus', 'Status')) + '</span>'
         + '<select class="cp-input" id="cp-f-status" name="cp-f-status" data-cp-field="status">'
@@ -1484,7 +1476,6 @@
         + '<option value="completed"' + (_fieldValue('status') === 'completed' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.statusCompleted', 'Completed')) + '</option>'
         + '<option value="cancelled"' + (_fieldValue('status') === 'cancelled' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.statusCancelled', 'Cancelled')) + '</option>'
         + '</select></label>'
-        // Recurrence rule: stored on the record; occurrence expansion is a follow-up lift.
         + '<label class="cp-field" for="cp-f-recurrence">'
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.recurrence) + '</span>' + _esc(_t('panel.calendar.fieldRecurrence', 'Repeat')) + '</span>'
         + '<select class="cp-input" id="cp-f-recurrence" name="cp-f-recurrence" data-cp-field="recurrence">'
