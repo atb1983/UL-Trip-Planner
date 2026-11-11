@@ -1062,7 +1062,7 @@
       if (days > 0) metaParts.push(days + ' ' + _esc(days === 1 ? _t('panel.calendar.day', 'day') : _t('panel.calendar.days', 'days')));
       if (ev.origin) metaParts.push(_esc(ev.origin));
       if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
-      html += '<li class="cp-agenda-row cp-st--' + st + ' ' + _colorClass(ev) + '">'
+      html += '<li class="cp-agenda-row cp-st--' + st + ' ' + _colorClass(ev) + (ev.planned ? '' : ' cp-trip--logged') + '">'
         + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
         + ' aria-label="' + _escAttr(openLabel) + '">'
         + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_dayLabel(ev.startMs)) + '</span>'
@@ -1070,6 +1070,7 @@
         + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
         + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
         + '<span class="cp-agenda-badge cp-badge--' + st + '">' + _esc(_statusLabel(st)) + '</span>'
+        + (!ev.planned ? '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>' : '')
         + _remindBadge(ev)
         + '</button>'
         + _rowActionHtml(ev, 'cp-agenda-exp')
@@ -1088,7 +1089,7 @@
         if (ev.activity) metaParts.push(_esc(ev.activity));
         metaParts.push(_esc(_t('panel.calendar.noDate', 'No date set')));
         if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
-        html += '<li class="cp-agenda-row cp-st--all">'
+        html += '<li class="cp-agenda-row cp-st--all' + (ev.planned ? '' : ' cp-trip--logged') + '">'
           + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_t('panel.calendar.noDate', 'No date set')) + '</span>'
@@ -1096,6 +1097,7 @@
           + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
           + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
           + '<span class="cp-agenda-badge cp-badge--all">' + _esc(_t('panel.calendar.undated', 'Undated')) + '</span>'
+          + (!ev.planned ? '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>' : '')
           + _remindBadge(ev)
           + '</button>'
           + _rowActionHtml(ev, 'cp-agenda-exp')
@@ -1175,7 +1177,7 @@
         if (ev.activity) metaParts.push(_esc(ev.activity));
         if (ev.origin) metaParts.push(_esc(ev.origin));
         if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
-        html += '<div class="cp-daypanel-row">'
+        html += '<div class="cp-daypanel-row' + (ev.planned ? '' : ' cp-trip--logged') + '">'
           + '<button type="button" class="cp-daypanel-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + _actIco(ev.activity)
@@ -1184,6 +1186,7 @@
           +   '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
           +   (metaParts.length ? '<span class="cp-daypanel-meta">' + metaParts.join(' · ') + '</span>' : '')
           + '</span>'
+          + (!ev.planned ? '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>' : '')
           + _remindBadge(ev)
           + '</button>'
           + _rowActionHtml(ev, '')
