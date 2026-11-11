@@ -857,7 +857,7 @@
       updateIcon();
       updateClearBtn();
       updateVerifyBtn();
-      updateValidationRow('', '', 'success', hasCoords ? (lat.toFixed(4) + ', ' + lon.toFixed(4)) : '');
+      updateValidationRow('', '', 'success', '');
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
       _saveHistory(name, state.lat, state.lon);
@@ -1444,7 +1444,7 @@
         var distStr = '';
         if (home && typeof item.lat === 'number' && typeof item.lon === 'number') {
           var dist = calcDist(home.lat, home.lon, item.lat, item.lon);
-          if (dist) distStr = ' <span class="sl-chip-dist" style="opacity:0.6;font-size:9px;margin-left:2px;">(' + dist + ')</span>';
+          if (dist) distStr = ' <span class="sl-chip-dist">(' + dist + ')</span>';
         }
         var coordAttrs = (typeof item.lat === 'number' && Number.isFinite(item.lat)
           && typeof item.lon === 'number' && Number.isFinite(item.lon))
@@ -1731,7 +1731,7 @@
       var homeLabel = state.name || _t('setlocation.home', 'Home');
       var initCoords = _isCoordLikeName(homeLabel) ? ''
         : (state.lat != null ? state.lat.toFixed(4) : '?') + ', ' + (state.lon != null ? state.lon.toFixed(4) : '?');
-      updateValidationRow('', '', 'success', initCoords);
+      updateValidationRow('', '', 'success', '');
       if (applyBtn) applyBtn.disabled = false;
       updateMapPreview(homeLabel, state.lat, state.lon);
       // Show the Wikipedia card above the map preview for a set location
