@@ -2600,24 +2600,38 @@
         function (grp, item) { html += _visCardHtml(item, items.indexOf(item)); });
       html += '</div></div>'
         + '<div id="gc-visual-carousel-sect" hidden>';
-      // One carousel track per group (ordered by item count desc), matching
-      // the grid/table group-by mode (category / subcategory / activity).
-      for (var cv = 0; cv < _visGroups.length; cv++) {
-        var _vg = _visGroups[cv];
-        if (!_vg.items.length) continue;
-        var cvHtml = '';
-        for (var cvj = 0; cvj < _vg.items.length; cvj++) {
-          cvHtml += _visCardHtml(_vg.items[cvj], items.indexOf(_vg.items[cvj]));
-        }
-        html += '<div class="vis-carousel-section">'
-          + '<div class="vis-section">' + _vg.iconHtml + ' ' + _esc(_vg.label) + '<span class="vis-section-count">' + _vg.items.length + '</span>' + _groupAddHtml(_vg) + '</div>'
-          + '<div class="carousel-wrap">'
-          + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + cv + '" aria-label="' + _t('panel.gearCloset.prevItems', 'Previous') + ' ' + _esc(_vg.label) + ' ' + _t('panel.gearCloset.items', 'items') + '">‹</button>'
-          + '<div class="carousel-track" id="gc-car-track-' + cv + '">' + cvHtml + '</div>'
-          + '<button type="button" class="carousel-arrow carousel-arrow--next" data-car-track="' + cv + '" aria-label="' + _t('panel.gearCloset.nextItems', 'Next') + ' ' + _esc(_vg.label) + ' ' + _t('panel.gearCloset.items', 'items') + '">›</button>'
-          + '</div>'
-          + '</div>';
-      }
+      // One carousel track per LEAF group, under the SAME tree the scan grid
+      // walks: a level that has children (an Activity, then a Category) is a
+      // heading, and only the leaves own a track. Reading the top-level list
+      // here made Activity grouping paint one long track per activity with the
+      // category/subcategory hierarchy erased.
+      var cv = 0;
+      _walkGroups(_visGroups, 1,
+        function (grp, depth) {
+          var lbl = _esc(grp.label);
+          if (grp.subgroups && grp.subgroups.length) {
+            html += '<div class="vis-carousel-subhead" data-gc-car-depth="' + depth + '">'
+              + grp.iconHtml + ' ' + lbl
+              + '<span class="vis-section-count">' + grp.items.length + '</span>'
+              + '</div>';
+            return;
+          }
+          var cvHtml = '';
+          for (var cvj = 0; cvj < grp.items.length; cvj++) {
+            cvHtml += _visCardHtml(grp.items[cvj], items.indexOf(grp.items[cvj]));
+          }
+          var idx = cv++;
+          html += '<div class="vis-carousel-section" data-gc-car-depth="' + depth + '">'
+            + '<div class="vis-section">' + grp.iconHtml + ' ' + lbl
+            + '<span class="vis-section-count">' + grp.items.length + '</span>'
+            + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</div>'
+            + '<div class="carousel-wrap">'
+            + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + idx + '" aria-label="' + _t('panel.gearCloset.prevItems', 'Previous') + ' ' + lbl + ' ' + _t('panel.gearCloset.items', 'items') + '">‹</button>'
+            + '<div class="carousel-track" id="gc-car-track-' + idx + '">' + cvHtml + '</div>'
+            + '<button type="button" class="carousel-arrow carousel-arrow--next" data-car-track="' + idx + '" aria-label="' + _t('panel.gearCloset.nextItems', 'Next') + ' ' + lbl + ' ' + _t('panel.gearCloset.items', 'items') + '">›</button>'
+            + '</div></div>';
+        },
+        function () { /* leaves own their track; items render above */ });
       html += '</div></div>';
 
     } else {

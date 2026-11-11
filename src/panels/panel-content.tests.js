@@ -5310,6 +5310,15 @@ async function runTests() {
     t.assert(top && !top.classList.contains('gc-group-collapsed'),
       'clicking it again unfolds it');
 
+    // The Card view carousel follows the same tree: the activity is a heading
+    // and each subcategory leaf owns its own track.
+    const carSource = slotEl._innerHTML || '';
+    t.assert(/vis-carousel-subhead" data-gc-car-depth="1"/.test(carSource),
+      'the carousel labels the activity level instead of flattening it into one track');
+    t.assert((carSource.match(/class="vis-carousel-section"/g) || []).length === 2,
+      'one carousel track per leaf subcategory (got '
+        + (carSource.match(/class="vis-carousel-section"/g) || []).length + ')');
+
     const cssSrc = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(cssSrc.indexOf('.gc-group-toggle') !== -1 && cssSrc.indexOf('.gc-collapsed-child') !== -1,
       'the fold control and the hidden-descendant rule ship in the panel stylesheet');
@@ -5418,10 +5427,10 @@ async function runTests() {
     t.assert(captured !== null && captured.id === 'gear-detail',
       'visual card click opens the gear-detail subpanel');
 
-    // Carousel sub-mode: one track per TOP-LEVEL group (the nested activity
-    // tree's level 1), each with its own arrow pair, + toggle back.
+    // Carousel sub-mode: one track per LEAF group, each with its own arrow
+    // pair (a non-leaf level is a heading above its children's tracks).
     t.assert(slotEl.querySelectorAll('.vis-carousel-section').length >= 2,
-      'one carousel track section per top-level group');
+      'one carousel track section per leaf group');
     const arrows = slotEl.querySelectorAll('.carousel-arrow');
     t.assert(arrows.length >= 4 && (arrows[0].getAttribute('data-car-track') || '') !== '',
       'carousel arrows wired per track with data-car-track');
