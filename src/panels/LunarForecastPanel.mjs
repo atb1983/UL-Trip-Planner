@@ -196,7 +196,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '</div>'
       + '<div class="lunar-hero-illum">' + selectedIllum + '% ' + _lunarT('lunar.illuminated', 'Illuminated') + '</div>'
       + '<div class="lunar-hero-meta">'
-      + '<span>' + _lunarT('lunar.nextFullMoon', 'Next full moon') + ' · ' + _esc(L.lunarDateLabel(nextFull)) + '</span>'
       + '<span class="lunar-hero-hint">' + _esc(_lunarT('lunar.hint.' + (selectedIllum >= 60 ? 'bright' : selectedIllum <= 20 ? 'dark' : 'partial'), L.lunarHint(selectedIllum))) + '</span>'
       + '</div>'
       + '</div>'
