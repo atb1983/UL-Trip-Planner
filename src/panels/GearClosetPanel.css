@@ -1678,6 +1678,19 @@
   background: transparent !important;
   border-bottom: none !important;
 }
+/* The band needs a SURFACE. Without one the table's header row read as loose
+   text floating between item rows (user report: "missing a bg"). Kept to a
+   ~4% wash: the fully tinted banner was removed on purpose (three of them per
+   screen competed with the items), so this only separates the band from the
+   rows around it. Each nesting level steps DOWN so the tree reads as one
+   continuous run instead of three stacked cards. */
+.gc-group-row > td.gc-group-hdr-cell { background: rgba(255, 255, 255, 0.038) !important; }
+.gc-group-row > td.gc-group-hdr-cell[data-gc-depth="2"] { background: rgba(255, 255, 255, 0.03) !important; }
+.gc-group-row > td.gc-group-hdr-cell[data-gc-depth="3"] { background: rgba(255, 255, 255, 0.022) !important; }
+/* The table's row-hover rule zeroes every td; the header keeps its band, a
+   touch brighter, so hovering the fold target still reads as one row. */
+.gc-group-row:hover > td.gc-group-hdr-cell { background: rgba(255, 255, 255, 0.06) !important; }
+
 /* The depth-3 marker lives INSIDE the centred row (it is a flex item with the
    rest), not on the td — a ::before on the cell would sit on the text baseline
    beside the row instead of on its centre line. */
