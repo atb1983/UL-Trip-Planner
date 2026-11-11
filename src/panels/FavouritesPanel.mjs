@@ -696,36 +696,7 @@
     return '<div class="fav-v2-hero-row">' + hero + '</div>';
   }
 
-  /** Canonical toolbar — select-all + search only. Sort/view/group-by
-   *  moved to overflow (⋯) menu matching DiscoveryPanel pattern. */
-  function _buildToolbar() {
-    var S = window._sharedPanel;
-    if (!S || !S.buildPanelToolbar) {
-      // Fallback when shared-panel isn't available
-      return '<div class="fav-v2-toolbar">' +
-        '<label class="panel-select-all-wrap" for="fav-select-all-cb">' +
-          '<input type="checkbox" id="fav-select-all-cb">' +
-          '<span id="fav-select-all-label">' + _esc(_ft('panel.fav.selectAll', 'Select all')) + '</span>' +
-        '</label>' +
-        '<div class="fav-v2-search-wrap">' +
-          '<span class="fav-v2-search-ico" aria-hidden="true">🔍</span>' +
-          '<input class="search-input-canonical" type="text" id="fav-panel-search" placeholder="' + _esc(_ft('panel.fav.searchPlaceholder', 'Search saved locations…')) + '" aria-label="' + _esc(_ft('panel.fav.searchAria', 'Search saved locations')) + '">' +
-          '<button type="button" class="fav-search-clear" id="fav-search-clear" aria-label="' + _esc(_ft('panel.fav.clearSearch', 'Clear search')) + '" style="display:none">✕</button>' +
-        '</div>' +
-      '</div>';
-    }
-    return S.buildPanelToolbar({
-      selectAllId: 'fav-select-all-cb',
-      selectAllLabel: S.t('panel.favourites.selectAll', 'Select all'),
-      searchId: 'fav-panel-search',
-      searchPlaceholder: S.t('panel.favourites.search', 'Search saved locations…'),
-      sortOptions: [],  // sort moves to overflow menu
-      sortActive: '',
-      classPrefix: 'fav-v2'
-    });
-  }
-
-  function _buildCatChips(places, activeCat) {
+  function _buildCatChipsInner(places, activeCat) {
     activeCat = activeCat || 'All';
     var counts = {};
     for (var i = 0; i < places.length; i++) {
@@ -733,16 +704,38 @@
       counts[cat] = (counts[cat] || 0) + 1;
     }
     var total = places.length;
-    var html = '<div class="fav-v2-cat-chips" role="group" aria-label="' + _t('panel.favourites.categoryFilter', 'Category filter') + '">' +
-      '<button class="fav-v2-cat-chip' + (activeCat === 'All' ? ' active' : '') + '" data-cat="all" type="button">All (' + total + ')</button>';
+    var html = '<button class="fav-v2-cat-chip' + (activeCat === 'All' ? ' active' : '') + '" data-cat="all" type="button">All (' + total + ')</button>';
     for (var cs = 0; cs < SORTED_CATS.length; cs++) {
       var cn = SORTED_CATS[cs];
       var cnt = counts[cn] || 0;
       if (cnt === 0 && activeCat !== cn) continue;
       html += '<button class="fav-v2-cat-chip' + (activeCat === cn ? ' active' : '') + '" data-cat="' + cn + '" type="button">' + (CAT_EMOJI[cn] || '📍') + ' ' + cn + (cnt > 0 ? ' (' + cnt + ')' : '') + '</button>';
     }
-    html += '</div>';
     return html;
+  }
+
+  /** Combined toolbar: select-all, category filters, then search. */
+  function _buildToolbar(places, activeCat) {
+    var chips = '<div class="fav-v2-cat-chips fav-v2-toolbar-filters" role="group" aria-label="' + _t('panel.favourites.categoryFilter', 'Category filter') + '">' +
+      _buildCatChipsInner(places || [], activeCat) + '</div>';
+    return '<div class="fav-v2-toolbar fav-v2-toolbar-combined">' +
+      '<label class="panel-select-all-wrap" for="fav-select-all-cb">' +
+        '<input type="checkbox" id="fav-select-all-cb">' +
+        '<span id="fav-select-all-label">' + _esc(_ft('panel.fav.selectAll', 'Select all')) + '</span>' +
+      '</label>' +
+      chips +
+      '<div class="fav-v2-search-wrap">' +
+        '<span class="fav-v2-search-ico" aria-hidden="true">🔍</span>' +
+        '<input class="search-input-canonical" type="text" id="fav-panel-search" placeholder="' + _esc(_ft('panel.fav.searchPlaceholder', 'Search saved locations…')) + '" aria-label="' + _esc(_ft('panel.fav.searchAria', 'Search saved locations')) + '">' +
+        '<button type="button" class="fav-search-clear" id="fav-search-clear" aria-label="' + _esc(_ft('panel.fav.clearSearch', 'Clear search')) + '" style="display:none">✕</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function _buildCatChips(places, activeCat) {
+    activeCat = activeCat || 'All';
+    return '<div class="fav-v2-cat-chips" role="group" aria-label="' + _t('panel.favourites.categoryFilter', 'Category filter') + '">' +
+      _buildCatChipsInner(places, activeCat) + '</div>';
   }
 
   function _buildGridCard(p, idx) {
@@ -1250,11 +1243,8 @@
         _buildHeroHeader(places, headerActionsHtml, overflowHtml) +
       '</div>' +
 
-      // ── Toolbar (select-all + search) — sort moves to overflow ⋯ menu ─
-      _buildToolbar() +
-
-      // ── Category chips ─────────────────────────────────────────
-      _buildCatChips(places, _activeCatFilter) +
+      // ── Combined toolbar: select-all, filters, search ──────────
+      _buildToolbar(places, _activeCatFilter) +
 
       // ── Grid view ──────────────────────────────────────────────
       '<div id="fav-grid-container" class="fav-v2-grid"' + (viewMode === 'table' ? ' style="display:none"' : '') + '>' +

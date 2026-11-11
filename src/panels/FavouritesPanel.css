@@ -42,6 +42,9 @@
 
 
 .fav-v2-toolbar{display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:nowrap} /* legacy alias; canonical geometry lives in .panel-toolbar-canonical */
+.fav-v2-toolbar.fav-v2-toolbar-combined{flex-wrap:wrap;align-items:center}
+.fav-v2-toolbar-combined .fav-v2-cat-chips{margin-bottom:0;flex:1 1 260px;min-width:0}
+.fav-v2-toolbar-combined .fav-v2-search-wrap{flex:1 1 220px;min-width:180px}
 .fav-v2-toolbar > *{margin-top:0;margin-bottom:0}
 .fav-v2-toolbar button,.fav-v2-toolbar input,.fav-v2-toolbar label{margin:0}
 
