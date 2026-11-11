@@ -5266,6 +5266,21 @@ async function runTests() {
     t.assert(visibleCount('.gc-card') === 2,
       'Cold-rated keeps the ≤8°C item and the any-temperature one');
     toggle('cold');
+
+    // Thresholds are editable where they are used, not hardcoded.
+    const thrInputs = Array.prototype.slice.call(slotEl.querySelectorAll('.gc-filter-thr'));
+    const thrOf = (key) => thrInputs.filter((el) => el.getAttribute('data-thr') === key)[0];
+    t.assert(thrInputs.length === 3 && thrOf('lightMax') && thrOf('lightMax').value === '100'
+      && thrOf('heavyMin').value === '200' && thrOf('coldMax').value === '8',
+      'each quick filter exposes an editable limit (defaults 100g / 200g / 8°C)');
+    thrOf('heavyMin').value = '1000';
+    thrOf('heavyMin').dispatchEvent({ type: 'change' });
+    t.assert(JSON.parse(lsStore['td_gear_filter_thresholds'] || '{}').heavyMin === 1000,
+      'the Heavy limit persists to the shared td_gear_filter_thresholds key');
+    toggle('heavy');
+    t.assert(visibleCount('.gc-card') === 1,
+      'Heavy at 1000g keeps only the 1200g item (the 300g one drops)');
+    toggle('heavy');
   });
 
   // ─── GearClosetPanel browse preferences (view / sort / group) persist ───
@@ -10141,8 +10156,7 @@ async function runTests() {
         && /height:\s*18px/.test(iconRule[0]),
         'emoji/image item icons use a fixed centered box instead of font-dependent line metrics');
     }
-    const CLOSET_ITEMS = [
-      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+    const CLOSET_ITEMS = [        { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
       { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
       { name: 'Long Sleeve', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18;range15_18', bestForActivity: 'hiking;running' },
       { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
@@ -10998,9 +11012,14 @@ async function runTests() {
       t.assert(_lblAt !== -1 && html.indexOf('Open Gear Optimizer', _lblAt) !== -1
         && _icoAt !== -1 && _icoAt < _lblAt,
         'condensed open-full CTA is labelled Open Gear Optimizer (not the old "Open Full Matrix") with ⛶ to the LEFT of the label');
-      t.assert(html.indexOf('gop-cond-stats') !== -1 && html.indexOf('gop-cond-donut') !== -1
-        && html.indexOf('gop-cond-ring') !== -1,
-        'condensed digest ships hero stats + the coverage donut');
+      t.assert(html.indexOf('gop-cond-stats') !== -1,
+        'condensed digest ships the hero stats line');
+      // Density pass: the donut restated the same score the stats strip
+      // states, inside a bordered card. One summary, no ring.
+      t.assert(html.indexOf('gop-cond-donut') === -1 && html.indexOf('gop-cond-ring') === -1,
+        'the condensed digest no longer renders the duplicated coverage donut');
+      t.assert(/gop-cond-cells">\d+ cells checked/.test(html),
+        'the donut\u2019s one unique fact (cells checked) moved onto the stats line');
 
       // ── The digest stated itself twice (user request: "here we are repeating
       // info"). `✓ covered / ◐ partial / ✕ gaps` sat under the ring and
@@ -11008,8 +11027,7 @@ async function runTests() {
       // ONE numeric summary and carries ALL THREE states — which is also what
       // makes the score legible, since it is `covered + 0.5 × partial` and a
       // reader could not reconcile 76% from covered+gaps alone.
-      t.assert(html.indexOf('gop-cond-donut-sub') === -1,
-        'the donut no longer repeats the hero stats (donut breakdown line removed)');
+
       const gopStatsRow = (html.match(/<div class="gop-cond-stats">([\s\S]*?)<\/div>/) || [])[1] || '';
       for (const [key, label] of [['covered', 'covered'], ['partial', 'partial'], ['gap', 'gap']]) {
         t.assert(gopStatsRow.indexOf("panel.gearOptimizer") === -1 && new RegExp('<strong>\\d+</strong> ' + label).test(gopStatsRow),
@@ -11018,22 +11036,14 @@ async function runTests() {
       t.assert((gopStatsRow.match(/<strong>/g) || []).length === 4,
         'the hero stats state exactly four figures — score, covered, partial, gaps (got ' +
         (gopStatsRow.match(/<strong>/g) || []).length + ')');
-      // The ring keeps the FULL breakdown in its accessible name regardless of
-      // what is visible: it is the graphic's only text alternative, so the
-      // de-duplication must not reach it.
-      const gopRingLabel = (html.match(/class="gop-cond-ring"[^>]*aria-label="([^"]*)"/) || [])[1] || '';
-      t.assert(/partial/i.test(gopRingLabel) && /gap/i.test(gopRingLabel) && /cover/i.test(gopRingLabel),
-        'the coverage ring keeps a complete accessible name (covered/partial/gaps) — the visual de-dup must not reach AT');
-      // The donut body keeps the two facts the stats do NOT state.
-      t.assert(html.indexOf('gop-cond-donut-title') !== -1 && html.indexOf('gop-cond-donut-hint') !== -1,
-        'the donut body still carries the cells-checked total + the weakest-category hint');
+
       // No orphaned rule left behind for the removed line. Comment-stripped:
       // the stylesheet carries a comment that NAMES the class to explain why it
       // went, and matching the raw file would read that prose as a live rule.
       const gopCss = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, ' ');
-      t.assert(gopCss.indexOf('.gop-cond-donut-sub') === -1,
-        'no dead .gop-cond-donut-sub CSS left behind for the removed breakdown line');
+      t.assert(gopCss.indexOf('.gop-cond-donut') === -1 && gopCss.indexOf('.gop-cond-ring') === -1,
+        'no dead donut/ring CSS left behind after the density pass');
       t.assert(html.indexOf('gop-cond-bar') !== -1 && (html.match(/gop-cond-bar/g) || []).length >= 7,
         'condensed digest renders one coverage bar per category (got ' + (html.match(/gop-cond-bar/g) || []).length + ')');
       t.assert((html.match(/data-gop-cat=/g) || []).length >= 7,
@@ -13416,8 +13426,7 @@ async function runTests() {
   // toggle, category rail, assign) through the mock DOM — not just static
   // rendering. These run the panel's own event wiring via dispatchEvent.
   await tester.group('GearOptimizerPanel: interaction flows (modes, search, filter, views)', async (t) => {
-    const FLOW_ITEMS = [
-      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+    const FLOW_ITEMS = [        { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
       { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
       { name: 'Long Sleeve', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18;range15_18', bestForActivity: 'hiking;running' },
       { name: 'Down Vest', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range2_5', bestForActivity: 'cycling' },
@@ -16889,8 +16898,7 @@ async function runTests() {
   });
 
   await tester.group('GearOptimizerPanel: v3 simulator, pack summary, auto-opt & quick filters', async (t) => {
-    const V3_ITEMS = [
-      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+    const V3_ITEMS = [        { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
       { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
       { name: 'Long Sleeve', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18;range15_18', bestForActivity: 'hiking;running' },
       { name: 'Down Vest', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range2_5', bestForActivity: 'cycling' },
@@ -18915,8 +18923,7 @@ async function runTests() {
       const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_sim': '0', 'td_gop_gaps': '1' }, extra || {});
       return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
     };
-    const BANNER_ITEMS = [
-      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+    const BANNER_ITEMS = [        { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
       { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
     ];
     const mount = (extra) => {
@@ -19075,8 +19082,7 @@ async function runTests() {
   });
 
   await tester.group('GearOptimizerPanel: v3 hero coverage bar, heatstrip & no essential stars', async (t) => {
-    const HERO_ITEMS = [
-      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+    const HERO_ITEMS = [        { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
       { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
       { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'any', bestForActivity: 'any' },
       { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },

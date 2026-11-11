@@ -200,6 +200,18 @@
   var _anatomyTemp = 'range5_8';
   var _anatomyAct = 'hiking';
   var _activeFilters = { lightweight: false, heavy: false, cold: false };
+  // The limits those three filters compare against. They are USER-EDITABLE
+  // (the number in each menu row) and shared with the Gear Closet through one
+  // key, so "heavy" means the same weight on both surfaces. Clamped on read;
+  // an unreadable value falls back to the defaults and is never written back.
+  var _filterThresholds = { lightMax: 100, heavyMin: 200, coldMax: 8 };
+  function _clampThr(key, n) {
+    var fallback = key === 'coldMax' ? 8 : (key === 'lightMax' ? 100 : 200);
+    var v = Number(n);
+    if (!isFinite(v)) return fallback;
+    if (key === 'coldMax') return Math.min(20, Math.max(-30, Math.round(v)));
+    return Math.min(5000, Math.max(0, Math.round(v)));
+  }
   // `_simShowAllTemps` and its `td_gop_all_temps` key are RETIRED. The banner's
   // "Show all bands" / "Filter to <temp>" CTAs were removed (they could not be
   // clicked in the normal sheet, since the whole matrix lives inside
@@ -291,6 +303,18 @@
             cold: !!parsed.cold
           };
         }
+      }
+      // Quick-filter limits — ONE key shared with the Gear Closet.
+      var thrRaw = ls.getItem('td_gear_filter_thresholds');
+      if (thrRaw) {
+        try {
+          var tp = JSON.parse(thrRaw);
+          if (tp && typeof tp === 'object') {
+            if ('lightMax' in tp) _filterThresholds.lightMax = _clampThr('lightMax', tp.lightMax);
+            if ('heavyMin' in tp) _filterThresholds.heavyMin = _clampThr('heavyMin', tp.heavyMin);
+            if ('coldMax' in tp) _filterThresholds.coldMax = _clampThr('coldMax', tp.coldMax);
+          }
+        } catch (_) { }
       }
       // Show Gaps defaults OFF, so only an explicit ON is restored.
       var gp = ls.getItem(STORAGE_PREFIX + 'gaps');
@@ -2388,8 +2412,11 @@
     var out = [];
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      if (_activeFilters.lightweight && (!it.raw || it.raw.weight == null || _wtG(it) > 100)) continue;
-      if (_activeFilters.heavy && _wtG(it) > 200) continue;
+      if (_activeFilters.lightweight && (!it.raw || it.raw.weight == null || _wtG(it) > _filterThresholds.lightMax)) continue;
+      // Heavy HIDES gear above the limit in this panel (the closet's Heavy
+      // keeps it — two surfaces, two directions, both pinned). Only the limit
+      // is shared; the direction is this panel's.
+      if (_activeFilters.heavy && _wtG(it) > _filterThresholds.heavyMin) continue;
       if (_activeFilters.cold && !_isColdRated(it)) continue;
       if (q && String(it.name || '').toLowerCase().indexOf(q) === -1) continue;
       out.push(it);
@@ -2407,15 +2434,33 @@
     return GK && typeof GK.wtNum === 'function' ? GK.wtNum({ wt: item && item.wt }) : 0;
   }
 
-  // Cold-weather filter: keep gear rated for 8°C or colder. An Any-
+  // Upper °C bound per temperature band. Cold-rated compares the band's bound
+  // against the user's `coldMax` (default 8°C = through range5_8) instead of a
+  // hardcoded rank, so moving the limit moves the band set with it.
+  var _BAND_UPPER = {
+    lt0: 0, range_lt0: 0, range0_2: 2, range2_5: 5, range5_8: 8,
+    range8_12: 12, range12_15: 15, range15_18: 18, gt18: 99, range_gt18: 99
+  };
+  // Cold-weather filter: keep gear rated at the threshold or colder. An Any-
   // temperature item stays because its rating explicitly covers cold bands.
   function _isColdRated(item) {
     if (!item || !item.temp || item.temp.indexOf('any') !== -1) return true;
     for (var i = 0; i < item.temp.length; i++) {
-      var idx = TEMP_IDX[item.temp[i]];
-      if (idx != null && idx <= TEMP_IDX.range5_8) return true;
+      var upper = _BAND_UPPER[item.temp[i]];
+      if (upper != null && upper <= _filterThresholds.coldMax) return true;
     }
     return false;
+  }
+
+  // Editable limit beside a quick filter's label. The row's click/keydown
+  // handlers ignore events from inside this wrap, so typing never toggles it.
+  function _gopThrHtml(thrKey, cmp, unit, label) {
+    var min = thrKey === 'coldMax' ? -30 : 0;
+    var max = thrKey === 'coldMax' ? 20 : 5000;
+    var aria = _esc(_t('panel.gearFilters.thresholdAria', 'Quick-filter threshold')) + ' · ' + _esc(label);
+    return '<span class="gop-filter-thr-wrap"><span aria-hidden="true">' + cmp + '</span>'
+      + '<input type="number" class="gop-filter-thr" data-thr="' + thrKey + '" value="' + _filterThresholds[thrKey] + '" min="' + min + '" max="' + max + '" step="' + (thrKey === 'coldMax' ? 1 : 10) + '" inputmode="numeric" aria-label="' + aria + '" />'
+      + '<span class="gop-filter-unit">' + _esc(unit) + '</span></span>';
   }
 
   // Both pickers delegate to the engine's ONE rule (`GearKit.pickLayerItem`).
@@ -3980,30 +4025,17 @@
       // × every activity here, one band in the drawer).
       '<span class="gop-cond-stat">🔥 <strong>' + digest.score + '%</strong> ' + _t('panel.gearOptimizer.coverage', 'coverage') +
         ' <em class="gop-cond-scope">' + _t('panel.gearOptimizer.digestScope', 'all bands · all activities') + '</em></span>' +
+      '<span class="gop-cond-stat gop-cond-cells">' + digest.total + ' ' + _t('panel.gearOptimizer.cellsChecked', 'cells checked') + '</span>' +
       '<span class="gop-cond-stat">✓ <strong>' + digest.covered + '</strong> ' + _t('panel.gearOptimizer.covered', 'covered') + '</span>' +
       '<span class="gop-cond-stat">◐ <strong>' + digest.partial + '</strong> ' + _t('panel.gearOptimizer.partial', 'partial') + '</span>' +
       '<span class="gop-cond-stat">⚠️ <strong>' + digest.gap + '</strong> ' + _t('panel.gearOptimizer.gap', 'gap') + (digest.gap === 1 ? '' : 's') + '</span>' +
     '</div>';
 
-    // Coverage donut — covered / partial / gap split with the score center.
-    // The ring is the VISUAL half of the digest; the numbers beside it are the
-    // cells-checked total and the weakest-category hint, neither of which the
-    // hero stats repeat. The per-state breakdown lives in the stats strip alone.
-    var covPct = digest.total ? Math.round((digest.covered / digest.total) * 100) : 0;
-    var parEnd = covPct + (digest.total ? Math.round((digest.partial / digest.total) * 100) : 0);
-    var ring = 'conic-gradient(var(--success, #34d399) 0% ' + covPct + '%, var(--warning, #f59e0b) ' + covPct + '% ' + parEnd + '%, var(--critical, #f87171) ' + parEnd + '% 100%)';
-    var donutHint = digest.weakestGaps > 0
-      ? '🩹 ' + _t('panel.gearOptimizer.weakest', 'Weakest:') + ' <strong>' + _esc(digest.weakest) + '</strong> — ' + digest.weakestGaps + ' ' + _t('panel.gearOptimizer.gap', 'gap') + (digest.weakestGaps === 1 ? '' : 's')
-      : _t('panel.gearOptimizer.allCovered', '🎉 Every category fully covered!');
-    var donut = '<div class="gop-cond-donut">' +
-      '<div class="gop-cond-ring" style="background:' + ring + '" role="img" aria-label="' + digest.score + '% ' + _t('panel.gearOptimizer.coverage', 'coverage') + ': ' + digest.covered + ' ' + _t('panel.gearOptimizer.covered', 'covered') + ', ' + digest.partial + ' ' + _t('panel.gearOptimizer.partial', 'partial') + ', ' + digest.gap + ' ' + _t('panel.gearOptimizer.gaps', 'gaps') + '">' +
-        '<div class="gop-cond-ring-center"><div class="gop-cond-ring-val">' + digest.score + '%</div><div class="gop-cond-ring-label">' + _t('panel.gearOptimizer.coverage', 'coverage') + '</div></div>' +
-      '</div>' +
-      '<div class="gop-cond-donut-body">' +
-        '<div class="gop-cond-donut-title">' + digest.total + ' ' + _t('panel.gearOptimizer.cellsChecked', 'cells checked') + '</div>' +
-        '<div class="gop-cond-donut-hint">' + donutHint + '</div>' +
-      '</div>' +
-    '</div>';
+    // The condensed card used to repeat the score three ways: stats strip,
+    // donut centre, and the ring's accessible name — plus an 8-row bar list
+    // under it. The ring is gone (user: "a bit dense"); its one unique fact,
+    // the cells-checked total, rides on the stats line, and the bars stay
+    // because their ⚠ counts are the only per-category signal.
 
     // Per-category coverage bars, in CANONICAL category order — the same
     // `TAXONOMY.ORDER` that lays out the rail beneath and that
@@ -4059,7 +4091,6 @@
         '</div>' +
       '</div>' +
       stats +
-      donut +
       covBlock +
       '<div class="gop-cond-bars">' + bars + '</div>' +
       // Icon sits LEFT of the label (user request). It is a separate aria-hidden
@@ -6697,9 +6728,9 @@
         '<button type="button" class="gop-filter-pill" id="gop-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '">⚡ ' + _t('panel.gearOptimizer.filters', 'Filters') + '<span class="gop-filter-badge" id="gop-filter-badge"' + (_activeFilters.lightweight || _activeFilters.heavy || _activeFilters.cold ? '' : ' hidden') + '>' +
           (Number(!!_activeFilters.lightweight) + Number(!!_activeFilters.heavy) + Number(!!_activeFilters.cold)) + '</span></button>' +
         '<div class="gop-filter-menu" id="gop-filter-menu" role="group" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" hidden>' +
-          '<div class="gop-filter-item' + (_activeFilters.lightweight ? ' active' : '') + '" data-filter="lightweight" role="checkbox" aria-checked="' + (_activeFilters.lightweight) + '" tabindex="0"><span>🪶 ' + _t('panel.gearOptimizer.filterLightweight', 'Lightweight (≤100g)') + '</span><span class="gop-filter-chk">' + (_activeFilters.lightweight ? '☑' : '◻') + '</span></div>' +
-          '<div class="gop-filter-item' + (_activeFilters.heavy ? ' active' : '') + '" data-filter="heavy" role="checkbox" aria-checked="' + (_activeFilters.heavy) + '" tabindex="0"><span>⚖️ ' + _t('panel.gearOptimizer.filterHeavy', 'Heavy (&gt;200g)') + '</span><span class="gop-filter-chk">' + (_activeFilters.heavy ? '☑' : '◻') + '</span></div>' +
-          '<div class="gop-filter-item' + (_activeFilters.cold ? ' active' : '') + '" data-filter="cold" role="checkbox" aria-checked="' + (_activeFilters.cold) + '" tabindex="0"><span>🥶 ' + _t('panel.gearOptimizer.filterCold', 'Cold-rated (≤8°C)') + '</span><span class="gop-filter-chk">' + (_activeFilters.cold ? '☑' : '◻') + '</span></div>' +
+          '<div class="gop-filter-item' + (_activeFilters.lightweight ? ' active' : '') + '" data-filter="lightweight" role="checkbox" aria-checked="' + (_activeFilters.lightweight) + '" tabindex="0"><span class="gop-filter-name">🪶 ' + _t('panel.gearOptimizer.filterLightweight', 'Lightweight') + '</span>' + _gopThrHtml('lightMax', '≤', _t('panel.gearFilters.grams', 'g'), _t('panel.gearOptimizer.filterLightweight', 'Lightweight')) + '<span class="gop-filter-chk">' + (_activeFilters.lightweight ? '☑' : '◻') + '</span></div>' +
+          '<div class="gop-filter-item' + (_activeFilters.heavy ? ' active' : '') + '" data-filter="heavy" role="checkbox" aria-checked="' + (_activeFilters.heavy) + '" tabindex="0"><span class="gop-filter-name">⚖️ ' + _t('panel.gearOptimizer.filterHeavy', 'Heavy') + '</span>' + _gopThrHtml('heavyMin', '>', _t('panel.gearFilters.grams', 'g'), _t('panel.gearOptimizer.filterHeavy', 'Heavy')) + '<span class="gop-filter-chk">' + (_activeFilters.heavy ? '☑' : '◻') + '</span></div>' +
+          '<div class="gop-filter-item' + (_activeFilters.cold ? ' active' : '') + '" data-filter="cold" role="checkbox" aria-checked="' + (_activeFilters.cold) + '" tabindex="0"><span class="gop-filter-name">🥶 ' + _t('panel.gearOptimizer.filterCold', 'Cold-rated') + '</span>' + _gopThrHtml('coldMax', '≤', _t('panel.gearFilters.celsius', '°C'), _t('panel.gearOptimizer.filterCold', 'Cold-rated')) + '<span class="gop-filter-chk">' + (_activeFilters.cold ? '☑' : '◻') + '</span></div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -8040,11 +8071,19 @@
             _saveState();
             _softRefreshAll();
           }
+          // The row is a checkbox AND hosts a number input: events from the
+          // input belong to the input, not to the toggle.
+          function fromThresholdInput(e) {
+            var t = e && e.target;
+            return !!(t && t.classList && t.classList.contains('gop-filter-thr'));
+          }
           item.addEventListener('click', function (e) {
+            if (fromThresholdInput(e)) return;
             e.stopPropagation();
             toggleFilter();
           });
           item.addEventListener('keydown', function (e) {
+            if (fromThresholdInput(e)) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               e.stopPropagation();
@@ -8052,6 +8091,21 @@
             }
           });
         })(filterItems[fi]);
+      }
+      // Editable limits: clamp, persist to the shared key, re-filter.
+      var thrInputs = filterMenu.querySelectorAll('.gop-filter-thr');
+      for (var ti = 0; ti < thrInputs.length; ti++) {
+        (function (inp) {
+          inp.addEventListener('click', function (e) { e.stopPropagation(); });
+          inp.addEventListener('change', function () {
+            var key = inp.getAttribute('data-thr');
+            if (!(key in _filterThresholds)) return;
+            _filterThresholds[key] = _clampThr(key, inp.value);
+            inp.value = String(_filterThresholds[key]);
+            try { window.localStorage.setItem('td_gear_filter_thresholds', JSON.stringify(_filterThresholds)); } catch (_) { }
+            _softRefreshAll();
+          });
+        })(thrInputs[ti]);
       }
     }
 
