@@ -1276,29 +1276,36 @@ function globalMountRail(container) {
           </li>`;        }).join('');
       }
     
+    // The customize (⋯) trigger lives in the pinned-top row beside the
+    // Dashboard pill. Its own full-width options row cost 34px + 8px of
+    // permanent rail height for one 34px control (user request: "takes too
+    // much real estate"); the shared row costs nothing in labels mode and a
+    // slimmer stacked button in the 56px icon-only rail.
+    var railCtxTriggerHtml = (isDashboard || isDeployed)
+      ? `<button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="${_railT('sidebar.customize', 'Customize sidebar buttons')}" title="${_railT('sidebar.customize', 'Customize sidebar buttons')}" data-i18n-aria-label="sidebar.customize" data-i18n-title="sidebar.customize" aria-haspopup="true" aria-expanded="false">
+          <span class="rail-ctx-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>`
+      : '';
+
     container.innerHTML = `
     <div class="rail-inner">
-      ${(isDashboard || isDeployed) ? `
-      <div class="rail-options-row">
-        <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="${_railT('sidebar.customize', 'Customize sidebar buttons')}" title="${_railT('sidebar.customize', 'Customize sidebar buttons')}" data-i18n-aria-label="sidebar.customize" data-i18n-title="sidebar.customize" aria-haspopup="true" aria-expanded="false">
-          <span class="rail-ctx-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-        </button>
-      </div>` : ''}
       ${isDashboard ? `
       <div class="rail-pinned-top">
         <ul class="rail-tablist" role="tablist" aria-label="${_railT('sidebar.list.dashboardHome', 'Dashboard home')}" data-i18n-aria-label="sidebar.list.dashboardHome">
           ${pinnedTopHtml}
         </ul>
+        ${railCtxTriggerHtml}
       </div>
       <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="${escapeRailText(dashboardNavLabel)}">
         <li class="rail-separator" role="separator" aria-orientation="horizontal"></li>
         ${scrollHtml}
       </ul>` : isDeployed ? `
-      ${pinnedTopHtml ? `
+      ${(pinnedTopHtml || railCtxTriggerHtml) ? `
       <div class="rail-pinned-top">
-        <ul class="rail-tablist" role="tablist" aria-label="${_railT('sidebar.list.tripWorkspace', 'Trip workspace')}" data-i18n-aria-label="sidebar.list.tripWorkspace">
+        ${pinnedTopHtml ? `<ul class="rail-tablist" role="tablist" aria-label="${_railT('sidebar.list.tripWorkspace', 'Trip workspace')}" data-i18n-aria-label="sidebar.list.tripWorkspace">
           ${pinnedTopHtml}
-        </ul>
+        </ul>` : ''}
+        ${railCtxTriggerHtml}
       </div>` : ''}
       <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="${_railT('sidebar.list.tripSections', 'Trip sections')}" data-i18n-aria-label="sidebar.list.tripSections">
         ${scrollHtml}
