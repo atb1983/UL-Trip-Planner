@@ -2270,8 +2270,9 @@
     var opts = {};
     try {
       var cls = _classify(ev, _todayMs());
-      // Planned store events remain editable/deletable even if their date has passed (e.g. to reschedule/correct).
-      var canEdit = !!(ev.planned || cls === 'current' || cls === 'future');
+      // Planned store events remain editable/deletable even if their date has passed (e.g. to reschedule/correct),
+      // but a trip currently in progress should be resumed rather than edited here.
+      var canEdit = !!((ev.planned || cls === 'future') || (ev.planned && cls === 'past')) && cls !== 'current';
       if (canEdit) {
         opts.canEdit = true;
         opts.onEdit = function () {

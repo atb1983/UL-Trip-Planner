@@ -1297,14 +1297,36 @@ function _tripDetailNum(trip, keys) {
     return TRIP_DETAIL_MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
   }
 
+  function _tripDetailTimeLabel(value) {
+    if (value == null) return '';
+    var s = String(value).trim();
+    if (!s) return '';
+    var m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (m) return String(m[1]).padStart(2, '0') + ':' + m[2];
+    m = s.match(/T(\d{1,2}):(\d{2})/);
+    if (m) return String(m[1]).padStart(2, '0') + ':' + m[2];
+    return '';
+  }
+  function _tripDetailStartTime(trip) {
+    if (!trip || typeof trip !== 'object') return '';
+    return _tripDetailTimeLabel(trip.startTime || trip.start_time || trip.time || trip.departureTime || trip.startDateTime || trip.startDatetime || '');
+  }
+  function _tripDetailEndTime(trip) {
+    if (!trip || typeof trip !== 'object') return '';
+    return _tripDetailTimeLabel(trip.endTime || trip.end_time || trip.finishTime || trip.endDateTime || trip.endDatetime || '');
+  }
   function _tripDetailDateRangeLabel(trip) {
     var startIso = typeof trip.startDate === 'string' ? trip.startDate.trim() : '';
     var endIso = typeof trip.endDate === 'string' ? trip.endDate.trim() : '';
+    var st = _tripDetailStartTime(trip);
+    var et = _tripDetailEndTime(trip);
     if (/^\d{4}-\d{2}-\d{2}$/.test(startIso)) {
-      var s = _tripDetailIsoToLabel(startIso);
+      var s = _tripDetailIsoToLabel(startIso) + (st ? ' ' + st : '');
       if (/^\d{4}-\d{2}-\d{2}$/.test(endIso) && endIso !== startIso) {
-        return s + ' – ' + _tripDetailIsoToLabel(endIso);
+        var e = _tripDetailIsoToLabel(endIso) + (et ? ' ' + et : '');
+        return s + ' – ' + e;
       }
+      if (et && et !== st) return s + ' – ' + et;
       return s || _tripDetailDateLabel(trip);
     }
     return _tripDetailDateLabel(trip);
@@ -1384,6 +1406,8 @@ function _tripDetailNum(trip, keys) {
     var repeatLabel = _tripDetailRepeatLabel(trip.recurrence);
     var startIso = (typeof trip.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trip.startDate.trim())) ? trip.startDate.trim() : '';
     var endIso = (typeof trip.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trip.endDate.trim())) ? trip.endDate.trim() : '';
+    var startTime = _tripDetailStartTime(trip);
+    var endTime = _tripDetailEndTime(trip);
 
     var km = _spTripKm(trip, null);
     var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
@@ -1402,8 +1426,8 @@ function _tripDetailNum(trip, keys) {
     var photo = trip.photoUrl || trip.coverPhoto || trip.photo || trip.image || trip.heroPhoto || (Array.isArray(trip.photos) && trip.photos[0]) || '';
     if (typeof photo !== 'string') photo = '';
 
+    // Keep hero meta concise and avoid duplicating structured date info shown below.
     var metaBits = [];
-    if (dateLabel) metaBits.push(_esc(dateLabel));
     if (location) metaBits.push(_esc(location));
 
     var heroPills = [];
@@ -1415,7 +1439,13 @@ function _tripDetailNum(trip, keys) {
     if (startIso && endIso && endIso !== startIso) {
       detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.dateRange', 'Date range')) + '</span><span class="trip-detail-chip-v">' + _esc(dateLabel) + '</span></span>');
     } else if (startIso) {
-      detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.startDate', 'Start date')) + '</span><span class="trip-detail-chip-v">' + _esc(_tripDetailIsoToLabel(startIso)) + '</span></span>');
+      var startLabel = _tripDetailIsoToLabel(startIso) + (startTime ? ' · ' + startTime : '');
+      detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.startDate', 'Start date')) + '</span><span class="trip-detail-chip-v">' + _esc(startLabel) + '</span></span>');
+      if (endTime && endTime !== startTime) {
+        detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.endTime', 'End time')) + '</span><span class="trip-detail-chip-v">' + _esc(endTime) + '</span></span>');
+      }
+    } else if (dateLabel) {
+      detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.date', 'Date')) + '</span><span class="trip-detail-chip-v">' + _esc(dateLabel) + '</span></span>');
     }
     if (remindLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.reminder', 'Reminder')) + '</span><span class="trip-detail-chip-v">⏰ ' + _esc(remindLabel) + '</span></span>');
     if (repeatLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.repeat', 'Repeat')) + '</span><span class="trip-detail-chip-v">🔁 ' + _esc(repeatLabel) + '</span></span>');
@@ -2069,7 +2099,8 @@ function _tripDetailNum(trip, keys) {
         ? '🚀 ' + _esc(t('panel.tripDetail.startSimilarTrip', 'Start similar trip'))
         : '🚀 ' + _esc(t('panel.history.replan', 'Start trip')));
     var moreLabel = t('panel.tripDetail.moreActions', 'More actions');
-    var canEdit = !!(opts && typeof opts.onEdit === 'function' && (opts.canEdit === true || (opts.canEdit !== false && !isPast)));
+    // A trip currently in progress should be resumed, not edited from this detail view.
+    var canEdit = !!(opts && typeof opts.onEdit === 'function' && !isCurrent && (opts.canEdit === true || (opts.canEdit !== false && !isPast)));
     var canDelete = !!(opts && typeof opts.onDelete === 'function' && (opts.canDelete === true || opts.canDelete !== false));
     var menuHtml = '';
     if (canEdit) {
