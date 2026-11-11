@@ -114,7 +114,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-day-tab-haz{position:absolute;top:4px;right:4px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-size:9px;line-height:1;color:#f59e0b;background:rgba(245,158,11,0.25);border:1px solid #f59e0b;}'
     + '.fcf-day-tab-haz.red{color:#ef4444;background:rgba(239,68,68,0.25);border:1px solid #ef4444;box-shadow:0 0 8px rgba(239,68,68,0.4);}'
     // ── Selected-day hero ──
-    + '.fcf-selected{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.12) 0%,rgba(20,30,50,0.55) 100%);border:1px solid rgba(6,182,212,0.3);box-shadow:0 8px 24px rgba(0,0,0,0.25);position:relative;overflow:hidden;}'
+    + '.fcf-selected{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.12) 0%,rgba(20,30,50,0.55) 100%);border:1px solid rgba(6,182,212,0.3);box-shadow:0 8px 24px rgba(0,0,0,0.25);position:relative;overflow:hidden;margin-bottom:12px;}'
     + '.fcf-selected-left{display:flex;align-items:center;gap:12px;min-width:0;}'
     + '.fcf-selected-main{min-width:0;}'
     + '.fcf-selected-ico{font-size:38px;line-height:1;flex-shrink:0;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));}'
@@ -155,7 +155,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // border, radius, tinted background + module-head spacing (user request).
     // The hazard CARDS + their Remind/Calendar chrome are SHARED with the
     // compact dashboard widget via WEATHER_HAZARD_CARD_CSS (user request).
-    + '.fcf-hazards{display:flex;flex-direction:column;gap:7px;border:1px solid rgba(148,163,184,0.15);border-radius:10px;background:rgba(148,163,184,0.055);padding:10px 12px;}'
+    + '.fcf-hazards{display:flex;flex-direction:column;gap:7px;border:1px solid rgba(148,163,184,0.15);border-radius:10px;background:rgba(148,163,184,0.055);padding:10px 12px;margin-bottom:12px;}'
     + '.fcf-hazards .fcf-sec-head{align-items:center;margin:-2px 0 8px;}'
     + WEATHER_HAZARD_CARD_CSS
     // ── Collapsible detail modules (Day Telemetry / Hourly / Trend) ──
@@ -165,9 +165,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-module{border:1px solid rgba(148,163,184,0.15);border-radius:10px;background:rgba(148,163,184,0.055);padding:10px 12px;min-width:0;container-type:inline-size;}'
     // The hourly strip (tall cards + scroll chevron) and the trend chart get
     // extra breathing room top + bottom inside the shell (user requests).
-    + '.fcf-module.fcf-hourly-shell{padding-top:14px;padding-bottom:14px;}'
+    + '.fcf-module.fcf-hourly-shell{padding-top:14px;padding-bottom:14px;margin-bottom:12px;}'
     + '.fcf-module.fcf-trend-shell{padding-top:14px;padding-bottom:14px;}'
-    + '.fcf-module-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-2px 0 8px;position:relative;}'
+    + '.fcf-module-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-2px 0 10px;position:relative;}'
     + '.fcf-module-title{display:flex;align-items:center;}'
     + '.fcf-fold-btn{display:inline-flex;align-items:center;gap:6px;margin:-6px 0;padding:6px 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer;}'
     + '.fcf-fold-btn:hover{color:var(--text-primary,#f8fafc);}'
