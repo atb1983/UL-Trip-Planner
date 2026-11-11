@@ -1467,6 +1467,7 @@
         + '<select class="cp-input" id="cp-f-recurrence" name="cp-f-recurrence" data-cp-field="recurrence">'
         + '<option value=""' + (_fieldValue('recurrence') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.recurrenceNone', 'Never')) + '</option>'
         + '<option value="daily"' + (_fieldValue('recurrence') === 'daily' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.recurrenceDaily', 'Daily')) + '</option>'
+        + '<option value="everyOtherDay"' + (_fieldValue('recurrence') === 'everyOtherDay' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.recurrenceEveryOtherDay', 'Every other day')) + '</option>'
         + '<option value="weekly"' + (_fieldValue('recurrence') === 'weekly' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.recurrenceWeekly', 'Weekly')) + '</option>'
         + '<option value="monthly"' + (_fieldValue('recurrence') === 'monthly' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.recurrenceMonthly', 'Monthly')) + '</option>'
         + '</select></label>'
@@ -1514,7 +1515,7 @@
       durationDays: '1',
       distanceKm: '', elevationGain: '', location: '', notes: '',
       // Explicit colour override; empty means "use the type's default colour".
-      color: '', remind: '', status: 'planned', recurrence: null,
+      color: '', remind: '', status: 'planned', recurrence: '',
     };
   }
   function _draftFromRecord(rec) {
@@ -1527,7 +1528,7 @@
     draft.color = String(rec.color || '');
     draft.remind = String(rec.remind || '');
     draft.status = String(rec.status || '');
-    draft.recurrence = rec.recurrence || null;
+    draft.recurrence = (rec.recurrence && rec.recurrence.freq) ? String(rec.recurrence.freq) : '';
     var nums = ['durationDays', 'distanceKm', 'elevationGain'];
     for (var i = 0; i < nums.length; i++) {
       if (typeof rec[nums[i]] === 'number') draft[nums[i]] = String(rec[nums[i]]);
