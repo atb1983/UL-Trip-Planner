@@ -3904,11 +3904,12 @@ async function runTests() {
     // previously, then re-introduced as a dedicated MAP tool tab).
     t.assert(container._innerHTML.indexOf('data-tab="map"') !== -1,
       'deployed rail includes the MAP tab (Active Trip route map button)');
-    // User request: the deployed (Active Trip) rail also carries the ⋯
-    // options row + a Preferences entry, matching the dashboard sidebar.
-    t.assert(container._innerHTML.includes('rail-options-row')
-      && container._innerHTML.includes('rail-ctx-trigger'),
-      'deployed rail renders the ⋯ customize-sidebar options row');
+    // The deployed (Active Trip) rail also carries the ⋯ trigger + a
+    // Preferences entry, matching the dashboard sidebar. The trigger shares
+    // the pinned-top row now, so there is no dedicated options row.
+    t.assert(container._innerHTML.includes('rail-ctx-trigger')
+      && !container._innerHTML.includes('rail-options-row'),
+      'deployed rail renders the ⋯ trigger beside the pinned tab row, with no separate options row');
     t.assert(container._innerHTML.includes('data-tab="preferences"'),
       'deployed rail includes the Preferences tab (bottom pinned)');
   });
@@ -4941,12 +4942,13 @@ async function runTests() {
     t.assert(railMountsSrc.includes('rail-ctx-dots')
       && railMountsSrc.includes('<span></span><span></span><span></span>'),
       'RailMounts renders the ⋯ trigger as three real dots (.rail-ctx-dots), not a raw glyph');
-    t.assert(railMountsSrc.includes('rail-options-row')
+    t.assert(railMountsSrc.includes('rail-pinned-top') && railMountsSrc.includes('railCtxTriggerHtml')
+      && !railMountsSrc.includes('rail-options-row')
       && !railMountsSrc.includes('Command center')
       && !railMountsSrc.includes('rail-brand-row')
       && !railMountsSrc.includes('rail-brand-mark')
       && !railMountsSrc.includes('Ultralight workspace'),
-      'RailMounts renders the options row WITHOUT the Command center heading or branded workspace mark (flat rail for now)');
+      'RailMounts docks the ⋯ trigger in the pinned-top row (no dedicated options row) without the Command center heading or branded workspace mark');
     t.assert(/globalOpenRailContextMenu/.test(ctxMenuSrc),
       'RailContextMenu exposes globalOpenRailContextMenu for the ⋯ trigger');
     t.assert(/globalOpenRailContextMenu/.test(railMountsSrc),
@@ -5345,13 +5347,15 @@ async function runTests() {
   }
     t.assert(/@media \(prefers-reduced-motion: reduce\)[\s\S]*rail-ctx-dots[\s\S]*animation: none/.test(railHtml),
       'Rail.html disables the ⋯ dot animation under prefers-reduced-motion');
-    t.assert(railHtml.includes('.rail-options-row')
+    t.assert(!railHtml.includes('.rail-options-row')
+      && /#shell-rail \.rail-pinned-top > \.rail-ctx-trigger/.test(railHtml)
+      && /#shell\.sidebar-labels #shell-rail \.rail-pinned-top \{[^}]*padding-right: 10px/.test(railHtml)
       && !railHtml.includes('.rail-brand-row')
       && !railHtml.includes('.rail-brand-mark')
       && !railHtml.includes('.rail-brand-copy')
       && !railHtml.includes('.rail-brand-name')
       && !railHtml.includes('.rail-brand-sub'),
-      'Rail.html styles the options row only — all .rail-brand-* rules removed with the workspace mark');
+      'Rail.html docks the trigger in the pinned-top row and keeps no options-row rule — all .rail-brand-* rules remain removed');
     t.assert(ctxMenuSrc.includes('_appendSidebarSettings') && ctxMenuSrc.includes('rail-ctx-switch'),
       'RailContextMenu appends the sidebar settings block to the ⋯ menu');
     t.assert(prefsHtml.includes('data-sidebar-pref') && prefsHtml.includes('data-sidebar-open-config'),
