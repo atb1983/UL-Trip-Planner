@@ -687,9 +687,41 @@
   }
   function _counts() {
     var today = _todayMs();
-    var c = { all: _events.length, past: 0, current: 0, today: 0, future: 0, undated: 0, thisMonth: 0 };
+    var c = { all: 0, past: 0, current: 0, today: 0, future: 0, undated: 0, thisMonth: 0 };
+    var seenSeries = {};
+    function seriesId(ev) {
+      return (ev && ev.planned && ev.recurrence && ev.recurrence.freq && (ev.seriesId || ev.baseId))
+        ? String(ev.seriesId || ev.baseId) : '';
+    }
+    function rank(st) {
+      if (st === 'current') return 0;
+      if (st === 'today') return 1;
+      if (st === 'future') return 2;
+      if (st === 'undated') return 3;
+      return 4; // past/missed/completed/cancelled
+    }
     for (var i = 0; i < _events.length; i++) {
       var ev = _events[i];
+      var sid = seriesId(ev);
+      if (sid) {
+        if (seenSeries[sid]) continue;
+        seenSeries[sid] = true;
+        // Count the recurring series once using its best/next representative.
+        var best = ev, bestSt = _classify(ev, today);
+        for (var j = i + 1; j < _events.length; j++) {
+          var cand = _events[j];
+          if (seriesId(cand) !== sid) continue;
+          var cst = _classify(cand, today);
+          var br = rank(bestSt), cr = rank(cst);
+          if (cr < br) { best = cand; bestSt = cst; }
+          else if (cr === br && cand.startMs != null && best.startMs != null && cand.startMs !== best.startMs) {
+            if (cr === 2 || cr === 4) { if (cand.startMs > best.startMs) { best = cand; bestSt = cst; } }
+            else { if (cand.startMs < best.startMs) { best = cand; bestSt = cst; } }
+          }
+        }
+        ev = best;
+      }
+      c.all++;
       var st = _classify(ev, today);
       if (st === 'missed' || st === 'completed' || st === 'cancelled') c.past++;
       else if (st === 'past' || st === 'current' || st === 'today' || st === 'future' || st === 'undated') c[st]++;
