@@ -680,9 +680,9 @@ async function runSpanBarTests(t) {
   const html = slot.querySelector('[data-cp-body]')._html;
 
   // ── the bar exists, and it is ONE bar, not four pills ──
-  t.assert(html.indexOf('cp-spans') !== -1, 'a row holding a multi-day trip draws a span band');
-  t.assert(html.indexOf('cp-span-lane') !== -1, 'the band holds a lane');
-  const segments = (html.match(/class="cp-span[^"]*"/g) || []).length;
+  t.assert(html.indexOf('cp-cell-spans') !== -1, 'a row holding a multi-day trip draws span segments integrated into its cells');
+  t.assert(html.indexOf('cp-cell-span-lane') !== -1, 'the integrated spans hold a lane');
+  const segments = (html.match(/class="cp-span[\s"]/g) || []).length;
   t.assert(segments >= 4,
     'a 4-day trip draws at least one segment per covered day (' + segments + ' segments)');
   t.assert(/cp-span[^"]*is-start/.test(html) && /cp-span[^"]*is-end/.test(html),
@@ -697,9 +697,8 @@ async function runSpanBarTests(t) {
     'a 1-day trip still paints its own pill (the bar is for multi-day only)');
 
   // ── the bar is decoration, not a second source of truth ──
-  const band = (html.match(/<div class="cp-spans"[\s\S]*?<\/div>\s*<div class="cp-week-cells"/) || [''])[0];
-  t.assert(band.indexOf('aria-hidden="true"') !== -1,
-    'the band is aria-hidden — the day cells and the agenda already name every trip');
+  t.assert(/<div class="cp-cell-spans"[^>]*aria-hidden="true"/.test(html),
+    'the integrated span segments are aria-hidden — the day cells and the agenda already name every trip');
   t.assert(html.indexOf('style="') === -1,
     'the bar carries NO inline style (this panel has none; geometry is bridged by CSS)');
 
@@ -722,9 +721,17 @@ async function runSpanBarTests(t) {
   });
   const slot2 = buildSlot();
   win2.CalendarPanel.mount(slot2);
-  const lanes = (slot2.querySelector('[data-cp-body]')._html.match(/cp-span-lane/g) || []).length;
-  t.assert(lanes >= 2, 'three overlapping trips use more than one lane, not one pile');
-  t.assert(lanes <= 4, 'and the lanes are CAPPED, so a busy week cannot grow without bound');
+  const html2 = slot2.querySelector('[data-cp-body]')._html;
+  // Each covered day cell renders the same lane stack; overlapping trips must
+  // occupy more than one lane in a cell, and total lanes are capped.
+  const cellSpans = html2.match(/<div class="cp-cell-spans"[\s\S]*?<\/div><div class="cp-day-list">/g) || [];
+  var maxLanesInCell = 0;
+  for (var ci = 0; ci < cellSpans.length; ci++) {
+    var n = (cellSpans[ci].match(/cp-cell-span-lane/g) || []).length;
+    if (n > maxLanesInCell) maxLanesInCell = n;
+  }
+  t.assert(maxLanesInCell >= 2, 'three overlapping trips use more than one lane, not one pile');
+  t.assert(maxLanesInCell <= 4, 'and the lanes are CAPPED, so a busy week cannot grow without bound');
 
   // ── the WEEK view is the same row renderer, drawn once ──
   const { win: win3 } = buildSandbox({
@@ -743,7 +750,7 @@ async function runSpanBarTests(t) {
   t.assert(/cp-grid--week/.test(weekHtml), 'the week view marks its grid');
   t.assert((weekHtml.match(/role="gridcell"/g) || []).length === 7,
     'the week view is exactly seven day columns');
-  t.assert(weekHtml.indexOf('cp-span-lane') !== -1,
+  t.assert(weekHtml.indexOf('cp-cell-span-lane') !== -1 && weekHtml.indexOf('cp-span') !== -1,
     'and it draws the same span bars the month grid does — one renderer, not two');
 
   // The nav states the WEEK it is on, and its arrows say they move a week.

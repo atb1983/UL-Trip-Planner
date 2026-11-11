@@ -320,26 +320,21 @@
 .cp-badge--today { color: var(--accent, #06b6d4); border-color: rgba(6, 182, 212, 0.45); }
 .cp-badge--future { color: var(--accent, #06b6d4); border-color: rgba(6, 182, 212, 0.45); }
 
-/* ── Multi-day span bars ───────────────────────────────────────────────────
- *  ONE bar instead of one pill per covered day. A 5-day trip used to paint five
- *  identical pills in five cells; that said nothing a single bar does not, and
- *  it spent the cell's whole height on it.
- *
- *  HOW IT IS DRAWN WITHOUT INLINE STYLES: each covered day gets its own SEGMENT
- *  filling that day's column, and a segment that continues bridges the 4px
- *  column gap with a negative margin, so neighbours meet exactly. The caps
- *  (`is-start` / `is-end`) round only where the trip really begins and ends, and
- *  `is-cut-l` / `is-cut-r` square the edge that continues into the NEXT row —
- *  that cut is what tells you the trip is longer than this row.
- *
- *  The bar is `aria-hidden` (see `_spanBandHtml`): the day cells below and the
- *  agenda already name every trip in full. It is a reading of the grid, not a
- *  second source of truth.
+/* ── Multi-day span bars (integrated into day cells) ────────────────────
+ *  Segments are rendered inside each covered day cell so the bar is visually
+ *  part of the cell. A segment that continues bridges the inter-cell gap and
+ *  cell padding with negative margins, so adjacent segments still read as one
+ *  continuous bar across the week.
+ *  (Legacy .cp-spans/.cp-span-lane band classes retained only if referenced.)
  * ─────────────────────────────────────────────────────────────────────── */
 .cp-spans { display: flex; flex-direction: column; gap: 2px; }
 .cp-span-lane { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cp-span-lane--tall .cp-span { min-height: 20px; }
 .cp-span-col { min-width: 0; display: flex; }
+.cp-cell-spans { display: flex; flex-direction: column; gap: 2px; padding: 0 0 2px; }
+.cp-cell-span-lane { min-height: 15px; display: flex; }
+.cp-cell-span-lane--tall { min-height: 20px; }
+.cp-cell-span-lane .cp-span { width: 100%; }
 .cp-span {
   flex: 1; min-width: 0; height: 15px; display: flex; align-items: center; gap: 3px;
   padding: 0 4px; border-radius: 0;
@@ -357,9 +352,9 @@
 .cp-span.is-cut-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 /* `is-cut-r` is what the next row's `is-cut-l` continues from. */
 .cp-span.is-cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-/* Bridge the 4px column gap — exactly the `.cp-span-lane` gap above. */
-.cp-span.joins-l { margin-left: -4px; }
-.cp-span.joins-r { margin-right: -4px; }
+/* Bridge inter-column gap (4px) and cell padding (3px) when integrated in cells. */
+.cp-span.joins-l { margin-left: -7px; }
+.cp-span.joins-r { margin-right: -7px; }
 .cp-span-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* Only the first segment shows the name/marks; the rest are the bar's body. */
 .cp-span:not(.is-start) .cp-span-nm,
