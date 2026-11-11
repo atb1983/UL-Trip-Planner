@@ -1298,6 +1298,14 @@ font-size: 11px;
   caret-color: #f59e0b;
   appearance: none;
   -moz-appearance: textfield;
+  /* An <input> cannot paint a background clipped to its glyphs the way the
+     span could: it inherited `-webkit-text-fill-color: transparent` from
+     .twt-value, so the number vanished the moment the field took focus (user
+     report: "I don't see the current number"). The editable readout gets a
+     real colour — the amber caret and focus ring keep the accent. */
+  background: none;
+  color: #f8fafc;
+  -webkit-text-fill-color: #f8fafc;
 }
 
 .twt-value-input:focus {

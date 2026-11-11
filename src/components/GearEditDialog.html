@@ -582,17 +582,24 @@
     justify-content: space-between;
     font-family: var(--font-sans, 'Inter', sans-serif);
   }
-  /* Preset pill rows inside the capacity / comfort popovers (2–8 pills,
-     wrap on narrow drawers). */
+  /* Preset pill rows inside the capacity / comfort popovers: ONE row, always
+     (user request — "just allow only 1 row of presets"). Eight pills cannot
+     fit a 270–300px popover, so the row scrolls sideways instead of wrapping
+     and growing the popover (which made the modal's scroll view jump when it
+     opened). */
   .edit-modal-card .bp-preset-pills {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 6px;
-    margin-bottom: 10px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+    margin-bottom: 0;
   }
   .edit-modal-card .bp-preset-pill {
-    flex: 1 1 auto;
-    min-width: 50px;
+    flex: 0 0 auto;
+    min-width: 46px;
     padding: 8px 10px;
     border-radius: 9px;
     background: rgba(255, 255, 255, 0.04);
@@ -617,22 +624,12 @@
     color: var(--text-primary, #f8fafc);
     font-weight: 600;
   }
-  /* Capacity presets only: ONE line, horizontally scrollable (user request —
-     8 pills at min-width 50 > the 270px popover, so wrapping doubled this
-     popover's height and made the modal scrollview JUMP when it opened).
-     Comfort keeps the wrapping grid. The popover's own gap already spaces
-     this row from the slider below, so no bottom margin. */
+  /* The modifier stays on the capacity markup (and its tests) so the two
+     popovers are not silently re-differentiated if the base rule changes;
+     today it only restates the one-row contract. */
   .edit-modal-card .bp-preset-pills.bp-preset-pills--scroll {
     flex-wrap: nowrap;
     overflow-x: auto;
-    scrollbar-width: thin;
-    margin-bottom: 0;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 2px;
-  }
-  .edit-modal-card .bp-preset-pills.bp-preset-pills--scroll .bp-preset-pill {
-    flex: 0 0 auto;
-    min-width: 46px;
   }
   /* Custom capacity fine-tune: a 1–200 L range (same slider model as the
      comfort popover's picker — capacity is liters, so it is a plain range,
