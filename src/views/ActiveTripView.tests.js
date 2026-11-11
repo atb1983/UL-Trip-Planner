@@ -18458,8 +18458,11 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   const dwCards = mkWrapCards();
   const dwBinds = {};
   dwSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(dwCards), dwBinds));
-  tester.assertEq(dwCards.badgeGear.textContent, '⚠️ 1 ' + 'Unused',
-    'an unreviewed trip with flagged gear says how many (got "' + dwCards.badgeGear.textContent + '")');
+  // STATE in the badge, COUNT in the pill: the badge says the review is owed
+  // and the pill below it says how many items are flagged. It used to repeat
+  // the number in both ("⚠️ 1 Unused" over "1 unused items").
+  tester.assertEq(dwCards.badgeGear.textContent, '⚠️ Review',
+    'an unreviewed gear audit says the review is owed (got "' + dwCards.badgeGear.textContent + '")');
   tester.assertEq(dwCards.badgeGear.className, 'at-wrap-card-badge amber',
     'and the badge is the amber attention tone, not the emerald done tone');
   tester.assertEq(dwCards.gear.className, 'at-wrap-card status-attention',
@@ -18496,7 +18499,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   const cleanCards = mkWrapCards();
   const cleanBinds = {};
   cleanSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(cleanCards), cleanBinds));
-  tester.assertEq(cleanCards.badgeGear.textContent, '⚠️ 0 Unused',
+  tester.assertEq(cleanCards.badgeGear.textContent, '⚠️ Review',
     'a clean trail still asks for the audit — Audited is a click, not a count (got "' + cleanCards.badgeGear.textContent + '")');
   tester.assertEq(cleanBinds['at-wrap-gear-weight'], '0 unused items',
     '…and the pill states the count, never the badge verdict (got "' + cleanBinds['at-wrap-gear-weight'] + '")');

@@ -8744,7 +8744,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.hnp.badge': '⚠️ Review',
     'wrapHub.hnp.done': '✓ Logged',
     'wrapHub.hnp.pillLabel': 'Consumed:',
-    'wrapHub.hnp.count': 'Items logged',
+    'wrapHub.hnp.count': 'items logged',
     'wrapHub.hnp.cta': 'Open HNP →',
     'wrapHub.hnp.empty': 'No items yet',
     // ── Hydration & Nutrition tab: meals section ────────────────────────
@@ -18249,7 +18249,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.hnp.badge': '⚠️ Revisar',
     'wrapHub.hnp.done': '✓ Registrado',
     'wrapHub.hnp.pillLabel': 'Consumido:',
-    'wrapHub.hnp.count': 'Elementos registrados',
+    'wrapHub.hnp.count': 'elementos registrados',
     'wrapHub.hnp.cta': 'Abrir HNP →',
     'wrapHub.hnp.empty': 'Sin elementos aún',
     // ── Hydration & Nutrition tab: meals section ────────────────────────
