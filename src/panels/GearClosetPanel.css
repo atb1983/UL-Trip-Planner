@@ -547,7 +547,7 @@
   flex: 0 0 auto;
 }
 #gc-act-chips { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 1 auto; min-width: 0; }
-#gc-act-chips .gc-chip { min-height: 40px; padding: 7px 13px; }
+#gc-act-chips .gc-chip { min-height: 34px; padding: 5px 12px; }
 /* Search owns the remaining width and sits right of the chips, like the
    optimizer's .gop-search-wrap (44px pill, no inner shadow / glow). */
 .gc-browse-row .gc-search-wrap {
@@ -753,9 +753,9 @@
   display: inline-flex; align-items: center; justify-content: center;
   width: auto !important; max-width: max-content; flex: 0 0 auto; margin: 0 !important;
   padding: 5px 13px; min-height: 0; box-sizing: border-box;
-  border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  border-radius: 999px; font-size: 11.5px; font-weight: 600;
   border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04);
-  color: var(--text-secondary, #cbd5e1); cursor: pointer; white-space: nowrap;
+  color: var(--text-secondary, #94a3b8); cursor: pointer; white-space: nowrap;
   transition: all 0.2s ease; font-family: 'Sora', sans-serif;
 }
 .gc-chip:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #ffffff); border-color: color-mix(in srgb, var(--cat-c, var(--text-accent, #22d3ee)) 35%, transparent); }
@@ -796,39 +796,48 @@
    transparent in every state, .gop-act-chip parity, so six colored outlines
    stop competing with the one selected chip. The 1px border WIDTH stays, so
    no state changes the box. */
+/* Quiet ribbon: the row is a FILTER, not a status board. Inactive chips are
+   neutral (no tinted text, no visible per-activity bar), and the activity hue
+   appears only on the one selected chip's 3px bar plus a hint of its tint —
+   four coloured labels shouting at the same volume is what made the row
+   loud. */
 #gc-act-chips .gc-chip {
   position: relative; overflow: hidden; /* bottom accent bar clips to the pill radius */
   border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary, #94a3b8);
 }
 #gc-act-chips .gc-chip:hover {
   border-color: transparent;
-  background: rgba(255,255,255,0.06);
+  background: rgba(255,255,255,0.05);
+  color: var(--text-primary, #f8fafc);
 }
 #gc-act-chips .gc-chip.active {
-  background: color-mix(in srgb, var(--act-c, #10b981) 8%, rgba(255,255,255,0.04));
+  background: color-mix(in srgb, var(--act-c, var(--success, #10b981)) 7%, rgba(255,255,255,0.03));
   border-color: transparent;
-  color: color-mix(in srgb, var(--act-c, var(--success, #10b981)) 85%, #e2e8f0);
+  color: var(--text-primary, #f8fafc);
+  font-weight: 700;
   box-shadow: none;
 }
-/* Bottom accent bar — .gop-act-chip / .gop-cat-tab .gop-fill parity (3px +
-   glow), full width. Carries the SAME --act-c as the label/tint, so it is the
-   one per-activity signal left on the pill (All = green; Hiking emerald; Walk
+/* Bottom accent bar — .gop-act-chip / .gop-cat-tab .gop-fill parity, full
+   width. Invisible until selected: with five neutral pills this bar is the
+   ONE place a per-activity hue is stated (All = green; Hiking emerald; Walk
    blue; Running rose; Cycling cyan). */
 #gc-act-chips .gc-chip::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
   background: var(--act-c, var(--accent, #06b6d4));
   box-shadow: none;
-  opacity: 0.25; pointer-events: none;
+  opacity: 0; pointer-events: none;
 }
 #gc-act-chips .gc-chip.active::after {
   background: var(--act-c, var(--success, #10b981));
   box-shadow: none;
-  opacity: 0.7;
+  opacity: 0.55;
 }
 #gc-act-chips .gc-chip.active .gc-chip-cnt {
-  background: color-mix(in srgb, var(--act-c, #10b981) 12%, transparent);
-  border-color: color-mix(in srgb, var(--act-c, #10b981) 25%, transparent);
-  color: color-mix(in srgb, var(--act-c, var(--success, #10b981)) 80%, #e2e8f0);
+  background: rgba(255,255,255,0.07);
+  border-color: rgba(255,255,255,0.1);
+  color: var(--text-secondary, #cbd5e1);
 }
 .gc-chip.active .gc-chip-wt { color: var(--text-secondary, #cbd5e1); }
 /* Two-line category-rail pills (user request): label + count pill on the
