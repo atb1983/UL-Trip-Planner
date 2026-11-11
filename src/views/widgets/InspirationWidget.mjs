@@ -27,7 +27,7 @@
     + '.insp-widget{border-color:rgba(167,139,250,0.3);display:flex;flex-direction:column}'
     + '.insp-widget .w-title{color:var(--palette-purple,#a78bfa)}'
     + '.insp-widget::before{display:none}'
-    + '.insp-hero{flex:1;border-radius:var(--radius,#12px);background-color:var(--glass-strong,#0f172a);padding:18px;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:200px;position:relative;overflow:hidden;background-size:cover;background-position:center;animation:inspHeroEntrance 0.6s cubic-bezier(0.16,1,0.3,1);transition:transform 0.3s cubic-bezier(0.25,0.8,0.25,1),box-shadow 0.3s ease;cursor:pointer}'
+    + '.insp-hero{flex:1;border-radius:var(--radius,#12px);background-color:var(--glass-strong,#0f172a);padding:18px;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:200px;position:relative;overflow:hidden;background-size:cover;background-position:center;transition:transform 0.3s cubic-bezier(0.25,0.8,0.25,1),box-shadow 0.3s ease;cursor:pointer}'
     // Glass overlay: stronger scrim + frosted backdrop so text and buttons
     // stay readable over bright photos (TODO: inspiration bg needs glass overlay).
     + '.insp-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,7,18,0.38) 0%,rgba(3,7,18,0.58) 38%,rgba(3,7,18,0.92) 100%);pointer-events:none;z-index:0}'
@@ -83,10 +83,9 @@
      + '.insp-error-msg{margin:0 0 6px 0;font-size:11px;line-height:1.5;text-align:center}'
      + '.insp-error{flex:1;min-height:124px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.5;gap:4px}'
      + '.insp-error-detail{margin:0;font-size:10px;color:var(--text-tertiary,#64748b);line-height:1.4}'
-    + '@keyframes inspHeroEntrance{from{opacity:0;transform:translateY(8px) scale(1.02)}to{opacity:1;transform:translateY(0) scale(1)}}'
     + '@keyframes inspLoadingSweep{to{transform:translateX(100%)}}'
     + '@keyframes inspLoadingSpin{to{transform:rotate(360deg)}}'
-    + '@media (prefers-reduced-motion:reduce){.insp-hero{animation:none !important;transition:none !important}.insp-loading::before,.insp-loading-ring{animation:none}}';
+    + '@media (prefers-reduced-motion:reduce){.insp-hero{transition:none !important}.insp-loading::before,.insp-loading-ring{animation:none}}';
 
   // ── Unsplash fallback pool — used when inspiration data has no photo ──
   // Prefers the centralized window.UNSPLASH_ASSETS (build-time inlined from
