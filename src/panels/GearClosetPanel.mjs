@@ -2136,11 +2136,11 @@
       // the full analytics breakdown (donut, bars, heaviest list) which feels busy.
       html += '<div class="gc-cond-summary">'
         + '<div class="gc-cond-summary-row">'
-        + '<span class="gc-cond-summary-k">' + _t('panel.gearCloset.categories', 'Categories') + '</span>'
+        + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">▥</span>' + _t('panel.gearCloset.categories', 'Categories') + '</span>'
         + '<span class="gc-cond-summary-v">' + catList.length + '</span>'
         + '</div>'
         + '<div class="gc-cond-summary-row">'
-        + '<span class="gc-cond-summary-k">' + _t('panel.gearCloset.avgItem', 'Avg item') + '</span>'
+        + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">⚖</span>' + _t('panel.gearCloset.avgItem', 'Avg item') + '</span>'
         + '<span class="gc-cond-summary-v">' + _fmtWeight(avgItemWeight) + '</span>'
         + '</div>'
         + '</div>';
