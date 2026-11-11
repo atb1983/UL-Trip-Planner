@@ -67,7 +67,7 @@
 .fav-search-clear:hover{background:rgba(255,255,255,0.14);color:var(--text-primary,#f8fafc)}
 
 
-.fav-v2-edit-form .panel-edit-actions{flex-wrap:nowrap;position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:var(--glass-strong,rgba(7,10,19,0.85));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 0;z-index:2;border-top:1px solid rgba(255,255,255,0.06)}
+.fav-v2-edit-form .panel-edit-actions{flex-wrap:nowrap;position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:transparent;padding:10px 0;z-index:2;border-top:1px solid rgba(255,255,255,0.08)}
 .fav-v2-edit-form .panel-edit-actions .panel-btn-save,
 .fav-v2-edit-form .panel-edit-actions .panel-btn{flex:1;min-width:0}
 
@@ -196,10 +196,10 @@
 .fav-v2-empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 
 
-.fav-v2-edit-form{padding:20px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto}
-.fav-v2-edit-form .panel-field > *{margin-top:0;margin-bottom:0}
-.fav-v2-edit-form .panel-field-label{margin-bottom:6px}
-.fav-v2-coord-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fav-v2-edit-form{padding:14px 14px 0;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto}
+.fav-v2-edit-form .panel-field{margin:0}.fav-v2-edit-form .panel-field > *{margin-top:0;margin-bottom:0}
+.fav-v2-edit-form .panel-field-label{margin-bottom:4px}
+.fav-v2-coord-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fav-v2-loc-preview-validated{border-color:var(--accent-green,#10b981)!important;box-shadow:0 0 0 2px rgba(16,185,129,0.35)!important}
 .fav-v2-loc-preview-has-img{display:block;text-indent:-9999px}
 .fav-v2-loc-preview-has-img .panel-loc-badge{text-indent:0}
@@ -212,10 +212,10 @@
 .fav-v2-card .panel-card-desc{font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.45;font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}
 .fav-v2-card-item .fav-v2-table-meta--desc{font-size:11px;color:var(--text-tertiary,#64748b);font-style:italic;line-height:1.4}
 
-.fav-v2-validate-btn{width:100%;margin-bottom:16px}
+.fav-v2-validate-btn{width:100%;margin:0}
 .fav-v2-step-2{display:none}
-.fav-v2-step-2.revealed{display:flex;flex-direction:column;flex:1;min-height:0}
-.fav-v2-image-row{display:flex;gap:8px;align-items:stretch}
+.fav-v2-step-2.revealed{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.fav-v2-image-row{display:flex;gap:8px;align-items:center}
 .fav-v2-image-input{flex:1}
 .fav-v2-image-thumb{width:60px;min-height:44px;border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.10);background-color:rgba(255,255,255,0.03);background-size:cover;background-position:center;flex-shrink:0;transition:border-color .15s ease}
 .fav-v2-image-thumb.has-img{border-color:rgba(6,182,212,0.30);background-color:transparent}
@@ -279,7 +279,7 @@
 .fav-menu-divider{height:1px;background:rgba(255,255,255,0.08);margin:4px 0}
 .fav-v2-detail-wiki-link{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:0;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);color:var(--text-primary,#e2e8f0);font-weight:600;font-size:12px;text-decoration:none;transition:background .15s ease,border-color .15s ease;font-family:'Inter',sans-serif}
 .fav-v2-detail-wiki-link:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.14);color:var(--text-primary,#f8fafc)}
-.fav-v2-edit-form .panel-loc-preview{height:180px}
+.fav-v2-edit-form .panel-loc-preview{height:140px}
 .fav-v2-detail-map-preview{position:relative;display:block;height:160px;margin:0;border-radius:12px;border:1px solid rgba(255,255,255,0.1);overflow:hidden;text-decoration:none;transition:border-color .15s ease;cursor:pointer;/* Pre-boot placeholder: the canonical preview host paints the real map once
    Leaflet is up (and the seam leaves this alone if it cannot draw), so the box
    must never read as broken in the meantime. */background:rgba(255,255,255,0.02)}
@@ -334,7 +334,7 @@
 /* Location preview — min-height so images never get squeezed in the scroll view */
 .location-detail-hero{flex-shrink:0}
 .fav-v2-loc-preview-has-img{min-height:140px}
-.fav-v2-edit-form .panel-loc-preview{height:180px;min-height:180px}
+.fav-v2-edit-form .panel-loc-preview{height:140px;min-height:140px}
 
 /* Bulk bar — uniform heights, vertical centering, ALWAYS one horizontal
    row. These `.fav-v2-full` rules are the single source of the contract
@@ -524,7 +524,7 @@
 .fav-v2-detail-actions{background:transparent}
 
 /* ═══ Location preview — never squeezed by the scroll container ═══ */
-.fav-v2-edit-form .panel-loc-preview{height:180px;min-height:180px;flex-shrink:0}
+.fav-v2-edit-form .panel-loc-preview{height:140px;min-height:140px;flex-shrink:0}
 .fav-v2-loc-preview-has-img{flex-shrink:0}
 /* Detail map preview — compact but stable in scroll view */
 .fav-v2-detail-map-preview{min-height:160px;flex-shrink:0}
