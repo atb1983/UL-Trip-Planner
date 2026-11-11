@@ -1365,6 +1365,14 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the cart carries a 5px side inset (got ' + rule('hnp-idea-cart') + ')');
   t.assert(/\.hnp-idea-cart\.is-ready::after\{right:0\}/.test(css),
     'and its ready badge stays on the glyph, not on the padded box');
+  // Batch-select is secondary chrome: an always-visible empty box beside every
+  // meal name read as a spreadsheet. On hover-capable devices it reveals on
+  // row hover/focus or when ticked; touch keeps it (no hover to reveal it).
+  t.assert(/@media \(hover:hover\)\{[\s\S]*?\.hnp-idea-row \.hnp-idea-pick\{opacity:0/.test(css) &&
+    /\.hnp-idea\.is-pick-checked \.hnp-idea-pick\{opacity:1\}/.test(css),
+    'the meal-row checkbox is revealed on hover/focus or when checked');
+  t.assert(/\.hnp-idea-row:focus-within \.hnp-idea-pick/.test(css),
+    'keyboard focus also reveals the checkbox, so it is never an invisible tab stop');
   // The ⋯ and ＋ keep the whole card as their target: they are the row's ACTIONS,
   // not part of the identity group.
   ['hnp-idea-add', 'hnp-idea-more'].forEach((sel) => {
