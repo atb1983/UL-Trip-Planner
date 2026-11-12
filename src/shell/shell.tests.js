@@ -2583,6 +2583,45 @@ async function runTests() {
       'the four duplicate "My Location" keys are GONE — one name, one key');
   });
 
+  // ─── 18b2. Adding the OpenWeather key refreshes the weather surfaces ───
+  // User report: "if API (open weather) is added, we need to force update the
+  // related widgets i.e. forecast, topbar weather pill etc". Three different
+  // caches/paints go stale (RPC cache keyed by place, mounted widgets, the
+  // pill), so the seam is driven for real with stubs and the credential-save
+  // call site is pinned.
+  await tester.group('ChromeMounts: a saved weather key force-refreshes every weather surface', (t) => {
+    const sb = buildSandbox({
+      window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
+    });
+    vm.runInContext(combined, sb);
+    t.assert(typeof sb.globalRefreshWeatherSurfaces === 'function',
+      'globalRefreshWeatherSurfaces is defined and reachable');
+    const calls = [];
+    sb.window.AppCache = { invalidateMethod: (m) => { calls.push('inv:' + m); return 1; } };
+    sb.window.refreshForecastWidget = (el) => calls.push('fc:' + el.id);
+    sb.window.refreshWeatherTimelineWidget = (el) => calls.push('tl:' + el.id);
+    sb.window.globalRefreshTopbarWeather = (o) => calls.push('pill:' + !!(o && o.forceRefresh));
+    const slots = [
+      { id: 'slot-fc', getAttribute: () => 'Forecast' },
+      { id: 'slot-tl', getAttribute: () => 'WeatherTimeline' },
+      { id: 'slot-other', getAttribute: () => 'GearPack' },
+    ];
+    const doc = sb.document || sb.window.document;
+    doc.querySelectorAll = () => slots;
+    const refreshed = sb.globalRefreshWeatherSurfaces();
+    t.assert(refreshed === 2, 'it refreshes exactly the two weather slots (got ' + refreshed + ')');
+    t.assert(calls.indexOf('inv:getCurrentWeather') !== -1 && calls.indexOf('inv:getWeatherForecast') !== -1,
+      'both weather RPC cache entries are dropped first — the cache is keyed by place, not by key');
+    t.assert(calls.indexOf('fc:slot-fc') !== -1 && calls.indexOf('tl:slot-tl') !== -1,
+      'the mounted Forecast and Weather Timeline widgets re-mount');
+    t.assert(calls.indexOf('pill:true') !== -1, 'and the topbar pill force-refetches');
+    t.assert(calls.every((c) => c.indexOf('slot-other') === -1), 'a non-weather slot is not touched');
+    // The credential save is what calls it, for the WEATHER provider only.
+    const prefsSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'PreferencesPanel.html'), 'utf8');
+    t.assert(/keyName === 'openweather'[\s\S]*?globalRefreshWeatherSurfaces/.test(prefsSrc),
+      'a successful OpenWeather save invokes the seam');
+  });
+
   // ─── 18c. Topbar sun readouts follow the footer clock's 12h/24h toggle ───
   // User report: the weather pill printed a bare '8:12' / '8:19' for an
   // 8:12 AM sunrise and an 8:19 PM sunset — the 12h branch of

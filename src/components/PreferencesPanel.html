@@ -4537,6 +4537,17 @@
         if (typeof window.globalRefreshTopbarWeatherState === 'function') {
           try { window.globalRefreshTopbarWeatherState(); } catch (e) { /* topbar is best-effort */ }
         }
+        // A weather key is what makes every weather surface able to answer, so
+        // adding one must refresh the ones ALREADY on screen (user report:
+        // "if API (open weather) is added, we need to force update the related
+        // widgets i.e. forecast, topbar weather pill etc"). The pill above only
+        // re-evaluates its own state; the mounted Forecast / Weather Timeline
+        // widgets keep the keyless paint they mounted with, and the RPC cache is
+        // keyed by method+place rather than by credential, so the refresh needs
+        // all three. One seam owns that walk (ChromeMounts).
+        if (keyName === 'openweather' && typeof window.globalRefreshWeatherSurfaces === 'function') {
+          try { window.globalRefreshWeatherSurfaces(); } catch (e) { /* weather surfaces are best-effort */ }
+        }
         // Targeted plugin-tile refresh: if the user is currently inside the
         // prefs modal looking at the plugins section, the matching tile is
         // in its key-locked state and needs the yellow tint stripped +
