@@ -769,7 +769,7 @@
           </div>
 
 
-- [x] we have this <button type="button" class="td-detail-pill" id="td-distance-pill" aria-haspopup="dialog" aria-expanded="false">
+- [x] we have this <button type="button" class="td-detail-pill" id="td-distance-pill" aria-haspopup="dialog" aria-expanded="false"> (Calendar future-trip form: Activity/Distance/Elevation placed together with compact metric pills; distance/elevation picker popovers wired via TripDistancePicker/TripElevationPicker when available)
             <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
             <span class="td-detail-pill-val" id="td-distance-pill-val">No distance set</span>
           </button> and <button type="button" class="td-detail-pill" id="td-elevation-pill" aria-haspopup="dialog" aria-expanded="false">
