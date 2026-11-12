@@ -844,6 +844,44 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
   <div class="td-env-content" role="region" aria-label="Conditions details" data-i18n-aria-label="designer.env.conditionsDetailsAria" id="td-env-content">
 
     <div class="td-env-band td-env-band--forecast" data-env-band="forecast" data-env-band-needs="td-env-loc-row td-env-day-row">
+      <div class="td-env-band-more">
+    <!-- Trip range (user request): placed above the Locations band so the trip
+         window is visible before location/forecast details. Filled by
+         tdEnvRenderTripRange; hidden until a start date + duration exist. -->
+    <div class="td-env-range" id="td-env-range" hidden>
+      <span class="td-env-range-seg td-env-range-start">
+        <span class="td-env-range-ico" aria-hidden="true">📅</span>
+        <span class="td-env-range-day" data-bind="env-range-start-day">—</span>
+        <span class="td-env-range-time" data-bind="env-range-start-time"></span>
+      </span>
+      <span class="td-env-range-arrow" aria-hidden="true">→</span>
+      <span class="td-env-range-seg td-env-range-end">
+        <span class="td-env-range-ico" aria-hidden="true">🏁</span>
+        <span class="td-env-range-day" data-bind="env-range-end-day">—</span>
+        <span class="td-env-range-time" data-bind="env-range-end-time"></span>
+      </span>
+    </div>
+    <!-- The recommended window sits ON the range line it proposes a shift to
+         (audit 2026-11-10), so "what I planned" and "what is best" are one
+         comparison instead of two blocks. Buttons, not tiles: the 44px touch
+         target is kept, the card chrome is not. -->
+    <div class="td-env-actions" id="td-env-actions" hidden>
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply Best Start" data-i18n-aria-label="designer.env.applyRecStart">
+        <span class="td-env-pill-ico" aria-hidden="true">🕘</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Best Start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
+        </span>
+      </button>
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply Best Return" data-i18n-aria-label="designer.env.applyRecReturn">
+        <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Best Return</span>
+          <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
+        </span>
+      </button>
+    </div>
+      </div>
       <div class="td-env-band-cap" title="More detail">
         <span class="td-env-band-lbl" data-i18n="designer.env.band.forecast">Locations</span>
       </div>
@@ -931,48 +969,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <div class="td-env-day-strip wt-mn-tabs" id="td-env-day-strip" hidden>
         <button type="button" class="td-env-day-chip wt-mn-tab" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span></button>
       </div>
-    </div>
-      </div>
-      <div class="td-env-band-more">
-    <!-- Trip range (user request): the Conditions card opens with the
-         trip's ACTUAL date range — the designer-selected start (calendar
-         day + exact time) → the planned end (start + durationDays) — so
-         the briefing always shows when the trip runs, mirroring the When
-         range pill's 📅 day · time → 🏁 day · time segments. Filled by
-         tdEnvRenderTripRange; hidden until a start date + duration exist
-         (dates/times are written via textContent — never innerHTML). -->
-    <div class="td-env-range" id="td-env-range" hidden>
-      <span class="td-env-range-seg td-env-range-start">
-        <span class="td-env-range-ico" aria-hidden="true">📅</span>
-        <span class="td-env-range-day" data-bind="env-range-start-day">—</span>
-        <span class="td-env-range-time" data-bind="env-range-start-time"></span>
-      </span>
-      <span class="td-env-range-arrow" aria-hidden="true">→</span>
-      <span class="td-env-range-seg td-env-range-end">
-        <span class="td-env-range-ico" aria-hidden="true">🏁</span>
-        <span class="td-env-range-day" data-bind="env-range-end-day">—</span>
-        <span class="td-env-range-time" data-bind="env-range-end-time"></span>
-      </span>
-    </div>
-    <!-- The recommended window sits ON the range line it proposes a shift to
-         (audit 2026-11-10), so "what I planned" and "what is best" are one
-         comparison instead of two blocks. Buttons, not tiles: the 44px touch
-         target is kept, the card chrome is not. -->
-    <div class="td-env-actions" id="td-env-actions" hidden>
-      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply Best Start" data-i18n-aria-label="designer.env.applyRecStart">
-        <span class="td-env-pill-ico" aria-hidden="true">🕘</span>
-        <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Best Start</span>
-          <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
-        </span>
-      </button>
-      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply Best Return" data-i18n-aria-label="designer.env.applyRecReturn">
-        <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
-        <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Best Return</span>
-          <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
-        </span>
-      </button>
     </div>
       </div>
     </div>
