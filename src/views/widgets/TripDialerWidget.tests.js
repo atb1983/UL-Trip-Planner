@@ -6522,12 +6522,12 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
     const onlyMeals = JSON.stringify(['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard',
       'score_hazard', 'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_check', 'camp_pitch',
       'celestial_event', 'gear_pack', 'dead_weight', 'journal_entry']);
-    const mountWith = (draft, briefFn) => {
+    const mountWith = (draft, briefFn, extraStore) => {
       const lsMock = {
-        _store: {
+        _store: Object.assign({
           td_shell_designer_draft: JSON.stringify(draft),
           td_guide_dismissed_suggestions: onlyMeals,
-        },
+        }, extraStore || {}),
         getItem(k) { return this._store[k] || null; },
         setItem(k, v) { this._store[k] = String(v); },
         removeItem(k) { delete this._store[k]; },
@@ -6584,6 +6584,18 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
     const noSeam = mountWith(trip, () => null);
     t.assert(noSeam.slot._innerHTML.indexOf('tp-sug-meals') === -1,
       'a brief that cannot be measured renders nothing (0% is not a measurement)');
+
+    // The card belongs to the MEAL OWNER, so it stands down with that plugin
+    // (user report: "if meal plugin is off we shouldn't show this suggestion").
+    // It used to read the WEATHER switch — the wrong owner in both directions:
+    // it nagged about meals over a disabled meal planner, and hid the card for
+    // someone who had only turned the forecast off.
+    const pluginOff = mountWith(trip, () => brief(), { plugin_hydrationNutrition: 'false' });
+    t.assert(pluginOff.slot._innerHTML.indexOf('tp-sug-meals') === -1,
+      'with the hydration & nutrition plugin off, no meal suggestion is offered');
+    const wxOff = mountWith(trip, () => brief(), { plugin_weather: 'false' });
+    t.assert(wxOff.slot._innerHTML.indexOf('id="tp-sug-meals"') !== -1,
+      'and the forecast switch no longer silences a plan the meals plugin owns');
   });
 
   /**
