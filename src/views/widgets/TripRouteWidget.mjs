@@ -483,6 +483,21 @@
     var meta = (elev !== '--' ? '⛰️ ' + elev + (km != null ? ' · ' : '') : '')
       + (km != null ? _fmtDist(km) + ' ' + _t('widget.tripRoute.alongRoute', 'along route') : '');
     var pace = _paceInfo(data, stats);
+    var isLast = (state.currentIndex === state.total - 1);
+    var isDerivedReturn = !!(data && data._derivedReturnTrip && isLast);
+    var isSimpleRound = !!(data && data._derivedReturnTrip && state.total === 2);
+    var btnText = _t('widget.tripRoute.checkIn', 'Check in');
+    var btnAria = _t('widget.tripRoute.checkInAria', 'Check in at {name}').replace('{name}', name);
+    if (isDerivedReturn) {
+      // Derived return for simple out-and-back: first check-in is start, second is return.
+      var startId = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, (data.waypoints || [])[0], 0);
+      var departed = !!(state.passed && state.passed[startId]);
+      btnText = departed ? _t('widget.activeTrip.route.checkInReturn', 'Check In Return') : _t('widget.activeTrip.route.checkInStart', 'Check In at Start');
+      btnAria = btnText + ': ' + name;
+    } else if (isLast && !isSimpleRound) {
+      btnText = _t('widget.activeTrip.route.checkInDestination', 'Check In Destination');
+      btnAria = btnText + ': ' + name;
+    }
     return {
       cls: 'tr-here',
       aria: _t('widget.tripRoute.currentAria', 'Current waypoint'),
@@ -493,8 +508,8 @@
         + (pace ? '<span class="tr-here-pace' + (pace.ok ? '' : ' tr-here-pace--neutral') + '">⏱️ ' + _esc(pace.text) + '</span>' : '')
         + '</div>'
         + '<button type="button" class="ul-cta ul-cta--primary tr-checkin-btn" data-tr-checkin="' + state.currentIndex + '"'
-        + ' aria-label="' + _esc(_t('widget.tripRoute.checkInAria', 'Check in at {name}').replace('{name}', name)) + '">'
-        + '<span aria-hidden="true">⚡</span> ' + _esc(_t('widget.tripRoute.checkIn', 'Check in'))
+        + ' aria-label="' + _esc(btnAria) + '">'
+        + '<span aria-hidden="true">⚡</span> ' + _esc(btnText)
         + '</button>'
     };
   }
