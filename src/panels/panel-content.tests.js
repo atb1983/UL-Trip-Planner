@@ -21529,6 +21529,9 @@ async function runTests() {
       'every digest row is a keyboard target (role=button + tabindex + its trip id)');
     t.assert(digest.indexOf('Current') !== -1,
       'the row states the trip state in WORDS, not by the dot colour alone');
+    const firstCat = (/class="panel-featured-cat"[^>]*>([^<]*)</.exec(digest) || [])[1] || '';
+    t.assert(/ · Trip · cycle · /.test(firstCat),
+      'the row also names the plan TYPE between the state and the activity (got "' + firstCat + '")');
 
     // An UNDATED trip is not "next up" (user report: "we don't have a next trip
     // but it is still showing a row as if I have", under a card whose own
