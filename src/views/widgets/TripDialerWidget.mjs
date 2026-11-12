@@ -4951,6 +4951,11 @@ function mountTripDialerWidget(slotEl, props) {
           return acc;
         }, [])
       : null;
+    // Chain state (start + route stops + derived Return stop when applicable).
+    // Used to keep pip progress/check-in state consistent for simple out-and-back
+    // round trips where "Return" is a real next/close-loop step.
+    var _trailChain = null;
+    try { _trailChain = trailChainState(draft); } catch (_) { _trailChain = null; }
     // IS THE TRAILHEAD LOGGED? (user request 2026-11: "I wonder if the user
     // should check in the start location"). The first pip used to be ✓
     // unconditionally — a departure nobody had logged — while the check-in card
@@ -4975,12 +4980,22 @@ function mountTripDialerWidget(slotEl, props) {
         _startLogged = true;
       }
     }
+    var _isSimpleReturnTrip = !!(_trailChain && _trailChain.hasReturn && pips.length === 2);
+    var _returnLogged = !!(_isSimpleReturnTrip && _trailChain && _trailChain.returnLogged);
     for (var p = 0; p < pips.length; p++) {
       var pip = pips[p];
       // States: logged trailhead (✓), next goal (● glow), rest upcoming (○).
-      if (p === 0) pip.state = _startLogged ? 'done' : 'current';
-      else if (p === 1 && _startLogged) pip.state = 'current';
-      else pip.state = '';
+      if (_isSimpleReturnTrip) {
+        // Trailhead + derived Return: start check-in means departed (pip 0 done),
+        // return becomes the current goal until explicitly checked in.
+        if (p === 0) pip.state = _startLogged ? 'done' : 'current';
+        else if (p === 1) pip.state = _returnLogged ? 'done' : (_startLogged ? 'current' : '');
+        else pip.state = '';
+      } else {
+        if (p === 0) pip.state = _startLogged ? 'done' : 'current';
+        else if (p === 1 && _startLogged) pip.state = 'current';
+        else pip.state = '';
+      }
       if (pip.state === 'done') _doneCount++;
       if (pip.state === 'current') _currentIdx = p;
       var dotIco = pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : (pip.camp ? '🏕️' : '○');
