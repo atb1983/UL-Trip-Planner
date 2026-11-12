@@ -641,12 +641,12 @@ globalThis.SUMMARY_TEMPLATE = `
   </div>
   <div class="td-insp-summary" id="td-insp-summary">
     <div class="td-insp-summary-row incomplete" data-field="origin" tabindex="0" role="button" aria-label="Edit origin" data-i18n-aria-label="designer.summary.editOrigin">
-      <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Start point</span></span>
+      <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgPin || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Start point</span></span>
       <span class="sr-status" data-bind="insp-sum-origin">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="destination" tabindex="0" role="button" aria-label="Edit destination" data-i18n-aria-label="designer.summary.editDestination">
-      <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">End point</span></span>
+      <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgFlag || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.dest">End point</span></span>
       <span class="sr-status" data-bind="insp-sum-destination">Optional</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
@@ -656,17 +656,17 @@ globalThis.SUMMARY_TEMPLATE = `
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="crew" tabindex="0" role="button" aria-label="Edit crew" data-i18n-aria-label="designer.summary.editCrew">
-      <span class="sr-l"><span class="sr-ico">👤</span><span class="sr-name" data-i18n="designer.insp.summary.crew">Crew</span></span>
+      <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgUser || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.crew">Crew</span></span>
       <span class="sr-status" data-bind="insp-sum-crew">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="start" tabindex="0" role="button" aria-label="Edit start" data-i18n-aria-label="designer.summary.editStart">
-      <span class="sr-l"><span class="sr-ico">📅</span><span class="sr-name" data-i18n="designer.insp.summary.start">Start</span></span>
+      <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgCalendar || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.start">Start</span></span>
       <span class="sr-status" data-bind="insp-sum-start">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="duration" tabindex="0" role="button" aria-label="Edit duration" data-i18n-aria-label="designer.summary.editDuration">
-      <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
+      <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgClock || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
       <span class="sr-status" data-bind="insp-sum-duration">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
@@ -674,7 +674,7 @@ globalThis.SUMMARY_TEMPLATE = `
          bottom like the roadmap sections: Where → What → Who → When →
          Details (user request). -->
     <div class="td-insp-summary-row incomplete" data-field="distance" tabindex="0" role="button" aria-label="Edit distance" data-i18n-aria-label="designer.summary.editDistance">
-      <span class="sr-l"><span class="sr-ico">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
+      <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgRuler || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
       <span class="sr-status" data-bind="insp-sum-distance">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
@@ -1061,7 +1061,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          never hides an imminent change. -->
     <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>
       <div class="td-risk-card-h" id="td-env-risks-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-risks-body">
-        <span class="td-risk-card-title"><span class="br-chip" aria-hidden="true">🚩</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
+        <span class="td-risk-card-title"><span class="br-chip" aria-hidden="true">${(window.UL_ICONS || {}).svgFlag || ''}</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
         <span class="td-risks-count-badge" id="td-env-risks-count" hidden></span>
         <span class="td-sec-chevron" aria-hidden="true">▾</span>
       </div>
@@ -1097,7 +1097,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            Score view, so no nested toggle button sits in the header. It names
            itself because its subtree also holds those real buttons. -->
       <div class="td-risk-card-h td-score-card-h" id="td-env-score-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-score-body" aria-label="Show or hide trip score" data-i18n-aria-label="designer.score.toggle">
-        <span class="td-risk-card-title td-score-card-title"><span class="br-chip" aria-hidden="true">📊</span> <span data-i18n="designer.env.score.title">Trip Score</span></span>
+        <span class="td-risk-card-title td-score-card-title"><span class="br-chip" aria-hidden="true">${(window.UL_ICONS || {}).svgChart || ''}</span> <span data-i18n="designer.env.score.title">Trip Score</span></span>
         <div class="td-score-h-right" style="display:flex;align-items:center;gap:6px;">
           <span class="td-score-val-badge" id="td-env-score-badge" data-bind="env-score-badge">—</span>
           <button type="button" class="wam-expand" data-wam-expand="Score" aria-label="Open full view" title="Open full score" data-i18n-aria-label="designer.env.openFullView" data-i18n-title="designer.score.openFull"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
