@@ -350,12 +350,25 @@ function _tdEnvPutCachedEntry(method, params, entry) {
 
 function _tdEnvForecastSourceEntryForParams(params) {
   if (!params) return null;
-  var e = _tdEnvReadCachedEntry('getWeatherForecast', params);
-  if (e && e.data) return e;
-  if (typeof params.lat === 'number' && typeof params.lon === 'number') {
-    e = _tdEnvReadCachedEntry('getWeatherForecast', { lat: params.lat, lon: params.lon });
+  var methods = ['getWeatherForecast', 'getCurrentWeather'];
+  for (var i = 0; i < methods.length; i++) {
+    var m = methods[i];
+    var e = _tdEnvReadCachedEntry(m, params);
     if (e && e.data) return e;
+    if (typeof params.lat === 'number' && typeof params.lon === 'number') {
+      e = _tdEnvReadCachedEntry(m, { lat: params.lat, lon: params.lon });
+      if (e && e.data) return e;
+    }
   }
+  // Fallback: if readForecast sees a usable cached forecast (any supported
+  // method/key shape), treat params as having a shareable source even if we
+  // can't directly peek the raw entry object here.
+  try {
+    if (typeof readForecast === 'function') {
+      var r = readForecast(params);
+      if (r && r.state !== 'none' && r.data) return { data: r.data, ts: r.ts, ttl: r.ttl || 21600 };
+    }
+  } catch (_) { /* best-effort */ }
   return null;
 }
 
@@ -394,20 +407,25 @@ function _tdEnvAliasNearbyForecast(state, key, params, src) {
   if (!hasStore) return false;
   try {
     var own = readForecast(params);
+    if (!own || own.state === 'none') own = readForecast(params, { method: 'getWeatherForecast' });
     if (own && own.state !== 'none') return true;
   } catch (_) { /* continue */ }
   if (!src || !src.entry) src = _tdEnvForecastSharedFrom(state, key, params);
   if (!src || !src.entry) return false;
   var changed = false;
-  try {
-    var ownEntry = _tdEnvReadCachedEntry('getWeatherForecast', params);
-    if (!ownEntry || !ownEntry.data) changed = _tdEnvPutCachedEntry('getWeatherForecast', params, src.entry) || changed;
-  } catch (_) {}
-  try {
-    var cellParams = { lat: params.lat, lon: params.lon };
-    var cellEntry = _tdEnvReadCachedEntry('getWeatherForecast', cellParams);
-    if (!cellEntry || !cellEntry.data) changed = _tdEnvPutCachedEntry('getWeatherForecast', cellParams, src.entry) || changed;
-  } catch (_) {}
+  var methods = ['getWeatherForecast', 'getCurrentWeather'];
+  for (var i = 0; i < methods.length; i++) {
+    var method = methods[i];
+    try {
+      var ownEntry = _tdEnvReadCachedEntry(method, params);
+      if (!ownEntry || !ownEntry.data) changed = _tdEnvPutCachedEntry(method, params, src.entry) || changed;
+    } catch (_) {}
+    try {
+      var cellParams = { lat: params.lat, lon: params.lon };
+      var cellEntry = _tdEnvReadCachedEntry(method, cellParams);
+      if (!cellEntry || !cellEntry.data) changed = _tdEnvPutCachedEntry(method, cellParams, src.entry) || changed;
+    } catch (_) {}
+  }
   return changed;
 }
 
@@ -430,6 +448,7 @@ function _tdEnvAliasForecastToNearbyTripPlaces(state, sourceKey) {
     if (!_tdEnvForecastNearby(srcParams, p, _TD_ENV_FORECAST_REUSE_KM)) continue;
     try {
       var own = readForecast(p);
+      if (!own || own.state === 'none') own = readForecast(p, { method: 'getWeatherForecast' });
       if (own && own.state !== 'none') continue;
     } catch (_) { /* try alias */ }
     if (_tdEnvAliasNearbyForecast(state, k, p, { key: sourceKey, params: srcParams, entry: srcEntry })) n++;
@@ -480,8 +499,17 @@ globalThis.tdEnvLocForecastMissing = function tdEnvLocForecastMissing(state, key
   var hasStore = !!(w && w.AppCache && typeof w.AppCache.peek === 'function');
   if (params && hasStore) {
     try {
-      var r = readForecast(params);
-      if (r && r.state !== 'none') return false;
+      var hasOwn = function (p) {
+        try {
+          if (!p || typeof readForecast !== 'function') return false;
+          var r = readForecast(p);
+          if (r && r.state !== 'none') return true;
+          r = readForecast(p, { method: 'getWeatherForecast' });
+          if (r && r.state !== 'none') return true;
+        } catch (_) {}
+        return false;
+      };
+      if (hasOwn(params)) return false;
       // The trip-wide envelope keys its route cells as { lat, lon } (no place
       // name) while a PLACE is keyed { lat, lon, name } — AppCache hashes the
       // args, so those are different entries. A destination the envelope had
@@ -489,8 +517,7 @@ globalThis.tdEnvLocForecastMissing = function tdEnvLocForecastMissing(state, key
       // 2026-11-10: Ciudad Real → Madrid, destination badged though the trip
       // forecast covered both ends). Same coordinates = same weather cell.
       if (typeof params.lat === 'number' && typeof params.lon === 'number') {
-        var cell = readForecast({ lat: params.lat, lon: params.lon });
-        if (cell && cell.state !== 'none') return false;
+        if (hasOwn({ lat: params.lat, lon: params.lon })) return false;
       }
       // Nothing under THIS place's own key — but a nearby trip place within the
       // 50 km reuse radius may hold a forecast copy good enough for this place.
