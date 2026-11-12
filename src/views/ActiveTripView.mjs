@@ -12771,7 +12771,13 @@ function atWireFooterHint(canvas) {
   if (!hint || typeof hint.getAttribute !== 'function' || hint.getAttribute('data-wired-footer-hint') !== null) return;
   hint.setAttribute('data-wired-footer-hint', '1');
   function isInteractiveChild(target) {
-    return !!(target && typeof target.closest === 'function' && target.closest('#at-hero-current-loc, .hint-ack-btn, .hint-gear-btn, .hint-live-btn, #at-footer-warn-btn, #at-footer-gear-btn, #at-footer-hydration-btn, button, a, input, select, textarea, [role="button"]'));
+    if (!target || typeof target.closest !== 'function') return false;
+    var hit = target.closest('#at-hero-current-loc, .hint-ack-btn, .hint-gear-btn, .hint-live-btn, #at-footer-warn-btn, #at-footer-gear-btn, #at-footer-hydration-btn, button, a, input, select, textarea, [role="button"]');
+    // The row IS a [role="button"] in this state, so `closest` finds the row
+    // itself for a tap on its own text/icon. Exclude it: only a real nested
+    // control should swallow the press, otherwise the row advertises a press
+    // it never handles.
+    return !!(hit && hit !== hint);
   }
   function actionable() {
     var state = atDeriveTripState();
