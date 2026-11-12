@@ -7008,7 +7008,12 @@ function _gpRunPackAll(names, opts) {
         // a lone ⚡ floated above the advisory (user report: "⚡ is shows
         // isolated"). No sentence, no line — the readiness HUD below already
         // states the verdict in words.
-        + (pcStatusTxt
+        // ONE SENTENCE, ONE HOME (user report 2026-11-12: "remove
+        // duplication"): in the no-weather state the lead and the banner below
+        // said the same thing word for word ("No weather key · … Manual mode"),
+        // so the lead stands down and the banner — the one with the icon, the
+        // tint and the plugin/key/forecast variants — owns that statement.
+        + (pcStatusTxt && !pcNoWx
           ? '<p class="gp-wx-dialog-lead"><span class="gp-pc-status-ic" aria-hidden="true">' + pcIcon + '</span>'
             + '<span>' + pcStatusTxt + '</span></p>'
           : '')

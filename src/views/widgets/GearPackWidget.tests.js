@@ -1991,6 +1991,11 @@ async function runTests() {
     t.assert(shown[0].bodyHtml.indexOf('wx-rule-chip') !== -1
       && shown[0].bodyHtml.indexOf('gp-wx-ctx') !== -1,
       'and its body is the card\'s own rules markup: advisory and rule chips');
+    // One sentence, one home (user report 2026-11-12): the no-weather state
+    // printed "No weather key · … Manual mode." twice — as the dialog lead and
+    // again in the banner directly below it. The banner keeps it.
+    t.assert(mjsSrc.indexOf('pcStatusTxt && !pcNoWx') !== -1,
+      'the rules lead stands down when the no-weather banner already states it');
     /* THE LEAD IS A SENTENCE, not an icon holder (user report: "⚡ is shows
        isolated"). Asserted on the RENDERED body so it holds in every state:
        either there is no lead line, or the line carries words. */
