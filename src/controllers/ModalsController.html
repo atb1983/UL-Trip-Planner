@@ -4127,7 +4127,7 @@ window.globalOpenAccountDialog = function(type) {
                   if (k && k.indexOf('tripdialed.storage.') === 0) keysToRemove.push(k);
                 }
                 keysToRemove.forEach(function (k) { window.localStorage.removeItem(k); });
-                ['td_guide_dismissed_suggestions', 'td_guide_dashboard_dismissed', '__app_cache', 'td_signed_in_once', 'show_dashboard_on_load', 'has_seen_welcome_message'].forEach(function (k) {
+                ['td_guide_dismissed_suggestions', 'td_guide_dashboard_dismissed', 'td_topbar_default_location_hint_dismissed', '__app_cache', 'td_signed_in_once', 'show_dashboard_on_load', 'has_seen_welcome_message'].forEach(function (k) {
                   try { window.localStorage.removeItem(k); } catch (_) {}
                 });
               } catch (_) {}
