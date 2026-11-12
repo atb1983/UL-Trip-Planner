@@ -124,9 +124,9 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
     : { canCalculate: false, canSave: false };
   if (calcBtn) calcBtn.hidden = !decision.canCalculate;
   if (saveBtn) saveBtn.hidden = !decision.canSave;
-  // The strip exists only when it holds a button — an empty action row under
-  // the distance readout would read as a broken control.
-  if (box) box.hidden = !(decision.canCalculate || decision.canSave);
+  // The strip holds the Calculate action; Save/Download live in the applied
+  // route detail when a route is shown.
+  if (box) box.hidden = !decision.canCalculate;
 };
 
 // Two-way exclusion for the WHERE section's two ways of describing a trip.
