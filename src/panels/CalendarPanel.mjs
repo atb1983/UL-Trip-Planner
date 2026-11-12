@@ -2201,12 +2201,18 @@
     // "clean this up" — a new trip simply never sets it.
     draft.location = String(rec.location || '');
     draft.description = String((rec.description != null ? rec.description : rec.notes) || '');
-    // End date is primary in the form; derive from duration/start for legacy
-    // records that only have startDate+durationDays.
-    if (rec.endDate && /^\d{4}-\d{2}-\d{2}$/.test(String(rec.endDate))) {
+    // `durationDays` is what the calendar actually PAINTS (`js/trip-calendar.mjs`
+    // spans by it), so it wins over `endDate`. A record whose two disagree —
+    // written while the form still had a Days field, where typing a start set
+    // endDate to that same day — must open with the span the user sees, not
+    // with a stale end that would silently shrink it to one day.
+    var storedDays = Number(rec.durationDays);
+    if (isFinite(storedDays) && storedDays > 0) {
+      draft.endDate = _endFromStartDays(draft.startDate, storedDays) || draft.startDate;
+    } else if (rec.endDate && /^\d{4}-\d{2}-\d{2}$/.test(String(rec.endDate))) {
       draft.endDate = String(rec.endDate);
     } else {
-      draft.endDate = _endFromStartDays(draft.startDate, draft.durationDays) || draft.startDate;
+      draft.endDate = draft.startDate;
     }
     var days = _daysInclusive(draft.startDate, draft.endDate);
     if (days != null) draft.durationDays = String(days);
@@ -3271,6 +3277,9 @@
         raw = cleaned;
       }
     }
+    // The value this field held BEFORE the edit. Moving a start date has to
+    // move the span the record already had, which needs the old start.
+    var previousValue = String(_formDraft[key] == null ? '' : _formDraft[key]);
     // Keep the value in the draft, and do NOT repaint: the repaint is what would
     // drop the caret mid-word; the draft is what makes the next repaint (a
     // toggle, a save error) lossless.
@@ -3278,9 +3287,18 @@
     // Keep end date >= start date and durationDays in sync for compatibility.
     if (key === 'startDate') {
       var end = String(_fieldValue('endDate')).trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || (raw && end < raw)) {
-        _formDraft.endDate = raw || _formDraft.endDate;
+      var hadEnd = /^\d{4}-\d{2}-\d{2}$/.test(end);
+      // The span the record HAD before this keystroke. Keeping the old end date
+      // when the start moves turned a 2-day trip into "tomorrow → next week"
+      // (user report): a moved start MOVES the span, it does not stretch it.
+      var span = hadEnd ? _daysInclusive(previousValue, end) : null;
+      if (raw && hadEnd && span && span > 0 && /^\d{4}-\d{2}-\d{2}$/.test(previousValue)) {
+        _formDraft.endDate = _endFromStartDays(raw, span) || end;
         _setFormField('endDate', _formDraft.endDate);
+      } else if (raw && (!hadEnd || end < raw)) {
+        // No end yet (a new plan) or the first end that makes sense: one day.
+        _formDraft.endDate = raw;
+        _setFormField('endDate', raw);
       }
       var days = _daysInclusive(_formDraft.startDate, _formDraft.endDate);
       if (days != null) _formDraft.durationDays = String(days);
