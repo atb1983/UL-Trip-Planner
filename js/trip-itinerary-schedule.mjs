@@ -13,6 +13,15 @@ function _isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
 function _str(v) { return (v == null) ? '' : String(v).trim(); }
 function _num(v) { var n = Number(v); return Number.isFinite(n) ? n : null; }
 
+function _wpTime(wp, keys) {
+  if (!_isObj(wp)) return null;
+  for (var i = 0; i < keys.length; i++) {
+    var v = _str(wp[keys[i]]);
+    if (v) return v;
+  }
+  return null;
+}
+
 function _normStop(s) {
   if (!_isObj(s)) return null;
   var out = {
@@ -213,23 +222,26 @@ export function deriveItinerarySchedule(draft) {
   if (!(totalSec > 0) && totalKm > 0) totalSec = (totalKm / 4.5) * 3600;
   var stops = [];
   if (wps.length) {
-    // crude proportional timing by index when legs unavailable
+    // crude proportional timing by index when legs unavailable; first-class
+    // per-waypoint schedule fields in the route model take precedence.
     for (var i = 0; i < wps.length; i++) {
       var wp = wps[i] || {};
       var frac = (wps.length <= 1) ? 0 : (i / (wps.length - 1));
       var atMs = (totalSec > 0) ? (startMs + frac * totalSec * 1000) : (i === 0 ? startMs : (i === wps.length - 1 && endMs > startMs ? endMs : 0));
-      var kind = (i === 0) ? 'start' : (i === wps.length - 1 ? 'destination' : 'stop');
+      var kind = _str(wp.kind) || (i === 0 ? 'start' : (i === wps.length - 1 ? 'destination' : 'stop'));
       var wpId = _str(wp.id) || ('wp-' + i);
-      var entry = { waypointId: wpId, index: i, name: _str(wp.name) || (kind === 'start' ? 'Start' : (kind === 'destination' ? 'Destination' : ('Stop ' + (i+1)))), kind: kind, plannedDepartureAt: null, plannedArrivalAt: null, dayIndex: 0, notes: '' };
+      var wpDep = _wpTime(wp, ['plannedDepartureAt', 'departureAt', 'scheduledDepartureAt', 'departAt']);
+      var wpArr = _wpTime(wp, ['plannedArrivalAt', 'arrivalAt', 'scheduledArrivalAt', 'arriveAt']);
+      var wpDay = _num(wp.dayIndex);
+      var wpNotes = _str(wp.scheduleNotes || wp.notes);
+      var entry = { waypointId: wpId, index: i, name: _str(wp.name) || (kind === 'start' ? 'Start' : (kind === 'destination' ? 'Destination' : ('Stop ' + (i+1)))), kind: kind, plannedDepartureAt: wpDep, plannedArrivalAt: wpArr, dayIndex: wpDay != null ? wpDay : 0, notes: wpNotes };
       if (i === 0) {
-        entry.plannedDepartureAt = _toIsoLocal(startMs);
+        if (!entry.plannedDepartureAt) entry.plannedDepartureAt = _toIsoLocal(startMs);
       } else if (i === wps.length - 1) {
-        entry.plannedArrivalAt = _toIsoLocal(atMs || endMs || startMs);
+        if (!entry.plannedArrivalAt) entry.plannedArrivalAt = _toIsoLocal(atMs || endMs || startMs);
       } else {
-        if (atMs > 0) {
-          entry.plannedArrivalAt = _toIsoLocal(atMs);
-          entry.plannedDepartureAt = _toIsoLocal(atMs);
-        }
+        if (!entry.plannedArrivalAt && atMs > 0) entry.plannedArrivalAt = _toIsoLocal(atMs);
+        if (!entry.plannedDepartureAt && atMs > 0) entry.plannedDepartureAt = _toIsoLocal(atMs);
       }
       stops.push(entry);
     }

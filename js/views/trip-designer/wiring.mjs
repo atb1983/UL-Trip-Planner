@@ -436,11 +436,14 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
                   for (var _di=0; _di<_dWps.length; _di++) {
                     var _dwp=_dWps[_di]||{}; var _frac=_dWps.length<=1?0:(_di/(_dWps.length-1));
                     var _at=(_dTotalSec>0)?(_dStart+_frac*_dTotalSec*1000):(_di===0?_dStart:(_di===_dWps.length-1?_dEnd:0));
-                    var _kind=_di===0?'start':(_di===_dWps.length-1?'destination':'stop');
-                    var _e={ waypointId:String(_dwp.id||('wp-'+_di)), index:_di, name:String(_dwp.name||(_kind==='start'?'Start':(_kind==='destination'?'Destination':'Stop'))), kind:_kind, plannedDepartureAt:null, plannedArrivalAt:null, dayIndex:0, notes:'' };
-                    if (_di===0) _e.plannedDepartureAt=_dToIso(_dStart);
-                    else if (_di===_dWps.length-1) _e.plannedArrivalAt=_dToIso(_at||_dEnd||_dStart);
-                    else if (_at>0) { _e.plannedArrivalAt=_dToIso(_at); _e.plannedDepartureAt=_dToIso(_at); }
+                    var _kind=String(_dwp.kind||(_di===0?'start':(_di===_dWps.length-1?'destination':'stop')));
+                    var _wpDep=String(_dwp.plannedDepartureAt||_dwp.departureAt||_dwp.scheduledDepartureAt||_dwp.departAt||'');
+                    var _wpArr=String(_dwp.plannedArrivalAt||_dwp.arrivalAt||_dwp.scheduledArrivalAt||_dwp.arriveAt||'');
+                    var _wpDay=Number(_dwp.dayIndex);
+                    var _e={ waypointId:String(_dwp.id||('wp-'+_di)), index:_di, name:String(_dwp.name||(_kind==='start'?'Start':(_kind==='destination'?'Destination':'Stop'))), kind:_kind, plannedDepartureAt:_wpDep||null, plannedArrivalAt:_wpArr||null, dayIndex:isFinite(_wpDay)?_wpDay:0, notes:String(_dwp.scheduleNotes||_dwp.notes||'') };
+                    if (_di===0) { if(!_e.plannedDepartureAt) _e.plannedDepartureAt=_dToIso(_dStart); }
+                    else if (_di===_dWps.length-1) { if(!_e.plannedArrivalAt) _e.plannedArrivalAt=_dToIso(_at||_dEnd||_dStart); }
+                    else if (_at>0) { if(!_e.plannedArrivalAt) _e.plannedArrivalAt=_dToIso(_at); if(!_e.plannedDepartureAt) _e.plannedDepartureAt=_dToIso(_at); }
                     _dStops.push(_e);
                   }
                 } else {

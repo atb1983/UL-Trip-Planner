@@ -55,6 +55,18 @@ draft.itinerarySchedule = {
 }
 ```
 
+### First-class route/stop model fields (additive)
+
+`draft.route.waypoints[]` entries may carry first-class schedule fields so timing can live with the stop/route model (and be preserved by route edits/imports that keep waypoint objects):
+
+- `plannedDepartureAt` (or aliases `departureAt`, `scheduledDepartureAt`, `departAt`)
+- `plannedArrivalAt` (or aliases `arrivalAt`, `scheduledArrivalAt`, `arriveAt`)
+- `dayIndex`
+- `kind`
+- `scheduleNotes` (or `notes`)
+
+When `itinerarySchedule` is derived, waypoint-level fields take precedence for matching stops; derived timing fills only missing values. Explicit `draft.itinerarySchedule` written by the owner remains authoritative for the schedule blob, but future authoring/model flows should keep waypoint fields and schedule entries consistent.
+
 All fields are optional. Unknown fields must be preserved by readers/writers that copy the draft.
 
 ## Semantics
