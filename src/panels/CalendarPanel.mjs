@@ -2225,6 +2225,20 @@
   };
   /** Read the typed numbers. `null` = left blank (stay unstated), `false` = typed
    *  but unusable (the form says so rather than quietly dropping it). */
+  /** Which number each metric field holds: `decimal` accepts digits and ONE
+   *  decimal separator (a comma is normalised to '.', because a Spanish
+   *  keyboard's decimal key types ','), `digits` accepts digits only. */
+  var NUMBER_FIELD_KINDS = { distanceKm: 'decimal', elevationGain: 'digits' };
+  function _sanitizeNumberInput(kind, raw) {
+    var s = String(raw == null ? '' : raw);
+    if (kind === 'digits') return s.replace(/[^0-9]/g, '');
+    s = s.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+    var dot = s.indexOf('.');
+    // ONE separator: a second one would make the value unparsable ("4.1.5" →
+    // "4.15" rather than a number the save step has to reject).
+    if (dot === -1) return s;
+    return s.slice(0, dot).replace(/\./g, '') + '.' + s.slice(dot + 1).replace(/\./g, '');
+  }
   function _num(key, min, positive) {
     var raw = String(_fieldValue(key)).trim();
     if (!raw) return null;
@@ -3239,6 +3253,24 @@
     var key = target.getAttribute('data-cp-field');
     if (!key) return;
     var raw = String(target.value == null ? '' : target.value);
+    // Distance and Elevation gain are plain TEXT inputs (a number input's
+    // spinners fight the pill, and its value is read back as '' for a
+    // just-typed "4."), so the keyboard can still deliver letters. They are
+    // numbers: clean the value here so the field never shows one, and put the
+    // caret back on the same side of what is left.
+    var numericKind = NUMBER_FIELD_KINDS[key];
+    if (numericKind) {
+      var cleaned = _sanitizeNumberInput(numericKind, raw);
+      if (cleaned !== raw) {
+        var caret = (typeof target.selectionStart === 'number') ? target.selectionStart : raw.length;
+        var keptBefore = _sanitizeNumberInput(numericKind, raw.slice(0, caret)).length;
+        try {
+          target.value = cleaned;
+          if (typeof target.setSelectionRange === 'function') target.setSelectionRange(keptBefore, keptBefore);
+        } catch (_) { /* a stub field ignores it */ }
+        raw = cleaned;
+      }
+    }
     // Keep the value in the draft, and do NOT repaint: the repaint is what would
     // drop the caret mid-word; the draft is what makes the next repaint (a
     // toggle, a save error) lossless.
