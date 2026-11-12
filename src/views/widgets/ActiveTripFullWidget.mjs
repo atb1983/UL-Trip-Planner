@@ -4719,6 +4719,60 @@ function mountActiveTripFull(slotEl, props) {
                 var _WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
                 var _startWpIdNow = (_WC && typeof _WC.waypointId === 'function' && routeWps[0]) ? _WC.waypointId(routeWps[0], 0) : 'wp-0';
                 var _returnWpIdNow = (_WC && _WC.RETURN_WP_ID) ? String(_WC.RETURN_WP_ID) : 'wp-return';
+                var _itSched = null;
+                try {
+                  var _TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+                  if (_TIS && typeof _TIS.readTripItinerarySchedule === 'function') _itSched = _TIS.readTripItinerarySchedule(draft);
+                  else if (draft && draft.itinerarySchedule && typeof draft.itinerarySchedule === 'object' && !Array.isArray(draft.itinerarySchedule)) _itSched = draft.itinerarySchedule;
+                } catch (_) { _itSched = null; }
+                var _schedStop = function (wpId, idx, name) {
+                  if (!_itSched || !Array.isArray(_itSched.stops)) return null;
+                  var _sid = (wpId == null) ? '' : String(wpId);
+                  var _nm = (name == null) ? '' : String(name).trim().toLowerCase();
+                  for (var _ssi = 0; _ssi < _itSched.stops.length; _ssi++) {
+                    var _ss = _itSched.stops[_ssi]; if (!_ss) continue;
+                    if (_sid && String(_ss.waypointId || '') === _sid) return _ss;
+                  }
+                  for (var _ssj = 0; _ssj < _itSched.stops.length; _ssj++) {
+                    var _ss2 = _itSched.stops[_ssj]; if (!_ss2) continue;
+                    if (typeof _ss2.index === 'number' && _ss2.index === idx) return _ss2;
+                  }
+                  if (_nm) {
+                    for (var _ssk = 0; _ssk < _itSched.stops.length; _ssk++) {
+                      var _ss3 = _itSched.stops[_ssk]; if (!_ss3) continue;
+                      if (String(_ss3.name || '').trim().toLowerCase() === _nm) return _ss3;
+                    }
+                  }
+                  return null;
+                };
+                var _schedCamp = function (wpId, name) {
+                  if (!_itSched || !Array.isArray(_itSched.overnightCamps)) return null;
+                  var _cid = (wpId == null) ? '' : String(wpId);
+                  var _cnm = (name == null) ? '' : String(name).trim().toLowerCase();
+                  for (var _cci = 0; _cci < _itSched.overnightCamps.length; _cci++) {
+                    var _cc = _itSched.overnightCamps[_cci]; if (!_cc) continue;
+                    if (_cid && String(_cc.waypointId || '') === _cid) return _cc;
+                  }
+                  if (_cnm) {
+                    for (var _ccj = 0; _ccj < _itSched.overnightCamps.length; _ccj++) {
+                      var _cc2 = _itSched.overnightCamps[_ccj]; if (!_cc2) continue;
+                      if (String(_cc2.name || '').trim().toLowerCase() === _cnm) return _cc2;
+                    }
+                  }
+                  return null;
+                };
+                var _fmtSched = function (v) {
+                  var _sv = (v == null) ? '' : String(v).trim(); if (!_sv) return '';
+                  try {
+                    if (_TIS && typeof _TIS.formatScheduleDateTime === 'function') return _TIS.formatScheduleDateTime(_sv) || '';
+                  } catch (_) {}
+                  var _d = new Date(_sv);
+                  if (!isNaN(_d.getTime())) {
+                    try { return _d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) {}
+                  }
+                  var _m = /^(\d{1,2}):(\d{2})/.exec(_sv);
+                  return _m ? (( _m[1].length === 1 ? '0' : '') + _m[1] + ':' + _m[2]) : '';
+                };
                 var _resupplyIdSet = {};
                 try {
                   if (_WC && typeof _WC.resupplyStopIds === 'function' && window.localStorage) {
@@ -4734,6 +4788,12 @@ function mountActiveTripFull(slotEl, props) {
                   var _returnDoneNow = !!_checkedIds[String(_returnWpIdNow)];
                   var _startPlanned = (_rtWinNow && _rtWinNow.startMs) ? _atfReturnLabel(_rtWinNow.startMs) : '';
                   var _returnPlanned = (_rtWinNow && _rtWinNow.endMs) ? _atfReturnLabel(_rtWinNow.endMs) : '';
+                  try {
+                    var _ssStart = _schedStop(_startWpIdNow, 0, _tw0.name);
+                    var _ssRet = _schedStop(_returnWpIdNow, null, _tw0.name) || _schedStop('wp-return', null, _tw0.name);
+                    if (_ssStart && _ssStart.plannedDepartureAt) _startPlanned = _fmtSched(_ssStart.plannedDepartureAt) || _startPlanned;
+                    if (_ssRet && (_ssRet.plannedArrivalAt || _ssRet.plannedDepartureAt)) _returnPlanned = _fmtSched(_ssRet.plannedArrivalAt || _ssRet.plannedDepartureAt) || _returnPlanned;
+                  } catch (_) {}
                   var _steps = [
                     {
                       ico: '🚩',
@@ -4794,11 +4854,25 @@ function mountActiveTripFull(slotEl, props) {
                     var _metaParts = [];
                     if (_dist) _metaParts.push(_dist);
                     if (_tw.elev != null) _metaParts.push(Math.round(_tw.elev) + ' m');
-                    if (_isFirst && _rtWinNow && _rtWinNow.startMs) _metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + _atfReturnLabel(_rtWinNow.startMs));
-                    if (_isLastT && _rtWinNow && _rtWinNow.endMs) _metaParts.push(_t('widget.activeTrip.route.plannedReturnShort', 'Return') + ': ' + _atfReturnLabel(_rtWinNow.endMs));
+                    var _schedTw = null;
+                    try { _schedTw = _schedStop(_twId, _ti, _tw && _tw.name); } catch (_) { _schedTw = null; }
+                    var _schedDep = _schedTw ? _fmtSched(_schedTw.plannedDepartureAt) : '';
+                    var _schedArr = _schedTw ? _fmtSched(_schedTw.plannedArrivalAt) : '';
+                    if (_isFirst) {
+                      if (_schedDep) _metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + _schedDep);
+                      else if (_rtWinNow && _rtWinNow.startMs) _metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + _atfReturnLabel(_rtWinNow.startMs));
+                    }
+                    if (_isLastT) {
+                      if (_schedArr || _schedDep) _metaParts.push(_t('widget.activeTrip.route.plannedReturnShort', 'Return') + ': ' + (_schedArr || _schedDep));
+                      else if (_rtWinNow && _rtWinNow.endMs) _metaParts.push(_t('widget.activeTrip.route.plannedReturnShort', 'Return') + ': ' + _atfReturnLabel(_rtWinNow.endMs));
+                    }
+                    if (!_isFirst && !_isLastT) {
+                      if (_schedDep) _metaParts.push((_t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ': ' + _schedDep);
+                      if (_schedArr) _metaParts.push((_t('widget.activeTrip.route.arrival', 'Arrival') || 'Arrival') + ': ' + _schedArr);
+                    }
                     // Best-effort ETA for intermediate stops when start time and
-                    // route travel time/distance are known.
-                    if (!_isFirst && !_isLastT && _rtWinNow && _rtWinNow.startMs && _routeDurSec > 0 && routeDist != null && routeDist > 0 && _legDistances[_ti] != null) {
+                    // route travel time/distance are known and no explicit schedule.
+                    if (!_isFirst && !_isLastT && !_schedDep && !_schedArr && _rtWinNow && _rtWinNow.startMs && _routeDurSec > 0 && routeDist != null && routeDist > 0 && _legDistances[_ti] != null) {
                       try {
                         var _fracTi = Math.max(0, Math.min(1, _legDistances[_ti] / routeDist));
                         var _etaTi = _rtWinNow.startMs + _fracTi * _routeDurSec * 1000;
@@ -4807,7 +4881,19 @@ function mountActiveTripFull(slotEl, props) {
                     }
                     var _tagParts = [];
                     if (_resupplyIdSet[String(_twId)] || _resupplyIdSet['wp-' + _ti]) _tagParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
-                    if (_tw && (_tw.type === 'camp' || _tw.kind === 'camp' || _tw.isCamp === true || _tw.camp === true)) _tagParts.push('⛺ ' + _t('widget.activeTrip.route.camp', 'Camp'));
+                    var _isCampStop = (_tw && (_tw.type === 'camp' || _tw.kind === 'camp' || _tw.isCamp === true || _tw.camp === true));
+                    var _schedCampTw = null;
+                    try { _schedCampTw = _schedCamp(_twId, _tw && _tw.name); } catch (_) { _schedCampTw = null; }
+                    if (_isCampStop || _schedCampTw) {
+                      var _campLbl = '⛺ ' + _t('widget.activeTrip.route.camp', 'Camp');
+                      if (_schedCampTw && (_schedCampTw.plannedArriveBy || _schedCampTw.plannedDepartAt)) {
+                        var _campTimes = [];
+                        if (_schedCampTw.plannedArriveBy) _campTimes.push((_t('widget.activeTrip.route.pitchBy', 'Pitch by') || 'Pitch by') + ' ' + _fmtSched(_schedCampTw.plannedArriveBy));
+                        if (_schedCampTw.plannedDepartAt) _campTimes.push((_t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ' ' + _fmtSched(_schedCampTw.plannedDepartAt));
+                        if (_campTimes.length) _campLbl += ' · ' + _campTimes.join(' · ');
+                      }
+                      _tagParts.push(_campLbl);
+                    }
                     _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
                       '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
                         '<div style="width:8px; height:8px; border-radius:50%; background:' + _dotColor + '; border:2px solid ' + (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +
