@@ -761,6 +761,9 @@ export class InspectorSlot {
         // prettifier would otherwise read "Forecast Full"; the dict key
         // 'shell.sheet.title.ForecastFull' carries the translated label.
         'ForecastFull': 'Forecast Detail',
+        // My Notes full panel (opened from the widget's ⛶) — the prettifier
+        // would read "Notes Full"; the widget's own title is "My Notes".
+        'NotesFull': 'My Notes',
         // Hydration & Nutrition full planner (opened from the widget's ⛶) —
         // the prettifier would read "Hydration Tracker Full", the raw
         // registry id with the "Full" suffix showing. Matches the card title.

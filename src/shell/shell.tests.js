@@ -6269,6 +6269,13 @@ async function runTests() {
     const forecastTitle = inspEl.querySelector('.sheet-title-text');
     t.assert(forecastTitle !== null && forecastTitle.textContent === 'Forecast Detail',
       'ForecastFull sheet title reads "Forecast Detail" (was the prettified "Forecast Full")');
+    // Same rule for the notes panel (user request: the head said "Notes Full"):
+    // the widget and its inspector head both call it "My Notes".
+    i.registerPanel('NotesFull', stubPanel);
+    i.mountPanel('NotesFull');
+    const notesTitle = inspEl.querySelector('.sheet-title-text');
+    t.assert(notesTitle !== null && notesTitle.textContent === 'My Notes',
+      'NotesFull sheet title reads "My Notes" (was the prettified "Notes Full")');
     // Back rule must NOT re-show it: mount with back absent (top-level) —
     // the Full-widget hide stays.
     i.mountPanel('saved-routes');
