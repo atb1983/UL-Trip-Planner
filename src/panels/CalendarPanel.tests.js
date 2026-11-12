@@ -1587,6 +1587,18 @@ async function runNavTests(t) {
     "the picker's own Today is 44px tall on a coarse pointer");
   t.assert(rule('.cp-nav-step .cp-icon-btn').indexOf('font-size: 17px') !== -1,
     'the single-glyph arrows are drawn a step larger (one arrow each side now)');
+
+  // TODAY is violet in BOTH surfaces — the grid cell and the nav CTA that takes
+  // you there — and deliberately NOT the accent, so it cannot be mistaken for
+  // "selected" or "has trips" (user request).
+  t.assert(rule('.cp-day.is-today').indexOf('rgba(167, 139, 250') !== -1,
+    'the today cell is tinted violet, not the panel accent');
+  t.assert(rule('.cp-nav-today').indexOf('rgba(167, 139, 250') !== -1,
+    'and the Today CTA wears the same violet');
+  t.assert(css.indexOf('.cp-day.is-today .cp-day-num { color: #c4b5fd;') !== -1,
+    'the today number uses the violet text tone');
+  t.assert(rule('.cp-day.is-today.is-sel').indexOf('rgba(167, 139, 250') !== -1,
+    'selecting today keeps the violet fact visible instead of painting cyan over it');
 }
 
 async function runNumericFieldTests(t) {
