@@ -2831,13 +2831,30 @@
   }
   function _resumeEvent(ev) {
     if (!ev) return;
-    try {
-      // Resume the actively running trip in the app's Active Trip mode.
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        window.globalShellMode.set('deployed');
-        return;
-      }
-    } catch (_) {}
+    var goDeployed = function () {
+      try {
+        // Resume the actively running trip in the app's Active Trip mode.
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('deployed');
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    };
+    if (goDeployed()) {
+      // Close the calendar surface (especially full panel) so the active trip view is visible.
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+          window.globalRightInspector.closeSubPanel();
+        }
+      } catch (_) {}
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+          window.globalRightInspector.close();
+        }
+      } catch (_) {}
+      return;
+    }
     _openTripDetail(ev);
   }
   /** A listed trip opens the ONE shared trip detail — `_sharedPanel.openTripDetail`
