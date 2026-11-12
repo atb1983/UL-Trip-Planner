@@ -1427,8 +1427,10 @@ function _tripDetailNum(trip, keys) {
     var activity = (typeof trip.activity === 'string' && trip.activity) ? trip.activity : '';
     var crew = _tripDetailCrew(trip);
     var typeLabel = _tripDetailTypeLabel(trip.type);
+    var isCurrentTripEarly = _tripIsCurrent(trip) || !!(trip && trip._isActiveTrip);
     var effectiveStatus = trip.status;
-    if ((trip.status === 'inProgress' || trip.status === 'active') && !_tripIsCurrent(trip) && !_tripIsLikelyLogged(trip)) {
+    if (isCurrentTripEarly) effectiveStatus = 'current';
+    else if ((trip.status === 'inProgress' || trip.status === 'active') && !_tripIsCurrent(trip) && !_tripIsLikelyLogged(trip)) {
       effectiveStatus = 'planned';
     }
     var statusLabel = _tripDetailStatusLabel(effectiveStatus);
@@ -1460,10 +1462,15 @@ function _tripDetailNum(trip, keys) {
     var metaBits = [];
     if (location) metaBits.push(_esc(location));
 
-    var isLogged = !!(trip && (trip._isLoggedTrip || trip.__logged || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt || trip.source === 'history' || trip.source === 'trip_log' || trip.source === 'mission_history'));
+    var isCurrentTrip = _tripIsCurrent(trip) || !!(trip && trip._isActiveTrip);
+    var isLogged = isCurrentTrip ? false : !!(trip && (trip._isLoggedTrip || trip.__logged || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt || trip.source === 'history' || trip.source === 'trip_log' || trip.source === 'mission_history'));
     var heroPills = [];
     if (typeLabel) heroPills.push('<span class="trip-detail-pill">' + _esc(typeLabel) + '</span>');
-    if (statusLabel) heroPills.push('<span class="trip-detail-pill trip-detail-pill--status">' + _esc(statusLabel) + '</span>');
+    if (isCurrentTrip) {
+      heroPills.push('<span class="trip-detail-pill trip-detail-pill--status trip-detail-pill--active">' + _esc(t('panel.calendar.current', 'Current')) + '</span>');
+    } else if (statusLabel) {
+      heroPills.push('<span class="trip-detail-pill trip-detail-pill--status">' + _esc(statusLabel) + '</span>');
+    }
     if (isLogged) heroPills.push('<span class="trip-detail-pill trip-detail-pill--logged">' + _esc(t('panel.calendar.logged', 'Logged')) + '</span>');
     if (activity) heroPills.push('<span class="trip-detail-pill">' + _tripDetailActivityEmoji(trip) + ' ' + _esc(activity) + '</span>');
 
@@ -2308,14 +2315,21 @@ function _tripDetailNum(trip, keys) {
   function openTripDetail(trip, opts) {
     opts = opts || {};
     if (!trip || typeof window === 'undefined') return null;
-    try {
-      if (opts && opts.isLogged && trip && typeof trip === 'object' && !trip._isLoggedTrip) trip._isLoggedTrip = true;
-    } catch (_) {}
-    var html = buildTripDetailHtml(trip);
+    var displayTrip = trip;
+    var forceCurrent = !!(opts && (opts.isActive || opts.isCurrent));
+    if (forceCurrent || (opts && opts.isLogged)) {
+      try {
+        displayTrip = Object.assign({}, trip);
+        if (opts.isLogged && !displayTrip._isLoggedTrip) displayTrip._isLoggedTrip = true;
+        if (forceCurrent) displayTrip._isActiveTrip = true;
+      } catch (_) { displayTrip = trip; }
+    }
+    var html = buildTripDetailHtml(displayTrip);
     if (!html) return null;
-    var isCurrent = _tripIsCurrent(trip);
+    var isCurrent = _tripIsCurrent(trip) || !!(opts && (opts.isActive || opts.isCurrent));
     var isPast = _tripIsPast(trip);
-    var isLoggedTrip = !!(opts.isLogged || (trip && (trip._isLoggedTrip || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt || trip.source === 'history' || trip.source === 'trip_log' || trip.source === 'mission_history')));
+    var isLoggedTrip = isCurrent ? false : !!(opts.isLogged || (trip && (trip._isLoggedTrip || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt || trip.source === 'history' || trip.source === 'trip_log' || trip.source === 'mission_history')));
+    if (isCurrent) isPast = false;
     var sourcePlannedTripId = String((opts && (opts.sourcePlannedTripId || opts.plannedTripId)) || (trip && (trip.sourcePlannedTripId || trip.plannedTripId || trip.baseId || trip.id)) || '').split('@occ@')[0];
     var sourceOccurrenceDate = String((opts && (opts.sourceOccurrenceDate || opts.occurrenceKey || opts.occurrenceDate)) || (trip && (trip.sourceOccurrenceDate || trip.occurrenceKey || trip.occurrenceDate)) || '');
     var startLabel = isCurrent
@@ -2325,7 +2339,7 @@ function _tripDetailNum(trip, keys) {
         : '🚀 ' + _esc(t('panel.history.replan', 'Start trip')));
     var moreLabel = t('panel.tripDetail.moreActions', 'More actions');
     // A trip currently in progress should be resumed, not edited from this detail view.
-    var canEdit = !!(opts && typeof opts.onEdit === 'function' && !isCurrent && (opts.canEdit === true || (opts.canEdit !== false && !isPast)));
+    var canEdit = !!(opts && typeof opts.onEdit === 'function' && !isCurrent && (opts.canEdit === true || (opts.canEdit !== false && !isPast)) && !opts.isActive);
     var canDelete = !!(opts && typeof opts.onDelete === 'function' && (opts.canDelete === true || opts.canDelete !== false));
     var menuHtml = '';
     if (isLoggedTrip) {
@@ -2349,7 +2363,7 @@ function _tripDetailNum(trip, keys) {
     var inspector = window.globalRightInspector;
     if (!inspector || typeof inspector.openSubPanel !== 'function') return null;
     var overlay = inspector.openSubPanel('trip-detail', {
-      title: tripDisplayName(trip),
+      title: tripDisplayName(displayTrip),
       icon: '📚',
       props: { html: html, trip: trip },
       footerActions: actionsHtml

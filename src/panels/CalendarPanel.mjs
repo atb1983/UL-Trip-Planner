@@ -3018,7 +3018,10 @@
     var opts = {};
     try {
       var cls = _classify(ev, _todayMs());
+      var evIsActive = _isActiveTripEvent(ev);
       opts.isLogged = !ev.planned;
+      opts.isActive = !!evIsActive;
+      if (evIsActive) opts.isLogged = false; // active/running trip: prioritize resume/current UX over logged-history classification
       if (ev.planned) {
         opts.sourcePlannedTripId = String(ev.baseId || (ev.trip && (ev.trip.id || ev.trip.tripId || ev.trip._id)) || '').split('@occ@')[0];
         if (ev.occurrenceKey) opts.sourceOccurrenceDate = String(ev.occurrenceKey);
@@ -3026,7 +3029,7 @@
       // Planned store events remain editable/deletable even if their date has passed (e.g. to reschedule/correct),
       // but a trip currently in progress (actively running) should be resumed rather than edited here.
       // Logged/history items are never editable here.
-      var canEdit = !!(ev.planned && ((cls === 'future' || cls === 'today' || cls === 'past' || cls === 'missed') && cls !== 'current'));
+      var canEdit = !!(ev.planned && !evIsActive && ((cls === 'future' || cls === 'today' || cls === 'past' || cls === 'missed') && cls !== 'current'));
       if (canEdit) {
         opts.canEdit = true;
         opts.onEdit = function () {
