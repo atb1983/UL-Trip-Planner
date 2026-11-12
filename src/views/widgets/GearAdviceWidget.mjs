@@ -1811,10 +1811,13 @@ function _gpaBodyHtml(m) {
     // to CHANGE, not merely join: "tick items off and this card will suggest
     // swaps" reads as a dead end on the one screen where nothing is packed.
     //
-    // A GATED pack still gets its starters: those chips add the engine's missing
-    // rows through the one writer, and "what this trip is missing" is a fact the
-    // pack already computed with no forecast involved. Only the copy ABOUT
-    // suggestions changes, because there are none to promise.
+    // A GATED pack gets NO list at all (user request 2026-11-12: "if need a
+    // forecast don't show all those recommendations"). Every starter chip, row
+    // and total is a claim the engine derived FROM a forecast; without one the
+    // card was printing a full category catalogue, an add-all write and a
+    // "2.21 kg known" figure under the caption "Needs a forecast". The gate now
+    // silences the list in BOTH branches — an empty pack is not an exception,
+    // because the list itself is what has no basis.
     //
     // With NO starters the card used to fall straight to the dead-end copy. That
     // was the wrong answer for the state it actually describes (user report:
@@ -1826,7 +1829,7 @@ function _gpaBodyHtml(m) {
     // empty state is kept for the one case it is true of — a checklist that holds
     // no items at all, where there is nothing to describe and nothing to pack.
     var emptyReady = _emptyPackReadyHtml(m);
-    body = starters || (m.needsForecast ? _forecastNeededHtml() : (emptyReady || ('<div class="gpa-empty">'
+    body = m.needsForecast ? _forecastNeededHtml() : (starters || (emptyReady || ('<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.emptyTitle', 'Nothing packed yet')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyHint',
         'The pack advice shows once you add gear to this trip.')) + '</p>'
@@ -1858,12 +1861,9 @@ function _gpaBodyHtml(m) {
     // them, so the card states the one thing that is true instead of a trade the
     // user cannot make. This is also where the "Switch to Ultralight" shortcut
     // and the bulk Apply go quiet — they are inside `_deltaBlockHtml`, which this
-    // branch does not reach. The starters go quiet WITH it here, and that is the
-    // difference from the empty case above: the copy below promises that the pack
-    // "holds only what you put in it", which a list of items the user does NOT
-    // hold would contradict. An empty pack has no such promise to break — the
-    // block IS its content — so the gate only silences the block once the pack
-    // has something packed in it.
+    // branch does not reach, and the starters are silenced in the empty branch
+    // above for the same reason: with no forecast there is no list to print, on
+    // an empty pack as much as a full one.
     body = _forecastNeededHtml();
   } else if (m.mode === 'manual') {
     // MANUAL states what the pack is MISSING, and nothing about a mode trade it

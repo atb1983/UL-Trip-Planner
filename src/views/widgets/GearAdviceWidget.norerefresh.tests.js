@@ -768,19 +768,26 @@ async function runTests() {
       'ungated, the model carries the comparison again (the gate is the only thing that nulled it)');
   });
 
-  await tester.group('a gated pack that is EMPTY still offers its starter categories', (t) => {
-    // The starters are the pack's own "what this trip is missing" rows, computed
-    // with no forecast involved, so the gate must not take them away: they are the
-    // one thing an empty pack has to offer, and they write through the checklist
-    // rather than through an auto list.
+  await tester.group('a gated pack that is EMPTY shows no starter categories', (t) => {
+    // User request 2026-11-12: "if need a forecast don't show all those
+    // recommendations". The starters used to survive the gate on the grounds
+    // that "what this trip is missing" needs no forecast — but it does: every
+    // chip, row and weight is a claim the engine derived FROM a forecast. With
+    // the gate closed the card names the gate and prints neither list.
     const dom = createDom();
     const { sb } = buildSandbox(dom, EMPTY_PACK);
     const dock = buildRealSlot(dom);
     sb.mountGearPackAdvice(dock, { starters: STARTERS_A, needsForecast: true });
-    t.assert(dock.querySelectorAll('[data-gpa-starter]').length === 2,
-      'the starter chips survive the gate (got ' + dock.querySelectorAll('[data-gpa-starter]').length + ')');
+    t.assert(dock.querySelectorAll('[data-gpa-starter]').length === 0,
+      'the starter chips do not survive the gate (got ' + dock.querySelectorAll('[data-gpa-starter]').length + ')');
     t.assert(dock.querySelector('.gpa-mode').textContent.indexOf('Needs a forecast') !== -1,
-      'and the caption still states why no suggestions are promised');
+      'the caption states why no list is promised');
+    // Read the DOCK's markup, not `.gpa-body.innerHTML`: this mock hands the
+    // body node back empty, and an assertion against "" would pass or fail for
+    // the mock's sake instead of the card's.
+    const gatedBody = dock.innerHTML;
+    t.assert(gatedBody.indexOf('Add a weather key') !== -1 && gatedBody.indexOf('Add these') === -1,
+      'and the body names the gate instead of offering an add-all write');
     t.assert(dock.innerHTML.indexOf('this card will suggest swaps') === -1,
       'the promising empty copy is replaced rather than promised');
   });
