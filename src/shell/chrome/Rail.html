@@ -828,19 +828,22 @@
   #shell-rail .rail-section-label {
     display: none;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     width: calc(100% - 20px);
-    min-height: 20px;
-    margin: 7px 10px 3px;
+    min-height: 22px;
+    margin: 8px 10px 4px;
     padding: 0;
     color: var(--text-secondary, #90a2bc);
     text-shadow: 0 1px rgba(0, 0, 0, .18);
-    font-size: 9px;
-    font-weight: 850;
-    letter-spacing: 1.1px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 1px;
     line-height: 1.2;
     text-transform: uppercase;
     white-space: nowrap;
+  }
+  #shell-rail .rail-section-label-text {
+    color: color-mix(in srgb, var(--text-secondary, #94a3b8) 92%, var(--accent, #06b6d4) 8%);
   }
   #shell-rail .rail-section-label::after {
     content: "";
@@ -935,9 +938,9 @@
      Rows use a 44px floor so both lines remain readable. */
   #shell.sidebar-labels #shell-rail .rail-tab {
     justify-content: flex-start !important;
-    gap: 8px !important;
-    min-height: 44px !important;
-    padding: 3px 12px !important;
+    gap: 10px !important;
+    min-height: 48px !important;
+    padding: 6px 12px !important;
     border-left-color: transparent !important;
     border-radius: 13px !important;
     text-align: left !important;
@@ -950,13 +953,12 @@
      sizing; only the Dashboard card stays intentionally taller. */
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
   #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
-    /* A label + catalogue subtext is a two-line row. Give the outer track
-       the same height as the button so the next category cannot paint into
-       the subtext area. */
-    flex: 0 0 52px !important;
-    height: 52px !important;
-    min-height: 52px !important;
-    max-height: 52px !important;
+    /* Label + concise subtext row. Slightly taller for breathing room and
+       2-line subtext clamp without crowding. */
+    flex: 0 0 56px !important;
+    height: 56px !important;
+    min-height: 56px !important;
+    max-height: 56px !important;
     align-self: stretch !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) {
@@ -1199,10 +1201,10 @@
     min-width: 0 !important;
     flex-direction: column !important;
     align-items: flex-start !important;
-    justify-content: flex-start !important;
-    align-self: center !important;
+    justify-content: center !important;
+    align-self: stretch !important;
     margin-block-start: 0 !important;
-    gap: 1px !important;
+    gap: 2px !important;
     margin-top: 0 !important;
     padding-top: 0 !important;
     overflow: hidden !important;
@@ -1227,16 +1229,17 @@
     text-overflow: ellipsis !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-subtext {
-    display: block !important;
+    display: -webkit-box !important;
     width: 100% !important;
     overflow: hidden !important;
     color: var(--text-tertiary, #64748b) !important;
-    font-size: 9px !important;
+    font-size: 9.5px !important;
     font-weight: 500 !important;
-    line-height: 1.15 !important;
+    line-height: 1.25 !important;
     letter-spacing: 0 !important;
-    white-space: nowrap !important;
-    text-overflow: ellipsis !important;
+    white-space: normal !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] .rail-tab-subtext {
     color: var(--text-secondary, #94a3b8) !important;
