@@ -513,11 +513,13 @@
    short inputs, and the cap is what keeps a phone from stretching them. */
 #cp-future-trip-form .shared-modal-card {
   max-width: 640px;
-  /* Taller than its content (user request: "make this taller"): the form now
-     states every field at 44px and the details disclosure has room to open
-     without the body jumping to a scroll. `min(...)` keeps the card inside a
-     short viewport, where .shared-modal-card's own 90vh cap is the ceiling. */
-  min-height: min(720px, 92vh);
+  /* SIZED TO ITS CONTENT. The card used to carry a `min-height: min(720px,
+     92vh)` floor, added when the fields were 40px and the dialog felt cramped.
+     With every field at 44px the floor no longer bought breathing room: it only
+     stretched a short form, leaving a screenful of empty card under the action
+     row (user report: "fix this, it is ugly"). The card now ends where its
+     content does; opening "Add details" is what makes it taller, and the shared
+     90vh cap still keeps a long form scrollable. */
 }
 
 /* One column on a phone, two when there is room: the fields are short and the

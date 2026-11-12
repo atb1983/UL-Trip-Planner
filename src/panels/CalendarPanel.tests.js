@@ -1659,8 +1659,11 @@ async function runNumericFieldTests(t) {
     'the pill shares the field radius, so one row is one design system');
   t.assert(rule('.cp-form .cp-input').indexOf('min-height: 44px') !== -1,
     'every form control is 44px tall, so a row aligns on its bottom edge');
-  t.assert(rule('#cp-future-trip-form .shared-modal-card').indexOf('min-height') !== -1,
-    'the dialog is taller than its own content');
+  // The card used to carry a min-height floor, which stretched a short form and
+  // left a screenful of empty card below the actions (user report). It sizes to
+  // its content now; expanding "Add details" is what makes it taller.
+  t.assert(rule('#cp-future-trip-form .shared-modal-card').indexOf('min-height') === -1,
+    'the dialog sizes to its content — no height floor stretching a short form');
   t.assert(rule('.cp-form-acts .cp-form-btn, .cp-form-acts .cp-add').indexOf('min-height: 44px') !== -1,
     'Cancel and Create Event share one height in the action row');
 }
