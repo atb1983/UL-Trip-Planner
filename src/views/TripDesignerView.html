@@ -1003,8 +1003,8 @@
   .td-env-day-row {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-top: 2px;
+    gap: 4px;
+    margin-top: 0;
   }
   .td-env-day-row[hidden] { display: none; }
   /* Inside the day-row the strip sits inline — no extra top margin (the
@@ -1016,11 +1016,11 @@
   }
   .td-env-day-strip {
     display: flex;
-    gap: 3px;
-    padding: 2px 0;
+    gap: 2px;
+    padding: 1px 0;
     overflow-x: auto;
     scrollbar-width: none;
-    margin-top: 8px;
+    margin-top: 4px;
     /* Override the canonical .wt-mn-tabs wrap/center so the strip keeps
        its single-row horizontal scroll for long trips. */
     flex-wrap: nowrap;
@@ -1165,7 +1165,7 @@
   /* The scope strip is a two-chip control but wore the full day-tab height:
      it spent a row before the first reading. Keep the touch target, trim the
      chrome. */
-  .td-env-day-strip { gap: 4px; }
+  .td-env-day-strip { gap: 2px; }
   .td-env-day-chip { padding: 2px 10px; font-size: 10px; }
   /* Nowcast row — next 60–120 min weather changes at a glance */
   .td-nowcast {
