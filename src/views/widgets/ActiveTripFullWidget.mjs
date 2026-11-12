@@ -4763,6 +4763,8 @@ function mountActiveTripFull(slotEl, props) {
                     }
                   }
                 } else {
+                  var _routeDurSec = (route && typeof route.duration === 'number' && isFinite(route.duration) && route.duration > 0) ? route.duration : 0;
+                  if (!_routeDurSec && routeDist != null && routeDist > 0) _routeDurSec = (routeDist / 4.5) * 3600; // rough walking fallback
                   for (var _ti = 0; _ti < _totalWps; _ti++) {
                     var _tw = routeWps[_ti];
                     var _isFirst = _ti === 0;
@@ -4781,6 +4783,15 @@ function mountActiveTripFull(slotEl, props) {
                     if (_tw.elev != null) _metaParts.push(Math.round(_tw.elev) + ' m');
                     if (_isFirst && _rtWinNow && _rtWinNow.startMs) _metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + _atfReturnLabel(_rtWinNow.startMs));
                     if (_isLastT && _rtWinNow && _rtWinNow.endMs) _metaParts.push(_t('widget.activeTrip.route.plannedReturnShort', 'Return') + ': ' + _atfReturnLabel(_rtWinNow.endMs));
+                    // Best-effort ETA for intermediate stops when start time and
+                    // route travel time/distance are known.
+                    if (!_isFirst && !_isLastT && _rtWinNow && _rtWinNow.startMs && _routeDurSec > 0 && routeDist != null && routeDist > 0 && _legDistances[_ti] != null) {
+                      try {
+                        var _fracTi = Math.max(0, Math.min(1, _legDistances[_ti] / routeDist));
+                        var _etaTi = _rtWinNow.startMs + _fracTi * _routeDurSec * 1000;
+                        _metaParts.push('ETA ~ ' + _atfReturnLabel(_etaTi));
+                      } catch (_) {}
+                    }
                     var _tagParts = [];
                     if (_resupplyIdSet[String(_twId)] || _resupplyIdSet['wp-' + _ti]) _tagParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
                     if (_tw && (_tw.type === 'camp' || _tw.kind === 'camp' || _tw.isCamp === true || _tw.camp === true)) _tagParts.push('⛺ ' + _t('widget.activeTrip.route.camp', 'Camp'));
