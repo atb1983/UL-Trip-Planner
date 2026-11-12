@@ -330,9 +330,8 @@ async function runTests() {
     t.assert(html.indexOf('id="trng-markers"') !== -1 && html.indexOf('id="trng-day-labels"') !== -1,
       'day markers + labels present');
     t.assert((html.match(/data-row="start"/g) || []).length === 5, '5 start presets');
-    // 6 duration presets: Custom · Quick · Day trip · Overnight · 2-Day ·
-    // 3-day (user request: OVERNIGHT sits before the 2-Day chip).
-    t.assert((html.match(/data-row="duration"/g) || []).length === 6, '6 duration presets');
+    // 5 duration presets: Custom · Quick · Day trip · Overnight · 2-Day.
+    t.assert((html.match(/data-row="duration"/g) || []).length === 5, '5 duration presets');
     t.assert(html.indexOf('data-key="overnight"') !== -1 && html.indexOf('>Overnight<') !== -1,
       'the duration row offers Overnight');
     t.assert(html.indexOf('data-key="overnight"') < html.indexOf('data-key="weekend"'),
@@ -461,10 +460,6 @@ async function runTests() {
     t.assert(spanOf(weekend) <= 2.1,
       '2-Day preset stays within two days (got ' + spanOf(weekend).toFixed(2) + 'd)');
 
-    click(durBtns, '3day');
-    const threeDay = api.getValue();
-    t.assert(spanOf(threeDay) >= 2,
-      '3-day preset after a 20:30 start spans at least two days (got ' + spanOf(threeDay).toFixed(2) + 'd)');
 
     // A daytime start keeps the plain calendar shape (start day + N).
     const sbDay = buildSandbox('', { Date: fixedClockDate('2026-06-15T09:00:00') });

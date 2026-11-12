@@ -105,27 +105,25 @@
     var sun = opts.sunTimes || { sunrise: '06:15', sunset: '20:30' };
 
     var startPresets = [
-      { row: 'start', key: 'custom', icon: '✏️', label: 'Custom' },
-      { row: 'start', key: 'now', icon: '⏱️', label: 'Now', active: true },
-      { row: 'start', key: 'today', icon: '🌅', label: 'Today' },
-      { row: 'start', key: 'tomorrow', icon: '🗓️', label: 'Tomorrow' },
-      { row: 'start', key: 'after-tomorrow', icon: '📅', label: '+2d' }
+      { row: 'start', key: 'custom', label: 'Custom' },
+      { row: 'start', key: 'now', label: 'Now', active: true },
+      { row: 'start', key: 'today', label: 'Today' },
+      { row: 'start', key: 'tomorrow', label: 'Tomorrow' },
+      { row: 'start', key: 'after-tomorrow', label: '+2d' }
     ];
-    // Overnight sits before 2-Day (user request): one night out, back at the
-    // next day's sunrise — the option between a single day and a 2-day trip.
+    // Overnight sits before 2-Day: one night out, back at the next day's sunrise.
     var durPresets = [
-      { row: 'duration', key: 'custom', icon: '✏️', label: 'Custom' },
-      { row: 'duration', key: 'quick', icon: '🥾', label: 'Quick' },
-      { row: 'duration', key: 'daytrip', icon: '🥇', label: 'Day trip', active: true },
-      { row: 'duration', key: 'overnight', icon: '🌙', label: 'Overnight' },
-      { row: 'duration', key: 'weekend', icon: '🗺️', label: '2-Day' },
-      { row: 'duration', key: '3day', icon: '🏔️', label: '3-day' }
+      { row: 'duration', key: 'custom', label: 'Custom' },
+      { row: 'duration', key: 'quick', label: 'Quick' },
+      { row: 'duration', key: 'daytrip', label: 'Day trip', active: true },
+      { row: 'duration', key: 'overnight', label: 'Overnight' },
+      { row: 'duration', key: 'weekend', label: '2-Day' }
     ];
 
     function rowHtml(presets) {
       return presets.map(function (p) {
         return '<button type="button" class="trng-preset' + (p.active ? ' active' : '') + (p.key === 'custom' ? ' trng-custom' : '') + '" data-row="' + p.row + '" data-key="' + p.key + '" aria-pressed="' + (p.active ? 'true' : 'false') + '">'
-          + '<span class="trng-preset-ico" aria-hidden="true">' + p.icon + '</span>'
+          + (p.icon ? '<span class="trng-preset-ico" aria-hidden="true">' + p.icon + '</span>' : '')
           + '<span class="trng-preset-label">' + p.label + '</span>'
           + '</button>';
       }).join('');
@@ -446,7 +444,7 @@
               // the label sells. Multi-day presets are floored at their own
               // day count so the span always matches the label; daytime
               // starts keep the plain start-day + N calendar shape.
-              var minSpanMins = key === 'weekend' ? 1440 : (key === '3day' ? 2880 : 120);
+              var minSpanMins = key === 'weekend' ? 1440 : 120;
               if (key === 'quick') candidate = startMins + 180;
               else if (key === 'overnight') {
                 candidate = overnightEndFor(startMins);
@@ -457,9 +455,6 @@
               } else if (key === 'weekend') {
                 candidate = (startDay + 1) * 1440 + SUNSET;
                 if (candidate < startMins + minSpanMins) candidate = (startDay + 2) * 1440 + SUNSET;
-              } else if (key === '3day') {
-                candidate = (startDay + 2) * 1440 + SUNSET;
-                if (candidate < startMins + minSpanMins) candidate = (startDay + 3) * 1440 + SUNSET;
               } else return;
               endMins = clamp(candidate, startMins + MIN_GAP_MINS, TOTAL_MINS);
               syncUI();

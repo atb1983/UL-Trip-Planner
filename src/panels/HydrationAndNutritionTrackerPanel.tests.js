@@ -1240,16 +1240,16 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   t.assert(/gap:10px/.test(rule('hnp')), 'the panel flows its blocks with a 10px gap');
   t.assert(/gap:13px/.test(rule('hnp-hero')), 'the hero icon, copy and pills sit 13px apart');
   t.assert(/gap:6px/.test(rule('hnp-hero-stats')), 'the hero pills are 6px apart, not the primitive 12px');
-  // User request 2026-11: "make this less loud" — the former chip chrome and
-  // tinted figures read as a scoreboard beside the hero. Flat items, neutral
-  // figures, desaturated glyphs: a meta line, not four badges.
+  // Subtle, toned-down hero stats (user request): flat items, no chip chrome,
+  // with gentle per-stat tinting rather than loud badges/scoreboard styling.
   const statRule = rule('hnp-hero-stat');
   t.assert(/border:0/.test(statRule) && /background:none/.test(statRule),
     'hero stats carry no chip fill or border');
-  t.assert(/\.hnp \.hnp-hero \.hnp-hero-stat strong\{[^}]*color:var\(--text-secondary/.test(css),
-    'hero stat figures are neutral, not accent-coloured');
-  t.assert(/\.hnp-hero-stat-ico\{[^}]*opacity:\.5[^}]*filter:grayscale\(1\)/.test(css),
-    'hero stat icons are desaturated so they do not compete with the hero measure');
+  t.assert(/\.hnp-hero-stat-ico\{[^}]*opacity:\.75/.test(css) && /filter:saturate\(\.7\)/.test(css),
+    'hero stat icons are subtly tinted, not fully desaturated or loud');
+  t.assert(/\.hnp \.hnp-hero \.hnp-hero-stat:nth-child\(1\)/.test(css)
+    && /\.hnp \.hnp-hero \.hnp-hero-stat:nth-child\(4\)/.test(css),
+    'hero stats include subtle per-stat color accents');
   t.assert(/padding:11px 12px/.test(rule('hnp-card')), 'cards carry their own padding');
   // The list's bar STATES the ratio, so its count belongs beside it: the track
   // takes the leftover width and the figure is centred against it. It is the
