@@ -6682,6 +6682,26 @@
     letter-spacing: 0;
   }
   .predep-checks-status:empty { display: none; }
+  /* A REQUIRED check is not an optional review, so it must not wear the amber
+     that means "optional, still owed" (user report: "if the open element is
+     severe … instead of having an amber open make it reddish"). The chip says
+     its own state through `is-severe`, and the badge — the chip's only fact at
+     ≤900px — turns with it. Closed or open is irrelevant: severity does not
+     depend on whether the list is being looked at. */
+  .predep-checks-chip.is-severe {
+    border-color: rgba(248, 113, 113, 0.45);
+    background: rgba(239, 68, 68, 0.10);
+    color: #fecaca;
+  }
+  .predep-checks-chip.is-severe:hover {
+    border-color: rgba(248, 113, 113, 0.62);
+    background: rgba(239, 68, 68, 0.16);
+  }
+  .predep-checks-chip.is-severe .predep-checks-status {
+    background: rgba(239, 68, 68, 0.20);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+  }
   .predep-checks-chev {
     font-size: 9px;
     opacity: 0.55;

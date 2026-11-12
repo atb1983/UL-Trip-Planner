@@ -21950,7 +21950,7 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
       removeAttribute: function (k) { delete this._attrs[k]; if (k === 'hidden') this._hidden = false; },
       getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
       addEventListener: function (ev, fn) { this._handlers[ev] = fn; },
-      classList: { toggle: function (cls, on) { this.last = cls + ':' + on; } },
+      classList: { toggle: function (cls, on) { this.last = cls + ':' + on; this.calls = (this.calls || []).concat([cls + ':' + on]); } },
       querySelector: function (sel) { if (!this._subs[sel]) this._subs[sel] = { textContent: '' }; return this._subs[sel]; },
     };
     return Object.assign(el, extra || {});
@@ -22058,6 +22058,9 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
       c1._els.chip._attrs['aria-label'] + '")');
   tester.assert(c1._els.chip._attrs['aria-expanded'] === 'true' && c1._els.panel._hidden === false,
     'a FIRST visit mounts the list expanded (nothing stored yet)');
+  // Optional checks keep the amber the start row uses: no severity class.
+  tester.assert((c1._els.chip.classList.calls || []).indexOf('is-severe:false') !== -1,
+    'optional reviews leave the chip in its amber state');
 
   // 3b. The toggle writes the preference and closes the list...
   c1._els.chip._handlers.click();
@@ -22156,6 +22159,22 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
     'label and second line are one item, so the chevron never lands between them');
   tester.assert(/\.predep-checks-status \{[\s\S]*?border-radius: 999px/.test(cssSrc),
     'the open count reads as a badge, which is all the chip shows below 900px');
+  // SEVERITY turns that badge — and the chip — red instead of amber (user
+  // request). It is driven by the REQUIRED count, the same number the aria name
+  // distinguishes, so "optional review" and "serious hazard" can never wear the
+  // same tint.
+  tester.assert(/checksChip\.classList\.toggle\('is-severe', checksSub\.required > 0\)/.test(src),
+    'the chip\u2019s severity class is derived from the required count');
+  tester.assert(/\.predep-checks-chip\.is-severe \.predep-checks-status \{[\s\S]*?rgba\(239, 68, 68, 0\.20\)/.test(cssSrc)
+    && /\.predep-checks-chip\.is-severe \{[\s\S]*?rgba\(239, 68, 68, 0\.10\)/.test(cssSrc),
+    'a severe chip is reddish in both its chrome and its open badge, not amber');
+  // PERSISTENCE: the stored expansion is applied on the first reveal whatever
+  // the required count is. The old rule force-opened on `required > 0`, so a
+  // user who closed the list got it reopened on the next paint (user report).
+  tester.assert(src.indexOf('if (checksSub.required > 0) atPredepChecksSetOpen(canvas, true, false)') === -1,
+    'a required check no longer overwrites the stored expansion on every paint');
+  tester.assert(/if \(!checksWasShown\) atPredepChecksSetOpen\(canvas, atPredepChecksPrefOpen\(\), false\)/.test(src),
+    'the first reveal applies the persisted choice (absent = open)');
   tester.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.predep-checks-row-go \{ transition: none; \}/.test(cssSrc),
     'the chevron\u2019s lean-in is off under reduced motion');
 });
