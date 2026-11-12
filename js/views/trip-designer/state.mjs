@@ -304,11 +304,10 @@ globalThis.WHERE_TEMPLATE = `
                  tagged in the Map panel reads the same here. Filled by
                  tdRefreshRouteDetailsCard. -->
             <span class="td-route-stat" id="td-route-detail-waypoints"></span>
-            <!-- Estimates marker: shown only while the route has NO calculated
-                 line, so straight-line numbers can't be mistaken for a routed
-                 measurement. Filled by tdRefreshRouteDetailsCard from the shared
-                 RouteUiHelpers.routeStatsAreEstimated rule. -->
-            <span class="td-route-stat td-route-est" data-bind="td-route-detail-est" title="Distance and elevation are estimated — no calculated route yet" hidden>≈ Distance &amp; elevation estimated</span>
+            <!-- Canonical distance: the trip's own distance (the value the
+                 Details pill reads and writes), filled by
+                 tdRefreshRouteDetailsCard. -->
+            <span class="td-route-stat" id="td-route-detail-distance"></span>
             <span class="td-route-stat" id="td-route-detail-ascent"></span>
             <span class="td-route-detail-status" id="td-route-detail-status" data-detail-route-status hidden>
               <!-- 📋 (not the retired checkmark SVG): the SAME calculated
@@ -532,7 +531,7 @@ globalThis.DETAILS_TEMPLATE = `
           </div>
         </div>
         <div class="td-details-group">
-          <label class="td-field-label" data-i18n="designer.details.distance">Estimated distance</label>
+          <label class="td-field-label" data-i18n="designer.details.distance">Distance</label>
           <!-- Compact pill → popover with the canonical TripDistancePicker
                (mockup pattern, same as the 📐 Start & End range pill). -->
           <button type="button" class="td-detail-pill" id="td-distance-pill"
@@ -540,7 +539,7 @@ globalThis.DETAILS_TEMPLATE = `
             <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
             <span class="td-detail-pill-val" id="td-distance-pill-val" data-i18n="designer.details.noDistance">No distance set</span>
           </button>
-          <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Estimated distance" data-i18n-aria-label="designer.details.distance" hidden>
+          <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" data-i18n-aria-label="designer.details.distance" hidden>
             <div id="td-inline-distance-host"></div>
           </div>
         </div>
