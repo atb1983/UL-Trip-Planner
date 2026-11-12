@@ -2014,30 +2014,32 @@
    * i18n dictionary: a glyph a translator has to keep in step with the copy is a
    * glyph that will drift.
    *
-   * The codepoints are deliberately chosen OUTSIDE the text-default pictographic
-   * families (`scripts/audit-emoji-presentation.mjs`), because a text-default
-   * glyph standing alone between `>` and `<` is an ICON POSITION, and that audit
-   * requires an icon position to be inline SVG (`ul-ico-svg`) — a font glyph
-   * there is the "boxed hex code" bug it exists to block. These are
-   * Emoji_Presentation=Yes, so they need no U+FE0F either: adding the selector
-   * would put each codepoint into the audit's DERIVED selector set, which then
-   * demands the selector on every other bare occurrence in the app.
+   * These are UL_ICONS KEYS, not glyphs. A mark standing alone between `>` and
+   * `<` is an ICON POSITION, and an icon position must not depend on a font:
+   * the field emoji drew the platform's last-resort boxed hex code on a machine
+   * with no emoji font (user report 2026-11: "still see some wrong emojis it
+   * didn't happen before"). `scripts/audit-emoji-presentation.mjs` states the
+   * same rule, and the trip range's calendar/flag marks already follow it.
    */
   var FIELD_ICO = {
-    name: '\u{1F3AF}',        // 🎯 direct hit — what this trip is
-    type: '\u{1F3F7}\uFE0F',  // 🏷️ category / intent
-    activity: '\u{1F3C3}',   // 🏃 person running — what the body does
-    startDate: '\u{1F4C5}',  // 📅 calendar
-    endDate: '\u{1F4C6}',    // 📆 span end
-    durationDays: '\u{1F4C6}', // 📆 tear-off calendar — the span (details)
-    distanceKm: '\u{1F4CF}', // 📏 straight ruler
-    elevationGain: '\u{1F97E}', // 🥾 hiking boot — the climb, not a mountain glyph
-    description: '\u{1F4DD}',      // 📝 description
-    color: '\u{1F3A8}',       // 🎨 artist palette — explicit colour override
-    remind: '\u{23F0}',       // ⏰ alarm clock — when to be reminded
-    status: '\u{1F6A6}',      // 🚦 traffic light — the trip's state
-    recurrence: '\u{1F501}',  // 🔁 repeat arrows — how often
+    name: 'svgTarget',        // what this trip is
+    type: 'svgTag',           // category / intent
+    activity: 'svgActivity',  // what the body does
+    startDate: 'svgCalendar', // the calendar day
+    distanceKm: 'svgRuler',   // the measured distance
+    elevationGain: 'svgMountain', // the climb
+    description: 'svgPencil', // the note
+    remind: 'svgClock',       // when to be reminded
+    recurrence: 'svgRepeat',  // how often
   };
+  /** The leading mark of a field, as inline SVG from the shared icon set. One
+   *  builder, so a field can never fall back to a font glyph: an unknown name
+   *  renders an empty span rather than a boxed codepoint. */
+  function _fieldIco(name) {
+    var svg = '';
+    try { svg = (window.UL_ICONS && window.UL_ICONS[name]) || ''; } catch (_) { svg = ''; }
+    return '<span class="cp-field-ico" aria-hidden="true">' + svg + '</span>';
+  }
   /** One labelled field. The label is a real `<label for>` with visible text
    *  — never a placeholder standing in for a name (§5.2). Numbers are typed
    *  here; their stepped control is the metric pill's ▾ picker
@@ -2049,7 +2051,7 @@
     // The leading glyph is CHROME, not copy: it is `aria-hidden`, so the text
     // input's name (from the wrapping <label for>) never carries a glyph a
     // screen reader would announce.
-    var ico = opts.ico ? '<span class="cp-field-ico" aria-hidden="true">' + _esc(opts.ico) + '</span>' : '';
+    var ico = opts.ico ? _fieldIco(opts.ico) : '';
     var input = '<input class="cp-input" id="' + id + '" name="' + id + '" type="' + (opts.type || 'text') + '"'
       + ' data-cp-field="' + key + '" value="' + _escAttr(_fieldValue(key)) + '"'
       + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '')
@@ -2077,7 +2079,7 @@
     opts = opts || {};
     var id = 'cp-f-' + key;
     var label = _t(i18nKey, fallback);
-    var ico = opts.ico ? '<span class="cp-field-ico" aria-hidden="true">' + _esc(opts.ico) + '</span>' : '';
+    var ico = opts.ico ? _fieldIco(opts.ico) : '';
     var val = _fieldValue(key);
     var pickerKey = (key === 'distanceKm' || key === 'elevationGain') ? key : '';
     // NO placeholder: the unit chip below ALREADY states "km", so an empty
@@ -2125,7 +2127,7 @@
       + '<div class="cp-form-grid cp-form-grid--primary">'
       + _fieldHtml('name', 'panel.calendar.fieldName', 'Trip name', { maxlength: 200, required: true, ico: FIELD_ICO.name })
       + '<label class="cp-field" for="cp-f-type">'
-      + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.type) + '</span>' + _esc(_t('panel.calendar.fieldType', 'Type')) + '</span>'
+      + '<span class="cp-field-l">' + _fieldIco(FIELD_ICO.type) + _esc(_t('panel.calendar.fieldType', 'Type')) + '</span>'
       + '<select class="cp-input" id="cp-f-type" name="cp-f-type" data-cp-field="type">'
       + _typeOptionsHtml(type) + '</select></label>'
       + _fieldHtml('startDate', 'panel.calendar.fieldDate', 'Start date', { type: 'date', required: true, ico: FIELD_ICO.startDate })
@@ -2141,7 +2143,7 @@
       html += '<div class="cp-form-grid cp-form-grid--more" id="' + detailsId + '">'
         + '<div class="cp-trip-metrics-row">'
         + '<label class="cp-field cp-field--activity" for="cp-f-activity">'
-        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.activity) + '</span>' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
+        + '<span class="cp-field-l">' + _fieldIco(FIELD_ICO.activity) + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
         + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
         + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
         + _metricPillField('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, ico: FIELD_ICO.distanceKm, unit: 'km' })
@@ -2150,7 +2152,7 @@
         + _fieldHtml('description', 'panel.calendar.fieldDescription', 'Description', { maxlength: 2000, ico: FIELD_ICO.description })
         + (_notificationsPluginEnabled()
           ? '<label class="cp-field" for="cp-f-remind">'
-            + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.remind) + '</span>' + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'
+            + '<span class="cp-field-l">' + _fieldIco(FIELD_ICO.remind) + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'
             + '<select class="cp-input" id="cp-f-remind" name="cp-f-remind" data-cp-field="remind">'
             + '<option value=""' + (_fieldValue('remind') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.remindNone', 'None')) + '</option>'
             + '<option value="dayBefore"' + (_fieldValue('remind') === 'dayBefore' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindDayBefore', 'Day before')) + '</option>'
@@ -2158,7 +2160,7 @@
             + '</select></label>'
           : '')
         + '<label class="cp-field" for="cp-f-recurrence">'
-        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.recurrence) + '</span>' + _esc(_t('panel.calendar.fieldRecurrence', 'Repeat')) + '</span>'
+        + '<span class="cp-field-l">' + _fieldIco(FIELD_ICO.recurrence) + _esc(_t('panel.calendar.fieldRecurrence', 'Repeat')) + '</span>'
         + '<select class="cp-input" id="cp-f-recurrence" name="cp-f-recurrence" data-cp-field="recurrence">'
         + '<option value=""' + (_fieldValue('recurrence') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.recurrenceNone', 'Never')) + '</option>'
         + '<option value="daily"' + (_fieldValue('recurrence') === 'daily' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.recurrenceDaily', 'Daily')) + '</option>'

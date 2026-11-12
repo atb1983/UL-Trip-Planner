@@ -21977,20 +21977,35 @@ async function runTests() {
     t.assert(modal.colorDot().className === 'cp-color-dot cp-color--critical',
       '…and the swatch now previews that colour (got "' + modal.colorDot().className + '")');
 
-    // ── the label glyphs: decoration that never reaches a name ─────────────
-    // Every field leads with an emoji so the form reads at a glance. It is
+    // ── the label marks: decoration that never reaches a name ─────────────
+    // Every field leads with a mark so the form reads at a glance. It is
     // CHROME, and the contract is that assistive tech never sees it: the span is
     // aria-hidden, so the wrapping <label for> yields a plain name for the text
     // input, and the slider keeps its own glyph-free aria-label. A glyph read
     // aloud as "calendar" before every field is the kind of thing that makes a
     // screen-reader user turn the control off.
-    const glyphs = open.match(/<span class="cp-field-ico" aria-hidden="true">/g) || [];
-    t.assert(glyphs.length >= 7,
-      'every field label leads with an aria-hidden glyph (' + glyphs.length + ' of them)');
+    //
+    // The mark is INLINE SVG (UL_ICONS), not an emoji: a font glyph in an icon
+    // position is the platform's boxed-hex-code bug on a machine with no emoji
+    // font (user report: "wrong emojis it didn't happen before").
+    const glyphSpans = open.match(/<span class="cp-field-ico" aria-hidden="true">[\s\S]*?<\/span>/g) || [];
+    t.assert(glyphSpans.length >= 7,
+      'every field label leads with an aria-hidden mark (' + glyphSpans.length + ' of them)');
+    // This sandbox has NO UL_ICONS (the harness loads the panel alone), so a
+    // mark drawn from the registry is EMPTY here and a mark typed as a glyph is
+    // exactly what would survive. Asserting "no pictograph" therefore tests the
+    // real regression: a font glyph in an icon position.
+    t.assert(glyphSpans.every((s) => !/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s)),
+      'and no mark is a font glyph');
+    const calendarSrc = fs.readFileSync(path.join(__dirname, 'CalendarPanel.mjs'), 'utf8');
+    const fieldIcoMap = (calendarSrc.match(/var FIELD_ICO = \{[\s\S]*?\n  \};/) || [''])[0];
+    t.assert(fieldIcoMap && /svg[A-Z]/.test(fieldIcoMap)
+      && !/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(fieldIcoMap),
+      'the field-icon map names UL_ICONS keys, so the mark is drawn, never typed');
     t.assert(/<label class="cp-field" for="cp-f-name"><span class="cp-field-l">/.test(open)
-      && /aria-hidden="true">[^<]+<\/span>Trip name/.test(open),
+      && /aria-hidden="true">[\s\S]*?<\/span>Trip name/.test(open),
       'Trip name leads with one');
-    t.assert(/aria-hidden="true">[^<]+<\/span>Activity/.test(open),
+    t.assert(/aria-hidden="true">[\s\S]*?<\/span>Activity/.test(open),
       'and so does the Activity select, which is hand-written rather than built by _fieldHtml');
     // The slider names itself with the PLAIN label. This is the assertion that
     // catches a glyph leaking into an accessible name.
