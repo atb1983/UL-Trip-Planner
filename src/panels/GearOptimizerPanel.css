@@ -800,7 +800,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-root tr.gop-rule-row td:first-child,
 .gop-root tr.gop-temp-group td:first-child { min-width: 92px; }
 .gop-combo-temp { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-display, 'Sora', sans-serif); font-weight: 600; font-size: 11.5px; color: var(--tg-c, var(--text-primary, #f8fafc)); white-space: nowrap; }
-.gop-combo-act { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.gop-combo-act { display: inline-flex; }
 .gop-act-badge { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 9.5px; font-weight: 600; padding: 2px 8px; border-radius: 5px; border: 1px solid; width: 84px; box-sizing: border-box; }
 .gop-act-badge.gop-ab-hike { background: var(--gop-green-soft); color: var(--success, #10b981); border-color: rgba(16,185,129,0.35); }
 .gop-act-badge.gop-ab-run { background: var(--gop-red-soft); color: var(--gop-red); border-color: rgba(244,63,94,0.35); }
