@@ -9089,6 +9089,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // they belong to.
     'panel.calendar.title': 'Calendar',
     'panel.calendar.desc': 'Past, current, and future trips',
+    'panel.calendar.offlineReady': 'Trips and calendar available offline from this device',
     'panel.calendar.addTrip': 'Add Trip',
     'panel.calendar.exportUpcoming': 'Export upcoming trips as .ics',
     'panel.calendar.toggleView': 'Toggle view (Month/Week/Agenda)',
@@ -10044,6 +10045,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.travelHelper': 'Ayuda en viaje',
     'panel.calendar.title': 'Calendario',
     'panel.calendar.desc': 'Viajes pasados, actuales y futuros',
+    'panel.calendar.offlineReady': 'Viajes y calendario disponibles sin conexión en este dispositivo',
     'panel.calendar.addTrip': 'Añadir viaje',
     'widget.hydration.emptyState': 'No hay un viaje planeado aún. Agrega un viaje y configura las capacidades de carga para ver el planificador de comidas.',
     'widget.hydration.mealsCtaBasis': '{kcal} kcal y {kg} de comida para cubrir — planifica las comidas, compra los ingredientes y marca lo que lleva.',
