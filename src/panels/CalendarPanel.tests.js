@@ -1634,6 +1634,25 @@ async function runNumericFieldTests(t) {
     !== -1, 'the right-hand metric opens leftward so the pop stays inside the dialog');
   t.assert(rule('.cp-metric-pill-input').indexOf('text-align: right') !== -1,
     'the exact field stays right-aligned so the number reads against the unit');
+
+  // ONE unit, one place (user report: "don't show the duplication of km"): the
+  // empty field used to print "km" as its placeholder right beside the "km"
+  // unit chip. The chip is the unit's statement, so the input carries none.
+  const pillInput = (MJS_SRC.match(/<input class="cp-input cp-metric-pill-input"[\s\S]*?\/>/) || [''])[0];
+  t.assert(pillInput && pillInput.indexOf('placeholder') === -1,
+    'the metric pill input has no placeholder repeating the unit chip');
+  t.assert(MJS_SRC.indexOf('cp-metric-pill-unit') !== -1,
+    'the unit chip is the surviving statement of the unit');
+
+  // The ▾ reads as the control that opens the picker, not as a stray glyph: its
+  // own disc, edge and the secondary text colour (user request: "make the
+  // chevron more obvious").
+  t.assert(rule('.cp-metric-pill-pick').indexOf('width: 26px') !== -1
+    && rule('.cp-metric-pill-pick').indexOf('background: rgba(255, 255, 255, 0.06)') !== -1
+    && rule('.cp-metric-pill-pick').indexOf('border: 1px solid rgba(148, 163, 184, 0.28)') !== -1,
+    'the ▾ trigger has its own surface and edge');
+  t.assert(rule('.cp-metric-pill-pick').indexOf('border-radius: 999px') !== -1,
+    'and it is a disc, matching the pill it sits in');
 }
 
 /**
