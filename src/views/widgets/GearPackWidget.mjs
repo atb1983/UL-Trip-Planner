@@ -10031,13 +10031,17 @@ function _gpRunPackAll(names, opts) {
       // WIDER AND LESS DULL (user request: "make this dialog wider. and currently it
       // is a bit dull can you improve it?"). At 320px every weight line broke into
       // short fragments beside its name, and one flat tone for three different
-      // lists read as a system menu. It is 364px now, each option is a CARD on the
-      // tinted surface, and the selected one carries a gradient, an accent edge and
-      // a check badge. The gradient the copy is measured against is UNCHANGED \u2014
+      // lists read as a system menu. It is 440px now (user request 2026-11-12:
+      // "if its possible show this dialog wider" — the 364px version still wrapped
+      // the long option sentences), each option is a CARD on the tinted surface,
+      // and the selected one carries a gradient, an accent edge and a check badge.
+      // The viewport term keeps it inside a phone: `calc(100vw - 48px)` wins
+      // whenever 440px would not fit, and the ≤400px query below takes the last
+      // 16px of that margin back. The gradient the copy is measured against is UNCHANGED \u2014
       // two stops, still the first `linear-gradient` in the rule \u2014 because the AA
       // arithmetic in the suite reads it out of this string; the sheen is a radial
       // layer painted over it.
-      '.gp-strat-pop { --gp-strat-ico:26px; --gp-strat-pad:11px; --gp-strat-gap:9px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(364px, calc(100vw - 48px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:14px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
+      '.gp-strat-pop { --gp-strat-ico:26px; --gp-strat-pad:11px; --gp-strat-gap:9px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(440px, calc(100vw - 48px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:14px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
       // The option rows transition their surface, so reduced motion turns that
       // off as well. Stated HERE and not at the end of the block on purpose: the
       // suite reads the LAST `.gp-strat-radio { … }` rule to prove the icon + body
