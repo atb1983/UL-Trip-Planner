@@ -4588,6 +4588,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.discovery.map': 'Map',
     'panel.discovery.plan': 'Plan trip',
     'panel.history.title': 'Trip History',
+    'panel.history.offlineReady': 'Trip history available offline from this device',
     'panel.history.recent': 'Recent Trips',
     'panel.history.empty': 'No trips yet',
     'panel.history.planFirst': '🚀 Plan your first trip',
@@ -4807,6 +4808,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.category.desert': 'Desert',
     'panel.category.other': 'Other',
     'panel.crew.title': 'Adventure Crew',
+    'panel.crew.offlineReady': 'Crew available offline from this device',
     'panel.crew.add': 'Add to Crew',
     'panel.crew.edit': 'Edit',
     'panel.crew.delete': 'Remove',
@@ -5080,6 +5082,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.allDay': 'All day',
     // ── Gear Closet panel i18n keys (en) — classic include panel (EN+ES) ──
     'panel.gearCloset.title': 'Gear Closet',
+    'panel.gearCloset.offlineReady': 'Gear closet available offline from this device',
     'panel.gearCloset.items': 'items',
     'panel.gearCloset.deleteGaveUpTitle': 'Could not delete',
     'panel.gearCloset.deleteGaveUpBody': 'It is still in your closet and will be retried when you are back online.',
@@ -5322,6 +5325,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearCloset.keep': 'Keep',
     // ── Gear Optimizer panel i18n keys (en) — classic include panel (EN+ES) ──
     'panel.gearOptimizer.title': 'Gear Optimizer',
+    'panel.gearOptimizer.offlineReady': 'Gear optimizer available offline from this device',
     'panel.gearOptimizer.subtitle': 'Multi-season layering matrix &amp; adaptive gap solver',
     'panel.gearOptimizer.condSub': 'Temperature × activity matrix, derived live from your Gear Closet',
     'panel.gearOptimizer.openFull': 'Open Gear Optimizer',
@@ -14643,6 +14647,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.discovery.map': 'Mapa',
     'panel.discovery.plan': 'Planificar viaje',
     'panel.history.title': 'Historial de Viajes',
+    'panel.history.offlineReady': 'Historial de viajes disponible sin conexión en este dispositivo',
     'panel.history.recent': 'Viajes Recientes',
     'panel.history.empty': 'Aún no hay viajes',
     'panel.history.planFirst': '🚀 Planifica tu primer viaje',
@@ -14843,6 +14848,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.category.desert': 'Desierto',
     'panel.category.other': 'Otro',
     'panel.crew.title': 'Tripulación',
+    'panel.crew.offlineReady': 'Tripulación disponible sin conexión en este dispositivo',
     'panel.crew.add': 'Añadir miembro',
     'panel.crew.edit': 'Editar',
     'panel.crew.delete': 'Eliminar',
@@ -15101,6 +15107,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.allDay': 'Todo el día',
     // ── Gear Closet panel i18n keys (es) — classic include panel (EN+ES) ──
     'panel.gearCloset.title': 'Armario de Equipo',
+    'panel.gearCloset.offlineReady': 'Armario de equipo disponible sin conexión en este dispositivo',
     'panel.gearCloset.items': 'artículos',
     'panel.gearCloset.deleteGaveUpTitle': 'No se pudo eliminar',
     'panel.gearCloset.deleteGaveUpBody': 'Sigue en tu armario y se reintentará cuando vuelvas a estar en línea.',
@@ -15341,6 +15348,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearCloset.keep': 'Conservar',
     // ── Gear Optimizer panel i18n keys (es) — classic include panel (EN+ES) ──
     'panel.gearOptimizer.title': 'Optimizador de Equipo',
+    'panel.gearOptimizer.offlineReady': 'Optimizador de equipo disponible sin conexión en este dispositivo',
     'panel.gearOptimizer.subtitle': 'Matriz de capas multi-temporada y solucionador adaptativo de huecos',
     'panel.gearOptimizer.condSub': 'Matriz de temperatura × actividad, derivada en vivo de tu Armario de Equipo',
     'panel.gearOptimizer.openFull': 'Abrir Optimizador de Equipo',

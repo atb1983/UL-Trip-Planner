@@ -897,7 +897,8 @@
     var html = '<div class="crew-v2-root">';
 
     // ═══ CONDENSED VIEW ══════════════════════════════════════════════
-    html += '<div class="sheet-condensed">';
+    html += '<div class="sheet-condensed">'
+      + '<div class="cv2-data-status" role="status" aria-live="polite">' + _esc(_t('panel.crew.offlineReady', 'Crew available offline from this device')) + '</div>';
 
     // Hero card — CONDENSED DIGEST. The full hero keeps the glyph, subtitle,
     // divider and one pill per fact; the narrow rail sheet only has room for
