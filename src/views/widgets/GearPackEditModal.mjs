@@ -291,7 +291,7 @@ function injectGearPackEditModalStyles(doc) {
     // Confirm owns the right edge. The 44px control floor stays on every
     // button; what shrinks is the padding and the space BETWEEN bands.
     '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;display:grid;grid-template-columns:minmax(140px,1fr) auto minmax(190px,240px);align-items:center;gap:10px;padding:6px 10px;} ' +
-    '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:nowrap;padding:8px 14px;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
+    '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;max-width:100%;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:normal;padding:8px 14px;max-width:100%;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
     /* THE ACTIONS ROW IS ONE ROW, and always was meant to be: `.gw-pp-actions` had
        NO base rule at all, so its four buttons were inline-blocks that wrapped the
        moment their labels stopped fitting — which is why the footer changed shape

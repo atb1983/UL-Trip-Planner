@@ -1080,11 +1080,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '.gw-pp-fill { height:100%; border-radius:6px; background:linear-gradient(90deg,#06b6d4,#10b981); box-shadow:0 0 10px rgba(16,185,129,0.35); transition:width 0.4s ease; } ' +
       '.gw-pp-fill.warn { background:linear-gradient(90deg,#f59e0b,#d97706); box-shadow:0 0 10px rgba(245,158,11,0.35); } ' +
       '.gw-confirm-wrap { margin-top:2px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); display:flex; flex-direction:column; gap:6px; } ' +
-      '.gw-confirm-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:0; padding:12px; border:none; border-radius:10px; font-family:var(--font-display,Sora,sans-serif); font-size:13px; font-weight:850; letter-spacing:0.3px; color:#fff; cursor:pointer; transition:all 0.2s cubic-bezier(.16,1,.3,1); } ' +
+      '.gw-confirm-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; max-width:100%; margin:0; padding:12px; border:none; border-radius:10px; font-family:var(--font-display,Sora,sans-serif); font-size:13px; font-weight:850; letter-spacing:0.3px; color:#fff; cursor:pointer; transition:all 0.2s cubic-bezier(.16,1,.3,1); min-width:0; } ' +
       // User request: the CTA label reads fully uppercase (like the other
       // header/CTA chrome) — CSS transform keeps the persisted/source text
       // intact while the label displays in caps.
-      '.gw-confirm-lbl { text-transform:uppercase; letter-spacing:0.6px; } ' +
+      '.gw-confirm-lbl { text-transform:uppercase; letter-spacing:0.6px; min-width:0; overflow-wrap:anywhere; } ' +
       '.gw-confirm-btn.dialed { background:linear-gradient(135deg,#10b981,#059669); box-shadow:0 4px 18px rgba(16,185,129,0.4); } ' +
       '.gw-confirm-btn.dialed:hover { background:linear-gradient(135deg,#34d399,#10b981); transform:translateY(-2px); box-shadow:0 8px 24px rgba(16,185,129,0.5); } ' +
       '.gw-confirm-btn.warning { background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 4px 18px rgba(245,158,11,0.4); } ' +
