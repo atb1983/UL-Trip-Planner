@@ -19066,7 +19066,7 @@ async function runTests() {
     const strip = sb.canvas.querySelector('#td-env-envelope');
     const list = sb.canvas.querySelector('#td-env-envelope-list');
     t.assert(strip && strip.hidden === false, 'envelope card: strip visible when an envelope exists');
-    t.assert(list && list.textContent.indexOf('-2–18°C') !== -1,
+    t.assert(list && list.textContent.indexOf('-2 to 18°C') !== -1,
       'envelope card: strip shows the trip temp range (got "' + (list && list.textContent) + '")');
     t.assert(list && list.textContent.indexOf('48 km/h') !== -1,
       'envelope card: strip shows the peak wind (got "' + (list && list.textContent) + '")');
@@ -19229,6 +19229,19 @@ async function runTests() {
     t.assert(w.tdTripEnvelopeReadingFromDay({ actualLow: 4, actualHigh: 12, start: { temp: 9 }, peak: { temp: 12 } }).precipMm === null,
       'envelope amount: a day stating no amount stays null (never 0 mm)');
 
+    // User report 2026-11-11: "-3\u2013-1\u00b0C" \u2014 a tight en dash between two
+    // MINUS signs reads as a doubled dash (and as a typo of the number). Two
+    // negative bounds are stated with words; positive pairs keep the en dash,
+    // which is unambiguous when no minus sign meets it.
+    t.assert(w.tdFormatTempRange(-3, -1) === '-3 to -1\u00b0C',
+      'a colder-than-freezing range is stated with words (got ' + w.tdFormatTempRange(-3, -1) + ')');
+    t.assert(w.tdFormatTempRange(-2, 18) === '-2 to 18\u00b0C',
+      'a range that crosses zero is stated with words too (got ' + w.tdFormatTempRange(-2, 18) + ')');
+    t.assert(w.tdFormatTempRange(11, 36) === '11\u201336\u00b0C',
+      'two positive readings keep the tight en dash (got ' + w.tdFormatTempRange(11, 36) + ')');
+    t.assert(w.tdFormatTempRange(18, 18) === '18\u00b0C',
+      'a range that does not vary states one value (got ' + w.tdFormatTempRange(18, 18) + ')');
+
     // (c) The card STATES the difference — the ranges disagree, so which one the
     //     packing list was built from has to be on the card, not implied.
     const sumFar = w.tdTripEnvelopeSummary(agg);
@@ -19279,7 +19292,7 @@ async function runTests() {
       'a window-scope envelope that has notes is still stated');
     t.assert(text.indexOf('beyond forecast') !== -1,
       'the note the hero cannot state is kept (got "' + text + '")');
-    t.assert(text.indexOf('-2\u201318\u00b0C') === -1 && text.indexOf('48 km/h') === -1,
+    t.assert(text.indexOf('-2 to 18\u00b0C') === -1 && text.indexOf('48 km/h') === -1,
       'the readings the hero already states are dropped (got "' + text + '")');
 
     // NOW shows ONE current reading, so the route-wide range stops being a
@@ -19295,7 +19308,7 @@ async function runTests() {
     sb2.sandbox.window.__tdTripEnvelope = env;
     sb2.sandbox.window.tdRefreshEnvironmentPreview(sb2.canvas, st2);
     const list2 = sb2.canvas.querySelector('#td-env-envelope-list');
-    t.assert(list2 && String(list2.textContent).indexOf('-2\u201318\u00b0C') !== -1,
+    t.assert(list2 && String(list2.textContent).indexOf('-2 to 18\u00b0C') !== -1,
       'on the Now scope the envelope readings come back (got "'
         + (list2 && list2.textContent) + '")');
   });

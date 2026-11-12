@@ -538,13 +538,42 @@ globalThis.tdTripEnvelopeResolve = function tdTripEnvelopeResolve(forecastEnv, n
  * Localized display strings for the envelope strip. Falls back to plain English
  * when the designer i18n seam is unavailable (Node tests).
  */
+/**
+ * A temperature RANGE as one readable string.
+ *
+ * A tight en dash is right for two positive readings ("11–36°C"), but between
+ * two MINUS signs it reads as a doubled dash — "-3–-1°C" looks like the minus
+ * was typed twice (user report). When either bound is negative the range is
+ * stated with words instead: "-3 to -1°C" / "-3 a -1°C", localized through the
+ * designer's one i18n seam.
+ *
+ * `opts.unit` is appended as-is; pass '' when the caller adds the unit itself.
+ */
+globalThis.tdFormatTempRange = function tdFormatTempRange(lo, hi, opts) {
+  var unit = (opts && typeof opts.unit === 'string') ? opts.unit : '°C';
+  var loN = Number(lo);
+  var hiN = Number(hi);
+  if (!isFinite(loN) || !isFinite(hiN)) return '';
+  var loS = String(Math.round(loN));
+  var hiS = String(Math.round(hiN));
+  if (loS === hiS) return loS + unit;
+  if (loN < 0 || hiN < 0) {
+    var t = (typeof globalThis.tdI18nText === 'function')
+      ? globalThis.tdI18nText
+      : function (key, fallback) { return fallback || key; };
+    return t('designer.env.rangeTo', '{lo} to {hi}')
+      .replace('{lo}', loS).replace('{hi}', hiS) + unit;
+  }
+  return loS + '\u2013' + hiS + unit;
+};
+
 globalThis.tdTripEnvelopeSummary = function tdTripEnvelopeSummary(env) {
   if (!env) return null;
   var t = (typeof globalThis.tdI18nText === 'function')
     ? globalThis.tdI18nText
     : function (key, fallback) { return fallback || key; };
   var tempText = (env.lo != null && env.hi != null)
-    ? (Math.round(env.lo) + '–' + Math.round(env.hi) + '°C') : '—';
+    ? globalThis.tdFormatTempRange(env.lo, env.hi) : '—';
   var windText = (env.wind != null) ? (Math.round(env.wind) + ' km/h') : '—';
   // Peak precipitation amount across the route's readings (mm per 3h block).
   // '' — not "0 mm" — when no reading states one: an unmeasured amount is not
@@ -573,9 +602,13 @@ globalThis.tdTripEnvelopeSummary = function tdTripEnvelopeSummary(env) {
   var actLo = (act && act.lo != null) ? act.lo : null;
   var actHi = (act && act.hi != null) ? act.hi : null;
   var hasAct = (actLo != null || actHi != null);
-  var actText = hasAct
-    ? ((actLo != null ? Math.round(actLo) : '—') + '–' + (actHi != null ? Math.round(actHi) : '—') + '°C')
-    : '';
+  var actText = '';
+  if (hasAct) {
+    // One missing bound is a dash, not a range — the helper needs both.
+    actText = (actLo != null && actHi != null)
+      ? globalThis.tdFormatTempRange(actLo, actHi)
+      : ((actLo != null ? Math.round(actLo) : '—') + '–' + (actHi != null ? Math.round(actHi) : '—') + '°C');
+  }
   var farWider = hasAct && actLo != null && actHi != null
     && env.lo != null && env.hi != null
     && (env.lo < actLo || env.hi > actHi);
