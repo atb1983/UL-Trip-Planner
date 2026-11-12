@@ -1303,7 +1303,6 @@ function globalMountRail(container) {
         ${railCtxTriggerHtml}
       </div>
       <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="${escapeRailText(dashboardNavLabel)}">
-        <li class="rail-separator" role="separator" aria-orientation="horizontal"></li>
         ${scrollHtml}
       </ul>` : isDeployed ? `
       ${(pinnedTopHtml || railCtxTriggerHtml) ? `
