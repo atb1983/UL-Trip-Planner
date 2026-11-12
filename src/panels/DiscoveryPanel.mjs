@@ -2829,6 +2829,15 @@
         var mergedResult = _mergeLandmarks(landmarks);
         _savePlaces(mergedResult.places);
         _emitDiscoveryChanged();
+        // The open sheet must show what the scan just found. Its own
+        // `location:changed` subscriber re-mounted it BEFORE this promise
+        // resolved (mount reads the PRE-scan places), so without this repaint the
+        // panel kept the count it painted on the location change — the reported
+        // "0/9 Discovered" over the previous town's spots (user report: "this
+        // was not updated when change the location").
+        if (_mountedSlotEl && _mountedSlotEl.isConnected) {
+          try { mount(_mountedSlotEl, _props); } catch (_) { /* best-effort */ }
+        }
         var added = mergedResult.added || 0;
         var doneText = added > 0
           ? (added === 1
@@ -2875,7 +2884,12 @@
       if (key === _bgScanLastHomeKey) return;
       _bgScanLastHomeKey = key;
       if (!_isDiscoveryPluginEnabled()) return;
-      runBackgroundHomeScan({ lat: home.lat, lon: home.lon, name: home.name, radiusKm: 10 });
+      // The user's OWN radius, the same one the "Search Near By" button uses
+      // (`_readDiscoveryRadius`). A hardcoded 10 km here meant a home move
+      // quietly scanned a tenth of the area the panel header stated, so the
+      // sheet could honestly say "50 km" while finding nothing the reader could
+      // see — and the old home's spots stayed behind as "0/9".
+      runBackgroundHomeScan({ lat: home.lat, lon: home.lon, name: home.name, radiusKm: _readDiscoveryRadius() });
     } catch (_) {}
   }
 
