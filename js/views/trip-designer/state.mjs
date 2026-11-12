@@ -853,13 +853,13 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          tdEnvRenderTripRange; hidden until a start date + duration exist. -->
     <div class="td-env-range" id="td-env-range" hidden>
       <span class="td-env-range-seg td-env-range-start">
-        <span class="td-env-range-ico" aria-hidden="true">📅</span>
+        <span class="td-env-range-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCalendar || ''}</span>
         <span class="td-env-range-day" data-bind="env-range-start-day">—</span>
         <span class="td-env-range-time" data-bind="env-range-start-time"></span>
       </span>
       <span class="td-env-range-arrow" aria-hidden="true">→</span>
       <span class="td-env-range-seg td-env-range-end">
-        <span class="td-env-range-ico" aria-hidden="true">🏁</span>
+        <span class="td-env-range-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgFlag || ''}</span>
         <span class="td-env-range-day" data-bind="env-range-end-day">—</span>
         <span class="td-env-range-time" data-bind="env-range-end-time"></span>
       </span>
