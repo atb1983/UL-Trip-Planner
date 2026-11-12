@@ -734,7 +734,7 @@
     location: 'plugin',
     surfaces: {
       sidebar: [
-        { mode: 'dashboard',  tab: 'gear',           label: 'Gear' },
+        { mode: 'dashboard',  tab: 'gear',           label: 'Gear Closet' },
         { mode: 'designing',  tab: 'gear-optimizer', label: 'Gear Closet' },
         { mode: 'dashboard',  tab: 'gear-optimizer', label: 'Gear Pack Optimizer', priority: 160 },
         { mode: 'deployed',   tab: 'gear',           label: 'Gear Checklist' },
