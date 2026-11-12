@@ -46,14 +46,14 @@ npm run check:all           # All checks (gates + warning reporters)
 
 ## Build Pipeline
 ```bash
-npm run build               # Full build (legacy + Vite + theme + plugins)
+npm run build               # Full build (Vite + theme + plugins + assets)
 npm run sync:styles         # Rebuild Styles.html from partials
 npm run build:theme         # Rebuild theme.css from Theme.mjs
 npm run build:plugins       # Rebuild plugin catalogue from fixtures
 ```
 
 ## Development Server
-The dev server (`npm start`) uses Vite middleware for hot module replacement on ESM files. GAS-style include files (`<?!= include ?>`) are resolved by `server/build-legacy-pipeline.js` at build time.
+The dev server (`npm start`) uses Vite middleware for hot module replacement on ESM files. GAS-style include files (`<?!= include ?>`) are resolved by the shared pipeline helpers (`server/build-legacy-pipeline.js`) during `npm run build`; Vite is the only builder.
 
 ## Common Issues
 - **MongoDB connection refused:** Ensure MongoDB is running (`mongod` or Atlas connection)

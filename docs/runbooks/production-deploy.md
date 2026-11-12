@@ -37,7 +37,7 @@ database or environment change is involved, and this is not a per-user cache
 problem: the bundle is served by the server, so every signed-in user sees it.
 
 Seeing the OLD wording (`Build bundle not found at /opt/render/... Run
-`npm run build:legacy` first`) means the running build predates the change
+`npm run build` first`) means the running build predates the change
 that replaced it — deploy the current `main`, not a cached build.
 
 ### The service runtime must be Node, not Python

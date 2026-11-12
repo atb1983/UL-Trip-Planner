@@ -831,7 +831,7 @@ input.location-input {
 
        Mirrors verbatim in public/src/styles/Styles.html at build
        time (vite.config.mjs's staticFilesPlugin re-mirrors this
-       file to public/, and a `npm run build:legacy` invocation is
+       file to public/, and a `npm run build` invocation is
        sufficient to keep them in sync).
 
        Re-audit gate: any new caller that wants panel:true MUST

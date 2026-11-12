@@ -4,7 +4,7 @@
  * Phase 51 PR-N2 sibling utility.
  *
  * Recursively mirrors `js/*.mjs` and `js/<subdir>/*.mjs` to `public/js/`
- * so the legacy build pipeline (`npm run build:legacy`) keeps runtime
+ * so the Vite build pipeline (`npm run build`) keeps runtime
  * ESM module copies in sync with their canonical sources under `js/`.
  *
  * Why this exists: `server/build-legacy-pipeline.js` uses a FLAT
@@ -26,7 +26,7 @@
  * mirror `src/services/*.mjs` in addition to `js/*.mjs`.
  *
  * Idempotent: re-running yields the same byte content. Safe to add as
- * a `prebuild:legacy` npm hook. Reads from the project root, writes
+ * the build pipeline. Reads from the project root, writes
  * `public/js/...`, mirrors the same SKIP_DIRS + `.tests.js` exclusion
  * as vite's walkJs so the two copy paths stay in agreement.
  *

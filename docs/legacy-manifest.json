@@ -16,10 +16,10 @@
       "path": "server/build-legacy-pipeline.js",
       "disposition": "retain",
       "owner": "Build system",
-      "description": "Resolves GAS-style includes, emits public/ fragments, strips ESM for classic scripts.",
+      "description": "Shared HTML include/SOT helpers used by the Vite build and its audits; the legacy CLI was retired (Tier 1).",
       "callers": [
-        "npm run build:legacy",
-        "development server"
+        "vite.config.mjs",
+        "fixtures/*.tests.js (source contract pins)"
       ],
       "replacement": "Standard module/build boundary (incremental)",
       "risk": "medium",

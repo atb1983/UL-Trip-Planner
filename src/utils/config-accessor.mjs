@@ -75,7 +75,7 @@ await _init();
  * undefined keys in production. Check:
  *   1. `fixtures/score-thresholds.json5` exists and parses cleanly.
  *   2. The build pipeline ran `inlineScoreThresholdsConfig` (browser).
- *   3. `node server/build-legacy-pipeline.js` succeeded (Node tests).
+ *   3. `npm run build` succeeded (Node tests).
  */
 export function getThresholds() {
   if (!_syncThresholds) {
