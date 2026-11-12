@@ -3562,7 +3562,9 @@
   }
 
   function _shellHtml() {
-    return '<div class="cp-panel" data-cp-root>' + _condensedHtml() + _fullHtml() + '</div>';
+    return '<div class="cp-panel" data-cp-root>'
+      + '<div class="fav-data-status" role="status" aria-live="polite">Saved locations available offline</div>'
+      + _condensedHtml() + _fullHtml() + '</div>';
   }
 
   function getContent() {
