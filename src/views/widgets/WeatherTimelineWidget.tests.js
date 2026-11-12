@@ -266,7 +266,7 @@ const tester = new SimpleTester();
   await tester.group('5b. Next-events pager — rows render, past depart re-pins', (t) => {
     // User request: a component below .wt-stats shows the next 2-3 events
     // with ▲/▼ pager arrows. On TODAY's label, past events are dropped and
-    // a past depart re-pins to "Depart now" (never recommend the past).
+    // a past depart re-pins to "Best depart" (never recommend the past).
     // Deterministic: the sandbox Date is frozen to 2026-08-21 09:40 (Fri),
     // so "today" filtering + re-pin never depend on the wall clock.
     const fixedNow = new Date('2026-08-21T09:40:00'); // local
@@ -301,7 +301,7 @@ const tester = new SimpleTester();
 
     t.assert(slot.innerHTML.includes('wt-mn-next'), 'Next-events pager container rendered');
     const listEl = slot.querySelector('#wt-mn-next-list');
-    t.assert(!!listEl && listEl.innerHTML.includes('Depart now'), 'Pager list shows the re-pinned Depart now row');
+    t.assert(!!listEl && listEl.innerHTML.includes('Best depart'), 'Pager list shows the re-pinned Best depart row');
     const firstRows = (listEl.innerHTML.match(/class="mn-next-row/g) || []).length;
     t.assert(firstRows === 6, 'First page holds 6 rows by default (got ' + firstRows + ')');
     t.assert(!!listEl && listEl.innerHTML.includes('D2 · ') === false,
@@ -311,7 +311,7 @@ const tester = new SimpleTester();
     t.assert(up && up.disabled === true, 'Up arrow disabled at the first page');
     if (down && down.disabled === false) {
       down.trigger('click');
-      t.assert(!!listEl && listEl.innerHTML.includes('Depart now') === false, 'Paged-away rows leave the list');
+      t.assert(!!listEl && listEl.innerHTML.includes('Best depart') === false, 'Paged-away rows leave the list');
     }
   });
 
@@ -1571,13 +1571,13 @@ const tester = new SimpleTester();
     const futureCtx = movingCtx;
     const repinned = JSON.parse(vm.runInContext('JSON.stringify(_futureEvents(' + JSON.stringify(movingDays['1']) + '))', futureCtx))
       .find((e) => e.pin === 'depart');
-    t.assert(repinned && repinned.title === 'Depart now' && repinned.startedLate === false
+    t.assert(repinned && repinned.title === 'Best depart' && repinned.startedLate === false
       && repinned.sub.indexOf('ideal window has passed') !== -1,
-      'a MOVING trip keeps the plain "Depart now" copy (got: ' + (repinned && repinned.sub) + ')');
+      'a MOVING trip keeps the plain "Best depart" copy (got: ' + (repinned && repinned.sub) + ')');
     const notLeftDays = roster(mkCtx());
     const repinnedIdle = JSON.parse(vm.runInContext('JSON.stringify(_futureEvents(' + JSON.stringify(notLeftDays['1']) + '))', ctx))
       .find((e) => e.pin === 'depart');
-    t.assert(repinnedIdle && repinnedIdle.title === 'Depart now' && repinnedIdle.startedLate === true
+    t.assert(repinnedIdle && repinnedIdle.title === 'Best depart' && repinnedIdle.startedLate === true
       && repinnedIdle.sub.indexOf('not on the trail yet') !== -1,
       'a LIVE unmoved trip keeps its own sentence when the row re-pins to now (got: ' + (repinnedIdle && repinnedIdle.sub) + ')');
     // The mini row only renders a headline, so the sentence must survive as its

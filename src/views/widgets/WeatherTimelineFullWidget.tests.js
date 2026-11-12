@@ -163,7 +163,7 @@ function createMockElement(tag) {
 /**
  * `now` — optionally freeze the clock the widget reads. This widget buckets its
  * rows into phase labels BY THE HOUR ON THE CLOCK (phaseFor: h<6 is pre-dawn),
- * and the "Depart now" re-pin stamps the REAL current time onto the depart row.
+ * and the "Best depart" re-pin stamps the REAL current time onto the depart row.
  * So any assertion about which phase header renders depends on when the suite
  * runs: with the wall clock at 02:49 the re-pinned depart row is hour 2, so the
  * pre-dawn 🌅 header is correct and an assertion that it must be ABSENT fails.
@@ -494,7 +494,7 @@ const tester = new SimpleTester();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineFull(slot, { multiDayData: todayDay });
 
-    t.assert(slot.innerHTML.includes('Depart now'), 'Past depart re-pins to a "Depart now" row');
+    t.assert(slot.innerHTML.includes('Best depart'), 'Past depart re-pins to a "Best depart" row');
     t.assert(!slot.innerHTML.includes('Recommended depart'), 'No "Recommended depart" row when the planned time is past');
     t.assert(!slot.innerHTML.includes('wtf-phase-label">🌅'), 'No pre-dawn phase when its events are all in the past');
     // The positive half, so the assertion above cannot pass by the widget simply

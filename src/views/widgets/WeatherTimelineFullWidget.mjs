@@ -517,7 +517,7 @@ import {
 
   function _renderEventList(d) {
     // User request: on the CURRENT day, past events are dropped and a
-    // past depart recommendation re-pins to "Depart now" (never advise
+    // past depart recommendation re-pins to "Best depart" (never advise
     // departing in the past). Other days render their full list.
     var evs = _futureEvents(d);
     var lastPhase = null;
@@ -782,7 +782,7 @@ import {
   }
 
   // Planned depart time for the strip pin — on TODAY, if the planned
-  // depart already passed, the pin reads the current time ("Depart now"
+  // depart already passed, the pin reads the current time ("Best depart"
   // is the list row; the pin mirrors the same clamped clock).
   function _departPinTime(d) {
     if (_isTodayLabel(d && d.date) && _timeToMin(d.departTime) < _timeToMin(_nowHHMM())) {

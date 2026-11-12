@@ -543,7 +543,7 @@ Every scenario is a point on four axes. The envelope's behaviour must be *define
 - **The day's own heat** (its high, not the start day's) sets the buffer; rain and wind become advisory NOTES — a daily aggregate never moves the clock.
 - **`endKind`**: `camp` mid-trip, `return` on the last day (and on a quick out-and-back or an overnight trip, per its shape).
 
-**Deployed ≠ departed.** `mission_deployed_at` marks the trip LIVE; `td_wp_checkins` marks real movement. While a live trip has not moved, the plan is a **comparison** rather than a forecast: it reports the plan's own start against the clock and where leaving NOW lands the day's end (after dark when it lands past sunset) — no silent re-pin of the recommendation to "now", and the depart row keeps that sentence even once the row itself re-pins to "Depart now" (`_futureEvents`), because "the ideal window has passed" is the wrong thing to tell someone standing at the trailhead.
+**Deployed ≠ departed.** `mission_deployed_at` marks the trip LIVE; `td_wp_checkins` marks real movement. While a live trip has not moved, the plan is a **comparison** rather than a forecast: it reports the plan's own start against the clock and where leaving NOW lands the day's end (after dark when it lands past sunset) — no silent re-pin of the recommendation to "now", and the depart row keeps that sentence even once the row itself re-pins to "Best depart" (`_futureEvents`), because "the ideal window has passed" is the wrong thing to tell someone standing at the trailhead.
 
 Surfaces: the Weather Timeline (mini + full) renders it per day; the day roster stamps each day's own start/camp/return and carries the plan object so a row can name the day it is talking about.
 
