@@ -243,8 +243,13 @@
   // (rather than 86400000 ms) keeps the answer on the right day across a DST
   // boundary, where a fixed ms offset lands at 23:00 or 01:00.
   function _lastDayMs(ev) {
-    var e = new Date(ev.endMs);
-    return new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1).getTime();
+    if (!ev || ev.startMs == null) return NaN;
+    var eMs = (ev.endMs == null || !isFinite(ev.endMs)) ? ev.startMs : ev.endMs;
+    var e = new Date(eMs);
+    var last = new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1).getTime();
+    var startDay = _startOfDayMs(ev.startMs);
+    // Defensive: degenerate/non-exclusive end must still cover at least start day.
+    return (isFinite(last) && last >= startDay) ? last : startDay;
   }
   /** How many calendar days a trip covers — the ONE answer for the panel and
    *  both widget surfaces. `planEvent` already answers it (`spanDays`); the
@@ -844,10 +849,16 @@
       var ev = list[i];
       if (ev.undated || ev.startMs == null) continue;
       var start = new Date(ev.startMs); start.setHours(0, 0, 0, 0);
-      var end = new Date(ev.endMs); end.setHours(0, 0, 0, 0);
-      // `endMs` is EXCLUSIVE, so the last cell is strictly BEFORE end. An
-      // inclusive comparison painted every trip on one extra day — a 1-day
-      // trip showed on the 31st AND the 1st.
+      var end = ev.endMs == null ? new Date(ev.startMs) : new Date(ev.endMs);
+      end.setHours(0, 0, 0, 0);
+      // `endMs` is EXCLUSIVE (last covered day + 1). But some sources can
+      // produce a degenerate/non-exclusive end (same day as start or before it),
+      // which would hide a 1-day trip from the grid while agenda still lists it.
+      // Ensure at least 1 day of coverage.
+      if (end.getTime() <= start.getTime()) {
+        end = new Date(start.getTime());
+        end.setDate(end.getDate() + 1);
+      }
       if (dayMs >= start.getTime() && dayMs < end.getTime()) out.push(ev);
     }
     return out;
