@@ -9913,7 +9913,15 @@ function _gpRunPackAll(names, opts) {
       // GlobalCore.html — one source of truth with every other widget). The
       // gp-wx-demo-link class is still used by the no-weather amber banner.
       '.gp-wx-demo-link { margin-left:auto; white-space:nowrap; } ' +
-      '.gp-wx-ctx--nw { display:flex; align-items:center; gap:8px; padding:7px 12px 12px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; } ' +
+      // ONE ROW when the surface is wide enough for it (user request 2026-11-12:
+      // "if enough space is available can we condense this? maybe in 1 row? it
+      // can have more lines if screen is short"): the glyph rides the sentence's
+      // own row instead of a 22px block setting the strip's height, the padding
+      // is symmetric, and the text still WRAPS — it is never truncated — when
+      // the sheet is narrow.
+      '.gp-wx-ctx--nw { display:flex; align-items:center; gap:6px; padding:6px 10px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; line-height:1.35; color:#f1c40f; } ' +
+      '.gp-wx-ctx--nw .gp-wx-ico { font-size:14px; line-height:1; margin-top:0; } ' +
+      '.gp-wx-ctx--nw .gp-wx-txt { min-width:0; font-size:10.5px; line-height:1.35; } ' +
       '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; } ' +
       '.gp-wx-txt { flex:1; font-size:11.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-txt strong { color:var(--text-primary,#f8fafc); } ' +
