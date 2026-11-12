@@ -252,7 +252,9 @@ import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _p
       var c = cats[cn];
       var pct = c.total > 0 ? Math.round((c.packed / c.total) * 100) : 0;
       var tx = _tax();
-      var icon = tx ? tx.icon(cn) : '📦';
+      var icon = tx
+        ? (((typeof tx.iconSvg === 'function') ? (tx.iconSvg(cn) || '') : '') || tx.icon(cn))
+        : '📦';
       var color = _catColor(cn);
       var done = c.packed === c.total && c.total > 0;
 

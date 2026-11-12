@@ -1857,7 +1857,10 @@
     });
     const groups = ORDER.map(function (key) {
       const label = (tax && typeof tax.label === 'function') ? tax.label(key) : null;
-      const icon = (tax && typeof tax.icon === 'function') ? tax.icon(key) : null;
+      // Chrome mark first: the same stroke set the closet, pack and edit dialog
+      // draw. The emoji stays as the early-boot fallback.
+      const iconSvg = (tax && typeof tax.iconSvg === 'function') ? tax.iconSvg(key) : '';
+      const icon = iconSvg || ((tax && typeof tax.icon === 'function') ? tax.icon(key) : null);
       const color = (tax && typeof tax.color === 'function') ? tax.color(key) : '';
       return {
         key: key,

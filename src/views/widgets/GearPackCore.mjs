@@ -5953,7 +5953,15 @@ function _scanTripTemps(dayArr, draft) {
   function _catIcon(cat) {
     if (_catKey(cat) === 'Backpack') return _backpackMeta('icon', '🎒');
     var tx = _tax();
-    if (tx) return tx.icon(cat);
+    if (tx) {
+      // The shared stroke mark first; the emoji is the early-boot fallback.
+      if (typeof tx.iconSvg === 'function') {
+        var svg = '';
+        try { svg = tx.iconSvg(cat); } catch (_) { svg = ''; }
+        if (svg) return svg;
+      }
+      return tx.icon(cat);
+    }
     return '📦';
   }
   function _catColor(cat) {

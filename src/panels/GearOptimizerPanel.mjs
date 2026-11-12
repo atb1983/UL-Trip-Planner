@@ -478,6 +478,21 @@
   // in, which is the same degradation every other taxonomy read here allows.
   var GTX = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
   var GTX_PACK = (GTX && GTX.BACKPACK) || { key: 'Backpack', label: 'Backpack', icon: '🎒', color: '#2dd4bf' };
+  // Canonical chrome marks, resolved through the taxonomy's shared stroke map.
+  // The category literals below stay as the early-boot fallback, exactly like
+  // the emoji-suffixed storage ids they come from.
+  function _taxCatIco(key, fallback) {
+    try {
+      var svg = (GTX && typeof GTX.iconSvg === 'function') ? GTX.iconSvg(key) : '';
+      return svg || fallback;
+    } catch (_) { return fallback; }
+  }
+  function _taxSubIco(parent, sub, fallback) {
+    try {
+      var svg = (GTX && typeof GTX.subIconSvg === 'function') ? GTX.subIconSvg(parent, sub) : '';
+      return svg || fallback;
+    } catch (_) { return fallback; }
+  }
   var TAXONOMY = {
     ORDER: [GTX_PACK.key, 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
     CATEGORIES: {
@@ -597,7 +612,12 @@
       var subs = meta.subs.length ? meta.subs : ['Other'];
       var cols = [];
       for (var s = 0; s < subs.length; s++) {
-        cols.push(LAYER_COLS[subs[s]] || { key: subs[s], ico: '📦', label: subs[s] });
+        // Clone the column descriptor so the shared LAYER_COLS entry keeps its
+        // emoji fallback while this category's column carries the stroke mark.
+        var subColMeta = LAYER_COLS[subs[s]] || { key: subs[s], ico: '📦', label: subs[s] };
+        cols.push(Object.assign({}, subColMeta, {
+          ico: _taxSubIco(key, subs[s], subColMeta.ico),
+        }));
       }
       // Role columns (see ROLE_COLS) land beside the sub they extend.
       var extras = Object.prototype.hasOwnProperty.call(ROLE_COLS, key) ? ROLE_COLS[key] : [];
@@ -607,7 +627,7 @@
         if (at === -1) cols.push(extras[x]);
         else cols.splice(at + 1, 0, extras[x]);
       }
-      CATS[key] = { key: key, icon: meta.icon, color: meta.color, cols: cols, items: [] };
+      CATS[key] = { key: key, icon: _taxCatIco(key, meta.icon), color: meta.color, cols: cols, items: [] };
     }
   })();
 
@@ -4704,7 +4724,7 @@
         var catMeta = TAXONOMY.CATEGORIES[l.cat] || null;
         rows += '<li class="gop-extra-layer">'
           + '<span class="gop-extra-layer-name">' + _esc(l.label) + '</span>'
-          + '<span class="gop-extra-layer-cat">' + (catMeta ? '<span aria-hidden="true">' + catMeta.icon + '</span> ' + _esc(catMeta.label) : '') + '</span></li>';
+          + '<span class="gop-extra-layer-cat">' + (catMeta ? '<span aria-hidden="true">' + _taxCatIco(l.cat, catMeta.icon) + '</span> ' + _esc(catMeta.label) : '') + '</span></li>';
       }
       groups += '<section class="gop-extra-group">'
         + '<h3 class="gop-extra-group-head">'
@@ -7226,8 +7246,8 @@
     var subLbl = subCol ? subCol.label : (_layerLabel(_activeCat, cur.layer) || '');
     var subIco = subCol ? (subCol.ico || '') : '';
     var catClr = catMeta.color || '#94a3b8';
-    var catBadge = '<span class="gid-badge gid-badge-cat" style="color:' + catClr + ';background:' + _hexA(catClr, 0.12) + ';border-color:' + _hexA(catClr, 0.35) + ';">' + (catMeta.icon || '📦') + ' ' + _esc(catMeta.label || _activeCat) + '</span>';
-    var subBadge = subLbl ? '<span class="gid-badge gid-badge-sub">' + (subIco || '📦') + ' ' + _esc(subLbl) + '</span>' : '';
+    var catBadge = '<span class="gid-badge gid-badge-cat" style="color:' + catClr + ';background:' + _hexA(catClr, 0.12) + ';border-color:' + _hexA(catClr, 0.35) + ';">' + _taxCatIco(_activeCat, catMeta.icon || '📦') + ' ' + _esc(catMeta.label || _activeCat) + '</span>';
+    var subBadge = subLbl ? '<span class="gid-badge gid-badge-sub">' + _taxSubIco(_activeCat, subLbl, subIco || '📦') + ' ' + _esc(subLbl) + '</span>' : '';
     // Third badge: what the item COUNTS AS (worn · carry · consumable) — the
     // request that came with the popover markup itself.
     var typeBadge = _countsAsBadge(cur);
@@ -7608,7 +7628,7 @@
     var selMeta = _gpSwapFind(ov, '[data-gp-sel-meta]');
     if (selMeta) selMeta.textContent = p ? (_wtLabel(p) + ' \u00B7 ' + _layerLabel(_activeCat, p.layer)) : 'Pick an item below\u2026';
     var selIco = _gpSwapFind(ov, '[data-gp-sel-ico]');
-    if (selIco) selIco.textContent = p ? (p.icon || (p.raw && p.raw.icon) || (CATS[_activeCat] && CATS[_activeCat].icon) || '📦') : '\uD83E\uDD14';
+    if (selIco) selIco.innerHTML = p ? (p.icon || (p.raw && p.raw.icon) || (CATS[_activeCat] && CATS[_activeCat].icon) || '📦') : '\uD83E\uDD14';
     var selCard = _gpSwapFind(ov, '[data-gp-sel-card]');
     if (selCard) selCard.className = 'gp-cc' + (p ? ' picked' : '');
     var d = p ? (_wtG(p) - srcWt) : 0;

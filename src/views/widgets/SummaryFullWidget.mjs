@@ -1251,6 +1251,10 @@ function _sfwTripKm(rec, fallback) {
   function _sfCatIcon(cat) {
     try {
       var tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+      if (tax && typeof tax.iconSvg === 'function') {
+        var svg = tax.iconSvg(cat);
+        if (svg) return svg;
+      }
       if (tax && typeof tax.icon === 'function') {
         var ic = tax.icon(cat);
         if (ic) return ic;

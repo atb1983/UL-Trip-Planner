@@ -106,6 +106,19 @@
     gap: 6px;
   }
 
+  /* The canonical taxonomy mark in a pill/summary: its own flex slot, with the
+     SVG block so the inline baseline cannot lift it off the label. */
+  .edit-modal-card .emc-pill-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  .edit-modal-card .emc-pill-ico > svg { display: block; }
+  .edit-modal-card .emc-pill-txt { min-width: 0; }
+  .edit-modal-card .emc-picker-chip-value .emc-pill-ico { margin-right: 5px; }
+
   .edit-modal-card .category-pills-row {
     /* Single-line scrollable strip (user request): many categories overflow
        the modal width, so the row scrolls horizontally instead of wrapping
@@ -2756,6 +2769,29 @@
     // It is NOT part of the canonical GearTaxonomy enum — unknown categories
     // keep their raw label + neutral color/icon in every consumer, and the
     // canonical ORDER below is untouched.
+    // Chrome marks for the taxonomy. The pill LABELS below keep their emoji as
+    // the storage-adjacent fallback; when the shared stroke registry is loaded
+    // the emoji is dropped from the text and the same canonical icon draws in
+    // its own slot. That keeps a sandbox / early boot readable without making
+    // the real UI depend on a font.
+    const _pillIconSvg = (catId, subId) => {
+      const tx = (typeof window !== 'undefined') ? window.GearTaxonomy : null;
+      if (!tx) return '';
+      try {
+        if (subId && typeof tx.subIconSvg === 'function') return tx.subIconSvg(catId, subId) || '';
+        if (!subId && typeof tx.iconSvg === 'function') return tx.iconSvg(catId) || '';
+      } catch (_) {}
+      return '';
+    };
+    const _pillText = (label) => String(label == null ? '' : label)
+      .replace(/\p{Extended_Pictographic}/gu, '')
+      .replace(/[\uFE0F\u200D]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const _pillContent = (label, svg) => svg
+      ? '<span class="emc-pill-ico" aria-hidden="true">' + svg + '</span><span class="emc-pill-txt">' + _pillText(label) + '</span>'
+      : label;
+
     const mainCats = [
       { id: "Backpack 🎒", label: "🎒 Backpack", subs: [] },
       { id: "Clothing 🧥", label: "🧥 Clothing", subs: [
@@ -2925,7 +2961,7 @@
     };
     const categoryPillsHtml = mainCats.map(c => {
       const isActive = currentCats.includes(c.id);
-      return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" style="--cat-tint:${_catTint(c.id)}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
+      return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" style="--cat-tint:${_catTint(c.id)}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${_pillContent(c.label, _pillIconSvg(c.id))}</button>`;
     }).join('');
     const initialCategoryValue = currentCats.join(';');
     const subTokenOf = (parentId, subId) => parentId + '>' + subId;
@@ -2956,7 +2992,7 @@
       }
       const html = mainCat.subs.map(sub => {
         const isActive = parentTokens.includes(subTokenOf(mainCat.id, sub.id));
-        return `<button type="button" class="sub-pill${isActive ? ' active' : ''}" data-sub="${sub.id}" data-parent="${mainCat.id}" data-multi-val="${subTokenOf(mainCat.id, sub.id)}" aria-pressed="${isActive ? 'true' : 'false'}">${sub.label}</button>`;
+        return `<button type="button" class="sub-pill${isActive ? ' active' : ''}" data-sub="${sub.id}" data-parent="${mainCat.id}" data-multi-val="${subTokenOf(mainCat.id, sub.id)}" aria-pressed="${isActive ? 'true' : 'false'}">${_pillContent(sub.label, _pillIconSvg(mainCat.id, sub.id))}</button>`;
       }).join('');
       return { html, autoToken };
     };
@@ -2981,8 +3017,11 @@
       const tok = (initialSubTokens && initialSubTokens[0]) || (currentSubTokens && currentSubTokens[0]) || '';
       const subId = tok ? String(tok).split('>').pop() : '';
       const s = activeSubList.find(x => x.id === subId);
-      return s ? s.label : 'Choose subcategory';
+      return s ? _pillContent(s.label, _pillIconSvg(activeMainCat.id, s.id)) : 'Choose subcategory';
     })();
+    const catSummaryLabel = activeMainCat
+      ? _pillContent(activeMainCat.label, _pillIconSvg(activeMainCat.id))
+      : 'Choose category';
 
     const bodyHtml = `
       <div class="edit-modal-card">
@@ -3055,7 +3094,7 @@
               <div class="popover-anchor emc-picker-anchor">
                 <button type="button" class="emc-picker-chip" id="gear-category-chip" data-picker="category" aria-haspopup="dialog" aria-expanded="false" aria-controls="gear-category-popover">
                   <span class="emc-picker-chip-label">Category</span>
-                  <span class="emc-picker-chip-value" id="gear-category-summary">${(activeMainCat && activeMainCat.label) || 'Choose category'}</span>
+                  <span class="emc-picker-chip-value" id="gear-category-summary">${catSummaryLabel}</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
                 <div class="popover-box emc-picker-popover" id="gear-category-popover" role="dialog" aria-modal="false" aria-label="Choose category" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
@@ -3730,7 +3769,11 @@
       const subChip = topDoc.getElementById('gear-subcategory-chip');
       const cats = window.globalSplitGearMultiValue(catInput ? catInput.value : '');
       const activeMain = mainCats.find(c => cats.includes(c.id)) || null;
-      if (catSummary) catSummary.textContent = (activeMain && activeMain.label) || 'Choose category';
+      if (catSummary) {
+        catSummary.innerHTML = activeMain
+          ? _pillContent(activeMain.label, _pillIconSvg(activeMain.id))
+          : 'Choose category';
+      }
       const tokens = window.globalSplitGearMultiValue(subInput ? subInput.value : '');
       let subLabel = activeMain ? 'Choose subcategory' : 'Choose category first';
       let subDisabled = !activeMain;
@@ -3742,9 +3785,9 @@
         const tok = tokens[0];
         const subId = String(tok).split('>').pop();
         const s = activeMain.subs.find(x => x.id === subId);
-        if (s) subLabel = s.label;
+        if (s) subLabel = _pillContent(s.label, _pillIconSvg(activeMain.id, s.id));
       }
-      if (subSummary) subSummary.textContent = subLabel;
+      if (subSummary) subSummary.innerHTML = subLabel;
       if (subChip) subChip.disabled = subDisabled;
       const subPop = topDoc.getElementById('gear-subcategory-popover');
       if (subPop && subDisabled) subPop.classList.remove('open');

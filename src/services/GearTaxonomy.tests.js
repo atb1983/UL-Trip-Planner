@@ -14,10 +14,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function loadTaxonomy() {
+function loadTaxonomy(icons) {
   const source = fs.readFileSync(path.join(__dirname, 'GearTaxonomy.mjs'), 'utf8')
     .replace(/^\s*export\s+[^;]+;\s*$/gm, '');
-  const window = {};
+  const window = icons ? { UL_ICONS: icons } : {};
   window.window = window;
   const sandbox = { window, console };
   vm.createContext(sandbox);
@@ -59,6 +59,27 @@ function run() {
   assert.equal(t.icon('Shelter'), '⛺', 'Shelter icon');
   assert.equal(t.icon('Essentials'), '🧭', 'Essentials icon canonical (🧭)');
   assert.equal(t.icon('Unknown Category'), '📦', 'unknown icon → box fallback');
+
+  // Chrome marks: the emoji above stays the STORAGE vocabulary, while these
+  // names resolve through the shared stroke registry. With no UL_ICONS loaded
+  // (this first sandbox) they answer '' so every caller can keep its fallback.
+  assert.equal(t.iconSvg('Clothing'), '', 'no registry → no SVG (caller keeps its emoji fallback)');
+  assert.equal(t.iconName('Clothing'), 'svgShirt', 'Clothing names the shirt mark');
+  assert.equal(t.iconName('Nutrition 🍳'), 'svgFlame', 'renamed category resolves through normalizeCategory');
+  assert.equal(t.subIconName('Shelter', 'Tent'), 'svgCamp', 'Shelter>Tent names the camp mark');
+  assert.equal(t.subIconName('Essentials', 'First Aid'), 'svgBandage', 'Essentials>First Aid names the bandage mark');
+
+  const svgTax = loadTaxonomy({
+    svgShirt: '<svg class="shirt"></svg>',
+    svgFlame: '<svg class="flame"></svg>',
+    svgCamp: '<svg class="camp"></svg>',
+    svgBandage: '<svg class="bandage"></svg>'
+  });
+  assert.equal(svgTax.iconSvg('Clothing 🧥'), '<svg class="shirt"></svg>', 'category chrome mark comes from UL_ICONS');
+  assert.equal(svgTax.iconSvg('Cook & Hydration'), '<svg class="flame"></svg>', 'Cook & Hydration uses the flame mark');
+  assert.equal(svgTax.subIconSvg('Shelter', 'Tent'), '<svg class="camp"></svg>', 'Tent sub mark comes from UL_ICONS');
+  assert.equal(svgTax.subIconSvg('Essentials', 'First Aid'), '<svg class="bandage"></svg>', 'First Aid sub mark comes from UL_ICONS');
+  assert.equal(svgTax.storageId('Clothing'), 'Clothing 🧥', 'chrome marks never leak into the stored id');
   assert.equal(t.color('Cook & Hydration'), '#f472b6', 'Cook & Hydration color');
   assert.equal(t.color('Unknown Category'), '#94a3b8', 'unknown color → neutral fallback');
   assert.equal(t.storageId('Shelter'), 'Shelter ⛺', 'storage id is emoji-suffixed');

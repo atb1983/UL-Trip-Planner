@@ -29,7 +29,14 @@
   function getCatIcon(cat) {
     if (!cat) return '📦';
     var tx = _tax();
-    if (tx) return tx.icon(cat);
+    if (tx) {
+      if (typeof tx.iconSvg === 'function') {
+        var svg = '';
+        try { svg = tx.iconSvg(cat); } catch (_) { svg = ''; }
+        if (svg) return svg;
+      }
+      return tx.icon(cat);
+    }
     return '📦';
   }
 
