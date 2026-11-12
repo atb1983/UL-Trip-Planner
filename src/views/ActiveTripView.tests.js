@@ -8108,6 +8108,7 @@ tester.group('Group 24-D5d — the gear hint opens the gear checklist directly',
     // from the ROW — the mock models both halves, like the live-hint harness.
     const row = {
       classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+      style: {},
       set innerHTML(v) { st.html = String(v); },
       get innerHTML() { return st.html; },
       querySelector: function (sel) {
@@ -8185,12 +8186,17 @@ tester.group('Group 24-D5d — the gear hint opens the gear checklist directly',
     && fb.shown[0].opts && fb.shown[0].opts.tool === true,
     'a declined router falls through to globalShowPanel with the same panel id');
 
-  // The shipped CSS is the control: sentence case, amber, 44px, wrap.
+  // The shipped CSS is the control: sentence case, amber, 44px, wrap, and
+  // visually flat inside the hint strip (no nested box chrome).
   const atHtmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   tester.assert(/\.hf-hint \.hint-gear-btn \{[^}]*min-height: 44px/.test(atHtmlSrc),
     'the gear hint button ships a 44px touch target');
   tester.assert(/\.hf-hint \.hint-gear-btn \{[^}]*white-space: normal/.test(atHtmlSrc),
     'the whole sentence wraps instead of ellipsizing (it is the button\'s name)');
+  tester.assert(/\.hf-hint \.hint-gear-btn \{[^}]*background: transparent/.test(atHtmlSrc),
+    'the gear hint button is visually flat inside the hint strip (no nested box)');
+  tester.assert(/\.hf-hint \.hint-txt:has\(\.hint-gear-btn\)/.test(atHtmlSrc),
+    'hint text container allows wrapping when it contains the gear button');
   const atMjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   tester.assert(atMjsSrc.indexOf("_atT('at.hint.gearAria'") !== -1,
     'the accessible name comes from the dictionary (at.hint.gearAria)');
