@@ -281,6 +281,14 @@
 .stats-badge-status.earned { background: rgba(16,185,129,0.15); color: var(--success, #10b981); border: 1px solid rgba(16,185,129,0.30); }
 .stats-badge-status.locked { background: rgba(255,255,255,0.04); color: var(--text-tertiary, #64748b); border: 1px solid rgba(255,255,255,0.06); }
 .stats-badge-status--no-margin { margin: 0; }
+/* List view: cat tag is in-flow (not absolute like grid cards) and criteria clamps to one line. */
+.stats-badge-list-row .stats-badge-cat-tag { position: static; }
+.stats-badge-list-row .stats-badge-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 /* Distance to a locked badge's threshold. Only badges whose row publishes a
    numeric target (trips/km) render this; event badges show no progress rather
    than a guessed one. */
@@ -697,23 +705,6 @@
   background: linear-gradient(90deg, rgba(255,255,255,0.28), rgba(255,255,255,0.05));
   flex: 0 0 auto;
 }
-.stats-next-card{
-  align-self: stretch;
-  margin-top: 8px;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(255,255,255,0.08);
-  background: rgba(255,255,255,0.04);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
-}
-.stats-next-card .stats-hero-next{
-  margin-top: 0;
-  max-width: none;
-}
-.stats-next-card .stats-hero-track{
-  margin-top: 6px;
-}
 
 /* ── Achievements delight: hero-ring tooltip, confetti, card entrance ── */
 .stats-hero-ring-wrap{ position: relative; }
@@ -784,17 +775,22 @@
   to{ opacity: 1; transform: translateY(0) scale(1); }
 }
 .stats-hero-next{
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 10.5px;
   font-weight: 700;
   color: var(--text-secondary, #94a3b8);
-  max-width: 320px;
+  max-width: none;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.04);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
 }
 .stats-hero-next b{ color: var(--accent, #06b6d4); font-family: 'Sora', sans-serif; font-weight: 850; }
 .stats-hero-next-max{ color: var(--warning, #f59e0b); }
 .stats-hero-track{
   display: block;
-  margin-top: 5px;
+  margin-top: 6px;
   height: 5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
