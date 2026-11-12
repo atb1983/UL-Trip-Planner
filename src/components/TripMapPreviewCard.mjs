@@ -451,6 +451,9 @@
       data-i18n-aria-label="designer.canvas.map.expand"
       data-i18n-title="designer.canvas.map.expand"><span aria-hidden="true">⛶</span></button>
   </div>
+  <button type="button" class="td-env-lunar-open td-map-open-full" data-bind="canvas-map-open" hidden
+    data-i18n="designer.canvas.map.openFull" data-i18n-aria-label="designer.canvas.map.expand"
+    aria-label="Open map fullscreen" title="Open map fullscreen">Open map</button>
   </div><!-- /.td-canvas-map-body -->
   <!-- Route action bar — BELOW the map (user request): what the route is
        (distance · duration, straight-line for a manual trip's own chain),
@@ -620,6 +623,14 @@
       if (expandReady) {
         expandBtn.setAttribute('aria-label', expandLabel);
         expandBtn.setAttribute('title', expandLabel);
+      }
+    }
+    var openFullBtn = mapCard.querySelector('[data-bind="canvas-map-open"]');
+    if (openFullBtn) {
+      openFullBtn.hidden = !(tappable && expandReady);
+      if (expandReady) {
+        openFullBtn.setAttribute('aria-label', expandLabel);
+        openFullBtn.setAttribute('title', expandLabel);
       }
     }
     // Loaded-route mode prefers a REAL tile map (full waypoint polyline +
@@ -984,18 +995,28 @@
         if (r && typeof h.onSave === 'function') h.onSave(r);
       });
     }
-    // Visible expand affordance: delegates to the host's onExpand — the SAME
-    // read-only MapPanel drill-in the whole-surface tap runs — and stops the
-    // click from bubbling, so one press opens one map instead of two.
-    var expand = mapCard.querySelector('[data-bind="canvas-map-expand"]');
-    if (expand && !expand._tdWired) {
-      expand._tdWired = true;
-      expand.addEventListener('click', function (e) {
-        if (e && typeof e.preventDefault === 'function') e.preventDefault();
-        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        var h = mapCard._tdActions || {};
-        if (typeof h.onExpand === 'function') h.onExpand();
-      });
+    // Visible expand affordances: delegate to the host's onExpand — the SAME
+    // read-only MapPanel drill-in the whole-surface tap runs.
+    var expandBtns = [];
+    if (typeof mapCard.querySelectorAll === 'function') {
+      try { expandBtns = mapCard.querySelectorAll('[data-bind="canvas-map-expand"], [data-bind="canvas-map-open"]') || []; } catch (_) { expandBtns = []; }
+    } else {
+      var _eb1 = mapCard.querySelector('[data-bind="canvas-map-expand"]');
+      var _eb2 = mapCard.querySelector('[data-bind="canvas-map-open"]');
+      if (_eb1) expandBtns.push(_eb1);
+      if (_eb2 && _eb2 !== _eb1) expandBtns.push(_eb2);
+    }
+    for (var ebi = 0; ebi < expandBtns.length; ebi++) {
+      (function (expand) {
+        if (!expand || expand._tdWired) return;
+        expand._tdWired = true;
+        expand.addEventListener('click', function (e) {
+          if (e && typeof e.preventDefault === 'function') e.preventDefault();
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          var h = mapCard._tdActions || {};
+          if (typeof h.onExpand === 'function') h.onExpand();
+        });
+      })(expandBtns[ebi]);
     }
     // Collapse/expand toggle — canonical chevron + .collapsed pattern
     var toggle = mapCard.querySelector('.td-canvas-map-toggle');

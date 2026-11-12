@@ -2092,28 +2092,131 @@ function _tripDetailNum(trip, keys) {
    * that this label is NOT the app's Start Trip — that one lives on the Active
    * Trip hero (`at.cta.startTrip`) and flips the trip to active on trail.
    */
-  function _liveActiveTripMatchesRecord(trip) {
+  function _spNormTripName(s) {
+    return String(s == null ? '' : s).trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+  }
+  function _spStartDayKey(value) {
+    if (value == null || value === '') return '';
+    var ms = (typeof value === 'number') ? value : new Date(value).getTime();
+    if (!isFinite(ms)) return '';
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function _spReadLiveDraft() {
     try {
-      if (typeof window === 'undefined') return false;
+      if (typeof window === 'undefined') return null;
+      var readers = ['atReadRawTripDraft', 'atReadTripDraft', 'globalGetDesignerDraft'];
+      for (var i = 0; i < readers.length; i++) {
+        var fn = window[readers[i]];
+        if (typeof fn !== 'function') continue;
+        var d = null;
+        try { d = fn(); } catch (_) { d = null; }
+        if (d && typeof d === 'object') return d;
+      }
+      var key = 'td_shell_designer_draft';
+      try { if (typeof window.tdDraftKey === 'function') key = String(window.tdDraftKey() || key); } catch (_) {}
+      var raw = window.localStorage && window.localStorage.getItem(key);
+      var parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (_) { return null; }
+  }
+  function _spReadActiveTripIdentity() {
+    var out = { ids: {}, names: {}, startDays: {}, occ: '', linkId: '', active: false };
+    try {
+      if (typeof window === 'undefined') return out;
+      var cs = null;
+      try {
+        var raw = window.localStorage && window.localStorage.getItem('td_active_trip_confirm_state');
+        if (raw) cs = JSON.parse(raw);
+      } catch (_) { cs = null; }
+      var draft = _spReadLiveDraft();
       var mode = window.globalShellMode;
       var deployed = !!(mode && typeof mode.get === 'function' && mode.get() === 'deployed');
-      if (!deployed) return false;
-      var draft = null;
-      if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
-      else if (typeof window.globalGetDesignerDraft === 'function') draft = window.globalGetDesignerDraft();
-      if (!draft || typeof draft !== 'object') return false;
-      var srcId = String(draft.sourcePlannedTripId || draft.plannedTripId || '').split('@occ@')[0].trim();
-      var srcOcc = String(draft.sourceOccurrenceDate || draft.occurrenceKey || draft.occurrenceDate || '').trim();
-      var evBase = String((trip && (trip.baseId || trip.seriesId || trip.sourcePlannedTripId || trip.plannedTripId || trip.id || trip.tripId || trip._id)) || '').split('@occ@')[0].trim();
-      var evOcc = String((trip && (trip.occurrenceKey || trip.occurrenceDate || trip.sourceOccurrenceDate)) || '').trim();
-      if (srcId && evBase && srcId === evBase) {
-        if (!srcOcc || !evOcc) return true;
-        return srcOcc === evOcc;
+      var complete = !!(cs && cs.tripState === 'complete');
+      if (!complete) {
+        if (cs && (cs.tripState === 'active' || cs.tripState === 'pre-deploy')) out.active = true;
+        if (deployed && draft && typeof draft === 'object') out.active = true;
+        if (!out.active && draft && !cs) {
+          var deployStamp = null;
+          try { deployStamp = window.localStorage && window.localStorage.getItem('mission_deployed_at'); } catch (_) { deployStamp = null; }
+          if (deployStamp) out.active = true;
+        }
       }
-      var draftId = String(draft.id || draft.tripId || draft._id || '').trim();
-      var tripId = String((trip && (trip.id || trip.tripId || trip._id)) || '').trim();
-      if (draftId && tripId && draftId === tripId) return true;
-      return false;
+      var addIds = function (obj) {
+        if (!obj || typeof obj !== 'object') return;
+        for (var k in obj) {
+          if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+          if (!/id$/i.test(k)) continue;
+          var v = obj[k];
+          if (typeof v !== 'string' && typeof v !== 'number') continue;
+          var base = String(v).split('@occ@')[0].trim();
+          if (base) out.ids[base] = true;
+        }
+      };
+      addIds(cs);
+      addIds(draft);
+      if (draft && typeof draft === 'object') {
+        addIds(draft.trip);
+        addIds(draft.source);
+        addIds(draft.missionParams);
+      }
+      var objs = [draft, cs, draft && draft.trip, draft && draft.source, draft && draft.missionParams];
+      for (var i = 0; i < objs.length && !out.occ; i++) {
+        var o = objs[i];
+        if (!o || typeof o !== 'object') continue;
+        out.occ = String(o.sourceOccurrenceDate || o.occurrenceKey || o.occurrenceDate || '').trim();
+      }
+      if (draft && typeof draft === 'object') {
+        var addName = function (v) {
+          var n = _spNormTripName(v);
+          if (n && n !== 'untitled' && n !== 'untitledtrip') out.names[n] = true;
+        };
+        addName(draft.tripName); addName(draft.name); addName(draft.title);
+        var addDay = function (v) {
+          var d = _spStartDayKey(v);
+          if (d) out.startDays[d] = true;
+        };
+        addDay(draft.startDate);
+        if (draft.trip) addDay(draft.trip.startDate);
+        if (draft.missionParams) addDay(draft.missionParams.startDate);
+        out.linkId = String(draft.sourcePlannedTripId || draft.plannedTripId
+          || draft.sourceLoggedTripId || draft.loggedTripId || draft.linkedLogId || '').trim();
+      }
+      return out;
+    } catch (_) { return { ids: {}, names: {}, startDays: {}, occ: '', linkId: '', active: false }; }
+  }
+  function _liveActiveTripMatchesRecord(trip) {
+    try {
+      if (!trip || typeof window === 'undefined') return false;
+      var st = _spReadActiveTripIdentity();
+      if (!st.active) return false;
+      var tr = trip.trip || trip;
+      var cands = [trip.id, trip.baseId, trip.seriesId, trip.sourcePlannedTripId, trip.sourceLoggedTripId,
+        trip.loggedTripId, trip.plannedTripId, trip.tripId, trip._id,
+        tr.id, tr.tripId, tr._id, tr.linkedLogId, tr.sourcePlannedTripId,
+        tr.plannedTripId, tr.sourceLoggedTripId, tr.loggedTripId];
+      var matched = false;
+      for (var i = 0; i < cands.length; i++) {
+        var base = String(cands[i] == null ? '' : cands[i]).split('@occ@')[0].trim();
+        if (base && st.ids[base]) { matched = true; break; }
+      }
+      var evOcc = String(trip.occurrenceKey || trip.occurrenceDate || trip.sourceOccurrenceDate || '').trim();
+      if (!evOcc && String(trip.id || '').indexOf('@occ@') !== -1) {
+        evOcc = String(String(trip.id).split('@occ@')[1] || '').trim();
+      }
+      if (matched) {
+        if (st.occ && evOcc && st.occ !== evOcc) return false;
+        return true;
+      }
+      // Fallback: a draft seeded from a record may carry no log/planned id, so
+      // match by trip name + start day when no link id contradicts it.
+      if (st.linkId) return false;
+      var evName = _spNormTripName(trip.name || trip.title || trip.tripName || tr.name || tr.tripName || tr.title);
+      if (!evName || !st.names[evName]) return false;
+      var evDay = _spStartDayKey(trip.startDate || trip.startMs || trip.timestamp || trip.date || trip.createdAt || _tripDetailTs(trip));
+      if (!evDay || !st.startDays[evDay]) return false;
+      if (st.occ && evOcc && st.occ !== evOcc) return false;
+      return true;
     } catch (_) { return false; }
   }
   function _tripIsLikelyLogged(trip) {
@@ -2132,7 +2235,9 @@ function _tripDetailNum(trip, keys) {
       // only treat as current/resumable when a live deployed trip matches.
       return _liveActiveTripMatchesRecord(trip);
     }
-    return false;
+    // Even without explicit active status, if this record matches the live
+    // running trip, treat it as current (e.g. calendar/planned records).
+    return _liveActiveTripMatchesRecord(trip);
   }
 
   function _tripIsPast(trip) {
