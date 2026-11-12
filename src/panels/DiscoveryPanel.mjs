@@ -568,7 +568,7 @@
     }
 
     html += '</div>' +
-      '<button type="button" class="panel-open-full-btn" id="discovery-panel-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⤶</span> ' + _esc(_discT('panel.discovery.openFeed', 'Explore Discovery Feed')) + ' (' + total + ')</button>' +
+      '<button type="button" class="panel-open-full-btn" id="discovery-panel-open-full"><span aria-hidden="true">⛶</span> ' + _esc(_discT('panel.discovery.openFeed', 'Explore Discovery Feed')) + ' (' + total + ')</button>' +
     '</div>';
     return html;
   }
