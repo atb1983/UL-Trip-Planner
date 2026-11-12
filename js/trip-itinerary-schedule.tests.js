@@ -1,0 +1,88 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+
+class T {
+  constructor(){ this.passed=0; this.failed=0; this.failures=[]; }
+  assert(cond,msg){ if(cond){ this.passed++; } else { this.failed++; this.failures.push(msg); console.log('  ✗ '+msg); } }
+  group(name,fn){ console.log('\n'+name); return Promise.resolve(fn(this)); }
+  report(){ console.log(`\n${this.passed} passed, ${this.failed} failed`); this.failures.forEach(f=>console.log('  - '+f)); return this.failed===0; }
+}
+
+function loadModule() {
+  const src = fs.readFileSync(path.join(ROOT, 'js/trip-itinerary-schedule.mjs'), 'utf8');
+  // strip ESM exports for vm eval
+  const stripped = src.replace(/^export\s+(function|const|let|var)\s+/gm, '$1 ')
+                      .replace(/^export\s+default\s+api;\s*$/m, '')
+                      .replace(/^export\s+\{[^}]+\};?\s*$/gm, '');
+  const sandbox = { window: {}, console, Date, Number, String, Array, Object, Math, isNaN, isFinite };
+  vm.createContext(sandbox);
+  vm.runInContext(stripped + '\nthis.__api = { readTripItinerarySchedule, scheduleStopForWaypoint, scheduleCampForWaypoint, formatScheduleTime, formatScheduleDateTime, deriveItinerarySchedule };', sandbox);
+  return sandbox.__api;
+}
+
+(async () => {
+  const t = new T();
+  const api = loadModule();
+
+  await t.group('deriveItinerarySchedule: honors first-class waypoint schedule fields', () => {
+    const draft = {
+      startDate: '2026-11-12',
+      startTime: '07:00',
+      durationDays: 1,
+      route: {
+        distance: 10,
+        duration: 7200,
+        waypoints: [
+          { id: 'wp-start', name: 'Trailhead', plannedDepartureAt: '2026-11-12T07:15:00' },
+          { id: 'wp-mid', name: 'Ridge', plannedArrivalAt: '2026-11-12T09:00:00', plannedDepartureAt: '2026-11-12T09:20:00', kind: 'stop', dayIndex: 0, scheduleNotes: 'scenic' },
+          { id: 'wp-end', name: 'Summit', plannedArrivalAt: '2026-11-12T11:30:00' }
+        ]
+      }
+    };
+    const sched = api.deriveItinerarySchedule(draft);
+    t.assert(!!sched && Array.isArray(sched.stops), 'returns schedule with stops');
+    t.assert(sched.stops[0].plannedDepartureAt === '2026-11-12T07:15:00', 'start uses waypoint plannedDepartureAt');
+    t.assert(sched.stops[1].plannedArrivalAt === '2026-11-12T09:00:00', 'middle uses waypoint plannedArrivalAt');
+    t.assert(sched.stops[1].plannedDepartureAt === '2026-11-12T09:20:00', 'middle uses waypoint plannedDepartureAt');
+    t.assert(sched.stops[1].notes === 'scenic', 'middle preserves scheduleNotes');
+    t.assert(sched.stops[2].plannedArrivalAt === '2026-11-12T11:30:00', 'end uses waypoint plannedArrivalAt');
+  });
+
+  await t.group('deriveItinerarySchedule: fills missing waypoint times from derivation', () => {
+    const draft = {
+      startDate: '2026-11-12',
+      startTime: '07:00',
+      durationDays: 1,
+      route: {
+        duration: 3600,
+        waypoints: [
+          { id: 'wp-0', name: 'Start' },
+          { id: 'wp-1', name: 'End' }
+        ]
+      }
+    };
+    const sched = api.deriveItinerarySchedule(draft);
+    t.assert(!!sched && sched.stops.length === 2, 'returns two stops');
+    t.assert(!!sched.stops[0].plannedDepartureAt, 'start departure derived');
+    t.assert(!!sched.stops[1].plannedArrivalAt, 'end arrival derived');
+  });
+
+  await t.group('readTripItinerarySchedule: normalizes stop fields', () => {
+    const sched = api.readTripItinerarySchedule({
+      itinerarySchedule: {
+        version: 1,
+        stops: [{ waypointId: 'wp-1', index: 1, plannedDepartureAt: '2026-11-12T08:00:00', name: 'Stop' }],
+        overnightCamps: []
+      }
+    });
+    t.assert(!!sched, 'returns normalized schedule');
+    t.assert(sched.stops[0].plannedDepartureAt === '2026-11-12T08:00:00', 'preserves plannedDepartureAt');
+  });
+
+  process.exit(t.report() ? 0 : 1);
+})();
