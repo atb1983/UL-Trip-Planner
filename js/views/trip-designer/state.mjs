@@ -436,18 +436,18 @@ globalThis.WHEN_TEMPLATE = `
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
       <span class="sec-sub-label">— Date & Duration</span>
       <span class="td-sec-peek" data-peek="when"></span>
-      <!-- Past-start Fix, to the LEFT of the badge (user request: "we need
-           [the Fix button] here: [the ⏰ In the past badge] (to the left of)").
-           The badge states the problem; the repair used to live two surfaces
-           away (the hero start pill and the Trip Summary row), so a user reading
-           a collapsed When header was told the start was in the past with no way
-           to act on it. The hidden attribute is authoritative (the preamble's
-           baseline), and the VISIBILITY is owned by the same whenPast flag that
-           writes the badge text (tdRefreshCompletion in inspector.mjs) — one
-           condition, so the badge and its Fix can never disagree. The id differs
-           from the summary row's own #td-when-fix-past on purpose: that one is
-           looked up root-wide, and two elements sharing an id would wire
-           whichever came first in the document.
+      <!-- Past-start badge and Fix action (user request: Fix after the
+           ⏰ In the past badge). The badge states the problem; the repair used
+           to live two surfaces away (the hero start pill and the Trip Summary
+           row), so a user reading a collapsed When header was told the start
+           was in the past with no way to act on it. The hidden attribute is
+           authoritative (the preamble's baseline), and the VISIBILITY is owned
+           by the same whenPast flag that writes the badge text
+           (tdRefreshCompletion in inspector.mjs) — one condition, so the badge
+           and its Fix can never disagree. The id differs from the summary row's
+           own #td-when-fix-past on purpose: that one is looked up root-wide,
+           and two elements sharing an id would wire whichever came first in the
+           document.
 
            A control INSIDE the disclosure header has to survive the header's
            own toggle — wiring.mjs guards both the header's click and its
@@ -455,10 +455,10 @@ globalThis.WHEN_TEMPLATE = `
            card's header uses. Not a 44px mobile target: this is the dense
            desktop rail, the documented exception .td-when-fix-btn (hero pill,
            summary row) already carries. -->
+      <span class="badge" data-badge="when">✓ Set</span>
       <button type="button" class="td-when-fix-btn" id="td-when-badge-fix" hidden
         data-i18n="designer.insp.pastFixBtn" data-i18n-title="designer.insp.pastFixTitle"
         title="Set start to now">Fix</button>
-      <span class="badge" data-badge="when">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="td-section-body">
@@ -476,25 +476,25 @@ globalThis.WHEN_TEMPLATE = `
                a [data-i18n] node is rewritten to textContent, so an icon
                left in the button is stripped on the first i18n walk (the
                🌙 Overnight chip's lesson, see the view dict). -->
-          <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false" data-i18n="designer.when.chip.soon">⚡ SOON</button>
-          <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false" data-i18n="designer.when.chip.today">☀️ TODAY</button>
-          <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false" data-i18n="designer.when.chip.tomorrow">🌅 TOMORROW</button>
-          <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false" data-i18n="designer.when.chip.plus2">📅 +2d</button>
+          <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false" data-i18n="designer.when.chip.soon">Soon</button>
+          <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false" data-i18n="designer.when.chip.today">Today</button>
+          <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false" data-i18n="designer.when.chip.tomorrow">Tomorrow</button>
+          <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false" data-i18n="designer.when.chip.plus2">+2d</button>
         </div>
       </div>
       <div class="td-when-group">
         <div class="td-when-group-label" data-i18n="designer.when.group.duration">Trip Duration</div>
         <div class="td-when-segments" role="group" aria-label="Quick duration" data-i18n-aria-label="designer.when.seg.durationAria">
           <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.durationAria" data-i18n="designer.when.rec.duration">Best return:</button>
-          <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false" data-i18n="designer.when.chip.quick">⚡ Quick (2-3h)</button>
-          <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false" data-i18n="designer.when.chip.daytrip">🥾 Day Trip</button>
+          <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false" data-i18n="designer.when.chip.quick">Quick (2-3h)</button>
+          <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false" data-i18n="designer.when.chip.daytrip">Day Trip</button>
           <!-- Overnight (user request): back as soon as the NEXT day's sun is
                up — a night out that ends at sunrise, not at a fixed day
                count. Its duration is therefore computed from the chosen
                start (see tdOvernightDays), so the chip carries a segment key
                rather than a days value. -->
-          <button type="button" class="td-when-chip" data-duration-days="overnight" aria-pressed="false" data-i18n="designer.when.duration.overnight">🌙 Overnight</button>
-          <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false" data-i18n="designer.when.chip.2day">⛺ 2-Day</button>
+          <button type="button" class="td-when-chip" data-duration-days="overnight" aria-pressed="false" data-i18n="designer.when.duration.overnight">Overnight</button>
+          <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false" data-i18n="designer.when.chip.2day">2-Day</button>
         </div>
       </div>
       <!-- Start/End range pill — the canonical TripRangePicker (7-day
@@ -858,8 +858,8 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
   <div class="td-env-content" role="region" aria-label="Conditions details" data-i18n-aria-label="designer.env.conditionsDetailsAria" id="td-env-content">
 
     <div class="td-env-band td-env-band--forecast" data-env-band="forecast" data-env-band-needs="td-env-loc-row td-env-day-row">
-      <div class="td-env-band-cap">
-        <span class="td-env-band-lbl" data-i18n="designer.env.band.forecast">Forecast</span>
+      <div class="td-env-band-cap" title="More detail">
+        <span class="td-env-band-lbl" data-i18n="designer.env.band.forecast">Locations</span>
       </div>
       <div class="td-env-band-body">
     <!-- Location bar (was "Freshness + location"): the forecast-location

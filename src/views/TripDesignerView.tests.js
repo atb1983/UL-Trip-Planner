@@ -5845,17 +5845,17 @@ async function runTests() {
       'past-start fix: the live start still moves to now');
 
     // ── The When HEADER's own Fix pill ─────────────────────────────────
-    // User request: the Fix button belongs "to the left of" the ⏰ In the past
-    // badge. The header states the problem on a COLLAPSED section, so it owes
-    // the one-tap repair — which lived only in the hero start pill and the Trip
-    // Summary row, two surfaces away from the header a user is reading. Its id
-    // differs from the summary row's #td-when-fix-past on purpose: that one is
-    // looked up root-wide, and one id on two elements wires whichever sits first
-    // in the document.
-    t.assert(/<button type="button" class="td-when-fix-btn" id="td-when-badge-fix" hidden[\s\S]{0,200}?data-i18n="designer\.insp\.pastFixBtn"[\s\S]{0,120}?title="Set start to now">Fix<\/button>/.test(mjsSrc),
-      'the When header carries a hidden Fix pill reusing the family copy');
-    t.assert(mjsSrc.indexOf('id="td-when-badge-fix"') < mjsSrc.indexOf('<span class="badge" data-badge="when">'),
-      'and it sits BEFORE the badge (to its left, as requested)');
+    // User request: the Fix button sits after the ⏰ In the past badge. The
+    // header states the problem on a COLLAPSED section, so it owes the one-tap
+    // repair — which lived only in the hero start pill and the Trip Summary
+    // row, two surfaces away from the header a user is reading. Its id differs
+    // from the summary row's #td-when-fix-past on purpose: that one is looked
+    // up root-wide, and one id on two elements wires whichever sits first in
+    // the document.
+    t.assert(/<span class="badge" data-badge="when">✓ Set<\/span>[\s\S]{0,200}?<button type="button" class="td-when-fix-btn" id="td-when-badge-fix" hidden[\s\S]{0,200}?data-i18n="designer\.insp\.pastFixBtn"[\s\S]{0,120}?title="Set start to now">Fix<\/button>/.test(mjsSrc),
+      'the When header carries the badge followed by a hidden Fix pill reusing the family copy');
+    t.assert(mjsSrc.indexOf('<span class="badge" data-badge="when">') < mjsSrc.indexOf('id="td-when-badge-fix"'),
+      'and the Fix pill sits AFTER the badge (as requested)');
     // A control inside a disclosure header must not toggle the section — mouse
     // click AND Enter/Space both bubble out of the focused button.
     t.assert(/var onHeaderControl = function \(e\)/.test(tdWiringSrc)
@@ -20855,9 +20855,9 @@ async function runTests() {
     //        itself in the ACTIVE locale, and the Crew cards render their
     //        localized copy into the Who list.
     const i18n = minimalI18nDict();
-    i18n['designer.when.chip.soon'] = { en: '⚡ SOON', es: '⚡ PRONTO' };
-    i18n['designer.when.chip.today'] = { en: '☀️ TODAY', es: '☀️ HOY' };
-    i18n['designer.when.chip.quick'] = { en: '⚡ Quick (2-3h)', es: '⚡ Rápido (2-3 h)' };
+    i18n['designer.when.chip.soon'] = { en: 'Soon', es: 'Pronto' };
+    i18n['designer.when.chip.today'] = { en: 'Today', es: 'Hoy' };
+    i18n['designer.when.chip.quick'] = { en: 'Quick (2-3h)', es: 'Rápido (2-3 h)' };
     i18n['designer.when.group.start'] = { en: 'Trip Start', es: 'Inicio del viaje' };
     i18n['designer.when.group.duration'] = { en: 'Trip Duration', es: 'Duración del viaje' };
     i18n['designer.when.seg.startAria'] = { en: 'Quick start', es: 'Inicio rápido' };
@@ -20881,12 +20881,12 @@ async function runTests() {
     // it with the active locale (and strips the marker), which is exactly the
     // path a Spanish user hits — so assert the RENDERED labels.
     t.assert(mounted.indexOf('data-i18n="designer.when.chip.soon"') !== -1
-      || mounted.indexOf('⚡ PRONTO') !== -1,
+      || mounted.indexOf('>Pronto<') !== -1,
       'the When chips are keyed at mount (walker may already have consumed the marker)');
-    t.assert(mounted.indexOf('⚡ PRONTO') !== -1 && mounted.indexOf('☀️ HOY') !== -1
-      && mounted.indexOf('⚡ Rápido (2-3 h)') !== -1,
+    t.assert(mounted.indexOf('>Pronto<') !== -1 && mounted.indexOf('>Hoy<') !== -1
+      && mounted.indexOf('>Rápido (2-3 h)<') !== -1,
       'every When chip renders its Spanish label');
-    t.assert(mounted.indexOf('⚡ SOON') === -1 && mounted.indexOf('Quick (2-3h)') === -1,
+    t.assert(mounted.indexOf('>Soon<') === -1 && mounted.indexOf('>Quick (2-3h)<') === -1,
       'no English When chip label survives in the Spanish render');
     t.assert(mounted.indexOf('>Inicio del viaje<') !== -1 && mounted.indexOf('>Duración del viaje<') !== -1,
       'both When group labels render in Spanish');
