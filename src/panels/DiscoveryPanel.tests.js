@@ -209,6 +209,16 @@ function run() {
     /@media \(prefers-reduced-motion:reduce\)\{\.disc-btn-spinner\{animation:none\}\}/.test(css),
     'the busy spinner is animated only when motion is allowed');
 
+  // A home-base change must update the sheet the user is looking at. Two ways
+  // this failed (user report: after changing location the panel "says 0/9"):
+  // the auto-scan searched a hardcoded 10 km while the header stated 50, and
+  // the open panel had already re-mounted from the PRE-scan places, so the new
+  // finds never reached the DOM.
+  t.assert(/radiusKm: _readDiscoveryRadius\(\)/.test(src) && src.indexOf('radiusKm: 10') === -1,
+    'a home change scans the radius the panel states, not a hardcoded 10 km');
+  t.assert(/_savePlaces\(mergedResult\.places\);\s*_emitDiscoveryChanged\(\);[\s\S]{0,800}?mount\(_mountedSlotEl, _props\)/.test(src),
+    'the home-change scan repaints the mounted panel, so its new spots and count appear without reopening');
+
   if (!t.report()) process.exit(1);
 }
 
