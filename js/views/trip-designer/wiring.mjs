@@ -393,6 +393,10 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // downstream cards reuse one aggregate instead of refetching per
           // waypoint.
           tripEnvelope: (typeof window !== 'undefined' && window.__tdTripEnvelope) ? window.__tdTripEnvelope : null,
+          // Explicit per-stop timing + overnight/camp itinerary (additive, optional).
+          // See docs/trip-itinerary-schedule-contract.md. Owned by this deploy writer;
+          // readers must treat absence/malformed data as "no explicit schedule".
+          itinerarySchedule: (state.itinerarySchedule && typeof state.itinerarySchedule === 'object') ? state.itinerarySchedule : null,
           packWeight: state.packWeight || 0,
           savedAt: new Date().toISOString(),
         };

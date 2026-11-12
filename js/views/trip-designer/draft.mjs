@@ -438,6 +438,16 @@ function _tdRestoreTripSource(st, draft) {
   if (draft.sourceLoggedTripId) st.sourceLoggedTripId = String(draft.sourceLoggedTripId);
 }
 
+/* Explicit timed-stop / overnight-camp itinerary (additive, optional).
+ * See docs/trip-itinerary-schedule-contract.md. Preserved on restore so
+ * schedule data survives resume/edit/hydrate round-trips. */
+function _tdRestoreItinerarySchedule(st, draft) {
+  if (!st || !draft || typeof draft !== 'object') return;
+  st.itinerarySchedule = (draft.itinerarySchedule && typeof draft.itinerarySchedule === 'object')
+    ? draft.itinerarySchedule
+    : null;
+}
+
 globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
   if (!canvasEl || typeof window === 'undefined') return;
   try {
@@ -469,6 +479,7 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
     }
     var st = tdGetState();
     _tdRestoreTripSource(st, draft);
+    _tdRestoreItinerarySchedule(st, draft);
     st.origin = draft.origin || '';
     st.originName = draft.originName || '';
     st.destination = draft.destination || '';
@@ -554,6 +565,7 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
   if (!draft || typeof draft !== 'object') return;
   var st = tdGetState();
   _tdRestoreTripSource(st, draft);
+  _tdRestoreItinerarySchedule(st, draft);
 
   // Where — origin/destination pills (same helper and same order as the resume).
   if (draft.origin) tdRestorePlaceLabel(canvasEl, st, draft, 'origin');
@@ -655,6 +667,7 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   }
   var st = tdGetState();
   _tdRestoreTripSource(st, draft);
+  _tdRestoreItinerarySchedule(st, draft);
 
   // Where — origin/destination pills (same helper and same order as the resume).
   // This path used to write the field FIRST and patch originName afterwards,
