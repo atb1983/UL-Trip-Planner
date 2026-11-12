@@ -593,9 +593,13 @@ function makeSharedModalStub() {
         getAttribute: () => field,
         value,
       };
+      // The panel may CLEAN what was typed (the metric fields are numbers), so
+      // the harness keeps the live control the browser would show afterwards.
+      state.lastInput = target;
       fire('input', target);
       fire('change', target);
     },
+    lastInput() { return state.lastInput || null; },
     /** A slider event, exactly as the browser sends it (the target knows the
      *  range it belongs to and carries the track's value). */
     range(key, value) {
@@ -22017,6 +22021,23 @@ async function runTests() {
     t.assert(modal.html().indexOf('data-cp-range="distanceKm"') === -1
       && modal.html().indexOf('data-cp-range="elevationGain"') === -1,
       'neither number has a track left to snap a typed value to');
+
+    // ── the metric fields are NUMBERS ────────────────────────────────────
+    // They are text inputs so the pill keeps its look, which means the
+    // keyboard can deliver letters: none may survive in the field.
+    modal.input('distanceKm', '41.5 km');
+    t.assert(modal.lastInput().value === '41.5',
+      'letters never survive in the distance field (got "' + modal.lastInput().value + '")');
+    modal.input('distanceKm', '12,5');
+    t.assert(modal.lastInput().value === '12.5',
+      'a comma decimal is normalised, not dropped (Spanish keyboards type it; got "' + modal.lastInput().value + '")');
+    modal.input('distanceKm', '4.1.5');
+    t.assert(modal.lastInput().value === '4.15',
+      'a second separator does not make an unparsable number (got "' + modal.lastInput().value + '")');
+    modal.input('elevationGain', '1 2a3m');
+    t.assert(modal.lastInput().value === '123',
+      'elevation takes digits only (got "' + modal.lastInput().value + '")');
+
     // Leave the draft as this group's later steps expect to find it.
     modal.input('distanceKm', '');
     modal.input('durationDays', '');
