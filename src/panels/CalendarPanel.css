@@ -178,15 +178,17 @@
 .cp-nav-lbl:hover { background: rgba(255, 255, 255, 0.06); }
 .cp-nav-lbl[aria-expanded="true"] { background: rgba(6, 182, 212, 0.14); border-color: rgba(6, 182, 212, 0.35); }
 .cp-nav-caret { font-size: 9px; line-height: 1; color: currentColor; opacity: 0.75; }
+/* Same violet as `.cp-day.is-today`: this CTA means "take me to today", so it
+   wears TODAY's colour rather than the panel's accent. */
 .cp-nav-today {
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 32px; padding: 0 12px; margin-left: 2px; cursor: pointer;
-  background: rgba(6, 182, 212, 0.14); color: var(--accent, #06b6d4);
-  border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 99px;
+  background: rgba(167, 139, 250, 0.14); color: #c4b5fd;
+  border: 1px solid rgba(167, 139, 250, 0.38); border-radius: 99px;
   font-size: 12px; font-weight: 700; font-family: inherit;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.cp-nav-today:hover { background: rgba(6, 182, 212, 0.24); }
+.cp-nav-today:hover { background: rgba(167, 139, 250, 0.24); }
 
 /* A thumb gets 44×44 (AGENTS.md §5.2). The boxes GROW rather than being padded
    with an invisible ::after target, because these three controls sit 4px apart
@@ -268,9 +270,18 @@
    weekend is legible before the pills are read. */
 .cp-day.has-trips { background: rgba(6, 182, 212, 0.08); border-color: rgba(6, 182, 212, 0.22); }
 .cp-day.is-dense { box-shadow: inset 3px 0 0 rgba(6, 182, 212, 0.4); }
-.cp-day.is-today { border-color: rgba(6, 182, 212, 0.55); background: rgba(6, 182, 212, 0.1); }
+/* TODAY is violet, deliberately NOT the accent: it is a fact about the day, not
+   this panel's action colour, and it must not read as "selected" or "has". The
+   Today CTA in the nav wears the same violet so the two are one pair. Literal
+   (not `--accent-purple`) because the tint themes repaint that token — in the
+   forest tint it IS the accent green, which would erase the distinction. */
+.cp-day.is-today { border-color: rgba(167, 139, 250, 0.65); background: rgba(167, 139, 250, 0.14); }
 .cp-day.is-sel { border-color: rgba(6, 182, 212, 0.7); box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.25); background: rgba(6, 182, 212, 0.14); }
-.cp-day.is-today.is-sel { box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.35), 0 0 0 1px rgba(6, 182, 212, 0.2); }
+/* Selection must not paint over the fact that the day is today. */
+.cp-day.is-today.is-sel {
+  border-color: rgba(167, 139, 250, 0.8); background: rgba(167, 139, 250, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.45), 0 0 0 1px rgba(167, 139, 250, 0.3);
+}
 /* The day number is the cell's primary control. 44px tall so the touch target
    clears the baseline even in a 7-column grid on a 320px phone (a day cell is
    the one place a month grid cannot avoid being narrow). */
@@ -281,7 +292,7 @@
   font-variant-numeric: tabular-nums;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.cp-day.is-today .cp-day-num { color: #67e8f9; font-weight: 800; }
+.cp-day.is-today .cp-day-num { color: #c4b5fd; font-weight: 800; }
 .cp-day.is-sel .cp-day-num { color: var(--text-primary, #f8fafc); }
 .cp-day-num:hover { background: rgba(255, 255, 255, 0.08); color: var(--text-primary, #f8fafc); }
 .cp-day-list { display: flex; flex-direction: column; gap: 3px; padding: 3px 3px 4px; }
