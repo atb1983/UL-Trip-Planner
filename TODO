@@ -1,4 +1,4 @@
-- after a new user creates his first trip and if it is sitll basic user, when going back to the dashboard, and only the first time, it would be nice suggesting hte user to change to pro, i.e. do you miss featues ? what about becoming pro so you can try our more things ?
+- [x] after a new user creates his first trip and if it is sitll basic user, when going back to the dashboard, and only the first time, it would be nice suggesting hte user to change to pro, i.e. do you miss featues ? what about becoming pro so you can try our more things ? (one-time dashboard modal for basic users with >=1 trip, persisted via `td_dashboard_pro_upsell_first_trip_seen`)
 - 
 - [x] remove the top gap id="td-presets-banner". so the presets and class="designer-card" become together
 - [x] swap the order of <button type="button" class="td-when-fix-btn" id="td-when-badge-fix" data-i18n-title="designer.insp.pastFixTitle" title="Set start to now">Fix</button> and <span class="badge" data-badge="when" style="">⏰ In the past</span>
