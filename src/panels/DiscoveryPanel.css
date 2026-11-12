@@ -617,4 +617,5 @@
 /* Match tightened detail image height */
 .disc-detail-img{height:150px}
 
+.disc-menu-item.disc-detail-fav-btn{gap:6px}
 .disc-menu-item.disc-detail-fav-btn--saved .disc-menu-ico{color:#fbbf24;opacity:0.95}
