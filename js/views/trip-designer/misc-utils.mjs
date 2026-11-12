@@ -435,10 +435,17 @@ globalThis.tdEnsureDepartureTicker = function tdEnsureDepartureTicker() {
         var isoEl = node.__tdCountdownIso;
         if (!isoEl) continue;
         var label = tdCountdownLabel(isoEl);
-        if (label && !node.hidden) node.textContent = label;
+        if (!label) {
+          node.textContent = '';
+          node.hidden = true;
+          delete node.__tdCountdownIso;
+          continue;
+        }
+        node.hidden = false;
+        node.textContent = label;
       }
     } catch (_) { /* best-effort */ }
-  }, 30000);
+  }, 1000);
 };;
 
 globalThis.tdStopDepartureTicker = function tdStopDepartureTicker() {
