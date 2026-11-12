@@ -2617,6 +2617,181 @@
   function refresh(slotEl, props) { mount(slotEl, props); }
 
   // ═════════════════════════════════════════════════════════════════════
+  // Background auto-scan after home location changes
+  // ═════════════════════════════════════════════════════════════════════
+
+  var _bgScanInProgress = false;
+  var _bgScanLastHomeKey = '';
+  var _bgScanLocationWired = false;
+
+  function _homeKey(home) {
+    if (!home || typeof home.lat !== 'number' || typeof home.lon !== 'number') return '';
+    return home.lat.toFixed(4) + ',' + home.lon.toFixed(4) + '|' + String(home.name || '').trim();
+  }
+
+  function _isDiscoveryPluginEnabled() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+        return window.globalIsPluginEnabled('discovery') !== false;
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  function _ensureBgScanProgressEl() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    var el = document.getElementById('disc-bg-scan-progress');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'disc-bg-scan-progress';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;min-width:220px;max-width:min(320px,calc(100vw - 24px));padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.18);box-shadow:0 10px 30px rgba(0,0,0,0.35);backdrop-filter:blur(8px);color:#e2e8f0;font:600 12px/1.35 Inter,system-ui,sans-serif;display:none;pointer-events:none;';
+    el.innerHTML = '<div class="disc-bg-scan-text" style="margin-bottom:8px;"></div>' +
+      '<div class="disc-bg-scan-bar" style="height:4px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;">' +
+        '<div class="disc-bg-scan-bar-fill" style="height:100%;width:38%;border-radius:999px;background:linear-gradient(90deg,#06b6d4,#3b82f6);animation:discBgScanPulse 1.2s ease-in-out infinite;"></div>' +
+      '</div>';
+    if (!document.getElementById('disc-bg-scan-progress-style')) {
+      var style = document.createElement('style');
+      style.id = 'disc-bg-scan-progress-style';
+      style.textContent = '@keyframes discBgScanPulse{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}@media (prefers-reduced-motion:reduce){#disc-bg-scan-progress .disc-bg-scan-bar-fill{animation:none !important;width:45% !important;transform:none !important}}';
+      document.head.appendChild(style);
+    }
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function _showBgScanProgress(text) {
+    var el = _ensureBgScanProgressEl();
+    if (!el) return;
+    var textEl = el.querySelector('.disc-bg-scan-text');
+    if (textEl) textEl.textContent = text || '';
+    el.style.display = 'block';
+  }
+
+  function _hideBgScanProgress(delayMs) {
+    var el = typeof document !== 'undefined' ? document.getElementById('disc-bg-scan-progress') : null;
+    if (!el) return;
+    var hide = function () { if (el) el.style.display = 'none'; };
+    if (delayMs && delayMs > 0) {
+      setTimeout(hide, delayMs);
+    } else {
+      hide();
+    }
+  }
+
+  function _emitDiscoveryChanged() {
+    try {
+      var places = _readPlaces();
+      if (typeof window !== 'undefined' && window.globalAppEventBus && typeof window.globalAppEventBus.emit === 'function') {
+        window.globalAppEventBus.emit('discovery:changed', { tabId: 'discovery', count: places.length });
+      }
+    } catch (_) {}
+  }
+
+  function runBackgroundHomeScan(opts) {
+    opts = opts || {};
+    if (_bgScanInProgress) return Promise.resolve({ started: false, reason: 'busy' });
+    if (!_isDiscoveryPluginEnabled()) return Promise.resolve({ started: false, reason: 'disabled' });
+
+    var home = _readHomeLocation();
+    var lat = (typeof opts.lat === 'number') ? opts.lat : home.lat;
+    var lon = (typeof opts.lon === 'number') ? opts.lon : home.lon;
+    var name = opts.name || home.name || _discT('panel.discovery.home', 'Home Base');
+    if (typeof lat !== 'number' || typeof lon !== 'number') {
+      return Promise.resolve({ started: false, reason: 'no-home' });
+    }
+    if (!window.API || typeof window.API.rpc !== 'function') {
+      return Promise.resolve({ started: false, reason: 'no-api' });
+    }
+
+    var radiusKm = (typeof opts.radiusKm === 'number' && opts.radiusKm > 0) ? opts.radiusKm : 10;
+    var radiusM = radiusKm * 1000;
+    _bgScanInProgress = true;
+    var startText = _dtf('panel.discovery.bgScanStart', 'Searching nearby {name} ({km} km)…', { name: name, km: radiusKm });
+    _showBgScanProgress(startText);
+    if (typeof globalShowToast === 'function') {
+      globalShowToast(_dtf('panel.discovery.bgScanToastStart', '🧭 Searching nearby {name} within {km} km…', { name: name, km: radiusKm }), 'info');
+    }
+
+    return window.API.rpc('fetchNearbyLocations', lat, lon, true, radiusM, 'all')
+      .then(function (landmarks) {
+        if (!landmarks || !landmarks.length) {
+          _showBgScanProgress(_dtf('panel.discovery.bgScanNoResults', 'No nearby spots found around {name}.', { name: name }));
+          _hideBgScanProgress(2200);
+          return { started: true, added: 0, total: 0 };
+        }
+        var mergedResult = _mergeLandmarks(landmarks);
+        _savePlaces(mergedResult.places);
+        _emitDiscoveryChanged();
+        var added = mergedResult.added || 0;
+        var doneText = added > 0
+          ? (added === 1
+              ? _dtf('panel.discovery.bgScanDoneOne', 'Added 1 new spot near {name}.', { name: name })
+              : _dtf('panel.discovery.bgScanDoneMany', 'Added {count} new spots near {name}.', { count: added, name: name }))
+          : _dtf('panel.discovery.bgScanNoNew', 'No new spots found near {name}.', { name: name });
+        _showBgScanProgress(doneText);
+        _hideBgScanProgress(2600);
+        if (typeof globalShowToast === 'function') {
+          globalShowToast(added > 0 ? ('📍 ' + doneText) : ('ℹ️ ' + doneText), added > 0 ? 'success' : 'info');
+        }
+        return { started: true, added: added, total: landmarks.length };
+      })
+      .catch(function (err) {
+        console.warn('[DiscoveryPanel] Background scan failed:', err && err.message || err);
+        _showBgScanProgress(_discT('panel.discovery.bgScanFailed', 'Nearby search failed. You can try Search Near By later.'));
+        _hideBgScanProgress(2600);
+        if (typeof globalShowToast === 'function') {
+          globalShowToast(_discT('panel.discovery.bgScanFailedToast', '⚠️ Nearby discovery scan failed. Check your connection and try again.'), 'warning');
+        }
+        return { started: true, error: true };
+      })
+      .finally(function () {
+        _bgScanInProgress = false;
+      });
+  }
+
+  function _handleHomeLocationChanged(payload) {
+    try {
+      var home = _readHomeLocation();
+      if (payload && payload.coords && typeof payload.coords.lat === 'number') {
+        home = { lat: payload.coords.lat, lon: payload.coords.lon, name: payload.name || home.name || '' };
+      } else if (payload && typeof payload.lat === 'number') {
+        home = { lat: payload.lat, lon: payload.lon, name: payload.name || home.name || '' };
+      }
+      var key = _homeKey(home);
+      if (!key) return;
+      if (!_bgScanLastHomeKey) {
+        // Baseline on first observation: do not auto-scan existing/default state on boot.
+        _bgScanLastHomeKey = key;
+        return;
+      }
+      if (key === _bgScanLastHomeKey) return;
+      _bgScanLastHomeKey = key;
+      if (!_isDiscoveryPluginEnabled()) return;
+      runBackgroundHomeScan({ lat: home.lat, lon: home.lon, name: home.name, radiusKm: 10 });
+    } catch (_) {}
+  }
+
+  function _wireAutoScanOnHomeChange() {
+    if (_bgScanLocationWired) return;
+    _bgScanLocationWired = true;
+    try { _bgScanLastHomeKey = _homeKey(_readHomeLocation()); } catch (_) { _bgScanLastHomeKey = ''; }
+    try {
+      if (typeof window !== 'undefined' && window.globalLocationStore && typeof window.globalLocationStore.onChange === 'function') {
+        window.globalLocationStore.onChange(_handleHomeLocationChanged);
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.globalAppEventBus && typeof window.globalAppEventBus.on === 'function') {
+        window.globalAppEventBus.on('location:changed', _handleHomeLocationChanged);
+      }
+    } catch (_) {}
+  }
+
+  _wireAutoScanOnHomeChange();
+
+  // ═════════════════════════════════════════════════════════════════════
   // Export
   // ═════════════════════════════════════════════════════════════════════
 
@@ -2624,7 +2799,8 @@
     mount: mount,
     unmount: unmount,
     refresh: refresh,
-    getContent: function (props) { return _buildHtml(_readPlaces()); }
+    getContent: function (props) { return _buildHtml(_readPlaces()); },
+    runBackgroundHomeScan: runBackgroundHomeScan
   };
 
   if (typeof window !== 'undefined') {
