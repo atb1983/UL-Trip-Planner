@@ -2061,7 +2061,7 @@
       + (opts.max ? ' max="' + _escAttr(opts.max) + '"' : '')
       + (opts.required ? ' required aria-required="true"' : '')
       + ' />';
-    return '<label class="cp-field" for="' + id + '">'
+    return '<label class="cp-field' + (opts.wide ? ' cp-field--wide' : '') + '" for="' + id + '">'
       + '<span class="cp-field-l">' + ico + _esc(label) + '</span>' + input + '</label>';
   }
   /**
@@ -2149,7 +2149,7 @@
         + _metricPillField('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, ico: FIELD_ICO.distanceKm, unit: 'km' })
         + _metricPillField('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, ico: FIELD_ICO.elevationGain, unit: 'm' })
         + '</div>'
-        + _fieldHtml('description', 'panel.calendar.fieldDescription', 'Description', { maxlength: 2000, ico: FIELD_ICO.description })
+        + _fieldHtml('description', 'panel.calendar.fieldDescription', 'Description', { maxlength: 2000, ico: FIELD_ICO.description, wide: true })
         + (_notificationsPluginEnabled()
           ? '<label class="cp-field" for="cp-f-remind">'
             + '<span class="cp-field-l">' + _fieldIco(FIELD_ICO.remind) + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'

@@ -524,7 +524,11 @@
 
 /* One column on a phone, two when there is room: the fields are short and the
    dialog is narrow, so a fixed two-column grid would clip the date control. */
-.cp-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 12px; }
+/* `align-items: end` — controls in one row share a bottom edge even if one
+   label wraps to a second line (a localised label is longer than the English
+   it was checked with). Without it the taller item's input starts lower and
+   the row reads as misaligned (audit: field alignment/height consistency). */
+.cp-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 12px; align-items: end; }
 .cp-form-grid--primary {
   padding: 12px;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -537,12 +541,27 @@
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 12px;
   background: rgba(15, 23, 42, 0.18);
+  /* TWO fixed columns, not auto-fit: the details hold a full-width text field
+     followed by an even pair (Remind + Repeat). auto-fit gave three or four
+     columns on a wide dialog, so a two-item pair left a ragged half-empty
+     row and the pair stopped reading as a pair. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* A field that owns the whole row — the description text input, whose value
+   is long enough that sharing a column with a 3-option select was arbitrary. */
+.cp-field--wide { grid-column: 1 / -1; }
+@media (max-width: 520px) {
+  .cp-form-grid--more { grid-template-columns: minmax(0, 1fr); }
 }
 .cp-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cp-field-l {
   font-size: 11px; font-weight: 600; letter-spacing: 0.01em;
   color: var(--text-secondary, #9aa7b8);
   display: inline-flex; align-items: center;
+  /* ONE label block height. The icon and the text resolve to different
+     line-heights, so without this the gap between label and control differed
+     by a pixel between an icon field and a plain one. */
+  line-height: 14px; min-height: 14px;
 }
 /* The label's leading mark: inline SVG (UL_ICONS), never a font glyph — a
    machine with no emoji font drew a boxed hex code instead (user report).
@@ -596,7 +615,10 @@
    metric pills were 44px, so the Activity select and the pill beside it ended
    on different baselines in a row aligned on `end` (user report: wrong
    vertical alignment). 44px is also the touch-target floor. */
-.cp-form .cp-input { min-height: 44px; }
+.cp-form .cp-input { height: 44px; min-height: 44px; }
+/* A native date/select control carries its own intrinsic height; `height`
+   (not just `min-height`) is what makes every control in a row exactly 44px,
+   so the text inputs, the two selects and the date field share one edge. */
 
 /* Trip metrics row (TODO 772): Activity + distance/elevation pills side-by-side. */
 .cp-trip-metrics-row {
@@ -607,6 +629,11 @@
   align-items: end;
 }
 .cp-field--activity { min-width: 0; }
+/* One line per label in the metrics row: this row aligns its three controls on
+   their bottom edge, so a label that wraps in one column would start the row
+   at a different height in that column alone. */
+.cp-trip-metrics-row .cp-field-l,
+.cp-trip-metrics-row .cp-metric-pill-l { white-space: nowrap; }
 .cp-metric-pill-field {
   display: flex;
   flex-direction: column;
@@ -625,6 +652,7 @@
   /* 44px, not 40: the pill is a tap target the user aims at with a thumb, and
      the extra height also gives the number and the ▾ disc room to breathe
      (user request: "make it a bit bigger (height)"). */
+  height: 44px;
   min-height: 44px;
   padding: 6px 10px;
   background: rgba(255, 255, 255, 0.03);
@@ -643,7 +671,12 @@
   box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
 }
 .cp-metric-pill-main { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; }
-.cp-metric-pill-input {
+/* Scoped as `.cp-metric-pill .cp-metric-pill-input` on purpose: the input also
+   carries `.cp-input`, and `.cp-form .cp-input` (two classes) sets a 44px
+   height. A bare `.cp-metric-pill-input` (one class) lost that cascade, so the
+   inner input stayed 44px and made the pill 58px tall — taller than the select
+   beside it (audit: the row's controls did not share a height). */
+.cp-metric-pill .cp-metric-pill-input {
   flex: 1 1 auto;
   min-width: 0;
   width: 100%;
@@ -658,8 +691,8 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.cp-metric-pill-input:hover,
-.cp-metric-pill-input:focus-visible {
+.cp-metric-pill .cp-metric-pill-input:hover,
+.cp-metric-pill .cp-metric-pill-input:focus-visible {
   border: 0;
   background: transparent;
   box-shadow: none;
