@@ -62,6 +62,7 @@ const SMALL = { minFiles: 1, minSelectedCodepoints: 1, minInlineIconSvgs: 0, min
     stripRegexLiterals, collectSources, auditEmojiPresentation, APP_ROOTS,
     chromeIconProblems, isTextDefaultPictograph, isMigratedIcon,
     TEXT_DEFAULT_PICTOGRAPHS, MIGRATED_TO_SVG, findOrphanSelectors,
+    findForcedTextPresentation, TEXT_PRESENTATION_ALLOWED,
   } = audit;
   const tester = new SimpleTester();
 
@@ -253,6 +254,35 @@ const SMALL = { minFiles: 1, minSelectedCodepoints: 1, minInlineIconSvgs: 0, min
     const msg = orphan(`var s = svg || '';\uFE0F;`)[0] ? orphan(`var s = svg || '';\uFE0F;`)[0].message : '';
     t.assert(msg.includes('a.mjs:1'), 'the finding names the file and line');
     t.assert(/U\+FE0F/.test(msg), '…and says what the character is');
+  });
+
+  // ── rule 5: forcing TEXT presentation on an emoji (2026-11-12) ─────────
+  // The defect: the Trip Designer's suggested row muted its category emoji with
+  // `font-variant-emoji: text`, which asks for a TEXT glyph. 1F3D4 (mountain)
+  // has one, so it survived as a grey triangle; 1F680 (rocket) does not, and
+  // macOS drew the two-line boxed hex code — two chips broken, one looking
+  // intentional, which is why the cause stayed hidden. Same box as rule 1, from
+  // the other direction: grayscale() mutes an emoji without changing the glyph
+  // requested.
+  await tester.group('forcing text presentation on an emoji is a finding', (t) => {
+    const forced = (text) => emojiPresentationProblems([{ file: 'a.html', text }], SMALL)
+      .findings.filter((f) => f.kind === 'forced-text-emoji');
+
+    t.equal(forced('.pi { font-variant-emoji: text; }').length, 1,
+      'a plain declaration is a finding');
+    t.equal(forced('.pi { font-variant-emoji:text; }').length, 1,
+      '…whitespace around the colon does not hide it');
+    t.equal(forced('/* font-variant-emoji: text; */ .pi { color: red; }').length, 0,
+      'a mention in a comment is prose, not a declaration');
+    t.equal(forced(`${TEXT_PRESENTATION_ALLOWED[0]} { font-variant-emoji: text; }`).length, 0,
+      'the typographic-arrow exception passes');
+    t.equal(forced('#a .pi { font-size: 13px; filter: grayscale(1); }').length, 0,
+      'grayscale — the intended way to quiet an emoji — is not a finding');
+    const f = forced('.pi { font-variant-emoji: text; }')[0];
+    t.assert(f && /a\.html:1/.test(f.message), 'the finding names the file and line');
+    t.assert(f && /\.pi/.test(f.message), '…and the selector it applies to');
+    t.equal(findForcedTextPresentation('.a { color: red; }\n.b { font-variant-emoji: text; }')[0].line, 2,
+      'the reported line is the declaration, not the file start');
   });
 
   // ── the real tree ──────────────────────────────────────────────────────

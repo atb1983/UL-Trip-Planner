@@ -335,7 +335,7 @@
           + '<div class="wg-card-info">'
           + '<div class="wg-card-name">' + _wLabel(w) + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(_wDesc(w)) + '</div>'
-          + '<div class="wg-card-preview-hint" aria-hidden="true"><span class="wg-card-preview-ico">👁</span> ' + S.t('widget.gallery.clickToPreview', 'Click to preview') + '</div>'
+          + '<div class="wg-card-preview-hint" aria-hidden="true"><span class="wg-card-preview-ico">' + ((window.UL_ICONS || {}).svgEye || '') + '</span> ' + S.t('widget.gallery.clickToPreview', 'Click to preview') + '</div>'
           + '</div>'
           + '</div>'
           + _buildScopesBlock(w, visState, locked)

@@ -383,6 +383,52 @@ export function findOrphanSelectors(text, { isHtml = false } = {}) {
 }
 
 /**
+ * Selectors allowed to force `font-variant-emoji: text`.
+ *
+ * Text presentation is a request for a TEXT glyph, so it is only safe where the
+ * character actually has one. A typographic arrow (`↻`, `→`) does; it is not an
+ * emoji at all, so the declaration just stops an engine from swapping it for
+ * one. Everything else in an icon slot is an EMOJI-ONLY codepoint (U+1F680
+ * ROCKET, U+1F4C5 CALENDAR, U+23F0 ALARM CLOCK · Emoji_Presentation=Yes): no
+ * font on the machine carries a text glyph, and the platform answers with the
+ * two-line boxed hex code the user reported — the same box, reached from the
+ * other direction. Quiet an emoji with `filter: grayscale(1)` instead, which
+ * mutes the colour sticker without changing which glyph is requested.
+ */
+export const TEXT_PRESENTATION_ALLOWED = ['.td-suggested-refresh-ico'];
+
+/**
+ * Rule 5: a `font-variant-emoji: text` declaration outside the allowlist.
+ *
+ * This is the inverse of rule 1: rule 1 stops a text-default pictograph from
+ * being asked for as TEXT, this stops an emoji-only pictograph from being asked
+ * for as TEXT. Both end in the same boxed hex glyph. Returns
+ * `{ line, selector }[]`; comments are stripped first, so a prose mention of the
+ * property is not a finding.
+ */
+export function findForcedTextPresentation(text, { isHtml = false } = {}) {
+  const clean = stripComments(text, isHtml);
+  const out = [];
+  const re = /font-variant-emoji\s*:\s*text\b/g;
+  let m;
+  while ((m = re.exec(clean))) {
+    const line = clean.slice(0, m.index).split('\n').length;
+    const brace = clean.lastIndexOf('{', m.index);
+    let selector = '(unknown) ';
+    if (brace !== -1) {
+      const boundary = Math.max(
+        clean.lastIndexOf('}', brace - 1),
+        clean.lastIndexOf(';', brace - 1)
+      );
+      selector = clean.slice(boundary + 1, brace).trim().split('\n').pop().trim();
+    }
+    if (TEXT_PRESENTATION_ALLOWED.some((allowed) => selector.indexOf(allowed) !== -1)) continue;
+    out.push({ line, selector });
+  }
+  return out;
+}
+
+/**
  * Rule 3: a text-default pictograph standing alone between `>` and `<` is an
  * icon position — it must be inline SVG, not a font glyph. Returns
  * `{ findings, inlineIconCount }`; the count is the blindness floor's evidence
@@ -486,6 +532,19 @@ export function emojiPresentationProblems(sources, opts = {}) {
           + `it selects the presentation of a character that is not there. In rendered copy it is invisible; in an `
           + `accessible name (a slot that is not aria-hidden) it is announced as an empty glyph. Delete it, or put it `
           + `on the pictograph it belongs to.`,
+      });
+    }
+  }
+
+  // ── forcing TEXT presentation on an emoji is a box generator (rule 5) ──
+  for (const { file, text } of sources) {
+    for (const hit of findForcedTextPresentation(text, { isHtml: /\.html$/.test(file) })) {
+      findings.push({
+        kind: 'forced-text-emoji',
+        message: `${file}:${hit.line}: \`font-variant-emoji: text\` on ${JSON.stringify(hit.selector)} asks the font stack for a TEXT glyph. `
+          + 'Emoji-only codepoints have no text glyph, so the platform draws the boxed hex code instead (user-reported). '
+          + 'Quiet the glyph with `filter: grayscale(1)` — or use inline SVG — and keep text presentation only for typographic characters, '
+          + `as ${TEXT_PRESENTATION_ALLOWED.join(', ')} does.`,
       });
     }
   }

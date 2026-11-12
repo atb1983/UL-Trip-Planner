@@ -417,7 +417,7 @@
     if (place.isFavourite) chips.push('★ ' + _escPh(_t('placeDetails.favourite', 'Saved in favourites')));
     if (place.country) chips.push(_escPh(place.country));
     if (place.elevation) chips.push('⛰ ' + _escPh(place.elevation));
-    if (place.hasCoords && place.mapEnabled) chips.push('🗺 ' + _escPh(_t('placeDetails.mapAvailable', 'Map preview available')));
+    if (place.hasCoords && place.mapEnabled) chips.push('🗺️ ' + _escPh(_t('placeDetails.mapAvailable', 'Map preview available')));
     if (!chips.length) return '';
     var out = '<div class="location-detail-chips" style="display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 0;">';
     for (var i = 0; i < chips.length; i++) {
