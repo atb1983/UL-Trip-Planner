@@ -1366,16 +1366,12 @@
         // presence-based inline detection mount the fullscreen picker map
         // into that hidden container — nothing visible. Force the true
         // fullscreen modal so the 🌍 button actually shows the map.
-        // pick: the fullscreen map is a real picker — the user taps to drop
-        // the pin and presses ✓ Confirm. It centers on the already-validated
-        // location when there is one; with no coords, MapView opens at the
-        // default view and tries the user's live GPS position.
+        // pick: open clean each time (no previously selected/picked point),
+        // but let MapView try the user's live location for context.
         window.MapService.open({
           mode: 'single',
           pick: true,
           forceModal: true,
-          lat: (typeof state.lat === 'number' && !isNaN(state.lat)) ? state.lat : undefined,
-          lon: (typeof state.lon === 'number' && !isNaN(state.lon)) ? state.lon : undefined,
           name: _t('setlocation.mapHint', 'Tap the map to drop your pin, then Confirm')
         });
       }
