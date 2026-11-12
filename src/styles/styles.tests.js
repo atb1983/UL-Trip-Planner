@@ -130,6 +130,28 @@ const missingBase = [...seenPrimitives].filter((p) => !topLevelPrimitives.has(p)
 assert(missingBase.length === 0,
   `shared primitives need a top-level declaration (a leaked at-rule scopes them away): ${missingBase.join(' | ')}`);
 
+// ── 10. The stacks the app OWNS name the system emoji fonts ──
+// Inter and Sora are self-hosted and now actually load (the WOFF2 format fix),
+// so they are asked for every glyph first. When neither carries a pictograph
+// the engine walks the rest of the list, and a generic `sans-serif` tail can
+// resolve to a TEXT font and draw the platform's boxed-hex last resort — the
+// emoji users reported as "wrong, it didn't happen before". Naming the emoji
+// families keeps emoji rendering through the emoji font whatever the text
+// family does. Two stacks need it: the body (everything inherits it) and the
+// shared modal card, which sets its OWN family and so cannot inherit the body
+// fallback — which is why dialogs boxed the glyph while the page behind them
+// drew it.
+const bodyRule = (rules((partials.find((p) => p.name === '_base.css') || {}).css || '')
+  .find((r) => r.sel === 'body') || {}).body || '';
+assert(/'Apple Color Emoji'/.test(bodyRule),
+  'the body font stack names the system emoji families after the text families');
+const modalRule = (rules((partials.find((p) => p.name === '_overrides.css') || {}).css || '')
+  .filter((r) => r.sel === '.shared-modal-card')
+  .map((r) => r.body)
+  .find((b) => /font-family/.test(b)) || '');
+assert(/'Apple Color Emoji'/.test(modalRule),
+  'the shared modal card stack names them too (it sets its own family)');
+
 // ── 1. No unscoped form-control element rule may set a non-zero margin ──
 const marginLeaks = [];
 for (const { name, css } of partials) {
