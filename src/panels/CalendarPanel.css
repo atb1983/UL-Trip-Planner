@@ -599,7 +599,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  /* 44px, not 40: the pill is a tap target the user aims at with a thumb, and
+     the extra height also gives the number and the ▾ disc room to breathe
+     (user request: "make it a bit bigger (height)"). */
+  min-height: 44px;
   padding: 6px 10px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -651,9 +654,9 @@
   line-height: 1;
   padding: 0;
   margin-left: 4px;
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
