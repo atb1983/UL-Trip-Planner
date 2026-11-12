@@ -267,6 +267,15 @@ svgTrash: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" 
       + '<path d="M3.5 10h17"></path><path d="M8 3v4"></path><path d="M16 3v4"></path></svg>',
     svgFlag: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>',
+    // The designer summary's remaining two rows (start point, crew). Same
+    // rule as the calendar/flag pair above: a pictograph standing ALONE in an
+    // icon box is chrome, and chrome must not ask a font for a glyph. 📍 and
+    // 👤 are both Emoji_Presentation=Yes, so on a machine with no emoji font
+    // the platform answers with its last-resort boxed hex code.
+    svgPin: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>',
+    svgUser: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<circle cx="12" cy="8" r="3.5"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>',
     // ── Calendar event form marks (user report: the field icons drew the
     //    platform's boxed hex code on a machine with no emoji font). Each of
     //    these replaces a pictograph that stood ALONE in an icon position, so

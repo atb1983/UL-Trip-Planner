@@ -2758,6 +2758,17 @@ async function runTests() {
       return true;
     });
     t.assert(ordered, 'SUMMARY_TEMPLATE rows ordered: Where → What → Who → When → Details (distance last)');
+    // Marks are chrome, so every row's icon box carries an inline SVG glyph
+    // from UL_ICONS — never an emoji pictograph the platform may render as a
+    // boxed hex code (user request 2026-11-12: 📍/🏁/👤/📅/⏱/📏).
+    ['origin', 'destination', 'activity', 'crew', 'start', 'duration', 'distance', 'elevation'].forEach(function (f) {
+      const rowStart = tpl.indexOf('data-field="' + f + '"');
+      const row = tpl.slice(rowStart, tpl.indexOf('</div>', rowStart));
+      t.assert(/sr-ico">\$\{\(window\.UL_ICONS \|\| \{\}\)\.svg[A-Za-z]+/.test(row),
+        'summary row "' + f + '" takes its mark from UL_ICONS (inline SVG)');
+    });
+    t.assert(!/sr-ico">[^<]*[📍🏁👤📅⏱📏]/u.test(tpl),
+      'SUMMARY_TEMPLATE carries no emoji pictograph inside .sr-ico');
     // Row/dial match (user report): tdRefreshTripSummary looks a row up as
     // 'insp-sum-' + field.key, so a row whose status bind id drifts from its
     // own data-field is NEVER hydrated — the destination row shipped as
@@ -8691,6 +8702,13 @@ async function runTests() {
     t.assert(html.indexOf('td-risk-card') !== -1 && html.indexOf('id="td-env-risks-toggle"') !== -1
       && html.indexOf('td-sec-chevron') !== -1,
       'risks render inside a card with the shared chevron toggle header');
+    // User request 2026-11-12: the card's own mark is the stroke SVG flag, not
+    // 🚩 — an icon box must not depend on a platform emoji font. Asserted on
+    // the SOURCE because this sandbox never loads the UiKit registry, so
+    // window.UL_ICONS is empty here and the interpolated glyph is ''.
+    const tdStateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    t.assert(/<span class="br-chip" aria-hidden="true">\$\{\(window\.UL_ICONS \|\| \{\}\)\.svgFlag/.test(tdStateSrc),
+      'the risks header mark is UL_ICONS.svgFlag, not a 🚩 glyph');
 
     // Toggle behavior: clicking the header collapses the card body and
     // syncs aria-expanded; clicking again expands.
@@ -18352,6 +18370,11 @@ async function runTests() {
     t.assert(rowHtml.indexOf('data-wam-expand="Score"') !== -1
       && rowHtml.indexOf('wam-expand-ico') !== -1,
       'score head carries the canonical ⛶ expand control (data-wam-expand="Score")');
+    // Same rule as Quick Risks: the score card's mark is stroke SVG (chart),
+    // not the 📊 emoji. Source assertion for the same reason as the risks one.
+    const tdStateSrc2 = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    t.assert(/<span class="br-chip" aria-hidden="true">\$\{\(window\.UL_ICONS \|\| \{\}\)\.svgChart/.test(tdStateSrc2),
+      'the score header mark is UL_ICONS.svgChart, not a 📊 glyph');
     t.assert(rowHtml.indexOf('br-card-toggle') === -1,
       'and no nested toggle button sits inside the role=button head');
     // …and the head is WIRED by the render pass, not merely marked up: the
