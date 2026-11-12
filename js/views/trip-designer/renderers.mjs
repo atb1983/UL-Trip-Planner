@@ -832,6 +832,15 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   var fresh = card.querySelector('#td-env-loc-row');
   if (!fresh) return;
   var textEl = card.querySelector('[data-bind="env-fresh-text"]');
+  var iconEl = card.querySelector('#td-env-fresh-ico');
+  // The pin and the place text are ONE statement: show the pin only when this
+  // line actually names a place. A dash (nothing to preview), an empty line
+  // (the pressed chip states the place) and a chip-owned label all leave it
+  // hidden, so the icon can never sit beside words it does not describe.
+  var setFreshText = function (txt, showIcon) {
+    if (textEl) textEl.textContent = txt;
+    if (iconEl) iconEl.hidden = !showIcon;
+  };
   var badge = card.querySelector('#td-env-stale-badge');
   // The head's PERSISTENT refresh control (user request). Same action as the
   // chip — `_tdEnvDoRefresh` — but a different STATEMENT: the chip says the data
@@ -846,7 +855,7 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     // a neutral location line.
     fresh.hidden = false;
     fresh.className = 'td-env-loc-row td-env-fresh';
-    if (textEl) textEl.textContent = '\u2014';
+    setFreshText('\u2014', false);
     if (badge) badge.hidden = true;
     // A refresh of nothing is not a control: no start date means no trip window
     // and no origin means no place, so there is nothing this could fetch.
@@ -1033,11 +1042,10 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     }
     // A STATUS outranks the place in every mode ("No forecast yet" is why the
     // strip is hidden), and it rides the place only when no chip states it.
-    if (label) {
-      textEl.textContent = hasChoice ? label : (label + ' · ' + (loc || '—'));
-    } else {
-      textEl.textContent = hasChoice ? '' : (loc || '—');
-    }
+    var freshTxt = label
+      ? (hasChoice ? label : (label + ' · ' + (loc || '—')))
+      : (hasChoice ? '' : (loc || '—'));
+    setFreshText(freshTxt, !!(loc && freshTxt && freshTxt !== '\u2014'));
   }
 };
 
