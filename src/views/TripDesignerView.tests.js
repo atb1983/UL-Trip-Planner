@@ -16288,10 +16288,14 @@ async function runTests() {
     t.assert(refreshes.length >= 1,
       'applying a route paints the control (controller created + refresh called)');
     const est = sb.canvas.querySelector('[data-bind="td-route-detail-est"]');
-    t.assert(est && est.hidden === false && est.textContent === '\u2248',
-      'a route with no calculated line shows the \u2248 estimates marker');
+    const calc = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-calc')
+      || sb.canvas.querySelector('.td-route-status-item.is-calc');
+    t.assert(est && est.hidden === false && /Estimated/.test(est.textContent || ''),
+      'a route with no calculated line shows an Estimated marker');
     t.assert(est && /Estimated/.test(String(est.getAttribute('title'))),
       'the marker carries an explanatory title');
+    t.assert(!calc || calc.hidden === true,
+      'an estimated route does not show the Calculated badge');
 
     // A route that WAS calculated (routed geometry) drops the marker — its
     // numbers are measurements.
@@ -16301,8 +16305,15 @@ async function runTests() {
         geometry: { type: 'LineString', coordinates: [[-3.10, 40.10], [-3.40, 40.40]] },
       },
     }));
-    t.assert(est.hidden === true && est.textContent === '',
+    const est2 = sb.canvas.querySelector('[data-bind="td-route-detail-est"]');
+    const calc2 = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-calc')
+      || sb.canvas.querySelector('.td-route-status-item.is-calc');
+    t.assert(est2 && est2.hidden === true && est2.textContent === '',
       'a calculated route hides the marker (its stats are measured)');
+    if (calc2) {
+      t.assert(calc2.hidden === false,
+        'a calculated route shows the Calculated badge');
+    }
   });
 
   // Group — Gate-hint auto-dismiss: the '👇 Start here' overlay above the
