@@ -896,21 +896,27 @@
     }
     var distText = minDist != null ? (minDist + ' km') : '—';
 
+    // Every visible string below is localized through the panel's own `_ft`
+    // helper: the digest is what a Spanish user sees after tapping the
+    // Favourites rail tab, so titles, labels and the CTA must not fall back
+    // to English (AGENTS §5.5).
     var html = '<div class="panel-condensed panel-hero-tint--pink">' +
       '<div class="panel-condensed-header fav-condensed-header">' +
         '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('favourites', '⭐') : '⭐') + '</div>' +
         '<div class="fav-condensed-header-text">' +
-          '<div class="panel-condensed-title">' + S.t('panel.favourites.condensedTitle', 'Saved Favourites') + '</div>' +
-          '<div class="panel-condensed-sub">' + (hasHome ? '📍 ' + _esc(home.name) + ' · ' + total + ' saved locations' : 'Set your home base to add favourites') + '</div>' +
+          '<div class="panel-condensed-title">' + _ft('panel.favourites.condensedTitle', 'Saved Favourites') + '</div>' +
+          '<div class="panel-condensed-sub">' + (hasHome
+            ? '📍 ' + _esc(_ftf('panel.favourites.condensedHomeSub', '{name} · {count} saved locations', { name: home.name || _ft('panel.favourites.homeBase', 'Home Base'), count: total }))
+            : _esc(_ft('panel.favourites.condensedNoHome', 'Set your home base to add favourites'))) + '</div>' +
         '</div>' +
       '</div>' +
       '<div class="panel-mini-stats">' +
-        '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">Saved</div></div>' +
-        '<div class="panel-mini-stat"><div class="v v--accent">' + distText + '</div><div class="l">Nearest</div></div>' +
-        '<div class="panel-mini-stat"><div class="v v--warning">' + _countCategories(places) + '</div><div class="l">Categories</div></div>' +
+        '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">' + _esc(_ft('panel.favourites.condensedSaved', 'Saved')) + '</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--accent">' + _esc(distText) + '</div><div class="l">' + _esc(_ft('panel.favourites.condensedNearest', 'Nearest')) + '</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--warning">' + _countCategories(places) + '</div><div class="l">' + _esc(_ft('panel.favourites.condensedCategories', 'Categories')) + '</div></div>' +
       '</div>' +
       '<div class="panel-featured">' +
-        '<div class="panel-featured-title">Featured Places</div>';
+        '<div class="panel-featured-title">' + _esc(_ft('panel.favourites.featuredPlaces', 'Featured Places')) + '</div>';
     for (var k = 0; k < Math.min(places.length, 4); k++) {
       var p = places[k];
       var ico = CAT_EMOJI[p.category] || '📍';
@@ -919,7 +925,14 @@
       var fIcoStyle = fHasImg
         ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"'
         : '';
-      html += '<div class="panel-featured-item fav-v2-card-item" data-fav-idx="' + k + '">' +
+      // A digest row is a keyboard target, exactly like its full-grid twin:
+      // `_wireListInteractions` already activates `.fav-v2-card-item` by
+      // `data-id` on click AND on Enter/Space, so the row only needs the id,
+      // the button role and an accessible name.
+      var rowLabel = _ftf('panel.fav.viewPlace', 'View {name}', { name: p.name || _ft('panel.favourites.untitled', 'Untitled place') });
+      html += '<div class="panel-featured-item fav-v2-card-item" data-fav-idx="' + k + '"' +
+        ' data-id="' + _esc(p.id || '') + '" role="button" tabindex="0"' +
+        ' aria-label="' + _esc(rowLabel) + '">' +
         '<div class="panel-featured-ico' + (fHasImg ? ' panel-featured-ico-img' : '') + '"' + fIcoStyle + '>' + (fHasImg ? '' : ico) + '</div>' +
         '<div class="panel-featured-body">' +
           '<div class="panel-featured-name">' + _esc(p.name) + '</div>' +
@@ -930,7 +943,7 @@
       '</div>';
     }
     html += '</div>' +
-      '<button type="button" class="panel-open-full-btn" id="favourites-panel-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⤶</span> Open Favourites Gallery (' + total + ')</button>' +
+      '<button type="button" class="panel-open-full-btn" id="favourites-panel-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⤶</span> ' + _esc(_ftf('panel.favourites.openFull', 'Open Favourites Gallery ({count})', { count: total })) + '</button>' +
     '</div>';
     return html;
   }

@@ -549,6 +549,84 @@
     display: none;
   }
 
+  /* Condensed-only meta strip: the panel's own "available offline / local
+     summary / cached" line and the plugin that owns the surface, combined
+     into ONE tappable row at the bottom of the drawer. Tapping it opens
+     Preferences → Extensions and flashes that plugin's tile.
+
+     A SIBLING of .rail-sheet-foot rather than a child: the foot belongs to
+     panels whose registration says `footer: true` (the meal planner's
+     actions) and must stay usable in fullscreen, while this strip is
+     condensed chrome and disappears when the sheet expands. */
+  .rail-sheet-meta {
+    flex: 0 0 auto;
+    margin: 0 12px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .rail-sheet-meta[hidden] {
+    display: none;
+  }
+
+  .sheet-meta-btn {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text-secondary, #94a3b8);
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sheet-meta-btn:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .sheet-meta-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .sheet-meta-status {
+    color: var(--text-tertiary, #64748b);
+  }
+
+  .sheet-meta-credit {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .sheet-meta-credit::after {
+    content: "\203A";
+    color: var(--text-tertiary, #64748b);
+  }
+
+  /* The shared credit rule below adds a card margin; inside the meta row it
+     is plain text, not its own card. */
+  .rail-sheet-meta .sheet-plugin-credit {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .rail-sheet-wrapper.fullscreen .rail-sheet-meta {
+    display: none;
+  }
+
   /* Full-widget plugin attribution (user request): a quiet footer under
      the sheet body saying which plugin owns the mounted Full widget
      (InspectorSlot._applyPluginAttribution — e.g. "Weather plugin" on

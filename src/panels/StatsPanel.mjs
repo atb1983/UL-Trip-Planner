@@ -914,10 +914,13 @@ function _spDist(km) {
     // Mini metrics (3-across) — only when they are real readings. A row of
     // 0 / 0 / 0.0 above the empty state read as data that had failed to load.
     if (hasData) {
-      html += '<div class="stats-condensed-metrics">'
-        + '<div class="stats-condensed-metric stats-cm-cyan"><div class="stats-cm-val stats-cm-val-cyan">' + stats.tripsCount + '</div><div class="stats-cm-lbl">' + _t('panel.stats.trips', 'Trips') + '</div></div>'
-        + '<div class="stats-condensed-metric stats-cm-green"><div class="stats-cm-val stats-cm-val-green">' + stats.totalDistance + '</div><div class="stats-cm-lbl">' + _t('panel.stats.km', 'Km') + '</div></div>'
-        + '<div class="stats-condensed-metric stats-cm-amber"><div class="stats-cm-val stats-cm-val-amber">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="stats-cm-lbl">' + _t('panel.stats.baseWt', 'Base kg') + '</div></div>'
+      // Shared 3-up metric row (.panel-mini-stats) — the same primitive
+      // Favourites, Discovery, Calendar and Celestial render, instead of a
+      // panel-private copy of the same tile.
+      html += '<div class="panel-mini-stats">'
+        + '<div class="panel-mini-stat"><div class="v v--accent">' + stats.tripsCount + '</div><div class="l">' + _t('panel.stats.trips', 'Trips') + '</div></div>'
+        + '<div class="panel-mini-stat"><div class="v">' + stats.totalDistance + '</div><div class="l">' + _t('panel.stats.km', 'Km') + '</div></div>'
+        + '<div class="panel-mini-stat"><div class="v v--warning">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="l">' + _t('panel.stats.baseWt', 'Base kg') + '</div></div>'
         + '</div>';
     }
 
