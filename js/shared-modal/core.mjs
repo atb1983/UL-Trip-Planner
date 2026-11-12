@@ -126,7 +126,7 @@
  * src/controllers/ModalsController.html. They MUST stay byte-identical.
  * `scripts/sync-esm-mirrors.mjs` (Phase 51 PR-N2 sibling) +
  * `vite.config.mjs`'s `staticFilesPlugin` (recursive over `js/`
- * since PR-N1) keep the mirrors in lockstep; a `npm run build:legacy`
+ * since PR-N1) keep the mirrors in lockstep; an `npm run build`
  * run is sufficient to keep them in sync.
  */
 

@@ -51,7 +51,7 @@
  *
  * Skipped paths (always):
  *   - node_modules/, .git/, .kilo/    (not project source)
- *   - public/index.html               (the bundle; covered by build:legacy)
+ *   - public/index.html               (the bundle; covered by npm run build)
  */
 
 import { readFile, readdir } from 'node:fs/promises';

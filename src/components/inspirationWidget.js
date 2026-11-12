@@ -48,7 +48,7 @@
   // functions are still defined. The card renders "no ideas match"
   // instead of a JS error storm.
   if (!window.UNSPLASH_ASSETS) {
-    console.error('[src/legacy/Component_Inspiration] window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`. Falling back to empty pools; inspiration card will render with no ideas.');
+    console.error('[src/legacy/Component_Inspiration] window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build`. Falling back to empty pools; inspiration card will render with no ideas.');
     window.UNSPLASH_ASSETS = {};
   }
   // _UAL is the spec-sheet read path; the rest of this IIFE consumes
