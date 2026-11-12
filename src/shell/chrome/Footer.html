@@ -466,11 +466,11 @@
     align-self: center !important;
   }
 
-  /* "Report issue or feature" button — the one interactive element in
-     the 28px footer strip. Sub-44px by design (documented chrome
-     exception, same as the topbar); hover + focus-visible states carry
-     the affordance and the tappable area spans the full strip height. */
-  #shell-footer .footer-report {
+  /* Footer action buttons — compact interactive elements in the 28px strip.
+     Sub-44px by design (documented chrome exception, same as the topbar);
+     hover + focus-visible states carry the affordance. */
+  #shell-footer .footer-report,
+  #shell-footer .footer-support {
     display: inline-flex !important;
     align-items: center !important;
     gap: 5px !important;
@@ -490,27 +490,32 @@
     transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease !important;
   }
 
-  #shell-footer .footer-report:hover {
+  #shell-footer .footer-report:hover,
+  #shell-footer .footer-support:hover {
     background: color-mix(in srgb, var(--shell-chroma, #2ecc71) 14%, transparent) !important;
     border-color: color-mix(in srgb, var(--shell-chroma, #2ecc71) 45%, transparent) !important;
     color: #fff !important;
   }
 
-  #shell-footer .footer-report:focus-visible {
+  #shell-footer .footer-report:focus-visible,
+  #shell-footer .footer-support:focus-visible {
     outline: 2px solid var(--shell-chroma, #2ecc71) !important;
     outline-offset: 1px !important;
   }
 
-  #shell-footer .footer-report:active {
+  #shell-footer .footer-report:active,
+  #shell-footer .footer-support:active {
     transform: translateY(1px) !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    #shell-footer .footer-report {
+    #shell-footer .footer-report,
+    #shell-footer .footer-support {
       transition: none !important;
     }
 
-    #shell-footer .footer-report:active {
+    #shell-footer .footer-report:active,
+    #shell-footer .footer-support:active {
       transform: none !important;
     }
   }
