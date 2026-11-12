@@ -459,7 +459,23 @@
   }
   function _plannedResolvedLogged(trip, occDateKey, existingLogIds) {
     if (!trip || typeof trip !== 'object') return false;
-    if (trip.recurrence && trip.recurrence.freq && occDateKey) return _plannedOccurrenceLinked(trip, occDateKey, existingLogIds);
+    if (trip.recurrence && trip.recurrence.freq) {
+      if (occDateKey) return _plannedOccurrenceLinked(trip, occDateKey, existingLogIds);
+      // A series is never hidden as a whole by one occurrence's status.
+      return trip.linkedLogId ? _logIdExists(trip.linkedLogId, existingLogIds) : false;
+    }
+    // A plan the user has STARTED or FINISHED is no longer an upcoming event:
+    // the live draft row or the logged row is its representation now. Counting
+    // it as "Planned" too painted one trip twice — a Logged row on the day it
+    // ran and an "Upcoming · Planned" row on the date it was originally written
+    // for (user report 2026-11-12: "both are the same trip"). This does not
+    // depend on the link resolving: the status IS the answer.
+    var st = String(trip.status || '').trim();
+    if (st === 'completed') return true;
+    // "inProgress" alone is not proof the trip is still on screen: an abandoned
+    // run leaves the flag behind, and erasing the event would be worse than the
+    // duplicate this fixes. It stands down only while a trip is actually live.
+    if ((st === 'inProgress' || st === 'active') && _readActiveTripIdentity().active) return true;
     if (trip.linkedLogId) return _logIdExists(trip.linkedLogId, existingLogIds);
     return false;
   }
@@ -606,7 +622,21 @@
         if (lid) existingLogIds[lid] = true;
       }
     } catch (_) {}
-    for (var i = 0; i < trips.length; i++) _planRecord(trips[i], false, TC, out, seen, existingLogIds);
+    for (var i = 0; i < trips.length; i++) {
+      var rowStart = out.length;
+      _planRecord(trips[i], false, TC, out, seen, existingLogIds);
+      // Register the identity each ROW carries — including the fallback
+      // "name@day" id a history record without its own id gets. A planned
+      // record's `linkedLogId` is written from the archive entry, and the row
+      // id is what the calendar has to match it against; collecting only
+      // `id`/`tripId`/`_id` left such a record's link unresolvable, so the
+      // planned row survived beside the logged one (user report 2026-11-12).
+      for (var ri = rowStart; ri < out.length; ri++) {
+        if (!out[ri]) continue;
+        if (out[ri].id) existingLogIds[String(out[ri].id)] = true;
+        if (out[ri].baseId) existingLogIds[String(out[ri].baseId)] = true;
+      }
+    }
     var future = _plannedRecords();
     for (var f = 0; f < future.length; f++) _planRecord(future[f], true, TC, out, seen, existingLogIds);
 

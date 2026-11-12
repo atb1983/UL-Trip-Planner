@@ -1809,6 +1809,77 @@ async function runActiveTripRowTests(t) {
     'a link id pointing at another trip vetoes the name fallback');
 }
 
+// ── one started trip is ONE agenda row ──────────────────────────────────────
+// Report 2026-11-12: a trip started from its calendar event appeared twice —
+// the logged trip on the day it ran (Logged) and the planned event on its
+// original date (Upcoming · Planned). The plan's own status is the answer:
+// once it is inProgress/completed it is no longer an upcoming event. A link
+// whose log id could not be found in the records' ids also defeated the
+// dedupe, so an id-less history record (its row id is the fallback
+// "name@day") is covered too.
+async function runStartedPlanDedupeTests(t) {
+  const TODAY = new Date('2026-11-12');
+  const base = { 'calendar.state': { view: 'agenda', month: '2026-11', status: 'all' } };
+  const bodyOf = (win) => {
+    const slot = buildSlot();
+    win.CalendarPanel.mount(slot);
+    return slot.querySelector('[data-cp-body]')._html;
+  };
+  const rowsOf = (html) => html.match(/<li class="cp-agenda-row[\s\S]*?<\/li>/g) || [];
+
+  // The reported pair: a logged trip today plus the plan it was started from,
+  // still sitting on the date it was written for.
+  const { win } = buildSandbox({
+    storage: Object.assign({}, base, {
+      td_trips: JSON.stringify([{ id: 'log-1', tripName: 'Day Trip in madrid', startDate: '2026-11-12', durationDays: 1 }]),
+    }),
+    overrides: { fixedToday: TODAY },
+  });
+  win.PlannedTrips = { list: () => [{ id: 'pt-1', name: 'Training', startDate: '2026-11-14', type: 'training', status: 'completed', linkedLogId: 'log-1' }] };
+  const rows = rowsOf(bodyOf(win));
+  t.assert(rows.length === 1,
+    'a finished plan paints no second row beside its logged trip (got ' + rows.length + ')');
+  t.assert(rows.length === 1 && /Logged/.test(rows[0]), 'and the row that remains is the logged one');
+
+  // Started and RUNNING is the same rule: the live trip row is the event.
+  const live = buildSandbox({
+    storage: Object.assign({}, base, { td_active_trip_confirm_state: JSON.stringify({ tripState: 'active' }) }),
+    overrides: { fixedToday: TODAY },
+  }).win;
+  live.PlannedTrips = { list: () => [{ id: 'pt-2', name: 'Training', startDate: '2026-11-14', status: 'inProgress' }] };
+  const liveRows = rowsOf(bodyOf(live));
+  t.assert(liveRows.length === 0,
+    'a plan whose trip is running is not offered as an upcoming event (got ' + liveRows.length + ')');
+
+  // …but an ABANDONED start leaves the flag behind. Erasing the event would be
+  // worse than the duplicate: with no live trip it comes back to the agenda.
+  const abandoned = buildSandbox({ storage: Object.assign({}, base, {}), overrides: { fixedToday: TODAY } }).win;
+  abandoned.PlannedTrips = { list: () => [{ id: 'pt-2b', name: 'Training', startDate: '2026-11-14', status: 'inProgress' }] };
+  const abandonedRows = rowsOf(bodyOf(abandoned));
+  t.assert(abandonedRows.length === 1,
+    'a started-then-abandoned plan is still on the agenda (got ' + abandonedRows.length + ')');
+
+  // A plan nobody started is still an event.
+  const planned = buildSandbox({ storage: Object.assign({}, base, {}), overrides: { fixedToday: TODAY } }).win;
+  planned.PlannedTrips = { list: () => [{ id: 'pt-3', name: 'Training', startDate: '2026-11-14', status: 'planned' }] };
+  const plannedRows = rowsOf(bodyOf(planned));
+  t.assert(plannedRows.length === 1 && /Planned/.test(plannedRows[0]),
+    'an untouched plan still shows as Planned');
+
+  // A history record with NO id (its row id is the fallback "name@day") still
+  // resolves the link the finish path wrote.
+  const noId = buildSandbox({
+    storage: Object.assign({}, base, {
+      td_trips: JSON.stringify([{ tripName: 'Day Trip in madrid', startDate: '2026-11-12', durationDays: 1 }]),
+    }),
+    overrides: { fixedToday: TODAY },
+  }).win;
+  noId.PlannedTrips = { list: () => [{ id: 'pt-4', name: 'Training', startDate: '2026-11-14', status: 'planned', linkedLogId: 'Day Trip in madrid@2026-11-12' }] };
+  const noIdRows = rowsOf(bodyOf(noId));
+  t.assert(noIdRows.length === 1,
+    'a link to an id-less history record is matched by the row id it actually has (got ' + noIdRows.length + ')');
+}
+
 // ── entry point ──────────────────────────────────────────────────────────────
 
 async function run() {
@@ -1827,6 +1898,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: dual-locale parity', runLocaleTests);
   await tester.group('CalendarPanel.mjs: guest widget contract', runGuestWidgetTests);
   await tester.group('CalendarPanel.mjs: a full-view request opens the calendar, not the digest', runOpenExpandedTests);
+  await tester.group('CalendarPanel.mjs: one started trip is one agenda row', runStartedPlanDedupeTests);
   await tester.group('CalendarPanel.mjs: the running trip is resumable from its agenda row', runActiveTripRowTests);
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
   await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
