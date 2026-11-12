@@ -609,11 +609,21 @@ function buildEvents(d) {
   ev.push(actualStart
     ? { time: actual.startIso, ico: '🚀', title: actualStart.title, sub: actualStart.tip, tip: actualStart.tip, dot: 'depart' }
     : { time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: departSub, pill: 'start', dot: 'depart', pin: 'depart', startedLate: !!(d.plan && d.plan.notLeftYet) });
-  if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn, sev: rainSev });
+  var _rainOnsetH = rainOnset != null ? hh(rainOnset) : '';
+  var _rainPeakH = (showRainPeak && rainPeak != null) ? hh(rainPeak) : '';
+  var _rainSameHour = !!(_rainOnsetH && _rainPeakH && _rainOnsetH === _rainPeakH);
+  if (rainOnset && !(_rainSameHour && showRainPeak)) {
+    ev.push({ time: _rainOnsetH, ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn, sev: rainSev });
+  }
   // The peak row states the AMOUNT beside the probability when the payload
   // gave one ("8 mm · 60%"): 90% of 0.2 mm and 20% of 12 mm both look like
   // "some rain" on a percentage alone, and only the second one needs a shell.
-  if (showRainPeak) ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: rainWarn ? 'Peak precipitation hour — seek shelter if exposed.' : 'Wettest hour of the day — otherwise mostly dry.', val: (rainPeakMm >= 1 ? (Math.round(rainPeakMm * 10) / 10) + ' mm · ' : '') + rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: rainPeakMm >= 1 ? 'Peak' : 'Chance', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
+  // If rain begins at the same hour as the peak, combine into one row.
+  if (showRainPeak) {
+    var _rainPeakSub = rainWarn ? 'Peak precipitation hour — seek shelter if exposed.' : 'Wettest hour of the day — otherwise mostly dry.';
+    if (_rainSameHour) _rainPeakSub = 'Rain begins and peaks this hour — ' + (rainWarn ? 'seek shelter if exposed.' : 'wettest hour of the day.');
+    ev.push({ time: _rainPeakH, ico: '🌧️', title: 'Heaviest rain', sub: _rainPeakSub, val: (rainPeakMm >= 1 ? (Math.round(rainPeakMm * 10) / 10) + ' mm · ' : '') + rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: rainPeakMm >= 1 ? 'Peak' : 'Chance', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
+  }
   if (!isQuick) {
     // Heat-aware "Hottest peak" row: ≥ 30° gets the same warn dot + severity
     // tint as the rain/wind/freeze rows (red heatwave vs yellow hot day).
