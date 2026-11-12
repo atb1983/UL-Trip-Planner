@@ -227,6 +227,13 @@
     margin-bottom: 4px;
     padding-bottom: 0;
   }
+  /* The Forecast band's own caption sits BELOW the trip-window block (range +
+     best-start pills) inside the same band, so the band's 9px sibling gap
+     never separates the two — the caption landed flush under the pills. A
+     small top gap keeps the two subjects apart (user request). Scoped to the
+     direct child so the trip-window caption nested in `.td-env-band-more` is
+     untouched. */
+  .td-env-band--forecast > .td-env-band-cap { margin-top: 6px; }
   /* The dotted underline that told the reader "there is more if you hover" is
      gone with the hover disclosures (audit 2026-11-10): every line is printed
      now, so an affordance promising hidden detail would be a lie. */
