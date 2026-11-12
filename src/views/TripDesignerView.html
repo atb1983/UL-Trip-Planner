@@ -3637,7 +3637,7 @@
   }
   .td-hero-start[hidden] { display: none; }
   .td-hero-start-ico { font-size: 14px; line-height: 1; }
-  .td-hero-start-ico-img { width: 15px; height: 15px; object-fit: contain; vertical-align: middle; }
+  .td-hero-start-ico-svg { width: 15px; height: 15px; display: block; }
   /* Departure countdown (user request) — amber accent so it reads as a
      time-until-departure hint, distinct from the green Departing word. */
   .td-hero-start-count {
@@ -8030,6 +8030,7 @@
       cursor: pointer;
       transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
     }
+    .td-sticky-pin svg { display: block; }
     .td-sticky-pin:hover {
       background: rgba(255, 255, 255, 0.08);
       border-color: rgba(255, 255, 255, 0.18);
