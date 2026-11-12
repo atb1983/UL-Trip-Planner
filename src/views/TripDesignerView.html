@@ -8772,6 +8772,12 @@
       width: 320px;
     }
 
+    /* Elevation picker popover — keep compact (was too wide). */
+    #td-inline-elevation-picker {
+      width: 360px;
+      max-width: min(360px, calc(100vw - 24px));
+    }
+
     .td-inline-picker[hidden] {
       display: none;
     }
