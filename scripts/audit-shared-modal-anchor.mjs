@@ -65,7 +65,7 @@ import path from 'node:path';
 
 const PUBLIC_INDEX = path.join(process.cwd(), 'public', 'index.html');
 if (!fs.existsSync(PUBLIC_INDEX)) {
-  console.error('  ❌ public/index.html not found. Run `npm run build:legacy` first to regenerate the public mirror.');
+  console.error('  ❌ public/index.html not found. Run `npm run build` first to regenerate the public mirror.');
   process.exit(2);
 }
 
@@ -158,7 +158,7 @@ if (failed) {
     for (const c of presentFailures) {
       console.error('  • ' + c.label);
       console.error('    Phase: ' + c.phase);
-      console.error('    Fix: Re-run `npm run build:legacy` after the source-side commit lands;');
+      console.error('    Fix: Re-run `npm run build` after the source-side commit lands;');
       console.error('         or patch the source so the pattern is emitted into the rendered output.');
     }
   }
@@ -168,7 +168,7 @@ if (failed) {
     for (const c of absentFailures) {
       console.error('  • ' + c.label);
       console.error('    Phase: ' + c.phase);
-      console.error('    Fix: Re-run `npm run build:legacy` to regenerate the public mirror from the');
+      console.error('    Fix: Re-run `npm run build` to regenerate the public mirror from the');
       console.error('         post-rename source files. If the source still contains the literal, scrub it.');
     }
   }

@@ -49,7 +49,7 @@
  * src="/js/i18n-bridge.mjs">`. They MUST stay byte-identical —
  * `vite.config.mjs`'s `staticFilesPlugin` recursive `js/` walker
  * (recursive since Phase 51 PR-N1) keeps the mirror in lockstep; a
- * `npm run build:legacy` run is sufficient to keep them in sync.
+ * `npm run build` run is sufficient to keep them in sync.
  */
 
 /**

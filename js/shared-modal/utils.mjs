@@ -69,7 +69,7 @@
  * utils.mjs">` reference in src/controllers/ModalsController.html. They MUST stay
  * byte-identical. `vite.config.mjs`'s `staticFilesPlugin` (Phase 51
  * PR-N1 update: now recursive over `js/`) copies `js/` → `public/` at
- * build time, so a `npm run build:legacy` run is sufficient to keep
+ * build time, so an `npm run build` run is sufficient to keep
  * them in sync.
  */
 
