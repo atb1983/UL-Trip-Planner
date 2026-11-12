@@ -122,14 +122,10 @@ const _RAIL_SUBTEXT_ONBOARDING_KEY = {
   'lunar': 'onboarding.presetInfo.w.lunar.desc',
   'skytime': 'onboarding.presetInfo.w.sky.desc',
   'favourites': 'onboarding.presetInfo.w.locations.desc',
-  'discovery': 'onboarding.presetInfo.w.discovery.desc',
   'saved-routes': 'onboarding.presetInfo.w.map.desc',
-  'gear': 'onboarding.presetInfo.w.gearManager.desc',
-  'gear-optimizer': 'onboarding.presetInfo.w.gearManager.desc',
   'crew': 'onboarding.presetInfo.w.adventureTeam.desc',
   'stats': 'onboarding.presetInfo.w.lifetime.desc',
   'achievements': 'onboarding.presetInfo.w.achievements.desc',
-  'trip-history': 'onboarding.presetInfo.w.history.desc',
   'pitch': 'onboarding.presetInfo.w.pitch.desc',
 };
 
@@ -154,17 +150,25 @@ const _RAIL_SUBTEXT_LOCAL = {
   // neighbours carry (user request: "we need a subtext").
   'travelHelper': ['sidebar.tab.travelHelper.sub', 'Emergency SOS, first aid and field fixes.'],
   'trip-designer': ['sidebar.tab.trip-designer.sub', 'Plan where, when and who \u2014 then dial it in.'],
+  // Rail-specific concise copy (preferred over long onboarding/catalog blurbs).
+  'widgets': ['sidebar.tab.widgets.sub', 'Weather, ideas and quick tools'],
+  'discovery': ['sidebar.tab.discovery.sub', 'Find nearby trails and places'],
+  'gear': ['sidebar.tab.gear.sub', 'Manage your gear closet and items'],
+  'gear-optimizer': ['sidebar.tab.gear-optimizer.sub', 'Optimize pack weight and coverage'],
+  'trip-history': ['sidebar.tab.trip-history.sub', 'Past trips and search history'],
 };
 
 /** Localized subtext for a rail tab (reuses the onboarding desc keys). */
 function _railSubtext(tabId, fallbackDesc) {
+  // Prefer explicit rail-specific subtext keys for concise, contextual copy.
+  const railKey = 'sidebar.tab.' + tabId + '.sub';
+  const direct = _railT(railKey, '');
+  if (direct && direct !== railKey) return direct;
+
   const key = _RAIL_SUBTEXT_ONBOARDING_KEY[tabId];
   if (key) {
     const v = _railT(key, fallbackDesc || '');
     if (v && v !== key) return v;
-  }
-  if (tabId === 'widgets') {
-    return _railT('sidebar.tab.widgets.sub', fallbackDesc || '');
   }
   // The catalogue's weather description is about hourly conditions and wind —
   // true of the tracker, wrong for the meal planner. Its own sub-line lives in
@@ -1005,7 +1009,7 @@ function globalMountRail(container) {
       groups.sort(function (a, b) { return a.firstPriority - b.firstPriority; });
       return groups.map(function (group) {
         const label = escapeRailText(_railCatLabel(group.category));
-        const heading = '<li class="rail-section-label" aria-label="' + label + '" data-i18n="sidebar.cat.' + _railCatSlug(group.category) + '" data-i18n-aria-label="sidebar.cat.' + _railCatSlug(group.category) + '">' + label + '</li>';
+        const heading = '<li class="rail-section-label" role="presentation" aria-hidden="true"><span class="rail-section-label-text" data-i18n="sidebar.cat.' + _railCatSlug(group.category) + '">' + label + '</span></li>';
         return heading + group.tabs.map(tabHtmlFor).join('');
       }).join('');
     };
@@ -1033,9 +1037,12 @@ function globalMountRail(container) {
     );
     const railSubtextI18nKey = (tab) => {
       if (!tab || !tab.id) return '';
+      // Keep i18n hook stable so locale switches update; prefer explicit rail sub keys.
+      if (tab.id === 'widgets' || tab.id === 'discovery' || tab.id === 'gear' || tab.id === 'gear-optimizer' || tab.id === 'trip-history' || tab.id === 'hydration-and-nutrition') {
+        return 'sidebar.tab.' + tab.id + '.sub';
+      }
+      if (_RAIL_SUBTEXT_LOCAL[tab.id] && _RAIL_SUBTEXT_LOCAL[tab.id][0]) return _RAIL_SUBTEXT_LOCAL[tab.id][0];
       if (_RAIL_SUBTEXT_ONBOARDING_KEY[tab.id]) return _RAIL_SUBTEXT_ONBOARDING_KEY[tab.id];
-      if (tab.id === 'widgets') return 'sidebar.tab.widgets.sub';
-      if (tab.id === 'hydration-and-nutrition') return 'sidebar.tab.hydration-and-nutrition.sub';
       return '';
     };
     const railTabCopyHtml = (tab) => {

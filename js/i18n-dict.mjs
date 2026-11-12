@@ -1800,6 +1800,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // Named in the tab's accessible name too: the glyph is never the only cue.
     'sidebar.hnpStatus.confirmed': 'Confirmed',
     'sidebar.tab.widgets.sub': 'Weather, ideas and quick tools',
+    'sidebar.tab.discovery.sub': 'Find nearby trails and places',
+    'sidebar.tab.gear.sub': 'Manage your gear closet and items',
+    'sidebar.tab.gear-optimizer.sub': 'Optimize pack weight and coverage',
+    'sidebar.tab.trip-history.sub': 'Past trips and search history',
     // The meal planner's own rail sub-line. The catalogue's weather description
     // ("hourly conditions… wind") describes the tracker, not this surface.
     'sidebar.tab.hydration-and-nutrition.sub': 'Meals, shopping list and what to carry',
@@ -12215,6 +12219,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.hnpStatus.confirmed': 'Confirmado',
     'sidebar.gearStatus.needsConfirm': 'Sin confirmar',
     'sidebar.tab.widgets.sub': 'Tiempo, ideas y herramientas rápidas',
+    'sidebar.tab.discovery.sub': 'Descubre senderos y lugares cercanos',
+    'sidebar.tab.gear.sub': 'Gestiona tu armario de equipo y objetos',
+    'sidebar.tab.gear-optimizer.sub': 'Optimiza el peso y la cobertura de tu mochila',
+    'sidebar.tab.trip-history.sub': 'Viajes pasados e historial de búsqueda',
     'sidebar.tab.hydration-and-nutrition.sub': 'Comidas, lista de compras y qué llevar',
     // Cadenas de la interfaz de la barra lateral (tooltip del ⋯, encabezados
     // de sección, etiquetas de lista, sublínea de resumen). Enrutadas por
