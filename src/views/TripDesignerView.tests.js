@@ -3465,6 +3465,17 @@ async function runTests() {
     t.assert(ids.indexOf('relax') === -1 && ids.indexOf('biketour') === -1,
       'the static archetypes are the fallback, not the menu (got ' + ids.join(', ') + ')');
 
+    // User report 2026-11-12: every suggested idea read "Hike". A category is
+    // a THEME, not an activity — the activity now varies across the row (and
+    // stays inside what the reader has enabled).
+    const activityOf = function (chip) {
+      const m = String(chip.getAttribute('data-preset-info') || '').match(/Activity: ([^\\]+)/);
+      return m ? m[1].trim() : '';
+    };
+    const acts = chips.map(activityOf);
+    t.assert(new Set(acts).size >= 2,
+      'the row varies its activity instead of repeating one (got ' + acts.join(', ') + ')');
+
     const textIn = function (chip, cls) {
       const el = ((chip && chip._children) || []).filter(function (c) {
         return String(c.className || '').indexOf(cls) !== -1;

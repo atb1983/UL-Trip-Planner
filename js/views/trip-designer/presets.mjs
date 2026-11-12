@@ -358,6 +358,12 @@ function _tdReadInspirationIdeas(deal) {
   // which themes the reader enabled, which badge is current — belong to the
   // Inspiration engine; the designer owns only activity · duration · distance
   // · pack. Local data keeps this seam out of the global namespace.
+  // Canonical shape per category — the shape a category starts from. The
+  // ACTIVITY is no longer frozen to it: fixing adventure/discover/routes to
+  // 'hike' made every chip in the row read "Hike" (user report 2026-11-12:
+  // "hike is the only activity available — be more creative"). An idea is
+  // activity · duration · distance · pack, so the numbers below follow the
+  // activity the chip actually gets, not the category it came from.
   var shapes = {
     celestial: { activity: 'walk', durationDays: 2, distance: 10, packWeight: 5 },
     moon:      { activity: 'walk', durationDays: 1, distance: 8,  packWeight: 4 },
@@ -365,6 +371,24 @@ function _tdReadInspirationIdeas(deal) {
     adventure: { activity: 'hike', durationDays: 3, distance: 25, packWeight: 10 },
     photo:     { activity: 'walk', durationDays: 2, distance: 12, packWeight: 6 },
     routes:    { activity: 'hike', durationDays: 2, distance: 30, packWeight: 7 }
+  };
+  var ACTIVITY_SHAPES = {
+    hike:  { durationDays: 2, distance: 20, packWeight: 8 },
+    walk:  { durationDays: 1, distance: 8,  packWeight: 4 },
+    run:   { durationDays: 1, distance: 10, packWeight: 3 },
+    cycle: { durationDays: 1, distance: 30, packWeight: 5 }
+  };
+  // Ordered per category: the first entry is that category's canonical
+  // activity (a moon idea is a night WALK), the rest are the variations the
+  // row offers before any activity repeats. The deal rotates BOTH the badge
+  // and this ladder, so "New ideas" changes the activity as well as the name.
+  var activityLadders = {
+    celestial: ['walk', 'hike'],
+    moon:      ['walk', 'hike'],
+    discover:  ['hike', 'walk', 'cycle'],
+    adventure: ['hike', 'walk', 'run'],
+    photo:     ['walk', 'hike', 'cycle'],
+    routes:    ['cycle', 'hike', 'run']
   };
   // The Configuration panel's own title for each category (the engine's keys
   // are not all its config keys: `discover` is `discovery`, `adventure` is
@@ -421,11 +445,25 @@ function _tdReadInspirationIdeas(deal) {
       // so a re-deal changes the numbers as well as the names. The factor is
       // deterministic (no randomness in a render), which keeps the row
       // assertable while it still moves with every deal.
+      // Vary the ACTIVITY across the row instead of freezing each category to
+      // one: successive chips take the next available rung of the ladder, so a
+      // three-chip row reads hike · walk · cycle rather than three hikes.
+      // tdActivityAvailable keeps this inside the activities the reader has
+      // switched on — with the customization plugin off that is hiking only,
+      // which is the documented rule and still correct.
+      var ladder = activityLadders[entry.cat.key] || [entry.shape.activity];
+      var picks = [];
+      for (var li = 0; li < ladder.length; li++) {
+        if (tdActivityAvailable(ladder[li])) picks.push(ladder[li]);
+      }
+      if (!picks.length) picks.push(entry.shape.activity);
+      var activity = picks[out.length % picks.length];
+      var shape = ACTIVITY_SHAPES[activity] || entry.shape;
       var factors = [1, 1.5, 0.8];
       var factor = factors[((deal || 0) + di + round) % factors.length];
-      var distance = Math.max(4, Math.round((entry.shape.distance * factor) / 5) * 5);
-      var durationDays = entry.shape.durationDays
-        + ((((deal || 0) + di + round) % 2 === 1 && entry.shape.durationDays < 5) ? 1 : 0);
+      var distance = Math.max(4, Math.round((shape.distance * factor) / 5) * 5);
+      var durationDays = shape.durationDays
+        + ((((deal || 0) + di + round) % 2 === 1 && shape.durationDays < 5) ? 1 : 0);
       out.push({
         // The FIRST idea keeps the historical id, so a chip a reader already
         // knows still resolves; extras are numbered from 1.
@@ -436,11 +474,11 @@ function _tdReadInspirationIdeas(deal) {
         // The popover's Theme line names the engine's badge; the Trip line
         // names the category, still localized from the Configuration panel.
         badge: _tdIdeaBadgeLabel(badge),
-        activity: entry.shape.activity,
+        activity: activity,
         durationDays: durationDays,
         crew: 'solo',
         distance: distance,
-        packWeight: entry.shape.packWeight,
+        packWeight: shape.packWeight,
         tripName: labelKeys[entry.cat.key]
           ? tdResolveBadgeText(labelKeys[entry.cat.key], entry.cat.label || entry.cat.key)
           : (entry.cat.label || entry.cat.key),
