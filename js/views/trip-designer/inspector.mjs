@@ -2,6 +2,25 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
+/** A temperature range through the shared formatter (envelope.mjs), which is
+ *  the one place that knows a tight en dash between two MINUS signs reads as a
+ *  doubled dash ("-3–-1°C", user report). The fallback keeps the same rule so
+ *  the inspector never invents its own typography when the module is absent. */
+function _tdTempRange(lo, hi, unit) {
+  var hasUnit = (typeof unit === 'string');
+  if (typeof globalThis.tdFormatTempRange === 'function') {
+    return globalThis.tdFormatTempRange(lo, hi, hasUnit ? { unit: unit } : undefined);
+  }
+  var u = hasUnit ? unit : '°C';
+  var loN = Number(lo);
+  var hiN = Number(hi);
+  if (!isFinite(loN) || !isFinite(hiN)) return '';
+  var loS = String(Math.round(loN));
+  var hiS = String(Math.round(hiN));
+  if (loS === hiS) return loS + u;
+  return loS + ((loN < 0 || hiN < 0) ? ' to ' : '\u2013') + hiS + u;
+}
+
 globalThis.tdBuildTripPreview = function tdBuildTripPreview(state) {
   if (!state) return '';
   var _t = (typeof tdI18nText === 'function') ? tdI18nText : function (k, f) { return f == null ? k : f; };
@@ -1306,8 +1325,11 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var subDayTemps = (_isNowScope || !subDayAgg) ? null : subDayAgg;
     var subDayLo = (subDayTemps && typeof subDayTemps.tempMin === 'number') ? Math.round(subDayTemps.tempMin) : null;
     var subDayHi = (subDayTemps && typeof subDayTemps.tempMax === 'number') ? Math.round(subDayTemps.tempMax) : null;
+    // One formatter for every temperature range: a tight en dash between two
+    // MINUS signs read as a doubled dash ("-3–-1°C", user report), so negative
+    // bounds are stated with words. The unit is appended below.
     var subDayRange = (subDayLo != null && subDayHi != null && subDayLo !== subDayHi)
-      ? subDayLo + '–' + subDayHi
+      ? _tdTempRange(subDayLo, subDayHi, '')
       : null;
     // The scope aggregate's own range, with the SAME "a range that does not
     // vary says so once" rule the sub-day branch below applies: a short window
@@ -1316,7 +1338,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var _scopeLo = (scopeAgg && scopeAgg.lo != null) ? Math.round(scopeAgg.lo) : null;
     var _scopeHi = (scopeAgg && scopeAgg.hi != null) ? Math.round(scopeAgg.hi) : null;
     var dispTemp = (_scopeLo != null && _scopeHi != null)
-      ? (_scopeLo === _scopeHi ? _scopeLo + '°C' : _scopeLo + '–' + _scopeHi + '°C')
+      ? _tdTempRange(_scopeLo, _scopeHi)
       : (subDayRange
         ? subDayRange + '°C'
         : (subDayAgg && subDayAgg.temp != null
