@@ -1602,6 +1602,17 @@ async function runNumericFieldTests(t) {
     'the picker pop is the one stepped control, and it hides properly when closed');
   t.assert(rule('.cp-metric-pill-pick').indexOf('cursor: pointer') !== -1,
     'the ▾ trigger keeps its own affordance');
+
+  // The picker OVERLAYS the form: laid out in the column it reserved a row of
+  // dialog height for a surface the user closes again (user request).
+  t.assert(rule('.cp-metric-picker-pop').indexOf('position: absolute') !== -1,
+    'the picker pop is out of the flow, so opening it cannot grow the dialog');
+  t.assert(rule('.cp-metric-pill-field').indexOf('position: relative') !== -1,
+    'and it is anchored to the metric field it belongs to');
+  t.assert(rule('.cp-metric-picker-pop').indexOf('width: max(100%, 320px)') !== -1,
+    'the pop is wider than the pill it drops from');
+  t.assert(css.indexOf('.cp-metric-pill-field[data-cp-metric="elevationGain"] .cp-metric-picker-pop')
+    !== -1, 'the right-hand metric opens leftward so the pop stays inside the dialog');
   t.assert(rule('.cp-metric-pill-input').indexOf('text-align: right') !== -1,
     'the exact field stays right-aligned so the number reads against the unit');
 }
