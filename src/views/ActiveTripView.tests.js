@@ -21795,6 +21795,17 @@ tester.group('footer hint: the same press as the confirm CTA', function () {
     && ctaHandler.indexOf('globalDeployMission') === -1,
     'and no longer carries its own copy of the branches (got "' + ctaHandler + '")');
   const hintFn = (src.match(/function atFooterHintAction\(canvas\) \{[\s\S]*?\n\}\n/) || [''])[0];
+  // Tapping the hint while the hazard gate is owed must run the WARNING ROW's
+  // press (user request: the hint "should do the same as tapping here: Review 4
+  // warnings"). The row opens the advisories review; the confirm CTA continues
+  // the briefing, so the CTA branch must not intercept the hint while the row
+  // is on screen.
+  tester.assert(hintFn.indexOf("querySelector('#at-footer-warn-btn')") !== -1
+    && hintFn.indexOf('warnBtn.click()') !== -1,
+    'the footer hint can press the warning row');
+  tester.assert(hintFn.indexOf('warnBtn.click()') !== -1
+    && hintFn.indexOf('warnBtn.click()') < hintFn.indexOf('atContinueBriefingAction(canvas)'),
+    'and does so BEFORE the confirm-CTA branch, which would skip the review');
   tester.assert(hintFn.indexOf('atContinueBriefingAction(canvas)') !== -1,
     'the footer hint press runs the same action while the CTA is on screen');
   tester.assert(hintFn.indexOf("'#at-confirm-weather-cta'") !== -1,

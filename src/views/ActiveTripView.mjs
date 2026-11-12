@@ -12730,19 +12730,12 @@ function atContinueBriefingAction(canvas) {
 
 function atFooterHintAction(canvas) {
   if (!canvas) return;
-  // The confirm CTA is on screen → the hint runs its press, through the ONE
-  // shared handler above. This is the state the hint's "Serious hazards require
-  // review before you can continue." copy describes, and the row is marked
-  // is-actionable for exactly the same conditions the CTA is shown for.
-  var wxCta = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-confirm-weather-cta') : null;
-  var ctaShown = !!wxCta && wxCta.hidden !== true;
-  try { if (ctaShown && wxCta.style && wxCta.style.display === 'none') ctaShown = false; } catch (_) {}
-  if (ctaShown) {
-    atContinueBriefingAction(canvas);
-    return;
-  }
-  // Otherwise, when the warning review button is present, tapping the footer
-  // hint does the same as tapping that button.
+  // THE WARNING ROW WINS when it is on screen (user request: tapping the hint
+  // "should do the same as tapping here: Review 4 warnings"). In that state the
+  // hint's copy IS the hazard gate — "Serious hazards require review before you
+  // can continue" — and the confirm CTA's press continues the briefing instead
+  // of opening the advisories review. So the row's own click goes FIRST: one
+  // sentence, one destination, whether the user hits the sentence or the row.
   var warnBtn = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-footer-warn-btn') : null;
   if (warnBtn) {
     var warnVisible = warnBtn.hidden !== true;
@@ -12751,6 +12744,16 @@ function atFooterHintAction(canvas) {
       warnBtn.click();
       return;
     }
+  }
+  // Otherwise the confirm CTA, when on screen, is the hint's press — through
+  // the ONE shared handler above (the row is marked is-actionable for exactly
+  // the conditions that CTA is shown for).
+  var wxCta = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-confirm-weather-cta') : null;
+  var ctaShown = !!wxCta && wxCta.hidden !== true;
+  try { if (ctaShown && wxCta.style && wxCta.style.display === 'none') ctaShown = false; } catch (_) {}
+  if (ctaShown) {
+    atContinueBriefingAction(canvas);
+    return;
   }
   atContinueBriefingAction(canvas);
 }
