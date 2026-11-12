@@ -89,8 +89,14 @@ function run() {
   t.assert(/30\s*km/.test(html), 'condensed radius reflects the persisted Discovery radius');
   t.assert(html.indexOf('role="button" tabindex="0" data-id="peak-1"') === -1, 'place rows do not create nested button semantics');
   t.assert(html.indexOf('panel.discovery.nearbyExplorer') === -1, 'translation keys are resolved before rendering');
-  t.assert(html.indexOf('disc-search-overlay-cancel') !== -1, 'search overlay includes a cancel (✕) button');
-  t.assert(html.indexOf('aria-label="Cancel discovery search"') !== -1, 'cancel button carries an accessible name');
+  // User request 2026-11-12: the full-window scan overlay is gone — the
+  // manual scan reports in the bottom-right pill the home-change scan uses.
+  t.assert(html.indexOf('disc-search-overlay') === -1,
+    'the full-window search overlay is no longer rendered');
+  const scanSrc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+  t.assert(scanSrc.indexOf("_showBgScanProgress(_discT('panel.discovery.searching'") !== -1
+    && scanSrc.indexOf('disc-bg-scan-progress') !== -1,
+    'the manual scan reports in the bottom-right progress pill instead');
 
   // ── Full-panel UI contract (2026-08): region label, table columns,
   //    bulk-bar wording, sortable headers, group-by re-render ────────────
