@@ -16898,6 +16898,28 @@ async function runTests() {
       const hasPerActBadge = Array.from(actBadges).some(b => /Hiking|Walk|Running|Cycling/.test(allText(b)));
       t.assert(hasPerActBadge, 'Clothing: per-activity rows still render (control)');
     }
+
+    // User report 2026-11-12 ("show the activities that the elements of table
+    // contain"): with the axis collapsed to the single 'any' row, every band's
+    // Activity cell read "✨ Any Activity" — true of every row, so it said
+    // nothing — while the gear in the table's pool was tagged hiking. The cell
+    // now names the activities that pool carries.
+    {
+      const offLs = { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing',
+        'td_gop_sim': '0', plugin_activities: 'false' }[k] || null), setItem() {}, removeItem() {} };
+      const win = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: offLs,
+        cachedGearItems: [{ id: '77', name: 'Trail Tee', weight: 120,
+          category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer',
+          bestForTemp: 'any', bestForActivity: 'hiking' }],
+      }));
+      const slot = mount(win);
+      const badges = Array.from(slot.querySelectorAll('.gop-act-badge')).map(allText);
+      t.assert(badges.some(b => /\bHiking\b/.test(b)),
+        'collapsed axis: the Activity cell names the activity the table gear carries (got: ' + badges.join(' | ') + ')');
+      t.assert(!badges.some(b => /Any Activity/.test(b)),
+        'and it no longer restates "Any Activity" when the pool is tagged');
+    }
   });
 
   // ── Cross-category reuse: Clothing → Sleep (user request) ─────────────
@@ -19602,27 +19624,37 @@ async function runTests() {
     t.assert(actOpts.length === 1 && /All Activities/.test(allText(actOpts[0])),
       'simulator activity picker collapses to All Activities only (got ' + actOpts.length + ' options)');
 
-    // 2. The matrix collapses to a single ✨ Any Activity row per temperature.
+    // 2. The matrix collapses to a single ROW per temperature — and the
+    //    Activity cell names what that row's gear is tagged with (user request
+    //    2026-11-12: "show the activities that the elements of table
+    //    contain"). Before, the cell repeated "✨ Any Activity" on every band,
+    //    a label true of every row and therefore empty of information, while
+    //    the pool held walk- and hiking-tagged gear.
     const rows = slot.querySelectorAll('.gop-rule-row');
     t.assert(rows.length >= 1, 'matrix renders temperature band row when sim enabled (got ' + rows.length + ')');
     const badges = slot.querySelectorAll('.gop-act-badge');
-    let anyBadge = null;
-    for (const b of badges) if (/Any Activity/.test(allText(b))) { anyBadge = b; break; }
-    t.assert(anyBadge !== null, 'the single row is the ✨ Any Activity pseudo-activity');
+    let poolActBadge = null;
+    for (const b of badges) if (/Hiking|Walk|Running|Cycling/.test(allText(b))) { poolActBadge = b; break; }
+    t.assert(poolActBadge !== null,
+      'the collapsed cell names the activities the table gear carries (got: '
+        + Array.from(badges).map(allText).join(' | ') + ')');
 
     // 3. Stale saved activity is ignored, and activity-tagged items still match
     //    (walk-tagged T-Shirt + hiking-tagged Puffy both land in the any rows).
     const allTxt = allText(slot);
     t.assert(allTxt.indexOf('Merino Buff') !== -1,
       'items tagged walk/hiking/any still render in the any-activity matrix');
-    // No per-activity ROWS/badges leak into the collapsed matrix — only the
-    // ✨ Any Activity pseudo-activity badge may render. (Raw-text scanning
-    // would false-positive on suggestion item names in recommended mode,
-    // e.g. "Hiking Shoes".)
-    const actBadges = slot.querySelectorAll('.gop-act-badge');
-    let hasOtherAct = false;
-    for (const b of actBadges) if (!/Any Activity/.test(allText(b))) { hasOtherAct = true; break; }
-    t.assert(!hasOtherAct, 'no per-activity labels leak into the collapsed matrix');
+    // The collapsed cell lists the pool's activity tokens — and ONLY those: a
+    // row whose gear is uniformly untagged still says "Any Activity" instead
+    // of inventing one. (Raw-text scanning would false-positive on suggestion
+    // item names in recommended mode, e.g. "Hiking Shoes" — this reads the
+    // badges, which is the Activity cell's own markup.)
+    const actBadges = Array.from(slot.querySelectorAll('.gop-act-badge')).map(allText);
+    t.assert(actBadges.length > 0,
+      'the collapsed matrix still marks its rows in the Activity column');
+    t.assert(actBadges.every(b => /Hiking|Walk|Running|Cycling/.test(b)),
+      'every collapsed Activity badge comes from the pool\'s own tokens (got: '
+        + actBadges.join(' | ') + ')');
 
     // 4. Plugin back ON restores the full axis (default branch).
     const win2 = loadPanel('GearOptimizerPanel.mjs', {

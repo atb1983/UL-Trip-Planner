@@ -3079,6 +3079,36 @@
     return out;
   }
 
+  // The Activity cell for a matrix row. Normally it names the row's activity
+  // (the axis the row belongs to). When the axis is COLLAPSED to the single
+  // 'any' pseudo-activity — the Activities plugin off, or a category the engine
+  // profiles without an axis — that label is true of every row and therefore
+  // says nothing: the user asked for "the activities that the elements of the
+  // table contain". So the collapsed cell names the activity tokens the row's
+  // OWN gear carries, and falls back to the old 'Any Activity' badge only when
+  // those items declare none.
+  function _rowActBadges(ar, items) {
+    if (ar.key !== 'any') {
+      return '<span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + '</span>';
+    }
+    var seen = {};
+    var out = '';
+    var list = Array.isArray(items) ? items : [];
+    for (var i = 0; i < list.length; i++) {
+      // Mapped table items carry their normalized tokens in `act`; raw closet
+      // rows (the fallback reader) still carry `bestForActivity`.
+      var tags = _splitMulti((list[i] && list[i].act) || (list[i] && list[i].bestForActivity));
+      for (var j = 0; j < tags.length; j++) {
+        var k = _normActivityId(tags[j]);
+        if (!k || k === 'any' || seen[k]) continue;
+        seen[k] = true;
+        out += '<span class="gop-act-badge gop-ab-' + (ACT_BASE_CLS[k] || 'oth') + '">'
+          + (ACT_BASE_ICONS[k] || '📍') + ' ' + _esc(_actDisplay(k)) + '</span>';
+      }
+    }
+    return out || ('<span class="gop-act-badge gop-ab-any">' + ar.icon + ' ' + _esc(ar.label) + '</span>');
+  }
+
   // ═══ Matrix view ════════════════════════════════════════════════════════
   function _matrixHtml() {
     var cat = CATS[_activeCat];
@@ -3231,7 +3261,7 @@
             (showAct ? '' : '<span class="gop-combo-temp" style="color:var(--gop-purple)">✨ Any</span>') +
           '</div></td>' +
           (showAct ? '<td><div class="gop-cell-combo gop-cell-combo--act">' +
-            '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + '</span></span>' +
+            '<span class="gop-combo-act">' + _rowActBadges(ar, viewItems) + '</span>' +
           '</div></td>' : '');
         for (var c1 = 0; c1 < cat.cols.length; c1++) {
           html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c1].key, (window.localStorage || {}).getItem(STORAGE_PREFIX + 'temp') || 'any', ar.key, true) + '</td>';
@@ -3290,7 +3320,7 @@
             '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + tr.key + '" data-open-anatomy-act="' + ar2.key + '" title="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '" aria-label="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '"><span aria-hidden="true">🥼</span></button>' +
           '</div></td>' +
           (showAct ? '<td><div class="gop-cell-combo gop-cell-combo--act">' +
-            '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar2.cls + '">' + ar2.icon + ' ' + _esc(ar2.label) + '</span></span>' +
+            '<span class="gop-combo-act">' + _rowActBadges(ar2, viewItems) + '</span>' +
           '</div></td>' : '');
         for (var c4 = 0; c4 < cat.cols.length; c4++) {
           html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c4].key, tr.key, ar2.key, false) + '</td>';
