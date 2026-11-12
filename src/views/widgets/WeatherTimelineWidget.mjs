@@ -67,7 +67,8 @@ var WT_CSS = ''
   // Day chip on each pager row — same condensed day format as the full
   // widget's day separators/tabs (user request: add the day to the rows).
   + '.mn-next-day{font-family:var(--font-mono,monospace);font-size:8px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;color:var(--text-tertiary,#64748b);background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:5px;padding:1px 5px;flex-shrink:0;}'
-  + '.mn-next-ico{font-size:11px;line-height:1;flex-shrink:0;}'
+  + '.mn-next-ico{display:inline-flex;align-items:center;font-size:11px;line-height:1;flex-shrink:0;}'
+  + '.mn-next-ico svg{display:block}'
   + '.mn-next-txt{font-size:10.5px;font-weight:600;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}'
   // Rail dot per row — same as the full widget's .wtf-ev-dot family so the
   // mini mirrors the full timeline's event-dot visual language (user
@@ -2069,7 +2070,7 @@ function _renderMiniNextRows(events, offset, dayLabel) {
       + (lbl ? '<span class="mn-next-day">' + _esc(lbl) + '</span>' : '')
       + '<span class="mn-next-time">' + _esc(e.time) + '</span>'
       + '<span class="wtf-ev-dot-rail"><span class="' + dotCls + '"></span></span>'
-      + '<span class="mn-next-ico" aria-hidden="true">' + _esc(e.ico) + '</span>'
+      + '<span class="mn-next-ico" aria-hidden="true">' + _wtGlyphSvg(e.ico) + '</span>'
       + '<span class="mn-next-txt">' + _esc(e.title) + '</span>'
       + applyBtn
       + '</div>';
@@ -2578,3 +2579,24 @@ export {
   _isTodayLabel,
   _futureEvents
 };
+
+
+// Next-event rows carry their mark as an emoji from the event builder. Resolve
+// it to the shared stroke set so the row icon cannot depend on an emoji font;
+// an unknown mark renders no icon, and the row's own title still names it.
+function _wtGlyphSvg(glyph) {
+  var key = String(glyph || '').replace(/\uFE0F/g, '').trim();
+  var map = {};
+  map[String.fromCodePoint(0x1F327)] = 'svgCloudRain';
+  map[String.fromCodePoint(0x1F4A8)] = 'svgWind';
+  map[String.fromCodePoint(0x1F976)] = 'svgThermometer';
+  map[String.fromCodePoint(0x1F975)] = 'svgThermometer';
+  map[String.fromCodePoint(0x1F305)] = 'svgSunrise';
+  map[String.fromCodePoint(0x1F680)] = 'svgRocket';
+  map[String.fromCodePoint(0x1F4A7)] = 'svgCloudRain';
+  map[String.fromCodePoint(0x1F3C1)] = 'svgFlag';
+  map[String.fromCodePoint(0x1F307)] = 'svgSunset';
+  map[String.fromCodePoint(0x26FA)] = 'svgCamp';
+  var name = map[key];
+  return (name && (window.UL_ICONS || {})[name]) || '';
+}
