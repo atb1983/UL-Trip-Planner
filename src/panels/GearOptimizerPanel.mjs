@@ -4033,7 +4033,7 @@
     // `covered + 0.5 × partial` and a reader could not reconcile 76% from
     // covered+gaps alone — the partial count is what makes the score legible.
     // ◐ matches the ring's own amber "partial" segment.
-    var stats = '<div class="gop-data-status" role="status" aria-live="polite">' + _esc(_t('panel.gearOptimizer.offlineReady', 'Gear optimizer available offline from this device')) + '</div>' +
+    var stats = '<div class="panel-data-status gop-data-status" role="status" aria-live="polite">' + _esc(_t('panel.gearOptimizer.offlineReady', 'Gear optimizer available offline from this device')) + '</div>' +
       '<div class="gop-cond-stats">' +
       // The SCOPE rides on the number (audit finding: the digest and the
       // simulator both said "coverage" over different denominators — every band

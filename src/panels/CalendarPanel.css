@@ -16,12 +16,13 @@
    between them so no block has to carry its own bottom margin. */
 .cp-panel { display: flex; flex-direction: column; gap: 16px; }
 .cp-data-status {
-  margin: 0 18px -6px;
-  padding: 0;
+  margin: 0 18px 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
   color: var(--text-tertiary, #94a3b8);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: .01em;
+  background: rgba(148,163,184,.08);
+  font-size: 10px;
+  font-weight: 700;
 }
 
 /* ── Hero ──────────────────────────────────────────────────────────────── */

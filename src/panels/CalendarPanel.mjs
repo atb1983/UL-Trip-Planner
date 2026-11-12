@@ -3563,7 +3563,7 @@
 
   function _shellHtml() {
     return '<div class="cp-panel" data-cp-root>'
-      + '<div class="cp-data-status" role="status" aria-live="polite">' + _esc(_t('panel.calendar.offlineReady', 'Trips and calendar available offline from this device')) + '</div>'
+      + '<div class="panel-data-status cp-data-status" role="status" aria-live="polite">' + _esc(_t('panel.calendar.offlineReady', 'Trips and calendar available offline from this device')) + '</div>'
       + _condensedHtml() + _fullHtml() + '</div>';
   }
 
