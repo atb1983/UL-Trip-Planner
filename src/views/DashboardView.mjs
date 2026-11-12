@@ -561,7 +561,7 @@ var HERO_TEMPLATE = `
         <button type="button" class="ul-cta ul-cta--primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
                 data-i18n-aria-label="dashboard.hero.action.resumeAria"
                 aria-label="Resume your active trip">
-          <span aria-hidden="true">🔁</span>
+          <span aria-hidden="true">▶️</span>
           <span data-i18n="dashboard.hero.action.resume">Resume Trip</span>
         </button>
         <button type="button" class="ul-cta ul-cta--primary dashboard-plan-cta" id="dashboard-btn-plan-new"
