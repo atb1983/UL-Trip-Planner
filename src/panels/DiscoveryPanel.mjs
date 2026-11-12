@@ -303,6 +303,34 @@
     return out;
   }
 
+  function _readDiscSortOrder() {
+    try {
+      var v = window.localStorage.getItem('td_disc_sort_order') || 'nearby';
+      return (v === 'az' || v === 'cat' || v === 'nearby') ? v : 'nearby';
+    } catch (_) { return 'nearby'; }
+  }
+
+  function _sortDiscoveryPlaces(places, sortOrder) {
+    var arr = (places || []).slice();
+    if (sortOrder === 'az') {
+      arr.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+    } else if (sortOrder === 'cat') {
+      arr.sort(function (a, b) {
+        var c = (a.category || 'Other').localeCompare(b.category || 'Other');
+        if (c !== 0) return c;
+        return (a.name || '').localeCompare(b.name || '');
+      });
+    } else {
+      arr.sort(function (a, b) {
+        var da = (a && a.dist != null && isFinite(a.dist)) ? a.dist : 99999;
+        var db = (b && b.dist != null && isFinite(b.dist)) ? b.dist : 99999;
+        if (da !== db) return da - db;
+        return (a.name || '').localeCompare(b.name || '');
+      });
+    }
+    return arr;
+  }
+
   // ═════════════════════════════════════════════════════════════════════
   // Data layer
   // ═════════════════════════════════════════════════════════════════════
@@ -558,9 +586,8 @@
     html += '<div class="panel-featured">' +
       '<div class="panel-featured-title">' + _esc(_discT('panel.discovery.topSpots', 'Top spots to explore')) + '</div>';
 
-    var sorted = visiblePlaces.slice().sort(function (a, b) {
-      return (a.dist || 99999) - (b.dist || 99999);
-    });
+    var sortOrder = _readDiscSortOrder();
+    var sorted = _sortDiscoveryPlaces(visiblePlaces, sortOrder);
     var top = Math.min(sorted.length, 4);
     for (var k = 0; k < top; k++) {
       var p = sorted[k];
@@ -778,7 +805,7 @@
                 '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-grid" role="menuitemradio" aria-checked="true">▦ ' + _discT('panel.discovery.grid', 'Grid') + '</button><button class="panel-overflow-chk" id="disc-ov-table" role="menuitemradio" aria-checked="false">☰ ' + _discT('panel.discovery.table', 'Table') + '</button></div>' +
               '</div>' +
               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _discT('panel.discovery.sortBy', 'Sort by') + '</div>' +
-                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="true">🔤 A–Z</button><button class="panel-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 ' + _discT('panel.discovery.category', 'Category') + '</button><button class="panel-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="false">📍 ' + _discT('panel.discovery.nearby', 'Nearby') + '</button></div>' +
+                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'az' ? 'true' : 'false') + '">🔤 A–Z</button><button class="panel-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'cat' ? 'true' : 'false') + '">📂 ' + _discT('panel.discovery.category', 'Category') + '</button><button class="panel-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'nearby' ? 'true' : 'false') + '">📍 ' + _discT('panel.discovery.nearby', 'Nearby') + '</button></div>' +
               '</div>' +
               '<div class="panel-overflow-divider"></div>' +
               '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem">🔄 ' + _discT('panel.discovery.refresh', 'Refresh') + '</button>' +
@@ -837,15 +864,10 @@
     }
 
     // Sort places per persisted sort order (mutates in-place so caller sees the order)
-    var sortOrder = 'az';
-    try { sortOrder = window.localStorage.getItem('td_disc_sort_order') || 'az'; } catch (_) {}
-    if (sortOrder === 'az') {
-      places.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
-    } else if (sortOrder === 'nearby') {
-      places.sort(function (a, b) { return (a.dist || 99999) - (b.dist || 99999); });
-    } else if (sortOrder === 'cat') {
-      places.sort(function (a, b) { return (a.category || 'Other').localeCompare(b.category || 'Other'); });
-    }
+    var sortOrder = _readDiscSortOrder();
+    var _sortedPlaces = _sortDiscoveryPlaces(places, sortOrder);
+    places.length = 0;
+    for (var _spi = 0; _spi < _sortedPlaces.length; _spi++) places.push(_sortedPlaces[_spi]);
 
     // Grouping is driven by the chosen sort: "Category" shows category
     // group headers; A–Z and Nearby render flat. There is no separate
@@ -1722,10 +1744,7 @@
     if (!btn || !popover) return;
 
     // Read persisted state
-    var sortOrder = 'az';
-    try {
-      sortOrder = window.localStorage.getItem('td_disc_sort_order') || 'az';
-    } catch (_) {}
+    var sortOrder = _readDiscSortOrder();
 
     // Apply initial sort highlight
     var sortAz = slotEl.querySelector('#disc-ov-sort-az');
