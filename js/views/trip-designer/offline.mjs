@@ -492,6 +492,23 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
 };
 
 /**
+ * True when "Create trip" should auto-cache offline data first (forecast/map
+ * not fully ready) so the new trip is usable offline. Used for labeling and
+ * pre-create caching in the Trip Designer.
+ */
+globalThis.tdCreateNeedsCaching = function tdCreateNeedsCaching(state, canvasEl) {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) return false;
+    if (typeof globalThis.tdOfflineCacheSummary !== 'function') return false;
+    var sum = globalThis.tdOfflineCacheSummary(state || (typeof tdGetState === 'function' ? tdGetState() : null), canvasEl) || {};
+    var fcNeeded = !!(sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved');
+    var mapNeeded = !!(sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty');
+    return fcNeeded || mapNeeded;
+  } catch (_) { return false; }
+};
+
+/**
  * The ONE measured cache summary any other surface reads (the ✨ Triggers pop
  * today):
  *   { support, forecast, map, bbox }
@@ -559,58 +576,83 @@ globalThis.tdOfflineCacheSummary = function tdOfflineCacheSummary(state, canvasE
  * The map download is NOT reimplemented here: the tile cache owns that flow
  * (its Download control knows the bbox, the zoom window and the progress
  * reporting), so this presses that control when it is available.
+ *
+ * Options (for pre-create auto-cache):
+ * - onProgress(info): called with { phase, done, total } for UI progress.
+ * - silentToast: true to skip the completion toast (caller owns messaging).
+ * - manageButton: false to avoid mutating the card's "Cache everything" button
+ *   (caller drives its own busy/progress UI, e.g. the Create Trip bar).
  */
-globalThis.tdCacheEverything = function tdCacheEverything(canvasEl) {
+globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
+  opts = opts || {};
   if (!canvasEl || typeof canvasEl.querySelector !== 'function' || typeof window === 'undefined') {
     return Promise.resolve(0);
   }
   var card = canvasEl.querySelector('#td-canvas-offline');
-  var btn = card ? card.querySelector('#td-off-cache-all') : null;
+  var btn = (opts.manageButton === false || !card) ? null : card.querySelector('#td-off-cache-all');
   var state = (typeof tdGetState === 'function') ? tdGetState() : null;
   var locations = _tripLocations(state);
   var idleLabel = btn ? String(btn.textContent || '') : '';
-  function setBusy(on) {
+  function setBusy(on, label) {
     if (!btn) return;
     btn.disabled = !!on;
     if (btn.setAttribute) btn.setAttribute('aria-busy', on ? 'true' : 'false');
     btn.textContent = on
-      ? _t('designer.offline.cacheAllBusy', 'Caching…')
+      ? (label || _t('designer.offline.cacheAllBusy', 'Caching…'))
       : (idleLabel || _t('designer.offline.cacheAll', 'Cache everything'));
   }
-  setBusy(true);
-  var tasks = [];
+  var totalForecasts = locations.length;
+  setBusy(true, totalForecasts > 0
+    ? _t('designer.offline.cacheProgress', 'Caching {done}/{total}…', { done: 0, total: totalForecasts })
+    : null);
+  if (typeof opts.onProgress === 'function') {
+    try { opts.onProgress({ phase: 'forecast', done: 0, total: totalForecasts }); } catch (_) {}
+  }
+
+  // Fetch forecasts sequentially so progress is real and rate-limit friendly.
+  var chain = Promise.resolve();
   if (typeof window.cachedRpc === 'function') {
     for (var i = 0; i < locations.length; i++) {
-      // The method the designer ACTUALLY fetches: one call carries `current`
-      // and `days`, and the client cache policy persists it. The old call used
-      // `getCurrentWeather`, which nothing on this path fetches — so the press
-      // stored nothing the card could read and reported "Saved 0 locations"
-      // (user report 2026-11-10: "cache everything button doesn't work").
-      tasks.push(
-        window.cachedRpc(FORECAST_DAYS_METHOD, locations[i], 'auto', false, { forceRefresh: true })
-          .then(function () { return true; }, function () { return false; })
-      );
+      (function (idx, loc) {
+        chain = chain.then(function () {
+          return window.cachedRpc(FORECAST_DAYS_METHOD, loc, 'auto', false, { forceRefresh: true })
+            .then(function () { return true; }, function () { return false; });
+        }).then(function () {
+          var done = idx + 1;
+          var progLabel = _t('designer.offline.cacheProgress', 'Caching {done}/{total}…', { done: done, total: totalForecasts });
+          setBusy(true, progLabel);
+          if (typeof opts.onProgress === 'function') {
+            try { opts.onProgress({ phase: 'forecast', done: done, total: totalForecasts }); } catch (_) {}
+          }
+        });
+      })(i, locations[i]);
     }
   }
+
   var mapBtn = card ? card.querySelector('#td-cache-readiness-action') : null;
-  return Promise.all(tasks).then(function () {
+  return chain.then(function () {
     // Count what the DEVICE now holds, not what resolved: a successful RPC the
-    // card cannot read back is not an offline copy (and was the difference
-    // between "Saved 2 locations" and a card still saying it had none).
+    // card cannot read back is not an offline copy.
     var ok = 0;
-    for (var i = 0; i < locations.length; i++) {
-      try { if (_readTripForecast(locations[i]).state !== 'none') ok++; } catch (_) { /* unreadable */ }
+    for (var j = 0; j < locations.length; j++) {
+      try { if (_readTripForecast(locations[j]).state !== 'none') ok++; } catch (_) { /* unreadable */ }
     }
-    if (ok && mapBtn && !mapBtn.hidden) {
+    var mapWillDownload = !!(ok && mapBtn && !mapBtn.hidden);
+    if (typeof opts.onProgress === 'function') {
+      try { opts.onProgress({ phase: mapWillDownload ? 'map' : 'done', done: totalForecasts, total: totalForecasts, map: mapWillDownload }); } catch (_) {}
+    }
+    if (mapWillDownload) {
+      // Trigger the map tile download (owned by the cache-readiness notice).
+      // Progress continues inside that flow; we report phase 'map' to the caller.
       try { mapBtn.click(); } catch (_) { /* the forecast is still stored */ }
     }
     return ok;
   }).then(function (ok) {
-    setBusy(false);
+    if (opts.manageButton !== false) setBusy(false);
     try { tdRenderOfflineReadiness(canvasEl, state); } catch (_) { /* next render settles it */ }
     try { tdRefreshCacheReadiness(canvasEl); } catch (_) { /* map seam optional */ }
     try {
-      if (typeof window.globalShowToast === 'function') {
+      if (!opts.silentToast && typeof window.globalShowToast === 'function') {
         window.globalShowToast(
           _t('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use', { n: ok }),
           ok ? 'success' : 'warning'

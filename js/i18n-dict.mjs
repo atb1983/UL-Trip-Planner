@@ -7455,6 +7455,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailOpen': 'Open {label}',
     'designer.action.create': 'CREATE TRIP',
     'designer.action.createAndPrep': 'Create trip',
+    'designer.action.cacheAndCreate': 'Cache & Create trip',
+    'designer.offline.cacheMapProgress': 'Caching map…',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Saved on this device — will upload when you reconnect',
     'designer.save.quota': 'Saved on this device only — not enough storage to queue the upload. Free up space and save again to sync.',
@@ -17208,6 +17210,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailOpen': 'Abrir {label}',
     'designer.action.create': 'CREAR VIAJE',
     'designer.action.createAndPrep': 'Crear viaje',
+    'designer.action.cacheAndCreate': 'Guardar y crear viaje',
+    'designer.offline.cacheMapProgress': 'Guardando mapa…',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Guardado en este dispositivo: se subirá cuando te reconectes',
     'designer.save.quota': 'Guardado solo en este dispositivo: no hay suficiente espacio para encolar la subida. Libera espacio y guarda de nuevo para sincronizar.',

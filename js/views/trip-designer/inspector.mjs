@@ -358,6 +358,21 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       // CTA the hint belongs to).
       if (allDone) stickyBtn.removeAttribute('aria-describedby');
       else stickyBtn.setAttribute('aria-describedby', 'td-sticky-hint');
+
+      // Label: when offline plugin is on and trip data isn't fully cached yet,
+      // make the pre-create cache step explicit ("Cache & Create trip"). During
+      // an active cache/create operation the handler owns the label/progress.
+      try {
+        var busy = stickyBtn.getAttribute('aria-busy') === 'true';
+        if (!busy && !tdEditModeActive) {
+          var needsCache = (typeof tdCreateNeedsCaching === 'function')
+            ? tdCreateNeedsCaching(state, canvasEl) : false;
+          var labelKey = needsCache ? 'designer.action.cacheAndCreate' : 'designer.action.createAndPrep';
+          var labelFallback = needsCache ? 'Cache & Create trip' : 'Create trip';
+          stickyBtn.textContent = tdResolveBadgeText(labelKey, labelFallback);
+          stickyBtn.setAttribute('data-i18n', labelKey);
+        }
+      } catch (_) { /* label is best-effort */ }
     }
     // Sticky-bar progress hint — explains the locked state so the bar
     // reads as intentional launch chrome (polish: it was invisible while

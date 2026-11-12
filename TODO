@@ -953,6 +953,6 @@
         <button type="button" class="td-env-empty-act" id="td-env-empty-refresh" data-i18n="designer.env.refresh.act" data-i18n-aria-label="designer.env.refresh.ariaLabel" aria-label="Fetch conditions for this location" hidden="">Refresh</button>
       </div>
     </div> it shows that we don´t have hte forecast for the second location but we have it for the first one, however, the first location and teh second one are not far, just about 10km. we could reuse it. I thought we have a good mechanism to detect this and don´t ask forecast if places are not far appart . as the weather conditions would be similar. perhaps if they are further apart from 50km or so. we fetch teh second´s locations´forecast.  and we need to show this in the trip designer mode too . 
-- if create trip is enabled but some elemnets aren´t cached yet, let´s do <button type="button" class="td-off-cache-all" id="td-off-cache-all">Cache everything</button>. we could say Cache & Create Trip and a progressbar or something until it is all cached.   what do you think? give me your best suggestion and implement it . the idea is that if offline pluigin is anbled. we autocache before creating the trip. for safetly reasons.
+- [x] if create trip is enabled but some elements aren’t cached yet, show “Cache & Create trip” (when offline support is on and forecast/map not fully ready) and auto-cache before creating with progress feedback, so the trip is safer to use offline. Implemented in Trip Designer create flow + offline cache progress.
 v
     
