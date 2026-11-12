@@ -897,7 +897,7 @@
           </div> [x] here what it is estimated is the elevation  and distance, but we need to show both, otherwise the user doesn´t know what we mean
 
 
-- [x] <can you chck this ? <div class="td-env-loc-row td-env-fresh" id="td-env-loc-row">
+- [x] Reuse nearby trip-location forecasts (within ~50 km) so a second location ~10 km away does not show as missing when a nearby cached forecast is available (Trip Designer): improved shared-forecast detection/aliasing across forecast cache methods in `js/views/trip-designer/environment.mjs`. (Reference UI: <div class="td-env-loc-row td-env-fresh" id="td-env-loc-row">
       <!-- ONE line (user request: "consolidate and remove duplicated text and
            save some height"): the place or the chips. The chips used to sit on
            a row of their own BELOW a status line whose only content was the
