@@ -1204,6 +1204,45 @@ async function runTests() {
       'stepping to next suggestion reveals gear suggestion from real unpacked checklist');
   });
 
+  await tester.group('the rain-shift card stands down once the planned departure has passed', (t) => {
+    // User report: "Rain at 19:00 (75%). Shift earlier to avoid it." on a trip
+    // whose departure hour had already gone by. The action is "shift
+    // EARLIER", which stops making sense the moment the start datetime is in
+    // the past — the start_time_passed card owns that state. Assert on the
+    // union over the carousel, because the feed shows one suggestion at a time
+    // and a card that is merely further along the carousel is still offered.
+    const i18n = minimalI18nDict();
+    const pastDraft = { origin: 'Yosemite', destination: 'Half Dome', startDate: '2020-01-01T08:00', nights: 1 };
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify(pastDraft),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const props = { draft: pastDraft, span: 2 };
+    sb.sandbox.window.mountTripDialerWidget(slot, props);
+    const counter = /tp-sug-counter[^>]*>\s*1 of (\d+)</.exec(slot._innerHTML);
+    const total = counter ? parseInt(counter[1], 10) : 1;
+    let union = slot._innerHTML;
+    for (let i = 1; i < total; i++) {
+      slot._tpSugIndex = i;
+      sb.sandbox.window.mountTripDialerWidget(slot, props);
+      union += slot._innerHTML;
+    }
+    t.assert(union.indexOf('tp-sug-start-passed') !== -1,
+      'precondition: the update-start card owns the passed departure');
+    t.assert(union.indexOf('tp-sug-weather') === -1,
+      'no rain-shift card is offered when the start hour is already behind the trip clock');
+    t.assert(union.indexOf('tp-act-shift') === -1,
+      'nor its impossible Shift action');
+  });
+
   await tester.group('hydration rows leave the gear suggestion while the hydration plugin is off', (t) => {
     // User report: "the hydratation plugin is trying to add water carry, electrolite
     // tabs into the trip even if that plugin is not enabled", evidenced by the
@@ -3344,7 +3383,11 @@ async function runTests() {
       if (!nextBtn || !nextBtn._handlers || !nextBtn._handlers.click) break;
       (nextBtn._handlers.click || []).forEach(function (fn) { fn({}); });
     }
-    t.assert(dsmIds.length >= 8,
+    // Seven, not eight: this fixture deliberately departs in the PAST (it is
+    // the start-passed card's coverage), and the rain-shift card now stands
+    // down once the departure hour is behind the clock — there is no earlier
+    // shift to offer. The breadth floor still fails if the fixture rots.
+    t.assert(dsmIds.length >= 7,
       'audit fixture renders a broad suggestion set (' + dsmIds.length + ' dismiss buttons)');
     t.assert(unwired.length === 0,
       'every rendered dismiss button is wired (unwired: ' + unwired.join(', ') + ')');

@@ -3712,8 +3712,15 @@ function mountTripDialerWidget(slotEl, props) {
         dismissId: 'tp-dsm-start-passed', rule: 'start_time_passed'
       });
     }
-    // weather_shift: rain or freezing/heat hazards
-    if (isPluginEnabled('weather') && !isSuggestionDismissed('weather_shift')) {
+    // weather_shift: rain or freezing/heat hazards. The card's action is
+    // "Shift earlier", so it only has a subject while the planned departure is
+    // still AHEAD of the trip clock. Once the start datetime is in the past,
+    // the cited hour (e.g. 19:00) is behind the user and there is no earlier
+    // departure to move to — the card would recommend the impossible and
+    // contradict the start-passed card beside it (user report: "it is
+    // already past that time"). It stands down; Update Start re-arms it with
+    // the new departure.
+    if (isPluginEnabled('weather') && !startPassed && !isSuggestionDismissed('weather_shift')) {
       var startHour = 8;
       try {
         if (draft && draft.startTime) { var hh = parseInt(String(draft.startTime).slice(0, 2), 10); if (!isNaN(hh)) startHour = hh; }
