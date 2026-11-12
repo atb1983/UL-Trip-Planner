@@ -61,6 +61,23 @@ function _isCoordLikeName(name) {
   return /^-?\d{1,3}(?:\.\d+)?\s*[°\s]?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*[°\s]?$/.test(s);
 }
 
+function _isDefaultTopbarHome(loc) {
+  if (!loc || typeof loc.lat !== 'number' || typeof loc.lon !== 'number') return false;
+  var nearDefault = Math.abs(loc.lat - 51.5074) < 0.02 && Math.abs(loc.lon - (-0.1278)) < 0.02;
+  if (!nearDefault) return false;
+  var name = String(loc.name || '').toLowerCase();
+  return !name || name.indexOf('london') !== -1;
+}
+
+function _updateTopbarLocationHint(container, homedLoc) {
+  if (!container || typeof container.querySelector !== 'function') return;
+  var hint = container.querySelector('#topbar-location-hint');
+  if (!hint) return;
+  var loc = homedLoc || _resolveHomeCoords();
+  var show = _isDefaultTopbarHome(loc);
+  hint.style.display = show ? '' : 'none';
+}
+
 /** Shell-locale string lookup. Delegates to the ONE shared resolver
  *  (js/i18n-bridge.mjs, imported by the host module block): the globalT
  *  bridge (where the shell.* keys live) → the runtime dict → the English
@@ -1692,6 +1709,10 @@ function globalMountTopbar(container) {
            <option disabled>──────────</option>
            <option value="offline">📵 Offline</option>
          </select>
+         <button type="button" class="topbar-loc-hint" id="topbar-location-hint" title="${_topbarT('shell.topbar.changeDefaultLocationHint', 'Update your home base')}" aria-label="${_topbarT('shell.topbar.changeDefaultLocationHint', 'Update your home base')}" style="display:none">
+           <span class="topbar-loc-hint-text" data-i18n="shell.topbar.changeDefaultLocationCta">Set your location</span>
+           <span class="topbar-loc-hint-arrow" aria-hidden="true">→</span>
+         </button>
          <button type="button" class="topbar-loc-badge" id="topbar-location" title="${_topbarT('shell.topbar.setHomeBase', 'Set home base')}" aria-label="${_topbarT('shell.topbar.setHomeBase', 'Set home base')}" style="display:none">
            <span class="topbar-loc-pin" aria-hidden="true">${window.UL_ICONS.pin}</span>
            <span class="topbar-loc-prefix" data-i18n="shell.topbar.homeBasePrefix">Home base</span>
@@ -1767,8 +1788,13 @@ function globalMountTopbar(container) {
           var span = locEl.querySelector('[data-bind="topbar-loc-name"]');
           let loc = '';
           let hasRealName = false;
+          var homedLoc = null;
           try {
-            var homedLoc = typeof home === 'object' && home ? home : _resolveHomeCoords();
+            homedLoc = typeof home === 'object' && home ? home : _resolveHomeCoords();
+            // Normalize payload shapes (coords/name vs lat/lon/name).
+            if (homedLoc && homedLoc.coords && typeof homedLoc.coords.lat === 'number') {
+              homedLoc = { lat: homedLoc.coords.lat, lon: homedLoc.coords.lon, name: homedLoc.name || '' };
+            }
             if (homedLoc && homedLoc.name && !_isCoordLikeName(homedLoc.name)) { loc = homedLoc.name; hasRealName = true; }
             else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
               // Coordinates without a real place name (GPS detection / raw
@@ -1803,6 +1829,7 @@ function globalMountTopbar(container) {
             locEl.setAttribute('title', _topbarT('shell.topbar.noHomeBase', 'No home base set. Set your location'));
             locEl.setAttribute('aria-label', _topbarT('shell.topbar.noHomeBase', 'No home base set. Set your location'));
           }
+          try { _updateTopbarLocationHint(container, homedLoc || _resolveHomeCoords()); } catch (_) {}
         }
       });
     }
@@ -1878,6 +1905,7 @@ function globalMountTopbar(container) {
         locEl.setAttribute('title', _topbarT('shell.topbar.noHomeBase', 'No home base set. Set your location'));
         locEl.setAttribute('aria-label', _topbarT('shell.topbar.noHomeBase', 'No home base set. Set your location'));
       }
+      try { _updateTopbarLocationHint(container, homedLoc); } catch (_) {}
 
       // Wire the click → open the set-location panel. Idempotent.
       try {
@@ -1902,6 +1930,36 @@ function globalMountTopbar(container) {
             _openSetLocation();
           });
           locEl.setAttribute('data-td-loc-wired', 'true');
+        }
+        var hintEl = container.querySelector('#topbar-location-hint');
+        if (hintEl && hintEl.getAttribute('data-td-loc-hint-wired') !== 'true') {
+          hintEl.addEventListener('click', function () {
+            try {
+              if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+                window.globalRightInspector.mountPanel('set-location');
+                return;
+              }
+            } catch (_) { /* fall through */ }
+            try {
+              const sheet = document.getElementById('sheet-set-location');
+              if (sheet) { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
+            } catch (_) { /* best-effort */ }
+          });
+          hintEl.addEventListener('keydown', function (ev) {
+            if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+            ev.preventDefault();
+            try {
+              if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+                window.globalRightInspector.mountPanel('set-location');
+                return;
+              }
+            } catch (_) { /* fall through */ }
+            try {
+              const sheet = document.getElementById('sheet-set-location');
+              if (sheet) { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
+            } catch (_) { /* best-effort */ }
+          });
+          hintEl.setAttribute('data-td-loc-hint-wired', 'true');
         }
       } catch (_) { /* best-effort */ }
     }
