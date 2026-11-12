@@ -612,12 +612,14 @@
      deliberately attached to the local icon container, so the tab's text
      and selection semantics remain unchanged. */
   #shell-rail .rail-tab[data-tab="gear"] .rail-icon-wrap {
-    border-color: rgba(85, 224, 177, .28);
-    background: linear-gradient(145deg, rgba(85, 224, 177, .14), rgba(85, 224, 177, .04));
+    border-color: rgba(16, 185, 129, .34);
+    background: linear-gradient(145deg, rgba(16, 185, 129, .18), rgba(20, 184, 166, .06));
+    box-shadow: inset 0 1px rgba(255,255,255,.07), 0 0 0 1px rgba(16,185,129,.04);
   }
   #shell-rail .rail-tab[data-tab="gear-optimizer"] .rail-icon-wrap {
-    border-color: rgba(251, 191, 36, .3);
-    background: linear-gradient(145deg, rgba(251, 191, 36, .14), rgba(251, 191, 36, .04));
+    border-color: rgba(245, 158, 11, .38);
+    background: linear-gradient(145deg, rgba(245, 158, 11, .2), rgba(249, 115, 22, .07));
+    box-shadow: inset 0 1px rgba(255,255,255,.07), 0 0 0 1px rgba(245,158,11,.05);
   }
   #shell-rail .rail-tab[data-tab="saved-routes"] .rail-icon-wrap,
   #shell-rail .rail-tab[data-tab="favourites"] .rail-icon-wrap {
@@ -674,9 +676,24 @@
     z-index: 1;
     box-sizing: border-box;
   }
+  #shell-rail .rail-badge.rail-badge--high {
+    min-width: 18px;
+    height: 15px;
+    padding: 0 4px;
+    font-size: 9px;
+    font-weight: 700;
+    opacity: 0.78;
+    letter-spacing: -0.2px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-badge.rail-badge--high {
+    opacity: 0.72;
+  }
   #shell-rail .rail-tab[aria-selected="true"] .rail-badge {
     background: color-mix(in srgb, var(--accent-blue, #3b82f6) 24%, transparent);
     color: #dff5ff;
+  }
+  #shell-rail .rail-tab[aria-selected="true"] .rail-badge.rail-badge--high {
+    opacity: 0.82;
   }
 
   /* Gray-only badge modifier — used for tabs where the badge should stay

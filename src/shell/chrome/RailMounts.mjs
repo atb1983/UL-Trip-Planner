@@ -2134,13 +2134,19 @@ function updateBadge(tabId, count) {
   var n = typeof count === 'number' ? count : 0;
   var nextText = n > 99 ? '99+' : String(n);
   var nextDisplay = n > 0 ? '' : 'none';
+  var nextHigh = n > 99;
   // PR-N (2026-08 boot anti-flicker): boot refreshes badges from several
   // sources in the first seconds (rail mount, async server-prefs restore,
   // favourites preload), and every identical write re-flashed the badge.
   // Only mutate the DOM when the value actually changed.
-  if (badge.textContent === nextText && badge.style.display === nextDisplay) return;
+  var hasHigh = badge.classList && badge.classList.contains('rail-badge--high');
+  if (badge.textContent === nextText && badge.style.display === nextDisplay && hasHigh === nextHigh) return;
   badge.textContent = nextText;
   badge.style.display = nextDisplay;
+  if (badge.classList) {
+    if (nextHigh) badge.classList.add('rail-badge--high');
+    else badge.classList.remove('rail-badge--high');
+  }
 }
 
 /**
