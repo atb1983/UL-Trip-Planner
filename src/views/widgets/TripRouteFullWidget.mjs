@@ -675,6 +675,14 @@
     function renderRows() {
       var now = _checkinState(data) || state;
       var legs = Array.isArray(stats.legs) ? stats.legs : [];
+      var resupplyIds = {};
+      try {
+        var rKey = _routeKey(data);
+        if (WC && typeof WC.resupplyStopIds === 'function' && window.localStorage) {
+          var rids = WC.resupplyStopIds(window.localStorage, rKey) || [];
+          for (var ri = 0; ri < rids.length; ri++) resupplyIds[String(rids[ri])] = true;
+        }
+      } catch (_) {}
       var rows = '';
       for (var i = 0; i < wps.length; i++) {
         var pid = _wpId(WC, wps[i], i);
@@ -684,8 +692,11 @@
         var stateTxt = isCurrent
           ? _t('widget.tripRoute.here', 'You are here')
           : (doneMark ? '✓ ' + _t('widget.tripRoute.checkedIn', 'Checked in') : '');
-        var meta = (typeof legs[i] === 'number') ? ((Math.round(legs[i] * 10) / 10) + ' km') : '';
-        if (!meta) meta = _wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates');
+        var metaParts = [];
+        if (typeof legs[i] === 'number') metaParts.push((Math.round(legs[i] * 10) / 10) + ' km');
+        if (resupplyIds[String(pid)] || resupplyIds['wp-' + i]) metaParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
+        if (wps[i] && (wps[i].type === 'camp' || wps[i].kind === 'camp' || wps[i].isCamp === true || wps[i].camp === true)) metaParts.push('⛺ ' + _t('widget.activeTrip.route.camp', 'Camp'));
+        var meta = metaParts.length ? metaParts.join(' · ') : (_wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates'));
         var wpName = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
         // Word-order-safe accessible name: the visible label first, then the
         // stop it belongs to (WCAG 2.5.3: the visible text starts the name).
