@@ -17614,6 +17614,14 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(live.head.indexOf('<div class="gp-em-title"><span class="gp-em-ico" aria-hidden="true">' + packIcon + '</span>') !== -1,
       'the title leads with the catalogue gear-pack glyph, not a one-off SVG');
     t.assert(live.head.indexOf('svgBackpack') === -1, 'the clipboard-shaped svgBackpack is gone from the title');
+    // The head states what the checklist IS, beside its title (user request
+    // 2026-11-12: "to the right, add a new label component a bit of text about
+    // what the gear checklist is about"). A label, not a control.
+    t.assert(/class="gp-em-sub"[^>]*>What you carry on this trip/.test(live.head),
+      'the title carries a one-line statement of what the checklist is for');
+    const _gpDictSrc = fs.readFileSync(__dirname + '/../../../js/i18n-dict.mjs', 'utf8');
+    t.assert((_gpDictSrc.match(/'widget\.gearpack\.modal\.subtitle':/g) || []).length === 2,
+      'and the statement is translated in both locales');
     t.assert(UL_ICONS.svgBackpack === undefined,
       'and gone from the registry entirely — it had no other consumer, so keeping it would be a second, wrong gear-pack mark');
     // Every segment button still draws SVG and still keeps its text label: the

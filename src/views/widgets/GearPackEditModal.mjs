@@ -129,6 +129,15 @@ function injectGearPackEditModalStyles(doc) {
     // independent of DOM order (the strip is emitted right after the title).
     '.gp-em-head{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:10px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.9);} ' +
     '.gp-em-title{display:flex;align-items:center;gap:10px;min-width:0;order:1;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
+    // THE PURPOSE LINE (user request 2026-11-12: "to the right, add a new label
+    // component a bit of text about what the gear checklist is about"). It is a
+    // CHIP beside the title and INSIDE the title element, so it inherits the
+    // head's own wrapping and never competes with the action cluster for DOM
+    // order (`order` on a fifth head child would have had to renumber every
+    // other item, on both the desktop and the ≤900px layouts). The title is
+    // uppercase display type; the chip resets case, size and family so it reads
+    // as a note about the surface rather than a second heading.
+    '.gp-em-sub{display:inline-flex;align-items:center;min-width:0;padding:3px 8px;border:1px solid rgba(148,163,184,0.28);border-radius:999px;background:rgba(148,163,184,0.10);font-family:Inter,system-ui,sans-serif;font-size:10px;font-weight:700;font-style:normal;letter-spacing:0;text-transform:none;color:var(--text-secondary,#94a3b8);line-height:1.3;white-space:normal;} ' +
     '.gp-em-ico,.gp-em-seg-ico,.gp-em-dw-state-ico,.gp-em-foot-status-ico,.gp-em-foot-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:1;} ' +
     '.gp-em-ico{font-size:20px;color:#7dd3fc;filter:drop-shadow(0 0 10px rgba(6,182,212,0.6));} ' +
     '.gp-em-seg-ico{font-size:13px;margin-right:6px;} .gp-em-dw-state-ico{font-size:12px;margin-right:4px;} ' +
@@ -2261,7 +2270,7 @@ function createGearPackEditModalController(adapter) {
     element.setAttribute('aria-describedby', 'gp-em-help');
     element.innerHTML =
       '<div class="gp-em-head">' +
-        '<div class="gp-em-title">' + (copy.titleHtml || '') + '</div>' +
+        '<div class="gp-em-title">' + (copy.titleHtml || '') + (copy.subtitleHtml || '') + '</div>' +
         (copy.segmentsHtml || '') +
         '<div class="gp-em-head-actions" data-gp-em-actions>' +
           (copy.actionsHtml || '') +

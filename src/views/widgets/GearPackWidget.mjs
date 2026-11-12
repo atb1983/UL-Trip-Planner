@@ -10565,6 +10565,11 @@ function _gpRunPackAll(names, opts) {
         // second gear-pack mark. `.gp-em-ico` was already styled for a glyph
         // (20px + the cyan glow), which the stroked SVG only diluted.
         titleHtml: '<span class="gp-em-ico" aria-hidden="true">\uD83C\uDF92</span>' + _esc(title),
+        // What the checklist IS, beside its name (user request 2026-11-12): a
+        // visitor opening "Gear Checklist" had no one-line statement of what
+        // the surface is for, so the title now carries that note. It is a plain
+        // label with no control behaviour, and it is translated (en + es).
+        subtitleHtml: '<span class="gp-em-sub">' + _esc(_tGp('widget.gearpack.modal.subtitle', 'What you carry on this trip \u2014 packed, worn and weighed.')) + '</span>',
         noteHtml: _esc(_tGp('widget.gearpack.modal.note', 'Toggles save to your pack instantly.')),
         actionsHtml: _gpEditHeadActionsHtml({ summary: _gpEditModalSummary() }),
         closeLabel: _esc(_tGp('widget.gearpack.modal.close', 'Close edit pack')),
