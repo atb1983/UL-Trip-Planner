@@ -12678,6 +12678,17 @@ function atWireFooterHydrationBtn(canvas) {
 
 function atFooterHintAction(canvas) {
   if (!canvas) return;
+  // User request: when the warning review button is present, tapping the
+  // footer hint should do the same as tapping that button.
+  var warnBtn = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-footer-warn-btn') : null;
+  if (warnBtn) {
+    var warnVisible = warnBtn.hidden !== true;
+    try { if (warnBtn.style && warnBtn.style.display === 'none') warnVisible = false; } catch (_) {}
+    if (warnVisible && typeof warnBtn.click === 'function') {
+      warnBtn.click();
+      return;
+    }
+  }
   var state = atDeriveTripState();
   if (state !== 'pre-deploy') return;
   var current = tdTripConfirmState || atLoadConfirmState();
