@@ -102,11 +102,15 @@ import {
     + '.wtf-filters-trigger:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     + '.wtf-filters-pop{position:absolute;top:calc(100% + 4px);right:0;z-index:12;display:flex;flex-direction:column;gap:4px;min-width:180px;padding:6px;border:1px solid rgba(6,182,212,0.35);border-radius:10px;background:#0d1526;box-shadow:0 12px 30px rgba(0,0,0,0.45);}'
     + '.wtf-filters-pop[hidden]{display:none;}'
-    + '.wtf-filter-pill{display:inline-flex;align-items:center;gap:7px;width:100%;padding:6px 9px;border-radius:7px;font-size:10.5px;font-weight:700;font-family:Inter,sans-serif;cursor:pointer;background:transparent;border:none;color:var(--text-secondary,#94a3b8);margin:0;box-sizing:border-box;text-align:left;transition:all 0.15s ease;}'
-    + '.wtf-filter-pill.on{color:var(--accent,#06b6d4);}'
-    + '.wtf-filter-pill:not(.on){opacity:0.55;}'
-    + '.wtf-filter-pill:hover{background:rgba(6,182,212,0.12);color:var(--text-primary,#f8fafc);}'
+    + '.wtf-filter-pill{display:inline-flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border-radius:8px;font-size:10.5px;font-weight:700;font-family:Inter,sans-serif;cursor:pointer;background:rgba(255,255,255,0.02);border:1px solid transparent;color:var(--text-secondary,#94a3b8);margin:0;box-sizing:border-box;text-align:left;transition:all 0.15s ease;}'
+    + '.wtf-filter-pill.on{color:var(--text-primary,#f8fafc);background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.22);}'
+    + '.wtf-filter-pill:not(.on){opacity:0.7;}'
+    + '.wtf-filter-pill:hover{background:rgba(255,255,255,0.06);color:var(--text-primary,#f8fafc);}'
     + '.wtf-filter-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+    + '.wtf-filter-check{width:14px;height:14px;border-radius:4px;border:1.5px solid rgba(148,163,184,0.55);display:inline-flex;align-items:center;justify-content:center;flex:0 0 14px;color:transparent;font-size:10px;line-height:1;background:rgba(255,255,255,0.02);transition:all 0.15s ease;}'
+    + '.wtf-filter-pill.on .wtf-filter-check{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.7);color:var(--accent,#06b6d4);}'
+    + '.wtf-filter-pill.on .wtf-filter-check::before{content:"✓";font-weight:900;}'
+    + '.wtf-filter-pill > span[aria-hidden="true"]{font-size:12px;line-height:1;}'
     // ── Hazard chip (header) + banner ──
     + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:pointer;border:1px solid transparent;background:transparent;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;transition:filter 0.15s ease,opacity 0.15s ease,box-shadow 0.15s ease;}'
     + '.wt-haz-chip.show{display:inline-flex;}'
@@ -293,7 +297,7 @@ import {
       var f = defs[i];
       var on = !!WT_FILTERS[f.id];
       pills += '<button type="button" class="wtf-filter-pill' + (on ? ' on' : '') + '" data-wtf-filter="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + aria + '">'
-        + '<span aria-hidden="true">' + f.ico + '</span><span>' + f.label + '</span></button>';
+        + '<span class="wtf-filter-check" aria-hidden="true"></span><span aria-hidden="true">' + f.ico + '</span><span>' + f.label + '</span></button>';
     }
     // Collapsed ⋯ trigger (user request: save vertical space by putting the
     // filter toggles behind a popover button). Popover starts hidden.
