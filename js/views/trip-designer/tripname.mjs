@@ -22,6 +22,15 @@ globalThis.tdAutoGenerateTripName = function tdAutoGenerateTripName(canvasEl, st
   // (tdClearForm sets this; it is re-enabled when the user types or picks a
   // starting point that supplies an explicit trip name.)
   if (tdAutoNameDisabled) return;
+  // A name the user (or a hand-off) OWNS is never re-derived: `tripNameAuto`
+  // false with a value means this is not the placeholder. STATE is the
+  // authority here, not the input's current text — starting a trip from a
+  // calendar event restores the event's title into state, and a paint that
+  // has not reached the field yet must not let the autofill derive a new name
+  // over it (user request: "the trip designer shouldn't auto generate the
+  // name in this scenario"). Typing clears the flag only by marking the name
+  // user-owned, which keeps this guard; Reset blanks the name, which lifts it.
+  if (state.tripName && state.tripNameAuto === false) return;
   var nameInput = canvasEl.querySelector('#td-trip-name');
   if (!nameInput) return;
   // Never override a user-typed name — but DO keep regenerating while the

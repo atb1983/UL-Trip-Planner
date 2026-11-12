@@ -5209,6 +5209,16 @@ async function runTests() {
       'inspiration prefill: duration restored (got: ' + (st && st.durationDays) + ')');
     t.assert(st && st.tripName === 'Sierra Loop',
       'inspiration prefill: trip name restored (got: ' + (st && st.tripName) + ')');
+    // A carried name is NOT a placeholder (user request: starting from a
+    // calendar event, the designer must not auto-generate over the event title).
+    t.assert(st && st.tripNameAuto === false,
+      'inspiration prefill: a carried name is user-owned (tripNameAuto false)');
+    // The carried name survives the autofill pass, including one that runs
+    // before/after a paint: the designer must not auto-generate over the
+    // event's title (user request).
+    sb.sandbox.tdAutoGenerateTripName(sb.canvas, st);
+    t.assert(st && st.tripName === 'Sierra Loop' && st.tripNameAuto === false,
+      'inspiration prefill: autofill leaves a carried name alone (got: ' + (st && st.tripName) + ')');
     t.assert(!sb.sandbox.window.__tdInspirationDraft,
       'inspiration prefill: __tdInspirationDraft consumed by the mount');
     t.assert(sb.sandbox.window.localStorage.getItem('td_shell_designer_draft') === null,
@@ -5223,6 +5233,8 @@ async function runTests() {
     // 'hike' stem silently dropped it, so every Hiking prefill (Inspiration
     // "Create plan", the Trip Details "Plan similar trip" seed) restored
     // WHERE/WHEN but left What empty.
+    // This second draft carries NO name, so autofill is live again (the guard
+    // above is per trip's name, not a global mute).
     sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
       origin: 'Madrid', destination: 'Sierra Loop', activity: 'Hiking',
       estimatedDistance: 150, durationDays: 2,

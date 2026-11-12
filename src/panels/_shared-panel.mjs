@@ -1870,7 +1870,17 @@ function _tripDetailNum(trip, keys) {
     // When starting a trip from an event, carry the event name, start date,
     // and description/notes so the designer opens prefilled.
     var tripName = str(record.tripName, record.name, record.title, mp.tripName, mp.name, mp.title);
-    if (tripName) seed.tripName = tripName;
+    if (tripName) {
+      seed.tripName = tripName;
+      // The EVENT's name IS the trip's name (user request: starting from a
+      // calendar trip must pass "the calendar trip event as the name of the
+      // trip"). The flag travels with it for the same reason `tdRestoreTripName`
+      // writes both: `tripNameAuto` marks the designer's derived placeholder,
+      // and a carried title is never one — without it a restore leaves whatever
+      // the mount's autofill pass wrote in the flag, and the seeded name reads
+      // as replaceable.
+      seed.tripNameAuto = false;
+    }
     var startDate = str(record.startDate, record.date, record.start, mp.startDate);
     if (startDate) seed.startDate = startDate;
     var endDate = str(record.endDate, mp.endDate);

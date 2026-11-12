@@ -127,9 +127,11 @@ function readDesigner(page) {
         distance: st.distance,
         startDate: st.startDate,
         tripName: st.tripName,
+        tripNameAuto: st.tripNameAuto,
         routeId: st.routeId,
       },
       originInput: value('#td-origin'),
+      tripNameInput: value('#td-trip-name'),
       destInput: value('#td-dest'),
       distancePill: text('#td-distance-pill-val'),
       activityChecked: checked ? checked.getAttribute('data-activity') : null,
@@ -177,14 +179,17 @@ test.describe('Start trip hands the trip to the designer', () => {
     // route association.
     expect(String(seen.state.startDate || '')).not.toBe('');
     expect(String(seen.state.startDate || '')).not.toContain('2026-04');
-    // No name is carried, so what the form shows is the designer's own
-    // activity+place placeholder — never the archived trip's title.
-    expect(seen.state.tripName).not.toBe('Chamonix Traverse');
+    // NAME — the event's own title travels as the trip's name (user request:
+    // starting a calendar trip passes the event as the name of the trip) and
+    // the designer must not autofill over it.
+    expect(seen.state.tripName).toBe('Chamonix Traverse');
+    expect(seen.state.tripNameAuto).toBe(false);
+    expect(seen.tripNameInput).toBe('Chamonix Traverse');
     expect(seen.state.routeId || '').toBe('');
     expect(seen.draft).toBeTruthy();
     expect(seen.draft.origin).toBe('Chamonix');
     expect(seen.draft.estimatedDistance).toBe(21.4);
-    expect(seen.draft.tripName).toBeUndefined();
+    expect(seen.draft.tripName).toBe('Chamonix Traverse');
 
     // The inspector it was pressed from is gone — the designer owns the canvas.
     await expect(page.locator('.trip-detail-replan')).toHaveCount(0);
