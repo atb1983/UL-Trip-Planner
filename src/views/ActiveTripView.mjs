@@ -11882,26 +11882,10 @@ function atWireDeployBtn(canvas) {
   var wxCta = canvas.querySelector('#at-confirm-weather-cta');
   if (wxCta && typeof wxCta.getAttribute === 'function' && wxCta.getAttribute('data-wired-wx-cta') === null) {
     wxCta.setAttribute('data-wired-wx-cta', '');
+    // The footer hint row calls the same function, so the button and the hint
+    // sentence can never describe different actions.
     wxCta.addEventListener('click', function () {
-      var current = tdTripConfirmState || atLoadConfirmState();
-      var counts = atWeatherWarningCounts();
-      var yellowOnly = !atHazardsNeedAcknowledgement(current) && counts.med > 0 && counts.high === 0;
-      // Gear never reaches this CTA any more: the pack is optional, so the
-      // footer's green START TRIP button stays up and the amber "Review gear
-      // pack (optional)" pill is the gear route (see atFooterGearPillShown).
-      if (atHazardsNeedAcknowledgement(current)) {
-        try { atReviewHazards(); } catch (_) {}
-      } else if (yellowOnly) {
-        if (typeof window.globalConfirmWeather === 'function') {
-          try { window.globalConfirmWeather(); } catch (_) {}
-        }
-        if (typeof window.globalDeployMission === 'function') {
-          try { window.globalDeployMission(); } catch (_) {}
-        }
-      } else if (typeof window.globalConfirmWeather === 'function') {
-        try { window.globalConfirmWeather(); } catch (_) {}
-      }
-      atHydrateDeployBtn(canvas);
+      atContinueBriefingAction(canvas);
     });
   }
 
@@ -12697,25 +12681,24 @@ function atWireFooterHydrationBtn(canvas) {
   });
 }
 
-function atFooterHintAction(canvas) {
-  if (!canvas) return;
-  // User request: when the warning review button is present, tapping the
-  // footer hint should do the same as tapping that button.
-  var warnBtn = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-footer-warn-btn') : null;
-  if (warnBtn) {
-    var warnVisible = warnBtn.hidden !== true;
-    try { if (warnBtn.style && warnBtn.style.display === 'none') warnVisible = false; } catch (_) {}
-    if (warnVisible && typeof warnBtn.click === 'function') {
-      warnBtn.click();
-      return;
-    }
-  }
-  var state = atDeriveTripState();
-  if (state !== 'pre-deploy') return;
+/**
+ * ONE owner for the pre-departure "continue the briefing" press.
+ *
+ * The confirm CTA and the footer hint row are two surfaces of the same press,
+ * so both call this: the four branches (review hazards / start anyway /
+ * confirm / re-hydrate the row) used to be written out twice, which meant a
+ * change to one left the other describing a different action (user request
+ * 2026-11-12: the hint "should do the same action as" the confirm CTA).
+ */
+function atContinueBriefingAction(canvas) {
+  if (atDeriveTripState() !== 'pre-deploy') return;
   var current = tdTripConfirmState || atLoadConfirmState();
   var counts = atWeatherWarningCounts();
   var redPending = atHazardsNeedAcknowledgement(current);
   var yellowOnly = !redPending && counts.med > 0 && counts.high === 0;
+  // Gear never reaches this CTA: the pack is optional, so the footer's green
+  // START TRIP button stays up and the amber "Review gear pack (optional)"
+  // pill is the gear route (see atFooterGearPillShown).
   if (redPending) {
     try { atReviewHazards(); } catch (_) {}
   } else if (yellowOnly) {
@@ -12725,12 +12708,37 @@ function atFooterHintAction(canvas) {
     if (typeof window.globalDeployMission === 'function') {
       try { window.globalDeployMission(); } catch (_) {}
     }
-  } else {
-    if (typeof window.globalConfirmWeather === 'function') {
-      try { window.globalConfirmWeather(); } catch (_) {}
+  } else if (typeof window.globalConfirmWeather === 'function') {
+    try { window.globalConfirmWeather(); } catch (_) {}
+  }
+  if (canvas) { try { atHydrateDeployBtn(canvas); } catch (_) {} }
+}
+
+function atFooterHintAction(canvas) {
+  if (!canvas) return;
+  // The confirm CTA is on screen → the hint runs its press, through the ONE
+  // shared handler above. This is the state the hint's "Serious hazards require
+  // review before you can continue." copy describes, and the row is marked
+  // is-actionable for exactly the same conditions the CTA is shown for.
+  var wxCta = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-confirm-weather-cta') : null;
+  var ctaShown = !!wxCta && wxCta.hidden !== true;
+  try { if (ctaShown && wxCta.style && wxCta.style.display === 'none') ctaShown = false; } catch (_) {}
+  if (ctaShown) {
+    atContinueBriefingAction(canvas);
+    return;
+  }
+  // Otherwise, when the warning review button is present, tapping the footer
+  // hint does the same as tapping that button.
+  var warnBtn = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-footer-warn-btn') : null;
+  if (warnBtn) {
+    var warnVisible = warnBtn.hidden !== true;
+    try { if (warnBtn.style && warnBtn.style.display === 'none') warnVisible = false; } catch (_) {}
+    if (warnVisible && typeof warnBtn.click === 'function') {
+      warnBtn.click();
+      return;
     }
   }
-  try { atHydrateDeployBtn(canvas); } catch (_) {}
+  atContinueBriefingAction(canvas);
 }
 
 function atWireFooterHint(canvas) {

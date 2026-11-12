@@ -21781,6 +21781,31 @@ tester.group('the hero "Now" reading is re-read while a surface is on screen', f
 // chip's rule is DERIVED from the three pill rules (never a fourth rule of its
 // own), the rows are the same elements the wires already find, and the
 // expansion is remembered without the list reopening itself on a repaint.
+// User request 2026-11-12: the footer hint row — the one carrying "Serious
+// hazards require review before you can continue." with role=button — must do
+// exactly what the confirm CTA (#at-confirm-weather-cta) does. The four
+// branches used to be written out twice, so a change to one could leave the
+// other describing a different action; both surfaces now call ONE handler.
+tester.group('footer hint: the same press as the confirm CTA', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const ctaHandler = (src.match(/wxCta\.addEventListener\('click', function \(\) \{[\s\S]{0,160}?\}\);/g) || []).join('\n');
+  tester.assert(ctaHandler.indexOf('atContinueBriefingAction(canvas)') !== -1,
+    'the confirm CTA press runs the shared briefing action');
+  tester.assert(ctaHandler.indexOf('atReviewHazards') === -1
+    && ctaHandler.indexOf('globalDeployMission') === -1,
+    'and no longer carries its own copy of the branches (got "' + ctaHandler + '")');
+  const hintFn = (src.match(/function atFooterHintAction\(canvas\) \{[\s\S]*?\n\}\n/) || [''])[0];
+  tester.assert(hintFn.indexOf('atContinueBriefingAction(canvas)') !== -1,
+    'the footer hint press runs the same action while the CTA is on screen');
+  tester.assert(hintFn.indexOf("'#at-confirm-weather-cta'") !== -1,
+    'and it decides by the CTA the user can actually see');
+  const actionFn = (src.match(/function atContinueBriefingAction\(canvas\) \{[\s\S]*?\n\}\n/) || [''])[0];
+  tester.assert(actionFn.indexOf('atReviewHazards') !== -1
+    && actionFn.indexOf('globalDeployMission') !== -1
+    && actionFn.indexOf('globalConfirmWeather') !== -1,
+    'the shared action owns review / start-anyway / confirm in one place');
+});
+
 tester.group('pre-departure checks: one chip over the three optional reviews', function () {
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
