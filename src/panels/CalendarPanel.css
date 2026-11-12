@@ -511,7 +511,14 @@
 /* The dialog is the form's frame, so its card is the one width that fits the
    field grid — narrower than the shared default only because this form has three
    short inputs, and the cap is what keeps a phone from stretching them. */
-#cp-future-trip-form .shared-modal-card { max-width: 640px; }
+#cp-future-trip-form .shared-modal-card {
+  max-width: 640px;
+  /* Taller than its content (user request: "make this taller"): the form now
+     states every field at 44px and the details disclosure has room to open
+     without the body jumping to a scroll. `min(...)` keeps the card inside a
+     short viewport, where .shared-modal-card's own 90vh cap is the ceiling. */
+  min-height: min(720px, 92vh);
+}
 
 /* One column on a phone, two when there is room: the fields are short and the
    dialog is narrow, so a fixed two-column grid would clip the date control. */
@@ -583,6 +590,11 @@
   border-color: rgba(6, 182, 212, 0.45);
   box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
 }
+/* ONE control height across the form. The inputs/selects sat at 40px while the
+   metric pills were 44px, so the Activity select and the pill beside it ended
+   on different baselines in a row aligned on `end` (user report: wrong
+   vertical alignment). 44px is also the touch-target floor. */
+.cp-form .cp-input { min-height: 44px; }
 
 /* Trip metrics row (TODO 772): Activity + distance/elevation pills side-by-side. */
 .cp-trip-metrics-row {
@@ -615,7 +627,11 @@
   padding: 6px 10px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 999px;
+  /* 10px, the SAME radius as .cp-input and the action buttons. The pill was
+     fully rounded while every field beside it was a rounded rectangle, so one
+     row read as two design systems (user report: "distance is very rounded
+     whereas … more rectangular"). */
+  border-radius: 10px;
   cursor: text;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
@@ -624,7 +640,7 @@
   border-color: rgba(6, 182, 212, 0.45);
   box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
 }
-.cp-metric-pill-main { display: inline-flex; align-items: baseline; gap: 4px; flex: 1 1 auto; min-width: 0; }
+.cp-metric-pill-main { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; }
 .cp-metric-pill-input {
   flex: 1 1 auto;
   min-width: 0;
@@ -669,7 +685,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  /* A rounded SQUARE, not a disc: the pill it sits in is now a 10px-radius
+     field, and a circle inside it was the last fully-rounded thing left. */
+  border-radius: 8px;
   cursor: pointer;
   flex: 0 0 auto;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
@@ -726,7 +744,7 @@
 }
 .cp-form-more {
   align-self: flex-start; min-height: 34px; padding: 0 10px; cursor: pointer;
-  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
   color: var(--text-secondary, #9aa7b8); font-family: inherit; font-size: 12px; font-weight: 600;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -737,9 +755,13 @@
   background: rgba(248, 113, 113, 0.08); border: 1px solid rgba(248, 113, 113, 0.2);
 }
 .cp-form-acts {
-  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
   padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
+/* ONE height for the action row: Cancel sat at 38px beside a taller Create
+   Event, so the pair read as two differently-important controls by accident
+   rather than by intent. 44px is the shared touch floor, same as the fields. */
+.cp-form-acts .cp-form-btn, .cp-form-acts .cp-add { min-height: 44px; }
 .cp-form-btn {
   min-height: 38px; padding: 0 14px; cursor: pointer;
   background: rgba(255, 255, 255, 0.03); color: var(--text-secondary, #9aa7b8);
