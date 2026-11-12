@@ -140,6 +140,7 @@ var TP_CSS = ''
   + '.tp-sug-head{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}'
   + '.tp-sug-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}'
   + '.tp-sug-icon{font-size:13px;flex-shrink:0}'
+  + '.tp-sug-icon svg,.tp-mp-ico svg,.arc-pip-emoji svg{display:block}'
   // FONT CONTRACT for this card (stated once, obeyed by every rule below):
   // the app loads EXACTLY two faces — Inter and Sora (src/styles/styles/
   // _fonts.css; verified in the built app: the browser resolved those two and
@@ -430,6 +431,7 @@ var TP_CSS = ''
   + '.tp-metrics-grid .tp-metric-item{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;padding:5px 8px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.07);border-radius:6px;min-width:0}'
   + '.tp-cell-lbl{display:flex;align-items:center;gap:5px;min-width:0;color:var(--text-secondary,#94a3b8);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
   + '.tp-cell-lbl>span[aria-hidden="true"]{filter:grayscale(.85);opacity:.6}'
+  + '.tp-cell-lbl>span[aria-hidden="true"] svg{display:block}'
   + '.tp-cell-val{font-family:var(--font-display,"Sora",sans-serif);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap}'
   + '.tp-cell-val.is-warn{color:var(--text-warning,#fbbf24)}'
   + '.tp-cell-val.is-succ{color:var(--text-success,#34d399)}'
@@ -4685,7 +4687,7 @@ function mountTripDialerWidget(slotEl, props) {
     sugHtml = '<div class="tp-sug-box ' + sg.cls + '" id="' + sg.id + '">'
       + '<div class="tp-sug-head">'
         + '<div class="tp-sug-left">'
-          + '<span class="tp-sug-icon" aria-hidden="true">' + sg.icon + '</span>'
+          + '<span class="tp-sug-icon" aria-hidden="true">' + _tpGlyphSvg(sg.icon) + '</span>'
           + '<strong class="tp-sug-title">' + (sg.title || '') + '</strong>'
         + '</div>'
         + counterHtml        + '</div>'        + '<div class="tp-sug-body">'
@@ -4890,10 +4892,10 @@ function mountTripDialerWidget(slotEl, props) {
   var gearMetricHtml = '';
   if (isPluginEnabled('gearManager')) {
     var gearState = needsAttention > 0 ? 'is-warn' : 'is-succ';
-    gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🎒</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleGearPacked', 'Gear Packed') + '</span><strong class="tp-cell-val ' + gearState + '" data-bind="tp-gearcheck">' + gearPkd + '</strong></div>';
+    gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgBox || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleGearPacked', 'Gear Packed') + '</span><strong class="tp-cell-val ' + gearState + '" data-bind="tp-gearcheck">' + gearPkd + '</strong></div>';
   } else {
     var durTxt = formatTripDuration(draft && draft.durationDays);
-    gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">⏱️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDuration', 'Duration') + '</span><strong class="tp-cell-val">' + (durTxt || '—') + '</strong></div>';
+    gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDuration', 'Duration') + '</span><strong class="tp-cell-val">' + (durTxt || '—') + '</strong></div>';
   }
   var trackerHtml = '';
   if (surface === 'dashboard') {
@@ -4937,7 +4939,7 @@ function mountTripDialerWidget(slotEl, props) {
         var sosTxt = _t(locale, 'dashboard.widget.tripDialer.sosNone', 'Not set');
         var sosState = 'is-warn';
         var sosAria = _t(locale, 'dashboard.widget.tripDialer.sosAria', 'Edit the emergency contact');
-        sosMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-sos" title="' + _esc(sosAria) + '" aria-label="' + _esc(sosAria) + '"><span class="tp-cell-lbl"><span aria-hidden="true">📡</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></button>';
+        sosMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-sos" title="' + _esc(sosAria) + '" aria-label="' + _esc(sosAria) + '"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgSignal || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></button>';
       }
     }
     // Camp Wind is the Pitch plugin's telemetry (its wind model) — the cell
@@ -4957,11 +4959,11 @@ function mountTripDialerWidget(slotEl, props) {
       windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleCampWind', 'Camp Wind') + '</span><strong class="tp-cell-val ' + windState + '" data-bind="tp-wind">' + windTxt + '</strong></div>';
     } else {
       var distTxt = formatTripDistance(draft && draft.distance);
-      windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📏</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDistance', 'Distance') + '</span><strong class="tp-cell-val">' + (distTxt || '—') + '</strong></div>';
+      windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgRuler || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDistance', 'Distance') + '</span><strong class="tp-cell-val">' + (distTxt || '—') + '</strong></div>';
     }
     trackerHtml = '<div class="tp-tracker-box">'
       + '<div class="tp-metrics tp-metrics-grid" id="tp-gearcell">'
-      + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">⏰</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleStartHour', 'Start Hour') + '</span><strong class="tp-cell-val" data-bind="tp-departs">' + departs + '</strong></div>'
+      + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleStartHour', 'Start Hour') + '</span><strong class="tp-cell-val" data-bind="tp-departs">' + departs + '</strong></div>'
       + gearMetricHtml
       + windMetricHtml
       + sosMetricHtml
@@ -5254,7 +5256,7 @@ function mountTripDialerWidget(slotEl, props) {
     var dialPips = activePillars.map(function (pl) {
       var cls = pl.done ? 'done' : 'warn';
       return '<span class="arc-pip ' + cls + '" data-tp-pillar="' + pl.key + '" title="' + _esc(pl.title + ' — ' + pl.desc) + '">'
-        + '<span class="arc-pip-emoji" aria-hidden="true">' + pl.icon + '</span>'
+        + '<span class="arc-pip-emoji" aria-hidden="true">' + _tpGlyphSvg(pl.icon) + '</span>'
         + '<span class="arc-pip-bar" aria-hidden="true"></span>'
         + '</span>';
     }).join('');
@@ -5327,27 +5329,27 @@ function mountTripDialerWidget(slotEl, props) {
   // lifecycle state).
   var miniPreviewHtml = '';
   if (surface === 'dashboard') {
-    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">✨</span>'
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">' + _tpGlyphSvg('\u2728') + '</span>'
       + (sugs.length > 0
         ? _t(locale, 'dashboard.widget.tripDialerDash.miniActions', '{n} action(s) available', { n: sugs.length })
         : _t(locale, 'dashboard.widget.tripDialerDash.miniAllSet', 'All set on the dashboard'));
   } else if (phase === 'idle') {
-    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">✨</span>'
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">' + _tpGlyphSvg('\u2728') + '</span>'
       + _t(locale, 'dashboard.widget.tripDialer.miniIdle', 'No draft — open Trip Designer');
   } else if (phase === 'prep') {
-    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🥾</span>'
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">' + _tpGlyphSvg('\u{1F97E}') + '</span>'
       + '<span class="tp-mp-pct">' + ((_dialScore != null) ? (_dialScore + '/100') : (readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialReady', 'READY'))) + '</span>'
       + (departs && departs !== '—' ? ' · ' + departs : '');
   } else if (phase === 'active') {
     // The collapsed line follows the same reader, so a paused trip says so in
     // the one line the dashboard actually shows.
     var _breakNowMini = readTrailBreak(draft);
-    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">' + (_breakNowMini ? '☕' : '🥾') + '</span>'
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">' + _tpGlyphSvg(_breakNowMini ? '\u2615' : '\u{1F97E}') + '</span>'
       + (_breakNowMini
         ? _t(locale, 'dashboard.widget.tripDialer.miniBreak', 'On break · {n} min', { n: Math.max(0, _breakNowMini.mins) })
         : _t(locale, 'dashboard.widget.tripDialer.miniActive', 'On trail · Day 1 Live'));
   } else { // wrap
-    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🏆</span>'
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">' + _tpGlyphSvg('\u{1F3C6}') + '</span>'
       + _t(locale, 'dashboard.widget.tripDialer.miniWrap', 'Trip complete');
   }
 
@@ -6500,4 +6502,27 @@ if (typeof window !== 'undefined') {
       unmount: unmountTripDialerWidget
     });
   }
+}
+
+
+// The widget's small marks (readiness pillars, suggestion badge, mini preview)
+// still arrive as emoji from their data sources. Resolve each to a stroke icon
+// so no icon position depends on the platform's emoji font. Unknown glyphs
+// render no icon rather than a boxed placeholder; the label beside them still
+// names the thing.
+function _tpGlyphSvg(glyph) {
+  var key = String(glyph || '').replace(/\uFE0F/g, '').trim();
+  var name = {
+    [String.fromCodePoint(0x1F5FA)]: 'svgRoute',
+    [String.fromCodePoint(0x1F324)]: 'svgCloudSun',
+    '\u{1F392}': 'svgBox',
+    '\u{1F465}': 'svgUser',
+    '\u26A0': 'svgAlert',
+    '\u{1F4A1}': 'svgSparkle',
+    '\u{1F97E}': 'svgMountain',
+    '\u2728': 'svgSparkle',
+    '\u2615': 'svgCoffee',
+    '\u{1F3C6}': 'svgTrophy'
+  }[key];
+  return (name && (window.UL_ICONS || {})[name]) || '';
 }

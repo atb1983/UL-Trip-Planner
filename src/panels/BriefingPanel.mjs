@@ -832,7 +832,7 @@ function _brTripDialerCompanionHtml(draft) {
     // full Trip Dialer panel exactly like the canonical component's card.
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
     // ORDER: open-full THEN collapse (user request 2026-11), matching the
     // Trip Score card's head — the expand sits beside the card's title area and
     // the ▾ toggle is the LAST control in the row, so the two heads read the
@@ -850,10 +850,10 @@ function _brTripDialerCompanionHtml(draft) {
   // like "Sep 25 23:33 – Sep 26 08:25" ellipsizes and the tooltip keeps the
   // full text reachable. A `title` is a TEXT attribute, so it carries the plain
   // escaped string — never markup (AGENTS.md §3.6).
-    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _brEsc(departs) + '">' + _brEsc(departs) + '</strong></div>'
-    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _brEsc(tripWindow) + '">' + _brEsc(tripWindow) + '</strong></div>' : '')
-    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.radarCrew', 'Crew')) + '</span><strong class="br-tp-val" title="' + _brEsc(crewTxt) + '">' + _brEsc(crewTxt) + '</strong></div>' : '')
-    +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.radarGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _brEsc(gearTxt) + '">' + _brEsc(gearTxt) + '</strong></div>' : '')
+    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _brEsc(departs) + '">' + _brEsc(departs) + '</strong></div>'
+    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCalendar || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _brEsc(tripWindow) + '">' + _brEsc(tripWindow) + '</strong></div>' : '')
+    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgUser || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.radarCrew', 'Crew')) + '</span><strong class="br-tp-val" title="' + _brEsc(crewTxt) + '">' + _brEsc(crewTxt) + '</strong></div>' : '')
+    +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgBox || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.radarGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _brEsc(gearTxt) + '">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
 }

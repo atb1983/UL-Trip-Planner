@@ -341,9 +341,13 @@
   grid-column: 1 / -1;
 }
 .br-tp-ico {
+  display: inline-flex;
+  align-items: center;
   font-size: 11px;
   line-height: 1;
 }
+.br-tp-ico svg { display: block; }
+.br-chip svg { display: block; }
 .br-tp-lbl {
   font-size: 9px;
   font-weight: 700;

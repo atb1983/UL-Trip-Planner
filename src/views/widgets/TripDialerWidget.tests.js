@@ -3055,6 +3055,14 @@ async function runTests() {
     };
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The widget resolves its marks through the shared icon registry; the
+    // sandbox does not load UiKit, so provide the stroke names this group reads.
+    sb.sandbox.window.UL_ICONS = {
+      svgRoute: '<svg data-ico="route"></svg>',
+      svgCloudSun: '<svg data-ico="cloud-sun"></svg>',
+      svgBox: '<svg data-ico="box"></svg>',
+      svgUser: '<svg data-ico="user"></svg>',
+    };
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
 
@@ -3071,12 +3079,12 @@ async function runTests() {
     // (no hover required). The emoji names the pillar; the bar carries the
     // done/warn color.
     t.assert((slot._innerHTML.match(/class="arc-pip-emoji"/g) || []).length === 5,
-      'each of the 5 pips renders its pillar emoji (arc-pip-emoji)');
+      'each of the 5 pips renders its pillar mark (arc-pip-emoji)');
     t.assert((slot._innerHTML.match(/class="arc-pip-bar"/g) || []).length === 5,
       'each of the 5 pips renders the state bar (arc-pip-bar)');
     t.assert(slot._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="route"') !== -1
-      && /data-tp-pillar="route"[^>]*>[^<]*<span class="arc-pip-emoji" aria-hidden="true">\uD83D\uDDFA/.test(slot._innerHTML),
-      'route pip is done and carries the route emoji');
+      && /data-tp-pillar="route"[^>]*>[^<]*<span class="arc-pip-emoji" aria-hidden="true"><svg/.test(slot._innerHTML),
+      'route pip is done and carries the route stroke icon');
     t.assert(slot._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="weather"') !== -1,
       'weather pillar pip is done (forecast loaded, no unacknowledged red)');
     t.assert(slot._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="gear"') !== -1,
@@ -5629,6 +5637,14 @@ async function runTests() {
     };
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The sandbox does not load UiKit; give the preview's marks their registry
+    // names so the icon assertion below measures the real render path.
+    sb.sandbox.window.UL_ICONS = {
+      svgSparkle: '<svg data-ico="sparkle"></svg>',
+      svgMountain: '<svg data-ico="mountain"></svg>',
+      svgCoffee: '<svg data-ico="coffee"></svg>',
+      svgTrophy: '<svg data-ico="trophy"></svg>',
+    };
 
     // Active-Trip surface, prep phase with a draft: preview names phase.
     const slotAt = buildMockSlot();
@@ -5645,8 +5661,8 @@ async function runTests() {
     sb.sandbox.window.mountTripDialerWidget(slotDash, { draft: null });
     t.assert(slotDash._innerHTML.indexOf('widget-mini-preview tp-mini-preview') !== -1,
       'dashboard mount includes the mini-preview container');
-    t.assert(slotDash._innerHTML.indexOf('tp-mp-ico') !== -1 && slotDash._innerHTML.indexOf('✨') !== -1,
-      'dashboard mini-preview carries the summary icon + text (no blank body)');
+    t.assert(slotDash._innerHTML.indexOf('tp-mp-ico') !== -1 && slotDash._innerHTML.indexOf('data-ico="sparkle"') !== -1,
+      'dashboard mini-preview carries the summary stroke icon + text (no blank body)');
   });
 
   await tester.group('on-trail progress rules: waypoint check-ins + real pace (audit 2026-09 D9)', (t) => {
