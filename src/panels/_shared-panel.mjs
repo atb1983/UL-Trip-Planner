@@ -1949,6 +1949,23 @@ function _tripDetailNum(trip, keys) {
           && (opts.isLogged || opts.startSimilar)) {
         seed.sourceLoggedTripId = String(record.id);
       }
+      // "Start trip" means NOW, on the day the event was planned for (user
+      // request): the calendar owns the DATE, the clock owns the TIME. Written
+      // in the designer's own shape — `startDate` carries the pair, `startTime`
+      // names the clock and `startSource` records where the start came from —
+      // exactly like the designer's own "start now" path, so nothing has to
+      // translate a second vocabulary.
+      if (opts.startAtNow) {
+        var eventDay = String(seed.startDate || '').slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(eventDay)) {
+          var clock = new Date();
+          var hh = String(clock.getHours()).padStart(2, '0');
+          var mm = String(clock.getMinutes()).padStart(2, '0');
+          seed.startDate = eventDay + 'T' + hh + ':' + mm;
+          seed.startTime = hh + ':' + mm;
+          seed.startSource = 'now';
+        }
+      }
       if (seed.sourcePlannedTripId && opts.markPlannedStarted !== false && !opts.startSimilar) {
         _markPlannedTripStarted(seed.sourcePlannedTripId, seed.sourceOccurrenceDate);
       }
@@ -2313,12 +2330,16 @@ function _tripDetailNum(trip, keys) {
     // no forecast can describe.
     var tooSoonBy = _tripStartTooSoonBy(trip);
     if (tooSoonBy > 0) { _tripStartTooSoonDialog(trip, tooSoonBy); return; }
+    var startSimilar = !!(actionOpts.startSimilar || isPast || actionOpts.isLogged);
     planTripFromRecord(trip, {
       mountCanvas: true,
       toast: t('panel.history.replanToast', 'Trip details loaded — review and replan.'),
       sourcePlannedTripId: actionOpts.sourcePlannedTripId || '',
       sourceOccurrenceDate: actionOpts.sourceOccurrenceDate || '',
-      startSimilar: !!(actionOpts.startSimilar || isPast || actionOpts.isLogged)
+      startSimilar: startSimilar,
+      // The label says "Start trip" only for a future event; a past/logged one
+      // is "Start similar trip" and has no calendar day to start on.
+      startAtNow: !startSimilar
     });
   }
 

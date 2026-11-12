@@ -627,6 +627,37 @@ const replanCanvas = { tagName: 'DIV' };
   assert.ok(/Start trip/.test(futureLabels.html) && !/Start similar trip/.test(futureLabels.html),
     'the trip-detail primary action is labelled "Start trip" for a future/current non-past event');
 }
+
+// ─── Start trip: the event's DATE, the clock's TIME ───
+// User request: pressing Start trip on a calendar event starts it NOW on the
+// day the event was planned for. It must not re-schedule the trip to today, and
+// it must not ignore the clock either.
+{
+  const before = new Date();
+  S.planTripFromRecord({ name: 'Race day', startDate: '2026-12-12', durationDays: 1 }, { startAtNow: true });
+  const seeded = win.__tdInspirationDraft;
+  assert.ok(seeded && typeof seeded === 'object', 'the handoff raises the prefill flag');
+  assert.ok(/^2026-12-12T\d{2}:\d{2}$/.test(String(seeded.startDate)),
+    'the start keeps the event DATE and takes a clock time (got ' + seeded.startDate + ')');
+  assert.strictEqual(String(seeded.startDate).slice(0, 10), '2026-12-12',
+    'the calendar date is the one the event carries, not today');
+  assert.strictEqual(String(seeded.startDate).slice(11), seeded.startTime,
+    'startTime names the time that startDate carries (one clock, two fields)');
+  assert.strictEqual(seeded.startSource, 'now', 'and the provenance says the start is now');
+  const hh = String(before.getHours()).padStart(2, '0');
+  assert.strictEqual(String(seeded.startDate).slice(0, 13), '2026-12-12T' + hh,
+    'the hour is the current hour (got ' + seeded.startDate + ')');
+  win.__tdInspirationDraft = false;
+
+  // Scoped: a caller that is not starting a trip now (the journal's "Plan
+  // similar trip") keeps the record's date untouched.
+  S.planTripFromRecord({ name: 'Old loop', startDate: '2026-04-01' });
+  assert.strictEqual(win.__tdInspirationDraft.startDate, '2026-04-01',
+    'without the start-now flag the seed keeps its stored start (got ' + win.__tdInspirationDraft.startDate + ')');
+  assert.strictEqual(win.__tdInspirationDraft.startTime, undefined,
+    'and no clock time is invented for it');
+  win.__tdInspirationDraft = false;
+}
 // User report: the Hydration & Nutrition planner's "Open full planner" did
 // nothing. Its body is rebuilt on every refresh (`root.innerHTML = …`), which
 // discarded the button the one-shot listener was attached to. The seam now
