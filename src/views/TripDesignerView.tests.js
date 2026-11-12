@@ -14461,8 +14461,8 @@ async function runTests() {
     t.assert(ringNum && ringNum.innerHTML.indexOf('/4') !== -1,
       'hero ring total reads /4 with adventureTeam off (got ' +
       (ringNum && ringNum.innerHTML) + ')');
-    t.assert(ring && ring.title.indexOf(' of 4 ') !== -1,
-      'hero ring title reflects 4 active required (got ' + (ring && ring.title) + ')');
+    t.assert(ring && !(ring.getAttribute && ring.getAttribute('title')),
+      'hero ring has no explanatory tooltip title (user does not need it)');
 
     // …and there is no second readout to disagree with it: the summary card
     // header has no counter pill (the ring above is the one count).
@@ -14479,8 +14479,8 @@ async function runTests() {
       're-enable: Who section visible again after tdSyncPluginSections');
     t.assert(ringNum.innerHTML.indexOf('/5') !== -1,
       're-enable: hero ring total back to /5 (got ' + ringNum.innerHTML + ')');
-    t.assert(ring.title.indexOf(' of 5 ') !== -1,
-      're-enable: hero ring title reflects 5 active required');
+    t.assert(ring && !(ring.getAttribute && ring.getAttribute('title')),
+      're-enable: hero ring still has no explanatory tooltip title');
     sb.sandbox.tdRefreshTripSummary(sb.canvas, st);
     t.assert(sb.canvas.querySelector('[data-bind="insp-summary-counter"]') === null,
       're-enable: still no summary counter pill \u2014 the ring is the only count');
