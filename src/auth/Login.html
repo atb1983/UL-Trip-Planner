@@ -1943,6 +1943,9 @@
       // pause records when the previous user's day was spent, so it goes with
       // the rest of their trail state.
       'td_trip_breaks',
+      // Trip Dialer advisor dismissals (trip-bound + app/dashboard-level). These
+      // are per-user decisions and must not survive account boundaries.
+      'td_guide_dismissed_suggestions', 'td_guide_dashboard_dismissed',
       // transient auth/login flags + the shared API cache
       'show_dashboard_on_load', 'td_signed_in_once', 'has_seen_welcome_message', '__app_cache'
     ];
