@@ -517,6 +517,16 @@
     }
   }
 
+  /* The hint's own hide path MUST beat the base rule above: that rule is
+     `display: inline-flex !important`, which outranks a plain inline
+     `display:none`, so `style.display = 'none'` was written to the element and
+     still painted it — the user reported the nudge staying on screen after
+     being tapped, and its DOM showed display:none while it was visible. The
+     attribute selector plus !important is what actually hides it. */
+  #shell-topbar .topbar-loc-hint[hidden] {
+    display: none !important;
+  }
+
   /* Location badge — clickable topbar chip (button element) that opens
      the set-location panel. Mirrors the dashboard mockup's `.loc-badge`:
      a subtle bordered pill that brightens on hover. Distinct from the

@@ -81,7 +81,11 @@ function _dismissTopbarDefaultLocationHint(container) {
     var hint = container && typeof container.querySelector === 'function'
       ? container.querySelector('#topbar-location-hint')
       : document.getElementById('topbar-location-hint');
-    if (hint) hint.style.display = 'none';
+    // `hidden` is the authoritative switch: the stylesheet sets
+    // `display: inline-flex !important`, which outranks a plain inline
+    // `display:none` (the nudge stayed on screen after being tapped). The
+    // inline style is kept as a no-CSS fallback only.
+    if (hint) { hint.hidden = true; hint.style.display = 'none'; }
   } catch (_) {}
 }
 
@@ -91,6 +95,9 @@ function _updateTopbarLocationHint(container, homedLoc) {
   if (!hint) return;
   var loc = homedLoc || _resolveHomeCoords();
   var show = _isDefaultTopbarHome(loc) && !_isTopbarDefaultLocationHintDismissed();
+  // See _dismissTopbarDefaultLocationHint: the attribute decides, the inline
+  // style is only a fallback, because the base rule is !important.
+  hint.hidden = !show;
   hint.style.display = show ? '' : 'none';
 }
 
@@ -1725,7 +1732,7 @@ function globalMountTopbar(container) {
            <option disabled>──────────</option>
            <option value="offline">📵 Offline</option>
          </select>
-         <button type="button" class="topbar-loc-hint" id="topbar-location-hint" title="${_topbarT('shell.topbar.changeDefaultLocationHint', 'Update your home base')}" aria-label="${_topbarT('shell.topbar.changeDefaultLocationHint', 'Update your home base')}" style="display:none">
+         <button type="button" class="topbar-loc-hint" id="topbar-location-hint" title="${_topbarT('shell.topbar.changeDefaultLocationHint', 'Update your home base')}" aria-label="${_topbarT('shell.topbar.changeDefaultLocationHint', 'Update your home base')}" hidden style="display:none">
            <span class="topbar-loc-hint-text" data-i18n="shell.topbar.changeDefaultLocationCta">Set your location</span>
            <span class="topbar-loc-hint-arrow" aria-hidden="true">→</span>
          </button>
@@ -1927,6 +1934,10 @@ function globalMountTopbar(container) {
       try {
         if (locEl.getAttribute('data-td-loc-wired') !== 'true') {
           const _openSetLocation = function () {
+            // Tapping the home-base badge asks the same question as tapping
+            // the nudge, so it retires the nudge too (user request: the hint
+            // is a new-user nudge and must be gone once the user acts on it).
+            _dismissTopbarDefaultLocationHint(container);
             try {
               if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
                 window.globalRightInspector.mountPanel('set-location');

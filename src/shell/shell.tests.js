@@ -1353,6 +1353,33 @@ async function runTests() {
       'standalone dashboard new-user reminder removed');
   });
 
+  // ─── Default-home nudge: retire it the moment it is acted on ────────────
+  // The nudge is a new-user affordance for the seeded London home. Its hide
+  // path used to be a plain inline `display:none`, while the base rule is
+  // `display: inline-flex !important` — so the request was written to the
+  // element and the pill still painted (the user's DOM showed display:none
+  // with the hint visible). The attribute, backed by a [hidden] rule, is now
+  // the switch, and opening the picker from either control retires it.
+  await tester.group('default-home nudge hides when acted on', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome/ChromeMounts.mjs'), 'utf8');
+    const topbarSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome/Topbar.html'), 'utf8');
+    const markup = chromeSrc.slice(chromeSrc.indexOf('id="topbar-location-hint"'), chromeSrc.indexOf('id="topbar-location"'));
+    t.assert(/\shidden[\s>]/.test(markup),
+      'the nudge ships hidden, so a non-new-user never sees a flash of it');
+    t.assert(/#shell-topbar \.topbar-loc-hint\[hidden\] \{\s*display: none !important;/.test(topbarSrc),
+      'a [hidden] rule out-ranks the base display:inline-flex !important');
+    t.assert(/_dismissTopbarDefaultLocationHint[\s\S]{0,900}hint\.hidden = true/.test(chromeSrc),
+      'dismissing sets the attribute, not just an inline style the !important rule ignores');
+    t.assert(/hint\.hidden = !show/.test(chromeSrc),
+      'the show/hide path toggles the attribute too');
+    const opener = chromeSrc.slice(chromeSrc.indexOf('const _openSetLocation = function ()'));
+    t.assert(opener.slice(0, 400).indexOf('_dismissTopbarDefaultLocationHint(container)') !== -1,
+      'opening the picker from the home-base badge also retires the nudge');
+    const hintHandler = chromeSrc.slice(chromeSrc.indexOf('var _openSetLocationFromHint = function ()'));
+    t.assert(hintHandler.slice(0, 200).indexOf('_dismissTopbarDefaultLocationHint(container)') !== -1,
+      '…and so does tapping the nudge itself');
+  });
+
   // ─── Setup-card/banner buttons must not be stretched by the legacy
   // unscoped `input, select, button { width: 100% }` rules in _forms.css /
   // _buttons.css (both are inlined into the shell). flex-basis:auto defers
