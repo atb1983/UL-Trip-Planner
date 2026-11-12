@@ -2368,6 +2368,25 @@
   .td-canvas-env-card.collapsed .td-env-content {
     display: none;
   }
+  /* Collapsed summary: show key trip conditions in one line when collapsed. */
+  .td-env-collapsed-summary {
+    display: none;
+  }
+  .td-canvas-env-card.collapsed .td-env-head-toggle {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .td-canvas-env-card.collapsed .td-env-collapsed-summary {
+    display: block;
+    flex: 1 0 100%;
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--td-text-secondary, #94a3b8);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   /* Sun-path card toggle (collapse/expand) — same canonical pattern as
      the Conditions card: the .td-insp-head is the role=button toggle

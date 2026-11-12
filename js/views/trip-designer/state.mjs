@@ -776,6 +776,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Trip conditions</span>
     </div>
+    <span class="td-env-collapsed-summary" id="td-env-collapsed-summary" data-bind="env-collapsed-summary" hidden></span>
     <span class="td-env-head-right">
       <!-- Demo-data badge (canonical widget pattern): shown when the
            weather plugin is disabled or its API key is missing, so the
