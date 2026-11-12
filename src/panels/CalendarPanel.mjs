@@ -1975,57 +1975,6 @@
     var v = _formDraft[key];
     return v == null ? '' : String(v);
   }
-  /** Slider tracks for numeric fields.
-   *
-   *  Linear for days; exponential for distance/elevation so common short
-   *  runs/hikes get fine control while larger values remain reachable.
-   *  The text field still accepts precise values beyond the slider span. */
-  var FIELD_RANGES = {
-    durationDays: { min: 1, max: 60, step: 1, linear: true },
-    distanceKm: { min: 0, max: 300, step: 0.1, sliderMax: 1000, exp: 2.4 },
-    elevationGain: { min: 0, max: 5000, step: 1, sliderMax: 1000, exp: 2.2 },
-  };
-
-  function _rangeSliderMax(range) {
-    return (range && range.linear) ? range.max : (range && range.sliderMax) || 1000;
-  }
-  function _rangeFromSlider(range, sliderVal) {
-    if (!range) return 0;
-    if (range.linear) return Number(sliderVal);
-    var sMax = _rangeSliderMax(range);
-    var n = Number(sliderVal);
-    if (!isFinite(n) || n <= 0) return range.min || 0;
-    var t = Math.min(1, Math.max(0, n / sMax));
-    var val = (range.min || 0) + ((range.max - (range.min || 0)) * Math.pow(t, range.exp || 2));
-    var step = range.step || 1;
-    if (step >= 1) val = Math.round(val / step) * step;
-    else val = Math.round(val / step) * step;
-    val = Math.min(range.max, Math.max(range.min || 0, val));
-    if (step >= 1) return Math.round(val);
-    return Math.round(val * 10) / 10;
-  }
-  function _rangeToSlider(range, value) {
-    if (!range) return 0;
-    if (range.linear) return String(Math.min(range.max, Math.max(range.min, Number(value))));
-    var sMax = _rangeSliderMax(range);
-    var v = Number(value);
-    if (!isFinite(v) || v <= (range.min || 0)) return 0;
-    var clamped = Math.min(range.max, Math.max(range.min || 0, v));
-    var span = (range.max - (range.min || 0)) || 1;
-    var t = (clamped - (range.min || 0)) / span;
-    var pos = sMax * Math.pow(Math.max(0, Math.min(1, t)), 1 / (range.exp || 2));
-    return String(Math.round(Math.min(sMax, Math.max(0, pos))));
-  }
-  function _formatRangeValue(range, value) {
-    var n = Number(value);
-    if (!isFinite(n)) return '';
-    if (range && range.step && range.step < 1) {
-      var s = String(Math.round(n * 10) / 10);
-      return s.replace(/\.0$/, '');
-    }
-    return String(Math.round(n));
-  }
-
   /**
    * The leading glyph on each form label.
    *
@@ -2059,30 +2008,17 @@
     status: '\u{1F6A6}',      // 🚦 traffic light — the trip's state
     recurrence: '\u{1F501}',  // 🔁 repeat arrows — how often
   };
-  /** Where the thumb sits for the draft's own value (slider-space for
-   *  exponential ranges). Text field keeps the precise typed/stored value. */
-  function _thumbValue(key, range) {
-    var raw = String(_fieldValue(key)).trim();
-    if (!raw) return range && range.linear ? range.min : 0;
-    var n = Number(raw);
-    if (!isFinite(n)) return range && range.linear ? range.min : 0;
-    return _rangeToSlider(range, n);
-  }
   /** One labelled field. The label is a real `<label for>` with visible text
-   *  — never a placeholder standing in for a name (§5.2).
-   *
-   *  `opts.range` adds the slider beside the input. They are ONE field with two
-   *  controls on ONE draft value (`_onFormInput`): the track is what a finger
-   *  drags, the text field is what types 41.5 — and emptying the text field is
-   *  still how the field is cleared, which a lone slider could not express
-   *  (every track position is a value). */
+   *  — never a placeholder standing in for a name (§5.2). Numbers are typed
+   *  here; their stepped control is the metric pill's ▾ picker
+   *  (`_metricPillField`), not a second inline range track. */
   function _fieldHtml(key, labelKey, fallback, opts) {
     opts = opts || {};
     var id = 'cp-f-' + key;
     var label = _t(labelKey, fallback);
-    // The leading glyph is CHROME, not copy: it is `aria-hidden`, so neither the
-    // text input's name (from the wrapping <label for>) nor the slider's
-    // `aria-label` below ever carries a glyph a screen reader would announce.
+    // The leading glyph is CHROME, not copy: it is `aria-hidden`, so the text
+    // input's name (from the wrapping <label for>) never carries a glyph a
+    // screen reader would announce.
     var ico = opts.ico ? '<span class="cp-field-ico" aria-hidden="true">' + _esc(opts.ico) + '</span>' : '';
     var input = '<input class="cp-input" id="' + id + '" name="' + id + '" type="' + (opts.type || 'text') + '"'
       + ' data-cp-field="' + key + '" value="' + _escAttr(_fieldValue(key)) + '"'
@@ -2093,28 +2029,19 @@
       + (opts.max ? ' max="' + _escAttr(opts.max) + '"' : '')
       + (opts.required ? ' required aria-required="true"' : '')
       + ' />';
-    if (!opts.range) return '<label class="cp-field" for="' + id + '">'
+    return '<label class="cp-field" for="' + id + '">'
       + '<span class="cp-field-l">' + ico + _esc(label) + '</span>' + input + '</label>';
-    // The track carries the field's own name as its accessible name: the label
-    // element names the TEXT field, and a slider with no name is the worse half
-    // of the pair to leave unnamed. It gets the PLAIN label — the glyph above is
-    // hidden from assistive tech, and this string is read out.
-    var numClass = 'cp-field cp-field--num' + (opts.inlineNum ? ' cp-field--num-inline' : '');
-    return '<label class="' + numClass + '" for="' + id + '">'
-      + '<span class="cp-field-l">' + ico + _esc(label) + '</span>'
-      + '<span class="cp-range-row">'
-      + '<input class="cp-range" type="range" data-cp-range="' + key + '"'
-      + ' min="' + opts.range.min + '" max="' + opts.range.max + '" step="' + opts.range.step + '"'
-      + ' value="' + _escAttr(_thumbValue(key, opts.range)) + '"'
-      + ' aria-label="' + _escAttr(label) + '" />'
-      + input
-      + '</span></label>';
   }
   /**
    * Compact pill-style metric field (distance/elevation) for the details row.
    * Keeps the real numeric input (`data-cp-field`) so draft/save/binding logic
    * is unchanged, but presents it in a compact pill beside Activity (TODO 772:
    * upgrade toward designer pills and place beside activity).
+   *
+   * ONE stepped control: the ▾ trigger opens the shared metric picker
+   * (`cp-metric-picker-pop`). The inline range track that used to sit under the
+   * pill was the same value with a second thumb — it is retired, so the exact
+   * field is authoritative and the picker covers the coarse drag.
    */
   function _metricPillField(key, i18nKey, fallback, opts) {
     opts = opts || {};
@@ -2129,13 +2056,6 @@
       + (opts.maxlength ? ' maxlength="' + opts.maxlength + '"' : '')
       + ' aria-label="' + _escAttr(label) + '"'
       + ' placeholder="' + _escAttr(opts.unit || '') + '" />';
-    var slider = '';
-    if (opts.range) {
-      slider = '<input class="cp-range" type="range" data-cp-range="' + key + '"'
-        + ' min="' + opts.range.min + '" max="' + opts.range.max + '" step="' + opts.range.step + '"'
-        + ' value="' + _escAttr(_thumbValue(key, opts.range)) + '"'
-        + ' aria-label="' + _escAttr(label) + '" />';
-    }
     var pickerBtn = pickerKey
       ? '<button type="button" class="cp-metric-pill-pick" data-cp-metric-picker="' + _escAttr(pickerKey) + '" aria-label="' + _escAttr(label) + '" title="' + _escAttr(label) + '">▾</button>'
       : '';
@@ -2145,7 +2065,6 @@
       + '<span class="cp-metric-pill-main">' + input + (opts.unit ? '<span class="cp-metric-pill-unit" aria-hidden="true">' + _esc(opts.unit) + '</span>' : '') + '</span>'
       + pickerBtn
       + '</label>'
-      + (slider ? '<div class="cp-metric-pill-range" aria-hidden="true">' + slider + '</div>' : '')
       + '<div class="cp-metric-picker-pop" data-cp-metric-picker-host="' + _escAttr(key) + '" hidden></div>'
       + '</div>';
   }
@@ -2192,8 +2111,8 @@
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.activity) + '</span>' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
         + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
         + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
-        + _metricPillField('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm, unit: 'km' })
-        + _metricPillField('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain, unit: 'm' })
+        + _metricPillField('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, ico: FIELD_ICO.distanceKm, unit: 'km' })
+        + _metricPillField('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, ico: FIELD_ICO.elevationGain, unit: 'm' })
         + '</div>'
         + _fieldHtml('description', 'panel.calendar.fieldDescription', 'Description', { maxlength: 2000, ico: FIELD_ICO.description })
         + (_notificationsPluginEnabled()
@@ -2387,13 +2306,11 @@
           var v = (val == null ? '' : String(val));
           _formDraft[key] = v;
           _setFormField(key, v);
-          _syncFormRange(key, v);
         },
         onConfirm: function (val) {
           var v = (val == null ? '' : String(val));
           _formDraft[key] = v;
           _setFormField(key, v);
-          _syncFormRange(key, v);
           _destroyFormMetricPicker();
         },
         onCancel: function () { _destroyFormMetricPicker(); }
@@ -3315,10 +3232,11 @@
   function _onFormInput(e) {
     var target = (e && e.target) || null;
     if (!target || typeof target.hasAttribute !== 'function') return;
-    var fromRange = target.hasAttribute('data-cp-range');
-    var fromField = target.hasAttribute('data-cp-field');
-    if (!fromRange && !fromField) return;
-    var key = target.getAttribute(fromRange ? 'data-cp-range' : 'data-cp-field');
+    // ONE source: the number is typed into a `data-cp-field` input. The old
+    // `data-cp-range` tracks are retired (the ▾ picker is the stepped control),
+    // so there is no second control left to keep in step.
+    if (!target.hasAttribute('data-cp-field')) return;
+    var key = target.getAttribute('data-cp-field');
     if (!key) return;
     var raw = String(target.value == null ? '' : target.value);
     // Keep the value in the draft, and do NOT repaint: the repaint is what would
@@ -3343,14 +3261,9 @@
       var days2 = _daysInclusive(_formDraft.startDate, _formDraft.endDate);
       if (days2 != null) _formDraft.durationDays = String(days2);
     }
-    // The slider and the text field are one field with two controls, so the other
-    // one follows — never the one being used, which would move a caret to the
-    // end of what the user is typing.
-    if (fromRange) _setFormField(key, raw);
-    else _syncFormRange(key, raw);
     // The colour preview follows the select without a repaint: a repaint would
     // rebuild the very control the user just changed.
-    if ((key === 'color' || key === 'type') && !fromRange) _syncColorPreview(_fieldValue('color') || _typeDefaultColor(_fieldValue('type')));
+    if (key === 'color' || key === 'type') _syncColorPreview(_fieldValue('color') || _typeDefaultColor(_fieldValue('type')));
   }
   /** Point the colour field's swatch at the value in the select. Decorative:
    *  the option text is what names the colour. */
@@ -3363,20 +3276,6 @@
   function _setFormField(key, raw) {
     var field = _find(_formOverlay, '[data-cp-field="' + key + '"]');
     try { if (field) field.value = raw; } catch (_) { /* a stub field ignores it */ }
-  }
-  /** Move the field's SLIDER onto the typed value. A typed value can sit outside
-   *  the track (the store and the server both allow a longer trip than the track
-   *  spans): the thumb goes to the nearest end and the TYPED value — not the
-   *  clamped one — stays in the draft. An emptied field parks the thumb at the
-   *  start, which is how "not set" looks. */
-  function _syncFormRange(key, raw) {
-    var range = _find(_formOverlay, '[data-cp-range="' + key + '"]');
-    if (!range || typeof range.min === 'undefined') return;
-    var min = Number(range.min);
-    var max = Number(range.max);
-    var n = Number(String(raw).trim());
-    var at = (String(raw).trim() === '' || !isFinite(n)) ? min : Math.min(max, Math.max(min, n));
-    try { range.value = String(at); } catch (_) { /* a stub range ignores it */ }
   }
   /** The form is a real `<form>`, so the save is a `submit` — which is what gives
    *  Enter in any field the same meaning as pressing Save, rather than the
@@ -3750,7 +3649,6 @@
 
   function _shellHtml() {
     return '<div class="cp-panel" data-cp-root>'
-      + '<div class="panel-data-status cp-data-status" role="status" aria-live="polite">' + _esc(_t('panel.calendar.offlineReady', 'Trips and calendar available offline from this device')) + '</div>'
       + _condensedHtml() + _fullHtml() + '</div>';
   }
 
