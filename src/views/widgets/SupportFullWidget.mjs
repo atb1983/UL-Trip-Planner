@@ -15,7 +15,7 @@
 
   'use strict';
 
-  var SUPPORT_URL = 'https://www.buymeacoffee.com/tripdialed';
+  var SUPPORT_URL = 'https://www.buymeacoffee.com/atb1983';
 
   function applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
