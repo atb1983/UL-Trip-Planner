@@ -4026,6 +4026,9 @@
     // heatstrip for the active category, and the open-full CTA.
     var cov = _coverageParts();
     var digest = _matrixDigest();
+    // Condensed offline/status note — above the hero so availability context is
+    // visible before the digest content.
+    var status = '<div class="panel-data-status gop-data-status" role="status" aria-live="polite">' + _esc(_t('panel.gearOptimizer.offlineReady', 'Gear optimizer available offline from this device')) + '</div>';
     // Hero stats strip — the digest's ONE numeric summary (user request: the
     // card was repeating itself; the donut's `✓ covered / ◐ partial / ✕ gaps`
     // line restated two of these three numbers verbatim and was removed).
@@ -4033,8 +4036,7 @@
     // `covered + 0.5 × partial` and a reader could not reconcile 76% from
     // covered+gaps alone — the partial count is what makes the score legible.
     // ◐ matches the ring's own amber "partial" segment.
-    var stats = '<div class="panel-data-status gop-data-status" role="status" aria-live="polite">' + _esc(_t('panel.gearOptimizer.offlineReady', 'Gear optimizer available offline from this device')) + '</div>' +
-      '<div class="gop-cond-stats">' +
+    var stats = '<div class="gop-cond-stats">' +
       // The SCOPE rides on the number (audit finding: the digest and the
       // simulator both said "coverage" over different denominators — every band
       // × every activity here, one band in the drawer).
@@ -4098,6 +4100,7 @@
       '</div>';
     }
     return '<div class="gop-condensed">' +
+      status +
       '<div class="gop-cond-head panel-hero-tinted panel-hero-tint--red">' +
         '<div class="gop-cond-ico" aria-hidden="true">⚡</div>' +
         '<div class="gop-cond-title-group">' +
