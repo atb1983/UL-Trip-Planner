@@ -2291,6 +2291,13 @@
     cursor: default;
   }
 
+  /* "Ready offline" means the card has nothing left to store, so the one-press
+     CTA is hidden (offline.mjs _paintVerdict). The author `display` above would
+     otherwise beat the UA's [hidden] rule. */
+  .td-off-cache-all[hidden] {
+    display: none;
+  }
+
   /* Offline & freshness card toggle (collapse/expand) — the same canonical
      pattern as the Conditions / sun / Quick-Risks cards: the .td-insp-head is
      the role=button toggle, .collapsed rotates the chevron and hides the three
