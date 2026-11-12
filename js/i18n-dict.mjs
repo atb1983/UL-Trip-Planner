@@ -7845,7 +7845,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // All chip is the pressed one, 'Day 2 · Wed 23' when a day is selected) —
     // the pair is what stops the day's own Hi/Lo and the trip-window aggregate
     // from reading as two statements of one fact.
-    'designer.env.band.forecast': 'Forecast',
+    'designer.env.band.forecast': 'Locations',
     'designer.env.band.conditions': 'Conditions',
     'designer.env.band.plan': 'Plan',
     'designer.env.band.assessment': 'Assessment',
@@ -8130,17 +8130,17 @@ const TD_ATTR_BRIDGE_DICT = {
     // data-i18n element's text with this string, so an icon-free value
     // silently stripped the 🌙 the markup shipped (user report: "overnight
     // needs an icon"). Same rule the 🗑️/🪄 chips already follow.
-    'designer.when.duration.overnight': '🌙 Overnight',
+    'designer.when.duration.overnight': 'Overnight',
     // When chips + group labels (user report: Spanish users saw English
     // chips). Values are byte-identical to the markup's fallback label — the
     // icon lives in the value for the reason above.
-    'designer.when.chip.soon': '⚡ SOON',
-    'designer.when.chip.today': '☀️ TODAY',
-    'designer.when.chip.tomorrow': '🌅 TOMORROW',
-    'designer.when.chip.plus2': '📅 +2d',
-    'designer.when.chip.quick': '⚡ Quick (2-3h)',
-    'designer.when.chip.daytrip': '🥾 Day Trip',
-    'designer.when.chip.2day': '⛺ 2-Day',
+    'designer.when.chip.soon': 'Soon',
+    'designer.when.chip.today': 'Today',
+    'designer.when.chip.tomorrow': 'Tomorrow',
+    'designer.when.chip.plus2': '+2d',
+    'designer.when.chip.quick': 'Quick (2-3h)',
+    'designer.when.chip.daytrip': 'Day Trip',
+    'designer.when.chip.2day': '2-Day',
     'designer.when.chip.clockTitle': 'Sets a start at {time}',
     'designer.when.chip.offsetTitle': 'Sets a start ~{min} min from now',
     'designer.when.chip.quickTitle': 'A 2-3 h outing — this chip stores 0.1 days',
@@ -17573,7 +17573,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.details.descPh': 'Objetivos del viaje, estrategia, plan de reabastecimiento…',
     'designer.details.sub': '— Nombre + extras opcionales',
     'designer.details.title': 'Detalles',
-    'designer.env.band.forecast': 'Pronóstico',
+    'designer.env.band.forecast': 'Ubicaciones',
     'designer.env.band.conditions': 'Condiciones',
     'designer.env.band.plan': 'Plan',
     'designer.env.band.assessment': 'Valoración',
@@ -17814,14 +17814,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.what.intensity.veryHigh': 'Muy alta',
     'designer.what.opp.empty': 'Hoy no hay una ventana destacada',
     'designer.when.custom': 'Personalizado',
-    'designer.when.duration.overnight': '🌙 Pernocta',
-    'designer.when.chip.soon': '⚡ PRONTO',
-    'designer.when.chip.today': '☀️ HOY',
-    'designer.when.chip.tomorrow': '🌅 MAÑANA',
-    'designer.when.chip.plus2': '📅 +2d',
-    'designer.when.chip.quick': '⚡ Rápido (2-3 h)',
-    'designer.when.chip.daytrip': '🥾 Excursión de día',
-    'designer.when.chip.2day': '⛺ 2 días',
+    'designer.when.duration.overnight': 'Pernocta',
+    'designer.when.chip.soon': 'Pronto',
+    'designer.when.chip.today': 'Hoy',
+    'designer.when.chip.tomorrow': 'Mañana',
+    'designer.when.chip.plus2': '+2d',
+    'designer.when.chip.quick': 'Rápido (2-3 h)',
+    'designer.when.chip.daytrip': 'Excursión de día',
+    'designer.when.chip.2day': '2 días',
     'designer.when.chip.clockTitle': 'Fija un inicio a las {time}',
     'designer.when.chip.offsetTitle': 'Fija un inicio ~{min} min desde ahora',
     'designer.when.chip.quickTitle': 'Una salida de 2-3 h — esta opción guarda 0,1 días',

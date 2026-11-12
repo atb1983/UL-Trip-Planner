@@ -2884,10 +2884,10 @@
     border-top: none;
     border-radius: 0 0 var(--td-radius-lg) var(--td-radius-lg);
     padding: 6px 10px 6px;
-    /* The banner is OUTSIDE .td-canvas-grid now, so the grid's 16px gap no
-       longer reaches it: this margin is the ONE owner of the space between the
-       start band and the first form section. 8px left the band welded to the
-       Where card, tighter than every other gap on the canvas. */
+    /* Join the presets to .designer-card above: cancel the parent flex gap so
+       the start band reads as one continuous surface. */
+    margin-top: -12px;
+    /* Space below the start band before the first form section. */
     margin-bottom: 16px;
     /* Anchor for the '👇 Start here' gate hint, which overlays the banner's
        top edge while it is the active starting-point gate. */
@@ -8892,12 +8892,20 @@
       font-variant-emoji: text;
     }
     .td-when-range-pill .td-rng-dur,
-    .td-when-range-pill .td-rng-type,
-    .td-when-range-pill .td-rng-custom,
-    .td-when-range-pill .td-rng-rel {
+    .td-when-range-pill .td-rng-custom {
       color: var(--td-text-tertiary, #64748b);
       background: rgba(148, 163, 184, 0.08);
       border-color: rgba(148, 163, 184, 0.14);
+    }
+    .td-when-range-pill .td-rng-type {
+      color: color-mix(in srgb, var(--td-success, #10b981) 55%, var(--td-text-secondary, #94a3b8));
+      background: color-mix(in srgb, var(--td-success, #10b981) 6%, transparent);
+      border-color: color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
+    }
+    .td-when-range-pill .td-rng-rel {
+      color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 55%, var(--td-text-secondary, #94a3b8));
+      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 6%, transparent);
+      border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 12%, transparent);
     }
     /* Past-start flag (user request): while editing, a start date/time that
        has already passed turns the whole pill red — border, glow, and the
@@ -10519,7 +10527,7 @@
        caption adds — which day (or the whole window) the numbers below it
        describe — and it is the one thing that stops the day's own Hi/Lo and
        the trip-window aggregate reading as two statements of one fact. */
-    'designer.env.band.forecast': { en: 'Forecast', es: 'Previsión' },
+    'designer.env.band.forecast': { en: 'Locations', es: 'Ubicaciones' },
     'designer.env.band.conditions': { en: 'Conditions', es: 'Condiciones' },
     'designer.env.band.plan': { en: 'Plan', es: 'Plan' },
     'designer.env.band.assessment': { en: 'Assessment', es: 'Evaluación' },
@@ -11015,19 +11023,19 @@
     // icon"). This view dict OVERRIDES the bridge dict for the same key
     // (`globalReapplyI18n` merges window.i18nDict last), so BOTH must carry
     // it — keep js/i18n-dict.mjs in step.
-    'designer.when.duration.overnight': { en: '🌙 Overnight', es: '🌙 Pernocta' },
+    'designer.when.duration.overnight': { en: 'Overnight', es: 'Pernocta' },
 
     // ── When chips + group labels (user report: Spanish users saw English
     // chips). The chips carry [data-i18n], so the icon lives in the VALUE
     // (see the 🌙 note above) — the markup's own text is only the no-dict
     // fallback. Values are byte-identical to the markup's fallback label.
-    'designer.when.chip.soon': { en: '⚡ SOON', es: '⚡ PRONTO' },
-    'designer.when.chip.today': { en: '☀️ TODAY', es: '☀️ HOY' },
-    'designer.when.chip.tomorrow': { en: '🌅 TOMORROW', es: '🌅 MAÑANA' },
-    'designer.when.chip.plus2': { en: '📅 +2d', es: '📅 +2d' },
-    'designer.when.chip.quick': { en: '⚡ Quick (2-3h)', es: '⚡ Rápido (2-3 h)' },
-    'designer.when.chip.daytrip': { en: '🥾 Day Trip', es: '🥾 Excursión de día' },
-    'designer.when.chip.2day': { en: '⛺ 2-Day', es: '⛺ 2 días' },
+    'designer.when.chip.soon': { en: 'Soon', es: 'Pronto' },
+    'designer.when.chip.today': { en: 'Today', es: 'Hoy' },
+    'designer.when.chip.tomorrow': { en: 'Tomorrow', es: 'Mañana' },
+    'designer.when.chip.plus2': { en: '+2d', es: '+2d' },
+    'designer.when.chip.quick': { en: 'Quick (2-3h)', es: 'Rápido (2-3 h)' },
+    'designer.when.chip.daytrip': { en: 'Day Trip', es: 'Excursión de día' },
+    'designer.when.chip.2day': { en: '2-Day', es: '2 días' },
     // The quick chips' DERIVED values, stated on the chip's own tooltip
     // (audit §7): SOON/TODAY are three different offsets behind one vocabulary,
     // and ⚡ Quick's label (2-3 h) and its stored value (0.1 days) diverge.
