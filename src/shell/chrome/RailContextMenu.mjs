@@ -244,7 +244,24 @@ function _openRailContextMenuAt(clientX, clientY) {
   // Drag-reorder state (per-menu, reset on each right-click).
   var _dragId = null;
 
-  allTabs.forEach(function (tab) {
+  function _appendCtxSectionLabel(text) {
+    const raw = String(text || 'Other');
+    const slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const label = _t('sidebar.cat.' + slug, raw);
+    const el = document.createElement('div');
+    el.className = 'rail-ctx-section-label';
+    el.textContent = label;
+    menu.appendChild(el);
+  }
+
+  function _appendCtxSeparator() {
+    const el = document.createElement('div');
+    el.className = 'rail-ctx-separator';
+    el.setAttribute('aria-hidden', 'true');
+    menu.appendChild(el);
+  }
+
+  function _appendCtxItem(tab) {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'rail-ctx-item';
@@ -337,7 +354,38 @@ function _openRailContextMenuAt(clientX, clientY) {
       });
     }
     menu.appendChild(item);
-  });
+  }
+
+  // Mirror sidebar structure in dashboard mode: pinned top, grouped middle,
+  // footer (Travel Helper above Preferences). Other modes keep flat order.
+  if (mode === 'dashboard') {
+    const byId = {};
+    allTabs.forEach(function (t) { byId[t.id] = t; });
+    const overview = byId.overview || allTabs.find(function (t) { return t.id === 'overview'; });
+    const preferences = byId.preferences || allTabs.find(function (t) { return t.id === 'preferences'; });
+    const travelHelper = byId.travelHelper || allTabs.find(function (t) { return t.id === 'travelHelper'; });
+    const middle = allTabs.filter(function (t) {
+      return t && t.id !== 'overview' && t.id !== 'preferences' && t.id !== 'travelHelper';
+    });
+
+    if (overview) _appendCtxItem(overview);
+
+    var seenCats = {};
+    middle.forEach(function (tab) {
+      var cat = tab.category || 'Other';
+      if (!seenCats[cat]) {
+        seenCats[cat] = true;
+        _appendCtxSectionLabel(cat);
+      }
+      _appendCtxItem(tab);
+    });
+
+    _appendCtxSeparator();
+    if (travelHelper) _appendCtxItem(travelHelper);
+    if (preferences) _appendCtxItem(preferences);
+  } else {
+    allTabs.forEach(_appendCtxItem);
+  }
 
   document.body.appendChild(menu);
 
