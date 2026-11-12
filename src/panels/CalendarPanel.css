@@ -601,6 +601,69 @@
   border-radius: 999px;
   padding-inline: 10px;
 }
+
+/* Trip metrics row (TODO 772): Activity + distance/elevation pills side-by-side. */
+.cp-trip-metrics-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(160px, 1.2fr) repeat(2, minmax(140px, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+.cp-field--activity { min-width: 0; }
+.cp-metric-pill-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.cp-metric-pill-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-metric-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  cursor: text;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.cp-metric-pill:hover { border-color: rgba(148, 163, 184, 0.2); background: rgba(255,255,255,0.04); }
+.cp-metric-pill:focus-within {
+  border-color: rgba(6, 182, 212, 0.45);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
+}
+.cp-metric-pill-main { display: inline-flex; align-items: baseline; gap: 4px; flex: 1 1 auto; min-width: 0; }
+.cp-metric-pill-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cp-metric-pill-input:hover,
+.cp-metric-pill-input:focus-visible {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.cp-metric-pill-unit { color: var(--text-tertiary, #64748b); font-size: 12px; font-weight: 600; flex: 0 0 auto; }
+.cp-metric-pill-range { padding: 0 4px; }
+.cp-metric-pill-range .cp-range { width: 100%; }
+@media (max-width: 720px) {
+  .cp-trip-metrics-row { grid-template-columns: 1fr; align-items: stretch; }
+}
 /* A thumb gets the 44px band around the track, not just the 20px groove it can
    see (AGENTS.md §5.2). */
 @media (pointer: coarse) { .cp-range { height: 44px; } }
