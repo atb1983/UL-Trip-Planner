@@ -268,27 +268,6 @@ globalThis.WHERE_TEMPLATE = `
           <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" hidden>
             <span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span>
           </button>
-          <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
-            <span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span>
-          </button>
-          <!-- Download map — the trip AREA's offline copy, offered from this row
-               so the action is at hand while the route is being built (user
-               request: "id=td-route-actions we need to be able to download the
-               map, something similar to <td-cache-readiness-action>Download
-               map"). Deliberately a BARE TEXT control with no icon span: it is
-               painted by the code that paints the Offline & freshness notice's
-               own Download control (map.mjs _tdSyncAreaDownload /
-               _tdRunAreaDownload), and that painter writes the label node's
-               textContent for the resting, progress and retry lines alike — one
-               label protocol, so a second control cannot invent a different
-               one. Its visibility is measured, never guessed: it appears only
-               while there IS an area to store and the ONE coverage read says it
-               is not stored yet. It RIDES this row instead of creating it: the
-               row appears when there is a route to act on (Calculate / Save),
-               and a download that conjured the row into existence would leave
-               the row meaning nothing. -->
-          <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
-            data-i18n="designer.where.cacheDownload">Download map</button>
         </div>
         <div class="td-route-applied" id="td-route-applied" hidden>
           <!-- Tapping the chip re-opens the saved-routes drawer so the user
@@ -343,6 +322,13 @@ globalThis.WHERE_TEMPLATE = `
             </span>
             <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
             <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
+            <span class="td-route-applied-actions">
+              <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
+                <span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span>
+              </button>
+              <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
+                data-i18n="designer.where.cacheDownload">Download map</button>
+            </span>
           </div>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and

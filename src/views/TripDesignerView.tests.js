@@ -19561,8 +19561,9 @@ async function runTests() {
     // needs no route; canSave needs an id-less route with ≥2 located
     // waypoints — so a single-start trip's one-point route is offered
     // nothing and the empty row hides).
-    t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?td-route-lbl--quiet[\s\S]*?id="td-route-actions"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-save"[\s\S]*?id="td-route-applied"/.test(mjsSrc),
-      'the route-action strip sits INSIDE the route bar, immediately right of the quiet "Load a saved route instead" link (before the applied chip), with Calculate then Save');
+    t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?td-route-lbl--quiet[\s\S]*?id="td-route-actions"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-applied"/.test(mjsSrc)
+      && /class="td-route-applied-detail"[\s\S]*?id="td-route-save"[\s\S]*?id="td-route-download"/.test(mjsSrc),
+      'Calculate stays in the route-action strip; Save and Download are integrated into the applied route detail');
     t.assert(/id="td-route-chain"[\s\S]*?id="td-route-actions"/.test(mjsSrc),
       '...and AFTER the chain, so the bar sits below the pills form');
     t.assert(/\.td-route-bar\s*\{[^}]*flex-wrap:\s*wrap/.test(htmlSrc)
