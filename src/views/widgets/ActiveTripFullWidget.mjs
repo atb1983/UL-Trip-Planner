@@ -4601,7 +4601,9 @@ function mountActiveTripFull(slotEl, props) {
                 var _typeIco = _isRound ? (_rtDeparted ? '🏁' : '🚩') : (_currentWpIdx === 0 ? '🚩' : (_isLast ? '🏁' : '📍'));
                 var _btnLabel = _isRound
                   ? (_rtDeparted ? _t('widget.activeTrip.route.checkInReturn', 'Check In Return') : _t('widget.activeTrip.route.checkInStart', 'Check In at Start'))
-                  : _t('widget.activeTrip.route.checkIn', 'Check In');
+                  : (_isLast
+                    ? _t('widget.activeTrip.route.checkInDestination', 'Check In Destination')
+                    : _t('widget.activeTrip.route.checkIn', 'Check In'));
                 var _nextTitle = _isRound && _rtDeparted
                   ? (_t('widget.activeTrip.status.returnTo', 'Return to') + ' ' + _nwp.name)
                   : _nwp.name;
@@ -5086,7 +5088,10 @@ function mountActiveTripFull(slotEl, props) {
               }
             } else if (_nextIdx >= 0 && routeWps[_nextIdx]) {
               _checkinBtn.setAttribute('data-atf-wp-idx', _nextIdx);
-              _checkinBtn.textContent = '✅ ' + _t('widget.activeTrip.route.checkIn', 'Check In') + ': ' + routeWps[_nextIdx].name;
+              var _isDestNext = (_nextIdx === _totalWps - 1);
+              _checkinBtn.textContent = '✅ ' + (_isDestNext
+                ? _t('widget.activeTrip.route.checkInDestination', 'Check In Destination')
+                : _t('widget.activeTrip.route.checkIn', 'Check In')) + ': ' + routeWps[_nextIdx].name;
             } else {
               _checkinBtn.textContent = '✅ ' + _t('widget.activeTrip.route.complete', 'Route complete');
               _checkinBtn.disabled = true;
