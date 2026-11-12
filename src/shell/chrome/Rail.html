@@ -956,8 +956,8 @@
   #shell.sidebar-labels #shell-rail .rail-tab {
     justify-content: flex-start !important;
     gap: 10px !important;
-    min-height: 48px !important;
-    padding: 6px 12px !important;
+    min-height: 44px !important;
+    padding: 4px 12px !important;
     border-left-color: transparent !important;
     border-radius: 13px !important;
     text-align: left !important;
@@ -970,12 +970,11 @@
      sizing; only the Dashboard card stays intentionally taller. */
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
   #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
-    /* Label + concise subtext row. Slightly taller for breathing room and
-       2-line subtext clamp without crowding. */
-    flex: 0 0 56px !important;
-    height: 56px !important;
-    min-height: 56px !important;
-    max-height: 56px !important;
+    /* Label + concise subtext row, tightened to reduce vertical gaps. */
+    flex: 0 0 50px !important;
+    height: 50px !important;
+    min-height: 50px !important;
+    max-height: 50px !important;
     align-self: stretch !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) {
@@ -1221,7 +1220,7 @@
     justify-content: center !important;
     align-self: stretch !important;
     margin-block-start: 0 !important;
-    gap: 2px !important;
+    gap: 1px !important;
     margin-top: 0 !important;
     padding-top: 0 !important;
     overflow: hidden !important;
@@ -1252,7 +1251,7 @@
     color: var(--text-tertiary, #64748b) !important;
     font-size: 9.5px !important;
     font-weight: 500 !important;
-    line-height: 1.25 !important;
+    line-height: 1.2 !important;
     letter-spacing: 0 !important;
     white-space: normal !important;
     -webkit-line-clamp: 2 !important;
