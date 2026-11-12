@@ -10469,14 +10469,21 @@ function atHydrateDeployBtn(canvas) {
                 'Pre-departure checks \u2014 {n} optional reviews open', { n: openChecks }));
         }
       }
-      // The list mounts OPEN while a check can BLOCK the start: the required
-      // sub-step is the phase's whole answer, and leaving it behind a closed
-      // chip made the node's "1 required" point at nothing. Otherwise the
-      // first reveal applies the persisted expansion (an absent record opens
-      // the list) and later repaints leave the user's own toggle be.
+      // SEVERITY is a property of the CHIP, set whether it is open or closed: a
+      // required review (a serious hazard the app will not start past) tints the
+      // chip and its "N open" badge red, where the optional reviews keep the
+      // amber they share with the rest of the start row.
+      if (checksChip.classList && typeof checksChip.classList.toggle === 'function') {
+        checksChip.classList.toggle('is-severe', checksSub.required > 0);
+      }
+      // The FIRST reveal applies the persisted expansion — an absent record
+      // OPENS the list, so a required check is still in front of a new reader.
+      // It used to force-open whenever `required > 0`, which meant the stored
+      // choice never survived a mount: the user closed the list and the next
+      // paint opened it again (user report: "persist"). A repaint of the same
+      // canvas still leaves the user's own toggle alone.
       var checksWasShown = !!canvas[AT_PREDEP_CHECKS_SHOWN_KEY];
-      if (checksSub.required > 0) atPredepChecksSetOpen(canvas, true, false);
-      else if (!checksWasShown) atPredepChecksSetOpen(canvas, atPredepChecksPrefOpen(), false);
+      if (!checksWasShown) atPredepChecksSetOpen(canvas, atPredepChecksPrefOpen(), false);
     } else {
       if (typeof checksChip.setAttribute === 'function') checksChip.setAttribute('hidden', '');
       // Nothing is owed: the list must not stay open over an empty footer. The
