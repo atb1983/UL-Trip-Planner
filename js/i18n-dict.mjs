@@ -560,8 +560,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'weatherTimeline.actual.earlier': '{v} min earlier',
     'weatherTimeline.actual.onTime': 'right on time',
     'weatherTimeline.actual.plannedAt': 'Planned {t}',
-    'weatherTimeline.departNow': 'Depart now',
-    'weatherTimeline.departNowSub': 'Start as soon as you are ready — the ideal window has passed.',
+    // The depart row's recommendation once the planned window has passed: it
+    // names the BEST remaining departure, not a command to leave this second
+    // (user request 2026-11-12: "Best depart").
+    'weatherTimeline.bestDepart': 'Best depart',
+    'weatherTimeline.bestDepartSub': 'Start as soon as you are ready — the ideal window has passed.',
     'weatherTimeline.planNote.notLeft': 'Trip started, not on the trail yet — the plan\u2019s start is {planned} and it is {now}. Leaving now still ends the day at {end}, in daylight.',
     'weatherTimeline.planNote.notLeftLate': 'Trip started, not on the trail yet — the plan\u2019s start is {planned} and it is {now}. Leaving now ends the day at {end}, {late} min after sunset.',
     'weatherTimeline.planNote.dayTooLong': 'Day is {v} min longer than daylight — split it or plan a night out.',
@@ -11024,8 +11027,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'weatherTimeline.actual.earlier': '{v} min antes',
     'weatherTimeline.actual.onTime': 'justo a tiempo',
     'weatherTimeline.actual.plannedAt': 'Previsto {t}',
-    'weatherTimeline.departNow': 'Salir ahora',
-    'weatherTimeline.departNowSub': 'Empieza en cuanto estés listo: la ventana ideal ya ha pasado.',
+    'weatherTimeline.bestDepart': 'Mejor salida',
+    'weatherTimeline.bestDepartSub': 'Empieza en cuanto estés listo: la ventana ideal ya ha pasado.',
     'weatherTimeline.planNote.notLeft': 'Viaje iniciado, aún sin salir — el plan dice {planned} y son las {now}. Si sales ahora, el día termina a las {end}, todavía con luz.',
     'weatherTimeline.planNote.notLeftLate': 'Viaje iniciado, aún sin salir — el plan dice {planned} y son las {now}. Si sales ahora, el día termina a las {end}, {late} min después del atardecer.',
     'weatherTimeline.planNote.dayTooLong': 'El día es {v} min más largo que la luz disponible: divídelo o planifica dormir fuera.',

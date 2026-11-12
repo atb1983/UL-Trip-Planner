@@ -372,7 +372,7 @@ function _nowHHMM() {
  *
  *  The label's own CALENDAR DATE is compared first. Weekday-only matching
  *  treated a trip day in ANOTHER WEEK (same weekday) as today, so the
- *  timeline re-pinned "Recommended depart" to "Depart now" and dropped the
+ *  timeline re-pinned "Recommended depart" to "Best depart" and dropped the
  *  day's past-clock events: depart/return rows pegged to today instead of
  *  the trip range (user report). Labels that carry no date keep the legacy
  *  weekday-token comparison. */
@@ -399,7 +399,7 @@ function _isTodayLabel(dateStr) {
 }
 
 /** Events for "now": on the CURRENT day, past events are dropped and the
- *  depart recommendation is re-pinned to the current time ("Depart now") —
+ *  depart recommendation is re-pinned to the current time ("Best depart") —
  *  a recommendation must never sit in the past (user request). */
 function _futureEvents(d) {
   var b = buildEvents(d);
@@ -420,9 +420,9 @@ function _futureEvents(d) {
         out.push({
           time: _nowHHMM(),
           ico: e.ico,
-          title: _t('weatherTimeline.departNow', 'Depart now'),
+          title: _t('weatherTimeline.bestDepart', 'Best depart'),
           sub: e.startedLate ? e.sub
-            : _t('weatherTimeline.departNowSub', 'Start as soon as you are ready — the ideal window has passed.'),
+            : _t('weatherTimeline.bestDepartSub', 'Start as soon as you are ready — the ideal window has passed.'),
           pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, sev: e.sev, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val,
           startedLate: !!e.startedLate
         });
@@ -1208,7 +1208,7 @@ function _wtPlanNoteText(notes) {
  *
  * Only a PAST day reports it: a finished day is history, so the record is what
  * the plan gets compared against. Today keeps its own machinery (the plan, the
- * "Depart now" re-pin, the not-left sentence) and the check-in surfaces already
+ * "Best depart" re-pin, the not-left sentence) and the check-in surfaces already
  * own "where am I now".
  */
 function _wtActual(d) {
