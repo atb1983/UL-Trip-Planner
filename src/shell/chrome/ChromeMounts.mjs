@@ -61,6 +61,8 @@ function _isCoordLikeName(name) {
   return /^-?\d{1,3}(?:\.\d+)?\s*[°\s]?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*[°\s]?$/.test(s);
 }
 
+var _TOPBAR_DEFAULT_LOC_HINT_DISMISSED_KEY = 'td_topbar_default_location_hint_dismissed';
+
 function _isDefaultTopbarHome(loc) {
   if (!loc || typeof loc.lat !== 'number' || typeof loc.lon !== 'number') return false;
   var nearDefault = Math.abs(loc.lat - 51.5074) < 0.02 && Math.abs(loc.lon - (-0.1278)) < 0.02;
@@ -69,12 +71,26 @@ function _isDefaultTopbarHome(loc) {
   return !name || name.indexOf('london') !== -1;
 }
 
+function _isTopbarDefaultLocationHintDismissed() {
+  try { return window.localStorage.getItem(_TOPBAR_DEFAULT_LOC_HINT_DISMISSED_KEY) === '1'; } catch (_) { return false; }
+}
+
+function _dismissTopbarDefaultLocationHint(container) {
+  try { window.localStorage.setItem(_TOPBAR_DEFAULT_LOC_HINT_DISMISSED_KEY, '1'); } catch (_) {}
+  try {
+    var hint = container && typeof container.querySelector === 'function'
+      ? container.querySelector('#topbar-location-hint')
+      : document.getElementById('topbar-location-hint');
+    if (hint) hint.style.display = 'none';
+  } catch (_) {}
+}
+
 function _updateTopbarLocationHint(container, homedLoc) {
   if (!container || typeof container.querySelector !== 'function') return;
   var hint = container.querySelector('#topbar-location-hint');
   if (!hint) return;
   var loc = homedLoc || _resolveHomeCoords();
-  var show = _isDefaultTopbarHome(loc);
+  var show = _isDefaultTopbarHome(loc) && !_isTopbarDefaultLocationHintDismissed();
   hint.style.display = show ? '' : 'none';
 }
 
@@ -1933,7 +1949,8 @@ function globalMountTopbar(container) {
         }
         var hintEl = container.querySelector('#topbar-location-hint');
         if (hintEl && hintEl.getAttribute('data-td-loc-hint-wired') !== 'true') {
-          hintEl.addEventListener('click', function () {
+          var _openSetLocationFromHint = function () {
+            _dismissTopbarDefaultLocationHint(container);
             try {
               if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
                 window.globalRightInspector.mountPanel('set-location');
@@ -1944,20 +1961,12 @@ function globalMountTopbar(container) {
               const sheet = document.getElementById('sheet-set-location');
               if (sheet) { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
             } catch (_) { /* best-effort */ }
-          });
+          };
+          hintEl.addEventListener('click', _openSetLocationFromHint);
           hintEl.addEventListener('keydown', function (ev) {
             if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
             ev.preventDefault();
-            try {
-              if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-                window.globalRightInspector.mountPanel('set-location');
-                return;
-              }
-            } catch (_) { /* fall through */ }
-            try {
-              const sheet = document.getElementById('sheet-set-location');
-              if (sheet) { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
-            } catch (_) { /* best-effort */ }
+            _openSetLocationFromHint();
           });
           hintEl.setAttribute('data-td-loc-hint-wired', 'true');
         }
