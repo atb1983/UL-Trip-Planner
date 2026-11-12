@@ -3719,6 +3719,101 @@ function globalMountDashboardView(canvasEl, props) {
     }
   } catch (_) { /* best-effort — an unresolved envelope never blocks the dashboard */ }
 
+  // One-time Pro upsell after a basic user creates their first trip and
+  // returns to the dashboard (TODO). Persisted so it appears only once.
+  try { _maybeShowFirstTripProUpsell(); } catch (_) { /* best-effort */ }
+
+}
+
+function _maybeShowFirstTripProUpsell() {
+  try {
+    if (typeof window === 'undefined') return;
+    var tier = 'basic';
+    try {
+      if (typeof window.globalGetUserTier === 'function') tier = String(window.globalGetUserTier() || 'basic');
+      else if (window.localStorage && window.localStorage.getItem('user_tier') === 'pro') tier = 'pro';
+    } catch (_) { tier = 'basic'; }
+    if (tier === 'pro') return;
+
+    var stats = (typeof globalGetDashboardHeroStats === 'function') ? globalGetDashboardHeroStats() : null;
+    var tripsCount = stats && typeof stats.tripsCount === 'number' ? stats.tripsCount : 0;
+    if (!(tripsCount >= 1)) return;
+
+    var seenKey = 'td_dashboard_pro_upsell_first_trip_seen';
+    if (window.localStorage && window.localStorage.getItem(seenKey) === '1') return;
+
+    // Avoid stacking on first-run onboarding/import modal flows.
+    try {
+      if (window._smcModalStack && window._smcModalStack.length > 0) return;
+    } catch (_) {}
+
+    var locale = (function () {
+      try { return (typeof detectLocale === 'function' ? detectLocale() : 'en') || 'en'; } catch (_) { return 'en'; }
+    })();
+    var t = function (key, fallback) {
+      try {
+        if (typeof window.globalT === 'function') return window.globalT(key, fallback);
+        var d = window.i18nDict && window.i18nDict[key];
+        if (d && typeof d === 'object') return d[locale] || d.en || fallback;
+      } catch (_) {}
+      return fallback;
+    };
+
+    var title = t('dashboard.upsell.firstTrip.title', 'First trip created — want more?');
+    var body = t('dashboard.upsell.firstTrip.body', 'You’re off to a great start. Upgrade to Pro to unlock more tools, plugins, and planning features for your next trips.');
+    var cta = t('dashboard.upsell.firstTrip.cta', '✨ Explore Pro');
+    var later = t('dashboard.upsell.firstTrip.later', 'Maybe later');
+    var bodyHtml = '<p style="margin:0;line-height:1.5;color:var(--text-secondary,#94a3b8);font-size:13px;">' + String(body).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>';
+
+    var modalId = 'dashboard-first-trip-pro-upsell';
+    var openUpgrade = function () {
+      try { if (window.localStorage) window.localStorage.setItem(seenKey, '1'); } catch (_) {}
+      try { if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal(modalId); } catch (_) {}
+      try {
+        if (typeof window.globalOpenPreferencesModal === 'function') window.globalOpenPreferencesModal('plan');
+        else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('preferences', { section: 'plan' });
+        }
+      } catch (_) {}
+    };
+    var dismiss = function () {
+      try { if (window.localStorage) window.localStorage.setItem(seenKey, '1'); } catch (_) {}
+      try { if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal(modalId); } catch (_) {}
+    };
+
+    if (typeof window.globalShowSharedModal === 'function') {
+      window.globalShowSharedModal({
+        id: modalId,
+        icon: '✨',
+        title: title,
+        bodyHtml: bodyHtml,
+        footerHtml: '<button type="button" class="btn-cancel smc-btn" data-smc-upsell-later="1">' + later.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</button>'
+          + '<button type="button" class="btn-ok smc-btn smc-btn-primary" data-smc-upsell-upgrade="1">' + cta.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</button>',
+        hideDefaultFooter: true,
+        dismissible: true,
+        onClose: function () { try { if (window.localStorage) window.localStorage.setItem(seenKey, '1'); } catch (_) {} }
+      });
+      // Wire footer actions after modal mounts.
+      setTimeout(function () {
+        try {
+          var overlay = document.getElementById(modalId) || document.querySelector('[data-smc-id="' + modalId + '"]') || document;
+          var laterBtn = overlay.querySelector ? overlay.querySelector('[data-smc-upsell-later]') : null;
+          var upBtn = overlay.querySelector ? overlay.querySelector('[data-smc-upsell-upgrade]') : null;
+          if (laterBtn) laterBtn.addEventListener('click', dismiss, { once: true });
+          if (upBtn) upBtn.addEventListener('click', openUpgrade, { once: true });
+        } catch (_) {}
+      }, 0);
+      return;
+    }
+
+    // Fallback: toast-only nudge (no blocking modal available).
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(title + ' ' + body, 'info', 7000);
+        if (window.localStorage) window.localStorage.setItem(seenKey, '1');
+      }
+    } catch (_) {}
+  } catch (_) { /* best-effort */ }
 }
 
 /**
