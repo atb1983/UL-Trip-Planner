@@ -172,13 +172,66 @@
 
   // ── Shared seams (never a private model) ────────────────────────
 
+  function _readDraftForRoute() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalGetDesignerDraft === 'function') {
+        return window.globalGetDesignerDraft() || null;
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        return raw ? JSON.parse(raw) : null;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function _wpLabel(wp) {
+    if (!wp) return '';
+    if (wp.name && String(wp.name).trim()) return String(wp.name).trim();
+    if (typeof wp.lat === 'number' && typeof wp.lon === 'number' && isFinite(wp.lat) && isFinite(wp.lon)) {
+      return wp.lat.toFixed(3) + ', ' + wp.lon.toFixed(3);
+    }
+    return '';
+  }
+
+  // Simple hand-built out-and-back: start check-in, then Return as the next/current
+  // step until checked in (Trail Companion / Active Trip semantics).
+  function _withDerivedReturn(data) {
+    if (!data || !Array.isArray(data.waypoints)) return data;
+    var wps = data.waypoints.slice();
+    try {
+      var draft = _readDraftForRoute();
+      var hasReturn = !!(draft && !draft.destination && !draft.routeId && wps.length === 1);
+      if (!hasReturn) return data;
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      var returnId = (WC && WC.RETURN_WP_ID) ? String(WC.RETURN_WP_ID) : 'wp-return';
+      var start = wps[0] || {};
+      var startName = _wpLabel(start) || String((data && data.startPoint) || (draft && draft.startPoint) || '').trim();
+      var retName = _t('dashboard.widget.tripDialer.pipReturn', 'Return');
+      if (startName) retName = _t('widget.activeTrip.status.returnTo', 'Return to') + ' ' + startName;
+      var ret = { id: returnId, name: retName, _derivedReturn: true };
+      if (typeof start.lat === 'number' && isFinite(start.lat)) ret.lat = start.lat;
+      var startLon = (typeof start.lon === 'number') ? start.lon : start.lng;
+      if (typeof startLon === 'number' && isFinite(startLon)) ret.lon = startLon;
+      if (start.elev != null) ret.elev = start.elev;
+      wps.push(ret);
+      var out = {};
+      for (var k in data) { if (Object.prototype.hasOwnProperty.call(data, k)) out[k] = data[k]; }
+      out.waypoints = wps;
+      out._derivedReturnTrip = true;
+      return out;
+    } catch (_) {
+      return data;
+    }
+  }
+
   function _readRoute(props) {
     props = props || {};
-    if (props.routeData && Array.isArray(props.routeData.waypoints)) return props.routeData;
+    if (props.routeData && Array.isArray(props.routeData.waypoints)) return _withDerivedReturn(props.routeData);
     if (typeof window !== 'undefined' && typeof window.globalGetActiveTripRoute === 'function') {
       try {
         var data = window.globalGetActiveTripRoute();
-        if (data && Array.isArray(data.waypoints)) return data;
+        if (data && Array.isArray(data.waypoints)) return _withDerivedReturn(data);
       } catch (_) { /* assembler unavailable — the empty state explains */ }
     }
     return null;
@@ -230,6 +283,12 @@
    *  has not published it — looked up at USE time so a late bridge answers. */
   function _RH() {
     return (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  }
+
+  function _hasRouteGeometry(data) {
+    var feat = data && data.routeFeature;
+    var coords = (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) ? feat.geometry.coordinates : null;
+    return !!coords && coords.length >= 2;
   }
 
   function _wpCoords(wp) {
@@ -554,7 +613,7 @@
     // the card already explains — this panel is the full view of a real track.
     // A calculated track without located stops is still a track, so the
     // geometry counts on its own.
-    if (!data || (renderable.length < 2 && linePts.length < 2)) {
+    if (!data || ((renderable.length < 2 && linePts.length < 2) && !(data && data._derivedReturnTrip && wps.length >= 2))) {
       if (live) live.style.display = 'none';
       if (empty) empty.style.display = 'block';
       setBind(slotEl, 'trf-badge', '--');
@@ -604,7 +663,7 @@
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     var wpsEl = slotEl.querySelector('[data-bind="trf-wps"]');
     var subEl = slotEl.querySelector('[data-bind="trf-sub"]');
-    var subBase = renderable.length + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints');
+    var subBase = wps.length + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints');
     var checkInLabel = _t('widget.tripRouteFull.checkIn', 'Check in');
 
     /**
@@ -775,7 +834,12 @@
         });
       }
     } catch (_) { coveredEndIdx = -1; }
-    _drawMap(slotEl, linePts, stopPositions, data, stats, coveredEndIdx);
+    var drawPts = linePts;
+    if (data && data._derivedReturnTrip && !_hasRouteGeometry(data) && drawPts.length >= 2) {
+      // Same-point out-and-back: markers/pins matter, a line does not.
+      drawPts = drawPts.slice(0, 1);
+    }
+    _drawMap(slotEl, drawPts, stopPositions, data, stats, coveredEndIdx);
   }
 
   function unmountTripRouteFull(slotEl) {

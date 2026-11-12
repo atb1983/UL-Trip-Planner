@@ -690,13 +690,61 @@
     } catch (_) { return -1; }
   }
 
+  function _readDraftForRoute() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalGetDesignerDraft === 'function') {
+        return window.globalGetDesignerDraft() || null;
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        return raw ? JSON.parse(raw) : null;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // Simple hand-built out-and-back (no destination/routeId, start only): the trip
+  // ends by returning to the start, so the check-in chain includes a derived
+  // Return stop (Trail Companion / Active Trip semantics). Append a virtual
+  // return waypoint so this surface shows "start check-in -> return pending"
+  // instead of a dead-end start-only card or premature completion.
+  function _withDerivedReturn(data) {
+    data = data || { routeId: null, routeName: '', routeFeature: null, transportMode: 'walk', waypoints: [], pendingNames: [] };
+    var wps = Array.isArray(data.waypoints) ? data.waypoints.slice() : [];
+    try {
+      var draft = _readDraftForRoute();
+      var hasReturn = !!(draft && !draft.destination && !draft.routeId && wps.length === 1);
+      if (!hasReturn) return data;
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      var returnId = (WC && WC.RETURN_WP_ID) ? String(WC.RETURN_WP_ID) : 'wp-return';
+      var start = wps[0] || {};
+      var startName = _wpLabel(start) || String(data.startPoint || draft.startPoint || '').trim();
+      var retName = _t('widget.tripRoute.returnStop', 'Return');
+      if (startName) {
+        retName = _t('widget.tripRoute.returnTo', 'Return to {name}').replace('{name}', startName);
+      }
+      var ret = { id: returnId, name: retName, type: 'dest', _derivedReturn: true };
+      if (typeof start.lat === 'number' && isFinite(start.lat)) ret.lat = start.lat;
+      if (typeof start.lon === 'number' && isFinite(start.lon)) ret.lon = start.lon;
+      if (start.elev != null) ret.elev = start.elev;
+      wps.push(ret);
+      var out = {};
+      for (var k in data) { if (Object.prototype.hasOwnProperty.call(data, k)) out[k] = data[k]; }
+      out.waypoints = wps;
+      out._derivedReturnTrip = true;
+      return out;
+    } catch (_) {
+      return data;
+    }
+  }
+
   function _readRoute(props) {
     props = props || {};
-    if (props.routeData && props.routeData.waypoints) return props.routeData;
+    if (props.routeData && props.routeData.waypoints) return _withDerivedReturn(props.routeData);
     if (typeof window !== 'undefined' && typeof window.globalGetActiveTripRoute === 'function') {
       try {
         var data = window.globalGetActiveTripRoute();
-        if (data && Array.isArray(data.waypoints)) return data;
+        if (data && Array.isArray(data.waypoints)) return _withDerivedReturn(data);
       } catch (_) {}
     }
     return { routeId: null, routeName: '', routeFeature: null, transportMode: 'walk', waypoints: [], pendingNames: [] };
@@ -1176,8 +1224,9 @@
     // A route with fewer than two LOCATED stops still has a track when it was
     // calculated: the router's polyline is the shape, the stops are just
     // annotation (user report: the widget "loads the route but does not display
-    // the calculated route").
-    if (!opts.startOnly && data.waypoints.length < 2 && !_hasRouteGeometry(data)) return;
+    // the calculated route"). For a derived-return out-and-back (no route
+    // geometry), allow the two-point chain so markers/check-in stay visible.
+    if (!opts.startOnly && data.waypoints.length < 2 && !_hasRouteGeometry(data) && !data._derivedReturnTrip) return;
     var host = slotEl.querySelector('.tr-map-host');
     if (!host) return;
     var isExpanded = !(slotEl.getAttribute && slotEl.getAttribute('data-widget-state') === 'mini');
@@ -1210,7 +1259,7 @@
     // latlngs are only the fallback (and the marker anchors).
     var latlngs = wps.map(function (w) { return [w.lat, w.lon]; });
     var lineLatLngs = _routeLineLatLngs(data, latlngs);
-    if (wps.length < 2 && lineLatLngs.length < 2 && !opts.startOnly) return;
+    if (wps.length < 2 && lineLatLngs.length < 2 && !opts.startOnly && !data._derivedReturnTrip) return;
     var placeholder = slotEl.querySelector('.tr-map-placeholder');
     if (placeholder && placeholder.parentNode) {
       try { placeholder.parentNode.removeChild(placeholder); } catch (_) {}
@@ -1249,7 +1298,7 @@
       var coveredEndIdx = _coveredEndIndex(data, lineLatLngs, checkState);
       var track = null;
       var poly = null;
-      if (lineLatLngs.length >= 2) {
+      if (lineLatLngs.length >= 2 && !(data && data._derivedReturnTrip && !_hasRouteGeometry(data))) {
         if (window.mapLeaflet && typeof window.mapLeaflet.drawRouteTrack === 'function') {
           track = window.mapLeaflet.drawRouteTrack(map, lineLatLngs, { weight: 3, coveredEndIndex: coveredEndIdx });
           poly = track ? (track.line || track.covered) : null;
