@@ -2228,6 +2228,9 @@ function _tripDetailNum(trip, keys) {
    */
   function _tripIsCurrent(trip) {
     if (!trip) return false;
+    // If it matches the live deployed/running trip, treat as current even if the
+    // source record is a logged/history entry (e.g. resumed/started from history).
+    if (_liveActiveTripMatchesRecord(trip)) return true;
     // Logged/completed records are not resumable active trips.
     if (_tripIsLikelyLogged(trip)) return false;
     if (trip.status === 'inProgress' || trip.status === 'active' || trip._isActiveTrip) {
@@ -2235,9 +2238,7 @@ function _tripDetailNum(trip, keys) {
       // only treat as current/resumable when a live deployed trip matches.
       return _liveActiveTripMatchesRecord(trip);
     }
-    // Even without explicit active status, if this record matches the live
-    // running trip, treat it as current (e.g. calendar/planned records).
-    return _liveActiveTripMatchesRecord(trip);
+    return false;
   }
 
   function _tripIsPast(trip) {
