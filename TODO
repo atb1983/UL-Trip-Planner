@@ -3,7 +3,7 @@
 - [x] remove the top gap id="td-presets-banner". so the presets and class="designer-card" become together
 - [x] swap the order of <button type="button" class="td-when-fix-btn" id="td-when-badge-fix" data-i18n-title="designer.insp.pastFixTitle" title="Set start to now">Fix</button> and <span class="badge" data-badge="when" style="">⏰ In the past</span>
 - [x] <span class="td-rng-chip td-rng-type">⚡ Quick Trip · 2h</span> and <span class="td-rng-chip td-rng-rel">⏳ started 1h ago</span> apply some color here too but very very subtle
-- tone down the emojis here: <div class="td-when-segments" role="group" aria-label="Quick start" data-i18n-aria-label="designer.when.seg.startAria">
+- [x] tone down the emojis here: <div class="td-when-segments" role="group" aria-label="Quick start" data-i18n-aria-label="designer.when.seg.startAria">
           <!-- The chip states its recommendation in words — "Best start:" —
                and the computed time follows it. The label lives in the dict
                value because the i18n walker rewrites this node's text; the
@@ -39,7 +39,7 @@
         <span class="td-env-band-lbl">Forecast</span>
       </div> rename it and say Locations
 
-- make this a bit less loud, and if the departure is ´close´ instead of saying the mounth and day we could say today, tomorrow, etc <div class="td-hero-start" id="td-hero-start">
+- [x] make this a bit less loud, and if the departure is ´close´ instead of saying the mounth and day we could say today, tomorrow, etc <div class="td-hero-start" id="td-hero-start">
         <span class="td-hero-start-ico" aria-hidden="true"><img class="td-hero-start-ico-img" src="assets/svg/start trip.svg" alt="" draggable="false"></span>
         <span class="td-hero-start-day" id="td-hero-start-day">Thu 11/12</span>
         <span class="td-hero-start-sep" aria-hidden="true">·</span>
@@ -48,7 +48,7 @@
         <button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="display: none;" title="Set start to now" data-i18n-title="designer.insp.pastFixTitle">Fix</button>
       </div>
 
-- here: <div class="ha-row1">
+- [x] here: <div class="ha-row1">
     <div class="ha-title-stack">
       <!-- Day + Time badge beside the trip name (Trip Designer hero reuse —
            same TripSummaryChips.formatStartBadge formatter + draft.startDate).
@@ -788,7 +788,7 @@
 
 
 - [x] <div class="panel-data-status cp-data-status" role="status" aria-live="polite">Trips and calendar available offline from this device</div> hide this from the full panel
-- we have <div class="td-route-applied" id="td-route-applied">
+- [x] we have <div class="td-route-applied" id="td-route-applied">
           <!-- Tapping the chip re-opens the saved-routes drawer so the user
                can SWAP routes; the ✕ sibling clears the route. The info row
                is a real <button> (native keyboard + focus); the clear is a
