@@ -21535,12 +21535,23 @@ async function runTests() {
       t.assert(near && !near.classList.contains('td-env-loc-chip--missing'),
         'and its chip carries no missing badge');
 
-      // …and the tolerance is a real bound: ~20 km away is another place.
+      // Within the 50 km reuse radius a nearby place shares the same forecast
+      // (10 km apart is not worth a separate request), so ~22 km is covered.
       st.destinationLat = oParams.lat + 0.2;
       st.destinationLon = oParams.lon;
       render();
+      t.assert(sb.sandbox.tdEnvLocForecastMissing(st, 'destination') === false,
+        'a destination ~22 km away is covered by the origin\u2019s forecast (50 km reuse)');
+      const near22 = chipByKey('destination');
+      t.assert(near22 && !near22.classList.contains('td-env-loc-chip--missing'),
+        'and its chip carries no missing badge within the reuse radius');
+
+      // …and the reuse radius is a real bound: ~60 km away is another place.
+      st.destinationLat = oParams.lat + 0.55;
+      st.destinationLon = oParams.lon;
+      render();
       t.assert(sb.sandbox.tdEnvLocForecastMissing(st, 'destination') === true,
-        'a destination 20 km away is NOT covered by the origin\u2019s copy');
+        'a destination ~60 km away is NOT covered by the origin\u2019s copy');
     }
   });
 
