@@ -34,6 +34,9 @@
  *
  * ## Resilience
  *
+ *  - A scan wider than OVERPASS_TILE_RADIUS_M is split into a disjoint grid of
+ *    bboxes queried in small waves (one mirror per tile); the merged result is
+ *    deduped, filtered to the requested circle and ranked by distance.
  *  - `forceRefresh=true` bypasses the cache (both reads AND writes-after).
  *  - HTTP non-2xx → tries next endpoint, returns cached value if all fail, then `[]`.
  *  - 20s AbortController timeout per endpoint attempt.
@@ -90,6 +93,17 @@ const OVERPASS_ENDPOINTS = [
 // fan-out could spend 120 s here and guarantee that timeout.
 const OVERPASS_TIMEOUT_MS = 7000;
 
+// Wide scans are TILED. One query over a ~200 km square does not come back
+// inside the provider cap, which is why the 100 km radius option used to spin
+// until the 60 s RPC client gave up and then answered nothing (measured: a
+// 10 km scan answered in ~50 s, 100 km never answered). Above this radius the
+// square is split into a grid whose cells are small enough for one mirror to
+// answer, and the pieces are merged back into one ranked list. Below it, one
+// query still wins: fewer requests is better for the public API's budget.
+const OVERPASS_TILE_RADIUS_M = 30000;
+const OVERPASS_MAX_GRID = 4;          // 4×4 = 16 tiles at the 100 km top tier
+const OVERPASS_TILE_CONCURRENCY = 4;  // 4 waves × 7 s stays inside 60 s
+
 // ── Public API ──────────────────────────────────────────────────────
 export async function fetchNearbyLocations(
   lat,
@@ -118,60 +132,48 @@ export async function fetchNearbyLocations(
     if (cached) return cached;
   }
 
-  // Build OSM bbox from lat/lon + radius
-  const { bbox } = computeBbox(lat, lon, r);
-
-  // Build the QL. Single Overpass round-trip per scan — fan-out would
-  // help latency marginally but adds N independent requests which
-  // counts harder against the OSM 10k/day budget. UNION wins on fairness.
   const qSelectors = selectTagsForCategory(safeCategory);
   if (qSelectors.length === 0) return [];
-  // Triple-brace so a future tag selector can include literal {{ }} in
-  // its value without colliding with the bbox placeholder.
-  // `out center 100;` (NOT `out body`) — `out body` returns only
-  // node-id references for ways/relations (no resolved geometry, no
-  // bounds, no members), which would make our way/relation center
-  // resolution drop them silently. `out center` adds a single
-  // `el.center = { lat, lon }` to every way + relation automatically,
-  // and is identical to `out body` for nodes (which have lat/lon
-  // natively). This collapses the element-mapper way/relation
-  // branches to a one-liner.
-  // Join with ';' BETWEEN selectors, then append a trailing ';' — Overpass QL
-  // requires EVERY statement inside a union block to be semicolon-terminated,
-  // including the last one. Without it: "parse error: ';' expected - ')' found".
-  const qBody = qSelectors.join(';').replace(/\{\{B\}\}/g, bbox) + ';';
-    const query = `[out:json][timeout:25];(${qBody});out center 100;`;
 
   const startedAt = Date.now();
-
-  // Every mirror is asked at once; the first non-empty answer wins. An empty
-  // 200 is NOT a successful scan (see the endpoint list above), so it is
-  // skipped rather than cached as "nothing nearby".
-  const attempts = await Promise.allSettled(
-    OVERPASS_ENDPOINTS.map(function (endpoint) { return _fetchOverpassQuery(endpoint, query); })
-  );
-  var lastError = null;
-  var rawElements = null;
-  for (var ai = 0; ai < attempts.length; ai++) {
-    var attempt = attempts[ai];
-    if (attempt.status === "rejected") {
-      lastError = (attempt.reason && (attempt.reason.code || attempt.reason.name)) || "provider_error";
-      continue;
-    }
-    if (Array.isArray(attempt.value) && attempt.value.length > 0) {
-      rawElements = attempt.value;
-      break;
-    }
-  }
+  // ONE round-trip while the box is small; a wide box is tiled (see
+  // OVERPASS_TILE_RADIUS_M). The two paths share the query builder, so a
+  // selector added to one is sent by both.
+  const wide = r > OVERPASS_TILE_RADIUS_M;
+  const scan = wide
+    ? await _fetchTiledElements(lat, lon, r, qSelectors)
+    : await _fetchSingleElements(qSelectors, computeBbox(lat, lon, r).bbox);
+  var lastError = scan.error || null;
+  var rawElements = (Array.isArray(scan.elements) && scan.elements.length) ? scan.elements : null;
 
   if (rawElements) {
     var items = [];
+    var seenItems = {};
     for (var ei = 0; ei < rawElements.length; ei++) {
       var el = rawElements[ei];
       var assignedCategory = (safeCategory !== "all") ? safeCategory : categorizeElement(el);
       var item = mapElementToItem(el, assignedCategory);
-      if (item) items.push(item);
-      if (items.length >= 100) break;
+      if (!item) continue;
+      // Tiles share borders, and OSM often carries one feature as a node AND
+      // the way around it: dedupe on identity, not on element id alone.
+      var itemKey = item.name + '@' + item.lat.toFixed(5) + ',' + item.lon.toFixed(5);
+      if (seenItems[itemKey]) continue;
+      seenItems[itemKey] = true;
+      items.push(item);
+      // The single-query path keeps its original order + cap. A wide scan has
+      // to see every candidate first so it can rank them.
+      if (!wide && items.length >= 100) break;
+    }
+    if (wide && items.length) {
+      // The tiles cover the square, the user asked for the circle: drop the
+      // corners and keep the CLOSEST 100, which is what a radius list means.
+      var ranked = [];
+      for (var si = 0; si < items.length; si++) {
+        var distKm = _distanceKm(lat, lon, items[si].lat, items[si].lon);
+        if (distKm <= r / 1000) ranked.push({ item: items[si], d: distKm });
+      }
+      ranked.sort(function (a, b) { return a.d - b.d; });
+      items = ranked.slice(0, 100).map(function (x) { return x.item; });
     }
 
     if (items.length) {
@@ -192,6 +194,7 @@ export async function fetchNearbyLocations(
         data: {
           category: categoryFilter,
           radius: radius,
+          tiles: scan.tileCount,
           total: items.length,
           wikiTagged: wikiTagged,
           withImage: withImage,
@@ -235,6 +238,9 @@ export async function fetchNearbyLocations(
 // without spinning up the full fetch machinery.
 export {
   computeBbox,
+  computeTiles,
+  _distanceKm,
+  OVERPASS_TILE_RADIUS_M,
   makeCacheKey,
   _cacheGet,
   _cachePut,
@@ -251,6 +257,106 @@ export {
 };
 
 // ── Helpers ─────────────────────────────────────────────────────────
+
+/**
+ * The QL for one bbox. In ONE place because both scan paths must send the same
+ * selectors and the same output clause.
+ *
+ * Triple-brace so a future tag selector can include literal {{ }} in
+ * its value without colliding with the bbox placeholder.
+ *
+ * `out center 100;` (NOT `out body`) — `out body` returns only
+ * node-id references for ways/relations (no resolved geometry, no
+ * bounds, no members), which would make our way/relation center
+ * resolution drop them silently. `out center` adds a single
+ * `el.center = { lat, lon }` to every way + relation automatically,
+ * and is identical to `out body` for nodes (which have lat/lon
+ * natively). This collapses the element-mapper way/relation
+ * branches to a one-liner.
+ *
+ * Join with ';' BETWEEN selectors, then append a trailing ';' — Overpass QL
+ * requires EVERY statement inside a union block to be semicolon-terminated,
+ * including the last one. Without it: "parse error: ';' expected - ')' found".
+ */
+function _buildQuery(qSelectors, bbox) {
+  const qBody = qSelectors.join(';').replace(/\{\{B\}\}/g, bbox) + ';';
+  return `[out:json][timeout:25];(${qBody});out center 100;`;
+}
+
+/**
+ * One query for the WHOLE square: every mirror is asked at once and the first
+ * non-empty answer wins. An empty 200 is NOT a successful scan (see the
+ * endpoint list above), so it is skipped rather than cached as "nothing
+ * nearby".
+ */
+async function _fetchSingleElements(qSelectors, bbox) {
+  const query = _buildQuery(qSelectors, bbox);
+  const attempts = await Promise.allSettled(
+    OVERPASS_ENDPOINTS.map(function (endpoint) { return _fetchOverpassQuery(endpoint, query); })
+  );
+  const picked = _firstNonEmptyResult(attempts);
+  return { elements: picked.elements, error: picked.error, tileCount: 1 };
+}
+
+/** First non-empty mirror result, plus the last provider error seen. */
+function _firstNonEmptyResult(attempts) {
+  var lastError = null;
+  var elements = null;
+  for (var ai = 0; ai < attempts.length; ai++) {
+    var attempt = attempts[ai];
+    if (attempt.status === "rejected") {
+      lastError = (attempt.reason && (attempt.reason.code || attempt.reason.name)) || "provider_error";
+      continue;
+    }
+    if (Array.isArray(attempt.value) && attempt.value.length > 0) {
+      elements = attempt.value;
+      break;
+    }
+  }
+  return { elements: elements, error: lastError };
+}
+
+/**
+ * Wide-radius scan. The square is split into disjoint tiles and queried in
+ * small waves, ONE mirror per tile — a 16-tile scan must not become 48
+ * requests against the public API. A failed tile loses that tile, never the
+ * whole scan: the remaining tiles still describe the area.
+ */
+async function _fetchTiledElements(lat, lon, radius, qSelectors) {
+  const tiles = computeTiles(lat, lon, radius, OVERPASS_TILE_RADIUS_M);
+  var merged = [];
+  var seen = new Set();
+  var lastError = null;
+  var answeredTiles = 0;
+  for (var i = 0; i < tiles.length; i += OVERPASS_TILE_CONCURRENCY) {
+    var wave = tiles.slice(i, i + OVERPASS_TILE_CONCURRENCY);
+    var results = await Promise.allSettled(wave.map(function (tile, k) {
+      var endpoint = OVERPASS_ENDPOINTS[(i + k) % OVERPASS_ENDPOINTS.length];
+      return _fetchOverpassQuery(endpoint, _buildQuery(qSelectors, tile.bbox))
+        .then(function (elements) { return { elements: elements || [] }; });
+    }));
+    for (var wi = 0; wi < results.length; wi++) {
+      var result = results[wi];
+      if (result.status === "rejected") {
+        lastError = (result.reason && (result.reason.code || result.reason.name)) || "provider_error";
+        continue;
+      }
+      var elements = result.value.elements || [];
+      if (elements.length) answeredTiles++;
+      for (var ei = 0; ei < elements.length; ei++) {
+        var el = elements[ei];
+        // Tiles share borders, so the same OSM object can arrive twice.
+        var key = (el && el.id != null) ? String(el.type || '') + ':' + String(el.id) : '';
+        if (key) {
+          if (seen.has(key)) continue;
+          seen.add(key);
+        }
+        merged.push(el);
+      }
+    }
+  }
+  return { elements: merged, error: lastError, tileCount: tiles.length, answeredTiles: answeredTiles };
+}
 
 /**
  * One Overpass attempt. Resolves with the element array (possibly empty) and
@@ -300,6 +406,43 @@ function computeBbox(lat, lon, radiusMeters) {
     south: s, west: w, north: n, east: e,
     bbox: `${s},${w},${n},${e}`
   };
+}
+
+/**
+ * Split the square bbox for a scan into an n×n grid of DISJOINT tiles, each
+ * small enough for one mirror to answer inside OVERPASS_TIMEOUT_MS. n grows
+ * with the radius and is capped at OVERPASS_MAX_GRID, so a 200 km scan cannot
+ * turn into an unbounded fan-out against a public API.
+ */
+function computeTiles(lat, lon, radiusMeters, tileRadiusMeters) {
+  const tile = (Number.isFinite(tileRadiusMeters) && tileRadiusMeters > 0)
+    ? tileRadiusMeters
+    : OVERPASS_TILE_RADIUS_M;
+  const n = Math.max(1, Math.min(OVERPASS_MAX_GRID, Math.ceil(radiusMeters / tile)));
+  const { south, west, north, east } = computeBbox(lat, lon, radiusMeters);
+  const rd = function (v) { return Math.round(v * 1e6) / 1e6; };
+  const tiles = [];
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) {
+      const tSouth = rd(south + ((north - south) * row) / n);
+      const tNorth = rd(south + ((north - south) * (row + 1)) / n);
+      const tWest = rd(west + ((east - west) * col) / n);
+      const tEast = rd(west + ((east - west) * (col + 1)) / n);
+      tiles.push({ bbox: `${tSouth},${tWest},${tNorth},${tEast}` });
+    }
+  }
+  return tiles;
+}
+
+/** Great-circle distance in km (haversine). Ranks a tiled scan by distance. */
+function _distanceKm(lat1, lon1, lat2, lon2) {
+  const R = 6371.0088;
+  const toRad = function (d) { return (d * Math.PI) / 180; };
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
 /**
