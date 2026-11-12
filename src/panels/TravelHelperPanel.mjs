@@ -1386,6 +1386,7 @@
 
   function _renderCondensed(data, cat) {
     var html = '<div class="sheet-condensed tvh-condensed tvh-view">';
+    html += '<div class="panel-data-status tvh-data-status" role="status" aria-live="polite">' + _esc(_t('travelHelper.panel.offlineReady', 'Field guidance available offline on this device')) + '</div>';
     // One line of chrome, then the digest, then the actions. The three filter
     // rows moved to the full sheet with the 2026-10-17 condensed pass: in this
     // pane they were ~23 buttons above six rows, and the glance exists to answer
