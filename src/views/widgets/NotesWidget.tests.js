@@ -274,6 +274,12 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('data-nt-add'), 'Rendered the Add button');
     t.assert(slot.innerHTML.includes('data-nt-reset'), 'Rendered the Reset button');
     t.assert(slot.innerHTML.includes('data-nt-emoji'), 'Rendered the emoji chips');
+    // On a short screen the capped note list used to SQUASH its rows
+    // (flex-shrink default 1), so the two-line text + meta line overflowed the
+    // row border into the next card (user report). Rows must keep their natural
+    // height and let the list scroll.
+    t.assert(/\.nt-row\{[^}]*flex:0 0 auto/.test(slot.innerHTML),
+      'note rows never shrink below their content — the capped list scrolls instead');
   });
 
   await tester.group('5. Add Note Interaction', (t) => {
