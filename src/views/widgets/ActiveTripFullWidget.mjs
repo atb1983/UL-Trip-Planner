@@ -4687,21 +4687,31 @@ function mountActiveTripFull(slotEl, props) {
                     '</div>' +
                   '</div>';
                 };
+                var _WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+                var _startWpIdNow = (_WC && typeof _WC.waypointId === 'function' && routeWps[0]) ? _WC.waypointId(routeWps[0], 0) : 'wp-0';
+                var _returnWpIdNow = (_WC && _WC.RETURN_WP_ID) ? String(_WC.RETURN_WP_ID) : 'wp-return';
+                var _resupplyIdSet = {};
+                try {
+                  if (_WC && typeof _WC.resupplyStopIds === 'function' && window.localStorage) {
+                    var _ridsNow = _WC.resupplyStopIds(window.localStorage, _routeKey) || [];
+                    for (var _rsi = 0; _rsi < _ridsNow.length; _rsi++) _resupplyIdSet[String(_ridsNow[_rsi])] = true;
+                  }
+                } catch (_) {}
+                var _rtWinNow = null;
+                try { _rtWinNow = _atfWindowProgress(draft, state); } catch (_) { _rtWinNow = null; }
                 if (_isRound && _totalWps === 1) {
                   var _tw0 = routeWps[0] || {};
-                  var _departedNow = _checkedCount > 0;
-                  // Approximation for quick round trips: first check-in = departed/start.
-                  // A separate explicit return check-in record is not yet modeled in this pane.
-                  var _returnDoneNow = false;
-                  var _startPlanned = (_rtWin && _rtWin.startMs) ? _atfReturnLabel(_rtWin.startMs) : '';
-                  var _returnPlanned = (_rtWin && _rtWin.endMs) ? _atfReturnLabel(_rtWin.endMs) : '';
+                  var _departedNow = !!_checkedIds[String(_startWpIdNow)] || _checkedCount > 0;
+                  var _returnDoneNow = !!_checkedIds[String(_returnWpIdNow)];
+                  var _startPlanned = (_rtWinNow && _rtWinNow.startMs) ? _atfReturnLabel(_rtWinNow.startMs) : '';
+                  var _returnPlanned = (_rtWinNow && _rtWinNow.endMs) ? _atfReturnLabel(_rtWinNow.endMs) : '';
                   var _steps = [
                     {
                       ico: '🚩',
                       name: _t('widget.activeTrip.route.plannedStart', 'Planned start / check-in') + ': ' + (_tw0.name || ''),
                       meta: _startPlanned,
                       done: _departedNow,
-                      current: !_departedNow
+                      current: !_departedNow && !_returnDoneNow
                     },
                     {
                       ico: '🏁',
@@ -4742,28 +4752,35 @@ function mountActiveTripFull(slotEl, props) {
                     var _isFirst = _ti === 0;
                     var _isLastT = _ti === _totalWps - 1;
                     var _isCurrent = _ti === _currentWpIdx;
-                    var _isDone = _ti < _currentWpIdx || _checkedIds[(_routeKey ? _routeKey + '-' : '') + _ti] || _checkedIds['wp-' + _ti];
+                    var _twId = (_WC && typeof _WC.waypointId === 'function') ? _WC.waypointId(_tw, _ti) : ('wp-' + _ti);
+                    var _isDone = _ti < _currentWpIdx || _checkedIds[(_routeKey ? _routeKey + '-' : '') + _ti] || _checkedIds['wp-' + _ti] || _checkedIds[String(_twId)];
                     var _dotColor = _isDone ? '#10b981' : (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.15)');
                     var _lineColor = _isDone ? '#10b981' : 'rgba(255,255,255,0.08)';
                     var _ico = _isFirst ? '🚩' : (_isLastT ? '🏁' : '📍');
                     var _dist = _legDistances[_ti] != null && _legDistances[_ti - 1] != null
                       ? _fmtKm(_legDistances[_ti] - _legDistances[_ti - 1])
                       : (_legDistances[_ti] != null && _ti === 0 ? _fmtKm(0) : '');
+                    var _metaParts = [];
+                    if (_dist) _metaParts.push(_dist);
+                    if (_tw.elev != null) _metaParts.push(Math.round(_tw.elev) + ' m');
+                    if (_isFirst && _rtWinNow && _rtWinNow.startMs) _metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + _atfReturnLabel(_rtWinNow.startMs));
+                    if (_isLastT && _rtWinNow && _rtWinNow.endMs) _metaParts.push(_t('widget.activeTrip.route.plannedReturnShort', 'Return') + ': ' + _atfReturnLabel(_rtWinNow.endMs));
+                    var _tagParts = [];
+                    if (_resupplyIdSet[String(_twId)] || _resupplyIdSet['wp-' + _ti]) _tagParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
+                    if (_tw && (_tw.type === 'camp' || _tw.kind === 'camp' || _tw.isCamp === true || _tw.camp === true)) _tagParts.push('⛺ ' + _t('widget.activeTrip.route.camp', 'Camp'));
                     _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
                       '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
                         '<div style="width:8px; height:8px; border-radius:50%; background:' + _dotColor + '; border:2px solid ' + (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +
                         (_ti < _totalWps - 1 ? '<div style="width:2px; flex:1; background:' + _lineColor + '; margin:2px 0;"></div>' : '') +
                       '</div>' +
                       '<div style="padding-bottom:8px; min-width:0;">' +
-                        '<div style="display:flex; align-items:center; gap:5px;">' +
+                        '<div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">' +
                           '<span style="font-size:10px;">' + _ico + '</span>' +
                           '<span style="font-size:10.5px; font-weight:' + (_isCurrent ? '800' : '600') + '; color:' + (_isCurrent ? '#fff' : (_isDone ? '#10b981' : '#94a3b8')) + ';">' + _esc(_tw.name) + '</span>' +
                           (_isDone ? '<span style="font-size:9px; color:#10b981;">✓</span>' : '') +
+                          (_tagParts.length ? '<span style="font-size:9px; color:#fde68a; font-weight:700;">' + _esc(_tagParts.join(' · ')) + '</span>' : '') +
                         '</div>' +
-                        '<div style="font-size:9px; color:#64748b; margin-top:1px;">' +
-                          _dist +
-                          (_tw.elev != null ? ' · ' + Math.round(_tw.elev) + ' m' : '') +
-                        '</div>' +
+                        (_metaParts.length ? '<div style="font-size:9px; color:#64748b; margin-top:1px;">' + _esc(_metaParts.join(' · ')) + '</div>' : '') +
                       '</div>' +
                     '</div>';
                     // The pause sits at the CURRENT stop — including the case
