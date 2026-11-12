@@ -272,6 +272,30 @@
 .disc-search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:6px;border:none;background:rgba(255,255,255,0.08);color:var(--text-secondary,#94a3b8);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s ease;z-index:2;padding:0;line-height:1}
 .disc-search-clear:hover{background:rgba(255,255,255,0.14);color:var(--text-primary,#f8fafc)}
 
+/* ── Quick Filters pill (Gear Closet / Optimizer parity) ──────────
+   ONE outline pill to the RIGHT of the search. Its menu holds the filters
+   this feed actually has: distance (against the scan radius), saved state
+   and photo presence. The quick pass is ADDITIVE (`.disc-quick-hidden` is a
+   `display:none !important`), so it composes with the inline display the
+   search + category filters write instead of overwriting it. */
+.disc-toolbar-combined .disc-filter-wrap{flex:0 0 auto}
+.disc-filter-wrap{position:relative;display:flex;align-items:center}
+.disc-filter-pill{cursor:pointer;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#9aa7b8);border-radius:999px;min-height:36px;padding:6px 12px;font-size:11.5px;font-weight:700;transition:border-color .14s,color .14s,background-color .14s;font-family:inherit;display:inline-flex;align-items:center;gap:6px;width:auto;margin:0}
+.disc-filter-pill:hover,.disc-filter-pill[aria-expanded="true"]{border-color:var(--accent,#06b6d4);color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12)}
+.disc-filter-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.disc-filter-badge{min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--accent,#06b6d4);color:#04121a;font-size:9px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
+.disc-filter-badge[hidden]{display:none}
+.disc-filter-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:700;min-width:215px;background:#1b2432;border:1px solid rgba(255,255,255,0.18);border-radius:12px;padding:6px;box-shadow:0 20px 48px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:2px}
+.disc-filter-menu[hidden]{display:none}
+.disc-filter-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:8px;font-size:11px;font-weight:700;color:var(--text-secondary,#9aa7b8);cursor:pointer;outline:none}
+.disc-filter-item:hover{background:rgba(255,255,255,.05);color:var(--text-primary,#f8fafc)}
+.disc-filter-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+.disc-filter-item.active{background:rgba(6,182,212,.12);color:var(--accent,#06b6d4)}
+.disc-filter-item.active .disc-filter-chk{color:var(--accent,#06b6d4)}
+.disc-filter-thr-wrap{display:inline-flex;align-items:center;gap:3px;margin-left:auto;flex-shrink:0;font-size:10px;color:var(--text-tertiary,#64748b)}
+.disc-filter-chk{font-size:12px;color:var(--text-tertiary,#64748b)}
+.disc-quick-hidden{display:none!important}
+
 /* ═══════════════════════════════════════════════════════════════════
    RADIUS POPOVER
    ═══════════════════════════════════════════════════════════════════ */
