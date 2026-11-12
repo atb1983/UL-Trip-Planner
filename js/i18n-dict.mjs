@@ -4319,6 +4319,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.topbar.notifications': 'Notifications',
     'shell.topbar.userProfile': 'User profile',
     'shell.topbar.homeBaseTitle': "Home base: {loc}. Change home base",
+    'shell.topbar.changeDefaultLocationCta': 'Set your location',
+    'shell.topbar.changeDefaultLocationHint': 'Using default London — tap to change your home base',
     // The badge's own label: it names the pill ("Home base"), so the place
     // name reads as an answer to it instead of a bare city.
     'shell.topbar.homeBasePrefix': 'Home base',
@@ -14524,6 +14526,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.topbar.notifications': 'Notificaciones',
     'shell.topbar.userProfile': 'Perfil de usuario',
     'shell.topbar.homeBaseTitle': 'Base: {loc}. Cambiar base',
+    'shell.topbar.changeDefaultLocationCta': 'Cambia tu ubicación',
+    'shell.topbar.changeDefaultLocationHint': 'Usando Londres por defecto — toca para cambiar tu base',
     'shell.topbar.homeBasePrefix': 'Base',
     'shell.topbar.noHomeBase': 'No hay base establecida. Establece tu ubicación',
     // Paleta de comandos (PR-TF.25, src/shell/chrome/CommandPalette.mjs)
