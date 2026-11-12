@@ -2320,13 +2320,21 @@ function _tripDetailNum(trip, keys) {
     if (forceCurrent || (opts && opts.isLogged)) {
       try {
         displayTrip = Object.assign({}, trip);
-        if (opts.isLogged && !displayTrip._isLoggedTrip) displayTrip._isLoggedTrip = true;
-        if (forceCurrent) displayTrip._isActiveTrip = true;
+        if (forceCurrent) {
+          displayTrip._isActiveTrip = true;
+          displayTrip._isLoggedTrip = false;
+          displayTrip.__logged = false;
+          // Keep history linkage but prevent logged/completed markers from
+          // overriding active/current presentation in the detail view.
+          if (displayTrip.status === 'completed' || displayTrip.status === 'cancelled') displayTrip.status = 'active';
+        } else if (opts.isLogged && !displayTrip._isLoggedTrip) {
+          displayTrip._isLoggedTrip = true;
+        }
       } catch (_) { displayTrip = trip; }
     }
     var html = buildTripDetailHtml(displayTrip);
     if (!html) return null;
-    var isCurrent = _tripIsCurrent(trip) || !!(opts && (opts.isActive || opts.isCurrent));
+    var isCurrent = _tripIsCurrent(trip) || !!(opts && (opts.isActive || opts.isCurrent)) || !!(displayTrip && displayTrip._isActiveTrip);
     var isPast = _tripIsPast(trip);
     var isLoggedTrip = isCurrent ? false : !!(opts.isLogged || (trip && (trip._isLoggedTrip || trip.completedAt || trip.endTs || trip.archivedAt || trip.loggedAt || trip.source === 'history' || trip.source === 'trip_log' || trip.source === 'mission_history')));
     if (isCurrent) isPast = false;

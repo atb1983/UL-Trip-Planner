@@ -863,14 +863,24 @@
       }
       // Primary range check (local-midnight timestamps).
       if (dayMs >= start.getTime() && dayMs < end.getTime()) { out.push(ev); continue; }
+      var matched = false;
       // Fallback: compare local day keys to be resilient to DST/timestamp edge cases.
       try {
         var startKey = _dayKey(start.getTime());
         var lastMs = _lastDayMs(ev);
         if (!isFinite(lastMs)) lastMs = start.getTime();
         var lastKey = _dayKey(lastMs);
-        if (startKey && lastKey && dayKey >= startKey && dayKey <= lastKey) out.push(ev);
+        if (startKey && lastKey && dayKey >= startKey && dayKey <= lastKey) matched = true;
       } catch (_) {}
+      // Final fallback: always show an event on its own start day when dated,
+      // so bad endMs/span data cannot hide a trip from its start date in grid.
+      if (!matched) {
+        try {
+          var evStartKey = _dayKey(_startOfDayMs(ev.startMs));
+          if (evStartKey && evStartKey === dayKey) matched = true;
+        } catch (_) {}
+      }
+      if (matched) out.push(ev);
     }
     return out;
   }
