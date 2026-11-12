@@ -1831,7 +1831,10 @@ async function run() {
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
   await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
   await tester.group('CalendarPanel: the nav is three targets and a 44px thumb', runNavTests);
-  await tester.group('CalendarPanel.css: the numeric fields are a track and an exact field', runNumericFieldTests);
+  // The heading states the CONTRACT, not the retired track: a two-control row
+  // is what this group used to pin, and a stale name is how a later reader
+  // starts looking for a slider that no longer exists.
+  await tester.group('CalendarPanel.css: the numbers are an exact field and ONE picker', runNumericFieldTests);
 
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
