@@ -1632,7 +1632,7 @@ async function runNumericFieldTests(t) {
     'the pop is wider than the pill it drops from');
   t.assert(css.indexOf('.cp-metric-pill-field[data-cp-metric="elevationGain"] .cp-metric-picker-pop')
     !== -1, 'the right-hand metric opens leftward so the pop stays inside the dialog');
-  t.assert(rule('.cp-metric-pill-input').indexOf('text-align: right') !== -1,
+  t.assert(rule('.cp-metric-pill .cp-metric-pill-input').indexOf('text-align: right') !== -1,
     'the exact field stays right-aligned so the number reads against the unit');
 
   // ONE unit, one place (user report: "don't show the duplication of km"): the
@@ -1659,6 +1659,24 @@ async function runNumericFieldTests(t) {
     'the pill shares the field radius, so one row is one design system');
   t.assert(rule('.cp-form .cp-input').indexOf('min-height: 44px') !== -1,
     'every form control is 44px tall, so a row aligns on its bottom edge');
+
+  // Audit (alignment/height): the details grid now holds a full-width
+  // description plus an EVEN pair, and every control is exactly one height.
+  // The pill's inner input lost the cascade to `.cp-form .cp-input`, so the
+  // pill rendered taller than the Activity select beside it; the override is
+  // scoped to win that tie.
+  t.assert(rule('.cp-form-grid--more').indexOf('grid-template-columns: repeat(2, minmax(0, 1fr))') !== -1,
+    'the details grid is two even columns, so Remind + Repeat stay a pair');
+  t.assert(rule('.cp-field--wide').indexOf('grid-column: 1 / -1') !== -1
+    && MJS_SRC.indexOf('wide: true') !== -1,
+    'the description spans the row instead of sharing it with a three-option select');
+  t.assert(rule('.cp-form .cp-input').indexOf('height: 44px') !== -1
+    && rule('.cp-metric-pill').indexOf('height: 44px') !== -1,
+    'inputs, selects and the metric pill are exactly one height');
+  t.assert(rule('.cp-metric-pill .cp-metric-pill-input').indexOf('min-height: 0') !== -1,
+    'the pill input does not inherit the 44px control height and stretch its pill');
+  t.assert(rule('.cp-trip-metrics-row .cp-metric-pill-l').indexOf('white-space: nowrap') !== -1,
+    'the metrics row labels stay on one line, so its columns share a top edge');
   // The card used to carry a min-height floor, which stretched a short form and
   // left a screenful of empty card below the actions (user report). It sizes to
   // its content now; expanding "Add details" is what makes it taller.
