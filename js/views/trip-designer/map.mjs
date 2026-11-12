@@ -1423,12 +1423,12 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
         isEstimated = !!(_estRU && typeof _estRU.routeStatsAreEstimated === 'function'
           && _estRU.routeStatsAreEstimated(route));
       } catch (_) { isEstimated = false; }
-      var estLabel = tdResolveBadgeText('designer.route.estimatedLabel', 'Estimated');
+      var estLabel = tdResolveBadgeText('designer.route.estimatedLabel', 'Distance & elevation estimated');
       estEl.textContent = isEstimated ? ('\u2248 ' + estLabel) : '';
       estEl.hidden = !isEstimated;
       if (isEstimated) {
         estEl.setAttribute('title', tdResolveBadgeText('designer.route.estimated',
-          'Estimated \u2014 no calculated route yet'));
+          'Distance and elevation are estimated \u2014 no calculated route yet'));
       } else {
         estEl.removeAttribute('title');
       }

@@ -16290,9 +16290,9 @@ async function runTests() {
     const est = sb.canvas.querySelector('[data-bind="td-route-detail-est"]');
     const calc = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-calc')
       || sb.canvas.querySelector('.td-route-status-item.is-calc');
-    t.assert(est && est.hidden === false && /Estimated/.test(est.textContent || ''),
+    t.assert(est && est.hidden === false && /estimated/i.test(est.textContent || ''),
       'a route with no calculated line shows an Estimated marker');
-    t.assert(est && /Estimated/.test(String(est.getAttribute('title'))),
+    t.assert(est && /estimated/i.test(String(est.getAttribute('title'))),
       'the marker carries an explanatory title');
     t.assert(!calc || calc.hidden === true,
       'an estimated route does not show the Calculated badge');
