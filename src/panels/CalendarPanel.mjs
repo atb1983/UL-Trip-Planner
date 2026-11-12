@@ -2080,12 +2080,15 @@
     var ico = opts.ico ? '<span class="cp-field-ico" aria-hidden="true">' + _esc(opts.ico) + '</span>' : '';
     var val = _fieldValue(key);
     var pickerKey = (key === 'distanceKm' || key === 'elevationGain') ? key : '';
+    // NO placeholder: the unit chip below ALREADY states "km", so an empty
+    // field printed the unit twice a few pixels apart (user report: "don't
+    // show the duplication of km"). One unit, one place — and when the value
+    // is present the chip keeps saying which unit the number is in.
     var input = '<input class="cp-input cp-metric-pill-input" id="' + id + '" name="' + id + '" type="' + (opts.type || 'text') + '"'
       + ' data-cp-field="' + key + '" value="' + _escAttr(val) + '"'
       + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '')
       + (opts.maxlength ? ' maxlength="' + opts.maxlength + '"' : '')
-      + ' aria-label="' + _escAttr(label) + '"'
-      + ' placeholder="' + _escAttr(opts.unit || '') + '" />';
+      + ' aria-label="' + _escAttr(label) + '" />';
     var pickerBtn = pickerKey
       ? '<button type="button" class="cp-metric-pill-pick" data-cp-metric-picker="' + _escAttr(pickerKey) + '" aria-label="' + _escAttr(label) + '" title="' + _escAttr(label) + '">▾</button>'
       : '';
