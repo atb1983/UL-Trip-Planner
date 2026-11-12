@@ -878,6 +878,16 @@ function _paintVerdict(card, forecastRead, mapState) {
             ? _t('designer.offline.lead.partial', 'Saved on this device except: {missing}.', { missing: _missingLabel(v.missing) })
             : _t('designer.offline.lead.none', 'Little of this trip is available offline yet: {missing}.', { missing: _missingLabel(v.missing) }));
   }
+  // When everything the card measures is already stored, the one-press CTA has
+  // no job: "Cache everything" sitting next to "Ready offline" invites a press
+  // that cannot change a single byte (user report 2026-11-12: "if all the
+  // elements are already cached the CTA cache everything makes no sense"). It
+  // is hidden rather than disabled — a dimmed button still reads as an action —
+  // and it returns by itself the moment the verdict drops below ready, because
+  // this runs on every render AND on every probe settle. On "No trip set" it
+  // stays, since that verdict is about the trip, not about storage.
+  var cacheAllBtn = card.querySelector('#td-off-cache-all');
+  if (cacheAllBtn) cacheAllBtn.hidden = (v.level === 'ready');
   var checked = card.querySelector('[data-bind="td-off-checked"]');
   if (checked) checked.textContent = _t('designer.offline.checked', 'Checked {when}', { when: _clock(Date.now()) });
 }

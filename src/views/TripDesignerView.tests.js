@@ -17356,6 +17356,10 @@ async function runTests() {
       'verdict is partial while the forecast is outdated');
     t.assert(/except:/.test(lead.textContent) && /Outdated/.test(lead.textContent),
       'the lead names exactly what is stale (got ' + lead.textContent + ')');
+    // The one-press CTA is offered exactly while there is something to store.
+    const cacheAllBtn = sb.canvas.querySelector('#td-off-cache-all');
+    t.assert(cacheAllBtn && cacheAllBtn.hidden === false,
+      'a trip that still needs caching offers the CTA');
 
     // The async coverage read settles the map row + notice.
     await new Promise(r => setTimeout(r, 0));
@@ -17397,6 +17401,11 @@ async function runTests() {
       'saved forecast + full coverage is the only path to Ready offline (got ' + verdictChip.textContent + ')');
     t.assert(/leave the signal behind/.test(lead.textContent),
       'the ready lead states the trip can go offline');
+    // User report 2026-11-12: "if all the elements are already cached the CTA
+    // cache everything makes no sense". Ready = forecast stored + area cached,
+    // so the press would store what is already there.
+    t.assert(cacheAllBtn.hidden === true,
+      'with everything cached the one-press CTA steps out of the way');
 
     // Guard 3 (user report: "sometimes it gets stuck"): a re-render for the
     // SAME area repaints the measured answer instead of re-entering
