@@ -535,12 +535,21 @@
   color: var(--text-secondary, #9aa7b8);
   display: inline-flex; align-items: center;
 }
-/* The label's leading glyph. Inline (not a block) so it sits on the label's
-   baseline; `margin-right` rather than a `gap`, because `.cp-field-l` is not a
-   flex container and a gap there would do nothing. It inherits the label's
-   colour, so it reads as part of the label rather than as an icon floating
-   beside it — and at 200% zoom the label simply wraps, glyph included. */
-.cp-field-ico { margin-right: 6px; font-size: 1em; line-height: 1; opacity: 0.95; }
+/* The label's leading mark: inline SVG (UL_ICONS), never a font glyph — a
+   machine with no emoji font drew a boxed hex code instead (user report).
+   `inline-flex` centres the 24-box drawing on the label's line and the
+   `margin-right` replaces a `gap` (`.cp-field-l` is not a flex container). It
+   inherits the label's colour, so it reads as part of the label rather than as
+   an icon floating beside it — and at 200% zoom the label wraps, mark included. */
+.cp-field-ico {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  font-size: 1em;
+  line-height: 1;
+  opacity: 0.95;
+}
+.cp-field-ico .ul-ico-svg { width: 1.05em; height: 1.05em; }
 /* The colour field's swatch preview. `background: currentColor` is the whole
    trick: the `.cp-color--*` classes already own the palette by setting `color`,
    so the dot needs no second colour map to drift from. "Default" is a hollow

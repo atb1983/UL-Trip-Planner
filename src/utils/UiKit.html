@@ -267,6 +267,25 @@ svgTrash: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" 
       + '<path d="M3.5 10h17"></path><path d="M8 3v4"></path><path d="M16 3v4"></path></svg>',
     svgFlag: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>',
+    // ── Calendar event form marks (user report: the field icons drew the
+    //    platform's boxed hex code on a machine with no emoji font). Each of
+    //    these replaces a pictograph that stood ALONE in an icon position, so
+    //    the place they must work is the one a font cannot promise. Simple
+    //    two-stroke silhouettes: they render at 11–12px beside a field label.
+    svgTarget: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3.5"></circle></svg>',
+    // "Activity" is what the body DOES over the route — a pulse line reads at
+    // 11px where a running figure collapses into a blob.
+    svgActivity: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M3 12h4l2.5-7 5 14L17 12h4"></path></svg>',
+    svgRuler: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<rect x="3" y="8" width="18" height="8" rx="1.5"></rect>'
+      + '<path d="M7.5 8v3"></path><path d="M12 8v4"></path><path d="M16.5 8v3"></path></svg>',
+    svgClock: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>',
+    svgRepeat: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M17 2l3 3-3 3"></path><path d="M20 5H8a4 4 0 0 0-4 4v1"></path>'
+      + '<path d="M7 22l-3-3 3-3"></path><path d="M4 19h12a4 4 0 0 0 4-4v-1"></path></svg>',
   });
 
   // ── 2. HTML-escape helper (loud-failure-safe) ────────────────────────
