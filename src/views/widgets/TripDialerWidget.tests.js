@@ -1281,6 +1281,50 @@ async function runTests() {
         + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
   });
 
+  await tester.group('the PACK bridge cannot leak hydration rows while the plugin is off', (t) => {
+    // The group above covers the stored-checklist FALLBACK. In the real app the
+    // card takes its answer from `gearPackChecklistProgress` first, and the
+    // pack counts stored entries its own list no longer draws — which is
+    // exactly what the hydration rows become when the plugin is switched off.
+    // So the reported card still read "2 of 2 left to pack: Water Carry 2.7L,
+    // Electrolyte Tabs x5" while its test stayed green on a no-op seam. These
+    // fixtures answer LIKE THE PACK: names in `unpacked`, counted in `total`.
+    const i18n = minimalI18nDict();
+    const mkLs = () => ({
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+        td_gear_checklist: JSON.stringify({ 'Water Carry 2.7L': false, 'Electrolyte Tabs x5': false, Tent: false }),
+        plugin_hydrationNutrition: 'false',
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    });
+    const mountWith = (unpacked, total) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs() } });
+      const seam = function () { return { packed: 0, total: total, unpacked: unpacked.slice() }; };
+      seam.hydrationRowNames = function () { return ['Water Carry 2.7L', 'Electrolyte Tabs x5']; };
+      sb.sandbox.window.gearPackChecklistProgress = seam;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+      return slot;
+    };
+
+    const mixed = mountWith(['Water Carry 2.7L', 'Electrolyte Tabs x5', 'Tent'], 3);
+    t.assert(mixed._innerHTML.indexOf('Water Carry') === -1
+      && mixed._innerHTML.indexOf('Electrolyte Tabs') === -1,
+      'the bridge\u2019s own unpacked list is filtered, not just the fallback (got '
+        + (mixed._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
+    t.assert(mixed._innerHTML.indexOf('1 of 1 left to pack: Tent') !== -1,
+      'and the count drops the rows it dropped (got '
+        + (mixed._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
+
+    const onlyHyd = mountWith(['Water Carry 2.7L', 'Electrolyte Tabs x5'], 2);
+    t.assert(onlyHyd._innerHTML.indexOf('tp-sug-gear') === -1,
+      'with nothing of the user\u2019s own left to pack, the card is not offered at all');
+  });
+
   await tester.group('the gear card counts the PACK\u2019s list, not the stored checklist key', (t) => {
     // User report: "this is not detecting the items added to the gear checklist
     // … it shows only 1 but I have more items added (via the recommendation
