@@ -1966,6 +1966,7 @@
   }
 
   function mount(slotEl, props) {
+    _mountedSlotEl = slotEl;
     if (_setlocStop) { _setlocStop(); _setlocStop = null; }  // clean up orphaned polling from previous mounts
     _props = props;
     if (!slotEl) return;
@@ -2306,6 +2307,10 @@
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ Set a home location first.', 'warning');
           return;
         }
+        // One scan at a time — a background scan (new home base) or a previous
+        // tap may still be running. Do nothing and let the pill/overlay that
+        // already reports that scan stand as the answer.
+        if (_isScanBusy()) return;
         // Get scan radius (stored selection is authoritative; pill text is display-only)
         var radiusM = (_readDiscoveryRadius() || 50) * 1000;
 
@@ -2350,7 +2355,7 @@
         }, 1800);
         if (overlay) overlay._discProgressTimer = _progressTimer;
 
-        addBtn.disabled = true;
+        _beginManualScan(slotEl);
 
         // Cancel (✕): dismiss the overlay, stop the progress messages, and
         // abandon the scan. The in-flight RPC cannot be aborted from outside
@@ -2367,7 +2372,7 @@
             overlay._discCancelled = true;
             if (overlay._discProgressTimer) { clearInterval(overlay._discProgressTimer); overlay._discProgressTimer = null; }
             _hideSearchOverlay(overlay, slotEl);
-            addBtn.disabled = false;
+            _endManualScan(slotEl);
             if (typeof globalShowToast === 'function') globalShowToast(_dt('toast.discovery.searchCancelled','Search cancelled.'), 'info');
           });
         }
@@ -2401,7 +2406,7 @@
               if (!landmarks || !landmarks.length) {
                 if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No landmarks found nearby.', 'info');
                 _hideSearchOverlay(overlay, slotEl);
-                addBtn.disabled = false;
+                _endManualScan(slotEl);
                 return;
               }
               // MERGE fresh results into the existing discovery feed instead
@@ -2430,16 +2435,21 @@
             .finally(function () {
               if (_progressTimer) clearInterval(_progressTimer);
               _hideSearchOverlay(overlay, slotEl);
-              addBtn.disabled = false;
+              _endManualScan(slotEl);
             });
         } else {
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ API not available in offline mode.', 'warning');
           if (_progressTimer) clearInterval(_progressTimer);
           _hideSearchOverlay(overlay, slotEl);
-          addBtn.disabled = false;
+          _endManualScan(slotEl);
         }
       });
     }
+
+    // A scan can already be running when this mount lands (background home
+    // change, or a search whose result re-rendered the panel) — the fresh
+    // node must come up disabled instead of re-enabling mid-flight.
+    _syncScanButtonState(slotEl);
 
     // ── Save/Unsave buttons on cards ───────────────────────────
     var saveBtns = slotEl.querySelectorAll('.disc-save-btn');
@@ -2637,6 +2647,7 @@
 
   function unmount() {
     _destroyDetailMapPreview();
+    _mountedSlotEl = null;
     if (_setlocStop) { _setlocStop(); _setlocStop = null; }
     if (_locationUnsubscribe && typeof _locationUnsubscribe === 'function') {
       _locationUnsubscribe();
@@ -2666,8 +2677,45 @@
   // ═════════════════════════════════════════════════════════════════════
 
   var _bgScanInProgress = false;
+  var _manualScanInProgress = false;   // header CTA's own in-flight scan
+  var _mountedSlotEl = null;           // slot whose header CTA mirrors both flags
   var _bgScanLastHomeKey = '';
   var _bgScanLocationWired = false;
+
+  function _isScanBusy() { return _bgScanInProgress || _manualScanInProgress; }
+
+  /** Mirror the shared in-flight state onto the header CTA.
+   *  Search Near By starts the SAME Overpass scan the background path runs
+   *  (the bottom-right `#disc-bg-scan-progress` pill), so while either is in
+   *  flight the button must be un-tappable and say so — otherwise a tap lands
+   *  a second request on top of the running one and the pill reports neither
+   *  correctly. Re-applied after every mount(): a re-render replaces the node
+   *  and would otherwise resurrect an enabled button mid-scan. */
+  function _syncScanButtonState(slotEl) {
+    var host = slotEl || _mountedSlotEl;
+    var btn = host && typeof host.querySelector === 'function' ? host.querySelector('#disc-header-add-btn') : null;
+    if (!btn) return;
+    // Cached on the NODE (not dataset) — a re-render hands us a fresh button,
+    // which captures its own idle label; the old node keeps its own copy.
+    if (!btn._discIdleHtml) btn._discIdleHtml = btn.innerHTML;
+    var busy = _isScanBusy();
+    btn.disabled = busy;
+    btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+    if (btn.classList && typeof btn.classList.toggle === 'function') btn.classList.toggle('disc-btn-busy', busy);
+    btn.innerHTML = busy
+      ? '<span class="disc-btn-spinner" aria-hidden="true"></span> ' + _esc(_discT('panel.discovery.searchingShort', 'Searching…'))
+      : btn._discIdleHtml;
+  }
+
+  function _beginManualScan(slotEl) {
+    _manualScanInProgress = true;
+    _syncScanButtonState(slotEl);
+  }
+
+  function _endManualScan(slotEl) {
+    _manualScanInProgress = false;
+    _syncScanButtonState(slotEl);
+  }
 
   function _homeKey(home) {
     if (!home || typeof home.lat !== 'number' || typeof home.lon !== 'number') return '';
@@ -2753,6 +2801,7 @@
     var radiusKm = (typeof opts.radiusKm === 'number' && opts.radiusKm > 0) ? opts.radiusKm : 10;
     var radiusM = radiusKm * 1000;
     _bgScanInProgress = true;
+    _syncScanButtonState(_mountedSlotEl);
     var startText = _dtf('panel.discovery.bgScanStart', 'Searching nearby {name} ({km} km)…', { name: name, km: radiusKm });
     _showBgScanProgress(startText);
     if (typeof globalShowToast === 'function') {
@@ -2793,6 +2842,7 @@
       })
       .finally(function () {
         _bgScanInProgress = false;
+        _syncScanButtonState(_mountedSlotEl);
       });
   }
 

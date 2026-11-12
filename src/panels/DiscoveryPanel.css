@@ -436,6 +436,13 @@
    the whole viewport from the body context; radius dropped; z-index above
    the inspector sheets (9000/9500) and shared modals, below toasts. */
 .disc-search-overlay--fullwindow{position:fixed;inset:0;border-radius:0;z-index:100000}
+/* Header CTA busy state — Search Near By runs the same scan the background
+   pill (#disc-bg-scan-progress) reports, so while either scan is in flight
+   the CTA shows a spinner and refuses a second tap. Spinner width is fixed so
+   swapping the label does not resize the hero split group. */
+.disc-hero-add-btn.disc-btn-busy{cursor:progress}
+.disc-btn-spinner{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:50%;border:2px solid rgba(255,255,255,0.35);border-top-color:#fff;animation:discSpin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.disc-btn-spinner{animation:none}}
 
 /* ═══════════════════════════════════════════════════════════════════
    BULK BAR

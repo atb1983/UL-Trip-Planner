@@ -8638,8 +8638,16 @@ async function runTests() {
     t.assert(addBtn !== null, 'Search Near By button renders when a home base is set');
     if (!addBtn) { t.assert(false, 'cannot run merge flow without the search button'); return; }
     addBtn.dispatchEvent({ type: 'click' });
+    // The CTA is the same scan the background pill reports, so it goes busy
+    // synchronously: a second tap before the RPC settles must be a no-op
+    // rather than a second Overpass request.
+    t.assert(addBtn.disabled === true && addBtn.getAttribute('aria-busy') === 'true',
+      'Search Near By is disabled and aria-busy while its scan is in flight');
     // Flush the mocked API promise + the handler's .then chain.
     await new Promise(resolve => setTimeout(resolve, 0));
+    const settledBtn = slotEl.querySelector('#disc-header-add-btn');
+    t.assert(settledBtn && settledBtn.disabled === false && settledBtn.getAttribute('aria-busy') === 'false',
+      'Search Near By re-enables once the scan settles');
 
     const stored = JSON.parse(seed.td_discovery_places);
     t.assert(Array.isArray(stored) && stored.length === 3,

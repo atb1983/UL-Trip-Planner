@@ -183,6 +183,24 @@ function run() {
   t.assert(/@media \(hover: none\)\{\s*\.disc-row-cb \.panel-card-chk\{opacity:1/.test(css),
     'touch devices keep the table checkbox visible (no hover state)');
 
+  // One scan at a time: the header CTA and the background home-change scan
+  // (the bottom-right #disc-bg-scan-progress pill) share ONE in-flight flag,
+  // and the CTA mirrors it — disabled + aria-busy + spinner label — on start,
+  // on settle, and after every re-render.
+  t.assert(src.indexOf('function _isScanBusy()') !== -1 &&
+    src.indexOf('if (_isScanBusy()) return;') !== -1 &&
+    src.indexOf('_bgScanInProgress = true;\n    _syncScanButtonState(_mountedSlotEl);') !== -1 &&
+    src.indexOf('_manualScanInProgress = true;') !== -1,
+    'the header search and the background scan share one busy flag');
+  t.assert(src.indexOf("btn.setAttribute('aria-busy'") !== -1 &&
+    src.indexOf('disc-btn-spinner') !== -1 &&
+    /function mount\(slotEl, props\) \{\n    _mountedSlotEl = slotEl;/.test(src) &&
+    /_syncScanButtonState\(slotEl\);\n\n    \/\/ ── Save\/Unsave buttons/.test(src),
+    'the CTA states, and re-states after every mount, that a scan is running');
+  t.assert(css.indexOf('.disc-btn-spinner{') !== -1 &&
+    /@media \(prefers-reduced-motion:reduce\)\{\.disc-btn-spinner\{animation:none\}\}/.test(css),
+    'the busy spinner is animated only when motion is allowed');
+
   if (!t.report()) process.exit(1);
 }
 
