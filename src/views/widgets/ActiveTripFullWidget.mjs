@@ -4794,6 +4794,8 @@ function mountActiveTripFull(slotEl, props) {
                     if (_ssStart && _ssStart.plannedDepartureAt) _startPlanned = _fmtSched(_ssStart.plannedDepartureAt) || _startPlanned;
                     if (_ssRet && (_ssRet.plannedArrivalAt || _ssRet.plannedDepartureAt)) _returnPlanned = _fmtSched(_ssRet.plannedArrivalAt || _ssRet.plannedDepartureAt) || _returnPlanned;
                   } catch (_) {}
+                  var _overnightDerived = false;
+                  try { _overnightDerived = _isOvernightPlan(draft) || (Number(draft && draft.durationDays) > 1); } catch (_) { _overnightDerived = false; }
                   var _steps = [
                     {
                       ico: '🚩',
@@ -4810,6 +4812,19 @@ function mountActiveTripFull(slotEl, props) {
                       current: _departedNow && !_returnDoneNow
                     }
                   ];
+                  if (_overnightDerived && !( _itSched && Array.isArray(_itSched.overnightCamps) && _itSched.overnightCamps.length )) {
+                    try {
+                      var _campMeta = '';
+                      if (_returnPlanned) _campMeta = (_t('widget.activeTrip.route.plannedReturnShort', 'Return') || 'Return') + ': ' + _returnPlanned;
+                      _steps.splice(1, 0, {
+                        ico: '⛺',
+                        name: _t('widget.activeTrip.route.camp', 'Camp') + ' · ' + (_t('widget.activeTrip.route.overnightDerived', 'Overnight (from duration & start)') || 'Overnight (from duration & start)'),
+                        meta: _campMeta,
+                        done: _departedNow && !_returnDoneNow ? false : (_returnDoneNow ? true : false),
+                        current: _departedNow && !_returnDoneNow
+                      });
+                    } catch (_) {}
+                  }
                   for (var _ri = 0; _ri < _steps.length; _ri++) {
                     var _rs = _steps[_ri];
                     var _rsLast = _ri === _steps.length - 1;
