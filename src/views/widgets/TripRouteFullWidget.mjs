@@ -725,9 +725,21 @@
         if (wps[i] && (wps[i].type === 'camp' || wps[i].kind === 'camp' || wps[i].isCamp === true || wps[i].camp === true)) metaParts.push('⛺ ' + _t('widget.activeTrip.route.camp', 'Camp'));
         var meta = metaParts.length ? metaParts.join(' · ') : (_wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates'));
         var wpName = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
+        var rowCheckInLabel = checkInLabel;
+        if (data && data._derivedReturnTrip && wps.length === 2) {
+          var startPid = _wpId(WC, wps[0], 0);
+          var departedNow = !!(now && now.passed && now.passed[startPid]);
+          rowCheckInLabel = (i === 0 && !departedNow)
+            ? _t('widget.activeTrip.route.checkInStart', 'Check In at Start')
+            : _t('widget.activeTrip.route.checkInReturn', 'Check In Return');
+          // When departed, start row is done (no button) and return row gets return label.
+          if (i === 0 && departedNow) rowCheckInLabel = _t('widget.activeTrip.route.checkInStart', 'Check In at Start');
+        } else if (i === wps.length - 1 && wps.length > 1) {
+          rowCheckInLabel = _t('widget.activeTrip.route.checkInDestination', 'Check In Destination');
+        }
         // Word-order-safe accessible name: the visible label first, then the
         // stop it belongs to (WCAG 2.5.3: the visible text starts the name).
-        var checkInAria = checkInLabel + ' · ' + wpName;
+        var checkInAria = rowCheckInLabel + ' · ' + wpName;
         rows += '<div class="' + cls + '" role="listitem">'
           + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
           + '<div class="trf-wp-body">'
@@ -736,7 +748,7 @@
           + '</div>'
           + (stateTxt ? '<span class="trf-wp-state">' + _esc(stateTxt) + '</span>' : '')
           + (doneMark ? '' : '<button type="button" class="trf-wp-checkin" data-trf-wp-idx="' + i
-              + '" aria-label="' + _esc(checkInAria) + '">' + _esc(checkInLabel) + '</button>')
+              + '" aria-label="' + _esc(checkInAria) + '">' + _esc(rowCheckInLabel) + '</button>')
         + '</div>';
       }
       if (wpsEl) wpsEl.innerHTML = rows;
