@@ -71,7 +71,7 @@ const FALLBACK_DASHBOARD_TABS = [
   { id: 'favourites',     icon: '⭐', label: 'Favourites' },
   { id: 'saved-routes',   icon: '🗺️', label: 'Routes' },
   { id: 'trips',          icon: '📋', label: 'Trips' },
-  { id: 'gear',           icon: '🎒', label: 'Gear' },
+  { id: 'gear',           icon: '🎒', label: 'Gear Closet' },
   { id: 'gear-optimizer', icon: '⚖️', label: 'Gear Pack Optimizer' },
   { id: 'celestial',      icon: '🌌', label: 'Celestial Outlook' },
   { id: 'lunar',          icon: '🌙', label: 'Lunar Forecast' },
