@@ -2,6 +2,52 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
+
+// Preset chips carry a mark, never a platform emoji: the suggestion data stores
+// emoji as its icon vocabulary (the Inspiration engine's categories, the
+// activity templates, ✏️ for a custom activity), and an emoji-only code point
+// has no text glyph — the platform answers with its boxed hex code on a machine
+// without an emoji font. Each mark below is a 24-box stroke SVG so it inherits
+// the chip's own colour and survives the 13px suggested row. Unknown icons fall
+// back to the sparkle rather than rendering a missing glyph.
+var _TD_PI_SVG_OPEN = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+function _tdPiSvg(paths) { return _TD_PI_SVG_OPEN + paths + '</svg>'; }
+var _TD_PI_ICONS = {
+  '🚀': _tdPiSvg('<path d="M12 2.5c2.6 2.3 4 5.4 4 8.7 0 2.3-.9 4.4-2.4 6L12 19l-1.6-1.8A9 9 0 0 1 8 11.2c0-3.3 1.4-6.4 4-8.7Z"></path><circle cx="12" cy="9.5" r="1.6"></circle><path d="M8.6 12.8 6 15.5l3 .4"></path><path d="M15.4 12.8 18 15.5l-3 .4"></path><path d="M12 19v3"></path>'),
+  '⛺': _tdPiSvg('<path d="M12 4.5 2.5 20h19L12 4.5z"></path><path d="M12 12.5 8.5 20h7L12 12.5z"></path>'),
+  '⛰': _tdPiSvg('<path d="M2 19h20"></path><path d="M9.5 18.5 14 9l4.5 9.5"></path><path d="M4.5 18.5 8 12l1.6 2.7"></path>'),
+  '🥾': _tdPiSvg('<path d="M9 3c2.2 0 3.3 2.1 3.3 5.2 0 2.4-1.1 3.8-3.3 3.8S5.7 10.6 5.7 8.2C5.7 5.1 6.8 3 9 3Z"></path><path d="M5.8 14.2c.4-1 1.2-1.6 2.2-1.6h2c1 0 1.8.6 2.2 1.6l.6 1.7c.4 1.2-.5 2.3-1.8 2.3H7c-1.3 0-2.2-1.1-1.8-2.3z"></path>'),
+  '🏃': _tdPiSvg('<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"></path>'),
+  '🚴': _tdPiSvg('<circle cx="5.5" cy="17.5" r="3.5"></circle><circle cx="18.5" cy="17.5" r="3.5"></circle><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"></path><path d="M12 17.5V14l-3-3 4-3 2 3h2"></path>'),
+  '☕': _tdPiSvg('<path d="M4 8h12v4.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 12.5V8Z"></path><path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"></path><path d="M7 3v2"></path><path d="M10.5 3v2"></path><path d="M14 3v2"></path>'),
+  '🌅': _tdPiSvg('<path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 7V3"></path><path d="m9.5 5.5 2.5-2.5 2.5 2.5"></path>'),
+  '🌇': _tdPiSvg('<path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 3v5"></path><path d="m9.5 5.5 2.5 2.5 2.5-2.5"></path>'),
+  '🌿': _tdPiSvg('<path d="M20 4C12.5 4 5 8 5 16c0 2.2 1.8 4 4 4 8 0 11-8 11-16Z"></path><path d="M5 20c2-5 5.5-8.5 10-11"></path>'),
+  '🌍': _tdPiSvg('<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14.5 14.5 0 0 1 0 18 14.5 14.5 0 0 1 0-18Z"></path>'),
+  '✏': _tdPiSvg('<path d="m4 16-.8 4.8L8 20l11-11a2.1 2.1 0 0 0-3-3L5 17"></path><path d="m14.5 7.5 2 2"></path>'),
+  '🌙': _tdPiSvg('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"></path>'),
+  '☀': _tdPiSvg('<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="M4.9 4.9l1.4 1.4"></path><path d="M17.7 17.7l1.4 1.4"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="M4.9 19.1l1.4-1.4"></path><path d="M17.7 6.3l1.4-1.4"></path>'),
+  '❄': _tdPiSvg('<path d="M12 2v20"></path><path d="M3.5 6.5l17 11"></path><path d="M20.5 6.5l-17 11"></path>'),
+  '🔥': _tdPiSvg('<path d="M12 3c0 4-5 6-5 11a5 5 0 0 0 10 0c0-3-2-4-2-7-1 1-2 2-2 4 0-3-1-5-1-8Z"></path>'),
+  '📸': _tdPiSvg('<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle>'),
+  '✨': _tdPiSvg('<path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"></path><path d="M18.5 16.5v3"></path><path d="M17 18h3"></path>')
+};
+// The suggestion vocabulary writes the same mark with and without U+FE0F
+// (🏕️ vs 🏕) and uses the whole moon-phase family for the same idea, so map
+// those onto the one stroke shape instead of letting them fall through.
+var _TD_PI_ALIASES = {
+  '🏕': '⛺', '🏔': '⛰', '🏞': '⛰', '🌄': '🌅', '🚶': '🥾',
+  '🌑': '🌙', '🌕': '🌙', '🌓': '🌙', '🌗': '🌙', '🌒': '🌙', '🌘': '🌙',
+  '🌎': '🌍', '🌏': '🌍', '🍂': '🌿', '🍁': '🌿', '🌸': '☀', '🌻': '☀', '🌼': '☀'
+};
+for (var _piAlias in _TD_PI_ALIASES) {
+  if (_TD_PI_ICONS[_TD_PI_ALIASES[_piAlias]]) _TD_PI_ICONS[_piAlias] = _TD_PI_ICONS[_TD_PI_ALIASES[_piAlias]];
+}
+function _tdPresetIconSvg(icon) {
+  var key = String(icon || '').replace(/\uFE0F/g, '').trim();
+  return _TD_PI_ICONS[key] || _TD_PI_ICONS['✨'];
+}
+
 globalThis.tdShowPickedPreset = function tdShowPickedPreset(canvasEl, label) {
   if (!canvasEl) return;
   var el = canvasEl.querySelector('#td-preset-picked');
@@ -1133,7 +1179,7 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   var iconSpan = document.createElement('span');
   iconSpan.className = 'pi';
   iconSpan.setAttribute('aria-hidden', 'true');
-  iconSpan.textContent = s.icon;
+  iconSpan.innerHTML = _tdPresetIconSvg(s.icon);
   btn.appendChild(iconSpan);
 
   var nameSpan = document.createElement('span');
