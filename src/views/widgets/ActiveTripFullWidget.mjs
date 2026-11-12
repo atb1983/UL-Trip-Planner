@@ -4962,48 +4962,69 @@ function mountActiveTripFull(slotEl, props) {
       checkinBtn.addEventListener('click', function () {
         var wpIdx = parseInt(checkinBtn.getAttribute('data-atf-wp-idx'), 10);
         if (isNaN(wpIdx) || wpIdx < 0 || wpIdx >= routeWps.length) return;
+        var _isRoundTrip = !!roundTrip && _totalWps === 1;
+        var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
         // Canonical id (WaypointCheckins.waypointId: the waypoint's own id, else
         // 'wp-<index>') — the same id the check-in widget and the AT hero band
         // use, so a check-in here advances them instead of only this panel.
         // The legacy '<routeKey>-<index>' form stays readable on the way in.
-        var wpId = (typeof window !== 'undefined' && window.WaypointCheckins
-            && typeof window.WaypointCheckins.waypointId === 'function')
-          ? window.WaypointCheckins.waypointId(routeWps[wpIdx], wpIdx)
+        var wpId = (WC && typeof WC.waypointId === 'function')
+          ? WC.waypointId(routeWps[wpIdx], wpIdx)
           : 'wp-' + wpIdx;
+        var startWpId = (WC && typeof WC.waypointId === 'function')
+          ? WC.waypointId(routeWps[0], 0)
+          : 'wp-0';
+        var returnWpId = (WC && WC.RETURN_WP_ID) ? String(WC.RETURN_WP_ID) : 'wp-return';
+        var existing = [];
+        try { existing = (WC && window.localStorage) ? (WC.loadCheckins(window.localStorage, _routeKey) || []) : []; } catch (_) { existing = []; }
+        var _seenStart = false;
+        var _seenReturn = false;
+        for (var _ci0 = 0; _ci0 < existing.length; _ci0++) {
+          var _cid0 = existing[_ci0] && existing[_ci0].wpId ? String(existing[_ci0].wpId) : '';
+          if (_cid0 === String(startWpId)) _seenStart = true;
+          if (_cid0 === String(returnWpId)) _seenReturn = true;
+        }
+        // Quick/round trip: first check-in = departed/start, second = return.
+        var _recordReturn = _isRoundTrip && _seenStart && !_seenReturn;
+        var _recordWpId = _recordReturn ? returnWpId : wpId;
         var now = Date.now();
         var wp = routeWps[wpIdx];
-        var rec = { wpId: wpId, routeKey: _routeKey, timestamp: now };
+        var rec = { wpId: _recordWpId, routeKey: _routeKey, timestamp: now };
         if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') {
           rec.lat = wp.lat;
           rec.lon = wp.lon;
         }
         try {
-          if (typeof window !== 'undefined' && window.WaypointCheckins && window.localStorage) {
-            var existing = window.WaypointCheckins.loadCheckins(window.localStorage, _routeKey);
-            var updated = window.WaypointCheckins.recordCheckin(existing, rec);
-            window.WaypointCheckins.saveCheckins(updated, window.localStorage);
+          if (WC && typeof WC.recordCheckin === 'function' && typeof WC.saveCheckins === 'function' && window.localStorage) {
+            var updated = WC.recordCheckin(existing, rec);
+            WC.saveCheckins(updated, window.localStorage);
           }
         } catch (_) {}
         // Toast
         try {
           if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-            window.globalShowToast('✅ Checked in: ' + (wp ? wp.name : 'Stop ' + (wpIdx + 1)), 'success');
+            var _toastName = _recordReturn
+              ? (_t('widget.activeTrip.status.returnTo', 'Return to') + ' ' + ((wp && wp.name) || ''))
+              : ((wp ? wp.name : 'Stop ' + (wpIdx + 1)));
+            window.globalShowToast('✅ Checked in: ' + _toastName, 'success');
           }
         } catch (_) {}
         // In-place update: refresh progress bar + next waypoint without full re-mount
         try {
-          var _freshCheckins = window.WaypointCheckins ? window.WaypointCheckins.loadCheckins(window.localStorage, _routeKey) : [];
+          var _freshCheckins = (WC && window.localStorage) ? (WC.loadCheckins(window.localStorage, _routeKey) || []) : [];
           var _newChecked = {};
           for (var _ci2 = 0; _ci2 < _freshCheckins.length; _ci2++) {
-            if (_freshCheckins[_ci2] && _freshCheckins[_ci2].wpId) _newChecked[_freshCheckins[_ci2].wpId] = true;
+            if (_freshCheckins[_ci2] && _freshCheckins[_ci2].wpId) _newChecked[String(_freshCheckins[_ci2].wpId)] = true;
           }
           var _newCount = Object.keys(_newChecked).length;
           var _newPct = _totalWps > 0 ? Math.round((_newCount / _totalWps) * 100) : 0;
-          var _isRoundTrip = !!roundTrip && _totalWps === 1;
           // Quick/round trip: first check-in means "departed/start checked in";
-          // keep return as the next planned step instead of "route complete".
-          var _departed = _isRoundTrip && _newCount > 0;
-          var _displayPct = _isRoundTrip ? (_departed ? 50 : 0) : _newPct;
+          // keep return as the next planned step until explicit return check-in.
+          var _departed = _isRoundTrip ? !!_newChecked[String(startWpId)] : (_newCount > 0);
+          var _returnLogged = _isRoundTrip ? !!_newChecked[String(returnWpId)] : false;
+          var _displayPct = _isRoundTrip
+            ? (_returnLogged ? 100 : (_departed ? 50 : 0))
+            : _newPct;
           // Update progress bar
           var _pFill = slotEl.querySelector('#atf-status-bar-fill');
           if (_pFill && _pFill.style) _pFill.style.width = _displayPct + '%';
@@ -5013,17 +5034,23 @@ function mountActiveTripFull(slotEl, props) {
           if (_pLbl) _pLbl.textContent = _displayPct + '% elapsed';
           // Update next waypoint row
           var _nextIdx = -1;
-          for (var _nwi = 0; _nwi < _totalWps; _nwi++) {
-            var _nwId = (_routeKey ? _routeKey + '-' : '') + _nwi;
-            if (!_newChecked[_nwId] && !_newChecked['wp-' + _nwi]) { _nextIdx = _nwi; break; }
+          if (_isRoundTrip) {
+            _nextIdx = 0;
+          } else {
+            for (var _nwi = 0; _nwi < _totalWps; _nwi++) {
+              var _nwId = (_routeKey ? _routeKey + '-' : '') + _nwi;
+              if (!_newChecked[_nwId] && !_newChecked['wp-' + _nwi]) { _nextIdx = _nwi; break; }
+            }
+            if (_nextIdx === -1 && _totalWps > 0) _nextIdx = _totalWps - 1;
           }
-          if (_nextIdx === -1 && _totalWps > 0) _nextIdx = _totalWps - 1;
           var _nextNameEl = slotEl.querySelector('#atf-status-next-name');
           if (_nextNameEl && routeWps[_nextIdx]) _nextNameEl.textContent = routeWps[_nextIdx].name;
           var _subEl = slotEl.querySelector('#atf-status-sub');
           if (_subEl && _nextIdx >= 0 && routeWps[_nextIdx]) {
             _subEl.textContent = _isRoundTrip
-              ? (_t('widget.activeTrip.status.returnTo', 'Return to') + ': ' + routeWps[_nextIdx].name)
+              ? (_returnLogged
+                ? _t('widget.activeTrip.route.routeComplete', 'Route complete')
+                : (_t('widget.activeTrip.status.returnTo', 'Return to') + ': ' + routeWps[_nextIdx].name))
               : (_t('widget.activeTrip.route.next', 'Next') + ': ' + routeWps[_nextIdx].name);
           }
           // Check in button: update to next waypoint or hide if all checked
@@ -5034,9 +5061,11 @@ function mountActiveTripFull(slotEl, props) {
           var _routeLbl = slotEl.querySelector('#atf-route-progress-lbl');
           if (_routeLbl) {
             if (_isRoundTrip) {
-              _routeLbl.textContent = _departed
-                ? _t('widget.activeTrip.route.departedReturnPending', 'Departed · return pending')
-                : _t('widget.activeTrip.route.departureCheckinPending', 'Departure check-in pending');
+              _routeLbl.textContent = _returnLogged
+                ? _t('widget.activeTrip.route.routeComplete', 'Route complete')
+                : (_departed
+                  ? _t('widget.activeTrip.route.departedReturnPending', 'Departed · return pending')
+                  : _t('widget.activeTrip.route.departureCheckinPending', 'Departure check-in pending'));
             } else {
               _routeLbl.textContent = _t('widget.activeTrip.route.stopsCount', '{done}/{total} stops')
                 .replace('{done}', String(_newCount)).replace('{total}', String(_totalWps));
@@ -5046,10 +5075,15 @@ function mountActiveTripFull(slotEl, props) {
           if (_checkinBtn) {
             if (_isRoundTrip) {
               _checkinBtn.setAttribute('data-atf-wp-idx', _nextIdx >= 0 ? _nextIdx : 0);
-              _checkinBtn.textContent = '✅ ' + (_departed
-                ? _t('widget.activeTrip.route.checkInReturn', 'Check In Return')
-                : _t('widget.activeTrip.route.checkInStart', 'Check In at Start'));
-              _checkinBtn.disabled = false;
+              if (_returnLogged) {
+                _checkinBtn.textContent = '✅ ' + _t('widget.activeTrip.route.routeComplete', 'Route complete');
+                _checkinBtn.disabled = true;
+              } else {
+                _checkinBtn.textContent = '✅ ' + (_departed
+                  ? _t('widget.activeTrip.route.checkInReturn', 'Check In Return')
+                  : _t('widget.activeTrip.route.checkInStart', 'Check In at Start'));
+                _checkinBtn.disabled = false;
+              }
             } else if (_nextIdx >= 0 && routeWps[_nextIdx]) {
               _checkinBtn.setAttribute('data-atf-wp-idx', _nextIdx);
               _checkinBtn.textContent = '✅ ' + _t('widget.activeTrip.route.checkIn', 'Check In') + ': ' + routeWps[_nextIdx].name;
