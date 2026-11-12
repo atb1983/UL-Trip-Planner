@@ -4267,6 +4267,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearCategoryFull.typeCons': 'Cons',
     'widget.supportFull.badge': 'Free forever',
     'widget.supportFull.footer': 'Trip Dialed · free ultralight trip planner',
+    'widget.supportFull.qrCta': 'Scan QR code',
+    'widget.supportFull.qrHint': 'Tap to open a larger code you can scan with your phone',
+    'widget.supportFull.qrTitle': 'Support Trip Dialed',
+    'widget.supportFull.qrDesc': 'Scan this QR code with your phone camera to open Buy Me a Coffee and support Trip Dialed.',
+    'widget.supportFull.qrImgAlt': 'Buy Me a Coffee QR code for Trip Dialed',
+    'widget.supportFull.qrOpen': 'Open Buy Me a Coffee',
     // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
     'shell.footer.report': 'Report issue or feature',
     // Shell footer chrome — build-mode chip (ChromeMounts.mjs): the
@@ -14465,6 +14471,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearCategoryFull.typeCons': 'Contras',
     'widget.supportFull.badge': 'Gratis para siempre',
     'widget.supportFull.footer': 'Trip Dialed · planificador de viajes ultraligero gratuito',
+    'widget.supportFull.qrCta': 'Escanear código QR',
+    'widget.supportFull.qrHint': 'Toca para abrir un código más grande que puedas escanear con tu teléfono',
+    'widget.supportFull.qrTitle': 'Apoya Trip Dialed',
+    'widget.supportFull.qrDesc': 'Escanea este código QR con la cámara de tu teléfono para abrir Buy Me a Coffee y apoyar Trip Dialed.',
+    'widget.supportFull.qrImgAlt': 'Código QR de Buy Me a Coffee para Trip Dialed',
+    'widget.supportFull.qrOpen': 'Abrir Buy Me a Coffee',
     // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
     'shell.footer.report': 'Reportar un problema o sugerir una función',
     // Shell footer chrome — chip de modo de compilación (ChromeMounts.mjs):
