@@ -192,22 +192,22 @@ const DIGESTS = [
   { id: 'celestial', file: 'CelestialOutlookPanel.mjs', cta: 'celestial-panel-open-full', status: 'canonical' },
   { id: 'lunar', file: 'LunarForecastPanel.mjs', cta: 'lunar-panel-open-full', status: 'canonical' },
   { id: 'trip-history', file: 'HistoryPanel.mjs', cta: 'hist-panel-open-full', status: 'canonical' },
-  { id: 'widgets', file: 'WidgetPanel.mjs', cta: 'widget-panel-open-full', status: 'none' },
+  { id: 'widgets', file: 'WidgetPanel.mjs', cta: 'widget-panel-open-full', status: 'canonical' },
   { id: 'gear-optimizer', file: 'GearOptimizerPanel.mjs', cta: 'gop-open-full', ctaClass: 'gop-cond-open', status: 'canonical' },
   { id: 'calendar', file: 'CalendarPanel.mjs', cta: 'cp-open-full', status: 'canonical' },
   { id: 'stats', file: 'StatsPanel.mjs', cta: 'stats-panel-open-full', status: 'canonical' },
   { id: 'achievements', file: 'AchievementsPanel.mjs', cta: 'achievements-panel-open-full', status: 'canonical' },
   { id: 'gear-closet', file: 'GearClosetPanel.mjs', cta: 'gc-open-full', status: 'canonical' },
-  { id: 'discovery', file: 'DiscoveryPanel.mjs', cta: 'discovery-panel-open-full', status: 'none' },
+  { id: 'discovery', file: 'DiscoveryPanel.mjs', cta: 'discovery-panel-open-full', status: 'canonical' },
   { id: 'saved-routes', file: 'SavedRoutesPanel.mjs', cta: 'sr-open-full', status: 'canonical' },
   { id: 'skytime', file: 'SkytimePanel.mjs', cta: 'skytime-panel-open-full', status: 'canonical' },
-  { id: 'profile', file: 'ProfilePanel.mjs', cta: 'profile-panel-open-full', status: 'none' },
-  { id: 'travelHelper', file: 'TravelHelperPanel.mjs', cta: 'data-tvh-open-full', status: 'none' },
-  { id: 'preferences', file: 'PreferencesPanel.mjs', cta: 'pref-condensed-expand', ctaFile: '../components/PreferencesPanel.html', status: 'none' },
+  { id: 'profile', file: 'ProfilePanel.mjs', cta: 'profile-panel-open-full', status: 'canonical' },
+  { id: 'travelHelper', file: 'TravelHelperPanel.mjs', cta: 'data-tvh-open-full', status: 'canonical' },
+  { id: 'preferences', file: 'PreferencesPanel.mjs', cta: 'pref-condensed-expand', ctaFile: '../components/PreferencesPanel.html', status: 'html' },
   // Map's condensed pane is the map preview; expansion is owned by the sheet
   // head / `_viewerOnExpand`, and its `map-panel-open-full` node is a hidden
   // backwards-compat hook (not a user-facing control), so it declares no CTA.
-  { id: 'map', file: 'MapPanel.mjs', cta: null, ctaClass: 'mp-open-full-btn', status: 'none', note: 'expands via the sheet head / _viewerOnExpand' },
+  { id: 'map', file: 'MapPanel.mjs', cta: null, ctaClass: 'mp-open-full-btn', status: 'canonical', note: 'expands via the sheet head / _viewerOnExpand' },
 ];
 
 // Panels that ship ONE surface (no condensed digest) by design: their content
@@ -321,10 +321,16 @@ for (const entry of DIGESTS) {
     );
   }
 
-  if (entry.status === 'canonical') {
-    assert.ok(/panel-data-status/.test(src), `${where}: declares the shared panel-data-status line`);
+  // The status line is what the condensed footer strip shows; without one the
+  // strip would only name the plugin and never say whether the surface works
+  // offline (user report). `html` = hosted in the panel's companion HTML.
+  const statusSrc = entry.status === 'html' && entry.ctaFile
+    ? fs.readFileSync(path.join(__dirname, entry.ctaFile), 'utf8')
+    : src;
+  if (entry.status === 'canonical' || entry.status === 'html') {
+    assert.ok(/panel-data-status/.test(statusSrc), `${where}: declares the shared panel-data-status line`);
   } else if (entry.status === 'custom') {
-    assert.ok(/data-status/.test(src), `${where}: declares a panel-specific status line`);
+    assert.ok(/data-status/.test(statusSrc), `${where}: declares a panel-specific status line`);
   }
 
   const lits = literalCopySites(src);

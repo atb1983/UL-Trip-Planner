@@ -561,9 +561,14 @@
   .rail-sheet-meta {
     flex: 0 0 auto;
     margin: 0 12px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.03);
+    /* Flat footer row, not a card: the drawer already ends in the sheet's own
+       surface, and a bordered box holding a second card read as a box inside
+       a box. One hairline is enough to separate it from the body. */
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 0;
+    background: none;
+    padding-top: 4px;
   }
 
   .rail-sheet-meta[hidden] {
@@ -614,13 +619,19 @@
     color: var(--text-tertiary, #64748b);
   }
 
-  /* The shared credit rule below adds a card margin; inside the meta row it
-     is plain text, not its own card. */
-  .rail-sheet-meta .sheet-plugin-credit {
+  /* The shared `.rail-sheet-panel .sheet-plugin-credit` rule paints a padded
+     card. Inside the meta row the credit is the row's second line, not a
+     second card — so this reset out-specifies it (0,3,0 beats 0,2,0) rather
+     than relying on source order. */
+  .rail-sheet-panel .rail-sheet-meta .sheet-plugin-credit {
     margin: 0;
     padding: 0;
     border: 0;
+    border-radius: 0;
     background: none;
+    box-shadow: none;
+    display: inline;
+    font-size: 11px;
   }
 
   .rail-sheet-wrapper.fullscreen .rail-sheet-meta {

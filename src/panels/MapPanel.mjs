@@ -1633,6 +1633,11 @@ import {
   // ── Condensed view (inspector slot) ──
   function _buildCondensedHtml(home) {
     var h = '<div class="mp-condensed' + (_readOnlyMode ? ' mp-readonly-mode' : '') + '">';
+    // Truthful availability, not a blanket "offline": the preview's tiles are
+    // fetched live, while a route the user downloaded still opens.
+    h += '<div class="panel-data-status map-data-status" role="status" aria-live="polite">'
+      + _escM(_t('panel.map.offlineNote', 'Map tiles need a connection; saved routes stay available'))
+      + '</div>';
 
     // Hero card with the clean location name (no internal marker, no fake
     // elevation — the coordinates live inside the map itself).

@@ -274,6 +274,7 @@ var WIDGET_PANEL_ID = 'widgets';
     var summary = _t('widget.gallery.summary', '🟢 {active} active · {total} total widgets')
       .replace('{active}', String(activeCount)).replace('{total}', String(totalCount));
     var html = '<div class="sheet-condensed">' +
+      '<div class="panel-data-status wp-data-status" role="status" aria-live="polite">' + _esc(_t('panel.widgets.offlineReady', 'Widget gallery available offline on this device')) + '</div>' +
       '<div class="panel-condensed panel-hero-tint--slate">' +
         '<div class="panel-condensed-header">' +
           '<div class="panel-condensed-emoji wp-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('widgets', '🧩') : '🧩') + '</div>' +
