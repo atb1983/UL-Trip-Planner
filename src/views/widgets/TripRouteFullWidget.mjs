@@ -678,6 +678,37 @@
       var resupplyIds = {};
       var draft = null;
       try { draft = _readDraftForRoute(); } catch (_) { draft = null; }
+      var _itSched = null;
+      try {
+        var _TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+        if (_TIS && typeof _TIS.readTripItinerarySchedule === 'function') _itSched = _TIS.readTripItinerarySchedule(draft);
+        else if (draft && draft.itinerarySchedule && typeof draft.itinerarySchedule === 'object' && !Array.isArray(draft.itinerarySchedule)) _itSched = draft.itinerarySchedule;
+      } catch (_) { _itSched = null; }
+      var _schedStop = function (wpId, idx, name) {
+        if (!_itSched || !Array.isArray(_itSched.stops)) return null;
+        var _sid = (wpId == null) ? '' : String(wpId);
+        var _nm = (name == null) ? '' : String(name).trim().toLowerCase();
+        for (var _ssi = 0; _ssi < _itSched.stops.length; _ssi++) { var _ss = _itSched.stops[_ssi]; if (!_ss) continue; if (_sid && String(_ss.waypointId || '') === _sid) return _ss; }
+        for (var _ssj = 0; _ssj < _itSched.stops.length; _ssj++) { var _ss2 = _itSched.stops[_ssj]; if (!_ss2) continue; if (typeof _ss2.index === 'number' && _ss2.index === idx) return _ss2; }
+        if (_nm) { for (var _ssk = 0; _ssk < _itSched.stops.length; _ssk++) { var _ss3 = _itSched.stops[_ssk]; if (!_ss3) continue; if (String(_ss3.name || '').trim().toLowerCase() === _nm) return _ss3; } }
+        return null;
+      };
+      var _schedCamp = function (wpId, name) {
+        if (!_itSched || !Array.isArray(_itSched.overnightCamps)) return null;
+        var _cid = (wpId == null) ? '' : String(wpId);
+        var _cnm = (name == null) ? '' : String(name).trim().toLowerCase();
+        for (var _cci = 0; _cci < _itSched.overnightCamps.length; _cci++) { var _cc = _itSched.overnightCamps[_cci]; if (!_cc) continue; if (_cid && String(_cc.waypointId || '') === _cid) return _cc; }
+        if (_cnm) { for (var _ccj = 0; _ccj < _itSched.overnightCamps.length; _ccj++) { var _cc2 = _itSched.overnightCamps[_ccj]; if (!_cc2) continue; if (String(_cc2.name || '').trim().toLowerCase() === _cnm) return _cc2; } }
+        return null;
+      };
+      var _fmtSched = function (v) {
+        var _sv = (v == null) ? '' : String(v).trim(); if (!_sv) return '';
+        try { if (_TIS && typeof _TIS.formatScheduleDateTime === 'function') return _TIS.formatScheduleDateTime(_sv) || ''; } catch (_) {}
+        var _d = new Date(_sv);
+        if (!isNaN(_d.getTime())) { try { return _d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) {} }
+        var _m = /^(\d{1,2}):(\d{2})/.exec(_sv);
+        return _m ? ((_m[1].length === 1 ? '0' : '') + _m[1] + ':' + _m[2]) : '';
+      };
       var startMs = 0;
       var startIso = (data && data.startDate) || (draft && draft.startDate) || '';
       try { if (startIso) { var _sd = new Date(startIso); if (!isNaN(_sd.getTime())) startMs = _sd.getTime(); } } catch (_) { startMs = 0; }
@@ -702,27 +733,49 @@
           : (doneMark ? '✓ ' + _t('widget.tripRoute.checkedIn', 'Checked in') : '');
         var metaParts = [];
         if (typeof legs[i] === 'number') metaParts.push((Math.round(legs[i] * 10) / 10) + ' km');
-        // Timed stop context when data exists: planned start at first stop and
-        // estimated arrival/return times for subsequent stops when start+distance
-        // and duration/pace are known (best-effort, labeled by position).
-        if (startMs > 0) {
-          if (i === 0) {
+        // Timed stop context: explicit itinerary schedule (when present) first,
+        // else best-effort derived start/ETA from start time + route distance/duration.
+        var _schedWp = null;
+        try { _schedWp = _schedStop(pid, i, wps[i] && wps[i].name); } catch (_) { _schedWp = null; }
+        var _sDep = _schedWp ? _fmtSched(_schedWp.plannedDepartureAt) : '';
+        var _sArr = _schedWp ? _fmtSched(_schedWp.plannedArrivalAt) : '';
+        if (i === 0) {
+          if (_sDep) metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + _sDep);
+          else if (startMs > 0) {
+            try { metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + new Date(startMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
+          }
+        } else if (i === wps.length - 1) {
+          if (_sArr || _sDep) metaParts.push(_t('widget.activeTrip.route.plannedReturnShort', 'Return') + ': ' + (_sArr || _sDep));
+          else if (startMs > 0 && typeof legs[i] === 'number' && totalKm > 0 && totalSec > 0) {
             try {
-              var _stLbl = new Date(startMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-              metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + _stLbl);
+              var _fracLast = Math.max(0, Math.min(1, legs[i] / totalKm));
+              metaParts.push(_t('widget.activeTrip.route.plannedReturnShort', 'Return') + ' ~ ' + new Date(startMs + _fracLast * totalSec * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
             } catch (_) {}
-          } else if (typeof legs[i] === 'number' && totalKm > 0 && totalSec > 0) {
+          }
+        } else {
+          if (_sDep) metaParts.push((_t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ': ' + _sDep);
+          if (_sArr) metaParts.push((_t('widget.activeTrip.route.arrival', 'Arrival') || 'Arrival') + ': ' + _sArr);
+          if (!_sDep && !_sArr && startMs > 0 && typeof legs[i] === 'number' && totalKm > 0 && totalSec > 0) {
             try {
               var frac = Math.max(0, Math.min(1, legs[i] / totalKm));
-              var etaMs = startMs + frac * totalSec * 1000;
-              var _etaLbl = new Date(etaMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-              var _isLastRow = (i === wps.length - 1);
-              metaParts.push((_isLastRow ? _t('widget.activeTrip.route.plannedReturnShort', 'Return') : 'ETA') + ' ~ ' + _etaLbl);
+              metaParts.push('ETA ~ ' + new Date(startMs + frac * totalSec * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
             } catch (_) {}
           }
         }
         if (resupplyIds[String(pid)] || resupplyIds['wp-' + i]) metaParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
-        if (wps[i] && (wps[i].type === 'camp' || wps[i].kind === 'camp' || wps[i].isCamp === true || wps[i].camp === true)) metaParts.push('⛺ ' + _t('widget.activeTrip.route.camp', 'Camp'));
+        var _isCamp = (wps[i] && (wps[i].type === 'camp' || wps[i].kind === 'camp' || wps[i].isCamp === true || wps[i].camp === true));
+        var _sCamp = null;
+        try { _sCamp = _schedCamp(pid, wps[i] && wps[i].name); } catch (_) { _sCamp = null; }
+        if (_isCamp || _sCamp) {
+          var _campLbl = '⛺ ' + _t('widget.activeTrip.route.camp', 'Camp');
+          if (_sCamp && (_sCamp.plannedArriveBy || _sCamp.plannedDepartAt)) {
+            var _ct = [];
+            if (_sCamp.plannedArriveBy) _ct.push((_t('widget.activeTrip.route.pitchBy', 'Pitch by') || 'Pitch by') + ' ' + _fmtSched(_sCamp.plannedArriveBy));
+            if (_sCamp.plannedDepartAt) _ct.push((_t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ' ' + _fmtSched(_sCamp.plannedDepartAt));
+            if (_ct.length) _campLbl += ' · ' + _ct.join(' · ');
+          }
+          metaParts.push(_campLbl);
+        }
         var meta = metaParts.length ? metaParts.join(' · ') : (_wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates'));
         var wpName = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
         var rowCheckInLabel = checkInLabel;
