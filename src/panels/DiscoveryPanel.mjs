@@ -516,7 +516,6 @@
     var savedCount = _countSaved(places);
 
     var html = '<div class="panel-condensed disc-condensed panel-hero-tint--orange">' +
-      '<div class="panel-data-status disc-data-status" role="status" aria-live="polite">' + _esc(_discT('panel.discovery.offlineReady', 'Discoveries available offline from this device')) + '</div>' +
       '<div class="panel-condensed-header">' +
         '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('discovery', '🧭') : '🧭') + '</div>' +
         '<div class="panel-condensed-title">' + _esc(_discT('panel.discovery.condensedTitle', 'Destination Discovery')) + '</div>' +
@@ -1936,13 +1935,7 @@
     }
 
     var places = _readPlaces();
-    // Only the offline case is worth a status line: when cached suggestions
-    // exist the banner was pure chrome above the hero. The region still
-    // announces why the list is empty when there is nothing cached.
-    var dataStatus = (places && places.length)
-      ? ''
-      : '<div class="panel-data-status disc-data-status" role="status" aria-live="polite">' + _esc('Suggestions unavailable offline') + '</div>';
-    slotEl.innerHTML = dataStatus + _buildHtml(places);
+    slotEl.innerHTML = _buildHtml(places);
 
     // ── Fullscreen toggle ──────────────────────────────────────
     S.wireOpenFullBtn(slotEl, 'discovery-panel-open-full');

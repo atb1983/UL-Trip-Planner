@@ -95,6 +95,12 @@ function run() {
   // ── Full-panel UI contract (2026-08): region label, table columns,
   //    bulk-bar wording, sortable headers, group-by re-render ────────────
   const src = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+  // Offline data-status banners removed by request (condensed offline-available
+  // removed; full-panel offline-unavailable hidden).
+  t.assert(src.indexOf('Discoveries available offline from this device') === -1,
+    'condensed view does not render offline-available status banner');
+  t.assert(src.indexOf("'Suggestions unavailable offline'") === -1,
+    'full panel does not render offline-unavailable status banner');
   t.assert(src.indexOf("panel-card-region") === -1,
     'grid card region line is removed (user request)');
   t.assert(src.indexOf("<th scope=\"col\">Region</th>") === -1 && src.indexOf("p.region || '—'") === -1,
@@ -160,8 +166,9 @@ function run() {
     css.indexOf('.disc-search-split .disc-hero-add-btn.panel-btn-primary,') !== -1,
     'split search control owns a single outer border (inner buttons carry none)');
   t.assert(src.indexOf('Cached suggestions available') === -1 &&
-    src.indexOf("'Suggestions unavailable offline'") !== -1,
-    'the cached-suggestion banner is hidden; only the offline status renders');
+    src.indexOf('Discoveries available offline from this device') === -1 &&
+    src.indexOf("'Suggestions unavailable offline'") === -1,
+    'discovery offline/cached data-status banners are not rendered');
   t.assert(src.indexOf("role=\"menu\" aria-label=\"'") !== -1,
     'the overflow menu is named for assistive tech');
   t.assert(/#disc-overflow-popover\{[^}]*min-width:min\(252px/.test(css) &&
