@@ -1978,7 +1978,7 @@
           }
           // MERGE (never replace): the feed keeps prior discoveries, their
           // saved state and user edits — refresh only appends genuinely new
-          // spots, exactly like the search overlay path.
+          // spots, exactly like the manual scan path.
           var mergedResult = _mergeLandmarks(landmarks);
           _savePlaces(mergedResult.places);
           if (typeof globalShowToast === 'function') globalShowToast('🔄 ' + mergedResult.added + ' spot' + (mergedResult.added !== 1 ? 's' : '') + ' refreshed near ' + (home.name || 'home'), 'success');
@@ -2420,7 +2420,7 @@
           return;
         }
         // One scan at a time — a background scan (new home base) or a previous
-        // tap may still be running. Do nothing and let the pill/overlay that
+        // tap may still be running. Do nothing and let the progress pill that
         // already reports that scan stand as the answer.
         if (_isScanBusy()) return;
         // Get scan radius (stored selection is authoritative; pill text is display-only)
@@ -2431,8 +2431,8 @@
         _showBgScanProgress(_discT('panel.discovery.searching', 'Discovering nearby spots…'));
 
         // Animate progress messages while searching
-        // Localized: these overwrite the overlay's own text every 1.8 s, so a
-        // hardcoded English step turned the whole Spanish overlay English.
+        // Localized: these overwrite the pill's text every 1.8 s, so a
+        // hardcoded English step turned the whole Spanish progress English.
         var progressSteps = [
           { t: _discT('panel.discovery.progressQuery', 'Querying Overpass API…'), s: _discT('panel.discovery.progressQuerySub', 'Searching OpenStreetMap for landmarks') },
           { t: _discT('panel.discovery.progressPeaks', 'Scanning peaks & trails…'), s: _discT('panel.discovery.progressPeaksSub', 'Finding viewpoints, campsites & lakes') },
@@ -2503,7 +2503,7 @@
         } else {
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ API not available in offline mode.', 'warning');
           if (_progressTimer) clearInterval(_progressTimer);
-          _hideSearchOverlay(overlay, slotEl);
+          _hideBgScanProgress();
           _endManualScan(slotEl);
         }
       });

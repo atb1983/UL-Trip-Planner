@@ -424,41 +424,8 @@
 .disc-full-empty.disc-full .disc-hero-home{display:block}
 .disc-full-empty.disc-full .disc-hero-pill{display:flex}
 
-/* ═══════════════════════════════════════════════════════════════════
-   SEARCH LOADING OVERLAY
-   ═══════════════════════════════════════════════════════════════════ */
-.disc-search-overlay{display:none;position:absolute;inset:0;z-index:50;background:rgba(7,10,19,0.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);flex-direction:column;align-items:center;justify-content:center;gap:16px;border-radius:12px;animation:discFadeIn .25s ease}
 @keyframes discFadeIn{from{opacity:0}to{opacity:1}}
-.disc-search-overlay-spinner{width:56px;height:56px;border-radius:50%;border:3px solid rgba(6,182,212,0.15);border-top-color:var(--accent,#06b6d4);animation:discSpin .8s linear infinite}
 @keyframes discSpin{to{transform:rotate(360deg)}}
-.disc-search-overlay-text{font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--text-secondary,#94a3b8);text-align:center;line-height:1.5}
-.disc-search-overlay-sub{font-family:'Inter',sans-serif;font-size:11px;font-weight:500;color:var(--text-tertiary,#64748b)}
-/* Cancel (✕) button — top-right corner of the overlay (absolute, so it
-   escapes the centered flex column). 44×44px touch target; explicit
-   width/min-width/margin overrides neutralize the legacy unscoped
-   _forms.css `button { width:100%; margin-top:10px }` leak (AGENTS.md §5.2). */
-.disc-search-overlay-cancel{
-  position:absolute;top:12px;right:12px;
-  width:44px;height:44px;min-width:0;min-height:44px;margin:0;padding:0;
-  border:1px solid var(--border-mockup,rgba(255,255,255,0.12));
-  border-radius:12px;background:rgba(255,255,255,0.04);
-  color:var(--text-secondary,#94a3b8);font-size:15px;line-height:1;
-  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
-  font-family:inherit;flex-shrink:0;
-  transition:background .15s,border-color .15s,color .15s;
-}
-.disc-search-overlay-cancel:hover{
-  background:rgba(239,68,68,0.14);border-color:rgba(239,68,68,0.4);color:#fca5a5;
-}
-.disc-search-overlay-cancel:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.disc-search-overlay-cancel{transition-duration:.01ms}}
-/* Full-window variant — JS reparents the overlay to document.body on show
-   (the full panel lives inside the inspector sheet, whose transform +
-   backdrop-filter ancestors create a containing block that would trap a
-   position:fixed child inside the sheet). position:fixed + inset:0 covers
-   the whole viewport from the body context; radius dropped; z-index above
-   the inspector sheets (9000/9500) and shared modals, below toasts. */
-.disc-search-overlay--fullwindow{position:fixed;inset:0;border-radius:0;z-index:100000}
 /* Header CTA busy state — Search Near By runs the same scan the background
    pill (#disc-bg-scan-progress) reports, so while either scan is in flight
    the CTA shows a spinner and refuses a second tap. Spinner width is fixed so
