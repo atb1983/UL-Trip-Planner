@@ -1863,7 +1863,6 @@
   //     already read.
   function renderPreferencesPanel() {
     const activities = window.UNIFIED_ACTIVITIES || [];
-    const activitiesPluginEnabled = isUserPro() && (localStorage.getItem('plugin_activities') !== 'false');
 
     const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
     // Configurable sidebar (same td_sidebar_* contract as the rail ⋯ menu).
@@ -1887,12 +1886,12 @@
     } catch (_) { /* keep the default */ }
 
     const activitiesHtml = `
-      <div class="pref-act-grid${activitiesPluginEnabled ? '' : ' is-disabled'}">
+      <div class="pref-act-grid">
         ${activities.map(act => {
       const actId = 'pref-act-' + act.label.toLowerCase().replace(/[^a-z0-9]/g, '-');
       const checked = localStorage.getItem('activity_' + act.label) !== 'false';
       return `<div class="pref-act-row">
-            <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch" ${activitiesPluginEnabled ? '' : 'disabled'}></button>
+            <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch"></button>
             <label for="${actId}" class="pref-act-label" title="${act.icon} ${act.label}">${act.icon} ${act.label}</label>
           </div>`;
     }).join('')}

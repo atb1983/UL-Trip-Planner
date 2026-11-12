@@ -51,14 +51,12 @@ globalThis._tdSafeBg = function _tdSafeBg(bg) {
 
 globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state, opts) {
   if (!canvasEl) return;
-  var activitiesOn = tdIsPluginEnabled('activities');
   var teamOn = tdIsPluginEnabled('adventureTeam');
   var mapOn = tdIsPluginEnabled('map');
   // NOTE: tdIsPluginEnabled is the storage-level check (mirrors how
-  // activities/adventureTeam/map gate here).
-  var what = canvasEl.querySelector('#td-sec-what');
+  // adventureTeam/map gate here). Activities are a core feature, so the What
+  // section is never hidden by a plugin flag.
   var who = canvasEl.querySelector('#td-sec-who');
-  if (what) what.style.display = activitiesOn ? '' : 'none';
   if (who) who.style.display = teamOn ? '' : 'none';
   // User request: Surprise Me + the recommended WHEN (start/duration)
   // chips are BASE-plugin features (always on) — they no longer depend on

@@ -184,14 +184,14 @@ function hiddenActivityValue(bodyHtml) {
   return m ? m[1] : null;
 }
 
-// ── CASE 1: plugin OFF (non-pro tier, no plugin flag) → only the Any
-// Activity pill, untouched stored value ──
+// ── CASE 1: basic tier, no plugin flag → every activity pill, untouched
+// stored value (activities are core, not tiered) ──
 {
   const { html: body } = openDialog({}, { name: 'x' }, 'basic');
   assert.deepEqual(
     pillIds(body),
-    ['any'],
-    'plugin off hides the specific activity pills'
+    ['any', 'walk', 'hiking', 'cycling', 'running'],
+    'basic tier still gets every activity pill'
   );
   assert.strictEqual(hiddenActivityValue(body), 'any', 'fresh create defaults to any');
 }
@@ -243,7 +243,8 @@ function hiddenActivityValue(bodyHtml) {
   assert.ok(body.includes('>✨ Trail Running</button>'), 'custom pill shows the designer name');
 }
 
-// ── CASE 6: plugin explicitly OFF hides all specific activity pills ──
+// ── CASE 6: a stale plugin flag no longer hides the pills; only the
+// per-activity toggle does ──
 {
   const { html: body } = openDialog(
     { plugin_activities: 'false', activity_Run: 'false' },
@@ -251,14 +252,13 @@ function hiddenActivityValue(bodyHtml) {
   );
   assert.deepEqual(
     pillIds(body),
-    ['any'],
-    'plugin explicitly off shows only the Any Activity pill'
+    ['any', 'walk', 'hiking', 'cycling'],
+    'stale plugin flag is ignored; disabled Run is still hidden'
   );
-  assert.strictEqual(hiddenActivityValue(body), 'any', 'hidden pills are pruned and fall back to any');
+  assert.strictEqual(hiddenActivityValue(body), 'hiking;walk', 'enabled selections survive');
 }
 
-// ── CASE 8: plugin is Pro-tier — a stale 'true' flag without a pro tier
-// behaves like OFF (fails closed), and a pro tier re-enables the pills ──
+// ── CASE 8: activities are not Pro-tier — a basic user gets the pills ──
 {
   const { html: body } = openDialog(
     { plugin_activities: 'true', activity_Run: 'false' },
@@ -267,10 +267,10 @@ function hiddenActivityValue(bodyHtml) {
   );
   assert.deepEqual(
     pillIds(body),
-    ['any'],
-    'non-pro tier fails closed: stale true flag still hides the specific pills'
+    ['any', 'walk', 'hiking', 'cycling'],
+    'basic tier gets every enabled activity pill'
   );
-  assert.strictEqual(hiddenActivityValue(body), 'any', 'pruned to any for non-pro');
+  assert.strictEqual(hiddenActivityValue(body), 'walk', 'selection survives');
 }
 
 // ── CASE 5: custom pill is active when stored value already has it ──

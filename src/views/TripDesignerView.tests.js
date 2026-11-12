@@ -4871,13 +4871,8 @@ async function runTests() {
     t.assert(idsD.indexOf('custom-activity') >= 0,
       'activity-aware chips: custom-activity chip rendered when defined (got: ' + idsD.join(',') + ')');
 
-    // (d2) Plugin OFF + stale custom definition → the custom-activity chip
-    //     is NOT rendered (user request: customization unavailable = no
-    //     custom chip) AND the row is HIKING-ONLY (user request: "if activity
-    //     customization plugin is disabled, we can only show presets related
-    //     to hiking activities") — the walk/cycle, run archetypes describe
-    //     activities the plugin-off app cannot express (its What section is
-    //     hidden and its own fallback activity is 'hike').
+    // (d2) A stale plugin_activities=false flag no longer gates the row: the
+    //     plugin was retired, so the custom chip and every archetype remain.
     const sbP = buildSandbox({ overrides: { i18nDict: i18n } });
     sbP.sandbox.window.localStorage.setItem('plugin_activities', 'false');
     sbP.sandbox.window.localStorage.setItem('td_custom_activity',
@@ -4889,24 +4884,19 @@ async function runTests() {
     const idsP = (containerP && containerP._children || []).map(function (c) {
       return c.getAttribute && c.getAttribute('data-suggested');
     }).filter(Boolean);
-    t.assert(idsP.indexOf('custom-activity') < 0,
-      'activity-aware chips: custom-activity chip hidden when activities plugin OFF (got: ' + idsP.join(',') + ')');
-    t.assert(idsP.indexOf('challenge') >= 0 && idsP.indexOf('scenic') >= 0 && idsP.indexOf('expedition') >= 0,
-      'activity-aware chips: the hiking archetypes stay with the plugin OFF (got: ' + idsP.join(',') + ')');
-    t.assert(idsP.indexOf('relax') < 0 && idsP.indexOf('trailrun') < 0 && idsP.indexOf('biketour') < 0,
-      'activity-aware chips: walk/cycle, run archetypes dropped with the plugin OFF (got: ' + idsP.join(',') + ')');
+    t.assert(idsP.indexOf('custom-activity') >= 0,
+      'activity-aware chips: custom-activity chip stays with a stale plugin flag (got: ' + idsP.join(',') + ')');
+    t.assert(idsP.indexOf('relax') >= 0 && idsP.indexOf('trailrun') >= 0 && idsP.indexOf('biketour') >= 0,
+      'activity-aware chips: walk/cycle, run archetypes stay with a stale plugin flag (got: ' + idsP.join(',') + ')');
 
-    // (d3) The rule itself, at its owner: with the plugin OFF only the base
-    //     activity is available, so a fallback lands on a hiking trip.
-    t.assert(sbP.sandbox.tdActivityAvailable('hike') === true,
-      'activity availability: hike is available with the plugin OFF');
-    t.assert(sbP.sandbox.tdActivityAvailable('walk') === false
-      && sbP.sandbox.tdActivityAvailable('run') === false
-      && sbP.sandbox.tdActivityAvailable('cycle') === false,
-      'activity availability: walk/cycle, run unavailable with the plugin OFF');
-    t.assert(sbP.sandbox.tdFirstAvailableActivity() === 'hike',
-      'activity availability: the plugin-off fallback activity is hike (got '
-      + sbP.sandbox.tdFirstAvailableActivity() + ')');
+    // (d3) The owner ignores the retired key too.
+    t.assert(sbP.sandbox.tdActivityAvailable('hike') === true
+      && sbP.sandbox.tdActivityAvailable('walk') === true
+      && sbP.sandbox.tdActivityAvailable('run') === true
+      && sbP.sandbox.tdActivityAvailable('cycle') === true,
+      'activity availability: built-ins stay available with a stale plugin flag');
+    t.assert(sbP.sandbox.tdActivityAvailable('custom') === true,
+      'activity availability: the defined custom activity stays available');
 
   });
 
@@ -6162,13 +6152,12 @@ async function runTests() {
     t.assert(sb.win.localStorage.getItem('td_shell_designer_draft') !== null,
       'fresh create still persists the trip draft');
 
-    // Empty-activity create → the stored draft defaults to 'hike' (user
-    // contract: hike is the default activity when nothing is set). With
-    // the Activities plugin OFF, activity drops out of the required list
-    // (tdGetActiveRequiredFields) so CREATE TRIP passes with activity:''
-    // — the deployed draft then carries an empty activity and the strict
-    // archive gate rejects it, silently dropping the finished trip from
-    // Trip History (user report). The draft write must normalize to 'hike'.
+    // Empty-activity create → activity is a required field (it is a core
+    // feature, not a gated plugin), so CREATE TRIP refuses to write a draft.
+    // Any path that does reach the draft writer still normalizes the empty
+    // activity to 'hike' (user report: the strict archive gate rejected an
+    // empty activity and silently dropped the finished trip from history).
+    // A stale plugin_activities flag changes neither rule.
     const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
     sb3.win.localStorage.setItem('plugin_activities', 'false');
     runDesigner(sb3);
@@ -6184,9 +6173,14 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const c3 = sb3.canvas.querySelector('#td-btn-deploy-sticky');
     (c3._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sb3.win.localStorage.getItem('td_shell_designer_draft') === null,
+      'empty activity is still required: CREATE TRIP writes no draft');
+    // Exercise the draft writer itself (the guard is covered above).
+    sb3.sandbox.tdAllRequiredComplete = function () { return true; };
+    (c3._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     const draft3 = JSON.parse(sb3.win.localStorage.getItem('td_shell_designer_draft'));
     t.assert(draft3 && draft3.activity === 'hike',
-      'empty-activity create defaults the stored draft activity to hike (got: ' + (draft3 && JSON.stringify(draft3.activity)) + ')');
+      'the draft writer defaults an empty activity to hike (got: ' + (draft3 && JSON.stringify(draft3.activity)) + ')');
 
     // Edit-update (__tdEditActivePending) with an in-progress pack → the
     // UPDATE click PRESERVES the pack.

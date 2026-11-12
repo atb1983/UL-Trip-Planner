@@ -2526,22 +2526,13 @@
       ? globalEscapeEditGearTag(String(v == null ? '' : v))
       : String(v == null ? '' : v));
     function gearActPluginOn() {
-      try {
-        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
-        if (!ls || typeof ls.getItem !== 'function') return false;
-        if (ls.getItem('plugin_activities') === 'false') return false;
-        // The Activities plugin is Pro-tier (PluginCatalog): PluginsManager
-        // fails closed for non-pro users even with a stale 'true' flag.
-        if (typeof window.globalGetUserTier === 'function') {
-          const tier = window.globalGetUserTier();
-          if (tier && tier !== 'pro') return false;
-        }
-        return true;
-      } catch (_) { return false; }
+      // Activities are a core feature (the Activities Customisation extension
+      // and its Pro-tier gate were retired), so the specific pills are always
+      // offered. The per-activity toggles below still hide what the user
+      // switched off.
+      return true;
     }
     function gearActEnabled(id) {
-      // Plugin OFF → only "Any Activity" (the specific pills are hidden;
-      // the 'any' pill renders unconditionally below).
       if (!gearActPluginOn()) return false;
       const label = GEAR_ACT_STORAGE_LABEL[id];
       if (!label) return true; // unknown ids stay visible (defensive)

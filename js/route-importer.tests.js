@@ -139,8 +139,8 @@ function syncFileReader(loadFn) {
 
   await group('route-importer.mjs: activity picker (persisted routes only)', (t) => {
     assert(t, /function _activityOptions/.test(SRC)
-      && /getItem\('plugin_activities'\) === 'false'/.test(SRC),
-      'activity picker is gated on the Activities Customisation extension');
+      && !/plugin_activities/.test(SRC),
+      'activity picker is always available (the plugin gate was retired)');
 // The custom-activity half of this assertion used to name the legacy flat key
     // (customActivityName) — i.e. it pinned the reader to the STORE, which is how a
     // picker kept offering an activity the writer had already renamed (D20). It is

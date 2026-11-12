@@ -151,14 +151,11 @@ function _historyPanelActivityPillEmoji(key, idx) {
   return _historyPanelActivityEmoji(key, idx || 0);
 }
 
-/** True when the activities-customization plugin is enabled (mirrors
- *  tdIsPluginEnabled('activities'): default ON, off only when localStorage
- *  explicitly stores 'false'). Gates the activity filter pills. */
+/** Activities are a core feature (the Activities Customisation extension was
+ *  retired), so the activity filter pills are always offered. Kept as one named
+ *  seam so the mount cannot grow a second copy of that decision. */
 function _historyPanelActivitiesOn() {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return true;
-    return window.localStorage.getItem('plugin_activities') !== 'false';
-  } catch (_) { return true; }
+  return true;
 }
 
 /** Distinct activities present in the trips, keyed by lowercase value with

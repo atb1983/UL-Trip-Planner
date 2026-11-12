@@ -469,29 +469,10 @@ import {
     return (ends.origin.name || 'Waypoint 1') + ' → ' + (dest.name || 'Destination');
   }
 
-  // Activities-customization gate. The activity picker is an ACTIVITY feature:
-  // with the plugin off the designer hides the whole What section (its
-  // inspector/flash passes skip the activity field and section) and the
-  // canonical availability checker keeps only the built-in hiking-family
-  // choices, so a pill that offers to change the activity is offering a choice
-  // the app no longer models (user request: "do not show this if activity
-  // customization is disabled (the plugin)"). Dependency-aware
-  // globalIsPluginEnabled first (the same order ChromeMounts uses), then the
-  // designer's own tdIsPluginEnabled seam, then the plugin_activities
-  // preference itself — fail-open, because an unreadable environment must not
-  // hide a control the user can legitimately have.
+  // Activities are a core feature (the Activities Customisation extension was
+  // retired): the header activity pill is always offered. Kept as one named
+  // seam so the header and the popover cannot disagree.
   function _activitiesPluginOn() {
-    try {
-      if (typeof window !== 'undefined') {
-        if (typeof window.globalIsPluginEnabled === 'function') {
-          try { return !!window.globalIsPluginEnabled('activities'); } catch (_) { /* fall through */ }
-        }
-        if (typeof window.tdIsPluginEnabled === 'function') {
-          try { return !!window.tdIsPluginEnabled('activities'); } catch (_) { /* fall through */ }
-        }
-        if (window.localStorage) return window.localStorage.getItem('plugin_activities') !== 'false';
-      }
-    } catch (_) { /* fail open */ }
     return true;
   }
 

@@ -139,7 +139,6 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
   // Status strip chips. Skip fields whose parent section is hidden
   // (plugin-driven dynamic sections).
   var hiddenFields = [];
-  if (!tdIsPluginEnabled('activities')) hiddenFields.push('activity');
   if (!tdIsPluginEnabled('adventureTeam')) hiddenFields.push('crew');
   const chips = canvasEl.querySelectorAll('#td-strip .td-chip');
   for (let i = 0; i < chips.length; i++) {
@@ -156,7 +155,6 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
   // Section badges. Skip badges for hidden sections.
   const map = { where: 'origin', what: 'activity', who: 'crew', when: 'startDate' };
   var hiddenSections = [];
-  if (!tdIsPluginEnabled('activities')) hiddenSections.push('what');
   if (!tdIsPluginEnabled('adventureTeam')) hiddenSections.push('who');
   for (const sec in map) {
     if (!Object.prototype.hasOwnProperty.call(map, sec)) continue;
@@ -2125,7 +2123,6 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   // on both surfaces is identical. Filter out fields whose plugin is
   // disabled so hidden sections don't count as incomplete.
   var hiddenFields = [];
-  if (!tdIsPluginEnabled('activities')) hiddenFields.push('activity');
   if (!tdIsPluginEnabled('adventureTeam')) hiddenFields.push('crew');
   function fmtDistance() {
     // The trip’s OWN distance, through the ONE resolver (form.mjs

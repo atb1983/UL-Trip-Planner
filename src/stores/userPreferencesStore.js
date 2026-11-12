@@ -142,9 +142,13 @@
       _syncServer(p);
     }
 
-    /** @returns {boolean} */
+    /**
+     * Activities are a core feature, not a tiered plugin: the activity panel is
+     * always available. Kept as a named seam for callers that still ask.
+     * @returns {boolean}
+     */
     function isActivityPluginEnabled() {
-      return isUserPro() && (_getItem('plugin_activities') !== 'false');
+      return true;
     }
 
     // ── notification prefs ───────────────────────────────────────────────
