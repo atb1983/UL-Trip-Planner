@@ -2078,6 +2078,40 @@
       + input
       + '</span></label>';
   }
+  /**
+   * Compact pill-style metric field (distance/elevation) for the details row.
+   * Keeps the real numeric input (`data-cp-field`) so draft/save/binding logic
+   * is unchanged, but presents it in a compact pill beside Activity (TODO 772:
+   * upgrade toward designer pills and place beside activity).
+   */
+  function _metricPillField(key, i18nKey, fallback, opts) {
+    opts = opts || {};
+    var id = 'cp-f-' + key;
+    var label = _t(i18nKey, fallback);
+    var ico = opts.ico ? '<span class="cp-field-ico" aria-hidden="true">' + _esc(opts.ico) + '</span>' : '';
+    var val = _fieldValue(key);
+    var input = '<input class="cp-input cp-metric-pill-input" id="' + id + '" name="' + id + '" type="' + (opts.type || 'text') + '"'
+      + ' data-cp-field="' + key + '" value="' + _escAttr(val) + '"'
+      + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '')
+      + (opts.maxlength ? ' maxlength="' + opts.maxlength + '"' : '')
+      + ' aria-label="' + _escAttr(label) + '"'
+      + ' placeholder="' + _escAttr(opts.unit || '') + '" />';
+    var slider = '';
+    if (opts.range) {
+      slider = '<input class="cp-range" type="range" data-cp-range="' + key + '"'
+        + ' min="' + opts.range.min + '" max="' + opts.range.max + '" step="' + opts.range.step + '"'
+        + ' value="' + _escAttr(_thumbValue(key, opts.range)) + '"'
+        + ' aria-label="' + _escAttr(label) + '" />';
+    }
+    return '<div class="cp-metric-pill-field" data-cp-metric="' + _escAttr(key) + '">'
+      + '<span class="cp-field-l cp-metric-pill-l">' + ico + _esc(label) + '</span>'
+      + '<label class="cp-metric-pill" for="' + id + '">'
+      + '<span class="cp-metric-pill-main">' + input + (opts.unit ? '<span class="cp-metric-pill-unit" aria-hidden="true">' + _esc(opts.unit) + '</span>' : '') + '</span>'
+      + '</label>'
+      + (slider ? '<div class="cp-metric-pill-range" aria-hidden="true">' + slider + '</div>' : '')
+      + '</div>';
+  }
+
   /** The dialog's own title: the modal header carries the icon and the title, so
    *  the form body does not repeat them (§5.1 — one surface, one voice). */
   function _formTitle() {
@@ -2115,12 +2149,14 @@
       + (_formDetails ? '\u2212 ' : '+ ') + _esc(_t('panel.calendar.futureTripDetails', 'Add details')) + '</button>';
     if (_formDetails) {
       html += '<div class="cp-form-grid cp-form-grid--more" id="' + detailsId + '">'
-        + '<label class="cp-field" for="cp-f-activity">'
+        + '<div class="cp-trip-metrics-row">'
+        + '<label class="cp-field cp-field--activity" for="cp-f-activity">'
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.activity) + '</span>' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
         + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
         + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
-        + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm, inlineNum: true })
-        + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain, inlineNum: true })
+        + _metricPillField('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm, unit: 'km' })
+        + _metricPillField('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain, unit: 'm' })
+        + '</div>'
         + _fieldHtml('description', 'panel.calendar.fieldDescription', 'Description', { maxlength: 2000, ico: FIELD_ICO.description })
         + (_notificationsPluginEnabled()
           ? '<label class="cp-field" for="cp-f-remind">'
