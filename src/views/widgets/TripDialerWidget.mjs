@@ -4021,11 +4021,16 @@ function mountTripDialerWidget(slotEl, props) {
     // trailhead says they are missing.
     //
     // Gated exactly like the paperwork card: a 2-3h outing does not need a
-    // meal plan (the same `isQuickTrip` convention, ~5h), and the panel is
-    // owned by the weather plugin. NO BRIEF, NO CARD: `mealPlanBrief` answers
-    // null when it cannot reach a seam, and turning that into "0% planned"
-    // would be a fabricated measurement.
-    if (!isSuggestionDismissed('meal_plan_check') && !isQuickTrip && isPluginEnabled('weather')) {
+    // meal plan (the same `isQuickTrip` convention, ~5h). The OWNER is the
+    // Hydration & Nutrition plugin — it holds the meal planner, the picks and
+    // the panel the action opens — so a reader who switched that plugin off
+    // was still told to plan meals, while a reader who switched only the
+    // forecast off lost a card that had nothing to do with weather (user
+    // report: "if meal plugin is off we shouldn't show this suggestion").
+    // NO BRIEF, NO CARD: `mealPlanBrief` answers null when it cannot reach a
+    // seam, and turning that into "0% planned" would be a fabricated
+    // measurement.
+    if (!isSuggestionDismissed('meal_plan_check') && !isQuickTrip && isPluginEnabled('hydrationNutrition')) {
       var mealBrief = null;
       try { mealBrief = mealPlanBrief(draft); } catch (_) { mealBrief = null; }
       if (mealBrief && (!mealBrief.hasPicks || Number(mealBrief.coveragePct) < 100)) {
