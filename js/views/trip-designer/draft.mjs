@@ -613,7 +613,11 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
     st.distance = draft.estimatedDistance;
     tdSetDistanceValue(canvasEl, st.distance);
   }
-  // Name + its provenance flag, together (tdRestoreTripName).
+  // Name + its provenance flag, together (tdRestoreTripName). The flag is what
+  // stops the designer's autofill for this trip: a carried name restores as
+  // user-owned (`tripNameAuto` false), and tdAutoGenerateTripName refuses to
+  // re-derive over one (user request: starting from a calendar event, "the trip
+  // designer shouldn't auto generate the name in this scenario").
   if (typeof tdRestoreTripName === 'function') tdRestoreTripName(canvasEl, draft);
   if (draft.notes) {
     st.notes = String(draft.notes);

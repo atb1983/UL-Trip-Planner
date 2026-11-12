@@ -297,6 +297,8 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
   assert.strictEqual(live.durationDays, 3, 'length');
   assert.strictEqual(live.estimatedDistance, 42.5, 'distance (the resolver reads estimatedDistance)');
   assert.strictEqual(live.tripName, 'Old Ridge', 'the trip/event name is carried so starting can prefill it');
+  assert.strictEqual(live.tripNameAuto, false,
+    'a carried event name is user-owned, never the designer\u2019s derived placeholder');
   assert.strictEqual(live.routeId, undefined, 'the route is NOT carried — Saved Routes owns that association');
   assert.strictEqual(live.startDate, '2026-04-01', 'start date is carried so starting can prefill it');
   assert.strictEqual(live.notes, 'Pack light', 'description/notes are carried so starting can prefill them');
