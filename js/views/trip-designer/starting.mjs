@@ -506,17 +506,19 @@ globalThis.tdHeroStartParts = function tdHeroStartParts(iso) {
     var h = d.getHours();
     var mins = String(d.getMinutes()).padStart(2, '0');
     var time = String(h).padStart(2, '0') + ':' + mins;
-    var rel = tdRelativeStart(iso);
-    var day = 'Departing';
-    if (rel) {
-      if (rel === 'starts today') day = 'Departing';
-      else if (rel === 'starts tomorrow') day = 'Tomorrow';
-      else if (rel.indexOf('starts in ') === 0) {
-        var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        day = days[d.getDay()];
-      } else if (rel.indexOf('starts on ') === 0) {
-        day = rel.slice('starts on '.length);
-      }
+    var rel = (typeof tdRelativeStart === 'function') ? tdRelativeStart(iso) : '';
+    var day = '';
+    if (rel === 'starts today' || rel === 'starts soon' || (rel && rel.indexOf('starts in ') === 0 && Date.parse(iso) - Date.now() < 86400000)) {
+      day = (typeof tdI18nText === 'function') ? tdI18nText('designer.date.today', 'Today') : 'Today';
+    } else if (rel === 'starts tomorrow') {
+      day = (typeof tdI18nText === 'function') ? tdI18nText('designer.date.tomorrow', 'Tomorrow') : 'Tomorrow';
+    } else {
+      var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      try {
+        var raw = (typeof tdI18nText === 'function') ? tdI18nText('designer.when.weekdaysShort', '') : '';
+        if (raw && raw !== 'designer.when.weekdaysShort') days = String(raw).split(',');
+      } catch (_) {}
+      day = days[d.getDay()];
     }
     return { day: day, time: time };
   } catch (_) { return null; }

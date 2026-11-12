@@ -30,21 +30,22 @@ globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
   if (state && state.startDate) {
     var dt = new Date(state.startDate);
     if (!isNaN(dt.getTime())) {
-      var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      try {
-        var loc = (typeof globalThis !== 'undefined' && globalThis.tdI18nLocale) ? globalThis.tdI18nLocale() : (navigator && navigator.language ? navigator.language.slice(0,2) : 'en');
-        var raw = (typeof tdI18nText === 'function') ? tdI18nText('designer.when.weekdaysShort', '') : '';
-        if (raw && raw !== 'designer.when.weekdaysShort') days = String(raw).split(',');
-        else if (loc === 'es') days = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
-      } catch (_) {}
-      var dayStr = days[dt.getDay()] + ' ' + (dt.getMonth() + 1) + '/' + dt.getDate();
+      var parts = (typeof tdHeroStartParts === 'function') ? tdHeroStartParts(state.startDate) : null;
       var hh = String(dt.getHours()).padStart(2, '0');
       var mm = String(dt.getMinutes()).padStart(2, '0');
       var timeStr = hh + ':' + mm;
+      var dayStr = parts && parts.day ? parts.day : (function () {
+        var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        try {
+          var raw = (typeof tdI18nText === 'function') ? tdI18nText('designer.when.weekdaysShort', '') : '';
+          if (raw && raw !== 'designer.when.weekdaysShort') days = String(raw).split(',');
+        } catch (_) {}
+        return days[dt.getDay()] + ' ' + (dt.getMonth() + 1) + '/' + dt.getDate();
+      })();
 
       if (heroStart) heroStart.removeAttribute('hidden');
       if (heroDay) heroDay.textContent = dayStr;
-      if (heroTime) heroTime.textContent = timeStr;
+      if (heroTime) heroTime.textContent = parts && parts.time ? parts.time : timeStr;
 
       if (heroStart) {
         if (isPast) heroStart.classList.add('td-hero-start-past');
