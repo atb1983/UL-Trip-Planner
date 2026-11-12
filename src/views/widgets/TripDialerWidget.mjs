@@ -5075,8 +5075,22 @@ function mountTripDialerWidget(slotEl, props) {
         + resupplyNote + (resupplyMdRows || '')
         + '</div>'
       : '';
+    var timingHtml = '';
+    try {
+      var _sMs = 0, _eMs = 0;
+      if (draft && draft.startDate) { var _sd2 = new Date(draft.startDate); if (!isNaN(_sd2.getTime())) _sMs = _sd2.getTime(); }
+      if (draft && (draft.endDate || draft.end)) { var _ed2 = new Date(draft.endDate || draft.end); if (!isNaN(_ed2.getTime())) _eMs = _ed2.getTime(); }
+      if (_sMs || _eMs) {
+        var _fmtT = function(ms){ try { return new Date(ms).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); } catch(_){ return ''; } };
+        var parts = [];
+        if (_sMs) parts.push(_t(locale,'widget.activeTrip.route.plannedStartShort','Start') + ': ' + _fmtT(_sMs));
+        if (_eMs) parts.push(_t(locale,'widget.activeTrip.route.plannedReturnShort','Return') + ': ' + _fmtT(_eMs));
+        if (parts.length) timingHtml = '<div class="tp-trail-timing" style="font-size:9.5px;color:var(--text-tertiary,#64748b);margin:4px 2px 0;display:flex;gap:10px;flex-wrap:wrap;">' + parts.map(function(x){return '<span>'+_esc(x)+'</span>';}).join('') + '</div>';
+      }
+    } catch (_) {}
     trackerHtml = '<div class="tp-tracker-box">'
       + trackHtml
+      + timingHtml
       + '<div class="tp-metrics tp-live-metrics">'
       // The water figure is the HYDRATION plugin's number, so the cell goes
       // with the plugin: a user who switched Hydration & Nutrition off must not
