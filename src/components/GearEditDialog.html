@@ -430,6 +430,58 @@
     border-color: rgba(255, 255, 255, 0.22);
   }
 
+  /* Weight pill — the canonical picker-pill language (icon · value · unit),
+     the same compact pill → popover pattern as the Trip Designer Details
+     pills. The weight trigger gets its own class so the two backpack-spec
+     chips above keep their existing chip style. */
+  .edit-modal-card .weight-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    margin: 0;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Sora', var(--font-sans, sans-serif);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    flex-shrink: 0;
+  }
+  .edit-modal-card .weight-pill:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.22);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  .edit-modal-card .weight-pill:focus-visible {
+    outline: 2px solid var(--accent-cyan, #06b6d4);
+    outline-offset: 2px;
+  }
+  .edit-modal-card .weight-pill[aria-expanded="true"] {
+    border-color: var(--accent-cyan, #06b6d4);
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15);
+  }
+  .edit-modal-card .weight-pill .weight-pill-ico {
+    font-size: 15px;
+    opacity: 0.85;
+  }
+  .edit-modal-card .weight-pill .weight-pill-val {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .edit-modal-card .weight-pill .weight-pill-unit {
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 600;
+  }
+
   .edit-modal-card .link-attach-chip {
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
@@ -1236,6 +1288,7 @@
     .edit-modal-card .link-attach-chip,
     .edit-modal-card .emc-url-visit,
     .edit-modal-card .weight-popover-chip,
+    .edit-modal-card .weight-pill,
     .edit-modal-card .advanced-toggle-bar,
     .edit-modal-card .std-input,
     .edit-modal-card .tag-suggest-btn,
@@ -3041,8 +3094,9 @@
           <div class="field-group">
             <div class="field-label">Weight</div>
             <div class="popover-anchor">
-              <button type="button" class="weight-popover-chip" id="weight-chip" title="Click to fine-tune weight" aria-haspopup="dialog" aria-expanded="false">
-                <span>⚖️ <span id="weight-display-val">${displayWeight}</span> <span id="weight-display-unit">${currentWeightUnit}</span></span>
+              <button type="button" class="weight-pill" id="weight-chip" title="Click to fine-tune weight" aria-haspopup="dialog" aria-expanded="false">
+                <span class="weight-pill-ico" aria-hidden="true">⚖️</span>
+                <span class="weight-pill-val"><span id="weight-display-val">${displayWeight}</span> <span class="weight-pill-unit" id="weight-display-unit">${currentWeightUnit}</span></span>
               </button>
               <div class="popover-box" id="weight-popover" style="left: 0; top: 52px; width: 300px;">
                 <div class="popover-header">
@@ -4110,7 +4164,7 @@
       // path here would duplicate that behavior (audit #6).
 
       topDoc.addEventListener('click', (e) => {
-        if (!e.target.closest('.popover-box') && !e.target.closest('.image-avatar-trigger') && !e.target.closest('.weight-popover-chip') && !e.target.closest('.link-attach-chip')) {
+        if (!e.target.closest('.popover-box') && !e.target.closest('.image-avatar-trigger') && !e.target.closest('.weight-popover-chip') && !e.target.closest('.weight-pill') && !e.target.closest('.link-attach-chip')) {
           topDoc.querySelectorAll('.popover-box').forEach(p => p.classList.remove('open'));
           topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
         }
