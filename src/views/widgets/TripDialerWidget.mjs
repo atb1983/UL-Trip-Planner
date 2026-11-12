@@ -1259,9 +1259,23 @@ function readHomeLocation() {
     var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
       ? window.globalLocationStore.getHomeLocationFlat()
       : null;
-    if (loc && loc.lat != null) return { name: loc.name || '' };
+    if (loc && loc.lat != null) {
+      return {
+        name: loc.name || '',
+        lat: Number(loc.lat),
+        lon: Number(loc.lon != null ? loc.lon : loc.lng)
+      };
+    }
   } catch (_) {}
   return null;
+}
+
+function isDefaultHomeLocation(loc) {
+  if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lon)) return false;
+  var nearDefault = Math.abs(loc.lat - 51.5074) < 0.02 && Math.abs(loc.lon - (-0.1278)) < 0.02;
+  if (!nearDefault) return false;
+  var name = String(loc.name || '').toLowerCase();
+  return !name || name.indexOf('london') !== -1;
 }
 
 // Profile completeness (profile_incomplete rule): reports whether the user
@@ -3160,6 +3174,29 @@ function buildDashboardSuggestions(locale, draft, opts) {
         // filler behind everything that has real data behind it.
         weight: isNewUserDash ? 1000 : 80,
         dashRule: true, pluginId: missingKey.id, action: 'Connect API Key'
+      });
+    }
+  }
+
+  // default_home_location (new user): first-run seeds London as a fallback base.
+  // Prompt new users to set their real location right after connecting an API key.
+  if (isNewUserDash && !isDashboardSuggestionDismissed('default_home_location')) {
+    var defaultHome = readHomeLocation();
+    if (defaultHome && isDefaultHomeLocation(defaultHome)) {
+      push({
+        cls: 'tp-tint-sky', icon: '📍', id: 'tp-dash-sug-default-home',
+        html: _t(locale, 'dashboard.widget.tripDialerDash.defaultHomeLocation',
+          'Your home location is set to London by default. Update it for accurate weather, sunrise, and trip insights.'),
+        actionCls: 'tp-btn-action tp-btn-sec',
+        actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actChangeLocation', '📍 Change Location'),
+        actionId: 'tp-dash-act-default-home',
+        dismissId: 'tp-dash-dsm-default-home',
+        rule: 'default_home_location',
+        // New-user onboarding order: Connect API Key (1000) first, then location.
+        weight: 990,
+        dashRule: true,
+        pluginId: 'weather',
+        action: 'Change Location'
       });
     }
   }

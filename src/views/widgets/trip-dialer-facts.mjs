@@ -355,6 +355,19 @@ export const DASHBOARD_ADVISOR_RULES = {
       ]);
     },
   },
+  default_home_location: {
+    tag: 'SETUP BASE', heading: 'Update Home Location',
+    open: function () {
+      _mountFirst([
+        function () {
+          return _win().globalRightInspector
+            && _win().globalRightInspector.mountPanel
+            && _win().globalRightInspector.mountPanel('set-location');
+        },
+        function () { return _win().globalShowPanel && _win().globalShowPanel('set-location'); },
+      ]);
+    },
+  },
   gear_closet_empty: {
     tag: 'GEAR CLOSET', heading: 'Gear Closet Empty',
     open: function () {
