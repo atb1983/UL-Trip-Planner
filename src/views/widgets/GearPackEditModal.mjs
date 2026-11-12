@@ -255,14 +255,17 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-load-error{margin:12px;padding:14px;border:1px solid rgba(248,113,113,0.45);border-radius:10px;background:rgba(239,68,68,0.10);color:#fecaca;font-size:12px;line-height:1.5;} ' +
     '.gp-em-side{position:relative;display:flex;flex-direction:column;gap:14px;} ' +
     // ── Sidebar collapse (user request: make `.gp-em-side` collapsible,
-    // mirroring the Active Trip sidebar). The chevron sits in the column's own
-    // flow above the cards — absolute placement over them would cover a card
-    // header — and the transparent `::after` gives it the 44px target without
-    // taking layout space. Collapsed: the side leaves the grid, the main stage
+    // mirroring the Active Trip sidebar). The chevron is a circular tab pinned
+    // to the column's left edge, half of it hanging over the gap so it overlays
+    // the first card's corner (user request: move it out of the flow, left of
+    // `#gp-em-side`). It is out of flow on purpose — it must not push the cards
+    // down — and the transparent `::after` grows the 36px disc to the 44px
+    // target, the extra ring landing mostly in the gap and the card's
+    // upper-left corner. Collapsed: the side leaves the grid, the main stage
     // takes the full width, and a right-edge tab (the same shape as
     // `.at-side-expand-tab`) brings it back.
-    '.gp-em-side-collapse{align-self:flex-end;position:relative;width:28px;height:28px;min-width:28px;min-height:28px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.12);border-radius:8px;background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:14px;font-weight:700;line-height:1;cursor:pointer;} ' +
-    '.gp-em-side-collapse::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%);} ' +
+    '.gp-em-side-collapse{position:absolute;left:-18px;top:10px;z-index:3;width:36px;height:36px;min-width:36px;min-height:36px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.16);border-radius:50%;background:rgba(15,23,42,0.95);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:16px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.45);} ' +
+    '.gp-em-side-collapse::after{content:"";position:absolute;left:-4px;right:-4px;top:-4px;bottom:-4px;} ' +
     '.gp-em-side-collapse-arrow,.gp-em-side-expand-arrow{display:inline-block;line-height:1;} ' +
     '.gp-em-side-collapse:hover{background:rgba(255,255,255,0.12);color:var(--text-primary,#f8fafc);} ' +
     '.gp-em-side-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
@@ -479,7 +482,7 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop{display:block;} ' +
     '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop[hidden]{display:none;} ' +
 
-    '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-actions{order:4;flex-basis:100%;margin-left:0;justify-content:flex-start;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-journey{order:5;flex-basis:100%;margin-left:0;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
+    '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-side-collapse{left:0;top:8px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-actions{order:4;flex-basis:100%;margin-left:0;justify-content:flex-start;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-journey{order:5;flex-basis:100%;margin-left:0;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
     /* Between 600 and 768px the CHECKLIST card lays its row out so tightly that
        its own action row is starved. The CTA holds its content width (299px of nowrap label,
        `flex:0 0 auto`), the column beside it is `flex:1` with a zero basis, and
