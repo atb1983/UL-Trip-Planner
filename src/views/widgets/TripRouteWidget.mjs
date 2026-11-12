@@ -1076,6 +1076,22 @@
     if (!opts.startOnly) {
       mapPlaceholder = '<div class="tr-map-placeholder" id="tr-map-placeholder">🗺️ ' + _esc(_t('widget.tripRoute.mapLoading', 'Loading map…')) + '</div>';
     }
+    var timingHtml = '';
+    if (!opts.startOnly) {
+      try {
+        var _td = _readDraftForRoute();
+        var _sMs = 0, _eMs = 0;
+        if (_td && _td.startDate) { var _sd2 = new Date(_td.startDate); if (!isNaN(_sd2.getTime())) _sMs = _sd2.getTime(); }
+        if (_td && (_td.endDate || _td.end)) { var _ed2 = new Date(_td.endDate || _td.end); if (!isNaN(_ed2.getTime())) _eMs = _ed2.getTime(); }
+        if (_sMs || _eMs) {
+          var _fmtT = function(ms){ try { return new Date(ms).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); } catch(_){ return ''; } };
+          var parts = [];
+          if (_sMs) parts.push(_t('widget.activeTrip.route.plannedStartShort','Start') + ': ' + _fmtT(_sMs));
+          if (_eMs) parts.push(_t('widget.activeTrip.route.plannedReturnShort','Return') + ': ' + _fmtT(_eMs));
+          if (parts.length) timingHtml = '<div class="tr-timing" style="font-size:9.5px;color:var(--text-tertiary,#64748b);display:flex;gap:10px;flex-wrap:wrap;margin:0 1px;">' + parts.map(function(x){return '<span>'+_esc(x)+'</span>';}).join('') + '</div>';
+        }
+      } catch (_) {}
+    }
     var body = ''
       + '<div class="tr-body">'
       + '<div class="tr-map-stack">'
@@ -1083,6 +1099,7 @@
       + mapPlaceholder
       + '</div>'
       + (opts.startOnly ? '' : _statsStripHtml(stats, modeHtml, data))
+      + (opts.startOnly ? '' : timingHtml)
       + startOnlyHtml
       // In start-only mode the trip begins where the user already is, so
       // the "You are here / Check in" row would duplicate the start location
