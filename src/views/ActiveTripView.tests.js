@@ -8675,47 +8675,15 @@ tester.group('Group 24-D7 — journal plugin off: 5-step roadmap (On Trail core,
   tester.assert(labels.trail === undefined, 'journal off: hidden journal pill receives no label');
 });
 
-tester.group('Group 24-D9b — weather step severity tint: red for RED hazards, amber for MED-only, blue once forecast confirmed', function () {
-  // User request: while the forecast is UNCONFIRMED the Brief milestone must
-  // mirror the warning severity — red when serious (RED) advisories need
-  // review, amber when only yellow (MED) advisories exist. Once the user
-  // confirms the forecast the tint clears and the milestone returns to its
-  // normal active blue. Same warning source as the deploy CTA
-  // (atWeatherWarningCounts), so the node and the footer warning never
-  // disagree.
+tester.group('Group 24-D9b — weather step keeps neutral tint (no red/amber warning recolor)', function () {
+  // User request: do not change the weather step tint to red or amber.
+  // Warning severity is still communicated by warning badges/buttons and
+  // advisory surfaces; the Brief milestone itself keeps its normal styling.
   const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
-  tester.assert(/\.ha-step\[data-rm-step="weather"\]\.active\.warn-amber \{/.test(htmlSrc)
-    && /color-mix\(in srgb, #f59e0b/.test(htmlSrc),
-    'warn-amber CSS tint exists for the unconfirmed weather step (yellow)');
-  tester.assert(/\.ha-step\[data-rm-step="weather"\]\.active\.warn-red \{/.test(htmlSrc)
-    && /color-mix\(in srgb, #ef4444/.test(htmlSrc),
-    'warn-red CSS tint exists for the unconfirmed weather step (red)');
-  // The tint must be TOTAL: no blue may survive on the tinted step. The
-  // milestone node disc, the state sub-line, and the "you are here" bottom
-  // accent bar all get severity overrides for both amber and red.
-  tester.assert(/\.warn-amber \.ha-node \{/.test(htmlSrc) && /#f59e0b/.test(htmlSrc)
-    && /\.warn-amber \.ha-ss \{/.test(htmlSrc) && /\.warn-amber::after \{/.test(htmlSrc),
-    'warn-amber overrides node + state line + accent bar (no blue left)');
-  tester.assert(/\.warn-red \.ha-node \{/.test(htmlSrc) && /#ef4444/.test(htmlSrc)
-    && /\.warn-red \.ha-ss \{/.test(htmlSrc) && /\.warn-red::after \{/.test(htmlSrc),
-    'warn-red overrides node + state line + accent bar (no blue left)');
-  // User request: the completed Wrap step is tinted AMBER (its .active
-  // treatment is #f59e0b, unlike the other steps' blue) — the generic
-  // .active rules must not leave any blue on it either. The milestone
-  // node, icon glow, index badge, state line, and bottom accent bar all
-  // get amber overrides for the summary step.
-  tester.assert(/\.ha-step\[data-rm-step="summary"\]\.active \.ha-node \{/.test(htmlSrc)
-    && /rgba\(245,158,11,0\.34\)/.test(htmlSrc) && /border-color: #f59e0b;/.test(htmlSrc),
-    'summary amber overrides the milestone node (no cyan disc)');
-  tester.assert(/\.ha-step\[data-rm-step="summary"\]\.active \.ha-index \{/.test(htmlSrc)
-    && /color: #fbbf24;/.test(htmlSrc) && /#f59e0b 65%/.test(htmlSrc),
-    'summary amber overrides the numbered index badge (no blue pill)');
-  tester.assert(/\.ha-step\[data-rm-step="summary"\]\.active \.ha-ss \{/.test(htmlSrc)
-    && /color: #fbbf24;/.test(htmlSrc),
-    'summary amber overrides the state sub-line (no #7dd3fc)');
-  tester.assert(/\.ha-step\[data-rm-step="summary"\]\.active::after \{/.test(htmlSrc)
-    && /background: #f59e0b;/.test(htmlSrc),
-    'summary amber overrides the bottom accent bar (no blue underline)');
+  tester.assert(!/\.ha-step\[data-rm-step="weather"\]\.active\.warn-amber \{/.test(htmlSrc),
+    'no warn-amber CSS tint rule for the weather step');
+  tester.assert(!/\.ha-step\[data-rm-step="weather"\]\.active\.warn-red \{/.test(htmlSrc),
+    'no warn-red CSS tint rule for the weather step');
 
   function runStepper(draftIntensity, confirmState, redPendingOverride) {
     const win = makeDefaultSandboxWindow();
@@ -8727,7 +8695,6 @@ tester.group('Group 24-D9b — weather step severity tint: red for RED hazards, 
     win.localStorage.setItem('td_active_trip_confirm_state',
       JSON.stringify(confirmState || { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
     if (redPendingOverride === false) {
-      // Force the ack seam off so MED-only runs don't trip the RED gate.
       sandbox.window.atHasRedHazards = function () { return false; };
       sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
     } else if (redPendingOverride === true) {
@@ -8759,32 +8726,34 @@ tester.group('Group 24-D9b — weather step severity tint: red for RED hazards, 
     return { steps: steps, sandbox: sandbox };
   }
 
-  // 1) RED hazard pending (intensity high) → warn-red on the weather step.
+  // RED hazard pending → no warning tint on the weather step.
   let r = runStepper('high');
-  tester.assert(r.steps.weather.className.indexOf('warn-red') !== -1 && r.steps.weather.className.indexOf('active') !== -1,
-    'unconfirmed RED → weather step carries warn-red + active (got "' + r.steps.weather.className + '")');
+  tester.assert(r.steps.weather.className.indexOf('warn-red') === -1 && r.steps.weather.className.indexOf('warn-amber') === -1
+    && r.steps.weather.className.indexOf('active') !== -1,
+    'unconfirmed RED → weather step stays neutral active (got "' + r.steps.weather.className + '")');
 
-  // 2) MED-only advisory (intensity mod, no RED) → warn-amber, never warn-red.
+  // MED-only advisory → no warning tint.
   r = runStepper('mod', null, false);
-  tester.assert(r.steps.weather.className.indexOf('warn-amber') !== -1 && r.steps.weather.className.indexOf('warn-red') === -1,
-    'unconfirmed MED-only → weather step carries warn-amber, not warn-red (got "' + r.steps.weather.className + '")');
+  tester.assert(r.steps.weather.className.indexOf('warn-red') === -1 && r.steps.weather.className.indexOf('warn-amber') === -1
+    && r.steps.weather.className.indexOf('active') !== -1,
+    'unconfirmed MED-only → weather step stays neutral active (got "' + r.steps.weather.className + '")');
 
-  // 3) No advisories (intensity low) → no tint, plain active blue.
+  // No advisories → plain active.
   r = runStepper('low', null, false);
   tester.assert(r.steps.weather.className.indexOf('warn-red') === -1 && r.steps.weather.className.indexOf('warn-amber') === -1
     && r.steps.weather.className.indexOf('active') !== -1,
-    'no advisories → weather step stays plain active blue (got "' + r.steps.weather.className + '")');
+    'no advisories → weather step stays plain active (got "' + r.steps.weather.className + '")');
 
-  // 4) Forecast CONFIRMED (even with warnings) → tint cleared, blue active.
+  // Forecast confirmed → still neutral active.
   r = runStepper('high', { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
   tester.assert(r.steps.weather.className.indexOf('warn-red') === -1 && r.steps.weather.className.indexOf('warn-amber') === -1
     && r.steps.weather.className.indexOf('active') !== -1,
-    'confirmed forecast → weather step returns to plain active blue, tint cleared (got "' + r.steps.weather.className + '")');
+    'confirmed forecast → weather step stays neutral active (got "' + r.steps.weather.className + '")');
 
-  // 5) Live/complete trips never tint the Brief node.
+  // Live/complete trips never tint the Brief node.
   r = runStepper('high', { weatherConfirmed: true, packedComplete: true, tripState: 'active' });
   tester.assert(r.steps.weather.className.indexOf('warn-red') === -1 && r.steps.weather.className.indexOf('warn-amber') === -1,
-    'live trip → Brief node carries no warning tint (tint is pre-deploy-only)');
+    'live trip → Brief node carries no warning tint');
 });
 
 tester.group('Group 24-D9c — RED hazards open the warnings dialog even before the Gear Inventory fragment loads', function () {

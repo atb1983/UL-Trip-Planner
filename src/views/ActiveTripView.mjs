@@ -9027,7 +9027,7 @@ function atHydrateStepper(canvas) {
     if (!rm) continue;
     if (rm.style) rm.style.display = '';
     if (typeof rm.removeAttribute === 'function') rm.removeAttribute('aria-hidden');
-    rm.className = 'ha-step ' + def.cls + (def.key === 'weather' && wxTint ? ' ' + wxTint : '');
+    rm.className = 'ha-step ' + def.cls;
     rm.setAttribute('title', def.stateTip ? def.title + ' · ' + def.stateTip : def.title);
     // The accessible name always leads with the roadmap STATE; when the visible
     // line shows the destination instead, that is appended — never repeated.

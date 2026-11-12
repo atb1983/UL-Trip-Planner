@@ -6045,83 +6045,9 @@
   .ha-step[data-rm-step="weather"].active .ha-si {
     filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent, #06b6d4) 80%, transparent));
   }
-  /* Weather-step severity tint (user request): while the forecast is
-     UNCONFIRMED the active Brief milestone mirrors the advisory severity —
-     amber for yellow (MED) advisories, red for serious (RED) hazards that
-     still need review. These rules outrank the blue .active tint above
-     (later in source, same specificity + extra class) so the milestone
-     reads at a glance; confirming the briefing drops the class and the
-     blue .active treatment returns. */
-  .ha-step[data-rm-step="weather"].active.warn-amber {
-    background: linear-gradient(180deg,
-      color-mix(in srgb, #f59e0b 26%, transparent) 0%,
-      color-mix(in srgb, #f59e0b 8%, transparent) 100%);
-    border-color: color-mix(in srgb, #f59e0b 66%, transparent);
-    box-shadow: 0 0 18px color-mix(in srgb, #f59e0b 30%, transparent);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-amber .ha-sl {
-    color: #fbbf24;
-    text-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-amber .ha-si {
-    filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.8));
-  }
-  .ha-step[data-rm-step="weather"].active.warn-amber .ha-index {
-    color: #fbbf24;
-    border-color: color-mix(in srgb, #f59e0b 65%, transparent);
-    box-shadow: 0 0 6px rgba(245, 158, 11, 0.35);
-  }
-  /* The severity tint must be TOTAL: the milestone node disc, the state
-     sub-line, and the "you are here" bottom accent bar all stay blue via
-     the generic .active rules — override every one of them so a warning-
-     tinted Brief step has zero blue left (user request). */
-  .ha-step[data-rm-step="weather"].active.warn-amber .ha-node {
-    background: linear-gradient(135deg, rgba(245,158,11,0.34), rgba(245,158,11,0.12));
-    border-color: #f59e0b;
-    color: #fbbf24;
-    box-shadow: 0 0 14px rgba(245,158,11,0.40);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-amber .ha-ss {
-    color: #fbbf24;
-    text-shadow: 0 0 10px rgba(245,158,11,0.40);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-amber::after {
-    background: #f59e0b;
-    box-shadow: 0 0 8px rgba(245,158,11,0.60);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-red {
-    background: linear-gradient(180deg,
-      color-mix(in srgb, #ef4444 26%, transparent) 0%,
-      color-mix(in srgb, #ef4444 8%, transparent) 100%);
-    border-color: color-mix(in srgb, #ef4444 66%, transparent);
-    box-shadow: 0 0 18px color-mix(in srgb, #ef4444 30%, transparent);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-red .ha-sl {
-    color: #f87171;
-    text-shadow: 0 0 10px rgba(239, 68, 68, 0.45);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-red .ha-si {
-    filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.8));
-  }
-  .ha-step[data-rm-step="weather"].active.warn-red .ha-index {
-    color: #f87171;
-    border-color: color-mix(in srgb, #ef4444 65%, transparent);
-    box-shadow: 0 0 6px rgba(239, 68, 68, 0.35);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-red .ha-node {
-    background: linear-gradient(135deg, rgba(239,68,68,0.34), rgba(239,68,68,0.12));
-    border-color: #ef4444;
-    color: #f87171;
-    box-shadow: 0 0 14px rgba(239,68,68,0.40);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-red .ha-ss {
-    color: #f87171;
-    text-shadow: 0 0 10px rgba(239,68,68,0.40);
-  }
-  .ha-step[data-rm-step="weather"].active.warn-red::after {
-    background: #ef4444;
-    box-shadow: 0 0 8px rgba(239,68,68,0.60);
-  }
+  /* Weather step (Brief) keeps its neutral active styling; warning severity
+     is communicated by the warning badge/button and advisory surfaces rather
+     than recoloring the step itself. */
   /* Weather warning badge on the Brief step chip — anchored to the top-right
      corner of the step button, hidden once the user confirms the forecast.
      Red warnings read as SEVERE; yellow ones are CAUTION/advice. */
