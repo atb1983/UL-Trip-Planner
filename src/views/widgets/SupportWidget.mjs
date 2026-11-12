@@ -31,7 +31,7 @@
   var SUPPORT_MINI = '<div class="widget-mini-preview">'
     + '<span style="font-size:15px;" aria-hidden="true">☕</span>'
     + '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</span>'
-    + '<a class="ul-cta ul-cta--ghost ul-cta--sm" href="https://www.buymeacoffee.com/tripdialed" target="_blank" rel="noopener noreferrer" data-i18n="dashboard.widget.support.cta">☕ Buy a Coffee</a>'
+    + '<a class="ul-cta ul-cta--ghost ul-cta--sm" href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" data-i18n="dashboard.widget.support.cta">☕ Buy a Coffee</a>'
     + '</div>';
 
   var TEMPLATE = (function () {
@@ -43,7 +43,7 @@
       +   '<p class="spt-sub" data-i18n="dashboard.widget.support.body">Help us keep building the best ultralight trip planner.</p>'
       +   '<a class="spt-cta" id="dash-support-link" data-i18n="dashboard.widget.support.cta" '
       +     'target="_blank" rel="noopener noreferrer" '
-      +     'href="https://www.buymeacoffee.com/tripdialed">☕ Buy a Coffee</a>'
+      +     'href="https://www.buymeacoffee.com/atb1983">☕ Buy a Coffee</a>'
       + '</div>';
     return '<style>' + SUPPORT_CSS + '</style>' + window.BaseWidget.container(h + SUPPORT_MINI + body, 'support-widget', { labelledBy: 'sup-title' });
   })();

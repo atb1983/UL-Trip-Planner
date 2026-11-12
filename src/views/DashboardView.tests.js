@@ -3374,7 +3374,7 @@ function minimalI18nDict() {
     'dashboard.inspector.tips.pill': { en: 'Pro Tips', es: 'Consejos Pro' },
     'dashboard.inspector.sponsor.title': { en: 'Support the project', es: 'Apoya el proyecto' },
     'dashboard.inspector.sponsor.body': { en: 'Buy us a coffee', es: 'Cómpranos un café' },
-    'dashboard.inspector.sponsor.url': { en: 'https://buymeacoffee.com', es: 'https://buymeacoffee.com' },
+    'dashboard.inspector.sponsor.url': { en: 'https://www.buymeacoffee.com/atb1983', es: 'https://www.buymeacoffee.com/atb1983' },
     'dashboard.inspector.sponsor.cta': { en: 'Sponsor', es: 'Patrocinar' },
   };
 }
