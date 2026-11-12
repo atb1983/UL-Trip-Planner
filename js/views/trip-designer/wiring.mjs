@@ -400,6 +400,73 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           packWeight: state.packWeight || 0,
           savedAt: new Date().toISOString(),
         };
+        // Derive a best-effort itinerary schedule from start/duration/route when
+        // no explicit schedule was provided (overnight is calculated from duration
+        // and start date). Keeps surfaces consistent without requiring authoring yet.
+        try {
+          if (!draft.itinerarySchedule) {
+            var _deriveSched = null;
+            if (typeof window !== 'undefined' && window.TripItinerarySchedule && typeof window.TripItinerarySchedule.deriveItinerarySchedule === 'function') {
+              _deriveSched = window.TripItinerarySchedule.deriveItinerarySchedule(draft);
+            }
+            if (!_deriveSched) {
+              var _dToIso = function(ms){ try{ if(!(ms>0)||!isFinite(ms)) return null; var d=new Date(ms); if(isNaN(d.getTime())) return null; var p2=function(n){return (n<10?'0':'')+n;}; return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())+':00'; }catch(_){return null;} };
+              var _dStart = 0;
+              try {
+                var _ds = String(draft.startDate||'').trim(), _dt = String(draft.startTime||'').trim();
+                if (/^\d{4}-\d{2}-\d{2}$/.test(_ds)) { var _diso=_ds+'T'+(/^\d{1,2}:\d{2}/.test(_dt)?(_dt.length===4?'0'+_dt:_dt):'00:00')+':00'; var _dms=Date.parse(_diso); if(isFinite(_dms)) _dStart=_dms; }
+                if (!(_dStart>0)) { var _dms2=Date.parse(_ds); if(isFinite(_dms2)) _dStart=_dms2; }
+              } catch(_){}
+              if (_dStart > 0) {
+                var _dOver = (draft.durationSource === 'overnight' || draft.tripType === 'overnight' || draft.duration === 'overnight');
+                if (!_dOver) {
+                  var _ddays = Number(draft.durationDays);
+                  if (_ddays > 0 && _ddays < 1 && draft.startDate) {
+                    try { var _dss=new Date(draft.startDate); if(!isNaN(_dss.getTime())) { var _dee=new Date(_dss.getTime()+Math.round(_ddays*1440)*60000); var _same=_dee.getFullYear()===_dss.getFullYear()&&_dee.getMonth()===_dss.getMonth()&&_dee.getDate()===_dss.getDate(); _dOver=!_same && _dee.getHours()>=4 && _dee.getHours()<12; } } catch(_){}
+                  }
+                }
+                var _dDur = Number(draft.durationDays); if(!(_dDur>0)) _dDur=1;
+                var _dEnd = _dStart + (_dOver ? Math.max(_dDur,1) : Math.max(1, Math.round(_dDur))) * 86400000;
+                var _dWps = (draft.route && Array.isArray(draft.route.waypoints)) ? draft.route.waypoints : [];
+                var _dStops = [];
+                var _dTotalKm = Number(draft.route && draft.route.distance != null ? draft.route.distance : draft.distance);
+                var _dTotalSec = Number(draft.route && draft.route.duration);
+                if (!(_dTotalSec>0) && _dTotalKm>0) _dTotalSec = (_dTotalKm/4.5)*3600;
+                if (_dWps.length) {
+                  for (var _di=0; _di<_dWps.length; _di++) {
+                    var _dwp=_dWps[_di]||{}; var _frac=_dWps.length<=1?0:(_di/(_dWps.length-1));
+                    var _at=(_dTotalSec>0)?(_dStart+_frac*_dTotalSec*1000):(_di===0?_dStart:(_di===_dWps.length-1?_dEnd:0));
+                    var _kind=_di===0?'start':(_di===_dWps.length-1?'destination':'stop');
+                    var _e={ waypointId:String(_dwp.id||('wp-'+_di)), index:_di, name:String(_dwp.name||(_kind==='start'?'Start':(_kind==='destination'?'Destination':'Stop'))), kind:_kind, plannedDepartureAt:null, plannedArrivalAt:null, dayIndex:0, notes:'' };
+                    if (_di===0) _e.plannedDepartureAt=_dToIso(_dStart);
+                    else if (_di===_dWps.length-1) _e.plannedArrivalAt=_dToIso(_at||_dEnd||_dStart);
+                    else if (_at>0) { _e.plannedArrivalAt=_dToIso(_at); _e.plannedDepartureAt=_dToIso(_at); }
+                    _dStops.push(_e);
+                  }
+                } else {
+                  var _oname = String(draft.originName||draft.origin||'Start');
+                  _dStops.push({ waypointId:'wp-0', index:0, name:_oname, kind:'start', plannedDepartureAt:_dToIso(_dStart), plannedArrivalAt:null, dayIndex:0, notes:'' });
+                  if (draft.destination || draft.destinationName) _dStops.push({ waypointId:'wp-1', index:1, name:String(draft.destinationName||draft.destination||'Destination'), kind:'destination', plannedDepartureAt:null, plannedArrivalAt:_dToIso(_dEnd||_dStart), dayIndex:0, notes:'' });
+                  else _dStops.push({ waypointId:'wp-return', index:1, name:_oname, kind:'return', plannedDepartureAt:null, plannedArrivalAt:_dToIso(_dEnd||_dStart), dayIndex:0, notes:'' });
+                }
+                var _dCamps = [];
+                var _multi = _dOver || Number(draft.durationDays) > 1;
+                if (_multi && _dStart>0 && _dEnd>_dStart) {
+                  var _nights = _dOver ? 1 : Math.max(1, Math.round((_dEnd-_dStart)/86400000));
+                  for (var _n=0; _n<_nights; _n++) {
+                    var _dayS=_dStart+_n*86400000;
+                    var _arr=_dayS+18*3600000;
+                    var _dep=_dayS+24*3600000+7*3600000;
+                    if (_dep>_dEnd) _dep=0;
+                    _dCamps.push({ nightIndex:_n, dayIndex:_n, waypointId:'', name:_nights===1?'Overnight camp':('Camp night '+(_n+1)), plannedArriveBy:_dToIso(_arr), plannedDepartAt:_dep?_dToIso(_dep):null, notes:'Derived from duration and start date' });
+                  }
+                }
+                if (_dStops.length || _dCamps.length) _deriveSched = { version:1, stops:_dStops, overnightCamps:_dCamps, _derived:true };
+              }
+            }
+            if (_deriveSched && typeof _deriveSched === 'object') draft.itinerarySchedule = _deriveSched;
+          }
+        } catch (_) { /* best-effort derivation */ }
         // Each intermediate stop keeps its COORDINATES, not just its label:
         // `destinations` carries display labels only, so without these keys an
         // edit round-trip (and the Active Trip's itinerary synthesis) lost

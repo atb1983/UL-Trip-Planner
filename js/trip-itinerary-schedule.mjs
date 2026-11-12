@@ -145,6 +145,132 @@ export function formatScheduleDateTime(value) {
   return formatScheduleTime(s);
 }
 
-var api = { readTripItinerarySchedule, scheduleStopForWaypoint, scheduleCampForWaypoint, formatScheduleTime, formatScheduleDateTime };
+
+
+function _toIsoLocal(ms) {
+  try {
+    if (!(ms > 0) || !isFinite(ms)) return null;
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return null;
+    var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':00';
+  } catch (_) { return null; }
+}
+
+function _parseStartMs(draft) {
+  if (!draft || !draft.startDate) return 0;
+  var s = String(draft.startDate).trim();
+  var t = String(draft.startTime || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    var iso = s + 'T' + (/^\d{1,2}:\d{2}/.test(t) ? (t.length === 4 ? '0'+t : t) : '00:00') + ':00';
+    var ms = Date.parse(iso);
+    if (isFinite(ms)) return ms;
+  }
+  var ms2 = Date.parse(s);
+  return isFinite(ms2) ? ms2 : 0;
+}
+
+function _isOvernightDraft(draft) {
+  if (!draft || typeof draft !== 'object') return false;
+  if (draft.durationSource === 'overnight' || draft.tripType === 'overnight' || draft.duration === 'overnight' || draft.isOvernight || draft.stayOvernight) return true;
+  var days = Number(draft.durationDays);
+  if (!(days > 0 && days < 1) || !draft.startDate) return false;
+  var start = new Date(draft.startDate);
+  if (isNaN(start.getTime())) return false;
+  var end = new Date(start.getTime() + Math.round(days * 1440) * 60000);
+  var sameDay = end.getFullYear() === start.getFullYear() && end.getMonth() === start.getMonth() && end.getDate() === start.getDate();
+  return !sameDay && end.getHours() >= 4 && end.getHours() < 12;
+}
+
+function _tripEndMs(draft, startMs) {
+  if (!(startMs > 0)) return 0;
+  var dur = Number(draft && draft.durationDays);
+  if (!(dur > 0)) dur = 1;
+  if (_isOvernightDraft(draft)) dur = Math.max(dur, 1);
+  else dur = Math.max(1, Math.round(dur));
+  var endMs = startMs + dur * 86400000;
+  return isFinite(endMs) ? endMs : 0;
+}
+
+function _routeWaypoints(draft) {
+  var wps = [];
+  try {
+    var route = draft && draft.route && typeof draft.route === 'object' ? draft.route : null;
+    if (route && Array.isArray(route.waypoints) && route.waypoints.length) wps = route.waypoints.slice();
+  } catch (_) {}
+  return wps;
+}
+
+export function deriveItinerarySchedule(draft) {
+  if (!_isObj(draft)) return null;
+  var startMs = _parseStartMs(draft);
+  if (!(startMs > 0)) return null;
+  var endMs = _tripEndMs(draft, startMs);
+  var wps = _routeWaypoints(draft);
+  var route = draft.route || null;
+  var totalKm = _num(route && route.distance != null ? route.distance : draft.distance);
+  var totalSec = _num(route && route.duration);
+  if (!(totalSec > 0) && totalKm > 0) totalSec = (totalKm / 4.5) * 3600;
+  var stops = [];
+  if (wps.length) {
+    // crude proportional timing by index when legs unavailable
+    for (var i = 0; i < wps.length; i++) {
+      var wp = wps[i] || {};
+      var frac = (wps.length <= 1) ? 0 : (i / (wps.length - 1));
+      var atMs = (totalSec > 0) ? (startMs + frac * totalSec * 1000) : (i === 0 ? startMs : (i === wps.length - 1 && endMs > startMs ? endMs : 0));
+      var kind = (i === 0) ? 'start' : (i === wps.length - 1 ? 'destination' : 'stop');
+      var wpId = _str(wp.id) || ('wp-' + i);
+      var entry = { waypointId: wpId, index: i, name: _str(wp.name) || (kind === 'start' ? 'Start' : (kind === 'destination' ? 'Destination' : ('Stop ' + (i+1)))), kind: kind, plannedDepartureAt: null, plannedArrivalAt: null, dayIndex: 0, notes: '' };
+      if (i === 0) {
+        entry.plannedDepartureAt = _toIsoLocal(startMs);
+      } else if (i === wps.length - 1) {
+        entry.plannedArrivalAt = _toIsoLocal(atMs || endMs || startMs);
+      } else {
+        if (atMs > 0) {
+          entry.plannedArrivalAt = _toIsoLocal(atMs);
+          entry.plannedDepartureAt = _toIsoLocal(atMs);
+        }
+      }
+      stops.push(entry);
+    }
+  } else {
+    // minimal start/return for simple trips
+    var originName = _str(draft.originName || draft.origin || 'Start');
+    stops.push({ waypointId: 'wp-0', index: 0, name: originName, kind: 'start', plannedDepartureAt: _toIsoLocal(startMs), plannedArrivalAt: null, dayIndex: 0, notes: '' });
+    if (draft.destination || draft.destinationName) {
+      stops.push({ waypointId: 'wp-1', index: 1, name: _str(draft.destinationName || draft.destination || 'Destination'), kind: 'destination', plannedDepartureAt: null, plannedArrivalAt: _toIsoLocal(endMs || startMs), dayIndex: 0, notes: '' });
+    } else {
+      stops.push({ waypointId: 'wp-return', index: 1, name: originName, kind: 'return', plannedDepartureAt: null, plannedArrivalAt: _toIsoLocal(endMs || startMs), dayIndex: 0, notes: '' });
+    }
+  }
+
+  var overnightCamps = [];
+  var overnight = _isOvernightDraft(draft) || Number(draft.durationDays) > 1;
+  if (overnight && startMs > 0 && endMs > startMs) {
+    // Derive camp nights from duration/start: at least one camp for overnight/multi-day.
+    var nights = Math.max(1, Math.round((endMs - startMs) / 86400000));
+    if (_isOvernightDraft(draft)) nights = 1;
+    for (var n = 0; n < nights; n++) {
+      var dayStart = startMs + n * 86400000;
+      var arriveBy = dayStart + 18 * 3600000; // heuristic evening pitch-by
+      var departNext = dayStart + 24 * 3600000 + 7 * 3600000; // heuristic next morning
+      if (departNext > endMs) departNext = 0;
+      overnightCamps.push({
+        nightIndex: n,
+        dayIndex: n,
+        waypointId: '',
+        name: nights === 1 ? 'Overnight camp' : ('Camp night ' + (n + 1)),
+        plannedArriveBy: _toIsoLocal(arriveBy),
+        plannedDepartAt: departNext ? _toIsoLocal(departNext) : null,
+        notes: 'Derived from duration and start date'
+      });
+    }
+  }
+
+  if (!stops.length && !overnightCamps.length) return null;
+  return { version: 1, stops: stops, overnightCamps: overnightCamps, _derived: true };
+}
+
+var api = { readTripItinerarySchedule, scheduleStopForWaypoint, scheduleCampForWaypoint, formatScheduleTime, formatScheduleDateTime, deriveItinerarySchedule };
 try { if (typeof window !== 'undefined') window.TripItinerarySchedule = api; } catch (_) {}
 export default api;
