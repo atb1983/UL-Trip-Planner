@@ -31,7 +31,14 @@
    • No background-attachment:fixed — known to cause repaint jank on mobile
      Safari/Chrome; the app uses no-fixed everywhere except the deferred
      src/views/DialogSavedLocation.html:31 sibling (Phase 97 cleanup — see §11.5). */  body {
-    font-family: 'Inter', "Segoe UI", system-ui, -apple-system, sans-serif;
+    /* The system EMOJI families are named explicitly, last. Inter now loads
+       (it did not before the WOFF2 format fix), so it is the font every glyph
+       is requested from first; when it has no pictograph the engine walks the
+       rest of the list, and a generic `sans-serif` can land on a TEXT font and
+       draw the platform's boxed-hex last resort. Naming the emoji fonts keeps
+       emoji rendering through the emoji font regardless of which text family
+       wins the stack. */
+    font-family: 'Inter', "Segoe UI", system-ui, -apple-system, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
     background: transparent;
   color: var(--text);
   padding: 15px 5px;
