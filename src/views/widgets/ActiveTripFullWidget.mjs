@@ -4621,6 +4621,18 @@ function mountActiveTripFull(slotEl, props) {
                     _nextTags.push('⛺ ' + _t('widget.activeTrip.route.camp', 'Camp'));
                   }
                 } catch (_) {}
+                var _nextEtaLbl = '';
+                try {
+                  if (!_isRound && _plannedStartLbl && routeDist != null && routeDist > 0 && _legDistances && _legDistances[_currentWpIdx] != null) {
+                    var _etaStartMs = (_rtWin && _rtWin.startMs) ? _rtWin.startMs : 0;
+                    var _etaRouteDurSec = (route && typeof route.duration === 'number' && isFinite(route.duration) && route.duration > 0) ? route.duration : 0;
+                    if (!_etaRouteDurSec && routeDist > 0) _etaRouteDurSec = (routeDist / 4.5) * 3600;
+                    if (_etaStartMs && _etaRouteDurSec > 0) {
+                      var _etaFrac = Math.max(0, Math.min(1, _legDistances[_currentWpIdx] / routeDist));
+                      _nextEtaLbl = _atfReturnLabel(_etaStartMs + _etaFrac * _etaRouteDurSec * 1000);
+                    }
+                  }
+                } catch (_) { _nextEtaLbl = ''; }
                 _nextCard = '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
                   '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
                     '<span style="font-size:13px;">' + _typeIco + '</span>' +
@@ -4637,6 +4649,7 @@ function mountActiveTripFull(slotEl, props) {
                     (_isRound && _plannedReturnLbl && _rtDeparted ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _esc(_plannedReturnLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'planned return')) + '</div>' : '') +
                     (_isRound && _plannedStartLbl && !_rtDeparted ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _esc(_plannedStartLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'planned start')) + '</div>' : '') +
                     (!_isRound && _currentWpIdx === 0 && _plannedStartLbl ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _esc(_plannedStartLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'planned start')) + '</div>' : '') +
+                    (!_isRound && _currentWpIdx > 0 && _nextEtaLbl ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">~ ' + _esc(_nextEtaLbl) + '</span> ETA</div>' : '') +
                   '</div>' +
                   '<button type="button" id="atf-route-checkin" data-atf-wp-idx="' + _currentWpIdx + '" ' +
                     'style="width:100%; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
