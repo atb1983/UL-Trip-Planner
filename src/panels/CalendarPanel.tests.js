@@ -1647,10 +1647,12 @@ async function runNumericFieldTests(t) {
   // The ▾ reads as the control that opens the picker, not as a stray glyph: its
   // own disc, edge and the secondary text colour (user request: "make the
   // chevron more obvious").
-  t.assert(rule('.cp-metric-pill-pick').indexOf('width: 26px') !== -1
+  t.assert(rule('.cp-metric-pill-pick').indexOf('width: 30px') !== -1
     && rule('.cp-metric-pill-pick').indexOf('background: rgba(255, 255, 255, 0.06)') !== -1
     && rule('.cp-metric-pill-pick').indexOf('border: 1px solid rgba(148, 163, 184, 0.28)') !== -1,
     'the ▾ trigger has its own surface and edge');
+  t.assert(rule('.cp-metric-pill').indexOf('min-height: 44px') !== -1,
+    'the pill is a 44px tap target, not a 40px sliver');
   t.assert(rule('.cp-metric-pill-pick').indexOf('border-radius: 999px') !== -1,
     'and it is a disc, matching the pill it sits in');
 }
