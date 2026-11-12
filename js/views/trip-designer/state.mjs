@@ -308,7 +308,7 @@ globalThis.WHERE_TEMPLATE = `
                  line, so straight-line numbers can't be mistaken for a routed
                  measurement. Filled by tdRefreshRouteDetailsCard from the shared
                  RouteUiHelpers.routeStatsAreEstimated rule. -->
-            <span class="td-route-stat td-route-est" data-bind="td-route-detail-est" title="Estimated — no calculated route yet" hidden>≈ Estimated</span>
+            <span class="td-route-stat td-route-est" data-bind="td-route-detail-est" title="Distance and elevation are estimated — no calculated route yet" hidden>≈ Distance &amp; elevation estimated</span>
             <span class="td-route-stat" id="td-route-detail-ascent"></span>
             <span class="td-route-detail-status" id="td-route-detail-status" data-detail-route-status hidden>
               <!-- 📋 (not the retired checkmark SVG): the SAME calculated
@@ -845,6 +845,9 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
 
     <div class="td-env-band td-env-band--forecast" data-env-band="forecast" data-env-band-needs="td-env-loc-row td-env-day-row">
       <div class="td-env-band-more">
+        <div class="td-env-band-cap td-env-range-cap">
+          <span class="td-env-band-lbl" data-i18n="designer.env.tripWindow">Trip window</span>
+        </div>
     <!-- Trip range (user request): placed above the Locations band so the trip
          window is visible before location/forecast details. Filled by
          tdEnvRenderTripRange; hidden until a start date + duration exist. -->
