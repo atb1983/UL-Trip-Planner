@@ -397,13 +397,14 @@
     var showThumb = thumb && (!heroPhoto || thumb !== heroPhoto);
     if (!hasSummary && !hasWiki && !showThumb) return '';
     var wikiLabel = _t('placeDetails.openWikipedia', 'Wikipedia') + ' ↗';
-    var title = place.name || _t('placeDetails.aboutPlace', 'About this place');
     return '<div class="location-detail-about" style="margin:10px 14px 0;padding:12px;border:1px solid rgba(255,255,255,0.08);border-radius:12px;background:rgba(255,255,255,0.03);">' +
       '<div class="location-detail-about-label" style="font:700 10px/1.2 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:8px;">' + _escPh(_t('placeDetails.aboutPlace', 'About this place')) + '</div>' +
       '<div style="display:flex;gap:12px;align-items:flex-start;">' +
         (showThumb ? '<img src="' + _escPh(thumb) + '" alt="" loading="lazy" style="width:84px;height:84px;object-fit:cover;border-radius:10px;flex:0 0 auto;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.25);">' : '') +
         '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:6px;">' +
-          '<div style="font:800 13px/1.3 Sora,Inter,sans-serif;color:var(--text-primary,#f8fafc);">' + _escPh(title) + '</div>' +
+          // No name heading here: the sheet header above already names the
+          // place, and repeating it made the card read as two stacked titles
+          // (user report: "remove duplication").
           (hasSummary ? '<div style="font:500 12px/1.55 Inter,sans-serif;color:var(--text-secondary,#94a3b8);">' + _escPh(place.extract) + '</div>' : '<div style="font:500 12px/1.5 Inter,sans-serif;color:var(--text-tertiary,#64748b);">' + _escPh(_t('placeDetails.noSummary', 'No description available yet.')) + '</div>') +
           (hasWiki ? '<a href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" style="font:700 11px/1.2 Inter,sans-serif;color:var(--accent,#06b6d4);text-decoration:none;">' + _escPh(wikiLabel) + '</a>' : '') +
         '</div>' +
@@ -441,12 +442,14 @@
         (place.category ? '<div class="panel-loc-badge">' + _escPh(place.category) + '</div>' : '') +
       '</div>';
     } else {
-      var ico = place.isHome ? '🏠' : '📍';
-      heroHtml = '<div class="panel-loc-preview location-detail-hero" style="background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.10));height:120px;margin-bottom:0;display:flex;align-items:center;justify-content:center;font-size:34px;">' +
-        '<span>' + ico + '</span>' +
-        (place.category ? '<div class="panel-loc-badge">' + _escPh(place.category) + '</div>' : '') +
-      '</div>';
+      // No photo → no hero. The sheet header already carries the icon and the
+      // place name, so a gradient block repeating the same 🏠 above it was
+      // pure duplication (user report) that pushed the wiki card down.
+      heroHtml = '';
     }
+    // The header icon is the identity ONLY when the hero does not already
+    // show it (a photo hero is the identity; two 🏠 was the duplication).
+    var headerIcon = heroHtml ? '' : (place.isHome ? '🏠' : '📍');
 
     var stats = [];
     if (place.coordText) {
@@ -475,7 +478,7 @@
 
     var detailOpts = {
       name: place.name,
-      icon: place.isHome ? '🏠' : '📍',
+      icon: headerIcon,
       categoryLabel: headerSub,
       heroHtml: heroHtml,
       stats: stats,
@@ -506,7 +509,7 @@
     // Fallback (no shared builder): minimal readable output preserving key content
     var fb = '<div class="fav-v2-detail location-detail" style="padding:14px;display:flex;flex-direction:column;gap:10px;">' +
       heroHtml +
-      '<div class="fav-v2-detail-header"><div class="fav-v2-detail-ico">' + (place.isHome ? '🏠' : '📍') + '</div><div><div class="fav-v2-detail-title">' + _escPh(place.name) + '</div>' +
+      '<div class="fav-v2-detail-header">' + (headerIcon ? '<div class="fav-v2-detail-ico">' + headerIcon + '</div>' : '') + '<div><div class="fav-v2-detail-title">' + _escPh(place.name) + '</div>' +
       (place.category ? '<div class="fav-v2-detail-loc">📍 ' + _escPh(place.category) + '</div>' : '') + '</div></div>' +
       metaHtml + aboutHtml;
     if (stats.length) {
@@ -640,6 +643,22 @@
     var wiki = (typeof window !== 'undefined') ? window.WikiService : null;
     if (!wiki || typeof wiki.getSummary !== 'function') return;
     var lang = _placeWikiLangPh();
+    // The label this card was handed is often the HOME store's name, which is
+    // lower-cased ("madrid") and may carry a region suffix ("Madrid, Spain").
+    // A lookup on that exact string is a miss, which is why the sheet showed no
+    // image or summary while the picker's card for the same place had both.
+    // Try the caller's name, the part before a comma, and a title-cased form.
+    var candidates = [];
+    function _addCandidate(v) {
+      v = String(v == null ? '' : v).trim();
+      if (!v || candidates.indexOf(v) !== -1) return;
+      candidates.push(v);
+    }
+    var baseName = String(place.name || '').trim();
+    _addCandidate(baseName);
+    _addCandidate(baseName.split(',')[0]);
+    _addCandidate(baseName.charAt(0).toUpperCase() + baseName.slice(1));
+    _addCandidate(baseName.split(',')[0].replace(/(^|\s)([a-z])/g, function (m, sp, ch) { return sp + ch.toUpperCase(); }));
     function _applyWikiData(data) {
       if (!data || !slotEl || !slotEl.isConnected) return false;
       var summary = {
@@ -653,14 +672,18 @@
       _bootPlaceMapPh(slotEl, next);
       return true;
     }
-    Promise.resolve(wiki.getSummary(place.name, lang)).then(function (data) {
-      if (_applyWikiData(data)) return null;
-      if (lang === 'en') return null;
-      return Promise.resolve(wiki.getSummary(place.name, 'en')).then(function (enData) {
-        _applyWikiData(enData);
-        return null;
-      });
-    }).catch(function () { /* the sheet stays usable without the extract */ });
+    function _tryCandidate(idx) {
+      if (idx >= candidates.length) return Promise.resolve(false);
+      return Promise.resolve(wiki.getSummary(candidates[idx], lang))
+        .then(function (data) {
+          if (_applyWikiData(data)) return true;
+          if (lang === 'en') return false;
+          return Promise.resolve(wiki.getSummary(candidates[idx], 'en')).then(_applyWikiData);
+        })
+        .catch(function () { return false; })
+        .then(function (applied) { return applied || _tryCandidate(idx + 1); });
+    }
+    _tryCandidate(0).catch(function () { /* the sheet stays usable without the extract */ });
   }
 
   function unmountPlaceDetails(slotEl) {

@@ -822,6 +822,9 @@ export class InspectorSlot {
       //     globalOpenWidgetFullPanel): the panel IS the full widget view
       //     already, so ⛶ would re-open the same full surface — user request
       //   • the Trail Invaders easter-egg game (it mounts fullscreen already)
+      //   • the Location Details card (`place-details`, user request): it is a
+      //     read-only card that already fits the drawer; there is no wider
+      //     version of it to expand into
       //   • the Set Location picker (user request): it is a compact form and
       //     the ONE thing in it worth enlarging — the inline map preview —
       //     already owns its own ⛶, which expands that same shared map into
@@ -840,7 +843,7 @@ export class InspectorSlot {
       const fullToggle = c.querySelector('[data-sheet-fullscreen]');
       if (fullToggle) {
         fullToggle.hidden = (panelId === 'space-invaders') || /Full$/.test(panelId)
-          || panelId === 'set-location';
+          || panelId === 'set-location' || panelId === 'place-details';
       }
       if (textEl) textEl.textContent = _sheetT('shell.sheet.title.' + panelId, TITLES[panelId]
         || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2'));
