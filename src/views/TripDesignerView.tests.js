@@ -6999,10 +6999,11 @@ async function runTests() {
       'designer-card header washes are token color-mixes (purple → cyan)');
     t.assert(/\.td-insp-card:hover \{[\s\S]*color-mix\(in srgb, var\(--td-accent, #06b6d4\) 30%, transparent\)/.test(htmlSrc),
       'td-insp-card hover accents follow the theme accent');
-    t.assert(/\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*linear-gradient\(135deg, #34d399 0%, var\(--td-success, #10b981\) 100%\)/.test(htmlSrc)
-      && /\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*color: #ffffff;/.test(htmlSrc)
-      && /\.td-sticky-deploy \.td-deploy-btn:hover \{[\s\S]*color-mix\(in srgb, var\(--td-success, #10b981\) 50%, transparent\)/.test(htmlSrc),
-      'td-sticky-deploy launch button follows the theme green accent (solid emerald gradient + green glow, white label)');
+    t.assert(/\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*linear-gradient\(135deg,[\s\S]*var\(--td-success, #10b981\)[\s\S]*\)/.test(htmlSrc)
+      && /\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*color:\s*#ecfdf5;/.test(htmlSrc)
+      && /\.td-sticky-deploy \.td-deploy-btn:hover \{[\s\S]*color-mix\(in srgb, var\(--td-success, #10b981\)/.test(htmlSrc)
+      && /\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*box-shadow:[\s\S]*color-mix\(in srgb, var\(--td-success, #10b981\)/.test(htmlSrc),
+      'td-sticky-deploy launch button follows the theme green accent (muted success gradient + subtle glow, light label)');
     t.assert(!/rgba\(6, 182, 212|rgba\(16, 185, 129|rgba\(167, 139, 250/.test(htmlSrc),
       'no hardcoded brand washes remain in the designer CSS');
     t.assert(!mjsSrc.includes('style.borderColor'),
