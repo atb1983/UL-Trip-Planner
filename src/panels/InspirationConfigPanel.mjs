@@ -25,12 +25,12 @@ function _cfgT(key, fallback) {
 }
 
 var _INSPIRATION_SOURCES = [
-  { key: 'celestial',  titleKey: 'panel.inspirationConfig.celestial.title', title: 'Celestial Windows',    icon: '🌌', descKey: 'panel.inspirationConfig.celestial.desc', desc: 'Meteor showers, eclipses, planetary alignments.', requiresPlugin: 'celestial' },
-  { key: 'moon',       titleKey: 'panel.inspirationConfig.moon.title', title: 'Moon Phases',          icon: '🌙', descKey: 'panel.inspirationConfig.moon.desc', desc: 'New & full moon ideas for dark-sky or night hikes.' },
-  { key: 'favorites',  titleKey: 'panel.inspirationConfig.favorites.title', title: 'Saved Favorites',      icon: '⭐', descKey: 'panel.inspirationConfig.favorites.desc', desc: 'Trips near spots you starred.', requiresPlugin: 'locations' },
-  { key: 'discovery',  titleKey: 'panel.inspirationConfig.discovery.title', title: 'Discovered Landmarks', icon: '🛰️', descKey: 'panel.inspirationConfig.discovery.desc', desc: 'New places the engine found nearby.', requiresPlugin: 'locations' },
   { key: 'activities', titleKey: 'panel.inspirationConfig.activities.title', title: 'Activity Ideas',       icon: '🥾', descKey: 'panel.inspirationConfig.activities.desc', desc: 'Distance + activity suggestions (walk, hike, cycle, run).' },
-  { key: 'savedRoutes', titleKey: 'panel.inspirationConfig.savedRoutes.title', title: 'Routes',        icon: '🗺️', descKey: 'panel.inspirationConfig.savedRoutes.desc', desc: 'Revisit routes you drew and saved from the Map panel.', requiresPlugin: 'map' }
+  { key: 'celestial',  titleKey: 'panel.inspirationConfig.celestial.title', title: 'Celestial Windows',    icon: '🌌', descKey: 'panel.inspirationConfig.celestial.desc', desc: 'Meteor showers, eclipses, planetary alignments.', requiresPlugin: 'celestial' },
+  { key: 'discovery',  titleKey: 'panel.inspirationConfig.discovery.title', title: 'Discovered Landmarks', icon: '🛰️', descKey: 'panel.inspirationConfig.discovery.desc', desc: 'New places the engine found nearby.', requiresPlugin: 'locations' },
+  { key: 'moon',       titleKey: 'panel.inspirationConfig.moon.title', title: 'Moon Phases',          icon: '🌙', descKey: 'panel.inspirationConfig.moon.desc', desc: 'New & full moon ideas for dark-sky or night hikes.' },
+  { key: 'savedRoutes', titleKey: 'panel.inspirationConfig.savedRoutes.title', title: 'Routes',        icon: '🗺️', descKey: 'panel.inspirationConfig.savedRoutes.desc', desc: 'Revisit routes you drew and saved from the Map panel.', requiresPlugin: 'map' },
+  { key: 'favorites',  titleKey: 'panel.inspirationConfig.favorites.title', title: 'Saved Favorites',      icon: '⭐', descKey: 'panel.inspirationConfig.favorites.desc', desc: 'Trips near spots you starred.', requiresPlugin: 'locations' }
   // Phase-155b PR-N: 'tips' (Mission Tips) removed from the config list — the
   // dedicated FloatingMissionTips widget manages its own toggle; it was never
   // part of inspSettings either (it checked localStorage.insp_tips directly).
