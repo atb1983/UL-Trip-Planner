@@ -1113,12 +1113,11 @@ function globalMountRail(container) {
       return '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>';
     };
 
-    // `opts.footerSlot` can suppress subtext for fixed-height footer items
-    // (e.g. Preferences). Footer tool tabs like Travel Helper keep their
-    // subtext in labels mode so the translated description remains visible.
+    // `opts.footerSlot` can suppress subtext for fixed-height footer items.
+    // Preferences now carries a concise subtext like other footer tabs.
     const tabHtmlFor = (tab, opts) => {
       const footerSlot = !!(opts && opts.footerSlot);
-      const subtext = footerSlot ? '' : _railSubtext(tab.id, tab.subtext || railSubtextByTab.get(tab.id) || '');
+      const subtext = (footerSlot && tab.id !== 'preferences') ? '' : _railSubtext(tab.id, tab.subtext || railSubtextByTab.get(tab.id) || '');
       const labelHtml = escapeRailText(_railTabLabel(tab));
       const subtextHtml = escapeRailText(subtext);
       // Visual divider rendered BEFORE tabs marked with separator:true.
