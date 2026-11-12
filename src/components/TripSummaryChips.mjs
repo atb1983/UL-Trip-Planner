@@ -507,8 +507,26 @@
   // Static markup — one hidden .trip-chip per canonical key. Surfaces
   // embed CHIP_TEMPLATE (or an equivalent static row) so syncChips can
   // hydrate in place without re-creating nodes.
+  // Glyph → stroke icon for the canonical chip marks. These sat in a 12px chip
+  // as font glyphs; an emoji-only codepoint (📅 U+1F4C5, 📍, 👤) needs a font
+  // that carries it, and a machine without one answers with the boxed hex code
+  // the calendar chip showed ("01F 4C5" — user report). `UL_ICONS.svg*` is a
+  // drawing, so no font stack can substitute a hex box for it. The emoji stays
+  // as a fallback for the window before the icon kit has loaded.
+  var CHIP_GLYPH_TO_SVG = { '📍': 'svgPin', '👤': 'svgUser', '📅': 'svgCalendar', '⏱': 'svgClock', '⏳': 'svgClock' };
+  function _chipSvg(name) {
+    var kit = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    return kit[name] || '';
+  }
+
   var CHIP_TEMPLATE = (function () {
-    var icons = { location: '📍', activity: '🏔️', crew: '👤', start: '📅', duration: '⏱' };
+    var icons = {
+      location: _chipSvg('svgPin') || '📍',
+      activity: '🏔️',
+      crew: _chipSvg('svgUser') || '👤',
+      start: _chipSvg('svgCalendar') || '📅',
+      duration: _chipSvg('svgClock') || '⏱'
+    };
     var s = '';
     for (var i = 0; i < CHIP_ORDER.length; i++) {
       var key = CHIP_ORDER[i];
@@ -519,7 +537,7 @@
     }
     // Optional rel chip (hidden until a surface passes values.rel).
     s += '<span class="trip-chip td-rng-chip td-rng-rel" data-chip="rel" hidden>' +
-      '<span class="trip-chip-ico" aria-hidden="true">⏳</span>' +
+      '<span class="trip-chip-ico" aria-hidden="true">' + (_chipSvg('svgClock') || '⏳') + '</span>' +
       '<span class="trip-chip-txt"></span>' +
       '</span>';
     return s;
@@ -544,10 +562,13 @@
       if (item) {
         var ico = chip.querySelector('.trip-chip-ico');
         if (ico) {
-          if (item.iconHtml) {
-            // Image icon (e.g. the Trip Dialer robot for a solo crew):
-            // innerHTML so the <img> survives textContent hydration.
-            if (ico.innerHTML !== undefined) ico.innerHTML = item.iconHtml;
+          // Image / inline-SVG icons (the Trip Dialer robot for a solo crew,
+          // and every canonical mark) go through innerHTML; a plain glyph the
+          // vocabulary has no SVG for keeps the textContent path.
+          var svgName = item.iconHtml ? '' : CHIP_GLYPH_TO_SVG[item.icon];
+          var icoHtml = item.iconHtml || (svgName ? _chipSvg(svgName) : '');
+          if (icoHtml) {
+            if (ico.innerHTML !== undefined) ico.innerHTML = icoHtml;
             else if (ico.textContent !== undefined) ico.textContent = item.icon;
           } else if (ico.textContent !== undefined) {
             ico.textContent = item.icon;
@@ -583,7 +604,11 @@
       }
       if (relItem) {
         var relIco = relChip.querySelector('.trip-chip-ico');
-        if (relIco && relIco.textContent !== undefined) relIco.textContent = relItem.icon;
+        var relSvg = _chipSvg('svgClock');
+        if (relIco) {
+          if (relSvg && relIco.innerHTML !== undefined) relIco.innerHTML = relSvg;
+          else if (relIco.textContent !== undefined) relIco.textContent = relItem.icon;
+        }
         var relTxt = relChip.querySelector('.trip-chip-txt');
         if (relTxt && relTxt.textContent !== undefined) relTxt.textContent = relItem.label;
         relChip.hidden = false;

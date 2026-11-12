@@ -114,7 +114,7 @@
 
     var trigger = popover
       ? '<button type="button" class="ttp-trigger" id="' + id('trigger') + '" aria-haspopup="dialog" aria-expanded="false" aria-label="'+_ttpT('tripTimePicker.pickStart','Pick a start time')+'">'
-          + '<span class="ttp-trigger-ico" aria-hidden="true">🕐</span>'
+          + '<span class="ttp-trigger-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '🕐') + '</span>'
           + '<span class="ttp-trigger-val" id="' + id('val') + '">' + h12.h12 + ':' + (value.split(':')[1] || '00') + ' ' + h12.ampm + '</span>'
           + '<span class="ttp-trigger-caret" aria-hidden="true">▾</span>'
         + '</button>'

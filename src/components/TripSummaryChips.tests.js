@@ -62,8 +62,17 @@ const fs = require('fs');
 const vm = require('vm');
 
 const src = fs.readFileSync(__dirname + '/TripSummaryChips.mjs', 'utf8');
+// The icon kit the app ships before any chip renders. Seeded so the test can
+// prove the marks are DRAWINGS, not the emoji glyphs a font may not carry.
 const sandbox = {
-  window: {},
+  window: {
+    UL_ICONS: {
+      svgPin: '<svg data-ico="pin" class="ul-ico-svg"></svg>',
+      svgUser: '<svg data-ico="user" class="ul-ico-svg"></svg>',
+      svgCalendar: '<svg data-ico="cal" class="ul-ico-svg"></svg>',
+      svgClock: '<svg data-ico="clock" class="ul-ico-svg"></svg>',
+    },
+  },
   console: console,
 };
 vm.createContext(sandbox);
@@ -87,7 +96,12 @@ function makeChipNode(key) {
     },
     querySelector: function (sel) {
       if (sel === '.trip-chip-ico') {
-        return { set textContent(v) { node._ico = v; }, get textContent() { return node._ico; } };
+        return {
+          set textContent(v) { node._ico = v; },
+          get textContent() { return node._ico; },
+          set innerHTML(v) { node._icoHtml = v; },
+          get innerHTML() { return node._icoHtml || ''; },
+        };
       }
       if (sel === '.trip-chip-txt') {
         return { set textContent(v) { node._txt = v; }, get textContent() { return node._txt; } };
@@ -126,6 +140,22 @@ tester.group('Group 1 — CHIP_ORDER follows the designer form (Where → What �
   tester.assert(TSC.CHIP_TEMPLATE.indexOf('data-chip="duration"') !== -1, 'template has the duration chip');
   tester.assert(TSC.CHIP_TEMPLATE.indexOf('trip-chip') !== -1, 'template chips use the shared .trip-chip chrome');
   tester.assert(TSC.CHIP_TEMPLATE.indexOf('hidden') !== -1, 'template chips ship hidden (no placeholder pills)');
+});
+
+// ─── Group 1-B: canonical marks are stroke SVG, never a font glyph ──────────
+// User report 2026-11-12: the calendar chip drew a boxed hex code ("01F 4C5")
+// on a machine without an emoji font. An emoji-only codepoint needs a font that
+// carries it; an inline SVG drawing does not, so the shared chip vocabulary now
+// hydrates its marks with `UL_ICONS.svg*`.
+
+tester.group('Group 1-B — canonical chip marks are inline SVG, not font glyphs', function () {
+  tester.assert(TSC.CHIP_TEMPLATE.indexOf('data-ico="cal"') !== -1, 'template start chip is inline SVG');
+  tester.assert(TSC.CHIP_TEMPLATE.indexOf('data-ico="pin"') !== -1, 'template location chip is inline SVG');
+  const { container, chips } = makeContainer();
+  TSC.syncChips(container, { location: 'Sierra', startDate: '2026-08-14T06:00', durationDays: 1 });
+  tester.assert((chips['start']._icoHtml || '').indexOf('data-ico="cal"') !== -1, 'hydrated start chip is inline SVG');
+  tester.assert((chips['location']._icoHtml || '').indexOf('data-ico="pin"') !== -1, 'hydrated location chip is inline SVG');
+  tester.assert((chips['duration']._icoHtml || '').indexOf('data-ico="clock"') !== -1, 'hydrated duration chip is inline SVG');
 });
 
 // ─── Group 2: buildChipList ──────────────────────────────────────────────────

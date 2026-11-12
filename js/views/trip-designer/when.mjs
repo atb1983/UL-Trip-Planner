@@ -169,13 +169,16 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   pillVal.innerHTML =
     customPrefix
     + '<span class="td-rng-start">'
-      + '<span class="td-rng-ico" aria-hidden="true">\u{1F4C5}</span>'
+      // Inline SVG, not the 📅 glyph: these marks sit in a 12px range pill, and
+      // an emoji-only codepoint on a machine without an emoji font draws the
+      // boxed hex code ("01F 4C5" — user report).
+      + '<span class="td-rng-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCalendar || '📅') + '</span>'
       + '<span class="td-rng-day">' + tdEscapeHtml(startDay) + '</span>'
       + (startTime ? '<span class="td-rng-time">' + tdEscapeHtml(startTime) + '</span>' : '')
     + '</span>'
     + '<span class="td-rng-arrow" aria-hidden="true">\u2192</span>'
     + '<span class="td-rng-end">'
-      + '<span class="td-rng-ico" aria-hidden="true">\u{1F3C1}</span>'
+      + '<span class="td-rng-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgFlag || '🏁') + '</span>'
       + '<span class="td-rng-day">' + tdEscapeHtml(endDay) + '</span>'
       + (endTime ? '<span class="td-rng-time">' + tdEscapeHtml(endTime) + '</span>' : '')
     + '</span>'
