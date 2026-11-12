@@ -143,6 +143,14 @@ function run() {
   t.assert(src.indexOf('function _applyDiscRadiusFilter') !== -1 &&
     src.indexOf('_applyDiscRadiusFilter(_readDiscoveryRadius())') !== -1,
     'scan radius is a render-level filter re-applied on every mount');
+  // 0 km is a real distance, not "unknown": with the `p.dist || 999` sentinel
+  // every sub-kilometre discovery carried 999 > max and was hidden at ALL
+  // radii, so the grid disagreed with the header's "discovered" count and the
+  // closest spots could never appear whatever radius was chosen.
+  t.assert(src.indexOf('(p.dist || 999)') === -1 &&
+    src.indexOf('function _distAttr(p)') !== -1 &&
+    (src.match(/_distAttr\(p\)/g) || []).length >= 2,
+    'grid cards and table rows pass distance through _distAttr, so 0 km stays 0');
   t.assert(src.indexOf("classList.toggle('disc-radius-hidden'") !== -1 &&
     src.indexOf('nextKm > prevKm') !== -1 &&
     src.indexOf("scanBtn.click()") !== -1,
