@@ -4685,41 +4685,92 @@ function mountActiveTripFull(slotEl, props) {
                     '</div>' +
                   '</div>';
                 };
-                for (var _ti = 0; _ti < _totalWps; _ti++) {
-                  var _tw = routeWps[_ti];
-                  var _isFirst = _ti === 0;
-                  var _isLastT = _ti === _totalWps - 1;
-                  var _isCurrent = _ti === _currentWpIdx;
-                  var _isDone = _ti < _currentWpIdx || _checkedIds[(_routeKey ? _routeKey + '-' : '') + _ti] || _checkedIds['wp-' + _ti];
-                  var _dotColor = _isDone ? '#10b981' : (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.15)');
-                  var _lineColor = _isDone ? '#10b981' : 'rgba(255,255,255,0.08)';
-                  var _ico = _isFirst ? '🚩' : (_isLastT ? '🏁' : '📍');
-                  var _dist = _legDistances[_ti] != null && _legDistances[_ti - 1] != null
-                    ? _fmtKm(_legDistances[_ti] - _legDistances[_ti - 1])
-                    : (_legDistances[_ti] != null && _ti === 0 ? _fmtKm(0) : '');
-                  _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
-                    '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
-                      '<div style="width:8px; height:8px; border-radius:50%; background:' + _dotColor + '; border:2px solid ' + (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +
-                      (_ti < _totalWps - 1 ? '<div style="width:2px; flex:1; background:' + _lineColor + '; margin:2px 0;"></div>' : '') +
-                    '</div>' +
-                    '<div style="padding-bottom:8px; min-width:0;">' +
-                      '<div style="display:flex; align-items:center; gap:5px;">' +
-                        '<span style="font-size:10px;">' + _ico + '</span>' +
-                        '<span style="font-size:10.5px; font-weight:' + (_isCurrent ? '800' : '600') + '; color:' + (_isCurrent ? '#fff' : (_isDone ? '#10b981' : '#94a3b8')) + ';">' + _esc(_tw.name) + '</span>' +
-                        (_isDone ? '<span style="font-size:9px; color:#10b981;">✓</span>' : '') +
+                if (_isRound && _totalWps === 1) {
+                  var _tw0 = routeWps[0] || {};
+                  var _departedNow = _checkedCount > 0;
+                  // Approximation for quick round trips: first check-in = departed/start.
+                  // A separate explicit return check-in record is not yet modeled in this pane.
+                  var _returnDoneNow = false;
+                  var _startPlanned = (_rtWin && _rtWin.startMs) ? _atfReturnLabel(_rtWin.startMs) : '';
+                  var _returnPlanned = (_rtWin && _rtWin.endMs) ? _atfReturnLabel(_rtWin.endMs) : '';
+                  var _steps = [
+                    {
+                      ico: '🚩',
+                      name: _t('widget.activeTrip.route.plannedStart', 'Planned start / check-in') + ': ' + (_tw0.name || ''),
+                      meta: _startPlanned,
+                      done: _departedNow,
+                      current: !_departedNow
+                    },
+                    {
+                      ico: '🏁',
+                      name: _t('widget.activeTrip.status.returnTo', 'Return to') + ' ' + (_tw0.name || ''),
+                      meta: _returnPlanned,
+                      done: _returnDoneNow,
+                      current: _departedNow && !_returnDoneNow
+                    }
+                  ];
+                  for (var _ri = 0; _ri < _steps.length; _ri++) {
+                    var _rs = _steps[_ri];
+                    var _rsLast = _ri === _steps.length - 1;
+                    var _rsDot = _rs.done ? '#10b981' : (_rs.current ? '#06b6d4' : 'rgba(255,255,255,0.15)');
+                    var _rsLine = _rs.done ? '#10b981' : 'rgba(255,255,255,0.08)';
+                    _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
+                      '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
+                        '<div style="width:8px; height:8px; border-radius:50%; background:' + _rsDot + '; border:2px solid ' + (_rs.current ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +
+                        (!_rsLast ? '<div style="width:2px; flex:1; background:' + _rsLine + '; margin:2px 0;"></div>' : '') +
                       '</div>' +
-                      '<div style="font-size:9px; color:#64748b; margin-top:1px;">' +
-                        _dist +
-                        (_tw.elev != null ? ' · ' + Math.round(_tw.elev) + ' m' : '') +
+                      '<div style="padding-bottom:8px; min-width:0;">' +
+                        '<div style="display:flex; align-items:center; gap:5px;">' +
+                          '<span style="font-size:10px;">' + _rs.ico + '</span>' +
+                          '<span style="font-size:10.5px; font-weight:' + (_rs.current ? '800' : '600') + '; color:' + (_rs.current ? '#fff' : (_rs.done ? '#10b981' : '#94a3b8')) + ';">' + _esc(_rs.name) + '</span>' +
+                          (_rs.done ? '<span style="font-size:9px; color:#10b981;">✓</span>' : '') +
+                        '</div>' +
+                        (_rs.meta ? '<div style="font-size:9px; color:#64748b; margin-top:1px;">' + _esc(_rs.meta) + '</div>' : '') +
                       '</div>' +
-                    '</div>' +
-                  '</div>';
-                  // The pause sits at the CURRENT stop — including the case
-                  // where that stop is the last one (the line is then omitted,
-                  // because nothing follows it).
-                  if (_brk && !_brkPlaced && _ti === _currentWpIdx) {
-                    _tml += _brkRow(_ti < _totalWps - 1);
-                    _brkPlaced = true;
+                    '</div>';
+                    // Show active break on the current/active leg (departure -> return).
+                    if (_brk && !_brkPlaced && _ri === (_departedNow ? 1 : 0)) {
+                      _tml += _brkRow(!_rsLast);
+                      _brkPlaced = true;
+                    }
+                  }
+                } else {
+                  for (var _ti = 0; _ti < _totalWps; _ti++) {
+                    var _tw = routeWps[_ti];
+                    var _isFirst = _ti === 0;
+                    var _isLastT = _ti === _totalWps - 1;
+                    var _isCurrent = _ti === _currentWpIdx;
+                    var _isDone = _ti < _currentWpIdx || _checkedIds[(_routeKey ? _routeKey + '-' : '') + _ti] || _checkedIds['wp-' + _ti];
+                    var _dotColor = _isDone ? '#10b981' : (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.15)');
+                    var _lineColor = _isDone ? '#10b981' : 'rgba(255,255,255,0.08)';
+                    var _ico = _isFirst ? '🚩' : (_isLastT ? '🏁' : '📍');
+                    var _dist = _legDistances[_ti] != null && _legDistances[_ti - 1] != null
+                      ? _fmtKm(_legDistances[_ti] - _legDistances[_ti - 1])
+                      : (_legDistances[_ti] != null && _ti === 0 ? _fmtKm(0) : '');
+                    _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
+                      '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
+                        '<div style="width:8px; height:8px; border-radius:50%; background:' + _dotColor + '; border:2px solid ' + (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +
+                        (_ti < _totalWps - 1 ? '<div style="width:2px; flex:1; background:' + _lineColor + '; margin:2px 0;"></div>' : '') +
+                      '</div>' +
+                      '<div style="padding-bottom:8px; min-width:0;">' +
+                        '<div style="display:flex; align-items:center; gap:5px;">' +
+                          '<span style="font-size:10px;">' + _ico + '</span>' +
+                          '<span style="font-size:10.5px; font-weight:' + (_isCurrent ? '800' : '600') + '; color:' + (_isCurrent ? '#fff' : (_isDone ? '#10b981' : '#94a3b8')) + ';">' + _esc(_tw.name) + '</span>' +
+                          (_isDone ? '<span style="font-size:9px; color:#10b981;">✓</span>' : '') +
+                        '</div>' +
+                        '<div style="font-size:9px; color:#64748b; margin-top:1px;">' +
+                          _dist +
+                          (_tw.elev != null ? ' · ' + Math.round(_tw.elev) + ' m' : '') +
+                        '</div>' +
+                      '</div>' +
+                    '</div>';
+                    // The pause sits at the CURRENT stop — including the case
+                    // where that stop is the last one (the line is then omitted,
+                    // because nothing follows it).
+                    if (_brk && !_brkPlaced && _ti === _currentWpIdx) {
+                      _tml += _brkRow(_ti < _totalWps - 1);
+                      _brkPlaced = true;
+                    }
                   }
                 }
                 // Every stop is checked in (no current stop): the pause still
