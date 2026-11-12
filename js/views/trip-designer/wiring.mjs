@@ -122,7 +122,7 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
     // Offline-safety: when offline support is enabled and trip data isn't fully
     // cached yet, cache forecast/map best-effort before creating so the trip is
     // usable offline. (User request: "Cache & Create Trip" / auto-cache before
-    // create for safety.)
+    // create for safety, with progress.)
     try {
       var w = (typeof window !== 'undefined') ? window : null;
       var offlineOn = w && typeof w.isOfflineSupportAllowed === 'function' && w.isOfflineSupportAllowed();
@@ -136,14 +136,46 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           var createBtnEl = canvasEl.querySelector('#td-btn-create');
           var prevSticky = stickyBtnEl ? String(stickyBtnEl.textContent || '') : '';
           var prevCreate = createBtnEl ? String(createBtnEl.textContent || '') : '';
+          var setCacheLabel = function (label) {
+            if (stickyBtnEl) { stickyBtnEl.textContent = label; }
+            if (createBtnEl) { createBtnEl.textContent = label; }
+          };
           var cachingLabel = (typeof tdResolveBadgeText === 'function')
-            ? tdResolveBadgeText('designer.offline.cachingBeforeCreate', 'Caching…')
-            : 'Caching…';
-          if (stickyBtnEl) { stickyBtnEl.disabled = true; stickyBtnEl.textContent = cachingLabel; stickyBtnEl.setAttribute('aria-busy','true'); }
-          if (createBtnEl) { createBtnEl.disabled = true; createBtnEl.textContent = cachingLabel; }
-          try { await window.tdCacheEverything(canvasEl); } catch (_) { /* best-effort */ }
-          if (stickyBtnEl) { stickyBtnEl.disabled = false; stickyBtnEl.textContent = prevSticky || stickyBtnEl.textContent; stickyBtnEl.setAttribute('aria-busy','false'); }
-          if (createBtnEl) { createBtnEl.disabled = false; createBtnEl.textContent = prevCreate || createBtnEl.textContent; }
+            ? tdResolveBadgeText('designer.offline.cachingBeforeCreate', 'Caching for offline…')
+            : 'Caching for offline…';
+          if (stickyBtnEl) { stickyBtnEl.disabled = true; stickyBtnEl.setAttribute('aria-busy','true'); }
+          if (createBtnEl) { createBtnEl.disabled = true; }
+          setCacheLabel(cachingLabel);
+          try {
+            await window.tdCacheEverything(canvasEl, {
+              manageButton: false,
+              silentToast: true,
+              onProgress: function (info) {
+                try {
+                  if (!info) return;
+                  if (info.phase === 'map') {
+                    setCacheLabel((typeof tdResolveBadgeText === 'function')
+                      ? tdResolveBadgeText('designer.offline.cacheMapProgress', 'Caching map…')
+                      : 'Caching map…');
+                    return;
+                  }
+                  if (info.phase === 'forecast' && typeof info.total === 'number' && info.total > 0) {
+                    var tpl = (typeof tdResolveBadgeText === 'function')
+                      ? tdResolveBadgeText('designer.offline.cacheProgress', 'Caching {done}/{total}…')
+                      : 'Caching {done}/{total}…';
+                    setCacheLabel(String(tpl).replace('{done}', String(info.done || 0)).replace('{total}', String(info.total)));
+                  }
+                } catch (_) { /* progress label is best-effort */ }
+              }
+            });
+          } catch (_) { /* best-effort: creation proceeds even if cache fails */ }
+          if (stickyBtnEl) { stickyBtnEl.disabled = false; stickyBtnEl.setAttribute('aria-busy','false'); }
+          if (createBtnEl) { createBtnEl.disabled = false; }
+          // Let inspector recompute the correct label from current cache state.
+          try { if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl); } catch (_) {
+            if (stickyBtnEl) stickyBtnEl.textContent = prevSticky || stickyBtnEl.textContent;
+            if (createBtnEl) createBtnEl.textContent = prevCreate || createBtnEl.textContent;
+          }
           _tdCreateBusy = false;
           // Re-read state after caching; readiness/guards remain authoritative.
         }
