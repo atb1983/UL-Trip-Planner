@@ -967,15 +967,7 @@ globalThis._tdInitLocationPicker = function _tdInitLocationPicker(canvasEl, fiel
   }
   var closeBtn = document.getElementById('td-loc-close');
   if (closeBtn) {
-    closeBtn.addEventListener('click', function () {
-      // User request: the header X resets the picker to its empty state
-      // (clear selection/input/preview) instead of closing the drawer.
-      if (api && typeof api.clearAll === 'function') {
-        try { api.clearAll(); } catch (_) {}
-        return;
-      }
-      tdCloseLocationPicker();
-    });
+    closeBtn.addEventListener('click', function () { tdCloseLocationPicker(); });
   }
 };
 
