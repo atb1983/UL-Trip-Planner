@@ -211,7 +211,7 @@
     var ctxSummary = _renderContextSummary(ctx);
 
     return '<div class="tvh-head">' +
-      '<span class="tvh-ic" aria-hidden="true">💡</span>' +
+      _tvhIco('tvh-ic', 'svgSparkle', '💡') +
       '<div style="flex:1;min-width:0;">' +
         '<div class="tvh-title">' + _esc(title) + '</div>' +
       '</div>' +
@@ -505,7 +505,7 @@
       ' data-tvh-urgent-only="1"' +
       ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
       ' title="' + _esc(_t('travelHelper.panel.urgentHelp', 'Advice that calls emergency services')) + '">' +
-      '<span class="tvh-urgent-emoji" aria-hidden="true">🚨</span>' +
+      _tvhIco('tvh-urgent-emoji', 'svgAlert', '🚨') +
       _esc(_t('travelHelper.panel.urgentOnly', 'Urgent only')) +
     '</button>';
   }
@@ -573,6 +573,21 @@
     var g = String(raw == null ? '' : raw).trim();
     if (!g || g.indexOf('\uFFFD') >= 0) return '📄';
     return g;
+  }
+
+  /** An app chrome mark from the shared stroke registry (`UL_ICONS`).
+   *
+   *  `fallback` is the glyph this control used before the registry existed, so
+   *  an early boot (or a host without UiKit) still draws a mark instead of an
+   *  empty box. Chrome only: the advice records' own catalogue glyphs stay
+   *  glyphs, because they are the vocabulary the chips filter by.
+   */
+  function _tvhSvg(name) {
+    try { return (window.UL_ICONS && window.UL_ICONS[name]) || ''; } catch (_) { return ''; }
+  }
+
+  function _tvhIco(cls, name, fallback) {
+    return '<span class="' + cls + '" aria-hidden="true">' + (_tvhSvg(name) || fallback) + '</span>';
   }
 
   /** The lower-cased haystack the full view's search field matches against.
@@ -810,17 +825,17 @@
       '<div class="tvh-actions-menu" role="menu" hidden>' +
         '<a class="tvh-actions-item" role="menuitem" href="' + _esc(google) + '"' +
           ' target="_blank" rel="noopener noreferrer">' +
-          '<span aria-hidden="true">🔎</span> ' + _esc(_t('travelHelper.card.searchGoogle', 'Search on Google')) +
+          _tvhIco('tvh-actions-ico', 'svgSearch', '🔎') + ' ' + _esc(_t('travelHelper.card.searchGoogle', 'Search on Google')) +
         '</a>' +
         '<a class="tvh-actions-item" role="menuitem" href="' + _esc(youtube) + '"' +
           ' target="_blank" rel="noopener noreferrer">' +
-          '<span aria-hidden="true">▶️</span> ' + _esc(_t('travelHelper.card.searchYouTube', 'Watch on YouTube')) +
+          _tvhIco('tvh-actions-ico', 'svgPlay', '▶️') + ' ' + _esc(_t('travelHelper.card.searchYouTube', 'Watch on YouTube')) +
         '</a>' +
         '<button type="button" class="tvh-actions-item" role="menuitem" data-tvh-copy="' + id + '">' +
-          '<span aria-hidden="true">📋</span> ' + _esc(_t('travelHelper.card.copy', 'Copy the steps')) +
+          _tvhIco('tvh-actions-ico', 'svgCopy', '📋') + ' ' + _esc(_t('travelHelper.card.copy', 'Copy the steps')) +
         '</button>' +
         '<button type="button" class="tvh-actions-item" role="menuitem" data-tvh-pdf="' + id + '">' +
-          '<span aria-hidden="true">🖨️</span> ' + _esc(_t('travelHelper.card.pdf', 'Export to PDF')) +
+          _tvhIco('tvh-actions-ico', 'svgPrint', '🖨️') + ' ' + _esc(_t('travelHelper.card.pdf', 'Export to PDF')) +
         '</button>' +
       '</div>' +
     '</div>';
@@ -1020,7 +1035,7 @@
     var open = _t('travelHelper.panel.firstAidOpen', 'What to bring, and how to add it to your closet');
     return '<button type="button" class="tvh-hero-kit" data-tvh-kit-open' +
       ' title="' + _esc(open) + '">' +
-      '<span class="tvh-hero-kit-ico" aria-hidden="true">' + _emojiGlyph(kitCard.emoji) + '</span>' +
+      _tvhIco('tvh-hero-kit-ico', 'svgBandage', _emojiGlyph(kitCard.emoji)) +
       '<span class="tvh-hero-kit-txt">' +
         '<span class="tvh-hero-kit-label">' + _esc(name) + '</span>' +
         '<span class="tvh-hero-kit-meta">' + _esc(facts) + '</span>' +
@@ -1031,13 +1046,19 @@
   /** ONE label for every SOS button (the condensed bar's and the hero's), so
    *  the two can never introduce the same action under two names. */
   function _sosLabel() {
-    return '🚨 ' + _t('travelHelper.panel.sos_button', 'Emergency SOS');
+    return _t('travelHelper.panel.sos_button', 'Emergency SOS');
+  }
+
+  /** ONE SOS button builder, so the bar and the hero cannot drift apart — they
+   *  already share `data-tvh-sos`; now they share the mark too. */
+  function _sosButtonHtml(modifier) {
+    return '<button type="button" class="tvh-sos-btn' + (modifier ? ' ' + modifier : '') + '" data-tvh-sos>' +
+      _tvhIco('tvh-sos-ico', 'svgAlert', '🚨') + ' ' + _esc(_sosLabel()) +
+    '</button>';
   }
 
   function _renderSosBar() {
-    return '<div class="tvh-sos">' +
-      '<button type="button" class="tvh-sos-btn" data-tvh-sos>' + _esc(_sosLabel()) + '</button>' +
-    '</div>';
+    return '<div class="tvh-sos">' + _sosButtonHtml('') + '</div>';
   }
 
   // The SOS chain the inline handler used to carry, including the honest
@@ -1322,7 +1343,8 @@
     // sheet keeps the older rule (the header tracks the data) — its cards are
     // all present, merely hidden.
     if (emergency.length > 0 && (!compact || em.kept > 0)) {
-      html += '<div class="tvh-section-title">🚨 ' +
+      html += '<div class="tvh-section-title">' +
+        _tvhIco('tvh-section-ico', 'svgAlert', '🚨') + ' ' +
         _esc(_t('travelHelper.panel.emergency', 'Emergency')) + '</div>';
       // The cap is a CLASS on the block, not a shorter list: the cards are all
       // rendered, so a filter can reveal them by toggling its own hidden class
@@ -1347,7 +1369,8 @@
     // (user report: "I don't see the tips"). Full sheet only — the digest draws
     // no tip rows, so a header over them there would label nothing.
     if (!compact && tips.length > 0) {
-      html += '<div class="tvh-section-title tvh-section-title--tips">💡 ' +
+      html += '<div class="tvh-section-title tvh-section-title--tips">' +
+        _tvhIco('tvh-section-ico', 'svgSparkle', '💡') + ' ' +
         _esc(_t('travelHelper.panel.tipsSection', 'Tips')) + '</div>';
       html += tp.html;
     }
@@ -1377,7 +1400,7 @@
   function _renderFooter() {
     return '<div class="tvh-footer">' +
       '<p class="tvh-disclaimer" role="note">' +
-        '<span class="tvh-disclaimer-ico" aria-hidden="true">\u26a0\ufe0f</span>' +
+        _tvhIco('tvh-disclaimer-ico', 'svgAlert', '\u26a0\ufe0f') +
         '<span class="tvh-disclaimer-text">' + _esc(_t('travelHelper.panel.disclaimer',
           'Advice here is general guidance, not professional or medical instruction. We take no responsibility for decisions made from it \u2014 use your own judgement and, in an emergency, contact local emergency services.')) + '</span>' +
       '</p>' +
@@ -1432,35 +1455,36 @@
       var queryAria = clear(queryLabel);
       items += '<button type="button" class="tvh-active-filter" data-tvh-search-clear' +
         ' aria-label="' + _esc(queryAria) + '">' +
-        _esc(queryLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+        _esc(queryLabel) + ' ' + _tvhIco('tvh-active-filter-x', 'svgX', '✕') +
       '</button>';
     }
     if (_activeCategory && _activeCategory !== 'all') {
       var catLabel = _t('travelHelper.category.' + _activeCategory, _activeCategory);
       items += '<button type="button" class="tvh-category active" data-category="all" aria-pressed="true"' +
         ' aria-label="' + _esc(clear(catLabel)) + '">' +
-        _esc(catLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+        _esc(catLabel) + ' ' + _tvhIco('tvh-active-filter-x', 'svgX', '✕') +
       '</button>';
     }
     if (_activeIssue) {
       var issueLabel = _t('travelHelper.issue.' + _activeIssue, _activeIssue);
       items += '<button type="button" class="tvh-issue active" data-tvh-issue="' + _esc(_activeIssue) + '"' +
         ' aria-pressed="true" aria-label="' + _esc(clear(issueLabel)) + '">' +
-        _esc(issueLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+        _esc(issueLabel) + ' ' + _tvhIco('tvh-active-filter-x', 'svgX', '✕') +
       '</button>';
     }
     if (_activeActivity) {
       var actLabel = _t('travelHelper.activity.' + _activeActivity, _activeActivity);
       items += '<button type="button" class="tvh-activity active" data-tvh-activity="' + _esc(_activeActivity) + '"' +
         ' aria-pressed="true" aria-label="' + _esc(clear(actLabel)) + '">' +
-        _esc(actLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+        _esc(actLabel) + ' ' + _tvhIco('tvh-active-filter-x', 'svgX', '✕') +
       '</button>';
     }
     if (_urgentOnly) {
       var urgentLabel = _t('travelHelper.panel.urgentOnly', 'Urgent only');
       items += '<button type="button" class="tvh-urgent active" data-tvh-urgent-only="1" aria-pressed="true"' +
         ' aria-label="' + _esc(clear(urgentLabel)) + '">' +
-        '🚨 ' + _esc(urgentLabel) + ' <span class="tvh-active-filter-x" aria-hidden="true">✕</span>' +
+        _tvhIco('tvh-urgent-emoji', 'svgAlert', '🚨') + ' ' + _esc(urgentLabel) + ' ' +
+        _tvhIco('tvh-active-filter-x', 'svgX', '✕') +
       '</button>';
     }
     if (!items) return '';
@@ -1502,7 +1526,7 @@
     // Travel TIPS artwork instead — a lightbulb for a safety surface, and a
     // second mark for a feature that already had one). No SVG is registered for
     // this plugin any more, so the canonical seam returns this fallback.
-    var fallback = '<span class="tvh-hero-ico-glyph" aria-hidden="true">\uD83C\uDD98</span>';
+    var fallback = _tvhIco('tvh-hero-ico-glyph', 'svgAlert', '\uD83C\uDD98');
     try {
       if (typeof window !== 'undefined' && typeof window.__renderPanelIcon === 'function') {
         var rendered = window.__renderPanelIcon('travelHelper', fallback);
@@ -1522,13 +1546,16 @@
         '<div class="tvh-hero-title">' + _esc(_t('travelHelper.panel.title', 'Travel Helper')) + '</div>' +
         '<div class="tvh-hero-sub">' + _esc(_t('travelHelper.panel.subtitle', 'Advice shaped by your trip conditions')) + '</div>' +
         '<div class="tvh-hero-stats">' +
-          '<span class="tvh-hero-stat">💡 <strong>' + tips.length + '</strong> ' +
+          '<span class="tvh-hero-stat">' + _tvhIco('tvh-stat-ico', 'svgSparkle', '💡') +
+            ' <strong>' + tips.length + '</strong> ' +
             _esc(_t('travelHelper.panel.statTips', 'tips')) + '</span>' +
           '<span class="tvh-hero-sep" aria-hidden="true">•</span>' +
-          '<span class="tvh-hero-stat">🚨 <strong>' + emergency.length + '</strong> ' +
+          '<span class="tvh-hero-stat">' + _tvhIco('tvh-stat-ico', 'svgAlert', '🚨') +
+            ' <strong>' + emergency.length + '</strong> ' +
             _esc(_t('travelHelper.panel.statEmergency', 'emergency')) + '</span>' +
           '<span class="tvh-hero-sep" aria-hidden="true">•</span>' +
-          '<span class="tvh-hero-stat">📅 ' + _esc(_contextStat(ctx)) + '</span>' +
+          '<span class="tvh-hero-stat">' + _tvhIco('tvh-stat-ico', 'svgCalendar', '📅') +
+            ' ' + _esc(_contextStat(ctx)) + '</span>' +
         '</div>' +
       '</div>' +
       _renderHeroActions(data) +
@@ -1561,9 +1588,7 @@
     // SOS keeps the rightmost slot it has always owned.
     if (_triageApi()) html += _triageHeroActionHtml();
     if (kitCards.length) html += _kitHeroActionHtml(kitCards[0]);
-    html += '<button type="button" class="tvh-sos-btn tvh-sos-btn--hero" data-tvh-sos>' +
-        _esc(_sosLabel()) +
-      '</button>';
+    html += _sosButtonHtml('tvh-sos-btn--hero');
     return html + '</div>';
   }
 
@@ -1627,7 +1652,7 @@
     var n = _filtersCount();
     return '<button type="button" class="tvh-filters-toggle" data-tvh-filters-toggle' +
       ' aria-expanded="' + (open ? 'true' : 'false') + '">' +
-      '<span class="tvh-filters-toggle-ico" aria-hidden="true">\u2699\uFE0F</span> ' +
+      _tvhIco('tvh-filters-toggle-ico', 'svgSettings', '\u2699\uFE0F') + ' ' +
       _esc(_t('travelHelper.panel.filters', 'Filters')) +
       '<span class="tvh-filters-count"' + (n > 0 ? '' : ' hidden') + '>' +
         ' \u00b7 ' + n +
@@ -1694,7 +1719,7 @@
     var html = '<div class="tvh-filter-bar' + (open ? ' tvh-filter-bar--open' : '') + '">';
     html += '<div class="tvh-filter-top">';
     html += '<div class="tvh-search-wrap">' +
-      '<span class="tvh-search-ico" aria-hidden="true">🔎</span>' +
+      _tvhIco('tvh-search-ico', 'svgSearch', '🔎') +
       '<input type="search" class="tvh-search" data-tvh-search' +
         ' value="' + _esc(_searchRaw) + '"' +
         ' placeholder="' + _esc(_t('travelHelper.panel.searchPlaceholder', 'Search advice…')) + '"' +
@@ -1702,7 +1727,8 @@
         ' autocomplete="off" spellcheck="false">' +
       '<button type="button" class="tvh-search-clear" data-tvh-search-clear' +
         (_searchRaw ? '' : ' hidden') +
-        ' aria-label="' + _esc(_t('travelHelper.panel.searchClear', 'Clear search')) + '">✕</button>' +
+        ' aria-label="' + _esc(_t('travelHelper.panel.searchClear', 'Clear search')) + '">' +
+        _tvhIco('tvh-search-clear-ico', 'svgX', '✕') + '</button>' +
     '</div>';
     // The scope group (advice scope + urgency) sits with the search field it
     // belongs with, not on a row of its own: both pills answer "which list am I
@@ -1744,13 +1770,13 @@
     if (ctx.hasTrip && _canTripScope(ctx)) scope =
       '<button type="button" class="tvh-context tvh-context--all' + (on ? '' : ' active') + '"' +
         ' data-tvh-context="all" aria-pressed="' + (on ? 'false' : 'true') + '">' +
-        '<span class="tvh-context-ico" aria-hidden="true">📚</span>' +
+        _tvhIco('tvh-context-ico', 'svgBook', '📚') +
         _esc(_t('travelHelper.panel.contextAll', 'All advice')) +
       '</button>' +
       '<button type="button" class="tvh-context tvh-context--trip' + (on ? ' active' : '') + '"' +
         ' data-tvh-context="trip" aria-pressed="' + (on ? 'true' : 'false') + '"' +
       '>' +
-        '<span class="tvh-context-ico" aria-hidden="true">📅</span>' +
+        _tvhIco('tvh-context-ico', 'svgCalendar', '📅') +
         _esc(_t('travelHelper.panel.contextForTrip', 'For this trip')) +
       '</button>';
     var urgent = _renderUrgencyToggle(data || {}, _urgentOnly);
@@ -2078,7 +2104,7 @@
     return '<button type="button" class="' + (condensed ? 'tvh-condensed-triage' : 'tvh-hero-triage') + '" data-tvh-triage-start' +
       ' aria-label="' + _esc(_t('travelHelper.panel.triageStartA11y', 'I have a problem — answer two or three questions and we will show you what to do')) + '"' +
       ' title="' + _esc(help) + '">' +
-      '<span class="' + (condensed ? 'tvh-condensed-triage-ico' : 'tvh-hero-triage-ico') + '" aria-hidden="true">🩺</span>' +
+      _tvhIco(condensed ? 'tvh-condensed-triage-ico' : 'tvh-hero-triage-ico', 'svgStethoscope', '🩺') +
       _esc(label) + '</button>';
   }
 

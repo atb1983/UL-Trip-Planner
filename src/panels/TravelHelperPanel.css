@@ -1349,3 +1349,49 @@
 /* In the condensed pane the footer closes a glance, so it does not need the
    full sheet's breathing room above it. */
 .tvh-condensed .tvh-footer { margin-top: 14px; }
+
+/* ── Chrome marks ─────────────────────────────────────────────────────── */
+/* The panel's controls take their marks from the shared stroke registry
+   (UL_ICONS). Each holder is a flex box so a 1em SVG is centred on the label's
+   own line, and the SVG is block so the inline baseline cannot push it up. The
+   fallback glyph this replaced still renders here, which is why the classes
+   keep their font sizes. */
+.tvh-ic,
+.tvh-stat-ico,
+.tvh-section-ico,
+.tvh-sos-ico,
+.tvh-actions-ico,
+.tvh-search-ico,
+.tvh-search-clear-ico,
+.tvh-context-ico,
+.tvh-urgent-emoji,
+.tvh-hero-triage-ico,
+.tvh-condensed-triage-ico,
+.tvh-hero-kit-ico,
+.tvh-filters-toggle-ico,
+.tvh-active-filter-x,
+.tvh-disclaimer-ico,
+.tvh-hero-ico-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+  vertical-align: middle;
+}
+.tvh-ic > svg,
+.tvh-stat-ico > svg,
+.tvh-section-ico > svg,
+.tvh-sos-ico > svg,
+.tvh-actions-ico > svg,
+.tvh-search-ico > svg,
+.tvh-search-clear-ico > svg,
+.tvh-context-ico > svg,
+.tvh-urgent-emoji > svg,
+.tvh-hero-triage-ico > svg,
+.tvh-condensed-triage-ico > svg,
+.tvh-hero-kit-ico > svg,
+.tvh-filters-toggle-ico > svg,
+.tvh-active-filter-x > svg,
+.tvh-disclaimer-ico > svg,
+.tvh-hero-ico-glyph > svg { display: block; }

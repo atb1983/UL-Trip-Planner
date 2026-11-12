@@ -77,6 +77,7 @@ function buildPanel(opts) {
     console: { log() {}, warn() {}, error() {} }
   };
   if (opts.panelIcon) win.__renderPanelIcon = opts.panelIcon;
+  if (opts.icons) win.UL_ICONS = opts.icons;
   if (opts.globalT) win.globalT = opts.globalT;
   if (opts.catalog) win.TravelHelperCatalog = opts.catalog;
   // The first-aid kit bridge (src/services/travel-helper-first-aid-bridge.mjs),
@@ -865,7 +866,8 @@ function dictTranslator(dict, locale) {
         + dict.en['travelHelper.panel.tripState'] + '")');
     tester.assert(views.full.indexOf('🧭 ') < 0,
       'and no longer wears the COMPASS glyph there — that is the Lost/Nav chip’s emoji, three inches away');
-    tester.assert(views.full.indexOf('📅 ') >= 0, 'it wears a calendar instead');
+    tester.assert(/tvh-stat-ico" aria-hidden="true">📅<\/span>/.test(views.full),
+      'it wears a calendar instead');
 
     // ── the hero's PINNED SOS action (user request: "we need a SOS button at
     //    the hero banner (right side)") ──
@@ -890,7 +892,7 @@ function dictTranslator(dict, locale) {
       'the FULL sheet labels the tip list; the digest draws no tips, so it draws no header for them');
     tester.assert(views.full.indexOf(dict.en['travelHelper.panel.tipsSection']) >= 0,
       'the tip section header reads the dictionary\u2019s "' + dict.en['travelHelper.panel.tipsSection'] + '"');
-    tester.assert(/tvh-section-title">\ud83d\udea8/.test(views.full),
+    tester.assert(/tvh-section-title"><span class="tvh-section-ico" aria-hidden="true">\ud83d\udea8<\/span>/.test(views.full),
       'the emergency section keeps its own header (the two sections are named apart)');
     // The plugin's OWN mark, not the Travel TIPS artwork (user report
     // 2026-10-17): one feature, one mark \u2014 the same \ud83c\udd98 its rail tab and
@@ -899,6 +901,24 @@ function dictTranslator(dict, locale) {
       'the hero draws the plugin\u2019s own \ud83c\udd98 mark (the fallback when the shell catalogue has not published its seam)');
     tester.assert(views.full.indexOf('travel%20tips.svg') < 0,
       'and NOT the Travel Tips lightbulb \u2014 a different feature\u2019s artwork');
+
+    // The chrome mark is the shared stroke registry when it has loaded: the
+    // hero, the search field and the SOS button all take an inline SVG, never a
+    // font glyph. The fallback above is only the early-boot path.
+    const svgIcons = {
+      svgAlert: '<svg class="ul-ico-svg" aria-hidden="true"></svg>',
+      svgSearch: '<svg class="ul-ico-svg" aria-hidden="true"></svg>',
+      svgSparkle: '<svg class="ul-ico-svg" aria-hidden="true"></svg>',
+      svgCalendar: '<svg class="ul-ico-svg" aria-hidden="true"></svg>'
+    };
+    const svgWin = buildPanel({ catalog: catalogWith([RAIN_ITEM]), storage: { td_locale: 'en' }, icons: svgIcons });
+    const svgFull = svgWin.win.TravelHelperPanel.getContent({});
+    tester.assert(/tvh-hero-ico-glyph" aria-hidden="true"><svg/.test(svgFull),
+      'the hero takes its mark from UL_ICONS.svgAlert');
+    tester.assert(/tvh-search-ico" aria-hidden="true"><svg/.test(svgFull),
+      'the search field takes its mark from UL_ICONS.svgSearch');
+    tester.assert(/tvh-sos-ico" aria-hidden="true"><svg/.test(svgFull),
+      'the SOS button takes its mark from UL_ICONS.svgAlert');
 
     // The canonical seam wins when it exists (the shell publishes it).
     const { win: iconWin } = buildPanel({
