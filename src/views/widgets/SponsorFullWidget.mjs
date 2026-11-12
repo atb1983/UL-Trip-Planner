@@ -20,7 +20,8 @@ var SPONSOR_FULL_CSS = ''
   + '.sp-full-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}'
   + '.sp-full-title-wrap{display:flex;align-items:center;gap:8px}'
   + '.sp-full-ico{font-size:18px}'
-  + '.sp-full-title{font-family:Sora,sans-serif;font-weight:800;font-size:16px;color:#fff}'
+  + '.sp-full-title{font-family:Sora,sans-serif;font-weight:800;font-size:16px;color:#fff;display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}'
+  + '.at-insp-dev-badge{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#9b59b6,#6c5ce7);border:1px solid rgba(255,255,255,0.18);line-height:1.2}'
   + '.sp-full-spotlight-card{--item-accent:#06b6d4;display:grid;grid-template-columns:1.15fr 1fr;gap:24px;background:linear-gradient(145deg,#0e1626 0%,#0a0e18 100%);border:1px solid rgba(255,255,255,0.12);border-top:2px solid var(--item-accent,#06b6d4);border-radius:18px;padding:20px;box-shadow:0 16px 44px rgba(0,0,0,0.65),0 0 24px color-mix(in srgb,var(--item-accent,#06b6d4) 15%,transparent);position:relative;overflow:hidden}'
   + '.sp-full-stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(255,255,255,0.03) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:18px;min-height:280px;overflow:hidden}'
   + '.sp-full-glow{position:absolute;width:180px;height:180px;border-radius:50%;background:var(--item-accent,#06b6d4);opacity:0.28;filter:blur(44px);pointer-events:none}'
@@ -273,7 +274,7 @@ function _buildTemplate(idx) {
       '<div class="sp-full-head">' +
         '<div class="sp-full-title-wrap">' +
           '<span class="sp-full-ico" aria-hidden="true">💎</span>' +
-          '<span class="sp-full-title" id="at-insp-sponsor-title">Sponsored Gear</span>' +
+          '<span class="sp-full-title" id="at-insp-sponsor-title"><span data-i18n="widget.title.sponsoredGear">Sponsored Gear</span> <span class="at-insp-dev-badge" aria-label="Developer only">DEV ONLY</span></span>' +
         '</div>' +
         '<div style="display:flex; gap:6px;">' +
           '<button class="sp-full-nav-btn sp-full-prev" type="button" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.sponsor.prevItem', 'Previous sponsored item')) || 'Previous sponsored item')) + '">‹</button>' +
