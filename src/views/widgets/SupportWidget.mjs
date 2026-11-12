@@ -18,6 +18,51 @@
 
   'use strict';
 
+  var SUPPORT_URL = 'https://www.buymeacoffee.com/atb1983';
+  var SUPPORT_QR_IMG = 'assets/images/buymeacoffee-qr.png';
+
+  function _t(dict, key, locale, fallback) {
+    try {
+      var entry = dict && dict[key];
+      if (!entry) return fallback;
+      if (typeof entry === 'string') return entry;
+      return entry[locale] || entry.en || fallback;
+    } catch (_) { return fallback; }
+  }
+
+  function _escAttr(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function openSupportQrModal(locale) {
+    if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') {
+      try { window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer'); } catch (_) {}
+      return;
+    }
+    var dict = window.i18nDict || {};
+    var title = _t(dict, 'widget.supportFull.qrTitle', locale, 'Support Trip Dialed');
+    var desc = _t(dict, 'widget.supportFull.qrDesc', locale, 'Scan this QR code with your phone camera to open Buy Me a Coffee and support Trip Dialed.');
+    var alt = _t(dict, 'widget.supportFull.qrImgAlt', locale, 'Buy Me a Coffee QR code for Trip Dialed');
+    var openLabel = _t(dict, 'widget.supportFull.qrOpen', locale, 'Open Buy Me a Coffee');
+    var bodyHtml = ''
+      + '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:4px 2px 8px;text-align:center;">'
+      +   '<p style="margin:0;font-size:13px;line-height:1.5;color:var(--text-secondary,#94a3b8);max-width:320px;">' + desc + '</p>'
+      +   '<div style="padding:12px;border-radius:14px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.25);">'
+      +     '<img src="' + SUPPORT_QR_IMG + '" alt="' + _escAttr(alt) + '" style="display:block;width:min(320px,72vw);height:auto;aspect-ratio:1/1;image-rendering:pixelated;" loading="eager" decoding="async">'
+      +   '</div>'
+      +   '<a href="' + SUPPORT_URL + '" target="_blank" rel="noopener noreferrer" class="ul-cta ul-cta--primary" style="text-decoration:none;">☕ ' + openLabel + '</a>'
+      + '</div>';
+    try {
+      window.globalShowSharedModal({ id: 'smc-support-bmc-qr', icon: '☕', title: title, bodyHtml: bodyHtml });
+    } catch (_) {
+      try { window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer'); } catch (__) {}
+    }
+  }
+
   var SUPPORT_CSS = ''
     + '.spt-body{display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 12px 12px 12px;gap:8px}'
     + '.spt-emoji{font-size:32px;display:block;line-height:1}'
@@ -25,6 +70,10 @@
     + '.spt-sub{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.5;max-width:240px;margin:0 auto}'
     + '.spt-cta{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:8px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;text-decoration:none;cursor:pointer;background:linear-gradient(135deg,rgba(241,196,15,0.25) 0%,rgba(245,158,11,0.18) 100%);border:1px solid rgba(241,196,15,0.35);color:var(--text-primary,#f8fafc);transition:all 0.15s ease;margin-top:4px}'
     + '.spt-cta:hover{background:linear-gradient(135deg,rgba(241,196,15,0.35) 0%,rgba(245,158,11,0.25) 100%);border-color:rgba(241,196,15,0.55);transform:translateY(-1px)}'
+    + '.spt-qr-btn{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:700;cursor:pointer;margin-top:2px}'
+    + '.spt-qr-btn:hover{background:rgba(255,255,255,0.06);border-color:rgba(241,196,15,0.28);color:var(--text-primary,#f8fafc)}'
+    + '.spt-qr-btn:focus-visible{outline:2px solid var(--warning,#f59e0b);outline-offset:2px}'
+    + '.spt-qr-btn img{width:22px;height:22px;border-radius:4px;background:#fff;padding:2px;box-sizing:border-box;image-rendering:pixelated}'
     + '.spt-mini-cta{margin-left:auto;font-size:10px;font-weight:800;color:var(--warning,#f59e0b);text-decoration:none;white-space:nowrap}'
     + '.spt-mini-cta:hover{color:#fbbf24;text-decoration:underline}';
 
@@ -43,7 +92,11 @@
       +   '<p class="spt-sub" data-i18n="dashboard.widget.support.body">Help us keep building the best ultralight trip planner.</p>'
       +   '<a class="spt-cta" id="dash-support-link" data-i18n="dashboard.widget.support.cta" '
       +     'target="_blank" rel="noopener noreferrer" '
-      +     'href="https://www.buymeacoffee.com/atb1983">☕ Buy a Coffee</a>'
+      +     'href="' + SUPPORT_URL + '">☕ Buy a Coffee</a>'
+      +   '<button type="button" class="spt-qr-btn" id="dash-support-qr-btn" aria-label="Scan QR code">'
+      +     '<img src="' + SUPPORT_QR_IMG + '" alt="" aria-hidden="true" loading="lazy" decoding="async">'
+      +     '<span data-i18n="widget.supportFull.qrCta">Scan QR code</span>'
+      +   '</button>'
       + '</div>';
     return '<style>' + SUPPORT_CSS + '</style>' + window.BaseWidget.container(h + SUPPORT_MINI + body, 'support-widget', { labelledBy: 'sup-title' });
   })();
@@ -79,6 +132,15 @@
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
     slotEl.innerHTML = applyI18n(TEMPLATE, locale);
+    var qrBtn = slotEl.querySelector('#dash-support-qr-btn');
+    if (qrBtn) {
+      var dict = (typeof window !== 'undefined' && window.i18nDict) || {};
+      qrBtn.setAttribute('aria-label', _t(dict, 'widget.supportFull.qrCta', locale, 'Scan QR code'));
+      qrBtn.addEventListener('click', function (ev) {
+        try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (_) {}
+        openSupportQrModal(locale);
+      });
+    }
   }
 
   function unmountSupportWidget(slotEl) {
