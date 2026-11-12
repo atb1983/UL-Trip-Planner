@@ -251,12 +251,14 @@
       + '</div>'
       + '</div>';
 
-    // Mini Stats (real repository data — trips / distance / elevation)
-    html += '<div class="prof-mini-stats"><div class="prof-mini-grid">'
-      + '<div class="prof-mini-stat"><div class="prof-mini-val">' + p.tripsCount + '</div><div class="prof-mini-lbl">' + _t('panel.profile.trips', 'Trips') + '</div></div>'
-      + '<div class="prof-mini-stat prof-mini-stat--accent"><div class="prof-mini-val prof-mini-val--accent">' + p.totalKm + '</div><div class="prof-mini-lbl">' + _t('panel.profile.km', 'Total km') + '</div></div>'
-      + '<div class="prof-mini-stat prof-mini-stat--green"><div class="prof-mini-val prof-mini-val--green">' + Math.round(p.elevationGain / 1000) + 'k</div><div class="prof-mini-lbl">' + _t('panel.profile.elev', 'Elev m') + '</div></div>'
-      + '</div></div>';
+    // Mini Stats (real repository data — trips / distance / elevation) on the
+    // shared 3-up primitive, so the identity card's numbers look like every
+    // other drawer digest's numbers.
+    html += '<div class="panel-mini-stats">'
+      + '<div class="panel-mini-stat"><div class="v">' + p.tripsCount + '</div><div class="l">' + _t('panel.profile.trips', 'Trips') + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v v--accent">' + p.totalKm + '</div><div class="l">' + _t('panel.profile.km', 'Total km') + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v">' + Math.round(p.elevationGain / 1000) + 'k</div><div class="l">' + _t('panel.profile.elev', 'Elev m') + '</div></div>'
+      + '</div>';
 
     // Bio
     if (p.bio) {

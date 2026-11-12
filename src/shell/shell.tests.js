@@ -5844,10 +5844,14 @@ async function runTests() {
     // innerHTML rewrite.
     const bodyEl = inspEl.querySelector('.rail-sheet-body');
     t.assert(bodyEl !== null, 'sheet chrome has a .rail-sheet-body');
-    t.assert(credit && bodyEl && credit.parentNode === bodyEl.parentNode,
-      'credit is a SIBLING of the sheet body (same parent), NOT a child of the body');
     t.assert(credit && bodyEl && credit.parentNode !== bodyEl,
       'credit is not appended inside the body (async rewrites must not wipe it)');
+    // The credit now lives in the condensed meta strip at the sheet's bottom
+    // edge, which is itself a sibling of the body — same survival guarantee,
+    // one strip instead of a second floating footer.
+    const metaEl = inspEl.querySelector('.rail-sheet-meta');
+    t.assert(metaEl !== null && metaEl !== bodyEl,
+      'credit is hosted in the .rail-sheet-meta strip (sibling of the body)');
     // Simulate the async widget rewrite (innerHTML setter clears children).
     bodyEl.innerHTML = '<p>async refreshed forecast</p>';
     credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');

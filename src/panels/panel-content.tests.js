@@ -1782,15 +1782,16 @@ async function runTests() {
     const src = readSrc(path.join(__dirname, 'SkytimePanel.mjs'), 'utf8');
     const cssSrc = readSrc(path.join(__dirname, 'SkytimePanel.css'), 'utf8');
 
-    // Stat pills: per-stat tint classes + icons + i18n labels.
-    t.assert(html.indexOf('sky-stat--sunrise') !== -1
-      && html.indexOf('sky-stat--sunset') !== -1
-      && html.indexOf('sky-stat--moon') !== -1,
-      'condensed metrics render three tinted stat pills');
-    t.assert(html.indexOf('sky-stat-ico') !== -1
-      && html.indexOf('>🌅<') !== -1
-      && html.indexOf('>🌇<') !== -1,
-      'sunrise/sunset pills carry icon glyphs');
+    // Stat tiles: the shared three-up primitive (the digest used to ship a
+    // panel-private sky-stat copy of the same row).
+    t.assert(html.indexOf('panel-mini-stats') !== -1
+      && (html.match(/class="panel-mini-stat"/g) || []).length >= 3,
+      'condensed metrics render the shared three-tile row');
+    t.assert(html.indexOf('>🌅 Sunrise<') !== -1
+      && html.indexOf('>🌇 Sunset<') !== -1,
+      'sunrise/sunset tiles carry icon glyphs in the label');
+    t.assert(html.indexOf('v v--warning">—') === -1,
+      'condensed sunrise/sunset are filled without home data');
     t.assert(src.indexOf("S.t('panel.sky.moon', 'Moon')") !== -1
       && src.indexOf("S.t('panel.sky.illuminated', 'illuminated')") !== -1,
       'moon stat label + illumination sub-line are i18n keys');

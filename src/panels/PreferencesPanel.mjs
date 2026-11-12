@@ -191,6 +191,38 @@ function preferencesPanelMount(slotEl, props) {
   if (requestedSection) {
     try { _preferencesPanelEnterFullscreen(slotEl, requestedSection); } catch (_) { /* best-effort */ }
   }
+  // A deep link may also name the plugin to land on (the condensed sheet's
+  // status/credit strip does): scroll that tile into view and flash it, so
+  // "which extension owns this panel?" is answered by the screen, not by a
+  // second guess from the user.
+  if (props && props.plugin) {
+    try { _preferencesPanelHighlightPlugin(props.plugin); } catch (_) { /* best-effort */ }
+  }
+}
+
+/**
+ * Scroll a plugin tile into view and flash it (same affordance as the Trip
+ * Designer's plugin-jump-flash). The Extensions section renders after its
+ * async load, so the lookup waits for the mount's paint.
+ * @param {string} pluginId
+ */
+function _preferencesPanelHighlightPlugin(pluginId) {
+  var id = String(pluginId || '');
+  if (!id) return;
+  setTimeout(function () {
+    try {
+      if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+      var card = document.querySelector('[data-plugin-card="' + id + '"]');
+      if (!card) return;
+      card.classList.add('pref-plugin-highlight');
+      if (typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      setTimeout(function () {
+        try { card.classList.remove('pref-plugin-highlight'); } catch (_) {}
+      }, 2600);
+    } catch (_) { /* the highlight is best-effort */ }
+  }, 400);
 }
 
 /**

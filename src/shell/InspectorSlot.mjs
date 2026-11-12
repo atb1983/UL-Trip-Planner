@@ -263,6 +263,12 @@ export class InspectorSlot {
     this._navStack = [];
     const c = this.container;
     if (c) {
+      const metaEl = c.querySelector('.rail-sheet-meta');
+      if (metaEl) {
+        metaEl.hidden = true;
+        metaEl.innerHTML = '';
+        try { if (typeof metaEl.removeAttribute === 'function') metaEl.removeAttribute('data-sheet-plugin'); } catch (_) { /* minimal host */ }
+      }
       c.classList.remove('inspector-open');
       const wrapper = c.querySelector('.rail-sheet-wrapper');
       if (wrapper) wrapper.classList.remove('fullscreen');
@@ -436,6 +442,10 @@ export class InspectorSlot {
     if (typeof panel.refresh === 'function') {
       this._activeProps = props || null;
       try { panel.refresh(body, props); } catch (_) { /* best-effort */ }
+      // A repaint restores the panel's in-body status line; move it (and the
+      // credit) back into the one bottom strip so the drawer never grows a
+      // second copy of the same sentence.
+      try { this._applyPluginAttribution(body, this._activePanelId); } catch (_) { /* best-effort */ }
       return true;
     }
     // Fallback: unmount + re-mount
@@ -478,6 +488,12 @@ export class InspectorSlot {
       // Chrome that predates the panel-owned footer (or a fixture) still gets
       // one: the strip is created here rather than only in the template below,
       // so `opts.footer` works on a host whose sheet was built earlier.
+      if (!c.querySelector('.rail-sheet-meta')) {
+        const meta = document.createElement('div');
+        meta.className = 'rail-sheet-meta';
+        meta.hidden = true;
+        if (body.parentNode) body.parentNode.insertBefore(meta, body.nextSibling);
+      }
       if (!c.querySelector('.rail-sheet-foot')) {
         const foot = document.createElement('div');
         foot.className = 'rail-sheet-foot';
@@ -508,6 +524,11 @@ export class InspectorSlot {
             </div>
           </div>
           <div class="rail-sheet-body"></div>
+          <!-- Condensed-only meta strip (status line + owning plugin), filled
+               by InspectorSlot._applyPluginAttribution. A sibling of the body
+               so a panel repaint cannot wipe it, and a sibling of the foot so
+               a footer-owning panel keeps its actions in every mode. -->
+          <div class="rail-sheet-meta" hidden></div>
           <!-- Panel-owned footer strip: a SIBLING below the scrollable body, so
                the actions it carries never scroll away and never overlay the
                cards. Created once with the chrome, filled by the panel that
@@ -900,31 +921,119 @@ export class InspectorSlot {
   _applyPluginAttribution(body, panelId) {
     if (!body || !panelId || typeof window === 'undefined' ||
         typeof document === 'undefined' || typeof document.createElement !== 'function') return;
-    // The credit is a SIBLING of the scrollable body, not a child: many
-    // Full widgets render a loading shell first, then REPLACE the body's
-    // innerHTML when their async RPC resolves (e.g. ForecastFull's
-    // cachedRpc → _render). A credit appended inside the body would be
-    // wiped by that rewrite; appending to the sheet panel (the body's
-    // parent) keeps it pinned under the sheet body no matter how often
-    // the widget re-renders.
+    // The strip is a SIBLING of the scrollable body, not a child: many
+    // panels render a loading shell first, then REPLACE the body's
+    // innerHTML when their RPC resolves. A strip inside the body would be
+    // wiped by that rewrite; the sibling survives every repaint.
     const host = (body && body.parentNode) || body;
+    const c = this.container;
+    const metaEl = c && c.querySelector && c.querySelector('.rail-sheet-meta');
+
+    // resolve the owning plugin (Full variant first, then base name, then
+    // the catalogue that DECLARES the panel, then the fallback table).
+    let pluginId = null;
+    let label = '';
+    const wr = window.WidgetRegistry;
+    if (wr && typeof wr.getMeta === 'function') {
+      const meta = _panelWidgetMeta(wr, panelId);
+      pluginId = (meta && meta.pluginId) || _cataloguePanelPlugin(panelId) ||
+        _PANEL_PLUGIN_IDS[panelId] || null;
+    }
+    if (pluginId) {
+      const labels = window.__WIDGET_PLUGIN_LABELS || {};
+      const fallbackLabel = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
+      label = _sheetT('widget.gallery.plugin.' + pluginId, fallbackLabel) + ' ' +
+        _sheetT('shell.sheet.pluginSuffix', 'plugin');
+    }
+
+    // The digest's own status line ("available offline / local summary") moves
+    // into the same strip: the bottom edge is where the sheet already says
+    // what it is, so a second bar at the top of a 420px drawer is noise. Only
+    // a panel that HAS a condensed pane is touched — a single-surface panel
+    // (the meal planner) keeps its status inside its body.
+    let statusText = '';
+    if (body && body.querySelector && body.querySelector('.sheet-condensed')) {
+      const statusEl = body.querySelector(
+        '.sheet-condensed [role="status"][aria-live], .sheet-condensed .panel-data-status, .sheet-condensed [class$="-data-status"]'
+      );
+      if (statusEl && !(statusEl.classList && statusEl.classList.contains('sr-only'))) {
+        statusText = (statusEl.textContent || '').trim();
+        if (statusEl.parentNode) statusEl.parentNode.removeChild(statusEl);
+      }
+    }
+
     const old = host.querySelector && host.querySelector('.sheet-plugin-credit');
     if (old && old.parentNode) old.parentNode.removeChild(old);
-    const wr = window.WidgetRegistry;
-    if (!wr || typeof wr.getMeta !== 'function') return;
-    const meta = _panelWidgetMeta(wr, panelId);
-    const pluginId = (meta && meta.pluginId) || _cataloguePanelPlugin(panelId) ||
-      _PANEL_PLUGIN_IDS[panelId] || null;
-    if (!pluginId) return;
-    const labels = window.__WIDGET_PLUGIN_LABELS || {};
-    const fallbackLabel = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
-    const label = _sheetT('widget.gallery.plugin.' + pluginId, fallbackLabel);
-    const suffix = _sheetT('shell.sheet.pluginSuffix', 'plugin');
-    const credit = document.createElement('div');
-    credit.className = 'sheet-plugin-credit';
-    credit.setAttribute('data-sheet-plugin', pluginId);
-    credit.textContent = label + ' ' + suffix;
-    host.appendChild(credit);
+
+    // A minimal host (a test fixture or a pre-chrome mount) has no meta node:
+    // keep the old credit element so attribution never disappears there.
+    if (!metaEl) {
+      if (!pluginId) return;
+      const credit = document.createElement('div');
+      credit.className = 'sheet-plugin-credit';
+      credit.setAttribute('data-sheet-plugin', pluginId);
+      credit.textContent = label;
+      host.appendChild(credit);
+      return;
+    }
+
+    metaEl.innerHTML = '';
+    const dropAttr = function (name) {
+      try { if (typeof metaEl.removeAttribute === 'function') metaEl.removeAttribute(name); } catch (_) { /* minimal host */ }
+    };
+    if (!pluginId && !statusText) {
+      metaEl.hidden = true;
+      dropAttr('data-sheet-plugin');
+      return;
+    }
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sheet-meta-btn';
+    if (statusText) {
+      const st = document.createElement('span');
+      st.className = 'sheet-meta-status';
+      // ONE live region: the panel's own node was removed above, so the
+      // announcement still happens, exactly once.
+      st.setAttribute('role', 'status');
+      st.setAttribute('aria-live', 'polite');
+      st.textContent = statusText;
+      btn.appendChild(st);
+    }
+    if (pluginId) {
+      btn.setAttribute('data-sheet-plugin-open', pluginId);
+      btn.setAttribute('aria-label', label + ' — ' +
+        _sheetT('shell.sheet.openPluginSettings', 'Open extension settings'));
+      const cr = document.createElement('span');
+      cr.className = 'sheet-plugin-credit';
+      cr.setAttribute('data-sheet-plugin', pluginId);
+      cr.textContent = label;
+      btn.appendChild(cr);
+      metaEl.setAttribute('data-sheet-plugin', pluginId);
+    } else {
+      dropAttr('data-sheet-plugin');
+    }
+    metaEl.appendChild(btn);
+    metaEl.hidden = false;
+
+    // One delegated listener for the strip's whole lifetime (the chrome is
+    // reused across panels); the plugin id is read from the row at click
+    // time, so a later mount cannot leave a stale destination behind.
+    if (!metaEl.__wired) {
+      metaEl.__wired = true;
+      metaEl.addEventListener('click', function (ev) {
+        const row = ev && ev.target && ev.target.closest
+          ? ev.target.closest('[data-sheet-plugin-open]') : null;
+        if (!row) return;
+        const pid = row.getAttribute('data-sheet-plugin-open');
+        if (!pid) return;
+        try {
+          if (typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('preferences', { section: 'plugins', plugin: pid });
+          }
+        } catch (_) { /* the sheet is optional chrome */ }
+      });
+    }
   }
 
   /**

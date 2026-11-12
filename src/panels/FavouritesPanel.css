@@ -54,6 +54,15 @@
 .fav-v2-condensed .fav-condensed-header-text,.panel-condensed.panel-hero-tint--pink .fav-condensed-header-text{display:flex;flex-direction:column;min-width:0;gap:2px}
 .fav-v2-condensed .fav-condensed-header-text .panel-condensed-sub,.panel-condensed.panel-hero-tint--pink .fav-condensed-header-text .panel-condensed-sub{margin-top:0;line-height:1.35}
 
+/* The rail sheet head already prints the panel's icon + title (shell-owned
+   chrome, AGENTS §4.4). Inside the sheet the digest keeps only its unique
+   line — the home base + saved count — so the drawer does not say
+   "Favourites" twice in 20px. A standalone mount (getContent / the shared
+   modal, which has no .rail-sheet-body) keeps the full header. */
+.rail-sheet-body .fav-condensed-header .panel-condensed-title,
+.rail-sheet-body .fav-condensed-header .panel-condensed-emoji{display:none}
+.rail-sheet-body .fav-condensed-header{gap:0;padding-top:14px}
+
 
 .fav-v2-search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:120px;height:36px}
 .fav-v2-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)}

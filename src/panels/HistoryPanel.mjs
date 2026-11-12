@@ -459,7 +459,10 @@ function _historyPanelBuildBodyHtml(props, trips) {
   var _sHrs = (typeof stats.hours === 'number' && !isNaN(stats.hours)) ? stats.hours : 0;
 
   var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--slate">'
-    + '<div class="panel-data-status hist-data-status" role="status" aria-live="polite">' + _esc(S && S.t ? S.t('panel.history.offlineReady', 'Trip history available offline from this device') : 'Trip history available offline from this device') + '</div>';
+    // `_escH` is this panel's escaper; `_esc` only exists as a legacy global
+    // in the full bundle, so a sandboxed/partial mount threw ReferenceError
+    // before it could paint the digest.
+    + '<div class="panel-data-status hist-data-status" role="status" aria-live="polite">' + _escH(S && S.t ? S.t('panel.history.offlineReady', 'Trip history available offline from this device') : 'Trip history available offline from this device') + '</div>';
 
   // Hero header — mirrors the full hero's slate tint + title (same
   // panel-condensed-header pattern as Favourites/Celestial).
@@ -474,10 +477,12 @@ function _historyPanelBuildBodyHtml(props, trips) {
   // Lifetime mini-stats grid
   html += '<div class="mini-section hist-pad-16-20-12">'
     + '<div class="hist-mini-h"><span>⚡</span> ' + S.t('panel.history.lifetimePerformance', 'Lifetime Performance') + '</div>'
-    + '<div class="hist-mini-stats">'
-    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--default">' + _sTrips + '</div><div class="hist-stat-l">' + S.t('panel.history.statTrips', 'Trips') + '</div></div>'
-    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--accent">' + _sKm + '</div><div class="hist-stat-l">' + S.t('panel.history.statDistKm', 'Dist km') + '</div></div>'
-    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--warn">' + (_sElev / 1000).toFixed(1) + 'k</div><div class="hist-stat-l">' + S.t('panel.history.statElevKm', 'Elev km') + '</div></div>'
+    // Shared 3-up metric row (.panel-mini-stats) — one primitive for the
+    // drawer digest, instead of a history-private copy of the same tile.
+    + '<div class="panel-mini-stats">'
+    +   '<div class="panel-mini-stat"><div class="v">' + _sTrips + '</div><div class="l">' + S.t('panel.history.statTrips', 'Trips') + '</div></div>'
+    +   '<div class="panel-mini-stat"><div class="v v--accent">' + _sKm + '</div><div class="l">' + S.t('panel.history.statDistKm', 'Dist km') + '</div></div>'
+    +   '<div class="panel-mini-stat"><div class="v v--warning">' + (_sElev / 1000).toFixed(1) + 'k</div><div class="l">' + S.t('panel.history.statElevKm', 'Elev km') + '</div></div>'
     + '</div>'
     + '</div>';
 

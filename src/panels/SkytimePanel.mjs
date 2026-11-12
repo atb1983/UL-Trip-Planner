@@ -652,10 +652,13 @@
       // home is set, and the full view carries its own warning. Drop it
       // from the condensed variant only.
       + '<div class="sky-condensed-simple-content">'
-      + '<div class="sky-condensed-metrics" aria-label="Sky times">'
-      + '<div class="sky-stat sky-stat--sunrise"><div class="sky-stat-ico" aria-hidden="true">🌅</div><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">' + S.t('panel.sky.sunrise', 'Sunrise') + '</div></div>'
-      + '<div class="sky-stat sky-stat--sunset"><div class="sky-stat-ico" aria-hidden="true">🌇</div><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">' + S.t('panel.sky.sunset', 'Sunset') + '</div></div>'
-      + '<div class="sky-stat sky-stat--moon"><div class="sky-stat-ico" aria-hidden="true">' + (sky.moonPhase ? _phaseToEmoji(sky.moonPhase) : '🌙') + '</div><div class="v v--moon-phase">' + _esc(sky.moonPhase || '—') + '</div><div class="l">' + S.t('panel.sky.moon', 'Moon') + (sky.moonIllum ? ' · ' + sky.moonIllum + '% ' + S.t('panel.sky.illuminated', 'illuminated') : '') + '</div></div>'
+      // Shared 3-up metric row (.panel-mini-stats): the digest used to ship a
+      // private sky-stat copy of the same tile. The glyph moves into the label
+      // so the value keeps the primitive's `.v` slot.
+      + '<div class="panel-mini-stats" aria-label="' + _esc(S.t('panel.sky.timesAria', 'Sky times')) + '">'
+      + '<div class="panel-mini-stat"><div class="v v--warning">' + _esc(sky.sunrise) + '</div><div class="l">🌅 ' + S.t('panel.sky.sunrise', 'Sunrise') + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v v--warning">' + _esc(sky.sunset) + '</div><div class="l">🌇 ' + S.t('panel.sky.sunset', 'Sunset') + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v">' + _esc(sky.moonPhase || '—') + '</div><div class="l">' + (sky.moonPhase ? _phaseToEmoji(sky.moonPhase) : '🌙') + ' ' + S.t('panel.sky.moon', 'Moon') + (sky.moonIllum ? ' · ' + sky.moonIllum + '% ' + S.t('panel.sky.illuminated', 'illuminated') : '') + '</div></div>'
       + '</div>'
       + '<div class="sky-condensed-phase">'
       + '<div class="sky-section-label">' + S.t('panel.sky.daylight', 'Daylight') + '</div>'
