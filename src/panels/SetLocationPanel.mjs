@@ -346,7 +346,11 @@
     try {
       var wiki = (typeof window !== 'undefined') ? window.WikiService : null;
       if (!wiki || typeof wiki.getCachedSummary !== 'function') return null;
-      var data = wiki.getCachedSummary(name, _placeWikiLangPh());
+      var lang = _placeWikiLangPh();
+      var data = wiki.getCachedSummary(name, lang);
+      if (!data && lang !== 'en') data = wiki.getCachedSummary(name, 'en');
+      // Also try a trimmed/name-normalized variant if needed
+      if (!data && name) data = wiki.getCachedSummary(String(name).trim(), lang) || (lang !== 'en' ? wiki.getCachedSummary(String(name).trim(), 'en') : null);
       if (!data) return null;
       var out = {
         wikiSummary: data.summary || '',
@@ -364,7 +368,16 @@
       var raw = window.localStorage && window.localStorage.getItem('user_location_info_cache');
       if (!raw) return null;
       var c = JSON.parse(raw);
-      if (c && _nameKeyPh(c.locationName) === _nameKeyPh(name)) return c;
+      if (!c) return null;
+      var key = _nameKeyPh(name);
+      var cName = c.locationName || c.name || c.title || '';
+      if (key && _nameKeyPh(cName) === key) {
+        return {
+          wikiSummary: c.wikiSummary || c.summary || c.extract || '',
+          wikiThumbnail: c.wikiThumbnail || c.thumbnail || c.image || '',
+          wikiUrl: c.wikiUrl || c.url || c.wikipedia || ''
+        };
+      }
     } catch (_) { /* no cache is a valid state */ }
     return null;
   }
@@ -485,8 +498,7 @@
       var html = S.buildLocationDetail(detailOpts);
       // Omit notes block entirely when empty for this read-only view
       if (!place.notes) {
-        html = html.replace(/<div class="fav-v2-detail-notes location-detail-notes"><p><strong>[^<]*:<\/strong>\s*<\/p><\/div>/, '');
-        html = html.replace(/<div class="fav-v2-detail-notes location-detail-notes"><p><strong>[^<]*:<\/strong> <\/p><\/div>/, '');
+        html = html.replace(/<div class="fav-v2-detail-notes location-detail-notes">[\s\S]*?<\/div>/, '');
       }
       return html;
     }
@@ -627,17 +639,27 @@
     if (place.extract || place.wikipediaUrl) return; // already answered (cache or caller)
     var wiki = (typeof window !== 'undefined') ? window.WikiService : null;
     if (!wiki || typeof wiki.getSummary !== 'function') return;
-    Promise.resolve(wiki.getSummary(place.name, _placeWikiLangPh())).then(function (data) {
-      if (!data || !slotEl.isConnected) return;
+    var lang = _placeWikiLangPh();
+    function _applyWikiData(data) {
+      if (!data || !slotEl || !slotEl.isConnected) return false;
       var summary = {
         wikiSummary: data.summary || '',
         wikiThumbnail: data.thumbnail || '',
         wikiUrl: data.url || ''
       };
-      if (!summary.wikiSummary && !summary.wikiUrl) return;
-      var next = _resolvePlacePh(Object.assign({}, props, { wiki: summary }));
+      if (!summary.wikiSummary && !summary.wikiThumbnail && !summary.wikiUrl) return false;
+      var next = _resolvePlacePh(Object.assign({}, props || {}, { wiki: summary }));
       slotEl.innerHTML = _placeDetailsHtml(next);
       _bootPlaceMapPh(slotEl, next);
+      return true;
+    }
+    Promise.resolve(wiki.getSummary(place.name, lang)).then(function (data) {
+      if (_applyWikiData(data)) return null;
+      if (lang === 'en') return null;
+      return Promise.resolve(wiki.getSummary(place.name, 'en')).then(function (enData) {
+        _applyWikiData(enData);
+        return null;
+      });
     }).catch(function () { /* the sheet stays usable without the extract */ });
   }
 
