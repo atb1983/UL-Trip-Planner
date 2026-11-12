@@ -816,13 +816,17 @@
     }
 
     /** Verify button (mockup v2): disabled only while the input is empty.
-     *  After a successful validation it flips to the green .verified
-     *  treatment (mockup's "valid" state) — still tappable, but styled
-     *  as accepted. Typing clears .verified until the new value validates. */
+     *  Once validated, the left icon already confirms acceptance, so the CTA
+     *  stays hidden until the user edits the text (which clears validation). */
     function updateVerifyBtn() {
       if (!verifyBtn || !input) return;
-      verifyBtn.disabled = !(input.value || '').trim();
+      var val = (input.value || '').trim();
+      var hide = !!state.validated;
+      verifyBtn.disabled = !val;
       verifyBtn.classList.toggle('verified', !!state.validated);
+      verifyBtn.hidden = hide;
+      if (hide) verifyBtn.setAttribute('aria-hidden', 'true');
+      else verifyBtn.removeAttribute('aria-hidden');
     }
 
     function updateValidationRow(iconEmoji, text, textClass, coords) {
