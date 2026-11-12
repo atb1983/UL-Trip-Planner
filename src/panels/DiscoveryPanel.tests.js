@@ -158,6 +158,15 @@ function run() {
     src.indexOf("scanBtn.click()") !== -1,
     'a larger radius still re-runs the canonical scan, so new area is actually fetched');
 
+  // In-App Map plugin OFF → the header offers no Map button (user request):
+  // the action opens the map, so with the map switched off it could only fail.
+  t.assert(loadDiscovery({ plugin_map: 'false' }).DiscoveryPanel.getContent({})
+    .indexOf('disc-map-all-btn') === -1,
+    'map plugin off: the discovery header renders no Map button');
+  t.assert(loadDiscovery({ plugin_map: 'true' }).DiscoveryPanel.getContent({})
+    .indexOf('disc-map-all-btn') !== -1,
+    'map plugin on: the Map button is still rendered');
+
   // Selection is not permanent chrome: the checkbox is revealed by hovering
   // the card/row or by keyboard focus, stays visible when checked, and is
   // always visible on touch (no hover state).
