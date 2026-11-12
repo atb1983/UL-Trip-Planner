@@ -1516,6 +1516,7 @@ var AT_HERO_TEMPLATE = `
           <span class="at-hero-start-day" data-bind="at-hero-start-day">—</span>
           <span class="at-hero-start-sep" aria-hidden="true">·</span>
           <span class="at-hero-start-time" data-bind="at-hero-start-time">—</span>
+          <span class="at-hero-start-count" id="at-hero-start-count" data-bind="at-hero-start-count" hidden></span>
         </div>
         <!-- Current date + time moved to the shell footer (#footer-datetime,
              user request) — the hero keeps only the planned start badge. -->
@@ -13659,6 +13660,7 @@ function atHydrateHeaderFromDraft(canvas) {
   var atStartBadge = canvas.querySelector('[data-bind="at-hero-start"]');
   var atStartDay = canvas.querySelector('[data-bind="at-hero-start-day"]');
   var atStartTime = canvas.querySelector('[data-bind="at-hero-start-time"]');
+  var atStartCount = canvas.querySelector('[data-bind="at-hero-start-count"]');
   if (atStartBadge && atStartDay && atStartTime) {
     var atStartParts = (window.TripSummaryChips && typeof window.TripSummaryChips.formatStartBadge === 'function')
       ? window.TripSummaryChips.formatStartBadge(draft && draft.startDate)
@@ -13667,8 +13669,24 @@ function atHydrateHeaderFromDraft(canvas) {
       atStartDay.textContent = atStartParts.day;
       atStartTime.textContent = atStartParts.time;
       atStartBadge.hidden = false;
+      if (atStartCount) {
+        var _countText = '';
+        try {
+          var _startMs = draft && draft.startDate ? Date.parse(draft.startDate) : NaN;
+          var _tripState = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : '';
+          if (!isNaN(_startMs) && _startMs > Date.now() && _tripState !== 'active' && _tripState !== 'complete') {
+            var _secs = Math.max(0, Math.floor((_startMs - Date.now()) / 1000));
+            var _rel = (typeof atFormatHeroCountdown === 'function') ? atFormatHeroCountdown(_secs) : '';
+            var _prefix = _atT('at.hero.timer.startsIn', 'Starts in');
+            if (_rel) _countText = _prefix + ' ' + _rel;
+          }
+        } catch (_) {}
+        atStartCount.textContent = _countText;
+        atStartCount.hidden = !_countText;
+      }
     } else {
       atStartBadge.hidden = true;
+      if (atStartCount) { atStartCount.textContent = ''; atStartCount.hidden = true; }
     }
   }
   atHydrateOutboxPill(canvas);
