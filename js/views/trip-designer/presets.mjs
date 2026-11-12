@@ -36,12 +36,13 @@ var _TD_PI_ICONS = {
 // (🏕️ vs 🏕) and uses the whole moon-phase family for the same idea, so map
 // those onto the one stroke shape instead of letting them fall through.
 var _TD_PI_ALIASES = {
-  '🏕': '⛺', '🏔': '⛰', '🏞': '⛰', '🌄': '🌅', '🚶': '🥾',
+  '\u{1F3D5}\uFE0F': '⛺', '\u{1F3D4}\uFE0F': '⛰', '\u{1F3DE}\uFE0F': '⛰', '\u{1F304}': '🌅', '🚶': '🥾',
   '🌑': '🌙', '🌕': '🌙', '🌓': '🌙', '🌗': '🌙', '🌒': '🌙', '🌘': '🌙',
   '🌎': '🌍', '🌏': '🌍', '🍂': '🌿', '🍁': '🌿', '🌸': '☀', '🌻': '☀', '🌼': '☀'
 };
 for (var _piAlias in _TD_PI_ALIASES) {
-  if (_TD_PI_ICONS[_TD_PI_ALIASES[_piAlias]]) _TD_PI_ICONS[_piAlias] = _TD_PI_ICONS[_TD_PI_ALIASES[_piAlias]];
+  var _piAliasKey = _piAlias.replace(/\uFE0F/g, '');
+  if (_TD_PI_ICONS[_TD_PI_ALIASES[_piAlias]]) _TD_PI_ICONS[_piAliasKey] = _TD_PI_ICONS[_TD_PI_ALIASES[_piAlias]];
 }
 function _tdPresetIconSvg(icon) {
   var key = String(icon || '').replace(/\uFE0F/g, '').trim();
@@ -735,7 +736,7 @@ function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes, 
     ],
     hike: [
       { name: 'Day Hike', tripName: 'Day Hike', durationDays: 1, distance: 10, packWeight: 7, icon: '🥾', theme: 'Day hike' },
-      { name: 'Sunrise Hike', tripName: 'Sunrise Hike', durationDays: 1, distance: 8, packWeight: 6, icon: '🌄', theme: 'Sunrise' },
+      { name: 'Sunrise Hike', tripName: 'Sunrise Hike', durationDays: 1, distance: 8, packWeight: 6, icon: '\u{1F304}', theme: 'Sunrise' },
       { name: 'Summit Hike', tripName: 'Summit Hike', durationDays: 1, distance: 14, packWeight: 8, icon: '⛰️', theme: 'Summit' },
       { name: 'Trail Hike', tripName: 'Trail Hike', durationDays: 1, distance: 18, packWeight: 8, icon: '🥾', theme: 'Trail' },
       { name: 'Overnight Hike', tripName: 'Overnight Hike', durationDays: 2, distance: 24, packWeight: 10, icon: '🏕️', theme: 'Overnight' },
