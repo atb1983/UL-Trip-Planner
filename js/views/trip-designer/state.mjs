@@ -326,17 +326,17 @@ globalThis.WHERE_TEMPLATE = `
                  tagged in the Map panel reads the same here. Filled by
                  tdRefreshRouteDetailsCard. -->
             <span class="td-route-stat" id="td-route-detail-waypoints"></span>
-            <!-- Estimates marker (user request): a '≈' chip that appears only
-                 while the route has NO calculated line, so the numbers beside
-                 it can't be mistaken for a routed measurement. Filled by
-                 tdRefreshRouteDetailsCard from the shared
+            <!-- Estimates marker: shown only while the route has NO calculated
+                 line, so straight-line numbers can't be mistaken for a routed
+                 measurement. Filled by tdRefreshRouteDetailsCard from the shared
                  RouteUiHelpers.routeStatsAreEstimated rule. -->
-            <span class="td-route-stat td-route-est" data-bind="td-route-detail-est" hidden></span>
+            <span class="td-route-stat td-route-est" data-bind="td-route-detail-est" title="Estimated — no calculated route yet" hidden>≈ Estimated</span>
             <span class="td-route-stat" id="td-route-detail-ascent"></span>
             <span class="td-route-detail-status" id="td-route-detail-status" data-detail-route-status hidden>
               <!-- 📋 (not the retired checkmark SVG): the SAME calculated
                    marker the Saved Routes row draws, with the 💾/⚠️ offline
-                   badges to its right. Label worded as the tooltip. -->
+                   badges to its right. Hidden by default; shown only for a
+                   routed/calculated route. -->
               <span class="td-route-status-item is-calc" title="Route calculated" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">📋</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Calculated</span></span>
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>

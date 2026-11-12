@@ -141,7 +141,20 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   var dur = tdRouteDurationText(route);
   var escId = tdEscapeHtml(String(route.id || ''));
   var escName = tdEscapeHtml(name);
-  var hasCalc = !!(route.waypoints && route.waypoints.length);
+  var _rowRU = (typeof window !== 'undefined' && window.RouteUiHelpers)
+    || (typeof globalThis !== 'undefined' && globalThis.RouteUiHelpers)
+    || null;
+  var hasCalc = false;
+  try {
+    if (_rowRU && typeof _rowRU.routeStatsSource === 'function') {
+      hasCalc = _rowRU.routeStatsSource(route) === 'calculated';
+    } else if (_rowRU && typeof _rowRU.hasRouteLineGeometry === 'function') {
+      hasCalc = !!_rowRU.hasRouteLineGeometry(route);
+    } else {
+      var _rfCoords = route && route.routeFeature && route.routeFeature.geometry && route.routeFeature.geometry.coordinates;
+      hasCalc = (Array.isArray(_rfCoords) && _rfCoords.length >= 2) || (typeof (route && route.gpx) === 'string' && route.gpx.length > 0);
+    }
+  } catch (_) { hasCalc = false; }
   return '<div class="td-route-row" role="option" data-route-id="' + escId + '" tabindex="0" aria-selected="false">' +
     '<div class="td-route-row-top">' +
       '<span class="td-route-row-ico" aria-hidden="true">' + meta.ico + '</span>' +
@@ -1375,9 +1388,22 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     // Status badges — calculated route + cache state
     var statusEl = chip.querySelector('#td-route-detail-status');
     if (statusEl) {
-      var hasCalc = !!(route.waypoints && route.waypoints.length);
+      var _srcRU = (typeof window !== 'undefined' && window.RouteUiHelpers)
+        || (typeof globalThis !== 'undefined' && globalThis.RouteUiHelpers)
+        || null;
+      var isCalculatedRoute = false;
+      try {
+        if (_srcRU && typeof _srcRU.routeStatsSource === 'function') {
+          isCalculatedRoute = _srcRU.routeStatsSource(route) === 'calculated';
+        } else if (_srcRU && typeof _srcRU.hasRouteLineGeometry === 'function') {
+          isCalculatedRoute = !!_srcRU.hasRouteLineGeometry(route);
+        } else {
+          var _rfCoords = route && route.routeFeature && route.routeFeature.geometry && route.routeFeature.geometry.coordinates;
+          isCalculatedRoute = (Array.isArray(_rfCoords) && _rfCoords.length >= 2) || (typeof (route && route.gpx) === 'string' && route.gpx.length > 0);
+        }
+      } catch (_) { isCalculatedRoute = false; }
       var calcItem = statusEl.querySelector('.td-route-status-item.is-calc');
-      if (calcItem) calcItem.hidden = !hasCalc;
+      if (calcItem) calcItem.hidden = !isCalculatedRoute;
       statusEl.hidden = false;
       // The cache chips are painted AFTER the shared control's own read, from
       // the real measured state (see tdSyncRouteCacheChips) — never from the
@@ -1385,10 +1411,10 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     }
     // No calculated line yet (user request): a hand-drawn start → end chain
     // has no routed geometry, so its distance / time / elevation are
-    // straight-line ESTIMATES. The chip says so with a '≈' marker instead of
-    // letting those numbers read as measured. The rule is the shared
-    // RouteUiHelpers one (declared provenance beats geometry inference), so
-    // the Saved Routes panel and this chip can never disagree.
+    // straight-line ESTIMATES. Say so with clear text instead of a symbol-only
+    // marker. The rule is the shared RouteUiHelpers one (declared provenance
+    // beats geometry inference), so the Saved Routes panel and this chip can
+    // never disagree.
     var estEl = chip.querySelector('[data-bind="td-route-detail-est"]');
     if (estEl) {
       var _estRU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
@@ -1397,7 +1423,8 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
         isEstimated = !!(_estRU && typeof _estRU.routeStatsAreEstimated === 'function'
           && _estRU.routeStatsAreEstimated(route));
       } catch (_) { isEstimated = false; }
-      estEl.textContent = isEstimated ? '\u2248' : '';
+      var estLabel = tdResolveBadgeText('designer.route.estimatedLabel', 'Estimated');
+      estEl.textContent = isEstimated ? ('\u2248 ' + estLabel) : '';
       estEl.hidden = !isEstimated;
       if (isEstimated) {
         estEl.setAttribute('title', tdResolveBadgeText('designer.route.estimated',
