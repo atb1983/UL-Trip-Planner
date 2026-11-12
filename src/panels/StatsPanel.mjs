@@ -889,7 +889,7 @@ function _spDist(km) {
 
     // ── Condensed view ──
     var html = '<div class="sheet-condensed stats-container">'
-      + '<div class="stats-data-status" role="status" aria-live="polite">'
+      + '<div class="panel-data-status stats-data-status" role="status" aria-live="polite">'
       + _esc(_t('panel.stats.localSummary', 'Local summary — totals may be pending sync'))
       + '</div>';
 

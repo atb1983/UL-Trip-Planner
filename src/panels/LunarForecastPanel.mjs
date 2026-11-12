@@ -616,7 +616,7 @@ function lunarForecastPanelMount(slotEl, props) {
     : _lunarT('lunar.offlineStatus', 'Phase data is calculated locally; times use this device timezone.');
   slotEl.innerHTML = _lunarForecastPanelBuildBodyHtml(props);
   var statusEl = document.createElement('div');
-  statusEl.className = 'lunar-data-status';
+  statusEl.className = 'panel-data-status lunar-data-status';
   statusEl.setAttribute('role', 'status');
   statusEl.setAttribute('aria-live', 'polite');
   statusEl.textContent = statusMsg;

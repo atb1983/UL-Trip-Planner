@@ -15,6 +15,7 @@
    full sheet mount the same DOM, so the layout switch below keys off the
    space the panel actually has rather than a shell class. */
 .hnp{display:flex;flex-direction:column;gap:10px;padding:6px 8px 8px;min-height:100%;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;container-type:inline-size;container-name:hnp}
+.hnp-data-status{margin:0 0 10px;padding:6px 8px;border-radius:6px;color:var(--text-tertiary,#94a3b8);background:rgba(148,163,184,.08);font-size:10px;font-weight:700}
 /* The cards are one body block so the full sheet can lay them out in columns
    instead of stacking a narrow column down the middle. The rail keeps the
    single-column reading order. */

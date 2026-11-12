@@ -516,6 +516,7 @@
     var savedCount = _countSaved(places);
 
     var html = '<div class="panel-condensed disc-condensed panel-hero-tint--orange">' +
+      '<div class="panel-data-status disc-data-status" role="status" aria-live="polite">' + _esc(_discT('panel.discovery.offlineReady', 'Discoveries available offline from this device')) + '</div>' +
       '<div class="panel-condensed-header">' +
         '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('discovery', '🧭') : '🧭') + '</div>' +
         '<div class="panel-condensed-title">' + _esc(_discT('panel.discovery.condensedTitle', 'Destination Discovery')) + '</div>' +
@@ -1940,7 +1941,7 @@
     // announces why the list is empty when there is nothing cached.
     var dataStatus = (places && places.length)
       ? ''
-      : '<div class="disc-data-status" role="status" aria-live="polite">' + _esc('Suggestions unavailable offline') + '</div>';
+      : '<div class="panel-data-status disc-data-status" role="status" aria-live="polite">' + _esc('Suggestions unavailable offline') + '</div>';
     slotEl.innerHTML = dataStatus + _buildHtml(places);
 
     // ── Fullscreen toggle ──────────────────────────────────────
