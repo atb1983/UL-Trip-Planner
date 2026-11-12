@@ -115,9 +115,40 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
     });
   }
   // CREATE TRIP — P3.2: stores a trip draft + shows success toast.
-  var createHandler = function () {
+  var _tdCreateBusy = false;
+  var createHandler = async function () {
     const state = tdGetState();
-    if (!tdAllRequiredComplete(state)) return; // disabled guard
+    if (!tdAllRequiredComplete(state) || _tdCreateBusy) return; // disabled guard
+    // Offline-safety: when offline support is enabled and trip data isn't fully
+    // cached yet, cache forecast/map best-effort before creating so the trip is
+    // usable offline. (User request: "Cache & Create Trip" / auto-cache before
+    // create for safety.)
+    try {
+      var w = (typeof window !== 'undefined') ? window : null;
+      var offlineOn = w && typeof w.isOfflineSupportAllowed === 'function' && w.isOfflineSupportAllowed();
+      if (offlineOn && typeof window.tdOfflineCacheSummary === 'function' && typeof window.tdCacheEverything === 'function') {
+        var sum = window.tdOfflineCacheSummary(state, canvasEl) || {};
+        var fcNeeded = (sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved');
+        var mapNeeded = (sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty');
+        if ((fcNeeded || mapNeeded) && !tdEditModeActive) {
+          _tdCreateBusy = true;
+          var stickyBtnEl = canvasEl.querySelector('#td-btn-deploy-sticky');
+          var createBtnEl = canvasEl.querySelector('#td-btn-create');
+          var prevSticky = stickyBtnEl ? String(stickyBtnEl.textContent || '') : '';
+          var prevCreate = createBtnEl ? String(createBtnEl.textContent || '') : '';
+          var cachingLabel = (typeof tdResolveBadgeText === 'function')
+            ? tdResolveBadgeText('designer.offline.cachingBeforeCreate', 'Caching…')
+            : 'Caching…';
+          if (stickyBtnEl) { stickyBtnEl.disabled = true; stickyBtnEl.textContent = cachingLabel; stickyBtnEl.setAttribute('aria-busy','true'); }
+          if (createBtnEl) { createBtnEl.disabled = true; createBtnEl.textContent = cachingLabel; }
+          try { await window.tdCacheEverything(canvasEl); } catch (_) { /* best-effort */ }
+          if (stickyBtnEl) { stickyBtnEl.disabled = false; stickyBtnEl.textContent = prevSticky || stickyBtnEl.textContent; stickyBtnEl.setAttribute('aria-busy','false'); }
+          if (createBtnEl) { createBtnEl.disabled = false; createBtnEl.textContent = prevCreate || createBtnEl.textContent; }
+          _tdCreateBusy = false;
+          // Re-read state after caching; readiness/guards remain authoritative.
+        }
+      }
+    } catch (_) { _tdCreateBusy = false; }
     // Past-start guard (user request): a trip can never be created OR
     // updated with a start date/time before now. The quick-segment chips
     // already clamp to now+5min (tdStartISOForSegment) and the range
