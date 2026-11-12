@@ -4556,48 +4556,93 @@ function mountActiveTripFull(slotEl, props) {
             // there are none, it says so).
             _totalWps === 0 ? routeWpsHtml : (
             // ── Active state: progress + next stop + check-in ────
-            // Route progress bar
-            '<div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
-              '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
-                '<span style="font-size:11px; font-weight:700; color:#fff;">' + _esc(_t('widget.activeTrip.route.progress', 'Route Progress')) + '</span>' +
-                '<span id="atf-route-progress-lbl" style="font-size:10px; font-weight:800; color:' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + ';">' + _esc(_t('widget.activeTrip.route.stopsCount', '{done}/{total} stops').replace('{done}', String(_checkedCount)).replace('{total}', String(_totalWps))) + '</span>' +
-              '</div>' +
-              '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
-                '<div style="height:100%; width:' + _progressPct + '%; background:linear-gradient(90deg,#06b6d4,' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + '); border-radius:99px; transition:width 0.3s ease;"></div>' +
-              '</div>' +
-              (_tripDoneKm != null ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + _fmtKm(_tripDoneKm) + ' done</div>' : '') +
-            '</div>' +
-
-            // Next waypoint card + integrated check-in
-            (_currentWpIdx >= 0 && _currentWpIdx < _totalWps ? (function () {
-              var _nwp = routeWps[_currentWpIdx];
-              var _nwpDist = _legDistances[_currentWpIdx] != null && _legDistances[_currentWpIdx - 1] != null
-                ? _legDistances[_currentWpIdx] - _legDistances[_currentWpIdx - 1]
-                : null;
-              var _prevElev = _currentWpIdx > 0 && routeWps[_currentWpIdx - 1] && routeWps[_currentWpIdx - 1].elev != null ? routeWps[_currentWpIdx - 1].elev : null;
-              var _nwpElevDiff = (_nwp.elev != null && _prevElev != null) ? Math.round(_nwp.elev - _prevElev) : null;
-              var _isLast = _currentWpIdx === _totalWps - 1;
-              var _typeLabel = _currentWpIdx === 0 ? _t('widget.activeTrip.route.start', 'Start') : (_isLast ? _t('widget.activeTrip.route.destination', 'Destination') : _t('widget.activeTrip.route.stop', 'Stop'));
-              var _typeIco = _currentWpIdx === 0 ? '🚩' : (_isLast ? '🏁' : '📍');
-              return '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
-                '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
-                  '<span style="font-size:13px;">' + _typeIco + '</span>' +
-                  '<div>' +
-                    '<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#6ee7b7;">' + _esc(_t('widget.activeTrip.route.next', 'Next')) + ': ' + _esc(_typeLabel) + '</div>' +
-                    '<div style="font-size:12px; font-weight:800; color:#fff;">' + _esc(_nwp.name) + '</div>' +
+            (function () {
+              var _rtWin = null;
+              try { _rtWin = _atfWindowProgress(draft, state); } catch (_) { _rtWin = null; }
+              var _plannedStartLbl = (_rtWin && _rtWin.startMs) ? _atfReturnLabel(_rtWin.startMs) : '';
+              var _plannedReturnLbl = (_rtWin && _rtWin.endMs) ? _atfReturnLabel(_rtWin.endMs) : '';
+              var _isRound = !!roundTrip;
+              // For a quick/round trip (single point = start & return), treat the
+              // first check-in as "departed/start checked in" and keep "return" as
+              // the next planned step instead of showing an immediate "route complete".
+              var _rtDeparted = _isRound && _checkedCount > 0;
+              var _rtDonePhases = _isRound ? (_rtDeparted ? 1 : 0) : _checkedCount;
+              var _rtTotalPhases = _isRound ? 2 : _totalWps;
+              var _rtPct = _rtTotalPhases > 0 ? Math.round((_rtDonePhases / _rtTotalPhases) * 100) : _progressPct;
+              var _rtCountLabel = _isRound
+                ? (_rtDeparted
+                  ? _t('widget.activeTrip.route.departedReturnPending', 'Departed · return pending')
+                  : _t('widget.activeTrip.route.departureCheckinPending', 'Departure check-in pending'))
+                : _t('widget.activeTrip.route.stopsCount', '{done}/{total} stops').replace('{done}', String(_checkedCount)).replace('{total}', String(_totalWps));
+              var _planRows = '';
+              if (_isRound && routeWps[0]) {
+                _planRows = '<div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">' +
+                  '<div style="display:flex; align-items:flex-start; gap:8px;"><span aria-hidden="true">🚩</span><div style="min-width:0;"><div style="font-size:10px; font-weight:700; color:#e2e8f0;">' + _esc(_t('widget.activeTrip.route.plannedStart', 'Planned start / check-in')) + '</div><div style="font-size:10.5px; color:#fff; font-weight:700;">' + _esc(routeWps[0].name) + '</div>' + (_plannedStartLbl ? '<div style="font-size:9.5px; color:#94a3b8;">' + _esc(_plannedStartLbl) + '</div>' : '') + (_rtDeparted ? '<div style="font-size:9.5px; color:#10b981; font-weight:700;">✓ ' + _esc(_t('widget.activeTrip.route.checkedInDeparted', 'Checked in · departed')) + '</div>' : '') + '</div></div>' +
+                  '<div style="display:flex; align-items:flex-start; gap:8px;"><span aria-hidden="true">🏁</span><div style="min-width:0;"><div style="font-size:10px; font-weight:700; color:#e2e8f0;">' + _esc(_t('widget.activeTrip.route.plannedReturn', 'Planned return')) + '</div><div style="font-size:10.5px; color:#fff; font-weight:700;">' + _esc(_t('widget.activeTrip.status.returnTo', 'Return to')) + ' ' + _esc(routeWps[0].name) + '</div>' + (_plannedReturnLbl ? '<div style="font-size:9.5px; color:#94a3b8;">' + _esc(_plannedReturnLbl) + '</div>' : '') + '</div></div>' +
+                '</div>';
+              } else if (_plannedStartLbl || _plannedReturnLbl) {
+                _planRows = '<div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:10px; font-size:9.5px; color:#94a3b8;">' +
+                  (_plannedStartLbl ? '<span>🕒 ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'Start')) + ': <b style="color:#e2e8f0;">' + _esc(_plannedStartLbl) + '</b></span>' : '') +
+                  (_plannedReturnLbl ? '<span>🏁 ' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'Return')) + ': <b style="color:#e2e8f0;">' + _esc(_plannedReturnLbl) + '</b></span>' : '') +
+                '</div>';
+              }
+              var _nextCard = '';
+              if (_currentWpIdx >= 0 && _currentWpIdx < _totalWps) {
+                var _nwp = routeWps[_currentWpIdx];
+                var _nwpDist = _legDistances[_currentWpIdx] != null && _legDistances[_currentWpIdx - 1] != null
+                  ? _legDistances[_currentWpIdx] - _legDistances[_currentWpIdx - 1]
+                  : null;
+                var _prevElev = _currentWpIdx > 0 && routeWps[_currentWpIdx - 1] && routeWps[_currentWpIdx - 1].elev != null ? routeWps[_currentWpIdx - 1].elev : null;
+                var _nwpElevDiff = (_nwp.elev != null && _prevElev != null) ? Math.round(_nwp.elev - _prevElev) : null;
+                var _isLast = _currentWpIdx === _totalWps - 1;
+                var _typeLabel = _isRound
+                  ? (_rtDeparted ? _t('widget.activeTrip.route.return', 'Return') : _t('widget.activeTrip.route.departure', 'Departure'))
+                  : (_currentWpIdx === 0 ? _t('widget.activeTrip.route.start', 'Start') : (_isLast ? _t('widget.activeTrip.route.destination', 'Destination') : _t('widget.activeTrip.route.stop', 'Stop')));
+                var _typeIco = _isRound ? (_rtDeparted ? '🏁' : '🚩') : (_currentWpIdx === 0 ? '🚩' : (_isLast ? '🏁' : '📍'));
+                var _btnLabel = _isRound
+                  ? (_rtDeparted ? _t('widget.activeTrip.route.checkInReturn', 'Check In Return') : _t('widget.activeTrip.route.checkInStart', 'Check In at Start'))
+                  : _t('widget.activeTrip.route.checkIn', 'Check In');
+                var _nextTitle = _isRound && _rtDeparted
+                  ? (_t('widget.activeTrip.status.returnTo', 'Return to') + ' ' + _nwp.name)
+                  : _nwp.name;
+                _nextCard = '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
+                  '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
+                    '<span style="font-size:13px;">' + _typeIco + '</span>' +
+                    '<div>' +
+                      '<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#6ee7b7;">' + _esc(_t('widget.activeTrip.route.next', 'Next')) + ': ' + _esc(_typeLabel) + '</div>' +
+                      '<div style="font-size:12px; font-weight:800; color:#fff;">' + _esc(_nextTitle) + '</div>' +
+                    '</div>' +
                   '</div>' +
+                  '<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px;">' +
+                    (_nwpDist != null && !_isRound ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) + '</div>' : '') +
+                    (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
+                    (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtElev(_nwp.elev) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
+                    (_isRound && _plannedReturnLbl && _rtDeparted ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _esc(_plannedReturnLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'planned return')) + '</div>' : '') +
+                    (_isRound && _plannedStartLbl && !_rtDeparted ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _esc(_plannedStartLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'planned start')) + '</div>' : '') +
+                  '</div>' +
+                  '<button type="button" id="atf-route-checkin" data-atf-wp-idx="' + _currentWpIdx + '" ' +
+                    'style="width:100%; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
+                    '✅ ' + _esc(_btnLabel) + (_isRound ? '' : (': ' + _esc(routeWps[_currentWpIdx].name))) +
+                  '</button>' +
+                '</div>';
+              } else if (_isRound && _rtDeparted) {
+                _nextCard = '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
+                  '<div style="font-size:11px; font-weight:700; color:#6ee7b7;">' + _esc(_t('widget.activeTrip.route.onReturnLeg', 'Departed · on return leg')) + '</div>' +
+                  (_plannedReturnLbl ? '<div style="font-size:10px; color:#94a3b8; margin-top:4px;">' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'Planned return')) + ': <b style="color:#e2e8f0;">' + _esc(_plannedReturnLbl) + '</b></div>' : '') +
+                '</div>';
+              }
+              return '<div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+                  '<span style="font-size:11px; font-weight:700; color:#fff;">' + _esc(_t('widget.activeTrip.route.progress', 'Route Progress')) + '</span>' +
+                  '<span id="atf-route-progress-lbl" style="font-size:10px; font-weight:800; color:' + (_rtPct >= 100 && !_isRound ? '#10b981' : '#06b6d4') + ';">' + _esc(_rtCountLabel) + '</span>' +
                 '</div>' +
-                '<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px;">' +
-                  (_nwpDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) + '</div>' : '') +
-                  (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
-                  (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtElev(_nwp.elev) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
+                '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
+                  '<div style="height:100%; width:' + _rtPct + '%; background:linear-gradient(90deg,#06b6d4,#10b981); border-radius:99px; transition:width 0.3s ease;"></div>' +
                 '</div>' +
-                '<button type="button" id="atf-route-checkin" data-atf-wp-idx="' + _currentWpIdx + '" ' +
-                  'style="width:100%; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
-                  '✅ ' + _esc(_t('widget.activeTrip.route.checkIn', 'Check In')) + ': ' + _esc(routeWps[_currentWpIdx].name) +
-                '</button>' +
-              '</div>';
-            })() : '') +
+                (_tripDoneKm != null ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + _fmtKm(_tripDoneKm) + ' done</div>' : '') +
+                _planRows +
+              '</div>' + _nextCard;
+            })() +
 
             // Stop timeline (stops, not "waypoints" — the panel's own
             // vocabulary; see routeStopsLabel above)
@@ -4903,13 +4948,18 @@ function mountActiveTripFull(slotEl, props) {
           }
           var _newCount = Object.keys(_newChecked).length;
           var _newPct = _totalWps > 0 ? Math.round((_newCount / _totalWps) * 100) : 0;
+          var _isRoundTrip = !!roundTrip && _totalWps === 1;
+          // Quick/round trip: first check-in means "departed/start checked in";
+          // keep return as the next planned step instead of "route complete".
+          var _departed = _isRoundTrip && _newCount > 0;
+          var _displayPct = _isRoundTrip ? (_departed ? 50 : 0) : _newPct;
           // Update progress bar
           var _pFill = slotEl.querySelector('#atf-status-bar-fill');
-          if (_pFill && _pFill.style) _pFill.style.width = _newPct + '%';
+          if (_pFill && _pFill.style) _pFill.style.width = _displayPct + '%';
           var _pBar = slotEl.querySelector('#atf-status-bar');
-          if (_pBar) _pBar.setAttribute('aria-valuenow', _newPct);
+          if (_pBar) _pBar.setAttribute('aria-valuenow', _displayPct);
           var _pLbl = slotEl.querySelector('#atf-status-bar-lbl');
-          if (_pLbl) _pLbl.textContent = _newPct + '% elapsed';
+          if (_pLbl) _pLbl.textContent = _displayPct + '% elapsed';
           // Update next waypoint row
           var _nextIdx = -1;
           for (var _nwi = 0; _nwi < _totalWps; _nwi++) {
@@ -4921,7 +4971,9 @@ function mountActiveTripFull(slotEl, props) {
           if (_nextNameEl && routeWps[_nextIdx]) _nextNameEl.textContent = routeWps[_nextIdx].name;
           var _subEl = slotEl.querySelector('#atf-status-sub');
           if (_subEl && _nextIdx >= 0 && routeWps[_nextIdx]) {
-            _subEl.textContent = _t('widget.activeTrip.route.next', 'Next') + ': ' + routeWps[_nextIdx].name;
+            _subEl.textContent = _isRoundTrip
+              ? (_t('widget.activeTrip.status.returnTo', 'Return to') + ': ' + routeWps[_nextIdx].name)
+              : (_t('widget.activeTrip.route.next', 'Next') + ': ' + routeWps[_nextIdx].name);
           }
           // Check in button: update to next waypoint or hide if all checked
           // The route pane's own counter is the SAME fact as the card's bar
@@ -4930,12 +4982,24 @@ function mountActiveTripFull(slotEl, props) {
           // screen.
           var _routeLbl = slotEl.querySelector('#atf-route-progress-lbl');
           if (_routeLbl) {
-            _routeLbl.textContent = _t('widget.activeTrip.route.stopsCount', '{done}/{total} stops')
-              .replace('{done}', String(_newCount)).replace('{total}', String(_totalWps));
+            if (_isRoundTrip) {
+              _routeLbl.textContent = _departed
+                ? _t('widget.activeTrip.route.departedReturnPending', 'Departed · return pending')
+                : _t('widget.activeTrip.route.departureCheckinPending', 'Departure check-in pending');
+            } else {
+              _routeLbl.textContent = _t('widget.activeTrip.route.stopsCount', '{done}/{total} stops')
+                .replace('{done}', String(_newCount)).replace('{total}', String(_totalWps));
+            }
           }
           var _checkinBtn = slotEl.querySelector('#atf-route-checkin');
           if (_checkinBtn) {
-            if (_nextIdx >= 0 && routeWps[_nextIdx]) {
+            if (_isRoundTrip) {
+              _checkinBtn.setAttribute('data-atf-wp-idx', _nextIdx >= 0 ? _nextIdx : 0);
+              _checkinBtn.textContent = '✅ ' + (_departed
+                ? _t('widget.activeTrip.route.checkInReturn', 'Check In Return')
+                : _t('widget.activeTrip.route.checkInStart', 'Check In at Start'));
+              _checkinBtn.disabled = false;
+            } else if (_nextIdx >= 0 && routeWps[_nextIdx]) {
               _checkinBtn.setAttribute('data-atf-wp-idx', _nextIdx);
               _checkinBtn.textContent = '✅ ' + _t('widget.activeTrip.route.checkIn', 'Check In') + ': ' + routeWps[_nextIdx].name;
             } else {
