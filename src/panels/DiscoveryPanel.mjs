@@ -294,6 +294,17 @@
     return !(isFinite(d) && d > max);
   }
 
+  /** Distance attribute for the radius filter.
+   *  0 km is a REAL distance (the spot sits on the home base) — `p.dist || 999`
+   *  turned it into the "unknown distance" sentinel, and since 999 > any
+   *  radius, every sub-kilometre discovery was hidden by the filter at EVERY
+   *  radius setting while the header still counted it as discovered. Unknown
+   *  is only "missing or non-numeric". */
+  function _distAttr(p) {
+    var d = p ? p.dist : null;
+    return (d != null && isFinite(d)) ? d : 999;
+  }
+
   function _filterPlacesByRadius(places, limitKm) {
     var out = [];
     var max = (limitKm && limitKm > 0) ? limitKm : _readDiscoveryRadius();
@@ -722,7 +733,7 @@
       chkClass: 'panel-card-chk',
       cardClass: 'disc-card',
       cardItemClass: 'disc-card-item',
-      extraAttrs: ' data-dist="' + (p.dist || 999) + '" data-saved="' + (p.saved ? '1' : '0') + '"',
+      extraAttrs: ' data-dist="' + _distAttr(p) + '" data-saved="' + (p.saved ? '1' : '0') + '"',
       topBadgesHtml: p.saved ? '<div class="panel-card-badge panel-card-badge--saved"><span aria-hidden="true">⭐</span></div>' : ''
     });
   }
@@ -735,7 +746,7 @@
     var thumbStyle = hasImg ? ' style="background-image:url(\'' + _escUrl(imgSrc) + '\')"' : '';
     var thumbContent = hasImg ? '' : ico;
 
-    return '<tr class="disc-card-item" data-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-dist="' + (p.dist || 999) + '" data-id="' + (p.id || '') + '">' +
+    return '<tr class="disc-card-item" data-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-dist="' + _distAttr(p) + '" data-id="' + (p.id || '') + '">' +
       '<td class="disc-row-cb"><div class="panel-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="' + _discT('panel.discovery.selectItem', 'Select') + ' ' + _esc(p.name) + '"></div></td>' +
       '<td><div class="disc-table-cell">' +
         '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
