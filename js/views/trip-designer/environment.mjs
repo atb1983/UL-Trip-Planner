@@ -297,18 +297,66 @@ globalThis.tdEnvLocCacheParams = function tdEnvLocCacheParams(state, key) {
 // tolerates when it accepts a payload booked at a slightly different precision.
 // Two trip places inside it are one weather cell for every provider this app
 // calls, so a forecast stored for one of them covers the other (user report: a
-// start and a finish ~0.3 km apart, where the finish read "No forecast cached"
-// under a live forecast that was on screen — the store keys a PLACE object, so
-// the pair only ever had one entry, and the finish's own key was correctly but
-// uselessly absent).
-var _TD_ENV_SAME_SPOT_DEG = 0.02;
+// Forecast reuse radius (km): within this distance the weather is treated as
+// the same for trip places, so a nearby cached forecast covers a location chip
+// and we avoid redundant fetches. Beyond this, places are fetched separately.
+// Matches the trip-envelope clustering rule (envelope.mjs, 50 km).
+var _TD_ENV_FORECAST_REUSE_KM = 50;
 
-function _tdEnvSameSpot(a, b) {
+function _tdEnvHaversineKm(lat1, lon1, lat2, lon2) {
+  try {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.haversineKm === 'function') {
+      return window.RouteUiHelpers.haversineKm(lat1, lon1, lat2, lon2);
+    }
+  } catch (_) { /* fall through */ }
+  var toRad = function (d) { return d * Math.PI / 180; };
+  var R = 6371;
+  var dLat = toRad(lat2 - lat1);
+  var dLon = toRad(lon2 - lon1);
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2))
+    * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function _tdEnvForecastNearby(a, b, km) {
   if (!a || !b) return false;
   if (typeof a.lat !== 'number' || typeof a.lon !== 'number'
       || typeof b.lat !== 'number' || typeof b.lon !== 'number') return false;
-  return Math.abs(a.lat - b.lat) < _TD_ENV_SAME_SPOT_DEG
-    && Math.abs(a.lon - b.lon) < _TD_ENV_SAME_SPOT_DEG;
+  if (!isFinite(a.lat) || !isFinite(a.lon) || !isFinite(b.lat) || !isFinite(b.lon)) return false;
+  var limit = (typeof km === 'number' && isFinite(km)) ? km : _TD_ENV_FORECAST_REUSE_KM;
+  try {
+    return _tdEnvHaversineKm(a.lat, a.lon, b.lat, b.lon) <= limit;
+  } catch (_) { return false; }
+}
+
+function _tdEnvReadCachedEntry(method, params) {
+  var w = (typeof window !== 'undefined') ? window : null;
+  if (!w || !w.AppCache || typeof w.AppCache.peek !== 'function') return null;
+  try { return w.AppCache.peek(method, params) || null; } catch (_) { return null; }
+}
+
+function _tdEnvPutCachedEntry(method, params, entry) {
+  var w = (typeof window !== 'undefined') ? window : null;
+  if (!w || !w.AppCache || typeof w.AppCache.put !== 'function') return false;
+  if (!entry || !entry.data) return false;
+  try {
+    var ttl = (typeof entry.ttl === 'number' && entry.ttl > 0) ? entry.ttl : 21600;
+    w.AppCache.put(method, params, entry.data, ttl);
+    return true;
+  } catch (_) { return false; }
+}
+
+function _tdEnvForecastSourceEntryForParams(params) {
+  if (!params) return null;
+  var e = _tdEnvReadCachedEntry('getWeatherForecast', params);
+  if (e && e.data) return e;
+  if (typeof params.lat === 'number' && typeof params.lon === 'number') {
+    e = _tdEnvReadCachedEntry('getWeatherForecast', { lat: params.lat, lon: params.lon });
+    if (e && e.data) return e;
+  }
+  return null;
 }
 
 /**
@@ -318,23 +366,75 @@ function _tdEnvSameSpot(a, b) {
  * and stops — so this never ranges over the whole store: those are the places
  * whose weather the card can be asked to describe. A neighbour with no stored
  * copy is not evidence either way, so it is skipped rather than counted.
+ *
+ * Within the 50 km reuse radius the same forecast is good enough, so a cached
+ * forecast for a nearby trip place (or its cell) covers this place.
  */
 function _tdEnvForecastSharedFrom(state, key, params) {
-  if (!params || typeof tdEnvLocOptions !== 'function') return false;
+  if (!params || typeof tdEnvLocOptions !== 'function') return null;
   var opts = [];
-  try { opts = tdEnvLocOptions(state) || []; } catch (_) { return false; }
+  try { opts = tdEnvLocOptions(state) || []; } catch (_) { return null; }
   for (var i = 0; i < opts.length; i++) {
     var other = opts[i] && opts[i].key;
     if (!other || other === key) continue;
     var otherParams = null;
     try { otherParams = tdEnvLocCacheParams(state, other); } catch (_) { otherParams = null; }
-    if (!_tdEnvSameSpot(params, otherParams)) continue;
-    try {
-      var r = readForecast(otherParams);
-      if (r && r.state !== 'none') return true;
-    } catch (_) { /* an unreadable neighbour is never "missing" evidence */ }
+    if (!otherParams) continue;
+    if (!_tdEnvForecastNearby(params, otherParams, _TD_ENV_FORECAST_REUSE_KM)) continue;
+    var entry = _tdEnvForecastSourceEntryForParams(otherParams);
+    if (entry) return { key: other, params: otherParams, entry: entry };
   }
-  return false;
+  return null;
+}
+
+function _tdEnvAliasNearbyForecast(state, key, params, src) {
+  if (!params || (typeof params.lat !== 'number') || (typeof params.lon !== 'number')) return false;
+  var w = (typeof window !== 'undefined') ? window : null;
+  var hasStore = !!(w && w.AppCache && typeof w.AppCache.peek === 'function' && typeof w.AppCache.put === 'function');
+  if (!hasStore) return false;
+  try {
+    var own = readForecast(params);
+    if (own && own.state !== 'none') return true;
+  } catch (_) { /* continue */ }
+  if (!src || !src.entry) src = _tdEnvForecastSharedFrom(state, key, params);
+  if (!src || !src.entry) return false;
+  var changed = false;
+  try {
+    var ownEntry = _tdEnvReadCachedEntry('getWeatherForecast', params);
+    if (!ownEntry || !ownEntry.data) changed = _tdEnvPutCachedEntry('getWeatherForecast', params, src.entry) || changed;
+  } catch (_) {}
+  try {
+    var cellParams = { lat: params.lat, lon: params.lon };
+    var cellEntry = _tdEnvReadCachedEntry('getWeatherForecast', cellParams);
+    if (!cellEntry || !cellEntry.data) changed = _tdEnvPutCachedEntry('getWeatherForecast', cellParams, src.entry) || changed;
+  } catch (_) {}
+  return changed;
+}
+
+function _tdEnvAliasForecastToNearbyTripPlaces(state, sourceKey) {
+  if (!state || !sourceKey || typeof tdEnvLocCacheParams !== 'function' || typeof tdEnvLocOptions !== 'function') return 0;
+  var srcParams = null;
+  try { srcParams = tdEnvLocCacheParams(state, sourceKey); } catch (_) { srcParams = null; }
+  if (!srcParams) return 0;
+  var srcEntry = _tdEnvForecastSourceEntryForParams(srcParams);
+  if (!srcEntry) return 0;
+  var opts = [];
+  try { opts = tdEnvLocOptions(state) || []; } catch (_) { opts = []; }
+  var n = 0;
+  for (var i = 0; i < opts.length; i++) {
+    var k = opts[i] && opts[i].key;
+    if (!k || k === sourceKey) continue;
+    var p = null;
+    try { p = tdEnvLocCacheParams(state, k); } catch (_) { p = null; }
+    if (!p) continue;
+    if (!_tdEnvForecastNearby(srcParams, p, _TD_ENV_FORECAST_REUSE_KM)) continue;
+    try {
+      var own = readForecast(p);
+      if (own && own.state !== 'none') continue;
+    } catch (_) { /* try alias */ }
+    if (_tdEnvAliasNearbyForecast(state, k, p, { key: sourceKey, params: srcParams, entry: srcEntry })) n++;
+  }
+  return n;
 }
 
 /**
@@ -352,11 +452,9 @@ function _tdEnvForecastSharedFrom(state, key, params) {
  *  - otherwise the AppCache entry is the measure: `readForecast` state
  *    `'none'` means nothing on the device; `'saved'`/`'outdated'` mean the
  *    forecast exists (outdated is stale, not missing);
- *  - a place that SHARES the stored copy of another trip place (same spot
- *    within `_TD_ENV_SAME_SPOT_DEG`) is covered, not missing — the store keys a
- *    place object, so a start and a finish a few hundred metres apart can only
- *    ever hold one entry, and warning about the other one would be a badge
- *    about bookkeeping rather than about the weather;
+ *  - a place that SHARES a forecast with another trip place within the 50 km
+ *    reuse radius is covered, not missing — nearby places reuse the same
+ *    forecast instead of requiring redundant requests;
  *  - a place with no coords to key on is only judged for the SELECTED
  *    location, through the same freshness state the bar already paints —
  *    an unmeasurable non-selected chip never invents a warning.
@@ -394,10 +492,14 @@ globalThis.tdEnvLocForecastMissing = function tdEnvLocForecastMissing(state, key
         var cell = readForecast({ lat: params.lat, lon: params.lon });
         if (cell && cell.state !== 'none') return false;
       }
-      // Nothing under THIS place's own key — but a neighbour on the same spot
-      // may hold the same weather cell's copy. Absence of the place's own
-      // entry is not absence of a forecast (see _tdEnvForecastSharedFrom).
-      if (_tdEnvForecastSharedFrom(state, key, params)) return false;
+      // Nothing under THIS place's own key — but a nearby trip place within the
+      // 50 km reuse radius may hold a forecast copy good enough for this place.
+      // Absence of the place's own entry is not absence of usable forecast.
+      var _shared = _tdEnvForecastSharedFrom(state, key, params);
+      if (_shared) {
+        _tdEnvAliasNearbyForecast(state, key, params, _shared);
+        return false;
+      }
       return true;
     } catch (_) { return false; }
   }
@@ -589,7 +691,12 @@ globalThis.tdEnvRefreshTripForecast = function tdEnvRefreshTripForecast(canvasEl
     }
   } catch (_) { /* the coverage fetch below still runs */ }
   var _placeFetches = _placeKeys.map(function (k) {
-    return globalThis.tdEnvFetchPlaceForecast(state, k);
+    return globalThis.tdEnvFetchPlaceForecast(state, k).then(function (ok) {
+      if (ok) {
+        try { _tdEnvAliasForecastToNearbyTripPlaces(state, k); } catch (_) {}
+      }
+      return ok;
+    });
   });
   // A COMPLETE coverage is not "nothing to do": the trip-wide envelope — and
   // the score deductions and route hazards derived from it — is computed from
