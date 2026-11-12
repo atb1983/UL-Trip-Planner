@@ -350,7 +350,7 @@ function _apTripKm(rec, fallback) {
     // so it is gone; the full view keeps those readings where they can be
     // read together. ──
     var html = '<div class="sheet-condensed stats-container">'
-      + '<div class="achievements-data-status" role="status" aria-live="polite">'
+      + '<div class="panel-data-status achievements-data-status" role="status" aria-live="polite">'
       + _esc(_t('panel.stats.achievementsLocal', 'Progress available offline from this device'))
       + '</div>';
 

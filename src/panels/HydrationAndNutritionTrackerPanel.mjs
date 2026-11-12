@@ -9461,7 +9461,11 @@ function _packOpenHtml() {
       if (recalledMeal && _mealById(recalledMeal)) _selectedMealId = recalledMeal;
     }
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
-      _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' + _bodyHtml(slotEl) + '</div>';
+      _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">'
+      + '<div class="panel-data-status hnp-data-status" role="status" aria-live="polite">'
+      + _esc(_t('panel.hydrationNutrition.offlineReady', 'Hydration & nutrition plan available offline from this device'))
+      + '</div>'
+      + _bodyHtml(slotEl) + '</div>';
     // …and the sheet's strip, which is NOT in that markup (it is a sibling of
     // the scrollable body, so the shell owns the element and we own its content).
     _paintSheetFoot();

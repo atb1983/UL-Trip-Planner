@@ -637,6 +637,7 @@
 
     // ── Condensed view ──
     var html = '<div class="sheet-condensed sky-condensed-simple">'
+      + '<div class="panel-data-status sky-data-status" role="status" aria-live="polite">' + _esc(S.t('panel.sky.offlineReady', 'Sky data available offline from this device')) + '</div>'
       // Hero banner header (widget-gallery .wg-hero pattern) — gradient
       // surface, glowing emoji tile, Sora title.
       + '<div class="sky-condensed-hero panel-hero-tinted panel-hero-tint--amber">'
