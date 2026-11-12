@@ -21810,6 +21810,8 @@ tester.group('footer hint: the same press as the confirm CTA', function () {
     'the footer hint press runs the same action while the CTA is on screen');
   tester.assert(hintFn.indexOf("'#at-confirm-weather-cta'") !== -1,
     'and it decides by the CTA the user can actually see');
+  tester.assert(/var hit = target\.closest\(/.test(src) && src.indexOf('hit !== hint') !== -1,
+    'the row does not count itself as a nested control (role=button must not swallow its own press)');
   const actionFn = (src.match(/function atContinueBriefingAction\(canvas\) \{[\s\S]*?\n\}\n/) || [''])[0];
   tester.assert(actionFn.indexOf('atReviewHazards') !== -1
     && actionFn.indexOf('globalDeployMission') !== -1
