@@ -6,11 +6,11 @@
  */
 globalThis.TD_HERO_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
     ? window.TripSummaryChips.CHIP_TEMPLATE
-    : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>' +
+    : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgPin || '📍') + '</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="trip-chip-txt"></span></span>' +
-      '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>' +
-      '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>' +
-      '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt"></span></span>';
+      '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgUser || '👤') + '</span><span class="trip-chip-txt"></span></span>' +
+      '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCalendar || '📅') + '</span><span class="trip-chip-txt"></span></span>' +
+      '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '⏱') + '</span><span class="trip-chip-txt"></span></span>';
 globalThis.TD_HERO_RING_MARKUP = (typeof window !== 'undefined' && window.HeroRing && window.HeroRing.html)
     ? window.HeroRing.html({
         idPrefix: 'td-hero-ring', value: 0, total: 5,

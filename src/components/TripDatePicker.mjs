@@ -121,7 +121,9 @@
 
     var trigger = popover
       ? '<button type="button" class="tdp-trigger" id="' + id('trigger') + '" aria-haspopup="dialog" aria-expanded="false" aria-label="Pick a start date">'
-          + '<span class="tdp-trigger-ico" aria-hidden="true">📅</span>'
+          // Inline SVG: the 📅 glyph is emoji-only, and a machine without an
+          // emoji font draws its boxed hex code in this 13px trigger.
+          + '<span class="tdp-trigger-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCalendar || '📅') + '</span>'
           + '<span class="tdp-trigger-val" id="' + id('val') + '">' + window._tripDatePickerFormatValue(value) + '</span>'
           + '<span class="tdp-trigger-caret" aria-hidden="true">▾</span>'
         + '</button>'
