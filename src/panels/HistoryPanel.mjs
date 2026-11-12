@@ -458,7 +458,8 @@ function _historyPanelBuildBodyHtml(props, trips) {
   var _sElev = (typeof stats.elevation === 'number' && !isNaN(stats.elevation)) ? stats.elevation : 0;
   var _sHrs = (typeof stats.hours === 'number' && !isNaN(stats.hours)) ? stats.hours : 0;
 
-  var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--slate">';
+  var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--slate">'
+    + '<div class="hist-data-status" role="status" aria-live="polite">' + _esc(S && S.t ? S.t('panel.history.offlineReady', 'Trip history available offline from this device') : 'Trip history available offline from this device') + '</div>';
 
   // Hero header — mirrors the full hero's slate tint + title (same
   // panel-condensed-header pattern as Favourites/Celestial).
