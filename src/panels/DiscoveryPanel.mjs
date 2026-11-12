@@ -182,6 +182,20 @@
     return S && typeof S.categoryLabel === 'function' ? S.categoryLabel(cat) : (cat || '');
   }
 
+  /** Is the In-App Map plugin available? `globalIsMapPluginEnabled`
+   *  (MapView.html) is the canonical owner of the rule; the localStorage
+   *  marker is the same fallback the other panels read (`plugin_map ===
+   *  'false'` means the user switched the map off). */
+  function _isMapPluginEnabled() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalIsMapPluginEnabled === 'function') {
+        return !!window.globalIsMapPluginEnabled();
+      }
+      return !(typeof window !== 'undefined' && window.localStorage
+        && window.localStorage.getItem('plugin_map') === 'false');
+    } catch (_) { return true; }
+  }
+
   function _readDiscoveryRadius() {
     var fallback = 50;
     try {
@@ -822,7 +836,10 @@
           '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> ' + _discT('panel.discovery.scan', 'Search Near By') + ' ' + _esc(home.name || _discT('panel.discovery.home', 'Home Base')) + '</button>' +
           '<button class="disc-hero-pill disc-hero-radius-btn" id="disc-hero-radius-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _discT('panel.discovery.radiusToggle', 'Adjust scan radius') + '"><span class="disc-hero-radius-val">' + _readDiscoveryRadius() + ' km</span><span class="disc-hero-radius-caret" aria-hidden="true">▾</span></button>' +
         '</div>' : '') +
-        (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="' + _discT('panel.discovery.mapAllTitle', 'Show all locations on map') + '">🌍 ' + _discT('panel.discovery.map', 'Map') + '</button>' : '') +
+        // NO MAP PLUGIN, NO MAP BUTTON (user request): the action hands the
+        // feed to the In-App Map, so with that plugin off it is a control that
+        // can only fail.
+        (total > 0 && _isMapPluginEnabled() ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="' + _discT('panel.discovery.mapAllTitle', 'Show all locations on map') + '">🌍 ' + _discT('panel.discovery.map', 'Map') + '</button>' : '') +
       '</div>';
     var headerInnerHtml =
       '<div class="disc-header">' +
