@@ -787,15 +787,16 @@ function _applyTopbarTempGrade(tempEl, tempValue) {
 // DEMO-ONLY (user rule): this runs only when a key exists (bailed above),
 // so it always requests live data — a scenario override must never replace
 // a real key's temperature.
-function _fetchTopbarCurrentTemp(weatherPill) {
+function _fetchTopbarCurrentTemp(weatherPill, opts) {
   if (!weatherPill || typeof window === 'undefined') return;
+  opts = opts || {};
   try {
     if (typeof window.cachedRpc !== 'function') return;
     var home = _resolveHomeCoords();
     if (!home || typeof home.lat !== 'number' || typeof home.lon !== 'number') return;
     if (!_hasWeatherApiKey()) return;
     var locInfo = { lat: home.lat, lon: home.lon, name: home.name || '' };
-    window.cachedRpc('getCurrentWeather', locInfo, 'auto', false, { forceRefresh: false })
+    window.cachedRpc('getCurrentWeather', locInfo, 'auto', false, { forceRefresh: !!opts.forceRefresh })
       .then(function (data) {
         if (!data || typeof data.temp !== 'number') return;
         if (!weatherPill || !weatherPill.parentNode) return;
@@ -823,6 +824,28 @@ function _fetchTopbarCurrentTemp(weatherPill) {
         window.__topbarLastSync = Date.now();
       })
       .catch(function () { /* best-effort — pill keeps sunrise/sunset */ });
+  } catch (_) { /* best-effort */ }
+}
+
+function globalRefreshTopbarWeather(opts) {
+  opts = opts || {};
+  try {
+    var container = document.getElementById('shell-topbar');
+    if (!container) return;
+    if (opts.forceRefresh) {
+      // Let the live state re-fetch current temperature with a fresh RPC.
+      var pill = container.querySelector('#topbar-weather');
+      if (pill && typeof pill.removeAttribute === 'function') {
+        pill.removeAttribute('data-w-state');
+      }
+      _renderTopbarWeatherState(container);
+      try {
+        var livePill = container.querySelector('#topbar-weather');
+        if (livePill) _fetchTopbarCurrentTemp(livePill, { forceRefresh: true });
+      } catch (_) {}
+      return;
+    }
+    _renderTopbarWeatherState(container);
   } catch (_) { /* best-effort */ }
 }
 
@@ -4106,6 +4129,7 @@ if (typeof window !== 'undefined') {
   TripDialed.register('globalMountTopbar', globalMountTopbar);
   TripDialed.register('globalMountFooter', globalMountFooter);
   TripDialed.register('globalRefreshTopbarData', globalRefreshTopbarData);
+  TripDialed.register('globalRefreshTopbarWeather', globalRefreshTopbarWeather);
   TripDialed.register('globalUpdateNotificationBadge', globalUpdateNotificationBadge);
   TripDialed.register('globalRefreshTopbarNotificationArrival', _refreshTopbarNotificationArrival);
   TripDialed.register('_computeSunTimes', _computeSunTimes);
