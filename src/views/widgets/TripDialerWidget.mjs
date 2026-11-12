@@ -879,11 +879,30 @@ function readGearChecklist() {
     if (typeof seam === 'function') {
       var p = seam();
       if (p && typeof p.total === 'number') {
-        return {
-          packed: Number(p.packed) || 0,
-          total: Number(p.total) || 0,
-          unpacked: Array.isArray(p.unpacked) ? p.unpacked.slice() : []
-        };
+        var bridgePacked = Number(p.packed) || 0;
+        var bridgeTotal = Number(p.total) || 0;
+        var bridgeNames = Array.isArray(p.unpacked) ? p.unpacked.slice() : [];
+        // THE BRIDGE PATH NEEDS THE SAME EXCLUSION as the stored-checklist
+        // fallback below. The pack counts a checklist entry its own list no
+        // longer DRAWS (it appends those "checklist entries the universe no
+        // longer lists" to keep a user's own row visible), and the hydration
+        // rows are exactly that once the plugin is off — the pack stands them
+        // down, the stored keys remain, so the bridge hands this card "2 of 2
+        // left to pack: Water Carry 2.7L, Electrolyte Tabs x5" (user report
+        // 2026-11). The earlier fix only filtered the fallback, and the test's
+        // bridge returned nothing, so the production path stayed uncovered.
+        // A dropped NAME is a dropped unit of the total; `packed` is never
+        // reduced, so the pair cannot invert.
+        var offRows = _hydrationRowBasesWhenOff();
+        if (offRows) {
+          var kept = [];
+          for (var bi = 0; bi < bridgeNames.length; bi++) {
+            if (!offRows[_gearRowBase(bridgeNames[bi])]) kept.push(bridgeNames[bi]);
+          }
+          bridgeTotal = Math.max(bridgePacked, bridgeTotal - (bridgeNames.length - kept.length));
+          bridgeNames = kept;
+        }
+        return { packed: bridgePacked, total: bridgeTotal, unpacked: bridgeNames };
       }
     }
   } catch (_) { /* no bridge answer: the stored checklist is the fallback */ }
