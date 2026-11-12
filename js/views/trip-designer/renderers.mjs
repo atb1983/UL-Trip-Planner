@@ -715,6 +715,34 @@ globalThis.tdEnvRenderDemoBadge = function tdEnvRenderDemoBadge(card) {
 // only when a start date AND a positive duration exist (the freshness /
 // empty states own the no-start-date messaging). Date strings are written
 // via textContent (never innerHTML), so no escaping concerns.
+globalThis.tdEnvRenderCollapsedSummary = function tdEnvRenderCollapsedSummary(card) {
+  if (!card || typeof card.querySelector !== 'function') return;
+  var el = card.querySelector('#td-env-collapsed-summary');
+  if (!el) return;
+  var txt = function (sel) {
+    var n = card.querySelector(sel);
+    return n ? String(n.textContent || '').trim() : '';
+  };
+  var parts = [];
+  var temp = txt('[data-bind="env-temp-now"]');
+  var cond = txt('[data-bind="env-cond"]');
+  if (temp && temp !== '\u2014' && temp !== '—') parts.push(temp + (cond ? ' ' + cond : ''));
+  else if (cond) parts.push(cond);
+  var range = card.querySelector('#td-env-range');
+  if (range && range.hidden !== true) {
+    var sDay = txt('[data-bind="env-range-start-day"]');
+    var sTime = txt('[data-bind="env-range-start-time"]');
+    var eDay = txt('[data-bind="env-range-end-day"]');
+    var eTime = txt('[data-bind="env-range-end-time"]');
+    var start = (sDay && sDay !== '\u2014' && sDay !== '—') ? (sDay + (sTime ? ' ' + sTime : '')) : '';
+    var end = (eDay && eDay !== '—' && eDay !== '\u2014') ? (eDay + (eTime ? ' ' + eTime : '')) : '';
+    if (start && end) parts.push(start + ' → ' + end);
+  }
+  var summary = parts.join(' · ');
+  el.textContent = summary || tdI18nText('designer.env.title', 'Trip conditions');
+  el.hidden = !summary;
+};
+
 globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
   var range = (card && typeof card.querySelector === 'function') ? card.querySelector('#td-env-range') : null;
   if (!range) return;
@@ -733,6 +761,7 @@ globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
     blank('env-range-end-day', '—');
     blank('env-range-end-time', '');
     if (typeof range.removeAttribute === 'function') range.removeAttribute('aria-label');
+    if (typeof tdEnvRenderCollapsedSummary === 'function') tdEnvRenderCollapsedSummary(card);
   };
   if (!state || !state.startDate || typeof state.durationDays !== 'number' || state.durationDays <= 0) {
     hide();
@@ -771,6 +800,7 @@ globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
   if (typeof range.setAttribute === 'function') {
     range.setAttribute('aria-label', tdI18nFmt('designer.env.rangeAria', 'Trip range: {start} to {end}', { start: startParts.day + ' ' + startParts.time, end: endParts.day + ' ' + endParts.time }));
   }
+  if (typeof tdEnvRenderCollapsedSummary === 'function') tdEnvRenderCollapsedSummary(card);
 };
 
 /**

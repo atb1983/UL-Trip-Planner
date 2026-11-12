@@ -1439,6 +1439,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     }
     setGrad('env-wind', 'wind', windVal != null ? windColor(windVal) : null);
     setGrad('env-rain', 'rain', rainVal != null ? rainColor(rainVal) : null);
+    if (typeof tdEnvRenderCollapsedSummary === 'function') tdEnvRenderCollapsedSummary(card);
   } else {
     // No data — honest dashes everywhere.
     setText('env-temp-now', '\u2014');
@@ -1465,6 +1466,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setGrad('env-temp-now', '', null);
     setGrad('env-wind', '', null);
     setGrad('env-rain', '', null);
+    if (typeof tdEnvRenderCollapsedSummary === 'function') tdEnvRenderCollapsedSummary(card);
   }
   // The condition WORD follows the scope, but it is no longer the band's
   // heading (user request 2026-11-10: the caption repeated the condition tile).
