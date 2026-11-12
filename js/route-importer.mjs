@@ -232,7 +232,6 @@
   ];
   function _activityOptions() {
     if (typeof localStorage === 'undefined') return null;
-    if (localStorage.getItem('plugin_activities') === 'false') return null;
     var opts = [];
     for (var i = 0; i < IMPORT_ACTIVITY_MAP.length; i++) {
       var m = IMPORT_ACTIVITY_MAP[i];

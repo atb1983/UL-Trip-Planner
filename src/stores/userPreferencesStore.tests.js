@@ -180,8 +180,8 @@ t.group('4. Activities');
   store.setActivity('Hike', true);
   t.assert(store.getEnabledActivities(catalog).length === 3, 'back to 3 after re-enabling');
 
-  // Activity plugin is disabled for basic users
-  t.assert(!store.isActivityPluginEnabled(), 'activity plugin disabled for basic user');
+  // Activities are core: available to every tier
+  t.assert(store.isActivityPluginEnabled(), 'activities are available for basic users too');
 })();
 
 // ══════════════════════════════════════════════════════════════════════

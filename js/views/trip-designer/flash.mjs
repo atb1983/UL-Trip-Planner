@@ -7,9 +7,6 @@ globalThis.tdGetActiveRequiredFields = function tdGetActiveRequiredFields() {
   if (!tdIsPluginEnabled('adventureTeam')) {
     fields = fields.filter(function (f) { return f !== 'crew'; });
   }
-  if (!tdIsPluginEnabled('activities')) {
-    fields = fields.filter(function (f) { return f !== 'activity'; });
-  }
   return fields;
 };
 
@@ -181,7 +178,6 @@ globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, stat
   // Plugin-hidden sections (What/Who) are display:none with their header —
   // skip them for consistency with the badge pass in tdRefreshCompletion.
   var hiddenPeeks = [];
-  if (!tdIsPluginEnabled('activities')) hiddenPeeks.push('what');
   if (!tdIsPluginEnabled('adventureTeam')) hiddenPeeks.push('who');
   var setText = function (selector, text, optional) {
     var el = canvasEl.querySelector(selector);

@@ -401,11 +401,10 @@ async function runTests() {
 
     // D21: the second panel is declared. It was registered and in the Preferences
     // icon map while being declared nowhere, which is where a duplicate writer hides.
-    const fixtures = fs.readFileSync(path.join(ROOT, 'fixtures/plugin-surfaces.json5'), 'utf8');
-    t.assert(/panelId:\s*'custom-activity-pack'/.test(fixtures),
-      "the Custom Activity Pack panel is declared in fixtures/plugin-surfaces.json5");
-    t.assert(/panelId:\s*'activities-config'/.test(fixtures),
-      'and the first panel still is (both remain valid entry points; neither owns the activity)');
+    t.assert(/registerPanel\('activities-config', window\.ActivitiesConfigPanel\)/.test(shell),
+      'the Activities config panel is registered directly in the shell (no plugin declaration needed)');
+    t.assert(/registerPanel\('custom-activity-pack', window\.CustomActivityPackPanel\)/.test(shell),
+      'and the Custom Activity Pack panel is registered directly in the shell too (both remain valid entry points; neither owns the activity)');
   });
 
   const ok = tester.report();

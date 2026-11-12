@@ -598,7 +598,8 @@
     // Gear Inventory + Pack Optimiser share ONE "Gear Manager" plugin toggle.
     const gearManager = localStorage.getItem('plugin_gearManager') !== 'false';
     const adventureTeam = localStorage.getItem('plugin_adventureTeam') !== 'false';
-    const activitiesPlugin = localStorage.getItem('plugin_activities') !== 'false';
+    // Activities are a core feature; the plugin gate was retired.
+    const activitiesPlugin = true;
     const nutrition = localStorage.getItem('plugin_nutrition') !== 'false';
     const ultralight = localStorage.getItem('plugin_ultralight') !== 'false';
     const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
@@ -690,7 +691,7 @@
     const actOpts = document.getElementById('activity-opts');
     const actLabel = actOpts ? actOpts.previousElementSibling : null;
     const activities = window.UNIFIED_ACTIVITIES || [];
-    const activitiesEnabled = activitiesPlugin && userIsPro;
+    const activitiesEnabled = activitiesPlugin;
     let showActivitiesSection = false;
 
     const actSelect = document.getElementById('act-in');

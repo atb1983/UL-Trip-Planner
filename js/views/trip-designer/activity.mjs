@@ -67,28 +67,14 @@ globalThis.tdHasCustomActivity = function tdHasCustomActivity() {
 };
 
 globalThis.tdActivityAvailable = function tdActivityAvailable(activityId) {
-  // Custom-activity chips require the activities customization plugin to be
-  // ON (user request): a stale saved custom activity must not surface a
-  // custom-activity chip when customization is unavailable. `tdHasCustomActivity`
-  // asks the ONE owner, so "stale" now has one definition rather than one per store.
-  if (activityId === 'custom') return tdIsPluginEnabled('activities') && tdHasCustomActivity();
+  // Activities are a CORE feature, not a gated plugin (the Activities
+  // Customisation extension was retired): the only thing that can remove an
+  // activity is the user switching that activity off in Preferences. The
+  // custom chip follows the ONE owner of the saved definition — a saved custom
+  // activity is a choice the user can take, regardless of any stale flag.
+  if (activityId === 'custom') return tdHasCustomActivity();
   var label = tdActivityStorageLabel(activityId);
   if (!label) return true;
-  // With the Activities Customisation plugin OFF the app IS a hiking app
-  // (user request: "if activity customization plugin is disabled, we can only
-  // show presets related to hiking activities"). Everything that selects an
-  // activity is gone in that state — the What section (`tdSyncPluginSections`
-  // hides it), the activity presets (filtered by this same checker) and the
-  // gear dialogs' activity pills — while the app's own fallback activity is
-  // `'hike'` everywhere (`state.activity || 'hike'`, the map's default meta).
-  // So the BASE activity is the only one available, and this checker says so:
-  // the derived surfaces that ask it (the Quick presets row
-  // — tdRenderSuggestedPresets —, the map's own activity control, a Surprise
-  // Me pick that has to be remapped) then cannot offer a trip the user has no
-  // way to describe. Availability is one rule
-  // with one owner — a per-surface "is the plugin off?" filter would be a
-  // second, and they would drift.
-  if (!tdIsPluginEnabled('activities')) return activityId === 'hike';
   var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
   try {
     return !ls || ls.getItem('activity_' + label) !== 'false';
@@ -96,10 +82,8 @@ globalThis.tdActivityAvailable = function tdActivityAvailable(activityId) {
 };
 
 // The activity a fallback lands on: the first the user can actually take.
-// With the Activities Customisation plugin off that is 'hike' — the base
-// activity and the app's own default — so a deleted custom activity, or a
-// Surprise Me mood whose activity is unavailable, lands on a hiking trip
-// rather than on a walk the plugin-off UI cannot name.
+// Every built-in is available unless the user switched it off, so this walks
+// the product order; 'custom' is the last resort and only while it is defined.
 globalThis.tdFirstAvailableActivity = function tdFirstAvailableActivity() {
   var defaults = ['walk', 'hike', 'cycle', 'run'];
   for (var i = 0; i < defaults.length; i++) {

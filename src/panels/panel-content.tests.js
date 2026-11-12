@@ -10106,7 +10106,7 @@ async function runTests() {
   // plugin is enabled. Cards + table rows carry data-activity, the pills
   // show canonical labels + counts (custom → the user's activity name), and
   // the row is gated to fullscreen like the year chips.
-  await tester.group('HistoryPanel: activity filter pills gated on the activities plugin', (t) => {
+  await tester.group('HistoryPanel: activity filter pills are always offered', (t) => {
     const trips = [
       { name: 'North Peak', activity: 'hike', km: 12.5, date: '2026-07-20' },
       { name: 'River Run', activity: 'run', km: 6, date: '2026-06-01' },
@@ -10127,17 +10127,20 @@ async function runTests() {
     t.assert(html.indexOf('data-activity="hike"') !== -1 && html.indexOf('data-activity="run"') !== -1 && html.indexOf('data-activity="cycle"') !== -1,
       'grid cards + table rows carry data-activity for filtering');
 
-    // Plugin OFF: the pill row and data-activity attributes disappear.
-    const winOff = loadPanel('HistoryPanel.mjs', {
+    // A stale plugin_activities=false flag no longer gates the pills: the
+    // plugin was retired, so the row renders and cards keep data-activity.
+    const winStale = loadPanel('HistoryPanel.mjs', {
       TripLogsRepository: { getAll: () => trips },
       localStorage: { getItem: (k) => (k === 'plugin_activities' ? 'false' : null), setItem: () => {}, removeItem: () => {} },
     });
-    const slotOff = winOff.document.createElement('div');
-    winOff.document.body.appendChild(slotOff);
-    winOff.HistoryPanel.mount(slotOff);
-    const htmlOff = slotOff.innerHTML;
-    t.assert(htmlOff.indexOf('hist-act-chips') === -1, 'no activity pill row when the plugin is disabled');
-    t.assert(htmlOff.indexOf('data-activity=') === -1, 'no data-activity attributes when the plugin is disabled');
+    const slotStale = winStale.document.createElement('div');
+    winStale.document.body.appendChild(slotStale);
+    winStale.HistoryPanel.mount(slotStale);
+    const htmlStale = slotStale.innerHTML;
+    t.assert(htmlStale.indexOf('hist-act-chips') !== -1,
+      'a stale plugin_activities=false no longer hides the pill row');
+    t.assert(htmlStale.indexOf('data-activity="hike"') !== -1,
+      '...or the data-activity attributes');
 
     // Custom activity: the pill resolves the user-defined activity name.
     const winCustom = loadPanel('HistoryPanel.mjs', {
@@ -19540,10 +19543,9 @@ async function runTests() {
     }
   });
 
-  await tester.group('GearOptimizerPanel: activities plugin disabled collapses the axis to any', async (t) => {
-    // Items carry real activity tokens; a stale saved activity is also present
-    // — with the plugin OFF neither may filter anything, and no activity UI
-    // (chips, sim pill, per-activity options) may render.
+    await tester.group('GearOptimizerPanel: a stale plugin_activities flag no longer collapses the activity axis', async (t) => {
+    // Activities are core: a leftover plugin_activities=false must not remove
+    // the activity filters, columns, simulator options, or per-activity badges.
     const ITEMS = [
       { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'walk' },
       { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
@@ -19564,106 +19566,40 @@ async function runTests() {
     });
     const slot = createMockElement('div');
     win.GearOptimizerPanel.mount(slot, {});
-    const txt = (el) => (el && el.textContent ? el.textContent : '');
-    const collectText = (el) => {
+    const allText = (el) => {
       if (!el) return '';
-      let out = txt(el);
-      for (const ch of el.children) out += ' ' + collectText(ch);
+      let out = el.textContent ? el.textContent : '';
+      for (const ch of el.children) out += ' ' + allText(ch);
       return out;
     };
-    const allText = (el) => collectText(el);
 
-    // 1. Activity filter UI stays visible — chips row shows, simulator drawer
-    //    ships only the All Activities option.
+    // 1. The full activity axis is offered: All + the four built-ins.
     const chips = slot.querySelector('#gop-act-chips');
     t.assert(chips !== null && !chips.hasAttribute('hidden'),
-      'activity chips row is visible when the plugin is off');
-    // ...but the row is NOT allowed to offer a filter that cannot filter. With
-    // the plugin off the axis IS the single 'any' pseudo-activity and _refresh
-    // has already forced _activeAct back to 'all', so an ✨ Any Activity chip
-    // beside 🌐 All is a control that changes nothing (user report). One chip
-    // remains, and it is the active one.
-    t.assert(slot.querySelectorAll('[data-gop-act="any"]').length === 0,
-      'the ✨ Any Activity chip is not offered when the plugin is off (it IS the axis)');
-    t.assert(slot.querySelectorAll('[data-gop-act]').length === 1,
-      'only 🌐 All remains in the row when the plugin is off (got '
-        + slot.querySelectorAll('[data-gop-act]').length + ')');
-    const offAll = slot.querySelector('[data-gop-act="all"]');
-    t.assert(offAll !== null && /(^|\s)active(\s|$)/.test(offAll.getAttribute('class') || ''),
-      'the surviving All chip is the ACTIVE one, so the row is never left with nothing selected');
-    // The sim is gated to Recommended/Ultralight — switch modes first.
+      'activity chips row is visible with a stale plugin flag');
+    t.assert(slot.querySelectorAll('[data-gop-act]').length === 5,
+      'All + 4 activity chips render (got ' + slot.querySelectorAll('[data-gop-act]').length + ')');
+    t.assert(slot.querySelector('[data-gop-act="hiking"]') !== null,
+      'the saved Hiking selection is offered as a chip');
+
+    // 2. The simulator keeps every activity option.
     let ob = slot.querySelector('#gop-overflow-btn');
     ob.dispatchEvent(evt('click', { target: ob }));
     slot.querySelector('[data-mode="recommended"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="recommended"]') }));
     ob = slot.querySelector('#gop-overflow-btn');
     ob.dispatchEvent(evt('click', { target: ob }));
     slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
-    const actOpts = slot.querySelectorAll('[data-act-opt]');
-    t.assert(actOpts.length === 1 && /All Activities/.test(allText(actOpts[0])),
-      'simulator activity picker collapses to All Activities only (got ' + actOpts.length + ' options)');
+    t.assert(slot.querySelectorAll('[data-act-opt]').length === 5,
+      'simulator activity picker keeps all 5 options (got ' + slot.querySelectorAll('[data-act-opt]').length + ')');
 
-    // 2. The matrix collapses to a single ✨ Any Activity row per temperature.
-    const rows = slot.querySelectorAll('.gop-rule-row');
-    t.assert(rows.length >= 1, 'matrix renders temperature band row when sim enabled (got ' + rows.length + ')');
+    // 3. Per-activity badges survive (no collapse to the Any Activity pseudo-axis).
     const badges = slot.querySelectorAll('.gop-act-badge');
-    let anyBadge = null;
-    for (const b of badges) if (/Any Activity/.test(allText(b))) { anyBadge = b; break; }
-    t.assert(anyBadge !== null, 'the single row is the ✨ Any Activity pseudo-activity');
-
-    // 3. Stale saved activity is ignored, and activity-tagged items still match
-    //    (walk-tagged T-Shirt + hiking-tagged Puffy both land in the any rows).
-    const allTxt = allText(slot);
-    t.assert(allTxt.indexOf('Merino Buff') !== -1,
-      'items tagged walk/hiking/any still render in the any-activity matrix');
-    // No per-activity ROWS/badges leak into the collapsed matrix — only the
-    // ✨ Any Activity pseudo-activity badge may render. (Raw-text scanning
-    // would false-positive on suggestion item names in recommended mode,
-    // e.g. "Hiking Shoes".)
-    const actBadges = slot.querySelectorAll('.gop-act-badge');
-    let hasOtherAct = false;
-    for (const b of actBadges) if (!/Any Activity/.test(allText(b))) { hasOtherAct = true; break; }
-    t.assert(!hasOtherAct, 'no per-activity labels leak into the collapsed matrix');
-
-    // 4. Plugin back ON restores the full axis (default branch).
-    const win2 = loadPanel('GearOptimizerPanel.mjs', {
-      localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }[k] || null), setItem() {}, removeItem() {} },
-      cachedGearItems: ITEMS,
-      globalShowToast() {},
-      globalShowConfirmDialogV2() {},
-      globalShowAddGearModalWithPrefilledItem() {},
-      API: null,
-    });
-    const slot2 = createMockElement('div');
-    win2.GearOptimizerPanel.mount(slot2, {});
-    t.assert(!slot2.querySelector('#gop-act-chips').hasAttribute('hidden'),
-      'activity chips return when the plugin is enabled');
-    // All + Hiking/Walk/Running/Cycling. The count is the point: dropping the
-    // chip is gated on the plugin, not on the axis being short, so the full
-    // axis must come back intact (and must not resurrect an 'any' chip).
-    t.assert(slot2.querySelectorAll('[data-gop-act]').length === 5,
-      'the full axis returns when the plugin is enabled (All + 4, got '
-        + slot2.querySelectorAll('[data-gop-act]').length + ')');
-    t.assert(slot2.querySelectorAll('[data-act-opt]').length === 5,
-      'simulator activity picker returns all 5 options (All + 4 activities)');
-    // 5. The OTHER producer of the same inert 'any' pseudo-activity, with the
-    //    plugin ON: an activity-independent category (Companion / Sleep). It is
-    //    gated for the same reason, and 'All' is again the only chip.
-    const win3 = loadPanel('GearOptimizerPanel.mjs', {
-      localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Sleep' }[k] || null), setItem() {}, removeItem() {} },
-      cachedGearItems: ITEMS,
-      globalShowToast() {},
-      globalShowConfirmDialogV2() {},
-      globalShowAddGearModalWithPrefilledItem() {},
-      API: null,
-    });
-    const slot3 = createMockElement('div');
-    win3.GearOptimizerPanel.mount(slot3, {});
-    t.assert(slot3.querySelectorAll('[data-gop-act]').length === 1,
-      'the any-activity chip is gone on an activity-independent category too, with the plugin ON (got '
-        + slot3.querySelectorAll('[data-gop-act]').length + ')');
+    let hikes = 0;
+    for (const b of badges) if (/Hiking/.test(allText(b))) hikes++;
+    t.assert(hikes > 0, 'per-activity Hiking badges render with a stale plugin flag');
   });
 
-  await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack recommends the SAME GearKit picks', async (t) => {
+await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack recommends the SAME GearKit picks', async (t) => {
     // Mirror of the Gear Pack harness's parity group (GearPackWidget.tests.js):
     // the same closet items + the same shared window.GearKit engine. The pack
     // asserts a 20°C hiking trip RECOMMENDs the gt18/hiking T-Shirt; here the

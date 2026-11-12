@@ -668,13 +668,11 @@
     return GK ? GK.normTempKey(key) : 'any';
   }
 
-  // The Activities Customisation plugin gates the activity axis: when it is
-  // disabled the whole matrix collapses to 'any activity' — no activity
-  // filters, no per-activity columns, everything matches any activity token.
+  // Activities are a core feature (the Activities Customisation extension was
+  // retired), so the activity axis is always available. Kept as one named seam
+  // so every axis decision still asks the same question.
   function _activitiesPluginEnabled() {
-    try {
-      return window.localStorage.getItem('plugin_activities') !== 'false';
-    } catch (_) { return true; }
+    return true;
   }
 
   // THE engine profile for a category (docs §14.4), or null when the ladder does
