@@ -288,6 +288,21 @@
     return count;
   }
 
+  function _isWithinDiscoveryRadius(place, limitKm) {
+    var max = (limitKm && limitKm > 0) ? limitKm : _readDiscoveryRadius();
+    var d = place ? parseFloat(place.dist) : NaN;
+    return !(isFinite(d) && d > max);
+  }
+
+  function _filterPlacesByRadius(places, limitKm) {
+    var out = [];
+    var max = (limitKm && limitKm > 0) ? limitKm : _readDiscoveryRadius();
+    for (var i = 0; i < (places || []).length; i++) {
+      if (_isWithinDiscoveryRadius(places[i], max)) out.push(places[i]);
+    }
+    return out;
+  }
+
   // ═════════════════════════════════════════════════════════════════════
   // Data layer
   // ═════════════════════════════════════════════════════════════════════
@@ -513,20 +528,23 @@
     var total = places.length;
     var home = _readHomeLocation();
     var hasHome = home.lat != null && home.lon != null;
-    var savedCount = _countSaved(places);
+    var radiusKm = _readDiscoveryRadius();
+    var visiblePlaces = _filterPlacesByRadius(places, radiusKm);
+    var visibleTotal = visiblePlaces.length;
+    var savedCount = _countSaved(visiblePlaces);
 
     var html = '<div class="panel-condensed disc-condensed panel-hero-tint--orange">' +
       '<div class="panel-condensed-header">' +
         '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('discovery', '🧭') : '🧭') + '</div>' +
         '<div class="panel-condensed-title">' + _esc(_discT('panel.discovery.condensedTitle', 'Destination Discovery')) + '</div>' +
         '<div class="panel-condensed-sub">' + (hasHome
-          ? '📍 ' + _esc(home.name || _discT('panel.discovery.homeBase', 'Home Base')) + ' · ' + total + ' ' + _esc(_discT('panel.discovery.discoveredLabel', 'discovered'))
+          ? '📍 ' + _esc(home.name || _discT('panel.discovery.homeBase', 'Home Base')) + ' · ' + visibleTotal + (total !== visibleTotal ? '/' + total : '') + ' ' + _esc(_discT('panel.discovery.discoveredLabel', 'discovered'))
           : _esc(_discT('panel.discovery.condensedNoHome', 'Set a home base to unlock nearby discoveries'))) + '</div>' +
       '</div>' +
       '<div class="panel-mini-stats">' +
-        '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">' + _esc(_discT('panel.discovery.discoveredLabel', 'Discovered')) + '</div></div>' +
+        '<div class="panel-mini-stat"><div class="v">' + visibleTotal + '</div><div class="l">' + _esc(_discT('panel.discovery.discoveredLabel', 'Discovered')) + '</div></div>' +
         '<div class="panel-mini-stat"><div class="v v--warning">' + savedCount + '</div><div class="l">' + _esc(_discT('panel.discovery.savedLabel', 'Saved')) + '</div></div>' +
-        '<div class="panel-mini-stat"><div class="v v--accent">' + (hasHome ? _esc(_readDiscoveryRadius() + ' km') : '—') + '</div><div class="l">' + _esc(_discT('panel.discovery.kmRadius', 'Radius')) + '</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--accent">' + (hasHome ? _esc(radiusKm + ' km') : '—') + '</div><div class="l">' + _esc(_discT('panel.discovery.kmRadius', 'Radius')) + '</div></div>' +
       '</div>';
 
     if (!hasHome) {
@@ -540,7 +558,7 @@
     html += '<div class="panel-featured">' +
       '<div class="panel-featured-title">' + _esc(_discT('panel.discovery.topSpots', 'Top spots to explore')) + '</div>';
 
-    var sorted = places.slice().sort(function (a, b) {
+    var sorted = visiblePlaces.slice().sort(function (a, b) {
       return (a.dist || 99999) - (b.dist || 99999);
     });
     var top = Math.min(sorted.length, 4);
@@ -564,11 +582,11 @@
     }
 
     if (top === 0 && hasHome) {
-      html += '<div class="panel-empty-desc" style="margin:4px 0 0;font-size:11px;color:var(--text-secondary,#94a3b8)">' + _esc(_discT('panel.discovery.empty', 'No discoveries yet')) + '</div>';
+      html += '<div class="panel-empty-desc" style="margin:4px 0 0;font-size:11px;color:var(--text-secondary,#94a3b8)">' + _esc(visibleTotal === 0 && total > 0 ? _discT('panel.discovery.noneWithinRadius', 'No discoveries within the current radius.') : _discT('panel.discovery.empty', 'No discoveries yet')) + '</div>';
     }
 
     html += '</div>' +
-      '<button type="button" class="panel-open-full-btn" id="discovery-panel-open-full"><span aria-hidden="true">⛶</span> ' + _esc(_discT('panel.discovery.openFeed', 'Explore Discovery Feed')) + ' (' + total + ')</button>' +
+      '<button type="button" class="panel-open-full-btn" id="discovery-panel-open-full"><span aria-hidden="true">⛶</span> ' + _esc(_discT('panel.discovery.openFeed', 'Explore Discovery Feed')) + ' (' + visibleTotal + ')</button>' +
     '</div>';
     return html;
   }
@@ -581,7 +599,10 @@
    *  hero's right side. */
   function _buildHeroBanner(places, actionsHtml, overflowHtml) {
     var total = places.length;
-    var savedCount = _countSaved(places);
+    var radiusKm = _readDiscoveryRadius();
+    var visiblePlaces = _filterPlacesByRadius(places, radiusKm);
+    var visibleTotal = visiblePlaces.length;
+    var savedCount = _countSaved(visiblePlaces);
     var home = _readHomeLocation();
     var hasHome = home.lat != null && home.lon != null;
 
@@ -593,7 +614,7 @@
         '<div class="disc-hero-sep" role="separator" aria-hidden="true"></div>' +
         '<div class="disc-hero-bar">' +
           '<div class="disc-hero-stats">' +
-            '<span class="disc-hero-stat">🧭 <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
+            '<span class="disc-hero-stat">🧭 <strong>' + visibleTotal + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + (total !== visibleTotal ? ' <span style="opacity:.7;font-weight:600;">/ ' + total + '</span>' : '') + '</span>' +
             '<span class="disc-hero-stat">⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
           '</div>' +
           (actionsHtml || '') +
@@ -608,12 +629,13 @@
   }
 
   function _buildCatChipsInnerHtml(places) {
+    var visiblePlaces = _filterPlacesByRadius(places || [], _readDiscoveryRadius());
     var counts = {};
-    for (var i = 0; i < (places || []).length; i++) {
-      var cat = places[i].category || 'Other';
+    for (var i = 0; i < visiblePlaces.length; i++) {
+      var cat = visiblePlaces[i].category || 'Other';
       counts[cat] = (counts[cat] || 0) + 1;
     }
-    var total = (places || []).length;
+    var total = visiblePlaces.length;
     var html = '<button class="disc-cat-chip active" data-cat="all" type="button">All (' + total + ')</button>';
     for (var cs = 0; cs < SORTED_CATS.length; cs++) {
       var cn = SORTED_CATS[cs];
