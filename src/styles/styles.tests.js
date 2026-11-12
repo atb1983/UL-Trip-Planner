@@ -151,6 +151,24 @@ const modalRule = (rules((partials.find((p) => p.name === '_overrides.css') || {
   .find((b) => /font-family/.test(b)) || '');
 assert(/'Apple Color Emoji'/.test(modalRule),
   'the shared modal card stack names them too (it sets its own family)');
+// The shell chrome is the other half of that story: it sets its OWN Inter/Sora
+// stacks (several with !important), so it cannot inherit the body's fallback and
+// drew pictographs from a text font instead of the platform's emoji font. Every
+// chrome stack that names a text family must name the emoji families too.
+const chromeGaps = [];
+for (const name of ['Shell.html', 'Rail.html', 'Topbar.html', 'Footer.html']) {
+  const file = path.join(__dirname, '..', 'shell', 'chrome', name);
+  fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+    const m = /font-family\s*:\s*([^;{}]+)/.exec(line);
+    if (!m) return;
+    // monospace / inherit / var() stacks carry no text family to outrank.
+    if (!/(?:'Inter'|'Sora'|\bInter\b|\bSora\b)/.test(m[1])) return;
+    if (/'Apple Color Emoji'/.test(m[1])) return;
+    chromeGaps.push(name + ':' + (i + 1));
+  });
+}
+assert(chromeGaps.length === 0,
+  `shell chrome stacks must name the system emoji families (they set their own family and cannot inherit the body's): ${chromeGaps.join(' | ')}`);
 
 // ── 1. No unscoped form-control element rule may set a non-zero margin ──
 const marginLeaks = [];
