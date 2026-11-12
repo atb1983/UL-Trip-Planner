@@ -846,6 +846,7 @@
    *  trips have no day to paint on. */
   function _eventsOnDay(dayMs, list) {
     var out = [];
+    var dayKey = _dayKey(dayMs);
     for (var i = 0; i < list.length; i++) {
       var ev = list[i];
       if (ev.undated || ev.startMs == null) continue;
@@ -860,7 +861,16 @@
         end = new Date(start.getTime());
         end.setDate(end.getDate() + 1);
       }
-      if (dayMs >= start.getTime() && dayMs < end.getTime()) out.push(ev);
+      // Primary range check (local-midnight timestamps).
+      if (dayMs >= start.getTime() && dayMs < end.getTime()) { out.push(ev); continue; }
+      // Fallback: compare local day keys to be resilient to DST/timestamp edge cases.
+      try {
+        var startKey = _dayKey(start.getTime());
+        var lastMs = _lastDayMs(ev);
+        if (!isFinite(lastMs)) lastMs = start.getTime();
+        var lastKey = _dayKey(lastMs);
+        if (startKey && lastKey && dayKey >= startKey && dayKey <= lastKey) out.push(ev);
+      } catch (_) {}
     }
     return out;
   }
