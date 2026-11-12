@@ -22134,6 +22134,26 @@ async function runTests() {
       'saving an edit updates the trip instead of adding another');
     t.assert(win.PlannedTrips.list()[0].name === 'Picos traverse (revised)', 'and the edit is what is stored');
 
+    // ── moving the START moves the span, it does not stretch it ──────────
+    // The record the user edits: a two-day plan for next week. Moving its start
+    // to tomorrow must move the end to the day after tomorrow. Keeping the old
+    // end turned the plan into "tomorrow → next week" (user report).
+    const planned = win.PlannedTrips.save({
+      name: 'Moved plan', startDate: dayOf(7), endDate: dayOf(8), durationDays: 2,
+    });
+    t.assert(!!planned && planned.durationDays === 2,
+      'a two-day plan is stored for the edit (got ' + (planned && planned.durationDays) + ')');
+    fire('[data-cp-edit-trip]', planned.id);
+    type('startDate', dayOf(1));
+    submit();
+    const moved = win.PlannedTrips.list().find((r) => r.id === planned.id);
+    t.assert(!!moved && moved.startDate === dayOf(1), 'the start is the date just picked');
+    t.assert(!!moved && moved.durationDays === 2,
+      'and the span stayed two days instead of reaching the old end (got ' + (moved && moved.durationDays) + ')');
+    t.assert(!!moved && moved.endDate === dayOf(2),
+      'so the end moved with it (got ' + (moved && moved.endDate) + ')');
+    win.PlannedTrips.remove(planned.id);
+
     // ── a Place stored BEFORE the field was removed survives an edit ──────
     // The regression this removal could have caused: `save()` REPLACES the stored
     // record, so a form that no longer carries `location` would erase the place
