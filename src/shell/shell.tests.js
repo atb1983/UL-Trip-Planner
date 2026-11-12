@@ -6288,6 +6288,13 @@ async function runTests() {
     i.mountPanel('set-location');
     t.assert(fullToggleBtn().hidden === true,
       'the Set Location picker hides the ⛶ fullscreen toggle');
+    // The Location Details card (`place-details`) is a read-only card that
+    // already fits the drawer — there is no wider version of it (user report:
+    // the ⛶ still showed there).
+    i.registerPanel('place-details', stubPanel);
+    i.mountPanel('place-details');
+    t.assert(fullToggleBtn().hidden === true,
+      'the Location Details card hides the ⛶ fullscreen toggle');
     i.mountPanel('saved-routes');
     t.assert(fullToggleBtn().hidden === false,
       '...and the next ordinary panel restores the toggle');
@@ -6328,8 +6335,8 @@ async function runTests() {
     // whenever the back button was hidden).
     // The Trail Invaders easter-egg game opens fullscreen directly (its
     // cannon tap mounts with { fullscreen: true }), so it hides the toggle.
-    t.assert(/fullToggle\.hidden = \(panelId === 'space-invaders'\) \|\| \/Full\$\/\.test\(panelId\)[\s\S]{0,80}panelId === 'set-location'/.test(insSrc),
-      'fullscreen toggle hidden for Full widget variants + the arcade game + Set Location');
+    t.assert(/fullToggle\.hidden = \(panelId === 'space-invaders'\) \|\| \/Full\$\/\.test\(panelId\)[\s\S]{0,120}panelId === 'set-location'[\s\S]{0,40}panelId === 'place-details'/.test(insSrc),
+      'fullscreen toggle hidden for Full widget variants, the arcade game, Set Location and Location Details');
     t.assert(/if \(fullToggle && backBtn && !backBtn\.hidden\) \{\s*fullToggle\.hidden = true;/.test(insSrc),
       'back-visible rule only adds hiding (never re-shows the Full/game hide)');
     // Back button click slides the sheet out before restoring (animation),

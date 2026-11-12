@@ -955,7 +955,10 @@
   function buildLocationDetail(opts) {
     opts = opts || {};
     var name = String(opts.name || '');
-    var icon = opts.icon || '📍';
+    // `icon: ''` is a real value: a caller whose hero already shows the place
+    // (a photo) suppresses the header icon so the same marker is not printed
+    // twice. Only an ABSENT icon falls back to the pin.
+    var icon = (opts.icon == null) ? '📍' : String(opts.icon);
     var catLabel = String(opts.categoryLabel || opts.subtitle || '');
     var rootCls = 'fav-v2-detail location-detail' + (opts.className ? ' ' + opts.className : '');
 
@@ -1010,7 +1013,7 @@
     return '<div class="' + rootCls + '">' +
       heroHtml +
       '<div class="fav-v2-detail-header location-detail-header">' +
-        '<div class="fav-v2-detail-ico location-detail-ico">' + icon + '</div>' +
+        (icon ? '<div class="fav-v2-detail-ico location-detail-ico">' + icon + '</div>' : '') +
         '<div class="location-detail-header-text">' +
           '<div class="fav-v2-detail-title location-detail-title">' + _esc(name) + '</div>' +
           (catLabel ? '<div class="fav-v2-detail-loc location-detail-sub">📍 ' + _esc(catLabel) + '</div>' : '') +

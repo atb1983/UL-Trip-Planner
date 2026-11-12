@@ -2965,6 +2965,14 @@ async function runTests() {
       'the extract appears exactly once');
     t.assert((html.match(/36\.5900, -118\.2400/g) || []).length === 1,
       'the coordinate pair renders once');
+    // One identity, not two: the photo hero IS the place, so the header icon
+    // is suppressed (user report: the same 🏠 rendered above and beside the
+    // title), and the about card no longer repeats the place name the header
+    // already shows.
+    t.assert(!/class="fav-v2-detail-ico location-detail-ico"/.test(html),
+      'the photo hero replaces the header icon (no duplicated marker)');
+    t.assert((html.match(/Whitney Portal/g) || []).length === 1,
+      'the place name is not repeated by the about card');
   });
 
   // ─── One canonical opener for "what we know about this place" ────────
@@ -3027,6 +3035,10 @@ async function runTests() {
       'name + coordinates render without either plugin or a saved favourite');
     t.assert(bare.indexOf('<img') === -1, 'no photo block without a photo');
     t.assert(bare.indexOf('Notes') === -1, 'no notes block without notes');
+    // The sheet header already carries the icon and the name; a gradient hero
+    // repeating the same marker above it was pure duplication (user report).
+    t.assert(bare.indexOf('location-detail-hero') === -1,
+      'no placeholder hero repeating the header icon');
 
     const evil = win.SetLocationPanel.getContent({
       viewOnly: true, name: 'Camp', lat: 36.5, lon: -118.2,
