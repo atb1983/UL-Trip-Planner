@@ -1283,6 +1283,7 @@
     // condensed header to avoid duplicated text (same guard as _buildHeader).
     // Standalone mounts keep the header as a fallback.
     var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--emerald">' +
+      '<div class="panel-data-status sr-data-status" role="status" aria-live="polite">' + _esc(_t('panel.savedRoutes.offlineReady', 'Saved routes available offline from this device')) + '</div>' +
       // Hero header always renders (same panel-condensed-header pattern as
       // Favourites/Celestial) — the inspector sheet head is an additional
       // chrome, not a replacement for the condensed hero.

@@ -256,6 +256,12 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   // forecast date.
   if (pageOffset < 0) pageOffset = 0;
 
+  var statusMsg = hasHome
+    ? _lunarT('lunar.offlineStatusLoc', 'Phase data calculated locally; times shown for {name}.')
+        .replace('{name}', home.name || _lunarT('lunar.baseLocation', 'your base location'))
+    : _lunarT('lunar.offlineStatus', 'Phase data is calculated locally; times use this device timezone.');
+  var statusHtml = '<div class="panel-data-status lunar-data-status" role="status" aria-live="polite">' + _esc(statusMsg) + '</div>';
+
   // ── Condensed view ──
   // Layout lives in .lunar-sheet-condensed (CSS), NOT inline — an inline
   // display:flex would beat the shell's fullscreen rule
@@ -263,6 +269,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   // and show BOTH panes when the panel is expanded.
   var html = '<div class="sheet-condensed lunar-sheet-condensed">';
 
+  html += statusHtml;
   html += heroPhaseCard();
 
   html += '<div><div class="lunar-section-title"><span>' + _lunarT('lunar.next10Nights', 'Next 10 Nights') + '</span></div>'
@@ -288,6 +295,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   // ── Full-only view ──
   html += '<div class="sheet-full-only lunar-full-view">';
+  html += statusHtml;
 
   // Hero phase card (above toolbar — canonical order)
   html += heroPhaseCard(true, newMoons.length > 0 ? newMoons[0].getTime() : null, 'Full');
@@ -606,22 +614,7 @@ if (typeof window !== 'undefined') {
  */
 function lunarForecastPanelMount(slotEl, props) {
   if (!slotEl) return;
-  // User request: with a base location set, the status line says the times
-  // are for that location (the phase itself is always location-independent).
-  var home = _readHomeLocation();
-  var hasHome = home.lat != null && home.lon != null;
-  var statusMsg = hasHome
-    ? _lunarT('lunar.offlineStatusLoc', 'Phase data calculated locally; times shown for {name}.')
-        .replace('{name}', home.name || _lunarT('lunar.baseLocation', 'your base location'))
-    : _lunarT('lunar.offlineStatus', 'Phase data is calculated locally; times use this device timezone.');
   slotEl.innerHTML = _lunarForecastPanelBuildBodyHtml(props);
-  var statusEl = document.createElement('div');
-  statusEl.className = 'panel-data-status lunar-data-status';
-  statusEl.setAttribute('role', 'status');
-  statusEl.setAttribute('aria-live', 'polite');
-  statusEl.textContent = statusMsg;
-  var fullView = slotEl.querySelector('.lunar-full-view');
-  (fullView || slotEl).appendChild(statusEl);
 
   var L = LU();
   if (!L) return;
