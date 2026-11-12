@@ -376,6 +376,44 @@
     return true;
   }
 
+  function _placeAboutCardHtml(place) {
+    var hasSummary = !!place.extract;
+    var hasWiki = !!place.wikipediaUrl;
+    var thumb = _safeUrlPh(place.thumbnail || '');
+    var heroPhoto = _safeUrlPh(place.photo || '');
+    var showThumb = thumb && (!heroPhoto || thumb !== heroPhoto);
+    if (!hasSummary && !hasWiki && !showThumb) return '';
+    var wikiLabel = _t('placeDetails.openWikipedia', 'Wikipedia') + ' ↗';
+    var title = place.name || _t('placeDetails.aboutPlace', 'About this place');
+    return '<div class="location-detail-about" style="margin:10px 14px 0;padding:12px;border:1px solid rgba(255,255,255,0.08);border-radius:12px;background:rgba(255,255,255,0.03);">' +
+      '<div class="location-detail-about-label" style="font:700 10px/1.2 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:8px;">' + _escPh(_t('placeDetails.aboutPlace', 'About this place')) + '</div>' +
+      '<div style="display:flex;gap:12px;align-items:flex-start;">' +
+        (showThumb ? '<img src="' + _escPh(thumb) + '" alt="" loading="lazy" style="width:84px;height:84px;object-fit:cover;border-radius:10px;flex:0 0 auto;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.25);">' : '') +
+        '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="font:800 13px/1.3 Sora,Inter,sans-serif;color:var(--text-primary,#f8fafc);">' + _escPh(title) + '</div>' +
+          (hasSummary ? '<div style="font:500 12px/1.55 Inter,sans-serif;color:var(--text-secondary,#94a3b8);">' + _escPh(place.extract) + '</div>' : '<div style="font:500 12px/1.5 Inter,sans-serif;color:var(--text-tertiary,#64748b);">' + _escPh(_t('placeDetails.noSummary', 'No description available yet.')) + '</div>') +
+          (hasWiki ? '<a href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" style="font:700 11px/1.2 Inter,sans-serif;color:var(--accent,#06b6d4);text-decoration:none;">' + _escPh(wikiLabel) + '</a>' : '') +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function _placeMetaChipsHtml(place) {
+    var chips = [];
+    if (place.sourceLabel) chips.push('📍 ' + _escPh(place.sourceLabel));
+    if (place.isFavourite) chips.push('★ ' + _escPh(_t('placeDetails.favourite', 'Saved in favourites')));
+    if (place.country) chips.push(_escPh(place.country));
+    if (place.elevation) chips.push('⛰ ' + _escPh(place.elevation));
+    if (place.hasCoords && place.mapEnabled) chips.push('🗺 ' + _escPh(_t('placeDetails.mapAvailable', 'Map preview available')));
+    if (!chips.length) return '';
+    var out = '<div class="location-detail-chips" style="display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 0;">';
+    for (var i = 0; i < chips.length; i++) {
+      out += '<span style="display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);font:600 10px/1.2 Inter,sans-serif;color:var(--text-secondary,#94a3b8);">' + chips[i] + '</span>';
+    }
+    out += '</div>';
+    return out;
+  }
+
   function _placeDetailsHtml(place) {
     if (!place.name) {
       return '<div style="padding:16px;font-family:Inter,sans-serif;color:var(--text-secondary,#94a3b8);font-size:12px;">'
@@ -390,8 +428,8 @@
         (place.category ? '<div class="panel-loc-badge">' + _escPh(place.category) + '</div>' : '') +
       '</div>';
     } else {
-      var ico = '📍';
-      heroHtml = '<div class="panel-loc-preview location-detail-hero" style="background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.10));height:120px;margin-bottom:0">' +
+      var ico = place.isHome ? '🏠' : '📍';
+      heroHtml = '<div class="panel-loc-preview location-detail-hero" style="background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.10));height:120px;margin-bottom:0;display:flex;align-items:center;justify-content:center;font-size:34px;">' +
         '<span>' + ico + '</span>' +
         (place.category ? '<div class="panel-loc-badge">' + _escPh(place.category) + '</div>' : '') +
       '</div>';
@@ -401,30 +439,42 @@
     if (place.coordText) {
       stats.push({ value: place.coordText, label: _t('panel.favourites.detailCoords', 'Coordinates'), valueClass: 'fav-v2-detail-stat-v--coords' });
     }
+    stats.push({ value: place.sourceLabel || _t('placeDetails.sourcePlace', 'Location'), label: _t('placeDetails.source', 'Source') });
     if (place.category) {
       stats.push({ value: place.category, label: _t('panel.discovery.colCategory', 'Category') });
     }
+    if (place.country) {
+      stats.push({ value: place.country, label: _t('panel.favourites.detailCountry', 'Country') });
+    }
+    if (place.elevation) {
+      stats.push({ value: place.elevation, label: _t('panel.favourites.detailElevation', 'Elevation') });
+    }
+    if (place.wikipediaUrl) {
+      stats.push({ value: _t('placeDetails.available', 'Available'), label: _t('placeDetails.wikipedia', 'Wikipedia') });
+    }
 
     var mapHtml = (place.hasCoords && place.mapEnabled) ? _placeMapPreviewHostHtml() : null;
-    // Wrap canonical host in expected preview wrapper for consistent styling? buildLocationDetail can take mapPreviewHtml as inner host.
-    // We pass inner host; builder wraps with .fav-v2-detail-map-preview + overlay when mapPreviewHtml != null.
-    // Our _placeMapPreviewHostHtml returns the mp-cond-map host; keep it.
     var mapPreviewId = 'place-detail-map-preview';
     var mapAria = _t('placeDetails.locationPreview', 'Location preview') + ': ' + place.name;
+    var aboutHtml = _placeAboutCardHtml(place);
+    var metaHtml = _placeMetaChipsHtml(place);
+    var headerSub = [place.category, place.country].filter(Boolean).join(' · ');
 
     var detailOpts = {
       name: place.name,
-      icon: '📍',
-      categoryLabel: place.category || '',
+      icon: place.isHome ? '🏠' : '📍',
+      categoryLabel: headerSub,
       heroHtml: heroHtml,
       stats: stats,
+      extraHtml: metaHtml + aboutHtml,
       mapPreviewHtml: mapHtml,
       mapPreviewId: mapPreviewId,
       mapAriaLabel: mapAria,
       mapHintLabel: _t('placeDetails.locationPreview', 'Location preview'),
-      wikipediaUrl: place.wikipediaUrl || '',
-      wikipediaLabel: _t('placeDetails.openWikipedia', 'Wikipedia') + ': ' + place.name,
-      description: place.extract || '',
+      // Rich info is rendered in aboutHtml; avoid duplicate wiki/description blocks.
+      wikipediaUrl: '',
+      wikipediaLabel: '',
+      description: '',
       notes: place.notes || '',
       notesLabel: _t('placeDetails.notes', 'Notes'),
       notesEmpty: '',
@@ -444,16 +494,17 @@
     // Fallback (no shared builder): minimal readable output preserving key content
     var fb = '<div class="fav-v2-detail location-detail" style="padding:14px;display:flex;flex-direction:column;gap:10px;">' +
       heroHtml +
-      '<div class="fav-v2-detail-header"><div class="fav-v2-detail-ico">📍</div><div><div class="fav-v2-detail-title">' + _escPh(place.name) + '</div>' +
-      (place.category ? '<div class="fav-v2-detail-loc">📍 ' + _escPh(place.category) + '</div>' : '') + '</div></div>';
+      '<div class="fav-v2-detail-header"><div class="fav-v2-detail-ico">' + (place.isHome ? '🏠' : '📍') + '</div><div><div class="fav-v2-detail-title">' + _escPh(place.name) + '</div>' +
+      (place.category ? '<div class="fav-v2-detail-loc">📍 ' + _escPh(place.category) + '</div>' : '') + '</div></div>' +
+      metaHtml + aboutHtml;
     if (stats.length) {
       fb += '<div class="fav-v2-detail-stats">';
       for (var i = 0; i < stats.length; i++) fb += '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v' + (stats[i].valueClass ? ' ' + stats[i].valueClass : '') + '">' + _escPh(stats[i].value) + '</div><div class="fav-v2-detail-stat-l">' + _escPh(stats[i].label) + '</div></div>';
       fb += '</div>';
     }
     if (mapHtml) fb += '<div class="fav-v2-detail-map-preview location-detail-map-preview" id="place-detail-map-preview">' + mapHtml + '</div>';
-    if (place.wikipediaUrl) fb += '<a href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" class="fav-v2-detail-wiki-link">📖 ' + _escPh(_t('placeDetails.openWikipedia', 'Wikipedia') + ': ' + place.name) + '</a>';
-    if (place.extract) fb += '<div class="fav-v2-detail-description"><p>' + _escPh(place.extract) + '</p></div>';
+    if (place.wikipediaUrl && !aboutHtml) fb += '<a href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" class="fav-v2-detail-wiki-link">📖 ' + _escPh(_t('placeDetails.openWikipedia', 'Wikipedia') + ': ' + place.name) + '</a>';
+    if (place.extract && !aboutHtml) fb += '<div class="fav-v2-detail-description"><p>' + _escPh(place.extract) + '</p></div>';
     if (place.notes) fb += '<div class="fav-v2-detail-notes"><p><strong>' + _escPh(_t('placeDetails.notes', 'Notes')) + ':</strong> ' + _escPh(place.notes) + '</p></div>';
     fb += '</div>';
     return fb;
@@ -476,6 +527,16 @@
       wiki = _readCachedWikiPh(name) || _wikiCachedPh(name) || wiki || {};
     }
     var fav = _matchPlacePh(name) || {};
+    var favThumb = _safeUrlPh(fav.image || fav.imgUrl);
+    var wikiThumb = _safeUrlPh(wiki.wikiThumbnail);
+    var wikiSummary = String(wiki.wikiSummary || '').trim();
+    var favDesc = String(fav.description || '').trim();
+    var extract = wikiSummary || favDesc;
+    var isHome = !!(home.name && _nameKeyPh(home.name) && _nameKeyPh(home.name) === _nameKeyPh(name));
+    var isFavourite = !!(fav && (fav.name || fav.title));
+    var sourceLabel = isHome
+      ? _t('placeDetails.sourceHome', 'Home base')
+      : (isFavourite ? _t('placeDetails.sourceFavourite', 'Saved place') : _t('placeDetails.sourcePlace', 'Location'));
 
     return {
       name: name,
@@ -483,17 +544,21 @@
       lon: hasCoords ? lon : null,
       hasCoords: hasCoords,
       coordText: hasCoords ? lat.toFixed(4) + ', ' + lon.toFixed(4) : '',
-      category: fav.category || '',
-      // The user's own photo wins over the Wikipedia thumbnail.
-      photo: _safeUrlPh(fav.image || fav.imgUrl) || _safeUrlPh(wiki.wikiThumbnail),
+      category: String(fav.category || '').trim(),
+      country: String(fav.country || '').trim(),
+      elevation: (fav.elevation != null && fav.elevation !== '') ? String(fav.elevation) : '',
+      // The user's own photo wins over the Wikipedia thumbnail for the hero.
+      photo: favThumb || wikiThumb,
       photoAlt: name,
-      // One extract only: a favourite's description is seeded FROM the
-      // Wikipedia summary, so preferring the live lookup and falling back to
-      // the stored copy avoids printing the same paragraph twice.
-      extract: String(wiki.wikiSummary || fav.description || '').trim(),
+      thumbnail: wikiThumb || favThumb,
+      extract: extract,
+      wikiSummary: wikiSummary,
       wikipediaUrl: _safeUrlPh(fav.wikipedia) || _safeUrlPh(wiki.wikiUrl),
       notes: String(fav.notes || '').trim(),
-      mapEnabled: !!_mapPluginOnPh()
+      mapEnabled: !!_mapPluginOnPh(),
+      isHome: isHome,
+      isFavourite: isFavourite,
+      sourceLabel: sourceLabel
     };
   }
 

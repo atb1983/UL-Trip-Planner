@@ -987,13 +987,16 @@
     }
 
     var descHtml = '';
-    if (opts.description) {
+    if (opts.descriptionHtml != null) {
+      descHtml = String(opts.descriptionHtml);
+    } else if (opts.description) {
       descHtml = '<div class="fav-v2-detail-description location-detail-description"><p>' + _esc(opts.description) + '</p></div>';
     }
 
     var notesLabel = opts.notesLabel || 'Notes';
     var notesVal = opts.notes != null && String(opts.notes).trim() ? String(opts.notes) : (opts.notesEmpty || 'No additional notes.');
     var notesHtml = '<div class="fav-v2-detail-notes location-detail-notes"><p><strong>' + _esc(notesLabel) + ':</strong> ' + _esc(notesVal) + '</p></div>';
+    var extraHtml = opts.extraHtml != null ? String(opts.extraHtml) : '';
 
     var actionsHtml = opts.actionsHtml ? '<div class="fav-v2-detail-actions location-detail-actions">' + String(opts.actionsHtml) + '</div>' : '';
 
@@ -1007,6 +1010,7 @@
         '</div>' +
       '</div>' +
       statsHtml +
+      extraHtml +
       mapHtml +
       wikiHtml +
       descHtml +
