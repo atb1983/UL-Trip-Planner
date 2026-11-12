@@ -9810,17 +9810,6 @@
     margin-right: 6px;
     color: color-mix(in srgb, var(--td-success, #10b981) 70%, transparent);
   }
-  /* Estimates marker (user request): the '≈' chip that flags a route with no
-     calculated line. Amber (--td-warning) rather than the stats' tertiary
-     grey — it is a caveat about the numbers beside it, and it must not read
-     as just another value. It keeps the shared sibling separator, so it
-     reads as one more item in the row while `[hidden]` still drops it
-     entirely when the route IS calculated. */
-  .td-route-applied-detail .td-route-stat.td-route-est {
-    color: var(--td-warning, #f59e0b);
-    font-weight: 800;
-    font-size: 11px;
-  }
   .td-route-detail-status {
     display: inline-flex;
     align-items: center;
@@ -10765,9 +10754,6 @@
     'designer.route.untitled': { en: 'Untitled Route', es: 'Ruta sin título' },
     'designer.route.stopsOne': { en: '{n} stop', es: '{n} parada' },
     'designer.route.stopsMany': { en: '{n} stops', es: '{n} paradas' },
-    // Estimates marker on the applied-route chip (no calculated line yet).
-    'designer.route.estimated': { en: 'Estimated — no calculated route yet', es: 'Estimado — aún sin ruta calculada' },
-    'designer.route.estimatedLabel': { en: 'Estimated', es: 'Estimado' },
     // Calculated marker on the applied-route chip — the SAME 📋 + wording
     // the Saved Routes row uses for the same fact.
     'designer.route.calcLabel': { en: 'Calculated', es: 'Calculada' },
@@ -11068,7 +11054,7 @@
     // ── Section 5: Details (optional: name + distance + notes) ────
     'designer.details.title': { en: 'Details', es: 'Detalles' },
     'designer.details.name': { en: 'Trip Name', es: 'Nombre del viaje' },
-    'designer.details.distance': { en: 'Estimated distance', es: 'Distancia estimada' },
+    'designer.details.distance': { en: 'Distance', es: 'Distancia' },
     'designer.details.weight': { en: 'Pack Weight', es: 'Peso del Equipo' },
     // The field IS the trip description (user request): it is drafted as the
     // trip's description, shown in the journal's description box, and printed

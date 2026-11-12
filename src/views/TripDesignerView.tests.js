@@ -16285,15 +16285,15 @@ async function runTests() {
   // user report), and a route with no calculated line carries a '≈'
   // estimates marker instead of letting straight-line numbers read as
   // measurements.
-  await tester.group('applied chip: painted offline-map control + estimates marker', async (t) => {
-    // Static: the marker node exists and is styled as a caveat (amber), not
-    // as one more stat value.
-    t.assert(/data-bind="td-route-detail-est"/.test(mjsSrc),
-      'the applied chip declares the estimates marker');
-    t.assert(/\.td-route-stat\.td-route-est \{[\s\S]*?var\(--td-warning/.test(htmlSrc),
-      'the marker is amber (a caveat beside the stats, not a stat)');
-    // Static: the refresh runs from the details refresh, i.e. on every
-    // route (re)apply — not only from the click handler.
+  // Group — applied-route chip: the offline-map control is PAINTED for the
+  // route being applied, and the row states the trip's CANONICAL distance and
+  // elevation (the Details pills' own values) rather than the retired
+  // "distance & elevation estimated" caveat.
+  await tester.group('applied chip: painted offline-map control + canonical distance/ascent', async (t) => {
+    t.assert(/id="td-route-detail-distance"/.test(mjsSrc),
+      'the applied chip declares the canonical distance stat');
+    t.assert(!/td-route-detail-est/.test(mjsSrc) && !/td-route-est/.test(htmlSrc),
+      'the old estimated distance/elevation marker is gone');
     t.assert(/function tdRefreshRouteDetailsCard[\s\S]*?_tdRouteCacheAction\(canvasEl\)[\s\S]*?refresh\(true\)/.test(mjsSrc),
       'applying a route refreshes the shared offline-map control');
 
@@ -16301,9 +16301,6 @@ async function runTests() {
     runDesigner(sb);
     loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    // Stub the shared controller (the real one needs the mapLeaflet cache
-    // seam): assert it is CREATED and REFRESHED, which is the wiring the
-    // control's visibility depends on.
     const refreshes = [];
     sb.sandbox.window.OfflineMapAction = {
       create: function () {
@@ -16326,33 +16323,33 @@ async function runTests() {
         { lat: 40.40, lon: -3.40, name: 'End' },
       ],
       transportMode: 'walk',
+      ascent: 640,
     };
     sb.sandbox.tdApplyRoute(sb.canvas, manual);
     t.assert(refreshes.length >= 1,
       'applying a route paints the control (controller created + refresh called)');
-    const est = sb.canvas.querySelector('[data-bind="td-route-detail-est"]');
+    const dist = sb.canvas.querySelector('#td-route-detail-distance');
+    const asc = sb.canvas.querySelector('#td-route-detail-ascent');
     const calc = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-calc')
       || sb.canvas.querySelector('.td-route-status-item.is-calc');
-    t.assert(est && est.hidden === false && /estimated/i.test(est.textContent || ''),
-      'a route with no calculated line shows an Estimated marker');
-    t.assert(est && /estimated/i.test(String(est.getAttribute('title'))),
-      'the marker carries an explanatory title');
+    t.assert(dist && dist.hidden === false && /(km|mi)/.test(dist.textContent || ''),
+      'the row states the canonical trip distance (got "' + (dist && dist.textContent) + '")');
+    t.assert(asc && asc.hidden === false && /\+/.test(asc.textContent || ''),
+      'the row states the canonical ascent (got "' + (asc && asc.textContent) + '")');
     t.assert(!calc || calc.hidden === true,
-      'an estimated route does not show the Calculated badge');
+      'a route with no calculated line does not show the Calculated badge');
 
-    // A route that WAS calculated (routed geometry) drops the marker — its
-    // numbers are measurements.
     sb.sandbox.tdApplyRoute(sb.canvas, Object.assign({}, manual, {
       routeFeature: {
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: [[-3.10, 40.10], [-3.40, 40.40]] },
       },
     }));
-    const est2 = sb.canvas.querySelector('[data-bind="td-route-detail-est"]');
+    const dist2 = sb.canvas.querySelector('#td-route-detail-distance');
     const calc2 = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-calc')
       || sb.canvas.querySelector('.td-route-status-item.is-calc');
-    t.assert(est2 && est2.hidden === true && est2.textContent === '',
-      'a calculated route hides the marker (its stats are measured)');
+    t.assert(dist2 && dist2.hidden === false && /(km|mi)/.test(dist2.textContent || ''),
+      'the canonical distance survives a calculated route');
     if (calc2) {
       t.assert(calc2.hidden === false,
         'a calculated route shows the Calculated badge');

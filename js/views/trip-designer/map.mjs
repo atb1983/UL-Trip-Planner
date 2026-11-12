@@ -1374,16 +1374,33 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
           .replace('{n}', String(_allWps.length)) + ': ' + labelParts.join(', '));
       }
     }
-    // RT-3: unit-aware ascent (m/ft) + an honest '—' when the route carries no
-    // elevation at all, instead of a fabricated '0 m'.
-    var hasAscent = (typeof route.ascent === 'number' && isFinite(route.ascent));
+    // Canonical distance + elevation (user request): the applied-route row
+    // states the trip's OWN distance and ascent — the same values the Details
+    // pills read and write — instead of a separate caveat about the route's
+    // straight-line numbers. The route figure is only the fallback while the
+    // trip state has not been seeded yet.
+    var _canonState = (typeof tdGetState === 'function') ? tdGetState() : null;
+    var canonAscent = (typeof tdTripAscentLabel === 'function')
+      ? tdTripAscentLabel(_canonState) : '';
+    var _ascentIsAnswer = !!(_canonState && _canonState.ascentSet === true);
+    var _routeAscent = (typeof route.ascent === 'number' && isFinite(route.ascent) && route.ascent > 0);
+    var hasAscent = _ascentIsAnswer || _routeAscent;
     var ascentTxt = hasAscent
-      ? '+ ' + ((typeof tdFormatRouteElev === 'function') ? tdFormatRouteElev(route.ascent) : (route.ascent + ' m'))
+      ? '+ ' + (_ascentIsAnswer && canonAscent
+        ? canonAscent
+        : ((typeof tdFormatRouteElev === 'function') ? tdFormatRouteElev(route.ascent) : (route.ascent + ' m')))
       : '';
     var ascentEl = chip.querySelector('#td-route-detail-ascent');
     if (ascentEl) {
       ascentEl.textContent = ascentTxt;
-      ascentEl.hidden = !hasAscent || route.ascent <= 0;
+      ascentEl.hidden = !hasAscent;
+    }
+    var distEl = chip.querySelector('#td-route-detail-distance');
+    if (distEl) {
+      var distTxt = (typeof tdTripDistanceLabel === 'function')
+        ? tdTripDistanceLabel(_canonState) : '';
+      distEl.textContent = distTxt || '';
+      distEl.hidden = !distTxt;
     }
     // Status badges — calculated route + cache state
     var statusEl = chip.querySelector('#td-route-detail-status');
@@ -1408,30 +1425,6 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       // The cache chips are painted AFTER the shared control's own read, from
       // the real measured state (see tdSyncRouteCacheChips) — never from the
       // control's label text, which ships as a placeholder.
-    }
-    // No calculated line yet (user request): a hand-drawn start → end chain
-    // has no routed geometry, so its distance / time / elevation are
-    // straight-line ESTIMATES. Say so with clear text instead of a symbol-only
-    // marker. The rule is the shared RouteUiHelpers one (declared provenance
-    // beats geometry inference), so the Saved Routes panel and this chip can
-    // never disagree.
-    var estEl = chip.querySelector('[data-bind="td-route-detail-est"]');
-    if (estEl) {
-      var _estRU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
-      var isEstimated = false;
-      try {
-        isEstimated = !!(_estRU && typeof _estRU.routeStatsAreEstimated === 'function'
-          && _estRU.routeStatsAreEstimated(route));
-      } catch (_) { isEstimated = false; }
-      var estLabel = tdResolveBadgeText('designer.route.estimatedLabel', 'Distance & elevation estimated');
-      estEl.textContent = isEstimated ? ('\u2248 ' + estLabel) : '';
-      estEl.hidden = !isEstimated;
-      if (isEstimated) {
-        estEl.setAttribute('title', tdResolveBadgeText('designer.route.estimated',
-          'Distance and elevation are estimated \u2014 no calculated route yet'));
-      } else {
-        estEl.removeAttribute('title');
-      }
     }
   }
   // Offline-map control for THIS route (user request): the shared
