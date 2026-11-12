@@ -999,6 +999,7 @@
       state.name = '';
       state.lat = null;
       state.lon = null;
+      state.inEditMode = true;
       if (input) {
         input.value = '';
         input.classList.remove('valid', 'invalid', 'coord-mode');
@@ -1014,7 +1015,8 @@
       _hideLocationInfo();
       updateMapPreview(null, null, null);
       if (extraEl && revealExtra) extraEl.classList.remove('revealed');
-      // Cleared input → the chips + 📍/🌍 actions become useful again.
+      // Cleared input → restore the empty picker state (actions/chips) as on fresh open.
+      if (typeof renderChips === 'function') renderChips();
       _updateContextVisibility();
       if (input) input.focus();
     }
