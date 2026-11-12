@@ -1000,30 +1000,29 @@
     background: linear-gradient(90deg, rgba(56, 189, 248, .16), rgba(56, 189, 248, .045)) !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] {
-    min-height: 75px !important;
-    /* Same 15px vertical padding as the compact pill so the labels-mode
-       card keeps its top air while the icon + copy stay vertically
-       centered (symmetric top/bottom). */
-    padding: 15px 14px 15px !important;
+    min-height: 56px !important;
+    padding: 8px 12px !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-home-copy {
     display: flex;
     flex: 1;
     min-width: 0;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
   }
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-home-copy .rail-tab-label {
     flex: 0 1 auto !important;
     overflow: visible !important;
     font-size: 12px !important;
     font-weight: 800 !important;
+    line-height: 1.15 !important;
   }
   #shell.sidebar-labels #shell-rail .rail-home-meta {
     display: block;
     color: var(--text-secondary, #94a3b8);
     font-size: 9px;
     font-weight: 600;
+    line-height: 1.2;
     white-space: normal;
     overflow: hidden;
   }
@@ -1144,14 +1143,14 @@
   }
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap {
     display: inline-flex !important;
-    width: 34px;
-    height: 34px;
-    flex-basis: 34px;
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
   }
-  /* Dashboard "full robot" SVG mark inside the 34px labels-mode tile. */
+  /* Dashboard "full robot" SVG mark inside the labels-mode tile. */
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap img.rail-tab-ico-img {
-    width: 30px;
-    height: 30px;
+    width: 24px;
+    height: 24px;
     object-fit: contain;
     display: block;
   }
