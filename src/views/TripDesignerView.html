@@ -3497,16 +3497,14 @@
     color: var(--text-secondary, #94a3b8);
   }
 
-  /* Six colour emojis in a row out-shout the amber Custom tile and every
-     reading beneath them, so the suggested glyphs are quiet marks at a smaller
-     size. The quieting is grayscale + opacity, NOT `font-variant-emoji: text`:
-     text presentation asks for a text glyph, and an emoji-only codepoint has
-     none — 1F680 ROCKET drew the boxed hex code the user reported in the
-     suggested row, while 1F3D4 (which does have a text glyph) survived as a
-     grey triangle and hid the cause. */
+  /* Six marks in a row out-shout the amber Custom tile and every reading
+     beneath them, so the suggested icons are quiet marks at a smaller size.
+     They are stroke SVG (see _tdPresetIconSvg in presets.mjs), which is also
+     why no `font-variant-emoji: text` is needed: an emoji-only codepoint has
+     no text glyph, and 1F680 ROCKET used to draw the boxed hex code the user
+     reported in this row. */
   .td-suggested .td-suggested-preset .pi {
     font-size: 13px;
-    filter: grayscale(1);
     opacity: .5;
   }
 
@@ -4293,6 +4291,13 @@
 
   .td-preset .pi {
     font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .td-preset .pi svg {
+    display: block;
   }
 
   .td-preset .pn {
@@ -8604,6 +8609,10 @@
       font-size: 16px;
       flex-shrink: 0;
       opacity: 0.6;
+    }
+
+    .td-input-icon svg {
+      display: block;
     }
 
     .td-distance-hero-val {

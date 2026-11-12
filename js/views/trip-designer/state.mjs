@@ -94,7 +94,7 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
   <div class="td-presets" role="group" aria-label="Quick trip presets" data-i18n-aria-label="designer.presets.label" id="td-presets">
     <!-- dayhike, quickfix, weekend, backcountry, thruhike presets removed per user request -->
     <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" data-preset-info="Activity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
-      <span class="pi" aria-hidden="true">✨</span>
+      <span class="pi" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"></path><path d="M18.5 16.5v3"></path><path d="M17 18h3"></path></svg></span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
       <span class="pd" data-i18n="designer.preset.custom.d">Set it all yourself</span>
     </button>
@@ -526,7 +526,7 @@ globalThis.DETAILS_TEMPLATE = `
         <div class="td-details-group">
           <label class="td-field-label" for="td-trip-name" data-i18n="designer.details.name">Trip Name</label>
           <div class="td-input-wrap">
-            <span class="td-input-icon" aria-hidden="true">📛</span>
+            <span class="td-input-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="8" cy="12" r="1.5"></circle><path d="M12 10h6"></path><path d="M12 14h4"></path></svg></span>
             <input type="text" id="td-trip-name" class="td-form-input" placeholder="e.g. Summer Sierra Trek" data-i18n-placeholder="designer.details.tripNamePlaceholder" autocomplete="off" maxlength="60" />
           </div>
         </div>
@@ -571,7 +571,7 @@ globalThis.DETAILS_TEMPLATE = `
       <div class="td-details-group">
         <label class="td-field-label" for="td-notes" data-i18n="designer.details.tripDescription">Trip description</label>
         <div class="td-input-wrap td-notes-wrap">
-          <span class="td-input-icon" aria-hidden="true">📝</span>
+          <span class="td-input-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg></span>
           <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.descPh" placeholder="Trip objectives, strategy, resupply plan…"></textarea>
         </div>
         <!-- Character counter (audit: maxlength=500 truncated a long note
