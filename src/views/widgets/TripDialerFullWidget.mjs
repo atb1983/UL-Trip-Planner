@@ -1074,13 +1074,18 @@ function mountTripDialerFull(slotEl, props) {
     });
   }
 
+  var _startMs = _startAtMs(draft);
+  var _tripStartsLater = _startMs != null && _startMs > Date.now();
+  var _showOnTrail = phase === 'active' && (!_tripStartsLater || _startStampPresent());
   var badgeText = phase === 'prep'
     ? (startPassed
       ? _t(locale, 'dashboard.widget.tripDialerFull.startPassedBadge', '⏰ Start passed')
       : _t(locale, 'dashboard.widget.tripDialerFull.readyPct', pct + '% Ready', { pct: pct }))
-    : (phase === 'active'
+    : (_showOnTrail
       ? _t(locale, 'dashboard.widget.tripDialerFull.onTrail', '🟢 On Trail')
-      : _t(locale, 'dashboard.widget.tripDialerFull.complete', '✅ Complete'));
+      : (phase === 'wrap' || phase === 'complete'
+        ? _t(locale, 'dashboard.widget.tripDialerFull.complete', '✅ Complete')
+        : _t(locale, 'dashboard.widget.tripDialerFull.readyPct', pct + '% Ready', { pct: pct })));
   setBind(slotEl, 'at-insp-trip-dialer-surface', 'ACTIVE TRIP');
   setBind(slotEl, 'at-insp-trip-dialer-badge', badgeText);
   var badge = slotEl.querySelector('.tp-full-badge');
