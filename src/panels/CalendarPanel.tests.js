@@ -862,6 +862,13 @@ async function runExclusiveEndTests(t) {
     /class="panel-featured-cat"[^>]*>(?:(?!<\/div>)[\s\S])*?1 day/.test(shellHtml),
     'the condensed digest row states "1 day"'
   );
+  // The TYPE is the plan's intent; the icon's glyph/colour is decoration. Every
+  // other trip surface already states it — the digest was the one that did not.
+  const digestCat = (/class="panel-featured-cat"[^>]*>([^<]*)</.exec(shellHtml) || [])[1] || '';
+  t.assert(
+    digestCat === 'Today · Trip · 1 day',
+    'and it names the plan type beside its state (got "' + digestCat + '")'
+  );
 
   // ── 2. the DAYS the month grid paints ──────────────────────────────────
   // The grid shows the CURSOR's month, so point it at the trip's own month

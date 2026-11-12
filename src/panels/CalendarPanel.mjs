@@ -3586,6 +3586,10 @@
     var displaySt = isActive ? 'current' : st;
     var days = _spanDays(ev);
     var meta = [_esc(_statusLabel(displaySt))];
+    // The TYPE is the plan's intent (Trip / Business / Race / Training) and the
+    // activity is what the body does — two different words the user chose, so
+    // the row states both instead of leaving the type to the icon's colour.
+    meta.push(_esc(_typeLabel(ev.type)));
     if (ev.activity) meta.push(_esc(ev.activity));
     meta.push(_esc(days + ' ' + _t(days === 1 ? 'panel.calendar.day' : 'panel.calendar.days', days === 1 ? 'day' : 'days')));
     // Undated trips have no start date to show.
