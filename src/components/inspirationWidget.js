@@ -779,8 +779,42 @@
     // Re-bind mood bar so persistence + active-class underline the user's current vibe every render.
     if (typeof window.globalBootstrapInspirationMoodBar === 'function') window.globalBootstrapInspirationMoodBar();
 
-    const userLocName = (localStorage.getItem('user_location_name') || "Current Base").replace("[object Object]", "Base");
-    const userCoords = JSON.parse(localStorage.getItem('user_location_coords') || 'null');
+    var userLocName = (localStorage.getItem('user_location_name') || "Current Base").replace("[object Object]", "Base");
+    var userCoords = null;
+    try {
+      // Prefer canonical store resolution (handles legacy td_home_location and lon/lng normalization).
+      if (typeof window !== 'undefined' && window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+        var _homeFlat = window.globalLocationStore.getHomeLocationFlat();
+        if (_homeFlat && typeof _homeFlat.lat === 'number' && (typeof _homeFlat.lon === 'number' || typeof _homeFlat.lng === 'number')) {
+          userCoords = { lat: _homeFlat.lat, lon: (typeof _homeFlat.lon === 'number' ? _homeFlat.lon : _homeFlat.lng) };
+          if (_homeFlat.name && _homeFlat.name !== 'null') userLocName = String(_homeFlat.name).replace("[object Object]", "Base") || userLocName;
+        }
+      }
+    } catch (_) { /* fall through to direct storage */ }
+    if (!userCoords) {
+      try {
+        var _rawCoords = JSON.parse(localStorage.getItem('user_location_coords') || 'null');
+        if (_rawCoords && typeof _rawCoords.lat === 'number') {
+          var _lon = (typeof _rawCoords.lon === 'number') ? _rawCoords.lon : (typeof _rawCoords.lng === 'number' ? _rawCoords.lng : null);
+          if (typeof _lon === 'number') userCoords = { lat: _rawCoords.lat, lon: _lon };
+        }
+      } catch (_) { userCoords = null; }
+    }
+    if (!userCoords) {
+      try {
+        var _legacyRaw = localStorage.getItem('td_home_location');
+        if (_legacyRaw) {
+          var _legacy = JSON.parse(_legacyRaw);
+          if (_legacy && typeof _legacy.lat === 'number') {
+            var _llon = (typeof _legacy.lon === 'number') ? _legacy.lon : (typeof _legacy.lng === 'number' ? _legacy.lng : null);
+            if (typeof _llon === 'number') {
+              userCoords = { lat: _legacy.lat, lon: _llon };
+              if (!userLocName || userLocName === 'Current Base') userLocName = String(_legacy.city || _legacy.name || userLocName || 'Current Base').replace("[object Object]", "Base");
+            }
+          }
+        }
+      } catch (_) {}
+    }
       const currentMood = localStorage.getItem('insp_mood_pref') || '🔭'; // Default to Discovery
 
       // Read activity visibility from plugin settings
