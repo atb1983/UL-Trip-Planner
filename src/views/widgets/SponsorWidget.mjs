@@ -29,6 +29,7 @@ var SPONSOR_CSS = ''
   + '.sp-compact-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}'
   + '.sp-compact-brand{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:var(--item-accent,#06b6d4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
   + '.widget-sponsor-badge{font-size:7px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:var(--item-accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid color-mix(in srgb,var(--item-accent,#06b6d4) 35%,transparent);padding:2px 6px;border-radius:99px;flex-shrink:0}'
+  + '.widget-dev-badge{display:inline-flex;align-items:center;margin-left:6px;padding:2px 6px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#9b59b6,#6c5ce7);border:1px solid rgba(255,255,255,0.18);vertical-align:middle;line-height:1.2}'
   + '.sp-compact-stage{position:relative;width:100%;height:140px;background:linear-gradient(180deg,rgba(255,255,255,0.025) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(255,255,255,0.07);border-radius:var(--radius-md,12px);display:flex;align-items:center;justify-content:center;margin-bottom:12px;overflow:hidden}'
   + '.sp-compact-ambient-glow{position:absolute;width:120px;height:120px;border-radius:50%;background:var(--item-accent,#06b6d4);opacity:0.3;filter:blur(32px);pointer-events:none;transition:background 0.3s ease}'
   + '.sp-compact-pedestal{position:absolute;bottom:12px;width:60%;height:10px;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0.85) 0%,transparent 70%);border-radius:50%;filter:blur(3px);z-index:1}'
@@ -180,7 +181,14 @@ function _buildHtml(slotIdx) {
   slotIdx = typeof slotIdx === 'number' ? slotIdx : 0;
   var s = SPONSORS[slotIdx] || SPONSORS[0];
 
-  var h = window.BaseWidget.header('💎', 'Sponsored Gear', null, { titleId: 'sponsor-title', i18nKey: 'widget.title.sponsoredGear' });
+  var titleText = 'Sponsored Gear';
+  try {
+    var locale = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
+    var entry = window.i18nDict && window.i18nDict['widget.title.sponsoredGear'];
+    if (entry && typeof entry === 'object') titleText = entry[locale] || entry.en || titleText;
+    else if (typeof entry === 'string') titleText = entry;
+  } catch (_) {}
+  var h = window.BaseWidget.header('💎', titleText + ' <span class="widget-dev-badge" aria-label="Developer only">DEV ONLY</span>', null, { titleId: 'sponsor-title' });
 
   var miniPreview = '<div class="widget-mini-preview sp-mini" style="--item-accent:' + _esc(s.accent || '#06b6d4') + ';">' +
     '<div class="sp-mini-ico" aria-hidden="true">💎</div>' +
