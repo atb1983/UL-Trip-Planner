@@ -1653,8 +1653,16 @@ async function runNumericFieldTests(t) {
     'the ▾ trigger has its own surface and edge');
   t.assert(rule('.cp-metric-pill').indexOf('min-height: 44px') !== -1,
     'the pill is a 44px tap target, not a 40px sliver');
-  t.assert(rule('.cp-metric-pill-pick').indexOf('border-radius: 999px') !== -1,
-    'and it is a disc, matching the pill it sits in');
+  t.assert(rule('.cp-metric-pill-pick').indexOf('border-radius: 8px') !== -1,
+    'and it is a rounded square, matching the pill it sits in');
+  t.assert(rule('.cp-metric-pill').indexOf('border-radius: 10px') !== -1,
+    'the pill shares the field radius, so one row is one design system');
+  t.assert(rule('.cp-form .cp-input').indexOf('min-height: 44px') !== -1,
+    'every form control is 44px tall, so a row aligns on its bottom edge');
+  t.assert(rule('#cp-future-trip-form .shared-modal-card').indexOf('min-height') !== -1,
+    'the dialog is taller than its own content');
+  t.assert(rule('.cp-form-acts .cp-form-btn, .cp-form-acts .cp-add').indexOf('min-height: 44px') !== -1,
+    'Cancel and Create Event share one height in the action row');
 }
 
 /**
