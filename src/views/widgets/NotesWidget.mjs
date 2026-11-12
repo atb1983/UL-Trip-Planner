@@ -106,7 +106,14 @@ var NOTES_CSS = ''
   + '.nt-list::-webkit-scrollbar{width:4px;}'
   + '.nt-list::-webkit-scrollbar-track{background:transparent;}'
   + '.nt-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:999px;}'
-  + '.nt-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid var(--border-subtle,rgba(255,255,255,0.08));background:rgba(255,255,255,0.015);transition:border-color 0.15s ease,opacity 0.15s ease;cursor:pointer;min-height:32px;flex-wrap:nowrap;}'
+  // A capped list must SCROLL, never squash. `.nt-list` is a flex column with
+  // `max-height`, so its rows kept the default `flex-shrink:1` and were
+  // compressed to fit the cap — the two-line note text plus its meta line then
+  // spilled past the row's rounded border and overlapped the next card (user
+  // report: "if screen is small, the notes are overflowing"). `flex:0 0 auto`
+  // pins every row to its natural height; the list's own overflow-y does the
+  // capping.
+  + '.nt-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid var(--border-subtle,rgba(255,255,255,0.08));background:rgba(255,255,255,0.015);transition:border-color 0.15s ease,opacity 0.15s ease;cursor:pointer;min-height:32px;flex-wrap:nowrap;flex:0 0 auto;}'
   + '.nt-row:hover{border-color:rgba(255,255,255,0.18);background:rgba(255,255,255,0.03);}'
   + '.nt-row.done{opacity:0.5;}'
   + '.nt-check{width:16px;height:16px;flex-shrink:0;accent-color:var(--accent,#06b6d4);cursor:pointer;border-radius:4px;margin:0;}'
