@@ -132,6 +132,7 @@
   var _formDraft = {};        // what the user has typed, as typed
   var _formOverlay = null;    // the live shared-modal overlay hosting the form
   var _formObserver = null;   // watches that overlay for its own dismissal
+  var _formMetricPicker = null; // { key, prefix, api } for calendar form metric pickers
   var _plannedUnsub = null;   // the store subscription this mount owns
   var _slotRef = null;        // the mounted slot, for focus restoration after a repaint
 
@@ -2101,6 +2102,7 @@
     var label = _t(i18nKey, fallback);
     var ico = opts.ico ? '<span class="cp-field-ico" aria-hidden="true">' + _esc(opts.ico) + '</span>' : '';
     var val = _fieldValue(key);
+    var pickerKey = (key === 'distanceKm' || key === 'elevationGain') ? key : '';
     var input = '<input class="cp-input cp-metric-pill-input" id="' + id + '" name="' + id + '" type="' + (opts.type || 'text') + '"'
       + ' data-cp-field="' + key + '" value="' + _escAttr(val) + '"'
       + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '')
@@ -2114,12 +2116,17 @@
         + ' value="' + _escAttr(_thumbValue(key, opts.range)) + '"'
         + ' aria-label="' + _escAttr(label) + '" />';
     }
+    var pickerBtn = pickerKey
+      ? '<button type="button" class="cp-metric-pill-pick" data-cp-metric-picker="' + _escAttr(pickerKey) + '" aria-label="' + _escAttr(label) + '" title="' + _escAttr(label) + '">▾</button>'
+      : '';
     return '<div class="cp-metric-pill-field" data-cp-metric="' + _escAttr(key) + '">'
       + '<span class="cp-field-l cp-metric-pill-l">' + ico + _esc(label) + '</span>'
       + '<label class="cp-metric-pill" for="' + id + '">'
       + '<span class="cp-metric-pill-main">' + input + (opts.unit ? '<span class="cp-metric-pill-unit" aria-hidden="true">' + _esc(opts.unit) + '</span>' : '') + '</span>'
+      + pickerBtn
       + '</label>'
       + (slider ? '<div class="cp-metric-pill-range" aria-hidden="true">' + slider + '</div>' : '')
+      + '<div class="cp-metric-picker-pop" data-cp-metric-picker-host="' + _escAttr(key) + '" hidden></div>'
       + '</div>';
   }
 
@@ -2304,18 +2311,104 @@
    *  when there is no modal to re-render into (the caller then says so rather
    *  than pretending a repaint happened). */
   function _repaintForm() {
+    _destroyFormMetricPicker();
     var host = _formHost();
     if (!host) return false;
     host.innerHTML = _formHtml();
     return true;
   }
+
+  function _openFormMetricPicker(key) {
+    if (!_formOpen || !_formOverlay) return;
+    if (key !== 'distanceKm' && key !== 'elevationGain') return;
+    if (_formMetricPicker && _formMetricPicker.key === key) { _destroyFormMetricPicker(); return; }
+    _destroyFormMetricPicker();
+    var host = _formOverlay.querySelector ? _formOverlay.querySelector('[data-cp-metric-picker-host="' + key + '"]') : null;
+    if (!host) return;
+    var prefix = 'cpmp-' + (key === 'distanceKm' ? 'dist' : 'elev') + '-' + Date.now();
+    var current = 0;
+    try {
+      var raw = _fieldValue(key);
+      var n = Number(String(raw == null ? '' : raw).replace(',', '.'));
+      if (isFinite(n)) current = n;
+    } catch (_) { current = 0; }
+    var html = '';
+    var initFn = null;
+    var destroyFnName = '';
+    var opts = {};
+    if (key === 'distanceKm') {
+      if (typeof window.globalGetTripDistancePickerHtml === 'function') {
+        html = window.globalGetTripDistancePickerHtml({ prefix: prefix, label: _t('panel.calendar.fieldDistance', 'Distance (km)'), value: current, unit: 'km' });
+      }
+      initFn = window.globalInitTripDistancePicker;
+      destroyFnName = 'globalDestroyTripDistancePicker';
+      opts = { initial: current, value: current, unit: 'km' };
+    } else {
+      if (typeof window.globalGetTripElevationPickerHtml === 'function') {
+        html = window.globalGetTripElevationPickerHtml({ prefix: prefix, label: _t('panel.calendar.fieldElevation', 'Elevation gain (m)'), value: current, unit: 'm' });
+      }
+      initFn = window.globalInitTripElevationPicker;
+      destroyFnName = 'globalDestroyTripElevationPicker';
+      opts = { initial: current, value: current, unit: 'm' };
+    }
+    if (!html || typeof initFn !== 'function') {
+      try {
+        var input = _formOverlay.querySelector('#cp-f-' + key);
+        if (input && typeof input.focus === 'function') input.focus();
+      } catch (_) {}
+      return;
+    }
+    host.hidden = false;
+    host.innerHTML = '<div class="cp-metric-picker-inner">' + html + '</div>';
+    var api = null;
+    try {
+      api = initFn(prefix, {
+        onChange: function (val) {
+          var v = (val == null ? '' : String(val));
+          _formDraft[key] = v;
+          _setFormField(key, v);
+          _syncFormRange(key, v);
+        },
+        onConfirm: function (val) {
+          var v = (val == null ? '' : String(val));
+          _formDraft[key] = v;
+          _setFormField(key, v);
+          _syncFormRange(key, v);
+          _destroyFormMetricPicker();
+        },
+        onCancel: function () { _destroyFormMetricPicker(); }
+      }, opts) || null;
+    } catch (_) { api = null; }
+    _formMetricPicker = { key: key, prefix: prefix, api: api, destroyFnName: destroyFnName };
+  }
   function _focusIn(root, sel) {
     var el = root && root.querySelector ? root.querySelector(sel) : null;
     try { if (el && typeof el.focus === 'function') el.focus(); } catch (_) { /* best-effort */ }
   }
+  function _destroyFormMetricPicker() {
+    var mp = _formMetricPicker;
+    _formMetricPicker = null;
+    if (!mp) return;
+    try {
+      if (mp.key === 'distanceKm' && typeof window.globalDestroyTripDistancePicker === 'function') {
+        window.globalDestroyTripDistancePicker(mp.prefix);
+      } else if (mp.key === 'elevationGain' && typeof window.globalDestroyTripElevationPicker === 'function') {
+        window.globalDestroyTripElevationPicker(mp.prefix);
+      } else if (mp.api && typeof mp.api.destroy === 'function') {
+        mp.api.destroy();
+      }
+    } catch (_) {}
+    try {
+      if (_formOverlay && _formOverlay.querySelector) {
+        var host = _formOverlay.querySelector('[data-cp-metric-picker-host="' + mp.key + '"]');
+        if (host) { host.innerHTML = ''; host.hidden = true; }
+      }
+    } catch (_) {}
+  }
   /** Release the overlay references WITHOUT touching the shared-modal stack —
    *  used when the modal is already closing, and on unmount. */
   function _dropFormOverlay() {
+    _destroyFormMetricPicker();
     if (_formObserver) {
       try { _formObserver.disconnect(); } catch (_) {}
       _formObserver = null;
@@ -3186,6 +3279,12 @@
   function _onFormClick(e) {
     var target = (e && e.target) || null;
     if (!target || typeof target.closest !== 'function') return;
+    var pickBtn = target.closest('[data-cp-metric-picker]');
+    if (pickBtn) {
+      try { e.preventDefault(); } catch (_) {}
+      _openFormMetricPicker(String(pickBtn.getAttribute('data-cp-metric-picker') || ''));
+      return;
+    }
     if (target.closest('[data-cp-form-more]')) { _toggleFormDetails(); return; }
     if (target.closest('[data-cp-form-cancel]')) { _closeForm(_slotRef); return; }
     if (target.closest('[data-cp-form-delete]')) { _deleteForm(_slotRef); return; }
