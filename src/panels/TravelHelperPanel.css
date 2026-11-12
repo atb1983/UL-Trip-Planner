@@ -99,9 +99,9 @@
 }
 .tvh-category.active,
 .tvh-category[aria-pressed="true"] {
-  background: rgba(124, 156, 255, 0.15);
-  border-color: var(--accent, #7c9cff);
-  color: var(--accent, #7c9cff);
+  background: rgba(124, 156, 255, 0.1);
+  border-color: rgba(124, 156, 255, 0.35);
+  color: var(--text-primary, #f8fafc);
 }
 /* 32px is the shared chip height; a coarse pointer gets the 44px target. */
 @media (pointer: coarse) {
@@ -254,9 +254,9 @@
 }
 .tvh-issue.active,
 .tvh-issue[aria-pressed="true"] {
-  background: rgba(124, 156, 255, 0.15);
-  border-color: var(--accent, #7c9cff);
-  color: var(--accent, #7c9cff);
+  background: rgba(124, 156, 255, 0.1);
+  border-color: rgba(124, 156, 255, 0.35);
+  color: var(--text-primary, #f8fafc);
 }
 /* Same 44px coarse-pointer target the pills take. */
 @media (pointer: coarse) {
@@ -279,10 +279,10 @@
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 10px;
 }
 .tvh-card .tvh-emoji {
@@ -537,14 +537,12 @@
 .tvh-section-title {
   font-size: 11px;
   font-weight: 700;
-  color: var(--critical, #e74c3c);
-  margin: 12px 0 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
+  color: var(--text-secondary, #94a3b8);
+  margin: 14px 0 6px;
 }
 .tvh-section-title--tips {
-  color: var(--text-secondary, #94a3b8);
-  margin-top: 18px;
+  color: var(--text-tertiary, #64748b);
+  margin-top: 16px;
 }
 /* The full sheet's emergency block is CAPPED (see FULL_EMERGENCY_CAP): the
    first five safety cards stay, the rest wait behind "Show all". Eighteen
@@ -720,7 +718,7 @@
 .tvh-active-filter-x { font-size: 9px; line-height: 1; opacity: 0.85; }
 
 /* The action stack: triage leads, SOS keeps its weight, Open Full is quiet. */
-.tvh-condensed-actions { margin-top: 14px; }
+.tvh-condensed-actions { margin-top: 12px; }
 .tvh-condensed-triage {
   display: inline-flex;
   align-items: center;
@@ -728,23 +726,23 @@
   gap: 8px;
   width: 100%;
   min-height: 44px;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   padding: 10px;
   font-family: inherit;
   font-size: 12px;
-  font-weight: 800;
-  color: var(--accent, #7c9cff);
-  background: rgba(124, 156, 255, 0.12);
-  border: 1px solid var(--accent, #7c9cff);
-  border-radius: 8px;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
   cursor: pointer;
 }
-.tvh-condensed-triage:hover { background: rgba(124, 156, 255, 0.2); }
+.tvh-condensed-triage:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.16); }
 .tvh-condensed-triage:focus-visible {
   outline: 2px solid var(--accent, #7c9cff);
   outline-offset: 2px;
 }
-.tvh-condensed-triage-ico { font-size: 15px; line-height: 1; }
+.tvh-condensed-triage-ico { font-size: 14px; line-height: 1; }
 /* The canonical Open Full button keeps its own background and height. It is the
    LAST child of the condensed pane (under the footer), so it is scoped to the
    pane root rather than to the action stack. The shared condensed rule insets
@@ -766,9 +764,9 @@
    full-width bar, and the full view's PINNED hero button — outside the filtered
    list, so the safety action survives every category/search state. */
 .tvh-sos {
-  border-top: 1px solid var(--critical, #e74c3c);
-  padding-top: 10px;
-  margin-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 8px;
+  margin-top: 10px;
 }
 .tvh-sos-btn {
   width: 100%;
@@ -777,14 +775,14 @@
   padding: 10px;
   font-family: inherit;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--critical, #e74c3c);
-  border: 1px solid var(--critical, #e74c3c);
-  border-radius: 8px;
-  background: rgba(231, 76, 60, 0.1);
+  border: 1px solid rgba(231, 76, 60, 0.35);
+  border-radius: 10px;
+  background: rgba(231, 76, 60, 0.06);
   cursor: pointer;
 }
-.tvh-sos-btn:hover { background: rgba(231, 76, 60, 0.18); }
+.tvh-sos-btn:hover { background: rgba(231, 76, 60, 0.1); }
 .tvh-sos-btn:focus-visible {
   outline: 2px solid var(--critical, #e74c3c);
   outline-offset: 2px;
@@ -917,22 +915,23 @@
   align-items: center;
   gap: 8px;
   width: auto;
-  min-height: 40px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 6px 10px;
   font-family: inherit;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
-  color: var(--accent, #7c9cff);
+  color: var(--text-secondary, #94a3b8);
   background: transparent;
-  border: 1px solid currentColor;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
   cursor: pointer;
 }
-.tvh-hero-triage-ico { font-size: 15px; line-height: 1; }
+.tvh-hero-triage-ico { font-size: 14px; line-height: 1; }
 .tvh-hero-actions .tvh-hero-triage:hover {
   color: var(--text-primary, #f8fafc);
-  background: rgba(124, 156, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 .tvh-hero-actions .tvh-hero-triage:focus-visible {
   outline: 2px solid var(--accent, #7c9cff);
@@ -964,49 +963,53 @@
   align-items: center;
   /* Wraps rather than squeezing the pinned SOS button on a narrow rail sheet. */
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  margin-bottom: 14px;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.12);
+  background: rgba(245, 158, 11, 0.04);
 }
 .tvh-hero-ico { flex-shrink: 0; }
 .tvh-hero-ico-img {
   display: block;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
 }
 /* window.__renderPanelIcon (the canonical shell seam) returns its own
    `.panel-icon-img` (26px). The hero draws it larger, so size the seam's own
    class inside the hero rather than rewriting the returned markup. */
 .tvh-hero-ico .panel-icon-img {
   display: block;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
 }
 /* The plugin's OWN mark (🆘), drawn as a glyph rather than an SVG: the same one
    its rail tab, its Extensions card and the sheet head wear. */
 .tvh-hero-ico-glyph {
   display: block;
-  width: 34px;
-  font-size: 30px;
-  line-height: 34px;
+  width: 28px;
+  font-size: 22px;
+  line-height: 28px;
   text-align: center;
 }
 .tvh-hero-body { flex: 1; min-width: 0; }
 .tvh-hero-title {
   font-family: Sora, sans-serif;
-  font-size: 17px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--text-primary, #f8fafc);
 }
 .tvh-hero-sub {
   font-size: 10px;
-  color: var(--text-secondary, #94a3b8);
-  margin-top: 2px;
+  color: var(--text-tertiary, #64748b);
+  margin-top: 1px;
 }
 .tvh-hero-stats {
-  font-size: 11px;
-  margin-top: 8px;
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 6px;
+  line-height: 1.45;
 }
 /* The hero's pinned SOS action sits on the RIGHT of the banner
    (.panel-hero-tinted styles the shared `[class*="hero-actions"]` row; the
@@ -1022,9 +1025,10 @@
 }
 .tvh-hero-actions .tvh-sos-btn {
   width: auto;
-  min-height: 40px;
-  padding: 8px 14px;
+  min-height: 36px;
+  padding: 6px 12px;
   font-size: 11px;
+  font-weight: 600;
   white-space: nowrap;
 }
 /* The trip's First Aid Kit beside the pinned SOS button (see _kitHeroActionHtml).
@@ -1036,32 +1040,32 @@
   align-items: center;
   gap: 8px;
   width: auto;
-  min-height: 40px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 6px 10px;
   font: inherit;
   text-align: left;
-  color: var(--warning, #f59e0b);
+  color: var(--text-secondary, #94a3b8);
   background: transparent;
-  border: 1px solid currentColor;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
   cursor: pointer;
 }
-.tvh-hero-kit:hover { color: var(--text-primary, #f8fafc); }
+.tvh-hero-kit:hover { color: var(--text-primary, #f8fafc); background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.16); }
 .tvh-hero-kit:focus-visible {
-  outline: 2px solid var(--warning, #f59e0b);
+  outline: 2px solid var(--accent, #7c9cff);
   outline-offset: 2px;
 }
-.tvh-hero-kit-ico { font-size: 15px; line-height: 1; }
+.tvh-hero-kit-ico { font-size: 14px; line-height: 1; }
 .tvh-hero-kit-txt { display: flex; flex-direction: column; }
 .tvh-hero-kit-label {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .tvh-hero-kit-meta {
   font-size: 9px;
   font-weight: 500;
-  color: var(--text-secondary, #94a3b8);
+  color: var(--text-tertiary, #64748b);
   white-space: nowrap;
 }
 @media (pointer: coarse) {
@@ -1107,13 +1111,13 @@
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  min-height: 38px;
-  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  min-height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.02);
 }
 .tvh-search-wrap:focus-within {
-  border-color: var(--accent, #7c9cff);
+  border-color: rgba(124, 156, 255, 0.45);
 }
 .tvh-search-ico {
   font-size: 12px;
@@ -1211,9 +1215,9 @@
 
 .tvhcontext-pill .tvh-context.active,
 .tvhcontext-pill .tvh-context[aria-pressed="true"] {
-  background: rgba(124, 156, 255, 0.15);
-  border-color: var(--accent, #7c9cff);
-  color: var(--accent, #7c9cff);
+  background: rgba(124, 156, 255, 0.1);
+  border-color: rgba(124, 156, 255, 0.35);
+  color: var(--text-primary, #f8fafc);
 }
 
 .tvhcontext-pill .tvh-context-ico {
@@ -1306,9 +1310,9 @@
 }
 .tvh-activity.active,
 .tvh-activity[aria-pressed="true"] {
-  background: rgba(124, 156, 255, 0.15);
-  border-color: var(--accent, #7c9cff);
-  color: var(--accent, #7c9cff);
+  background: rgba(124, 156, 255, 0.1);
+  border-color: rgba(124, 156, 255, 0.35);
+  color: var(--text-primary, #f8fafc);
 }
 /* Same 44px coarse-pointer target the pills and the chips take. */
 @media (pointer: coarse) {
