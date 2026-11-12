@@ -373,8 +373,8 @@
 
   // ─── Card template — exact ids shared with the Trip Designer ─────────────
   var TEMPLATE = `
-<div class="td-insp-card td-canvas-map-card" id="td-canvas-map-card">
-  <div class="td-insp-head td-canvas-map-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-canvas-map-body">
+<div class="td-insp-card td-canvas-map-card collapsed" id="td-canvas-map-card">
+  <div class="td-insp-head td-canvas-map-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="td-canvas-map-body">
     <div class="h">
       <span class="emoji" aria-hidden="true">📍</span>
       <span class="title" data-i18n="designer.canvas.map.title">Trip Map Preview</span>

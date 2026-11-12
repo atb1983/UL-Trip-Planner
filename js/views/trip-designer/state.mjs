@@ -1304,8 +1304,8 @@ globalThis.SUN_PREVIEW_TEMPLATE = `
 // Lunar phase preview card — the same standalone inspector-card treatment as
 // the sun path. It is hidden unless the Lunar plugin is enabled by
 // tdSyncPluginSections; values are hydrated by tdRefreshEnvironmentPreview.
-globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-card" id="td-env-lunar-card">
-  <div class="td-insp-head td-env-lunar-toggle" id="td-env-lunar-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-lunar-body">
+globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-card collapsed" id="td-env-lunar-card">
+  <div class="td-insp-head td-env-lunar-toggle" id="td-env-lunar-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="td-env-lunar-body">
     <div class="h">
       <span class="emoji" data-bind="env-lunar-icon" aria-hidden="true">🌙</span>
       <span class="title" data-bind="env-lunar-label">Lunar phase</span>
