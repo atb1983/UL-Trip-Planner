@@ -889,6 +889,62 @@ function globalRefreshTopbarWeather(opts) {
   } catch (_) { /* best-effort */ }
 }
 
+/**
+ * Force-refresh every WEATHER surface after the credential that feeds them
+ * changes (user report: adding an OpenWeather API key must update the widgets
+ * already on screen — "forecast, topbar weather pill etc").
+ *
+ * Three different things go stale, so this one seam owns all three:
+ *   1. the client RPC cache — keyed by method + place, NOT by credential, so a
+ *      keyless (or old-key) answer would otherwise be served for its whole TTL;
+ *   2. the mounted widgets that painted from that answer (Forecast + Weather
+ *      Timeline, card and full);
+ *   3. the topbar pill, which only paints on mount / location change.
+ *
+ * Each slot refreshes independently: one widget throwing must not leave the
+ * others showing the previous key's weather. Returns the number of slots it
+ * refreshed, so a test can prove it walked them instead of only flipping the
+ * pill.
+ */
+function globalRefreshWeatherSurfaces() {
+  if (typeof document === 'undefined') return 0;
+  try {
+    if (window.AppCache && typeof window.AppCache.invalidateMethod === 'function') {
+      try { window.AppCache.invalidateMethod('getCurrentWeather'); } catch (_) {}
+      try { window.AppCache.invalidateMethod('getWeatherForecast'); } catch (_) {}
+    }
+  } catch (_) { /* no cache wrapper → the refetches below still run */ }
+  var refreshed = 0;
+  try {
+    var slots = document.querySelectorAll('[data-widget="Forecast"], [data-widget="ForecastFull"],'
+      + ' [data-widget="WeatherTimeline"], [data-widget="WeatherTimelineFull"]');
+    for (var i = 0; i < slots.length; i++) {
+      var wn = slots[i].getAttribute('data-widget');
+      try {
+        if (wn === 'Forecast' && typeof window.refreshForecastWidget === 'function') {
+          window.refreshForecastWidget(slots[i], { forceRefresh: true });
+          refreshed++;
+        } else if (wn === 'ForecastFull' && typeof window.mountForecastFull === 'function') {
+          window.mountForecastFull(slots[i], { forceRefresh: true });
+          refreshed++;
+        } else if (wn === 'WeatherTimeline' && typeof window.refreshWeatherTimelineWidget === 'function') {
+          window.refreshWeatherTimelineWidget(slots[i]);
+          refreshed++;
+        } else if (wn === 'WeatherTimelineFull' && typeof window.mountWeatherTimelineFull === 'function') {
+          window.mountWeatherTimelineFull(slots[i], { forceRefresh: true });
+          refreshed++;
+        }
+      } catch (_) { /* one slot failing must not stop the others */ }
+    }
+  } catch (_) { /* no document ⇒ nothing to paint */ }
+  try {
+    if (typeof window.globalRefreshTopbarWeather === 'function') {
+      window.globalRefreshTopbarWeather({ forceRefresh: true });
+    }
+  } catch (_) { /* topbar is best-effort */ }
+  return refreshed;
+}
+
 // The pill is only PAINTED — it subscribes to nothing, so a home-base change
 // left it showing the PREVIOUS place's temperature and sun times until a
 // reload (user report: "I updated the set location to a new place, but here the
@@ -4242,6 +4298,7 @@ if (typeof window !== 'undefined') {
   TripDialed.register('globalMountFooter', globalMountFooter);
   TripDialed.register('globalRefreshTopbarData', globalRefreshTopbarData);
   TripDialed.register('globalRefreshTopbarWeather', globalRefreshTopbarWeather);
+  TripDialed.register('globalRefreshWeatherSurfaces', globalRefreshWeatherSurfaces);
   TripDialed.register('globalUpdateNotificationBadge', globalUpdateNotificationBadge);
   TripDialed.register('globalRefreshTopbarNotificationArrival', _refreshTopbarNotificationArrival);
   TripDialed.register('_computeSunTimes', _computeSunTimes);
