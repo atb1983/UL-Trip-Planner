@@ -405,6 +405,13 @@
     var tx = _tax();
     if (tx) {
       var k = (typeof tx.normalizeCategory === 'function') ? tx.normalizeCategory(cat) : String(cat || '').trim();
+      // Chrome first: the shared stroke mark the dialog pills and every other
+      // taxonomy surface use. The emoji below stays as the early-boot fallback.
+      if (typeof tx.iconSvg === 'function') {
+        var svg = '';
+        try { svg = _isBackpackCat(cat) ? tx.iconSvg('Backpack') : tx.iconSvg(k); } catch (_) { svg = ''; }
+        if (svg) return svg;
+      }
       var m = (k && tx.CATEGORIES) ? tx.CATEGORIES[k] : null;
       if (m) return m.icon;
       // A pack's category is 'Backpack 🎒' (GearTaxonomy.BACKPACK); any other
@@ -666,6 +673,17 @@
           ? raw.split(';').map(function (s) { return String(s).trim(); }).filter(Boolean)
           : []);
     if (!tokens.length) return '';
+    // Canonical chrome first: the SAME stroke mark the dialog's sub-pills draw.
+    var bridge = _tax();
+    if (bridge && typeof bridge.subIconSvg === 'function') {
+      for (var bi = 0; bi < tokens.length; bi++) {
+        var bparts = String(tokens[bi]).split('>');
+        if (bparts.length < 2) continue;
+        var bsvg = '';
+        try { bsvg = bridge.subIconSvg(bparts[0], bparts.slice(1).join('>')); } catch (_) { bsvg = ''; }
+        if (bsvg) return bsvg;
+      }
+    }
     var tax = (typeof window !== 'undefined' && window.CONFIG && window.CONFIG.UNIFIED_GEAR_TAXONOMY)
       ? window.CONFIG.UNIFIED_GEAR_TAXONOMY : null;
     if (!tax) return '';

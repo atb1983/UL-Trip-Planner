@@ -5560,8 +5560,12 @@ async function runTests() {
     // Per category: the tab and the group's own "N packed · M left" are two
     // statements of the same list, so they must agree.
     const tabCounts = {};
-    for (const m of html.matchAll(/data-gp-filter-cat="([^"]*)"[^>]*>[^<]*<span class="tab-count">(\d+)<\/span>/g)) {
-      tabCounts[m[1]] = Number(m[2]);
+    // The tab's label carries a stroke mark now (inline SVG), so the count is
+    // NOT the first text after the button — read each BUTTON's own body (never
+    // across `</button>`, or the `all` tab would consume Backpack's count).
+    for (const m of html.matchAll(/data-gp-filter-cat="([^"]*)"[^>]*>([\s\S]*?)<\/button>/g)) {
+      const count = /<span class="tab-count">(\d+)<\/span>/.exec(m[2]);
+      if (count) tabCounts[m[1]] = Number(count[1]);
     }
     for (const m of html.matchAll(/data-gp-cat="([^"]*)"[\s\S]*?<span class="gp-gcount[^"]*">(\d+) packed · (\d+) left</g)) {
       const cat = m[1];
@@ -12495,8 +12499,10 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('<span class="gp-gi">🧥</span>Clothing') !== -1, 'Clothing header shows canonical icon + label (got raw key otherwise)');
-    t.assert(html.indexOf('<span class="gp-gi">🛌</span>Sleep') !== -1, 'Sleep header shows canonical icon + label');
+    t.assert(/<span class="gp-gi"><svg[\s\S]*?<\/svg><\/span>Clothing/.test(html),
+      'Clothing header shows the canonical stroke icon + label (got raw key otherwise)');
+    t.assert(/<span class="gp-gi"><svg[\s\S]*?<\/svg><\/span>Sleep/.test(html),
+      'Sleep header shows the canonical stroke icon + label');
     t.assert(html.indexOf('>Clothing 🧥<') === -1, 'raw emoji-suffixed key not shown in header');
     t.assert(html.indexOf('data-gp-cat="Clothing"') !== -1, 'group data-gp-cat normalized to canonical key');
   });
@@ -12768,7 +12774,9 @@ async function runTests() {
       'parent-only token falls back to the layer-label caption');
     const meta = (() => {
       const start = rowOf('adidas t shirt blue').indexOf('gp-dp-meta');
-      return start === -1 ? '' : rowOf('adidas t shirt blue').slice(start, start + 500);
+      // Wide enough to cross the canonical SVG badge before the subcaption;
+      // the old fixed 500-char window measured a shorter emoji badge.
+      return start === -1 ? '' : rowOf('adidas t shirt blue').slice(start, start + 2000);
     })();
     t.assert(meta.indexOf('Active Layer') !== -1 && meta.indexOf('Clothing · Active Layer') === -1,
       'detail popover meta also carries the subcategory without the category');

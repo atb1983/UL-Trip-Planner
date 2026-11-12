@@ -193,6 +193,92 @@ const CATEGORIES = Object.freeze({
   },
 });
 
+// ── Canonical chrome icon NAMES ──────────────────────────────────────────
+// The emoji above is DATA: it is baked into `storageId` ('Clothing 🧥') and
+// therefore into every saved gear row. It must never change shape. The UI,
+// however, draws category marks in icon positions, where a font cannot promise
+// the glyph — so these name the shared stroke icons (`window.UL_ICONS`) and
+// `iconSvg`/`subIconSvg` resolve them at render time. Keeping the two apart is
+// what lets the storage vocabulary stay stable while the chrome becomes SVG.
+const CATEGORY_ICON_NAMES = Object.freeze({
+  'Backpack': 'svgBox',
+  'Clothing': 'svgShirt',
+  'Companion': 'svgPaw',
+  'Sleep': 'svgMoon',
+  'Shelter': 'svgCamp',
+  'Cook & Hydration': 'svgFlame',
+  'Essentials': 'svgCompass',
+  'Other': 'svgBox',
+});
+
+// Keyed by the canonical subcategory label, because a sub belongs to exactly
+// one filing role even when two parents share the word ('Bottoms' is Clothing
+// and Sleep, and both read as the same silhouette).
+const SUBCATEGORY_ICON_NAMES = Object.freeze({
+  'Pack': 'svgBox',
+  'Accessories': 'svgTag',
+  'Gloves': 'svgTag',
+  'Active Layer': 'svgActivity',
+  'Static': 'svgCamp',
+  'Shell': 'svgLayers',
+  'Bottoms': 'svgLayers',
+  'Socks': 'svgFootprints',
+  'Shoes': 'svgFootprints',
+  'Dog Gear': 'svgPaw',
+  'Dog Sleep': 'svgMoon',
+  'Pad': 'svgMoon',
+  'Bag': 'svgMoon',
+  'Top': 'svgShirt',
+  'Tent': 'svgCamp',
+  'Tarp': 'svgCamp',
+  'Bivy': 'svgCamp',
+  'Groundsheet': 'svgLayers',
+  'Stakes': 'svgPin',
+  'Stove': 'svgFlame',
+  'Winter Fuel': 'svgFlame',
+  'Cookware': 'svgCoffee',
+  'Filter': 'svgCloudRain',
+  'Bottle': 'svgCloudRain',
+  'Hydration': 'svgCloudRain',
+  'Food': 'svgMeal',
+  'Navigation': 'svgCompass',
+  'Mobile': 'svgSignal',
+  'First Aid': 'svgBandage',
+  'Headlamp': 'svgSparkle',
+  'Repair': 'svgSettings',
+  'Sun Protection': 'svgCloudSun',
+});
+
+function _svgIcon(name) {
+  try {
+    return (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) || '';
+  } catch (_) { return ''; }
+}
+
+/** The shared stroke icon's NAME for a category (never the emoji). */
+function iconName(key) {
+  const k = normalizeCategory(key);
+  return CATEGORY_ICON_NAMES[k] || CATEGORY_ICON_NAMES['Other'];
+}
+
+/** The category's inline SVG when the shell registry has loaded, else ''. The
+ *  caller keeps its emoji fallback for early boot and test sandboxes. */
+function iconSvg(key) {
+  return _svgIcon(iconName(key));
+}
+
+/** The shared stroke icon's NAME for a subcategory of `parentKey`. */
+function subIconName(parentKey, subLabel) {
+  const parent = normalizeCategory(parentKey);
+  const sub = String(subLabel == null ? '' : subLabel).trim();
+  return SUBCATEGORY_ICON_NAMES[sub] || CATEGORY_ICON_NAMES[parent] || CATEGORY_ICON_NAMES['Other'];
+}
+
+/** The subcategory's inline SVG when the shell registry has loaded, else ''. */
+function subIconSvg(parentKey, subLabel) {
+  return _svgIcon(subIconName(parentKey, subLabel));
+}
+
 // The legacy subcategory token that means "this is the backpack" — the sub half
 // of a stored `Essentials 🧭>Pack` (and the modern `Backpack 🎒>Pack`).
 const BACKPACK_SUB_TOKENS = Object.freeze(['pack', 'backpack']);
@@ -551,6 +637,12 @@ const GearTaxonomy = {
   isCanonical,
   label,
   icon,
+  iconName,
+  iconSvg,
+  subIconName,
+  subIconSvg,
+  CATEGORY_ICON_NAMES,
+  SUBCATEGORY_ICON_NAMES,
   color,
   subs,
   storageId,

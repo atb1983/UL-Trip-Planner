@@ -117,7 +117,7 @@ function loadGearTaxonomy(sandbox) {
   vm.runInContext(src, sandbox, { filename: 'GearTaxonomy.mjs' });
 }
 
-function openDialog(seed, itemData, tier) {
+function openDialog(seed, itemData, tier, icons) {
   let captured = null;
   const fakeDoc = makeDoc();
   const sandbox = {
@@ -165,6 +165,10 @@ function openDialog(seed, itemData, tier) {
       Shelter: '#60a5fa', 'Cook & Hydration': '#f472b6', Essentials: '#f59e0b', Other: '#94a3b8',
     })[k] || '#94a3b8',
     subs: () => [],
+    // A test can ask the REAL chrome path without loading the registry: the
+    // dialog only calls these two seams, exactly as it does in the app.
+    iconSvg: (id) => (icons && icons[String(id)]) || '',
+    subIconSvg: (parent, sub) => (icons && icons[String(parent) + '>' + String(sub)]) || '',
   };
   vm.createContext(sandbox);
   loadCustomActivityOwner(sandbox);
@@ -544,6 +548,22 @@ function hiddenActivityValue(bodyHtml) {
     'Backpack pill uses the accent identity color');
   assert.ok(/--cat-tint:#f59e0b[^>]*data-cat="Essentials 🧭"/.test(bp.html),
     'Essentials pill is tinted with the canonical Essentials color');
+  // Canonical chrome: when the taxonomy publishes stroke marks, the pill keeps
+  // the label but the emoji is replaced by its own icon slot. The emoji labels
+  // above are the no-registry fallback, not the shipped presentation.
+  const iconDialog = openDialog({}, {
+    name: 'Merino Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks',
+  }, undefined, {
+    'Clothing 🧥': '<svg class="tax-shirt"></svg>',
+    'Clothing 🧥>Socks': '<svg class="tax-socks"></svg>',
+  });
+  assert.ok(/<span class="emc-pill-ico" aria-hidden="true"><svg class="tax-shirt"><\/svg><\/span><span class="emc-pill-txt">Clothing<\/span>/.test(iconDialog.html),
+    'the active category pill draws its canonical stroke mark beside a plain label');
+  assert.ok(/<span class="emc-pill-ico" aria-hidden="true"><svg class="tax-socks"><\/svg><\/span><span class="emc-pill-txt">Socks<\/span>/.test(iconDialog.html),
+    'the subcategory pill draws its own stroke mark too');
+  assert.ok(/id="gear-category-summary"><span class="emc-pill-ico"/.test(iconDialog.html)
+    && /id="gear-subcategory-summary"><span class="emc-pill-ico"/.test(iconDialog.html),
+    'the picker summaries carry the same marks as the pills');
   // Non-backpack items keep the drawer hidden + flag empty.
   const nonBp = openDialog({}, { name: 'Merino Baselayer', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer' });
   assert.ok(nonBp.html.indexOf('id="edit-gear-is-backpack" value="1"') === -1,
