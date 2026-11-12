@@ -21806,6 +21806,103 @@ tester.group('footer hint: the same press as the confirm CTA', function () {
     'the shared action owns review / start-anyway / confirm in one place');
 });
 
+// The "already revealed" flag that gates the persisted expansion is keyed on
+// the CANVAS, not the module (AT_PREDEP_CHECKS_SHOWN_KEY). The hero is rebuilt
+// on every step switch and on a new trip, and the fresh markup starts
+// collapsed; a module-level flag made that rebuild skip the preference, so a
+// visitor with no stored choice landed on a closed list even though "nothing
+// stored" is defined as OPEN (report: "this is collapsed by default (new
+// users)"). A repaint of the SAME canvas must still leave the user's toggle
+// alone, which the existing group above covers.
+tester.group('pre-departure checks: the expansion is applied per canvas', function () {
+  const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const w = sandbox.window;
+
+  function mkEl(extra) {
+    const node = {
+      style: {}, _attrs: {}, _hidden: true, _subs: {}, _handlers: {},
+      classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+      setAttribute: function (k, v) { node._attrs[k] = String(v); if (k === 'hidden') node._hidden = true; },
+      removeAttribute: function (k) { delete node._attrs[k]; if (k === 'hidden') node._hidden = false; },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(node._attrs, k) ? node._attrs[k] : null; },
+      addEventListener: function (ev, fn) { node._handlers[ev] = fn; },
+      querySelector: function (sel) {
+        if (!node._subs[sel]) node._subs[sel] = { textContent: '' };
+        return node._subs[sel];
+      },
+    };
+    return Object.assign(node, extra || {});
+  }
+
+  function makeCanvas() {
+    const chip = mkEl();
+    const panel = mkEl();
+    const hint = mkEl();
+    const els = {
+      deploy: mkEl(), wx: mkEl(), gearCta: mkEl(), logCta: mkEl(), finishCta: mkEl(),
+      warn: mkEl(), gear: mkEl(), meal: mkEl(), hintIco: mkEl(),
+      chip: chip, panel: panel, hint: hint,
+    };
+    return {
+      _els: els,
+      querySelector: function (sel) {
+        if (sel === '#at-deploy-btn') return els.deploy;
+        if (sel === '#at-confirm-weather-cta') return els.wx;
+        if (sel === '#at-confirm-gear-cta') return els.gearCta;
+        if (sel === '#at-log-trip-cta') return els.logCta;
+        if (sel === '#at-finish-trip-cta') return els.finishCta;
+        if (sel === '#at-footer-hint') return els.hint;
+        if (sel === '[data-bind="at-footer-hint-ico"]') return els.hintIco;
+        if (sel === '#at-footer-warn-btn') return els.warn;
+        if (sel === '#at-footer-gear-btn') return els.gear;
+        if (sel === '#at-footer-hydration-btn') return els.meal;
+        if (sel === '#at-predep-checks-chip') return els.chip;
+        if (sel === '#at-predep-checks-panel') return els.panel;
+        return null;
+      },
+    };
+  }
+
+  // Two optional checks owed (meals + gear), no advisory: pre-deploy, required 0.
+  function mount() {
+    try { w.atClearActiveTripState(); } catch (_) {}
+    w.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }]));
+    w.localStorage.removeItem('td_gear_checklist');
+    w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', activity: seedActivityFor('low'), startDate: '2026-08-14T06:00',
+      intensity: 'low', crew: 'solo', durationDays: 1, created: true, tripId: 'at-predep-expand',
+    }));
+    w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+      weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy',
+    }));
+    w.MealLibrary = {
+      surfaceTripKey: function () { return 'trip:at-predep-expand'; },
+      getSelection: function () { return {}; },
+    };
+    w.tdReadCreatedDraft = function () { return { created: true, tripId: 'at-predep-expand' }; };
+    const canvas = makeCanvas();
+    w.atWirePredepChecksChip(canvas);
+    w.atHydrateDeployBtn(canvas);
+    return canvas;
+  }
+
+  w.localStorage.removeItem('td_at_predep_checks');
+  const first = mount();
+  tester.assert(first._els.chip._attrs['aria-expanded'] === 'true' && first._els.panel._hidden === false,
+    'a first canvas with no stored preference mounts the list expanded');
+  // The report's case: the hero is rebuilt and the NEW canvas starts from the
+  // template's collapsed markup. It must still apply the same preference.
+  const rebuilt = mount();
+  tester.assert(rebuilt._els.chip._attrs['aria-expanded'] === 'true' && rebuilt._els.panel._hidden === false,
+    'a rebuilt canvas with no stored preference also mounts the list expanded (got '
+      + JSON.stringify(rebuilt._els.chip._attrs['aria-expanded']) + ')');
+  w.localStorage.setItem('td_at_predep_checks', '{"expanded":false}');
+  const closed = mount();
+  tester.assert(closed._els.chip._attrs['aria-expanded'] === 'false' && closed._els.panel._hidden === true,
+    'and a stored closed choice still wins on a rebuilt canvas');
+  w.localStorage.removeItem('td_at_predep_checks');
+});
+
 tester.group('pre-departure checks: one chip over the three optional reviews', function () {
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
@@ -21832,7 +21929,7 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
 
   // 2. THE RULE is derived, and the hazard case needs no branch: the three pill
   //    predicates already stand down for an unacknowledged hazard.
-  const cluster = (src.match(/var openChecks = [\s\S]*?atPredepChecksShown = showChecks;/) || [''])[0];
+  const cluster = (src.match(/var openChecks = [\s\S]*?= showChecks;/) || [''])[0];
   tester.assert(cluster.indexOf('showWarn ? 1 : 0') !== -1
     && cluster.indexOf('showGearBtn ? 1 : 0') !== -1
     && cluster.indexOf('showMealBtn ? 1 : 0') !== -1,

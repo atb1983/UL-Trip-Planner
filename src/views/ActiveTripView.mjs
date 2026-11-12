@@ -125,10 +125,16 @@ var AT_SIDE_GEAR_COLLAPSE_KEY = 'td_at_side_gear_collapse';
 // hiding them. Every later visit restores the user's own choice. Applied and
 // written by atPredepChecksSetOpen; owner of this key is this module alone.
 var AT_PREDEP_CHECKS_KEY = 'td_at_predep_checks';
-// Whether the cluster was on screen at the previous hydration pass, so the
-// persisted expansion is applied on the hidden→shown transition instead of on
-// every repaint (a repaint must never reopen a list the user just closed).
-var atPredepChecksShown = false;
+// Whether THIS canvas had the cluster on screen at its previous hydration
+// pass, so the persisted expansion is applied on the hidden→shown transition
+// instead of on every repaint (a repaint must never reopen a list the user
+// just closed). Keyed on the CANVAS, not the module: the hero is rebuilt on
+// every step switch and on a new trip, and the fresh markup starts collapsed —
+// a module-level flag made that rebuild skip the preference, so a visitor with
+// no stored choice at all landed on a closed list even though "nothing
+// stored" is defined as OPEN (user report 2026-11-12: "this is collapsed by
+// default (new users)").
+var AT_PREDEP_CHECKS_SHOWN_KEY = '_tdPredepChecksShown';
 
 // ── AT-31/32: Confirmation state machine ─────────────────────────────
 // Persisted in localStorage under AT_CONFIRM_STATE_KEY.
@@ -10468,8 +10474,9 @@ function atHydrateDeployBtn(canvas) {
       // chip made the node's "1 required" point at nothing. Otherwise the
       // first reveal applies the persisted expansion (an absent record opens
       // the list) and later repaints leave the user's own toggle be.
+      var checksWasShown = !!canvas[AT_PREDEP_CHECKS_SHOWN_KEY];
       if (checksSub.required > 0) atPredepChecksSetOpen(canvas, true, false);
-      else if (!atPredepChecksShown) atPredepChecksSetOpen(canvas, atPredepChecksPrefOpen(), false);
+      else if (!checksWasShown) atPredepChecksSetOpen(canvas, atPredepChecksPrefOpen(), false);
     } else {
       if (typeof checksChip.setAttribute === 'function') checksChip.setAttribute('hidden', '');
       // Nothing is owed: the list must not stay open over an empty footer. The
@@ -10477,7 +10484,7 @@ function atHydrateDeployBtn(canvas) {
       atPredepChecksSetOpen(canvas, false, false);
       if (checksCountEl && typeof checksCountEl.textContent !== 'undefined') checksCountEl.textContent = '';
     }
-    atPredepChecksShown = showChecks;
+    canvas[AT_PREDEP_CHECKS_SHOWN_KEY] = showChecks;
   }
 }
 
@@ -12834,7 +12841,7 @@ function atWirePredepChecksChip(canvas) {
   if (!canvas) return;
   // Wiring happens once per canvas mount, so this is where a fresh canvas
   // re-arms the "apply the persisted expansion on first reveal" flag.
-  atPredepChecksShown = false;
+  canvas[AT_PREDEP_CHECKS_SHOWN_KEY] = false;
   var chip = canvas.querySelector('#at-predep-checks-chip');
   if (!chip || typeof chip.getAttribute !== 'function' || typeof chip.addEventListener !== 'function') return;
   if (chip.getAttribute('data-wired-predep-checks') !== null) return;
