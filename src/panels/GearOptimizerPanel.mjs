@@ -823,6 +823,26 @@
     return out;
   }
 
+  // Per-activity counts for the ribbon. The closet renders these beside each
+  // activity; the optimizer reads the same closet items so both ribbons state
+  // the same counts. An item tagged 'any' (or with no activity) is reachable
+  // through All Activities but is not counted under a specific activity.
+  function _activityCounts() {
+    var items = _readClosetItems();
+    var buckets = {};
+    for (var i = 0; i < items.length; i++) {
+      var tokens = _splitMulti(items[i].bestForActivity);
+      var counted = {};
+      for (var t = 0; t < tokens.length; t++) {
+        var key = _normActivityId(tokens[t]);
+        if (!key || key === 'any' || counted[key]) continue;
+        counted[key] = true;
+        buckets[key] = (buckets[key] || 0) + 1;
+      }
+    }
+    return { total: items.length, buckets: buckets };
+  }
+
   // Backpack-as-gear detection — mirrors GearClosetPanel's _isBackpackCat +
   // _isCarryName (same name/subcategory heuristics) so the optimizer buckets
   // the same items into its Backpack main category: the explicit isBackpack
@@ -6604,11 +6624,13 @@
     var filtered = _activeAct !== 'all';
     var cov = _coverageParts();
 
+    var actCounts = _activityCounts();
     var actsChips = '<span class="gop-lbl">' + _t('panel.gearOptimizer.activity', 'Activity') + '</span>';
-    // Each activity chip carries its OWN hue (--act-c from GearKit's
-    // ACT_BASE_COLORS) so the border + bottom bar are activity-colored, not
-    // one shared accent. "All" stays green (the established active-all look).
-    actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === 'all' ? ' active' : '') + '" data-gop-act="all" style="--act-c:#10b981">🌐 ' + _t('panel.gearOptimizer.all', 'All') + '</button>';
+    // The optimizer uses the closet's activity-pill markup and counts so the
+    // two filter ribbons read as one control. Each activity chip carries its
+    // OWN hue (--act-c from GearKit's ACT_BASE_COLORS); "All Activities" stays
+    // green (the established active-all look).
+    actsChips += '<button type="button" class="gc-chip' + (_activeAct === 'all' ? ' active' : '') + '" data-gop-act="all" style="--act-c:#10b981">' + _t('panel.gearOptimizer.allActivities', 'All Activities') + ' <span class="gc-chip-cnt">' + actCounts.total + '</span></button>';
     // A single 'any' pseudo-activity is NOT a filter, so it is not offered as
     // one. Both producers of it - the Activities Customisation plugin disabled,
     // and a category whose engine profile has no activity axis - collapse
@@ -6622,7 +6644,7 @@
     for (var a = 0; !actAxisTrivial && a < _ACTS.length; a++) {
       var ar = _ACTS[a];
       var arStyle = ar.color ? ' style="--act-c:' + _escAttr(ar.color) + '"' : '';
-      actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(ar.label) + '</button>';
+      actsChips += '<button type="button" class="gc-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(ar.label) + ' <span class="gc-chip-cnt">' + (actCounts.buckets[ar.key] || 0) + '</span></button>';
     }
 
     // The three modes are ONE control: a real segmented switch in the hero.
@@ -6754,7 +6776,7 @@
     html += _renderSimulatorDrawer();
 
     html += '<div class="gop-act-row">' +
-      '<span class="gop-act-chips" id="gop-act-chips"' + (kit ? ' hidden' : '') + '>' + actsChips + '</span>' +
+      '<div class="gc-chips gc-chips--activity" id="gop-act-chips"' + (kit ? ' hidden' : '') + '>' + actsChips + '</div>' +
       '<div class="gop-search-wrap">' +
         // The 🔍 lives in the dictionary value (the inline duplicate rendered
         // "🔍 🔍 Search gear…" — user report).

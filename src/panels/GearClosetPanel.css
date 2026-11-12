@@ -556,7 +556,7 @@
   flex: 0 0 auto;
 }
 #gc-act-chips { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 1 auto; min-width: 0; }
-#gc-act-chips .gc-chip { min-height: 34px; padding: 5px 12px; }
+.gc-chips--activity .gc-chip { min-height: 34px; padding: 5px 12px; }
 /* Search owns the remaining width and sits right of the chips, like the
    optimizer's .gop-search-wrap (44px pill, no inner shadow / glow). */
 .gc-browse-row .gc-search-wrap {
@@ -776,13 +776,14 @@
 
 /* Activity filter chips live INSIDE the toolbar ribbon (gop-act-row parity):
    no rail padding, free to wrap beside Select-all and the search. */
-.gc-chips--activity { padding: 0; flex: 0 1 auto; flex-wrap: wrap; }
-/* Chip metrics ARE the optimizer's condensed ribbon (user request: "make the
-   activity filters look like #gop-act-chips ... currently we take too much
-   height") — .gop-act-chip's 5px/13px padding, 11.5px/700 label and 99px
-   radius. Documented exception to the 44px control baseline: these are
-   secondary FILTER pills inside one ribbon, the reference being the
-   optimizer's own row (AGENTS.md §5.2). */
+.gc-chips--activity { padding: 0; gap: 8px; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; }
+.gc-chips--activity[hidden] { display: none; }
+/* Chip metrics are the shared activity ribbon (user request: "make the
+   activity filters look like the optimizer's activity row ... currently we take too much
+   height") — 5px/12px padding, 11.5px/700 label and 99px radius. The
+   optimizer uses these same classes, so both rows stay identical. Documented
+   exception to the 44px control baseline: these are secondary FILTER pills
+   inside one ribbon (AGENTS.md §5.2). */
 .gc-chip {
   display: inline-flex; align-items: center; justify-content: center;
   width: auto !important; max-width: max-content; flex: 0 0 auto; margin: 0 !important;
@@ -827,7 +828,7 @@
 
    Per-activity color lives in the BOTTOM BAR ONLY (user request: "remove the
    tint border and just leave the bottom line part") — the pill edge is
-   transparent in every state, .gop-act-chip parity, so six colored outlines
+   transparent in every state, the optimizer's activity row shares this rule, so six colored outlines
    stop competing with the one selected chip. The 1px border WIDTH stays, so
    no state changes the box. */
 /* Quiet ribbon: the row is a FILTER, not a status board. Inactive chips are
@@ -835,40 +836,41 @@
    appears only on the one selected chip's 3px bar plus a hint of its tint —
    four coloured labels shouting at the same volume is what made the row
    loud. */
-#gc-act-chips .gc-chip {
+.gc-chips--activity .gc-chip {
   position: relative; overflow: hidden; /* bottom accent bar clips to the pill radius */
   border-color: transparent;
   background: transparent;
   color: var(--text-secondary, #94a3b8);
 }
-#gc-act-chips .gc-chip:hover {
+.gc-chips--activity .gc-chip:hover {
   border-color: transparent;
   background: rgba(255,255,255,0.05);
   color: var(--text-primary, #f8fafc);
 }
-#gc-act-chips .gc-chip.active {
+.gc-chips--activity .gc-chip.active {
   background: color-mix(in srgb, var(--act-c, var(--success, #10b981)) 7%, rgba(255,255,255,0.03));
   border-color: transparent;
   color: var(--text-primary, #f8fafc);
   font-weight: 700;
   box-shadow: none;
 }
-/* Bottom accent bar — .gop-act-chip / .gop-cat-tab .gop-fill parity, full
+/* Bottom accent bar — .gop-cat-tab .gop-fill parity, shared by both activity
+   ribbons, full
    width. Invisible until selected: with five neutral pills this bar is the
    ONE place a per-activity hue is stated (All = green; Hiking emerald; Walk
    blue; Running rose; Cycling cyan). */
-#gc-act-chips .gc-chip::after {
+.gc-chips--activity .gc-chip::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
   background: var(--act-c, var(--accent, #06b6d4));
   box-shadow: none;
   opacity: 0; pointer-events: none;
 }
-#gc-act-chips .gc-chip.active::after {
+.gc-chips--activity .gc-chip.active::after {
   background: var(--act-c, var(--success, #10b981));
   box-shadow: none;
   opacity: 0.55;
 }
-#gc-act-chips .gc-chip.active .gc-chip-cnt {
+.gc-chips--activity .gc-chip.active .gc-chip-cnt {
   background: rgba(255,255,255,0.07);
   border-color: rgba(255,255,255,0.1);
   color: var(--text-secondary, #cbd5e1);

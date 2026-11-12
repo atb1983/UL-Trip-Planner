@@ -19582,6 +19582,18 @@ async function runTests() {
     t.assert(slot.querySelector('[data-gop-act="hiking"]') !== null,
       'the saved Hiking selection is offered as a chip');
 
+    // The ribbon is the closet's: "All Activities", not "All", and every chip
+    // carries the closet's count pill. ITEMS has 3 entries (1 walk, 1 hiking,
+    // 1 any-activity), so the untagged/any entry is only in the total.
+    const allChip = slot.querySelector('[data-gop-act="all"]');
+    const allCount = allChip && allChip.querySelector('.gc-chip-cnt');
+    const hikeChip = slot.querySelector('[data-gop-act="hiking"]');
+    const hikeCount = hikeChip && hikeChip.querySelector('.gc-chip-cnt');
+    t.assert(allChip && /All Activities/.test(allText(allChip)) && allCount && allCount.textContent === '3',
+      'All Activities uses the closet label and counts every closet item');
+    t.assert(hikeCount && hikeCount.textContent === '1',
+      'each activity chip counts items tagged with that activity');
+
     // 2. The simulator keeps every activity option.
     let ob = slot.querySelector('#gop-overflow-btn');
     ob.dispatchEvent(evt('click', { target: ob }));
@@ -20348,8 +20360,8 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     const chipBlock = gcCss.match(/\n\.gc-chip \{[^}]*\}/);
     t.assert(!!chipBlock && /padding:\s*5px 13px/.test(chipBlock[0]) && /min-height:\s*0/.test(chipBlock[0])
       && /font-size:\s*11\.5px/.test(chipBlock[0]),
-      'activity chips use the .gop-act-chip metrics (5px/13px, no 44px minimum)');
-    t.assert(/#gc-act-chips \.gc-chip\.active \{[\s\S]{0,240}--success/.test(gcCss),
+      'activity chips use the shared closet metrics (5px/13px, no 44px minimum)');
+    t.assert(/\.gc-chips--activity \.gc-chip\.active \{[\s\S]{0,240}--success/.test(gcCss),
       'the active activity chip still falls back to green (All Activities)');
 
     // ── "Any Activity" is not offered as a filter chip ────────────────────
@@ -20403,31 +20415,22 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
         'no chip is active for the withdrawn pseudo-bucket — no invisible filter');
     }
 
-    const gopChipBase = gopCss.match(/\.gop-act-chip \{[^}]*\}/);
-    const gopChipHover = gopCss.match(/\.gop-act-chip:hover \{[^}]*\}/);
-    const gopChipActive = gopCss.match(/\.gop-act-chip\.active \{[^}]*\}/);
-    t.assert(!!gopChipBase && /--act-c/.test(gopChipBase[0])
-      && !!gopChipHover && /border-color:\s*transparent/.test(gopChipHover[0])
-      && !!gopChipActive && /border-color:\s*transparent/.test(gopChipActive[0])
-      && gopChipBase[0].indexOf('border-color: transparent') !== -1,
-      'the optimizer activity chip uses --act-c for its bottom line but keeps its border transparent');
+    const gopSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
     t.assert(/data-activity="all" style="--act-c:#10b981"/.test(readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8'))
       && /_actColorFor/.test(readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8')),
       'closet chips stamp --act-c from GearKit.actMeta (All = green)');
-    t.assert(/data-gop-act="all" style="--act-c:#10b981"/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8'))
-      && /ACT_BASE_COLORS/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8')),
-      'optimizer chips stamp --act-c from GearKit.ACT_BASE_COLORS (All = green)');
-    // Bottom accent bar parity — .gop-cat-tab .gop-fill's 3px + glow, on both
-    // ribbons (user: "add a bottom tint as we do in the gop-act-chips").
-    t.assert(/\.gop-act-chip::after \{[\s\S]{0,200}height:\s*3px/.test(gopCss)
-      && /\.gop-act-chip\.active::after \{[\s\S]{0,200}--success/.test(gopCss),
-      'optimizer activity chips carry the 3px bottom accent bar (green fallback when active)');
-    t.assert(/#gc-act-chips \.gc-chip::after \{[\s\S]{0,200}height:\s*3px/.test(gcCss)
-      && /#gc-act-chips \.gc-chip\.active::after \{[\s\S]{0,200}--success/.test(gcCss),
-      'closet activity chips carry the matching 3px bottom accent bar (green fallback when active)');
-    t.assert(/#gc-act-chips \.gc-chip \{[\s\S]{0,80}overflow:\s*hidden/.test(gcCss)
-      && /\.gop-act-chip \{[\s\S]{0,400}overflow:\s*hidden/.test(gopCss),
-      'both activity chips clip the bottom bar to their pill radius (position/overflow)');
+    t.assert(/<div class="gc-chips gc-chips--activity" id="gop-act-chips"/.test(gopSrc)
+      && /class="gc-chip/.test(gopSrc) && /gc-chip-cnt/.test(gopSrc)
+      && /data-gop-act="all" style="--act-c:#10b981"/.test(gopSrc)
+      && /ACT_BASE_COLORS/.test(gopSrc),
+      'optimizer chips use the closet markup, counts, and --act-c palette');
+    // Bottom accent bar parity — .gop-cat-tab .gop-fill's 3px + glow, shared by
+    // both activity ribbons through .gc-chips--activity.
+    t.assert(/\.gc-chips--activity \.gc-chip::after \{[\s\S]{0,200}height:\s*3px/.test(gcCss)
+      && /\.gc-chips--activity \.gc-chip\.active::after \{[\s\S]{0,200}--success/.test(gcCss),
+      'the shared activity chips carry the 3px bottom accent bar (green fallback when active)');
+    t.assert(/\.gc-chips--activity \.gc-chip \{[\s\S]{0,80}overflow:\s*hidden/.test(gcCss),
+      'the shared activity chips clip the bottom bar to their pill radius (position/overflow)');
     const railBlock = gcCss.match(/\.gc-chip--rail \{[^}]*\}/);
     t.assert(!!railBlock && /border-radius:\s*12px/.test(railBlock[0])
       && /padding:\s*9px 13px/.test(railBlock[0]) && /font-size:\s*12\.5px/.test(railBlock[0]),
