@@ -12349,6 +12349,20 @@ function atFormatHeroTimer(secs) {
   return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
 }
 
+// Compact elapsed label for the On Trail step state (user request):
+// "In progress: 10s", "1m", "1h 30m" (no seconds once >= 1h), "3h 30m", "1d 3h".
+function atFormatTrailElapsedBrief(secs) {
+  secs = Math.max(0, Math.floor(Number(secs) || 0));
+  var d = Math.floor(secs / 86400);
+  var h = Math.floor((secs % 86400) / 3600);
+  var m = Math.floor((secs % 3600) / 60);
+  var s = secs % 60;
+  if (d > 0) return d + 'd ' + (h > 0 ? h + 'h' : (m > 0 ? m + 'm' : '0h'));
+  if (h > 0) return m > 0 ? (h + 'h ' + m + 'm') : (h + 'h');
+  if (m > 0) return m + 'm';
+  return s + 's';
+}
+
 // The pre-deploy countdown in WORDS (user request: the hero read
 // "00:01:09" — exact to the second and unreadable at a glance; "in a few
 // minutes" answers the question actually being asked). Elapsed and total
@@ -12548,11 +12562,18 @@ function atHydrateHeroTimer(canvas) {
   try { atHydrateBreakChip(canvas, draft); } catch (_) {}
   atSetBind(canvas, 'at-hero-timer', timerText);
   atSetBind(canvas, 'at-hero-timer-sub', subText);
-  // Integrate the live timer into the On Trail roadmap step state so "In progress"
-  // reads as "In progress 00:00:23" (simple, single place).
+  // Integrate the live timer into the On Trail roadmap step state.
+  // Uses compact elapsed text (1s/1m/1h 30m/1d 3h) with "In progress:" prefix.
   if (state === 'active') {
-    var _onTrailStateText = _atT('at.roadmap.inProgress', 'In progress');
-    if (timerText && timerText !== '--:--:--') _onTrailStateText += ' ' + timerText;
+    var _onTrailStateText = _atT('at.roadmap.inProgress', 'In progress') + ':';
+    var _trailElapsed = null;
+    if (_deployedRaw) {
+      try {
+        var _depMs = atParseDeployStamp(_deployedRaw);
+        if (_depMs != null) _trailElapsed = Math.max(0, Math.floor((Date.now() - _depMs) / 1000));
+      } catch (_) { _trailElapsed = null; }
+    }
+    if (_trailElapsed != null) _onTrailStateText += ' ' + atFormatTrailElapsedBrief(_trailElapsed);
     atSetBind(canvas, 'rm-step-state-ontrail', _onTrailStateText);
   }
   // Timer color by state, driven from CSS (user request): the LIVE trip's

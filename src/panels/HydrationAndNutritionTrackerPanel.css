@@ -1622,3 +1622,5 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 
 /* The details pane's two rows live with the pane's own block above (`.hnp-details-acts`). */
 
+
+.rail-sheet-wrapper.fullscreen .hnp-data-status--condensed-only,.inspector.is-full .hnp-data-status--condensed-only{display:none}

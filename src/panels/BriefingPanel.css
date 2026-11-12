@@ -381,7 +381,7 @@
   margin-bottom: 8px;
 }
 .br-ot-dist {
-  font-family: var(--font-mono, monospace);
+  font-family: 'Sora', sans-serif;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.3px;
