@@ -9868,7 +9868,9 @@ async function runTests() {
     t.assert(!/\.gp-item\.gp-checked \.gp-name, \.gp-item\.gp-checked \.gp-sub, \.gp-item\.gp-checked \.gp-weight, \.gp-item\.gp-checked \.gp-worn-toggle \{ text-decoration:line-through/.test(mjsSrc), 'per-element strikethrough removed');
     t.assert(!/gp-item\.gp-checked\.is-worn \.gp-weight/.test(mjsSrc), 'packed+worn per-weight strike removed (row line covers it)');
     t.assert(/gp-wx-ctx--nw/.test(mjsSrc), 'no-weather banner variant exists (scenario B)');
-    t.assert(/\.gp-wx-ctx--nw \{[^}]*padding:7px 12px 12px/.test(mjsSrc),
+    t.assert(/\.gp-wx-ctx--nw \{[^}]*display:flex; align-items:center/.test(mjsSrc)
+      && /\.gp-wx-ctx--nw \{[^}]*padding:6px 10px/.test(mjsSrc)
+      && /\.gp-wx-ctx--nw \.gp-wx-txt \{[^}]*min-width:0/.test(mjsSrc),
       'no-weather banner carries extra bottom padding (7px 12px 12px)');
     t.assert(!/gp-pin-row/.test(mjsSrc), 'auto-flag pin row removed (user request)');
     t.assert(!/gp-tap/.test(mjsSrc), 'legacy single-tap info affordance removed');
