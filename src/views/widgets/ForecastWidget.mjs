@@ -2718,6 +2718,12 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     }
     props.forceRefresh = true;
     mountForecastWidget(slotEl, props);
+    // Keep the topbar current-weather pill in sync with an explicit forecast refresh.
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalRefreshTopbarWeather === 'function') {
+        window.globalRefreshTopbarWeather({ forceRefresh: true });
+      }
+    } catch (_) { /* best-effort */ }
   }
 
   if (typeof window !== 'undefined') {
