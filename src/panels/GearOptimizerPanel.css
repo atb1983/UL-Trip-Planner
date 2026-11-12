@@ -220,9 +220,15 @@
    .gop-segmented/.gop-mode-now grammar, compacted: 34px segments are a
    documented desktop exception for this pointer-dense hero strip, and at
    ≤760px the row becomes full-width with 44px targets. */
+/* Transparent fill + the Closet switch's own border (user request: "bg should
+   be transparent, and it should have a border … style similar to
+   [.gop-closet-switch]"). The tinted tray read as a second surface inside the
+   hero; the outlined group reads as ONE control and matches the 📦 button it
+   sits beside. */
 .gop-hero-segmented {
-  margin-top: 8px; padding: 2px; gap: 2px; border-radius: 9px;
-  background: rgba(255,255,255,0.04);
+  margin-top: 8px; padding: 2px; gap: 2px; border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--gop-border-strong);
 }
 .gop-hero-segmented .gop-mode-btn {
   min-height: 34px; padding: 4px 10px; border-radius: 7px;
