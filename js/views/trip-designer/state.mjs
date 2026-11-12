@@ -912,6 +912,11 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            is the refresh path. tdEnvRenderFreshness owns the text,
            tdEnvRenderLocationSelector fills the chips. -->
       <div class="td-env-status-row">
+        <!-- The pin rides BESIDE the bind span, never inside it: the renderer
+             writes this line's textContent, which would erase a child icon.
+             Hidden until the line names a place (tdEnvRenderFreshness owns the
+             toggle, together with the text it belongs to). -->
+        <span class="td-env-fresh-ico" id="td-env-fresh-ico" aria-hidden="true" hidden><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span>
         <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
         <!-- Missing-forecast warning for the single-location bar (no chip to
              carry it). With a location choice each chip badges its own place
