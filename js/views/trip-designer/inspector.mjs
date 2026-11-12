@@ -254,12 +254,11 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
   var ring = canvasEl.querySelector('#td-hero-ring');
   if (ring) {
     var ringAria = tdResolveBadgeText('designer.hero.aria', 'Completion progress');
-    var ringTitle = tdI18nFmt('designer.hero.progress', '{done} of {total} required fields complete', { done: complete, total: total });
     if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
       window.HeroRing.sync(ring, complete, {
         total: total,
         ariaLabel: ringAria,
-        title: ringTitle,
+        title: '',
         completeClass: true
       });
     } else {
@@ -271,7 +270,7 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
         ringFill.style.strokeDashoffset = offset;
         ringNum.innerHTML = String(complete) + '<span class="td-hero-ring-total">/' + String(total) + '</span>';
       }
-      ring.title = ringTitle;
+      ring.removeAttribute('title');
       ring.classList.toggle('complete', complete >= total);
     }
   }

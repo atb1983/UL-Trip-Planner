@@ -41,7 +41,7 @@
   function svgMarkup(idPrefix) {
     var fillId = idPrefix ? ' id="' + idPrefix + '-fill"' : '';
     return '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">' +
-      '<circle cx="50" cy="50" r="' + RADIUS + '" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />' +
+      '<circle cx="50" cy="50" r="' + RADIUS + '" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="7" />' +
       '<circle cx="50" cy="50" r="' + RADIUS + '" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round"' +
         ' stroke-dasharray="' + CIRC + '" stroke-dashoffset="' + CIRC + '"' + fillId +
         ' class="hr-fill" transform="rotate(-90 50 50)" />' +
@@ -88,7 +88,10 @@
       numEl.innerHTML = String(num) + (total !== null ? '<span class="hr-total">/' + total + '</span>' : '');
     }
     if (opts.ariaLabel && ringEl.setAttribute) ringEl.setAttribute('aria-label', opts.ariaLabel);
-    if (opts.title && ringEl.setAttribute) ringEl.setAttribute('title', opts.title);
+    if (ringEl.setAttribute) {
+      if (opts.title) ringEl.setAttribute('title', opts.title);
+      else if (Object.prototype.hasOwnProperty.call(opts, 'title')) ringEl.removeAttribute('title');
+    }
     if (opts.completeClass !== false && ringEl.classList) {
       var done = total !== null ? num >= total : num >= 100;
       ringEl.classList.toggle('hr-complete', done);

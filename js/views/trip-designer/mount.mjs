@@ -156,7 +156,7 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   var reqTotal = tdGetActiveRequiredFields().length;
   if (reqTotal !== 5) {
     localized = localized
-      .replace('0 of 5 required fields complete', '0 of ' + reqTotal + ' required fields complete')
+      .replace(/title="0 of \d+ required fields complete"/g, '')
       // Hero ring initial paint (canonical HeroRing uses .hr-total; the
       // legacy fallback markup kept .td-hero-ring-total — cover both).
       .replace('>0<span class="hr-total">/5</span>', '>0<span class="hr-total">/' + reqTotal + '</span>')

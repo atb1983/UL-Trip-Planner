@@ -14,11 +14,11 @@ globalThis.TD_HERO_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripS
 globalThis.TD_HERO_RING_MARKUP = (typeof window !== 'undefined' && window.HeroRing && window.HeroRing.html)
     ? window.HeroRing.html({
         idPrefix: 'td-hero-ring', value: 0, total: 5, label: 'required',
-        ariaLabel: 'Completion progress', title: '0 of 5 required fields complete'
+        ariaLabel: 'Completion progress'
       })
-    : '<div class="hr-ring" id="td-hero-ring" role="img" aria-label="Completion progress" title="0 of 5 required fields complete" data-i18n-aria-label="designer.hero.aria" data-i18n-title="designer.hero.progressDefault" data-hr-ring="1">' +
+    : '<div class="hr-ring" id="td-hero-ring" role="img" aria-label="Completion progress" data-i18n-aria-label="designer.hero.aria" data-hr-ring="1">' +
         '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">' +
-          '<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />' +
+          '<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="7" />' +
           '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" class="hr-fill" id="td-hero-ring-fill" transform="rotate(-90 50 50)" />' +
         '</svg>' +
         '<div class="hr-num" id="td-hero-ring-num">0<span class="hr-total">/5</span></div>' +
