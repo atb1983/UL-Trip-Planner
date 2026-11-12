@@ -224,6 +224,11 @@
     // carries WHEN the day was spent, so it is the previous user's activity —
     // the next account must start with an empty history.
     'td_trip_breaks',
+    // Trip Dialer advisor dismissals (trip-bound + app/dashboard-level). These
+    // are per-user decisions, so they must not survive account deletion/reset
+    // or follow a different account on a shared browser.
+    'td_guide_dismissed_suggestions',
+    'td_guide_dashboard_dismissed',
     // transient auth/login flags
     'show_dashboard_on_load',
     'td_signed_in_once',

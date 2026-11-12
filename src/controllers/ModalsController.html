@@ -4108,6 +4108,34 @@ window.globalOpenAccountDialog = function(type) {
         if (btn) btn.disabled = false;
         if (status === 200) {
           if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Account deleted. Redirecting…'; }
+          // Wipe app-owned client state at the account boundary before leaving.
+          // The server has already deleted the account/session, but stale
+          // local storage (e.g. dismissed advisor suggestions) would otherwise
+          // survive in this browser and leak into a re-registered/new account.
+          try {
+            var savedLocale = null;
+            try { savedLocale = window.localStorage.getItem('td_locale'); } catch (_) {}
+            if (typeof window.TripDialedStorage === 'object' &&
+                typeof window.TripDialedStorage.resetOwned === 'function') {
+              window.TripDialedStorage.resetOwned();
+            } else {
+              try {
+                var keysToRemove = [];
+                var len = window.localStorage ? window.localStorage.length : 0;
+                for (var i = 0; i < len; i++) {
+                  var k = window.localStorage.key(i);
+                  if (k && k.indexOf('tripdialed.storage.') === 0) keysToRemove.push(k);
+                }
+                keysToRemove.forEach(function (k) { window.localStorage.removeItem(k); });
+                ['td_guide_dismissed_suggestions', 'td_guide_dashboard_dismissed', '__app_cache', 'td_signed_in_once', 'show_dashboard_on_load', 'has_seen_welcome_message'].forEach(function (k) {
+                  try { window.localStorage.removeItem(k); } catch (_) {}
+                });
+              } catch (_) {}
+            }
+            // Preserve locale only; account-boundary flags must not carry over.
+            try { if (savedLocale) window.localStorage.setItem('td_locale', savedLocale); } catch (_) {}
+            try { if (window.sessionStorage) window.sessionStorage.clear(); } catch (_) {}
+          } catch (_) { /* best-effort */ }
           // Redirect to login (post-logout destination). /landing.html is the
           // marketing page and is not served on the GAS deployment.
           setTimeout(() => { window.location.href = '/login.html'; }, 1500);
