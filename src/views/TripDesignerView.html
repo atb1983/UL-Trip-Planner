@@ -1187,10 +1187,14 @@
     flex-shrink: 0;
     margin-top: 1px;
     /* The glyph follows its sentence into the quiet tone (user request:
-       "tone down"): text presentation renders ✅/💨/❄️ as monochrome marks
-       instead of colour stickers. Severity is still stated twice — the card
-       tint and the sentence itself — so the mark does not need to shout it. */
-    font-variant-emoji: text;
+       "tone down") — but by DESATURATING it, never by asking for text
+       presentation. `font-variant-emoji: text` asks the font stack for a text
+       glyph, and several marks in this slot (✅ U+2705) are emoji-only: no font
+       has a text glyph, so macOS/Windows drew the two-line boxed hex code the
+       user reported. grayscale() mutes a colour emoji without changing which
+       glyph is requested. Severity is still stated twice — the card tint and
+       the sentence itself — so the mark does not need to shout it. */
+    filter: grayscale(1);
     color: var(--text-tertiary, #64748b);
   }
   .td-nowcast-ico:empty { display: none; }
@@ -3469,11 +3473,14 @@
   }
 
   /* Six colour emojis in a row out-shout the amber Custom tile and every
-     reading beneath them. The suggested glyphs are quiet monochrome marks
-     (same text-presentation rule as the nowcast icons) at a smaller size. */
+     reading beneath them, so the suggested glyphs are quiet marks at a smaller
+     size. The quieting is grayscale + opacity, NOT `font-variant-emoji: text`:
+     text presentation asks for a text glyph, and an emoji-only codepoint has
+     none — 1F680 ROCKET drew the boxed hex code the user reported in the
+     suggested row, while 1F3D4 (which does have a text glyph) survived as a
+     grey triangle and hid the cause. */
   .td-suggested .td-suggested-preset .pi {
     font-size: 13px;
-    font-variant-emoji: text;
     filter: grayscale(1);
     opacity: .5;
   }
@@ -8664,11 +8671,15 @@
       white-space: nowrap;
     }
   /* Quick-start glyphs read as quiet lead-ins, the same treatment the summary
-     rows got: text presentation renders each emoji as a monochrome glyph in
-     the chip's own grey instead of a full-colour sticker beside the label.
+     rows got — but the quieting is grayscale, not text presentation: several
+     of these glyphs (🥾 U+1F97E, 🧭 U+1F9ED) are emoji-only, and
+     `font-variant-emoji: text` asked for a text glyph no font carries, which
+     the platform answers with a boxed hex code. grayscale() keeps the colour
+     sticker from shouting without changing which glyph is requested.
      The Recommended chip is exempt — it is the one the row points at. */
   .td-when-segments .td-when-chip:not(.td-when-chip-rec) {
-    font-variant-emoji: text;
+    filter: grayscale(1);
+    opacity: .85;
   }
   .td-when-chip:hover {
     background: rgba(255, 255, 255, 0.08);
@@ -8874,10 +8885,11 @@
     }
     .td-when-range-pill .td-rng-ico {
       font-size: 12px;
-      /* Quiet marker, not a colour sticker (user request): monochrome text
-         presentation in the tertiary tone, matching the quick-start chips,
-         so the day and time carry the block. */
-      font-variant-emoji: text;
+      /* Quiet marker, not a colour sticker (user request), matching the
+         quick-start chips — muted with grayscale, not with text presentation:
+         these marks (📅 U+1F4C5) are emoji-only and a text glyph request is
+         answered with a boxed hex code. */
+      filter: grayscale(1);
       color: var(--td-text-tertiary, #64748b);
       opacity: 0.9;
       margin-right: 1px;
@@ -8913,8 +8925,10 @@
       flex-shrink: 0;
       border: 1px solid transparent;
       /* The chip's leading glyph (⏳/⚡/⏰) takes the chip's own tint as a
-         monochrome mark, the same treatment as the quick-start strip. */
-      font-variant-emoji: text;
+         quiet mark, the same treatment as the quick-start strip. Not text
+         presentation: ⏳ U+23F3 and ⏰ U+23F0 are emoji-only, so that request
+         renders as a boxed hex code rather than a glyph. */
+      opacity: 0.95;
     }
     .td-when-range-pill .td-rng-dur,
     .td-when-range-pill .td-rng-custom {
