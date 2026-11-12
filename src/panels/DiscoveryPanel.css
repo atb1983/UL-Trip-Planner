@@ -247,7 +247,6 @@
 /* Radius filter (render-level class; !important beats the inline display the
    category/search filters write, so the two filters compose instead of
    overwriting each other). */
-.disc-full .disc-card-item.disc-radius-hidden{display:none !important}
 
 /* ═══════════════════════════════════════════════════════════════════
    TOOLBAR (select-all + search + sort)

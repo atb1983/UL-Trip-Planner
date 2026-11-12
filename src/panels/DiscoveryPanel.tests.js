@@ -137,12 +137,15 @@ function run() {
     src.indexOf('unsaveBtn.hidden = savedCount === 0') !== -1,
     'bulk bar hides the action that would no-op for the current selection');
 
-  // Radius is a persistent filter, and growing it must fetch the wider area
-  // rather than only hiding rows (the old behaviour looked broken: choosing
-  // 100 km left the 50 km result set untouched).
-  t.assert(src.indexOf('function _applyDiscRadiusFilter') !== -1 &&
-    src.indexOf('_applyDiscRadiusFilter(_readDiscoveryRadius())') !== -1,
-    'scan radius is a render-level filter re-applied on every mount');
+  // Radius is the SCAN setting, not a list filter (user request: "do not use
+  // the radius button as filter … show all the available and stored discovery
+  // locations"). Hiding far rows made the sheet say "9 discovered / 18" over a
+  // feed that painted only half of what it stored.
+  t.assert(src.indexOf('_applyDiscRadiusFilter') === -1 &&
+    src.indexOf('disc-radius-hidden') === -1,
+    'the radius never hides stored rows — every discovery is listed and counted');
+  t.assert(src.indexOf('var visibleTotal = total;') !== -1,
+    'the header counts the whole stored feed, not a radius slice');
   // 0 km is a real distance, not "unknown": with the `p.dist || 999` sentinel
   // every sub-kilometre discovery carried 999 > max and was hidden at ALL
   // radii, so the grid disagreed with the header's "discovered" count and the
@@ -151,10 +154,9 @@ function run() {
     src.indexOf('function _distAttr(p)') !== -1 &&
     (src.match(/_distAttr\(p\)/g) || []).length >= 2,
     'grid cards and table rows pass distance through _distAttr, so 0 km stays 0');
-  t.assert(src.indexOf("classList.toggle('disc-radius-hidden'") !== -1 &&
-    src.indexOf('nextKm > prevKm') !== -1 &&
+  t.assert(src.indexOf('nextKm > prevKm') !== -1 &&
     src.indexOf("scanBtn.click()") !== -1,
-    'a larger radius re-runs the canonical scan, so new area is actually fetched');
+    'a larger radius still re-runs the canonical scan, so new area is actually fetched');
 
   // Selection is not permanent chrome: the checkbox is revealed by hovering
   // the card/row or by keyboard focus, stays visible when checked, and is
@@ -186,8 +188,8 @@ function run() {
     css.indexOf('#disc-overflow-popover .panel-overflow-action--danger') !== -1,
     'active menu option uses the Discovery accent and destructive action stays separated');
   t.assert(css.indexOf('outline-offset:-3px') !== -1 &&
-    css.indexOf('.disc-card-item.disc-radius-hidden{display:none !important}') !== -1,
-    'focus rings stay visible inside the clipped split control; radius rows hide by class');
+    css.indexOf('disc-radius-hidden') === -1,
+    'focus rings stay visible inside the clipped split control; the radius hide rule is gone');
   t.assert(/@media \(hover: none\)\{\s*\.disc-row-cb \.panel-card-chk\{opacity:1/.test(css),
     'touch devices keep the table checkbox visible (no hover state)');
 

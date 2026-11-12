@@ -288,12 +288,6 @@
     return count;
   }
 
-  function _isWithinDiscoveryRadius(place, limitKm) {
-    var max = (limitKm && limitKm > 0) ? limitKm : _readDiscoveryRadius();
-    var d = place ? parseFloat(place.dist) : NaN;
-    return !(isFinite(d) && d > max);
-  }
-
   /** Distance attribute for the radius filter.
    *  0 km is a REAL distance (the spot sits on the home base) — `p.dist || 999`
    *  turned it into the "unknown distance" sentinel, and since 999 > any
@@ -303,15 +297,6 @@
   function _distAttr(p) {
     var d = p ? p.dist : null;
     return (d != null && isFinite(d)) ? d : 999;
-  }
-
-  function _filterPlacesByRadius(places, limitKm) {
-    var out = [];
-    var max = (limitKm && limitKm > 0) ? limitKm : _readDiscoveryRadius();
-    for (var i = 0; i < (places || []).length; i++) {
-      if (_isWithinDiscoveryRadius(places[i], max)) out.push(places[i]);
-    }
-    return out;
   }
 
   function _readDiscSortOrder() {
@@ -568,8 +553,12 @@
     var home = _readHomeLocation();
     var hasHome = home.lat != null && home.lon != null;
     var radiusKm = _readDiscoveryRadius();
-    var visiblePlaces = _filterPlacesByRadius(places, radiusKm);
-    var visibleTotal = visiblePlaces.length;
+    // Radius is the SCAN setting, not a list filter (user request: "do not use
+    // the radius button as filter … show all the available and stored discovery
+    // locations"). Every stored spot is listed and counted; the radius only
+    // decides how far a search reaches.
+    var visiblePlaces = places;
+    var visibleTotal = total;
     var savedCount = _countSaved(visiblePlaces);
 
     var html = '<div class="panel-condensed disc-condensed panel-hero-tint--orange">' +
@@ -581,7 +570,7 @@
         '<div class="panel-condensed-emoji">' + (typeof window !== 'undefined' && window.__renderPanelIcon ? window.__renderPanelIcon('discovery', '🧭') : '🧭') + '</div>' +
         '<div class="panel-condensed-title">' + _esc(_discT('panel.discovery.condensedTitle', 'Destination Discovery')) + '</div>' +
         '<div class="panel-condensed-sub">' + (hasHome
-          ? '📍 ' + _esc(home.name || _discT('panel.discovery.homeBase', 'Home Base')) + ' · ' + visibleTotal + (total !== visibleTotal ? '/' + total : '') + ' ' + _esc(_discT('panel.discovery.discoveredLabel', 'discovered'))
+          ? '📍 ' + _esc(home.name || _discT('panel.discovery.homeBase', 'Home Base')) + ' · ' + total + ' ' + _esc(_discT('panel.discovery.discoveredLabel', 'discovered'))
           : _esc(_discT('panel.discovery.condensedNoHome', 'Set a home base to unlock nearby discoveries'))) + '</div>' +
       '</div>' +
       '<div class="panel-mini-stats">' +
@@ -624,7 +613,7 @@
     }
 
     if (top === 0 && hasHome) {
-      html += '<div class="panel-empty-desc" style="margin:4px 0 0;font-size:11px;color:var(--text-secondary,#94a3b8)">' + _esc(visibleTotal === 0 && total > 0 ? _discT('panel.discovery.noneWithinRadius', 'No discoveries within the current radius.') : _discT('panel.discovery.empty', 'No discoveries yet')) + '</div>';
+      html += '<div class="panel-empty-desc" style="margin:4px 0 0;font-size:11px;color:var(--text-secondary,#94a3b8)">' + _esc(_discT('panel.discovery.empty', 'No discoveries yet')) + '</div>';
     }
 
     html += '</div>' +
@@ -641,9 +630,10 @@
    *  hero's right side. */
   function _buildHeroBanner(places, actionsHtml, overflowHtml) {
     var total = places.length;
-    var radiusKm = _readDiscoveryRadius();
-    var visiblePlaces = _filterPlacesByRadius(places, radiusKm);
-    var visibleTotal = visiblePlaces.length;
+    // Every stored spot is listed here too (see _buildCondensedView): the
+    // radius is the SCAN setting, never a list filter.
+    var visiblePlaces = places;
+    var visibleTotal = total;
     var savedCount = _countSaved(visiblePlaces);
     var home = _readHomeLocation();
     var hasHome = home.lat != null && home.lon != null;
@@ -656,7 +646,7 @@
         '<div class="disc-hero-sep" role="separator" aria-hidden="true"></div>' +
         '<div class="disc-hero-bar">' +
           '<div class="disc-hero-stats">' +
-            '<span class="disc-hero-stat">🧭 <strong>' + visibleTotal + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + (total !== visibleTotal ? ' <span style="opacity:.7;font-weight:600;">/ ' + total + '</span>' : '') + '</span>' +
+            '<span class="disc-hero-stat">🧭 <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
             '<span class="disc-hero-stat">⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
           '</div>' +
           (actionsHtml || '') +
@@ -671,7 +661,7 @@
   }
 
   function _buildCatChipsInnerHtml(places) {
-    var visiblePlaces = _filterPlacesByRadius(places || [], _readDiscoveryRadius());
+    var visiblePlaces = places || [];
     var counts = {};
     for (var i = 0; i < visiblePlaces.length; i++) {
       var cat = visiblePlaces[i].category || 'Other';
@@ -2087,33 +2077,17 @@
       var hasCatFilter = activeChip && activeChip.getAttribute('data-cat') !== 'all';
       var isFiltering = hasSearch || hasCatFilter;
 
-      // Count visible card items: hidden by the category/search inline display
-      // OR by the radius class (the two filters compose).
+      // Count visible card items: only the inline display hides rows now (the
+      // category/search filters). The radius never hides anything — it is the
+      // SCAN setting (user request: "do not use the radius as filter").
       var allItems = slotEl.querySelectorAll('.disc-card-item');
       var visibleCount = 0;
       for (var ni = 0; ni < allItems.length; ni++) {
-        if (allItems[ni].style.display !== 'none' &&
-            !allItems[ni].classList.contains('disc-radius-hidden')) visibleCount++;
+        if (allItems[ni].style.display !== 'none') visibleCount++;
       }
-      if (slotEl.querySelector('.disc-card-item.disc-radius-hidden')) isFiltering = true;
 
       noRes.style.display = (isFiltering && visibleCount === 0) ? '' : 'none';
     }
-
-    // ── Scan-radius filter ─────────────────────────────────────
-    // The chosen radius is a RENDER-LEVEL filter, not a one-off inline hide:
-    // it is re-applied on every mount so a re-render (category chip, bulk
-    // action, new scan) cannot resurrect rows beyond the chosen distance.
-    function _applyDiscRadiusFilter(limitKm) {
-      var max = (limitKm && limitKm > 0) ? limitKm : _readDiscoveryRadius();
-      var items = slotEl.querySelectorAll('.disc-card-item');
-      for (var ai = 0; ai < items.length; ai++) {
-        var d = parseFloat(items[ai].getAttribute('data-dist'));
-        items[ai].classList.toggle('disc-radius-hidden', isFinite(d) && d > max);
-      }
-      _checkNoResults();
-    }
-    _applyDiscRadiusFilter(_readDiscoveryRadius());
 
     // ── Search ─────────────────────────────────────────────────
     S.wireSearch(slotEl, 'disc-filter-input', '.disc-card-item', function (el) {
@@ -2573,13 +2547,13 @@
               var valEl = radiusPill.querySelector('.disc-hero-radius-val');
               if (valEl) valEl.textContent = nextKm + ' km';
               try { window.localStorage.setItem('td_disc_radius', String(nextKm)); } catch (_) {}
-              _applyDiscRadiusFilter(nextKm);
               radiusPill.setAttribute('aria-expanded', 'false');
               popover.remove();
-              // Growing the radius names an area the loaded feed has never
-              // covered, so hiding rows can never reveal it: run the canonical
-              // scan again (it merges new spots, keeps the existing feed).
-              // Shrinking is a pure filter of what is already on screen.
+              // The radius is the SCAN setting, not a list filter (user request):
+              // the stored feed stays fully listed at every radius. Growing it
+              // names an area the loaded feed has never covered, so it runs the
+              // canonical scan again (adds new spots, keeps the existing feed);
+              // shrinking only changes the next scan's reach.
               if (nextKm > prevKm) {
                 var scanBtn = slotEl.querySelector('#disc-header-add-btn');
                 if (scanBtn && !scanBtn.disabled) scanBtn.click();
