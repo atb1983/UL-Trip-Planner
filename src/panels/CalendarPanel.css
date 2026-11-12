@@ -828,3 +828,5 @@
   .cp-grid--week .cp-week-cells--tall .cp-day { min-height: 170px; }
   @page { margin: 12mm; }
 }
+
+.rail-sheet-wrapper.fullscreen .cp-data-status,.inspector.is-full .cp-data-status{display:none}

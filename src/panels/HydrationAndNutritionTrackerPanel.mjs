@@ -9462,7 +9462,7 @@ function _packOpenHtml() {
     }
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
       _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">'
-      + '<div class="panel-data-status hnp-data-status" role="status" aria-live="polite">'
+      + '<div class="panel-data-status hnp-data-status hnp-data-status--condensed-only" role="status" aria-live="polite">'
       + _esc(_t('panel.hydrationNutrition.offlineReady', 'Hydration & nutrition plan available offline from this device'))
       + '</div>'
       + _bodyHtml(slotEl) + '</div>';
