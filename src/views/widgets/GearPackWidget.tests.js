@@ -3897,12 +3897,12 @@ async function runTests() {
     // The two sandboxes differ in ONE thing (the plugin flag), which is what makes
     // the second half a falsifier rather than a restatement: the same stored
     // strategy captions itself the moment the pack can answer it.
-    const advise = (pluginValue) => {
+    const advise = (pluginValue, checklist) => {
       const sb = buildSandbox({
         storage: {
           'plugin_weather': pluginValue,
           'td_gear_pack_strategy': 'recommended',
-          'td_gear_checklist': JSON.stringify({ Tent: true, Quilt: true }),
+          'td_gear_checklist': JSON.stringify(checklist || { Tent: true, Quilt: true }),
           'td_gear_used_state': JSON.stringify({ Tent: true, Quilt: true }),
           'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
           'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
@@ -3941,6 +3941,22 @@ async function runTests() {
       'and no comparison between two auto lists, neither of which is on screen');
     t.assert(gated.main.indexOf('gp-badge-rec') === -1,
       'and the checklist carries no recommendation badge at all — the row-level half of the report');
+
+    // User request 2026-11-12: "if need a forecast don't show all those
+    // recommendations". An EMPTY pack used to still get the whole category
+    // catalogue, the add-all write and the "{n} items · {wt} known" total under
+    // a caption that says the card cannot answer. Every one of those is a claim
+    // derived from a forecast that does not exist, so none of them is printed.
+    const gatedEmpty = advise('false', {});
+    t.assert(gatedEmpty.advice.indexOf('gpa-starters') === -1
+      && gatedEmpty.advice.indexOf('data-gpa-starter') === -1
+      && gatedEmpty.advice.indexOf('gpa-chip') === -1,
+      'a gated, empty pack shows no category chips and no starter rows');
+    t.assert(gatedEmpty.advice.indexOf('gpa-note--total') === -1,
+      'and no recommendation weight total it cannot justify');
+    t.assert(/class="gpa-mode">[^<]*Needs a forecast/.test(gatedEmpty.advice)
+      && /Add a weather key/.test(gatedEmpty.advice),
+      'only the caption and the sentence saying what would unlock the list remain');
 
     const open = advise('true');
     t.assert(/class="gpa-mode">[^<]*Showing Recommendations/.test(open.advice),
