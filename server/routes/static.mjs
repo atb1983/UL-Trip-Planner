@@ -34,7 +34,7 @@ export function registerStaticRoutes(app, { ensureAuthenticated, runtimeConfig, 
         return res.sendFile(bundlePath, (err) => {
           if (err && !res.headersSent) {
             console.error('[dev] Failed to send public/index.html:', err.message);
-            res.status(500).send(`Build bundle not found at ${bundlePath}. Run \`npm run build:legacy\` first.`);
+            res.status(500).send(`Build bundle not found at ${bundlePath}. Run \`npm run build\` first.`);
           }
         });
       }

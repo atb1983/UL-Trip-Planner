@@ -16,7 +16,7 @@
 //  emit the legacy window._EXPLORER_IMAGES and window._DOG_IMAGES flat-URL
 //  arrays for backward-compat with the existing consumer call sites.
 //
-//  Edit a URL or label here, run `npm run build:legacy`, reload — that's it.
+//  Edit a URL or label here, run `npm run build`, reload — that's it.
 //  No component-file editing required.
 //
 //  WHY THIS IS A SINGLE FIXTURE

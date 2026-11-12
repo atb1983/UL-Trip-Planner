@@ -1,6 +1,10 @@
 /**
- * Build script to resolve Google Apps Script includes
- * Converts <?!= include('file') ?> to actual file contents
+ * Shared HTML build pipeline helpers (Tier 1 — Vite is the only builder).
+ *
+ * The Vite build (vite.config.mjs) calls resolveBundleFromString() to resolve
+ * the GAS-style `<?!= include('X') ?>` directives and inline the JSON5 SOTs.
+ * The legacy `node server/build-legacy-pipeline.js` CLI and `npm run
+ * build:legacy` were retired; `npm run build` is the build.
  */
 
 const fs = require('fs');
@@ -24,11 +28,6 @@ const { bootLog } = require('../src/utils/BootLog.mjs');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const COMPONENTS_DIR = path.join(__dirname, '..');
-
-// Ensure public directory exists
-if (!fs.existsSync(PUBLIC_DIR)) {
-  fs.mkdirSync(PUBLIC_DIR, { recursive: true });
-}
 
 /**
  * Inline `/nutrition-config.json5` similarly but for the gear-optimization
@@ -519,7 +518,7 @@ function resolveIncludes(content, baseDir) {
  *
  * Adding a new lazy-loaded fragment:
  *   1. Add an entry to FRAGMENTS with { source, output }.
- *   2. Add the stem to FRAGMENT_REPLACEMENTS in buildHtmlBundle (or
+ *   2. Add the stem to FRAGMENT_REPLACEMENTS (resolveBundleFromString) (or
  *      leave it as '' if the caller creates the mount div at open time).
  *   3. Wire the open function to use FragmentLoader.execScripts (JS-only)
  *      or FragmentLoader.mount (HTML+JS) in src/controllers/ModalsController.html.
@@ -531,8 +530,7 @@ const FRAGMENTS = [
 
 /**
  * Fragment replacements for the 2 heavy components. Mirrored in the
- * vite.config.mjs plugin so the Vite pipeline produces the same output
- * as `node server/build-legacy-pipeline.js`.
+ * vite.config.mjs plugin; there is no legacy CLI to mirror any more.
  *
  * Logic Tuner and All Gear Manager are JS-only fragments (their callers
  * create the mount div in modal-body at open time), so we strip them
@@ -544,22 +542,6 @@ const FRAGMENTS = [
 const FRAGMENT_REPLACEMENTS = {
   'Component_MapView':        '<div id="map-view-mount"></div>'
 };
-
-/**
- * Resolve a single HTML bundle in memory. Used by both `buildHtmlBundle`
- * (legacy script: writes the result to disk) and the Vite plugin
- * (returns the string so Vite can hand it to Rollup). Doing the work in
- * a single helper means there's exactly one implementation of the
- * include-stripping / include-resolving / SOT-inlining pipeline — the
- * two callers can't drift apart.
- *
- * `opts.skipSOTs`: skip the 5 JSON5 inlines (used by Landing, which
- * doesn't consume any of them).
- */
-function resolveBundleSync(inputPath, opts) {
-  const content = fs.readFileSync(inputPath, 'utf8');
-  return resolveBundleFromString(content, opts);
-}
 
 /**
  * String-form variant of `resolveBundleSync`. The Vite plugin already
@@ -627,320 +609,7 @@ function resolveBundleFromString(content, opts) {
   return content;
 }
 
-/**
- * Build a single HTML bundle (the main app shell or one of the secondary
- * pages) WITHOUT inlining the heavy components that are emitted as
- * fragments. This replaces any `<?!= include('Component_MapView') ?>`
- * (and the other 2) directives in the source with the fragment's mount
- * point div (or nothing, for JS-only fragments), so the bundle can be
- * served as-is.
- *
- * Thin wrapper over `resolveBundleSync` — keeps the legacy
- * `node server/build-legacy-pipeline.js` invocation path working while letting the
- * Vite plugin reuse the same logic via the helper above.
- */
-function buildHtmlBundle(inputPath, outputPath, opts) {
-  bootLog('BUILD', `\nProcessing: ${path.basename(inputPath)}`);
-  const content = resolveBundleSync(inputPath, opts);
-  fs.writeFileSync(outputPath, content, 'utf8');
-  bootLog('BUILD', `  ✓ Output: ${outputPath}`);
-}
-
-/**
- * Build a single fragment file. Fragments are emitted with their nested
- * includes resolved but WITHOUT the JSON5 inlines (the dialogs don't
- * need them — the main bundle already has them). This keeps each
- * fragment self-contained while still avoiding the ~50KB JSON5 bloat
- * being paid 3 times.
- */
-function buildFragment(sourceRel, outputRel) {
-  const inputPath = path.join(COMPONENTS_DIR, sourceRel);
-  const outputPath = path.join(PUBLIC_DIR, outputRel);
-  if (!fs.existsSync(inputPath)) {
-    bootLog('BUILD', `  ⚠️  Fragment source not found: ${sourceRel}`, 'warn');
-    return;
-  }
-  let content = fs.readFileSync(inputPath, 'utf8');
-  content = resolveIncludes(content, COMPONENTS_DIR);
-  fs.writeFileSync(outputPath, content, 'utf8');
-  const sizeKb = (fs.statSync(outputPath).size / 1024).toFixed(1);
-  bootLog('BUILD', `  ✓ Fragment: ${outputRel} (${sizeKb} KB)`);
-}
-
-/**
- * Scan built HTML for ESM keywords that would break a non-module
- * `<script>` block, WITHOUT false-positives on legitimate module
- * scripts, <style> blocks, or comment prose.
- *
- * PR-R5.1: the previous whole-file regex (`/^\s*(import|export)\s+/gm`)
- * flagged three legitimate cases:
- *   1. Real `<script type="module">` blocks — the shell ships an ESM
- *      bridge whose literal `import` statements load /js/i18n-bridge.mjs
- *      + /js/i18n-dict.mjs at runtime. Module scripts MAY contain
- *      import/export; this is intended output, not a leak.
- *   2. CSS prose inside `<style>` blocks (e.g. a comment line starting
- *      "import dialog, and all gear-related subviews/dialogs.").
- *   3. JS comment prose (e.g. "import is never evaluated at runtime").
- *
- * Strategy: single linear pass over the built HTML tracking five
- * states — inside an HTML comment, inside a <style> block, inside a
- * `<script type="module">` block (legitimate ESM — skipped), inside a
- * plain `<script>` block (the only surface where a leak matters), and
- * inside a JS block comment within a script. Only lines in a plain
- * script block, outside comments, that START with `import`/`export`
- * are reported. Linear, no string concatenation in loops, so it stays
- * fast on the ~6.5MB index.html bundle.
- *
- * @param {string} builtHtml — a single built HTML bundle/fragment
- * @returns {{ importMatches: string[], exportMatches: string[] }}
- */
-function findEsmLeakLines(builtHtml) {
-  const lines = builtHtml.split('\n');
-  const importMatches = [];
-  const exportMatches = [];
-  let inHtmlComment = false;
-  let inStyleBlock = false;
-  let inScriptBlock = false;
-  let scriptIsModule = false;
-  let inJsBlockComment = false;
-
-  /** Add a leak match if the line's first code token is import/export. */
-  function checkCodeLine(line) {
-    const trimmed = line.replace(/^\s*/, '');
-    if (trimmed.startsWith('//')) return; // JS line comment
-    if (/^import\s+/.test(trimmed)) importMatches.push(line);
-    else if (/^export\s+/.test(trimmed)) exportMatches.push(line);
-  }
-
-  for (let idx = 0; idx < lines.length; idx++) {
-    const line = lines[idx];
-
-    // ── HTML comment state (<!-- ... -->, possibly multiline) ──────
-    if (inHtmlComment) {
-      if (line.indexOf('-->') !== -1) inHtmlComment = false;
-      continue;
-    }
-    const htmlOpen = line.indexOf('<!--');
-    if (htmlOpen !== -1) {
-      inHtmlComment = line.indexOf('-->', htmlOpen + 4) === -1;
-      // The remainder of this line after --> is real content; do not
-      // scan it here — script/style tags spanning a comment boundary
-      // are not a pattern in this codebase's built output.
-      continue;
-    }
-
-    // ── <style> block (CSS cannot contain ESM) ─────────────────────
-    if (inStyleBlock) {
-      if (/<\/style\b/i.test(line)) inStyleBlock = false;
-      continue;
-    }
-    if (/<style\b/i.test(line)) {
-      inStyleBlock = !/<\/style\b/i.test(line);
-      continue;
-    }
-
-    // ── <script> blocks ────────────────────────────────────────────
-    if (inScriptBlock) {
-      if (/<\/script\b/i.test(line)) {
-        inScriptBlock = false;
-        scriptIsModule = false;
-        continue;
-      }
-      if (scriptIsModule) continue; // legitimate ESM — never a leak
-      // Track JS block comments (/* ... */) across lines so prose
-      // lines like "import is never evaluated..." are skipped.
-      if (inJsBlockComment) {
-        if (line.indexOf('*/') !== -1) inJsBlockComment = false;
-        continue;
-      }
-      const blockOpen = line.indexOf('/*');
-      if (blockOpen !== -1) {
-        inJsBlockComment = line.indexOf('*/', blockOpen + 2) === -1;
-        continue;
-      }
-      checkCodeLine(line);
-      continue;
-    }
-
-    const scriptOpen = line.match(/<script\b([^>]*)>/i);
-    if (scriptOpen) {
-      const attrs = scriptOpen[1] || '';
-      scriptIsModule = /\btype\s*=\s*["']module["']/i.test(attrs);
-      inScriptBlock = !/<\/script\b/i.test(line);
-      continue;
-    }
-  }
-
-  return { importMatches, exportMatches };
-}
-
-/**
- * Main build function
- */
-function build() {
-  bootLog('BUILD', '🔨 Building HTML files...\n');
-
-  const bundles = [
-    { input: 'src/views/index-shell.html', output: 'index.html' },
-    { input: 'src/views/Landing.html', output: 'landing.html', skipNutritionConfig: true }, // marketing — no Nutrition/WeatherGearService consumers
-    { input: 'src/controllers/ModalsController.html', output: 'modals.html' },
-    { input: 'src/views/EnvironmentView.html', output: 'environment.html' },
-    { input: 'src/components/ImportDialog.html', output: 'import-dialog.html' }
-  ];
-
-  bundles.forEach(({ input, output, skipNutritionConfig }) => {
-    const inputPath = path.join(COMPONENTS_DIR, input);
-    const outputPath = path.join(PUBLIC_DIR, output);
-    if (fs.existsSync(inputPath)) {
-      buildHtmlBundle(inputPath, outputPath, { skipNutritionConfig });
-    } else {
-      bootLog('BUILD', `⚠️  Bundle source not found: ${input}`, 'warn');
-    }
-  });
-
-  // Emit the lazy-loaded fragments. /public/fragments/ is created on
-  // demand so a fresh checkout (no public/ yet) can still build clean.
-  const fragmentsDir = path.join(PUBLIC_DIR, 'fragments');
-  if (!fs.existsSync(fragmentsDir)) fs.mkdirSync(fragmentsDir, { recursive: true });
-  bootLog('BUILD', '\n📦 Emitting lazy-loaded fragments...');
-  for (const frag of FRAGMENTS) {
-    buildFragment(frag.source, frag.output);
-  }
-
-  // Copy other static assets
-  bootLog('BUILD', '\n📦 Copying static assets...');
-
-  // Copy all JS files
-  const jsDir = path.join(COMPONENTS_DIR, 'js');
-  if (fs.existsSync(jsDir)) {
-    const publicJsDir = path.join(PUBLIC_DIR, 'js');
-    if (!fs.existsSync(publicJsDir)) {
-      fs.mkdirSync(publicJsDir, { recursive: true });
-    }
-
-    // Exclude `*.tests.js` from the production bundle — test files are run
-    // directly by `node` (or `npm test`) from the source tree and have no
-    // place in the deployed `public/js/` output. The same pattern is
-    // pre-existing for `src/services/MissionWindowServiceTests.js` which sits at the
-    // repo root (not in `js/`) and so accidentally avoided the copy; new
-    // tests added under `js/` would have shipped to users without this
-    // filter.
-    const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js') && !f.endsWith('.tests.js'));
-    jsFiles.forEach(file => {
-      fs.copyFileSync(
-        path.join(jsDir, file),
-        path.join(publicJsDir, file)
-      );
-      bootLog('BUILD', `  ✓ Copied: js/${file}`);
-    });
-  }
-
-  // PR-R4.5 Slice 1: widget .mjs modules → public/js/widgets/.
-  // index-shell.html imports them as `/js/widgets/<Name>.mjs` (the same
-  // root-absolute runtime contract as `/js/*` above). The widget files are
-  // no longer inlined into the shared module block — each is a real ESM
-  // module with its own scope, imported by index-shell.html.
-  const widgetsDir = path.join(COMPONENTS_DIR, 'src', 'views', 'widgets');
-  if (fs.existsSync(widgetsDir)) {
-    const publicWidgetsDir = path.join(PUBLIC_DIR, 'js', 'widgets');
-    if (!fs.existsSync(publicWidgetsDir)) {
-      fs.mkdirSync(publicWidgetsDir, { recursive: true });
-    }
-    const widgetFiles = fs.readdirSync(widgetsDir).filter(f => f.endsWith('.mjs') && !f.endsWith('.tests.js'));
-    widgetFiles.forEach(file => {
-      fs.copyFileSync(path.join(widgetsDir, file), path.join(publicWidgetsDir, file));
-      bootLog('BUILD', `  ✓ Copied: js/widgets/${file}`);
-    });
-  }
-
-  // Copy the external client presenter mirror to public/. ApiKeyManager is
-  // authored as ESM under src/legacy/, but its compatibility URL remains a
-  // classic script, so strip the module keyword while generating the mirror.
-  const clientScripts = ['src/presenters/PluginsPresenter.js'];
-  clientScripts.forEach(file => {
-    const srcPath = path.join(COMPONENTS_DIR, file);
-    if (fs.existsSync(srcPath)) {
-      fs.copyFileSync(srcPath, path.join(PUBLIC_DIR, file));
-      bootLog('BUILD', `  ✓ Copied: ${file}`);
-    }
-  });
-  const apiKeyManagerSource = path.join(COMPONENTS_DIR, 'src', 'legacy', 'ApiKeyManager.mjs');
-  if (fs.existsSync(apiKeyManagerSource)) {
-    const classicApiKeyManager = stripEsmKeywords(fs.readFileSync(apiKeyManagerSource, 'utf8'));
-    fs.writeFileSync(path.join(PUBLIC_DIR, 'ApiKeyManager.js'), classicApiKeyManager, 'utf8');
-    bootLog('BUILD', '  ✓ Generated: ApiKeyManager.js from src/legacy/ApiKeyManager.mjs');
-  }
-
-  // Copy CSS files
-  const cssFiles = fs.readdirSync(COMPONENTS_DIR).filter(f => f.endsWith('.css') || f.endsWith('.html') && f.includes('Styles'));
-  cssFiles.forEach(file => {
-    if (file.includes('Styles') || file.includes('Theme') || file.includes('Typography')) {
-      fs.copyFileSync(
-        path.join(COMPONENTS_DIR, file),
-        path.join(PUBLIC_DIR, file)
-      );
-      bootLog('BUILD', `  ✓ Copied: ${file}`);
-    }
-  });
-
-  // Copy _redirects file if it exists
-  const redirectsPath = path.join(COMPONENTS_DIR, '_redirects');
-  if (fs.existsSync(redirectsPath)) {
-    fs.copyFileSync(redirectsPath, path.join(PUBLIC_DIR, '_redirects'));
-    bootLog('BUILD', '  ✓ Copied: _redirects');
-  }
-
-  // ── Post-build validation: ESM leak check ──────────────────────
-  // If any `export` or `import` keywords survive in a NON-MODULE
-  // `<script>` block, the browser will throw runtime errors (non-module
-  // <script> context). This guard catches a broken `stripEsmKeywords`
-  // before the page loads. Covers all 5 bundles + 3 fragments.
-  //
-  // PR-R5.1: the scan is now aware of legitimate ESM. The shell ships a
-  // real `<script type="module">` bridge whose literal `import`
-  // statements load /js/i18n-bridge.mjs + /js/i18n-dict.mjs at runtime
-  // (module scripts MAY contain import/export — that is intended
-  // output, not a leak). CSS prose inside <style> blocks and JS
-  // comment prose (e.g. "import dialog, ..." / "import is never
-  // evaluated...") also false-positived the old whole-file regex. The
-  // scan now inspects ONLY non-module <script> bodies, with HTML
-  // comments, <style> blocks, and JS comments masked out.
-  bootLog('BUILD', '\n🔍 Post-build validation: checking for ESM leaks...');
-  const allBuiltHtml = [
-    'index.html', 'landing.html', 'modals.html', 'environment.html', 'import-dialog.html',
-    'fragments/map-view.html'
-  ];
-  let totalLeaks = 0;
-  const leakyFiles = [];
-  for (const rel of allBuiltHtml) {
-    const filePath = path.join(PUBLIC_DIR, rel);
-    if (!fs.existsSync(filePath)) continue;
-    const built = fs.readFileSync(filePath, 'utf8');
-    const { importMatches, exportMatches } = findEsmLeakLines(built);
-    const leakCount = (exportMatches ? exportMatches.length : 0) + (importMatches ? importMatches.length : 0);
-    if (leakCount > 0) {
-      totalLeaks += leakCount;
-      leakyFiles.push({ rel, leakCount, exportMatches, importMatches });
-    }
-  }
-  if (totalLeaks > 0) {
-    bootLog('BUILD', `\n⚠️  ESM keyword check: ${totalLeaks} export/import keyword(s) across ${leakyFiles.length} file(s).`, 'warn');
-    for (const lf of leakyFiles) {
-      bootLog('BUILD', `   ${lf.rel}: ${lf.leakCount} mention(s)`, 'warn');
-      if (lf.exportMatches) lf.exportMatches.slice(0, 3).forEach(l => bootLog('BUILD', '     export: ' + l.trim().substring(0, 80), 'warn'));
-      if (lf.importMatches) lf.importMatches.slice(0, 3).forEach(l => bootLog('BUILD', '     import: ' + l.trim().substring(0, 80), 'warn'));
-    }
-    bootLog('BUILD', '   Some may be legitimate ESM inside <script type="module"> blocks.', 'warn');
-    bootLog('BUILD', '   Build continues (non-fatal advisory).', 'warn');
-  } else {
-    bootLog('BUILD', '  ✓ Zero ESM keywords in all built output.');
-  }
-
-  bootLog('BUILD', '\n✅ Build complete!');
-  bootLog('BUILD', `📁 Output directory: ${PUBLIC_DIR}`);
-}
-
-// Export helpers for downstream consumers (e.g. vite.config.mjs).
+// Shared helpers exported for the Vite build and its audits.
 // `build()` is intentionally NOT exported — invoking it as a side-effect
 // when this module is required would surprise Vite and re-run the build
 // mid-config. Consumers should call `build()` directly (it's wrapped in
@@ -956,12 +625,7 @@ module.exports = {
   inlineScoreThresholdsConfig,
   inlineAvatarAssetsConfig,
   inlineUnsplashAssetsConfig,
-  resolveBundleSync,
   resolveBundleFromString,
-  buildHtmlBundle,
-  buildFragment,
-  build,
-  findEsmLeakLines,
   stripEsmKeywords,
   escapeIncludeDirectivesInComments,
   FRAGMENTS,
@@ -969,11 +633,3 @@ module.exports = {
   COMPONENTS_DIR,
   PUBLIC_DIR,
 };
-
-// Run build only when invoked as a script (`node server/build-legacy-pipeline.js`),
-// not when required as a module. This guard is what lets
-// `vite.config.mjs` reuse the helpers above without triggering a build
-// at config-load time.
-if (require.main === module) {
-  build();
-}

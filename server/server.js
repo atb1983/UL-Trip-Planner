@@ -2623,7 +2623,7 @@ app.get('/', async (req, res, next) => {
     // request time, but the served HTML was missing the expected globals (the
     // scriptlets evaluated to empty strings — the runtime context didn't have
     // the server-side values they referenced). The built bundle has all the
-    // round 1-5 fixes already applied via `npm run build:legacy`. Landing flow
+    // round 1-5 fixes already applied via `npm run build`. Landing flow
     // below is preserved unchanged.
     if (req.isAuthenticated()) {
       const bundlePath = path.join(__dirname, '..', 'public', 'index.html');

@@ -173,7 +173,7 @@ window.globalToggleTrendsFullScreen = globalToggleTrendsFullScreen;
 // the user saw nothing). This block lands the definition + migration
 // in one pass so the 3 dead buttons become live shared-modal fullscreen
 // buttons. Public/index.html (mirrored build output) will gain the
-// function automatically via the next build:legacy run.
+// function automatically via the next `npm run build`.
 const FULLSCREEN_GRAPH_CONFIG = {
   temperature: { smcId: 'smc-graph-temperature-fullscreen', icon: '🌡️', title: 'Temperature Trends' },
   rain:        { smcId: 'smc-graph-rain-fullscreen',        icon: '🌧️', title: 'Rain Probability Trends' },
