@@ -2067,7 +2067,8 @@
     // element names the TEXT field, and a slider with no name is the worse half
     // of the pair to leave unnamed. It gets the PLAIN label — the glyph above is
     // hidden from assistive tech, and this string is read out.
-    return '<label class="cp-field cp-field--num" for="' + id + '">'
+    var numClass = 'cp-field cp-field--num' + (opts.inlineNum ? ' cp-field--num-inline' : '');
+    return '<label class="' + numClass + '" for="' + id + '">'
       + '<span class="cp-field-l">' + ico + _esc(label) + '</span>'
       + '<span class="cp-range-row">'
       + '<input class="cp-range" type="range" data-cp-range="' + key + '"'
@@ -2118,8 +2119,8 @@
         + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.activity) + '</span>' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
         + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
         + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
-        + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm })
-        + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain })
+        + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm, inlineNum: true })
+        + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain, inlineNum: true })
         + _fieldHtml('description', 'panel.calendar.fieldDescription', 'Description', { maxlength: 2000, ico: FIELD_ICO.description })
         + (_notificationsPluginEnabled()
           ? '<label class="cp-field" for="cp-f-remind">'
