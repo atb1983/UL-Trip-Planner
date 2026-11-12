@@ -799,37 +799,44 @@
     }
 
     // Select-all toggle
-    selectAllCb.addEventListener('change', function () {
-      var chks = _getChkEls();
-      for (var i = 0; i < chks.length; i++) {
-        if (selectAllCb.checked) {
-          chks[i].classList.add('checked');
-        } else {
-          chks[i].classList.remove('checked');
+    if (selectAllCb.getAttribute('data-wsa-wired') !== '1') {
+      selectAllCb.addEventListener('change', function () {
+        var chks = _getChkEls();
+        for (var i = 0; i < chks.length; i++) {
+          if (selectAllCb.checked) {
+            chks[i].classList.add('checked');
+          } else {
+            chks[i].classList.remove('checked');
+          }
         }
-      }
-      _updateBulkUI();
-    });
+        _updateBulkUI();
+      });
+      selectAllCb.setAttribute('data-wsa-wired', '1');
+    }
 
-    // Individual checkbox clicks
-    container.addEventListener('click', function (ev) {
-      var chk = ev.target.closest('.' + chkClass);
-      if (!chk) return;
-      ev.stopPropagation();
-      chk.classList.toggle('checked');
-      _updateBulkUI();
-    });
+    // Individual checkbox clicks (delegate once per container+class)
+    var wireKey = 'data-wsa-wired-' + String(chkClass || 'chk').replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (container.getAttribute(wireKey) !== '1') {
+      container.addEventListener('click', function (ev) {
+        var chk = ev.target && ev.target.closest ? ev.target.closest('.' + chkClass) : null;
+        if (!chk || !container.contains(chk)) return;
+        ev.stopPropagation();
+        chk.classList.toggle('checked');
+        _updateBulkUI();
+      });
 
-    // Also handle Enter/Space on checkbox wrappers for keyboard a11y
-    container.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Enter' && ev.key !== ' ') return;
-      var chk = ev.target.closest('.' + chkClass);
-      if (!chk) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      chk.classList.toggle('checked');
-      _updateBulkUI();
-    });
+      // Also handle Enter/Space on checkbox wrappers for keyboard a11y
+      container.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        var chk = ev.target && ev.target.closest ? ev.target.closest('.' + chkClass) : null;
+        if (!chk || !container.contains(chk)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        chk.classList.toggle('checked');
+        _updateBulkUI();
+      });
+      container.setAttribute(wireKey, '1');
+    }
 
     // Initial UI update
     _updateBulkUI();
