@@ -1590,30 +1590,20 @@ async function runNumericFieldTests(t) {
     return at === -1 ? '' : css.slice(at, css.indexOf('}', at));
   };
 
-  // The numbers live on a track AND in a text field; the track is what a finger
-  // drags, so it must not be squeezed into a 150px grid cell beside the field.
-  t.assert(rule('.cp-field--num').indexOf('grid-column: 1 / -1') !== -1,
-    'a numeric field spans the grid row (and `1 / -1` never invents an implicit column)');
-  t.assert(rule('.cp-range-row').indexOf('display: flex') !== -1
-    && rule('.cp-range-row').indexOf('min-width: 0') !== -1,
-    'the track and the exact field sit on one shrinkable row');
-  t.assert(rule('.cp-range').indexOf('accent-color: var(--accent, #06b6d4)') !== -1,
-    'the track is painted with the design-system accent, like the Crew weight slider');
-  t.assert(rule('.cp-range').indexOf('flex: 1 1 auto') !== -1,
-    'the track is the part that grows; the exact field keeps its own width');
-  t.assert(css.indexOf('.cp-range:focus-visible,') !== -1,
-    'and it rides the panel’s ONE focus-ring list, not a ring of its own');
-
-  // A thumb gets the 44px band, and the rule must win the cascade: the base
-  // `.cp-range` is written ABOVE this query, so an equal-specificity tie goes to
-  // the query. (The nav’s coarse block had to name `.cp-picker` for exactly this
-  // reason — a base rule written after it took the tie.)
-  const coarseAt = css.indexOf('@media (pointer: coarse) { .cp-range');
-  t.assert(coarseAt !== -1, 'the track grows on a coarse pointer');
-  t.assert(css.indexOf('.cp-range { height: 44px; }', coarseAt) !== -1,
-    'to the 44px floor (AGENTS.md §5.2)');
-  t.assert(coarseAt > css.indexOf('.cp-range {'),
-    'and the query is written after the base rule, so the tie goes to 44px');
+  // The numbers are one value with one STEPPED control: the metric pill's ▾
+  // opens the shared picker pop. The inline range track that used to sit under
+  // the pill was the same value with a second thumb, so it was retired (user
+  // request) — neither its markup nor its CSS may come back.
+  t.assert(css.indexOf('.cp-range') === -1,
+    'the retired inline range track has no CSS left');
+  t.assert(css.indexOf('.cp-metric-pill-range') === -1,
+    'and neither does the wrapper that held it');
+  t.assert(css.indexOf('.cp-metric-picker-pop[hidden] { display: none !important; }') !== -1,
+    'the picker pop is the one stepped control, and it hides properly when closed');
+  t.assert(rule('.cp-metric-pill-pick').indexOf('cursor: pointer') !== -1,
+    'the ▾ trigger keeps its own affordance');
+  t.assert(rule('.cp-metric-pill-input').indexOf('text-align: right') !== -1,
+    'the exact field stays right-aligned so the number reads against the unit');
 }
 
 /**

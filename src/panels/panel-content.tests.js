@@ -21923,11 +21923,10 @@ async function runTests() {
     type('name', 'Picos traverse');
     modal.click('[data-cp-form-more]');
     const open = modal.html();
-    t.assert(open.indexOf('data-cp-field="durationDays"') !== -1
-      && open.indexOf('data-cp-field="distanceKm"') !== -1
+    t.assert(open.indexOf('data-cp-field="distanceKm"') !== -1
       && open.indexOf('data-cp-field="elevationGain"') !== -1
-      && open.indexOf('data-cp-field="notes"') !== -1,
-      'the details disclosure reveals the real optional fields (days, distance, elevation, notes)');
+      && open.indexOf('data-cp-field="description"') !== -1,
+      'the details disclosure reveals the real optional fields (activity, distance, elevation, description)');
     // No Place box: a trip's place is the Trip Designer's `origin`/`destination`,
     // and this form's free-text `location` had no reader on this panel. Asserted
     // as ABSENT so a later "just add it back" is a deliberate change.
@@ -21988,48 +21987,36 @@ async function runTests() {
       'and so does the Activity select, which is hand-written rather than built by _fieldHtml');
     // The slider names itself with the PLAIN label. This is the assertion that
     // catches a glyph leaking into an accessible name.
-    for (const [range, plain] of [['durationDays', 'Days'], ['distanceKm', 'Distance (km)'],
-      ['elevationGain', 'Elevation gain (m)']]) {
-      const m = new RegExp('data-cp-range="' + range + '"[^>]*aria-label="([^"]*)"').exec(open);
+    for (const [key, plain] of [['distanceKm', 'Distance (km)'], ['elevationGain', 'Elevation gain (m)']]) {
+      const m = new RegExp('data-cp-field="' + key + '"[^>]*aria-label="([^"]*)"').exec(open);
       t.assert(!!m && m[1] === plain,
-        'the ' + plain + ' track is named "' + plain + '" with no glyph (got "' + (m ? m[1] : 'none') + '")');
+        'the ' + plain + ' pill field is named "' + plain + '" with no glyph (got "' + (m ? m[1] : 'none') + '")');
     }
     // No accessible name anywhere in the form may contain a pictograph.
     const names = open.match(/(?:aria-label|aria-labelledby|title)="[^"]*"/g) || [];
     t.assert(!names.some((a) => /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(a)),
       'no aria-label / title in the form carries an emoji (' + names.length + ' attributes checked)');
 
-    // ── the numbers: a track and an exact field, ONE value ───────────────
-    // The track is the finger control and the text field is the precise one, so
-    // each has to move the other — and a typed value the track cannot show
-    // (41.5 km on a 10 km grid, or 3,200 km past its end) must stay saveable.
-    t.assert(/data-cp-range="durationDays"[^>]*min="1"[^>]*max="60"[^>]*step="1"/.test(open),
-      'Days has a slider on the panel’s documented track (1–60, a day a step)');
-    t.assert(/data-cp-range="distanceKm"[^>]*min="0"[^>]*max="2000"[^>]*step="10"/.test(open),
-      'Distance has its own track (0–2,000 km)');
-    t.assert(/data-cp-range="elevationGain"[^>]*min="0"[^>]*max="10000"[^>]*step="50"/.test(open),
-      'Elevation gain has its own track (0–10,000 m)');
-    t.assert(/<input class="cp-range" type="range" data-cp-range="distanceKm"[^>]*aria-label="Distance \(km\)"/.test(open),
-      'the track is named — the <label for> names the text field, so a nameless slider is the half left over');
-    t.assert(open.indexOf('data-cp-range="notes"') === -1,
-      'Notes stays a text field: a slider cannot express it');
+    // ── ONE stepped control per number, not two ─────────────────────────
+    // Distance and Elevation gain used to render BOTH the ▾ metric picker and
+    // an inline range track under the pill — the same value with a second
+    // thumb. The track is retired (user request): the exact field is
+    // authoritative and the picker covers the coarse drag.
+    t.assert(open.indexOf('data-cp-range') === -1,
+      'no inline range track is rendered anywhere in the form');
+    t.assert((open.match(/data-cp-metric-picker="distanceKm"/g) || []).length === 1
+      && (open.match(/data-cp-metric-picker="elevationGain"/g) || []).length === 1,
+      'each number keeps exactly one ▾ metric picker');
+    t.assert(open.indexOf('cp-metric-pill-range') === -1,
+      'and the wrapper that held the retired track is gone');
     // An unset optional field must not acquire a value just by rendering.
-    t.assert(/data-cp-range="durationDays"[^>]*value="1"/.test(open)
-      && /data-cp-range="distanceKm"[^>]*value="0"/.test(open),
-      'an unset field parks its thumb at the start rather than inventing a number');
+    t.assert(/data-cp-field="distanceKm"[^>]*value=""/.test(open)
+      && /data-cp-field="elevationGain"[^>]*value=""/.test(open),
+      'an unset number renders empty rather than inventing one');
 
-    modal.range('distanceKm', '150');
-    t.assert(modal.control('field', 'distanceKm').value === '150',
-      'dragging the track fills the exact field in');
-    modal.input('distanceKm', '41.5');
-    t.assert(modal.control('range', 'distanceKm').value === '40',
-      'typing moves the thumb to the nearest step the track can show (40, not 41.5)');
-    modal.input('distanceKm', '3200');
-    t.assert(modal.control('range', 'distanceKm').value === '2000',
-      'a value past the track parks the thumb at its end (it is still what gets saved)');
-    modal.input('durationDays', '');
-    t.assert(modal.control('range', 'durationDays').value === '1',
-      'and emptying the field is still how the value is cleared');
+    t.assert(modal.html().indexOf('data-cp-range="distanceKm"') === -1
+      && modal.html().indexOf('data-cp-range="elevationGain"') === -1,
+      'neither number has a track left to snap a typed value to');
     // Leave the draft as this group's later steps expect to find it.
     modal.input('distanceKm', '');
     modal.input('durationDays', '');

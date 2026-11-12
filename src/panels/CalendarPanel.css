@@ -15,15 +15,6 @@
 /* The sheet is a stack of blocks (hero, view, footer): one gap owns the space
    between them so no block has to carry its own bottom margin. */
 .cp-panel { display: flex; flex-direction: column; gap: 16px; }
-.cp-data-status {
-  margin: 0 18px 4px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  color: var(--text-tertiary, #94a3b8);
-  background: rgba(148,163,184,.08);
-  font-size: 10px;
-  font-weight: 700;
-}
 
 /* ── Hero ──────────────────────────────────────────────────────────────── */
 .cp-hero {
@@ -573,35 +564,6 @@
   box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
 }
 
-/* ── The numbers: a track and an exact field, ONE value ────────────────── */
-/* A numeric field takes the whole row: the track is what a finger drags and it
-   needs the room, while the text field beside it keeps its own width for the
-   precise entry (41.5 km) the track cannot express. `1 / -1` spans however many
-   columns the auto-fit grid laid out — it never invents an implicit one. */
-.cp-field--num { grid-column: 1 / -1; }
-.cp-field--num.cp-field--num-inline { grid-column: auto; min-width: 0; }
-.cp-range-row {
-  display: flex; align-items: center; gap: 12px; min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
-}
-.cp-range {
-  flex: 1 1 auto; min-width: 0; height: 20px; margin: 0; cursor: pointer;
-  /* The one property every engine honours for a native range, and the accent
-     the Crew panel's own weight slider uses — not a hand-painted thumb. */
-  accent-color: var(--accent, #06b6d4);
-}
-/* Tabular figures so the number does not shuffle sideways as the thumb moves. */
-.cp-field--num .cp-input { flex: 0 0 88px; width: 88px; text-align: right; font-variant-numeric: tabular-nums; }
-.cp-field--num-inline .cp-range-row { gap: 8px; padding: 6px 8px; }
-.cp-field--num-inline .cp-input {
-  flex: 0 0 72px; width: 72px;
-  border-radius: 999px;
-  padding-inline: 10px;
-}
-
 /* Trip metrics row (TODO 772): Activity + distance/elevation pills side-by-side. */
 .cp-trip-metrics-row {
   grid-column: 1 / -1;
@@ -687,14 +649,9 @@
   padding: 8px;
 }
 .cp-metric-picker-pop[hidden] { display: none !important; }
-.cp-metric-pill-range { padding: 0 4px; }
-.cp-metric-pill-range .cp-range { width: 100%; }
 @media (max-width: 720px) {
   .cp-trip-metrics-row { grid-template-columns: 1fr; align-items: stretch; }
 }
-/* A thumb gets the 44px band around the track, not just the 20px groove it can
-   see (AGENTS.md §5.2). */
-@media (pointer: coarse) { .cp-range { height: 44px; } }
 .cp-form-more {
   align-self: flex-start; min-height: 34px; padding: 0 10px; cursor: pointer;
   background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 999px;
@@ -782,7 +739,6 @@
 .cp-agenda-open:focus-visible,
 .cp-daypanel-open:focus-visible,
 .cp-input:focus-visible,
-.cp-range:focus-visible,
 .cp-form-more:focus-visible,
 .cp-form-btn:focus-visible,
 .cp-cond-item:focus-visible {
@@ -927,4 +883,4 @@
   @page { margin: 12mm; }
 }
 
-.rail-sheet-wrapper.fullscreen .cp-data-status,.inspector.is-full .cp-data-status{display:none}
+
