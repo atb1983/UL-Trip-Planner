@@ -430,12 +430,10 @@ function _apTripKm(rec, fallback) {
       +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-ach-quick="cats" title="' + _t('panel.stats.jumpCats', 'Jump to the category filter') + '">\u{1F4CB} <strong>' + catMeta.list.length + '</strong> ' + _t('panel.stats.pillCats', 'Categories') + '</button>'
       +       (level ? '<span class="stats-hero-stat stats-hs-amber">\u{1F3C5} <strong>' + _esc(level) + '</strong> ' + _t('panel.stats.pillLevel', 'Level') + '</span>' : '')
       +     '</div>'
-      +     '<div class="stats-next-card">'
       +     (nearest && earnedCount < totalCount
       ?       '<div class="stats-hero-next"><b>\u{1F51C} ' + _t('panel.stats.nextAchievement', 'Next') + ':</b> ' + _esc(nLabel)
       +         '<span class="stats-hero-track"><span class="stats-hero-fill" style="width:' + nPct + '%;"></span></span></div>'
       :       '<div class="stats-hero-next stats-hero-next-max">\u{1F3C6} ' + _t('panel.stats.maxLevel', 'All achievements unlocked!') + '</div>')
-      +     '</div>'
       +   '</div>'
       + '</div>'
       + '<div class="panel-overflow-wrap" id="achievements-overflow-wrap">'
@@ -481,7 +479,7 @@ function _apTripKm(rec, fallback) {
       var bd = badges[bi];
       var cardCls = bd.earned ? 'stats-badge-card earned' : 'stats-badge-card locked';
       var statusCls = bd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
-      var statusText = bd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
+      var statusText = bd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked');
       var catInfo = _catInfo(bd.cat);
       // The card's visible progress bar is invisible to a screen reader unless
       // the name says it: it heard "Century Club — Locked" over a card reading
@@ -524,7 +522,7 @@ function _apTripKm(rec, fallback) {
     for (var li = 0; li < badges.length; li++) {
       var lbd = badges[li];
       var lstatusCls = lbd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
-      var lstatusText = lbd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
+      var lstatusText = lbd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked');
       // Grid parity for the LIST: a locked row keeps its own emblem (the status
       // cell already says Locked) and states its progress in the name, because
       // the list shows no progress bar at all.
@@ -533,8 +531,8 @@ function _apTripKm(rec, fallback) {
         + (lProg ? ', ' + lProg.cur + ' / ' + lProg.target + ' ' + lProg.unit : '');
       html += '<tr class="stats-badge-list-row trip-item-clickable" data-badge-idx="' + li + '" data-cat="' + (lbd.cat || 'milestone') + '" data-badge-name="' + _esc(lbd.name || lbd.id) + '" data-badge-desc="' + _esc(lbd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(lAria) + '">'
         + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + (lbd.emoji || '\u{1F512}') + '</div><div class="stats-trip-name">' + _esc(lbd.name || lbd.id) + '</div></div></td>'
-        + '<td><span class="stats-badge-cat-tag" style="position:static;">' + _esc(_catInfo(lbd.cat).label) + '</span></td>'
-        + '<td><div class="stats-badge-desc" style="-webkit-line-clamp:1;">' + _esc(lbd.desc || '') + '</div></td>'
+        + '<td><span class="stats-badge-cat-tag">' + _esc(_catInfo(lbd.cat).label) + '</span></td>'
+        + '<td><div class="stats-badge-desc">' + _esc(lbd.desc || '') + '</div></td>'
         + '<td><div class="' + lstatusCls + '">' + lstatusText + '</div></td>'
         + '</tr>';
     }
