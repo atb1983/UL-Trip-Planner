@@ -334,7 +334,8 @@
     }
   }
 
-  /* Temperature — the focal readout: Sora, larger, tabular. */
+  /* Temperature — the focal readout: Sora, larger, tabular. Grade colours
+     mirror ForecastWidget hero temps (fc-grade-*). */
   #shell-topbar .topbar-weather-pill #tw-temp {
     font-family: 'Sora', -apple-system, BlinkMacSystemFont, sans-serif !important;
     font-size: 12px !important;
@@ -343,6 +344,14 @@
     color: #f8fafc !important;
     white-space: nowrap !important;
   }
+  #shell-topbar .topbar-weather-pill #tw-temp.fc-grade-freezing { color: #93c5fd !important; }
+  #shell-topbar .topbar-weather-pill #tw-temp.fc-grade-cold { color: #67e8f9 !important; }
+  #shell-topbar .topbar-weather-pill #tw-temp.fc-grade-mild { color: #6ee7b7 !important; }
+  #shell-topbar .topbar-weather-pill #tw-temp.fc-grade-warm { color: #ffffff !important; }
+  #shell-topbar .topbar-weather-pill #tw-temp.fc-grade-hot { color: #facc15 !important; }
+  #shell-topbar .topbar-weather-pill #tw-temp.fc-grade-warn { color: #fb923c !important; }
+  #shell-topbar .topbar-weather-pill #tw-temp.fc-grade-severe { color: #ef4444 !important; }
+  #shell-topbar .topbar-weather-pill #tw-temp.fc-grade-extreme { color: #dc2626 !important; }
 
   /* The condition emoji (user request 2026-11): a system-font glyph renders
      smaller than the 11px stroked SVG it replaced at the same font-size, so it

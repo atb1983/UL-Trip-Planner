@@ -753,6 +753,33 @@ function _fillTopbarSunTimes(weatherPill) {
   }
 }
 
+function _topbarTempGradeClass(t) {
+  if (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function') {
+    try { return window.forecastTempGrade(t) || 'mild'; } catch (_) { /* fall through */ }
+  }
+  if (typeof t !== 'number' || !isFinite(t)) return 'mild';
+  if (t <= 0) return 'freezing';
+  if (t <= 8) return 'cold';
+  if (t <= 14) return 'mild';
+  if (t <= 30) return 'warm';
+  if (t <= 34) return 'hot';
+  if (t <= 36) return 'warn';
+  if (t <= 38) return 'severe';
+  return 'extreme';
+}
+
+function _applyTopbarTempGrade(tempEl, tempValue) {
+  if (!tempEl) return;
+  var grade = _topbarTempGradeClass(tempValue);
+  if (tempEl.classList && typeof tempEl.classList.remove === 'function') {
+    ['fc-grade-freezing','fc-grade-cold','fc-grade-mild','fc-grade-warm','fc-grade-hot','fc-grade-warn','fc-grade-severe','fc-grade-extreme']
+      .forEach(function (c) { try { tempEl.classList.remove(c); } catch (_) {} });
+    try { tempEl.classList.add('fc-grade-' + grade); } catch (_) {}
+  } else if (typeof tempEl.setAttribute === 'function') {
+    tempEl.setAttribute('class', 'fc-grade-' + grade);
+  }
+}
+
 // Fill the pill's current temperature + sync label (user request: the live
 // pill showed '—°' forever). Self-contained: fetches getCurrentWeather via
 // the same cachedRpc seam the widgets use (deduped by the method TTL) and
@@ -778,6 +805,7 @@ function _fetchTopbarCurrentTemp(weatherPill) {
         if (!tempEl) return;
         var tempTxt = Math.round(data.temp) + '°';
         tempEl.textContent = tempTxt;
+        _applyTopbarTempGrade(tempEl, data.temp);
         // The glyph states the same reading the number does: the condition
         // emoji for THIS observation, so a rainy 15° and a clear 15° never
         // wear the same icon.
@@ -902,6 +930,12 @@ function _renderTopbarWeatherState(container) {
     weatherPill.setAttribute('data-w-state', 'live');
     weatherPill.innerHTML = '<span class="tw-temp-ico" aria-hidden="true">' + TOPBAR_WEATHER_EMOJI_DEFAULT + '</span>' +
       '<span id="tw-temp">—°</span>';
+  } else {
+    var _twPlaceholder = weatherPill.querySelector('#tw-temp');
+    if (_twPlaceholder && !/\d/.test(String(_twPlaceholder.textContent || '')) && _twPlaceholder.classList) {
+      ['fc-grade-freezing','fc-grade-cold','fc-grade-mild','fc-grade-warm','fc-grade-hot','fc-grade-warn','fc-grade-severe','fc-grade-extreme']
+        .forEach(function (c) { try { _twPlaceholder.classList.remove(c); } catch (_) {} });
+    }
   }
   // Keep the pill out of sight until it holds a real reading; the fetch below
   // unhides it (and a later location change resets it to the placeholder).
@@ -941,6 +975,8 @@ function globalRefreshTopbarData(cfg) {
         var tempEl = document.querySelector('#topbar-weather #tw-temp');
         if (tempEl) {
           tempEl.textContent = cfg.temperature;
+          var _twRaw = parseFloat(String(cfg.temperature).replace(/[^\d.+-]/g, ''));
+          if (isFinite(_twRaw)) _applyTopbarTempGrade(tempEl, _twRaw);
           var tempPill = document.querySelector('#topbar-weather');
           if (tempPill) {
             tempPill.hidden = false;
