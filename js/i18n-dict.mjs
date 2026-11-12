@@ -2140,6 +2140,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.seg.deadweightLocked': 'Dead weight unlocks once you confirm the pack',
     'widget.gearpack.seg.summaryLocked': 'Summary unlocks once you finish the trip',
     'widget.gearpack.modal.title': 'Gear Checklist',
+    // One line stating what the checklist is for, shown beside the title.
+    'widget.gearpack.modal.subtitle': 'What you carry on this trip \u2014 packed, worn and weighed.',
 
     'widget.gearpack.strategy.chipAria': 'Pack strategy: {mode}',
     'widget.gearpack.strategy.menu': 'Pack strategy options',
@@ -12682,6 +12684,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.seg.deadweightLocked': 'El peso muerto se activa al confirmar la mochila',
     'widget.gearpack.seg.summaryLocked': 'El resumen se activa al terminar el viaje',
     'widget.gearpack.modal.title': 'Lista de equipo',
+    'widget.gearpack.modal.subtitle': 'Lo que llevas en este viaje \u2014 preparado, puesto y pesado.',
 
     'widget.gearpack.strategy.chipAria': 'Estrategia de mochila: {mode}',
     'widget.gearpack.strategy.menu': 'Opciones de estrategia de mochila',
