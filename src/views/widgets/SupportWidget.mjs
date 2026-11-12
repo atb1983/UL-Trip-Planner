@@ -150,6 +150,8 @@
   if (typeof window !== 'undefined') {
     window.mountSupportWidget = mountSupportWidget;
     window.unmountSupportWidget = unmountSupportWidget;
+    window.openSupportQrModal = openSupportQrModal;
+    window.globalOpenSupportQrModal = openSupportQrModal;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       if (!window.WidgetRegistry.has('Support')) {
         window.WidgetRegistry.register('Support', {

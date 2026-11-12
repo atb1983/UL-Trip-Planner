@@ -4278,6 +4278,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.supportFull.qrImgAlt': 'Buy Me a Coffee QR code for Trip Dialed',
     'widget.supportFull.qrOpen': 'Open Buy Me a Coffee',
     // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
+    'shell.footer.support': 'Support the app',
     'shell.footer.report': 'Report issue or feature',
     // Shell footer chrome — build-mode chip (ChromeMounts.mjs): the
     // Production / Development word next to the build version.
@@ -14519,6 +14520,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.supportFull.qrImgAlt': 'Código QR de Buy Me a Coffee para Trip Dialed',
     'widget.supportFull.qrOpen': 'Abrir Buy Me a Coffee',
     // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
+    'shell.footer.support': 'Apoyar la app',
     'shell.footer.report': 'Reportar un problema o sugerir una función',
     // Shell footer chrome — chip de modo de compilación (ChromeMounts.mjs):
     // la palabra Producción / Desarrollo junto a la versión.

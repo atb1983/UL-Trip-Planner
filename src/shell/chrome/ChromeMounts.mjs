@@ -3335,6 +3335,16 @@ function globalMountFooter(container) {
     const safeReportLabel = String(reportLabel)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    let supportLabel = 'Support the app';
+    try {
+      if (window.globalT && typeof window.globalT === 'function') {
+        const localized = window.globalT('shell.footer.support');
+        if (localized && localized !== 'shell.footer.support') supportLabel = localized;
+      }
+    } catch (_) { /* best-effort */ }
+    const safeSupportLabel = String(supportLabel)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     // Night-mode toggle state + label (user request, Off/On/Auto): the
     // footer cycle button reflects the persisted td_night_mode mode —
     // label names the mode (aria-pressed stays the EFFECTIVE state, so
@@ -3492,6 +3502,12 @@ function globalMountFooter(container) {
             <span class="footer-build-mode" data-build-mode="${_buildMode}" data-i18n="${_buildModeKey}">${safeBuildModeLabel}</span>
           </span>
           <span class="footer-divider" aria-hidden="true"></span>
+          <button type="button" class="footer-support" id="footer-support"
+            title="${safeSupportLabel}" aria-label="${safeSupportLabel}"
+            data-i18n-title="shell.footer.support" data-i18n-aria-label="shell.footer.support">
+            <span aria-hidden="true">☕</span>
+            <span data-i18n="shell.footer.support">${safeSupportLabel}</span>
+          </button>
           <button type="button" class="footer-report" id="footer-report"
             title="${safeReportLabel}" aria-label="${safeReportLabel}"
             data-i18n-title="shell.footer.report" data-i18n-aria-label="shell.footer.report">
@@ -3507,6 +3523,24 @@ function globalMountFooter(container) {
     // replaces the button node, so a fresh listener here is safe (no
     // accumulation). Best-effort guard mirrors the topbar pill wiring —
     // the shell test sandbox's mock DOM lacks addEventListener.
+    try {
+      const supportBtn = container.querySelector('#footer-support');
+      if (supportBtn) {
+        supportBtn.addEventListener('click', function () {
+          try {
+            if (typeof window.openSupportQrModal === 'function') {
+              window.openSupportQrModal();
+              return;
+            }
+            if (typeof window.globalOpenSupportQrModal === 'function') {
+              window.globalOpenSupportQrModal();
+              return;
+            }
+          } catch (_) { /* fall through */ }
+          try { window.open('https://www.buymeacoffee.com/atb1983', '_blank', 'noopener,noreferrer'); } catch (_) {}
+        });
+      }
+    } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
     try {
       const reportBtn = container.querySelector('#footer-report');
       if (reportBtn) {
