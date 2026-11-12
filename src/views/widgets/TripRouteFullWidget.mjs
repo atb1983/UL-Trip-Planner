@@ -676,6 +676,14 @@
       var now = _checkinState(data) || state;
       var legs = Array.isArray(stats.legs) ? stats.legs : [];
       var resupplyIds = {};
+      var draft = null;
+      try { draft = _readDraftForRoute(); } catch (_) { draft = null; }
+      var startMs = 0;
+      var startIso = (data && data.startDate) || (draft && draft.startDate) || '';
+      try { if (startIso) { var _sd = new Date(startIso); if (!isNaN(_sd.getTime())) startMs = _sd.getTime(); } } catch (_) { startMs = 0; }
+      var totalKm = (typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) ? stats.dist : 0;
+      var totalSec = (typeof stats.duration === 'number' && isFinite(stats.duration) && stats.duration > 0) ? stats.duration : 0;
+      if (!totalSec && totalKm > 0) totalSec = (totalKm / 4.5) * 3600; // rough walking pace fallback for ETA estimate
       try {
         var rKey = _routeKey(data);
         if (WC && typeof WC.resupplyStopIds === 'function' && window.localStorage) {
@@ -694,6 +702,25 @@
           : (doneMark ? '✓ ' + _t('widget.tripRoute.checkedIn', 'Checked in') : '');
         var metaParts = [];
         if (typeof legs[i] === 'number') metaParts.push((Math.round(legs[i] * 10) / 10) + ' km');
+        // Timed stop context when data exists: planned start at first stop and
+        // estimated arrival/return times for subsequent stops when start+distance
+        // and duration/pace are known (best-effort, labeled by position).
+        if (startMs > 0) {
+          if (i === 0) {
+            try {
+              var _stLbl = new Date(startMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+              metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + _stLbl);
+            } catch (_) {}
+          } else if (typeof legs[i] === 'number' && totalKm > 0 && totalSec > 0) {
+            try {
+              var frac = Math.max(0, Math.min(1, legs[i] / totalKm));
+              var etaMs = startMs + frac * totalSec * 1000;
+              var _etaLbl = new Date(etaMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+              var _isLastRow = (i === wps.length - 1);
+              metaParts.push((_isLastRow ? _t('widget.activeTrip.route.plannedReturnShort', 'Return') : 'ETA') + ' ~ ' + _etaLbl);
+            } catch (_) {}
+          }
+        }
         if (resupplyIds[String(pid)] || resupplyIds['wp-' + i]) metaParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
         if (wps[i] && (wps[i].type === 'camp' || wps[i].kind === 'camp' || wps[i].isCamp === true || wps[i].camp === true)) metaParts.push('⛺ ' + _t('widget.activeTrip.route.camp', 'Camp'));
         var meta = metaParts.length ? metaParts.join(' · ') : (_wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates'));
