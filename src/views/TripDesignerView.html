@@ -8702,7 +8702,12 @@
      the platform answers with a boxed hex code. grayscale() keeps the colour
      sticker from shouting without changing which glyph is requested.
      The Recommended chip is exempt — it is the one the row points at. */
-  .td-when-segments .td-when-chip:not(.td-when-chip-rec) {
+  /* …but NEVER the SELECTED chip: the ✓ badge is this element's own ::after,
+     so the filter desaturated the green selection check to grey (user report:
+     "the checkmark when it is selected should be green"). The quieting is for
+     the unselected chips' glyphs, not for the one the user just pressed — and
+     the pressed chip also comes back to full opacity. */
+  .td-when-segments .td-when-chip:not(.td-when-chip-rec):not([aria-pressed="true"]) {
     filter: grayscale(1);
     opacity: .85;
   }

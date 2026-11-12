@@ -1444,6 +1444,13 @@ async function runTests() {
     // future density pass can't silently shrink them below threshold.
     t.assert(/\.td-when-chip \{[\s\S]*?min-height: 44px/.test(htmlSrc),
       'when chips keep 44px touch targets');
+    // The ✓ badge is the chip's own ::after, so the absolute-positioned check
+    // was desaturated with its (unselected) label glyphs — the selected chip
+    // showed a GREY check instead of the green one (user report: "the checkmark
+    // when it is selected should be green"). The quieting must skip the pressed
+    // chip.
+    t.assert(/\.td-when-segments \.td-when-chip:not\(\.td-when-chip-rec\):not\(\[aria-pressed="true"\]\)/.test(htmlSrc),
+      'the selected When chip is exempt from the grayscale quieting, so its ✓ stays green');
     t.assert(/\.td-location-pill \{[\s\S]*?min-height: 48px/.test(htmlSrc),
       'location pills keep 48px touch targets');
     t.assert(/\.td-detail-pill \{[\s\S]*?min-height: 44px/.test(htmlSrc),
