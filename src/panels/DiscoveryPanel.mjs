@@ -919,16 +919,11 @@
       _buildHeroBanner(places, heroActions, overflowHtml) +
       '</div>';
 
-    // Cancel (✕) button lets the user dismiss the scan overlay while the
-    // search runs. role="status"/aria-live live on the TEXT element (the
-    // only node whose content changes) so the button is not announced as
-    // part of a live region (AGENTS.md §5.2).
-    var searchOverlayHtml = '<div class="disc-search-overlay" id="disc-search-overlay">' +
-        '<button type="button" class="disc-search-overlay-cancel" id="disc-search-overlay-cancel" aria-label="' + _discT('panel.discovery.cancelSearch', 'Cancel discovery search') + '" title="' + _discT('panel.discovery.cancelSearch', 'Cancel discovery search') + '"><span aria-hidden="true">✕</span></button>' +
-        '<div class="disc-search-overlay-spinner" aria-hidden="true"></div>' +
-        '<div class="disc-search-overlay-text" id="disc-search-overlay-text" role="status" aria-live="polite">' + _discT('panel.discovery.searching', 'Discovering nearby spots…') + '</div>' +
-        '<div class="disc-search-overlay-sub" id="disc-search-overlay-sub">' + _discT('panel.discovery.searchingSub', 'Scanning peaks, lakes, campsites &amp; more') + '</div>' +
-      '</div>';
+    // No full-window overlay: the manual scan reports in the same bottom-right
+    // progress pill as the home-change background scan (user request: hide the
+    // overlay). Kept as an empty slot so the surrounding returns stay one
+    // expression, not a second markup path.
+    var searchOverlayHtml = '';
 
     // No home base set — show a dedicated prompt to set one.
     if (!hasHome) {
@@ -2034,28 +2029,6 @@
     console.warn(prefix + ' ' + landmarks.length + ' item(s) — image:' + withImage + ' desc:' + withDesc + ' wiki:' + withWiki + ' | ' + sample);
   }
 
-  /** Hide the search overlay and undo the full-window reparent. When shown,
-   *  the overlay is moved to document.body (+ .disc-search-overlay--fullwindow)
-   *  so it covers the whole window instead of the inspector sheet. On hide:
-   *   • if mount() re-rendered the panel, the slot holds a fresh overlay node
-   *     — drop the stale reparented one;
-   *   • otherwise (empty/error/offline path, no re-render) return it to its
-   *     original slot parent so the DOM stays consistent. */
-  function _hideSearchOverlay(overlay, slotEl) {
-    if (!overlay) return;
-    overlay.style.display = 'none';
-    overlay.classList.remove('disc-search-overlay--fullwindow');
-    if (typeof document === 'undefined' || !document.body || overlay.parentNode !== document.body) return;
-    if (slotEl && slotEl.isConnected && slotEl.querySelector('#disc-search-overlay')) {
-      overlay.remove();
-    } else if (overlay._discOriginalParent && overlay._discOriginalParent.isConnected) {
-      overlay._discOriginalParent.appendChild(overlay);
-      overlay._discOriginalParent = null;  // hygiene — don't retain the ref until the next show
-    } else {
-      overlay.remove();
-    }
-  }
-
   function mount(slotEl, props) {
     _mountedSlotEl = slotEl;
     if (_setlocStop) { _setlocStop(); _setlocStop = null; }  // clean up orphaned polling from previous mounts
@@ -2453,28 +2426,9 @@
         // Get scan radius (stored selection is authoritative; pill text is display-only)
         var radiusM = (_readDiscoveryRadius() || 50) * 1000;
 
-        // Show loading overlay — blocks all panel interaction. Reparent to
-        // document.body + .disc-search-overlay--fullwindow so the overlay
-        // covers the WHOLE window: the full panel sits inside the inspector
-        // sheet, whose transform/backdrop-filter ancestors create a
-        // containing block that would otherwise trap a position:fixed child.
-        var overlay = slotEl.querySelector('#disc-search-overlay');
-        if (overlay) {
-          overlay._discOriginalParent = overlay.parentNode;
-          if (document.body && overlay.parentNode !== document.body) {
-            document.body.appendChild(overlay);
-          }
-          overlay.classList.add('disc-search-overlay--fullwindow');
-          overlay.style.display = 'flex';
-          // Per-search cancel state lives on the NODE (not a closure) so the
-          // once-attached cancel listener (dataset.discCancelWired guard)
-          // always reads the CURRENT search's flag/timer — repeated
-          // cancel→search cycles reuse this node without a re-render.
-          overlay._discCancelled = false;
-          overlay._discProgressTimer = null;
-        }
-        var overlayText = slotEl.querySelector('#disc-search-overlay-text');
-        var overlaySub = slotEl.querySelector('#disc-search-overlay-sub');
+        // Progress reports in the bottom-right pill the background home-base
+        // scan already uses; nothing covers the panel any more.
+        _showBgScanProgress(_discT('panel.discovery.searching', 'Discovering nearby spots…'));
 
         // Animate progress messages while searching
         // Localized: these overwrite the overlay's own text every 1.8 s, so a
@@ -2488,50 +2442,22 @@
         var _progressIdx = 0;
         var _progressTimer = setInterval(function () {
           var step = progressSteps[_progressIdx % progressSteps.length];
-          if (overlayText) overlayText.textContent = step.t;
-          if (overlaySub) overlaySub.textContent = step.s;
+          _showBgScanProgress(step.t);
           _progressIdx++;
         }, 1800);
-        if (overlay) overlay._discProgressTimer = _progressTimer;
 
         _beginManualScan(slotEl);
-
-        // Cancel (✕): dismiss the overlay, stop the progress messages, and
-        // abandon the scan. The in-flight RPC cannot be aborted from outside
-        // (API.rpc owns its AbortController), so once the node's _discCancelled
-        // flips any eventual result is DROPPED — no merge, no toast, no
-        // remount — and retries stop. Attach ONCE per node (dataset guard):
-        // cancelled searches don't re-render, so the same overlay node is
-        // reused by later searches and must not stack listeners.
-        var cancelBtn = overlay ? overlay.querySelector('#disc-search-overlay-cancel') : null;
-        if (cancelBtn && !cancelBtn.dataset.discCancelWired) {
-          cancelBtn.dataset.discCancelWired = '1';
-          cancelBtn.addEventListener('click', function () {
-            if (!overlay || overlay._discCancelled) return;
-            overlay._discCancelled = true;
-            if (overlay._discProgressTimer) { clearInterval(overlay._discProgressTimer); overlay._discProgressTimer = null; }
-            _hideSearchOverlay(overlay, slotEl);
-            _endManualScan(slotEl);
-            if (typeof globalShowToast === 'function') globalShowToast(_dt('toast.discovery.searchCancelled','Search cancelled.'), 'info');
-          });
-        }
 
         if (window.API && typeof window.API.rpc === 'function') {
           // Retry wrapper — intermittent NetworkErrors from Vite HMR or
           // server restart shouldn't kill the entire discovery scan.
           function _rpcWithRetry(attempt) {
-            if (overlay && overlay._discCancelled) {
-              // Cancelled — reject immediately instead of firing a fresh
-              // request (also covers cancel during the 1200ms retry backoff).
-              return Promise.reject(new Error('Discovery search cancelled'));
-            }
             return window.API.rpc('fetchNearbyLocations', home.lat, home.lon, true, radiusM, 'all')
               .catch(function (err) {
-                if (overlay && overlay._discCancelled) { throw err; }  // user cancelled — stop retrying, outer catch drops silently
                 if (attempt < 2 && err && err.name === 'TypeError' && err.message && err.message.indexOf('NetworkError') !== -1) {
                   // Clear progress timer so the retry message isn't overwritten
                   if (_progressTimer) { clearInterval(_progressTimer); _progressTimer = null; }
-                  if (overlaySub) overlaySub.textContent = _discT('panel.discovery.retrying', 'Connection hiccup — retrying…') + ' (' + (attempt + 1) + '/2)';
+                  _showBgScanProgress(_discT('panel.discovery.retrying', 'Connection hiccup — retrying…') + ' (' + (attempt + 1) + '/2)');
                   return new Promise(function (resolve) { setTimeout(resolve, 1200); })
                     .then(function () { return _rpcWithRetry(attempt + 1); });
                 }
@@ -2540,11 +2466,10 @@
           }
           _rpcWithRetry(0)
             .then(function (landmarks) {
-              if (overlay && overlay._discCancelled) return;  // user cancelled — drop the result
               _logDiscoveryResult('[DiscoveryPanel] search fetchNearbyLocations →', landmarks);
               if (!landmarks || !landmarks.length) {
                 if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No landmarks found nearby.', 'info');
-                _hideSearchOverlay(overlay, slotEl);
+                _hideBgScanProgress();
                 _endManualScan(slotEl);
                 return;
               }
@@ -2567,13 +2492,12 @@
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
             })
             .catch(function (err) {
-              if (overlay && overlay._discCancelled) return;  // user cancelled — no failure toast after dismissal
               console.warn('[DiscoveryPanel] Search failed:', err && err.message || err);
               if (typeof globalShowToast === 'function') globalShowToast('⚠️ Discovery failed — check your connection.', 'warning');
             })
             .finally(function () {
               if (_progressTimer) clearInterval(_progressTimer);
-              _hideSearchOverlay(overlay, slotEl);
+              _hideBgScanProgress();
               _endManualScan(slotEl);
             });
         } else {
