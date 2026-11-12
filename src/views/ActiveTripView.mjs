@@ -10410,9 +10410,11 @@ function atHydrateDeployBtn(canvas) {
   // and deliberately not from `atFooterReviewPending`: that predicate answers
   // "is any optional still owed", which is exactly when the chip must be ON
   // screen, so standing down on it would hide the cluster whenever it had
-  // something to say. The hazard case needs no branch here either: all three
-  // pills already stand down for an unacknowledged hazard, so the count — and
-  // with it the chip — falls to zero on its own.
+  // something to say. The HAZARD gate is the one case it stands down for: while
+  // a serious advisory is unacknowledged the footer's only instruction is
+  // REVIEW HAZARDS & CONTINUE, and the checks list would repeat that same
+  // hazard as its required row beside it (user request 2026-11-12: "hide the
+  // pre-departure checks").
   var openChecks = (showWarn ? 1 : 0) + (showGearBtn ? 1 : 0) + (showMealBtn ? 1 : 0);
   // The NAMES of what is owed, in the list's own order (warnings → meals →
   // gear). Not a fourth rule: each name is emitted by the predicate that owns
@@ -10427,7 +10429,12 @@ function atHydrateDeployBtn(canvas) {
   // node and the open list can never state two different remains.
   var checksCountEl = canvas.querySelector('[data-bind="at-predep-checks-count"]');
   if (checksChip) {
-    var showChecks = state === 'pre-deploy' && openChecks > 0;
+    // The blocking hazard gate OWNS the footer: the checks chip (and the list
+    // it opens) stands down until the serious advisory is acknowledged, then
+    // returns. `redPending` is the SAME reading the hazard CTA and the hint
+    // icon use, so the chip cannot disagree with either.
+    var hazardGateOwnsFooter = state === 'pre-deploy' && redPending;
+    var showChecks = state === 'pre-deploy' && openChecks > 0 && !hazardGateOwnsFooter;
     if (checksCountEl && typeof checksCountEl.textContent !== 'undefined') {
       checksCountEl.textContent = showChecks ? atPredepChecksCountText(checksSub) : '';
     }

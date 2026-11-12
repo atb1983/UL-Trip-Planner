@@ -21984,9 +21984,17 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
       chip: chip, panel: panel,
     };
     els.deploy.classList = { add: function () {}, remove: function () {}, contains: function () { return false; } };
+    // The hint row is a real element in the DOM: atHydrateDeployBtn reads and
+    // writes attributes and `style.cursor` on it. The mock used to omit both,
+    // so the group threw before it reached the checks assertions below.
     const hint = {
       _subs: {},
+      _attrs: {},
+      style: {},
       classList: { toggle: function () {}, remove: function () {} },
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      removeAttribute: function (n) { delete this._attrs[n]; },
+      getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
       querySelector: function (sel) { if (!this._subs[sel]) this._subs[sel] = { textContent: '' }; return this._subs[sel]; },
     };
     const canvas = {
@@ -22102,6 +22110,27 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
     'and the chip\u2019s names are cleared, so no stale review is left named in the DOM');
   const c4 = run({ tripState: 'active' });
   tester.assert(c4._els.chip.style.display === 'none', 'a live trip shows no pre-departure checks');
+
+  // 3e. The blocking hazard gate owns the footer (user request 2026-11-12:
+  //     "hide the pre-departure checks"): while a serious advisory is
+  //     unacknowledged, the only instruction is REVIEW HAZARDS & CONTINUE —
+  //     the checks chip and the list it controls stand down with it, then
+  //     return once the hazard is acknowledged.
+  // Bare identifier calls inside the view resolve on the SANDBOX context, not
+  // on `window` (same reason the footer groups stub `sb`): stub the context,
+  // and window too so a bridged call sees the same answer.
+  const hazTargets = [sandbox, w].filter(function (t) { return t && typeof t === 'object'; });
+  const origHazardsNeedAck = hazTargets.map(function (t) { return t.atHazardsNeedAcknowledgement; });
+  hazTargets.forEach(function (t) { t.atHazardsNeedAcknowledgement = function () { return true; }; });
+  const c5 = run({});
+  tester.assert(c5._els.chip.style.display === 'none' && c5._els.chip._hidden === true,
+    'an unacknowledged serious hazard hides the checks chip (got display "' + c5._els.chip.style.display + '")');
+  tester.assert(c5._els.panel._hidden === true,
+    'and its list is closed with the chip, so no orphan panel is left in the footer');
+  hazTargets.forEach(function (t, i) { t.atHazardsNeedAcknowledgement = origHazardsNeedAck[i]; });
+  const c6 = run({});
+  tester.assert(c6._els.chip.style.display === '',
+    'acknowledging the hazard brings the checks chip back');
 
   // 4. COPY — the two sentence bugs this change also fixes, and the ES side.
   tester.assert(dictSrc.indexOf('Hidratation') === -1,
