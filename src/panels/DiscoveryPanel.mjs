@@ -205,6 +205,34 @@
     return fallback;
   }
 
+  // ══ Quick filters (Discovery) ══════════════════════════════════════════
+  // ONE persisted object read by the pill, the menu rows and the visibility
+  // pass. "Nearby" compares against the SCAN radius through
+  // _readDiscoveryRadius() at call time, so the filter follows that setting
+  // instead of keeping a second copy of it.
+  var DISC_QUICK_KEY = 'td_disc_quick_filters';
+  var DISC_QUICK_KEYS = ['nearby', 'saved', 'photo'];
+  var DISC_QUICK = { nearby: false, saved: false, photo: false };
+  function _readDiscQuickFilters() {
+    try {
+      var raw = window.localStorage.getItem(DISC_QUICK_KEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      for (var i = 0; i < DISC_QUICK_KEYS.length; i++) {
+        DISC_QUICK[DISC_QUICK_KEYS[i]] = !!(saved && saved[DISC_QUICK_KEYS[i]]);
+      }
+    } catch (_) {}
+  }
+  function _writeDiscQuickFilters() {
+    try { window.localStorage.setItem(DISC_QUICK_KEY, JSON.stringify(DISC_QUICK)); } catch (_) {}
+  }
+  function _discFilterCount() {
+    var n = 0;
+    for (var i = 0; i < DISC_QUICK_KEYS.length; i++) if (DISC_QUICK[DISC_QUICK_KEYS[i]]) n++;
+    return n;
+  }
+  _readDiscQuickFilters();
+
   // ═════════════════════════════════════════════════════════════════════
   // Helpers
   // ═════════════════════════════════════════════════════════════════════
@@ -311,6 +339,37 @@
   function _distAttr(p) {
     var d = p ? p.dist : null;
     return (d != null && isFinite(d)) ? d : 999;
+  }
+
+  /** Apply the quick filters to every row copy. It only ADDS a class (styled
+   *  `display:none !important`), so it composes with the search + category
+   *  filters, which own the inline `display` value. */
+  function _applyDiscQuickFilters(slotEl) {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var radius = _readDiscoveryRadius();
+    var rows = slotEl.querySelectorAll('.disc-card-item');
+    for (var i = 0; i < rows.length; i++) {
+      var el = rows[i];
+      if (!el || !el.classList) continue;
+      var hide = false;
+      if (DISC_QUICK.nearby) {
+        var d = parseFloat(el.getAttribute('data-dist'));
+        if (!isFinite(d) || d > radius) hide = true;
+      }
+      if (!hide && DISC_QUICK.saved && el.getAttribute('data-saved') !== '1') hide = true;
+      if (!hide && DISC_QUICK.photo && el.getAttribute('data-photo') !== '1') hide = true;
+      if (hide) el.classList.add('disc-quick-hidden');
+      else el.classList.remove('disc-quick-hidden');
+    }
+  }
+
+  function _discFilterItemHtml(key, ico, label, extraHtml) {
+    var on = !!DISC_QUICK[key];
+    return '<div class="disc-filter-item' + (on ? ' active' : '') + '" data-disc-filter="' + key + '" role="checkbox" aria-checked="' + on + '" tabindex="0">'
+      + '<span class="disc-filter-name">' + ico + ' ' + _esc(label) + '</span>'
+      + (extraHtml || '')
+      + '<span class="disc-filter-chk">' + (on ? '☑' : '◻') + '</span>'
+      + '</div>';
   }
 
   function _readDiscSortOrder() {
@@ -695,6 +754,19 @@
   function _buildToolbar(places) {
     var chips = '<div class="disc-cat-chips disc-toolbar-filters" role="group" aria-label="' + _esc(_discT('panel.discovery.categoryFilter', 'Category filter')) + '">' +
       _buildCatChipsInnerHtml(places) + '</div>';
+    // Quick filters, to the right of the search (user request). The rows are
+    // the filters this feed actually has: distance (the SCAN radius, read
+    // live), saved state and photo presence.
+    var filterHtml = '<div class="disc-filter-wrap" id="disc-filter-wrap">' +
+      '<button type="button" class="disc-filter-pill" id="disc-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _esc(_discT('panel.discovery.quickFilters', 'Quick filters')) + '" aria-label="' + _esc(_discT('panel.discovery.quickFilters', 'Quick filters')) + '">⚡ ' + _esc(_discT('panel.discovery.filters', 'Filters')) +
+      '<span class="disc-filter-badge" id="disc-filter-badge"' + (_discFilterCount() > 0 ? '' : ' hidden') + '>' + _discFilterCount() + '</span></button>' +
+      '<div class="disc-filter-menu" id="disc-filter-menu" role="group" aria-label="' + _esc(_discT('panel.discovery.quickFilters', 'Quick filters')) + '" hidden>' +
+        _discFilterItemHtml('nearby', '📍', _discT('panel.discovery.filterNearby', 'Nearby only'),
+          '<span class="disc-filter-thr-wrap"><span aria-hidden="true">≤</span><span class="disc-filter-thr-val">' + _readDiscoveryRadius() + '</span><span class="disc-filter-unit">km</span></span>') +
+        _discFilterItemHtml('saved', '⭐', _discT('panel.discovery.filterSaved', 'Saved only')) +
+        _discFilterItemHtml('photo', '📷', _discT('panel.discovery.filterPhoto', 'With photo')) +
+      '</div>' +
+    '</div>';
     // No select-all here: it is a bulk-selection control, so it lives in the
     // bulk bar with the count and the actions it applies to.
     return '<div class="disc-toolbar disc-toolbar-combined">' +
@@ -704,6 +776,7 @@
         '<input class="search-input-canonical" type="text" id="disc-filter-input" placeholder="' + _esc(S.t('panel.discovery.search', 'Filter discovered locations…')) + '" aria-label="' + _esc(S.t('panel.discovery.search', 'Filter discovered locations…')) + '">' +
         '<button type="button" class="disc-search-clear" id="disc-filter-input-clear" aria-label="' + _esc(_discT('panel.discovery.clearSearch', 'Clear search')) + '" style="display:none">✕</button>' +
       '</div>' +
+      filterHtml +
     '</div>';
   }
 
@@ -737,7 +810,7 @@
       chkClass: 'panel-card-chk',
       cardClass: 'disc-card',
       cardItemClass: 'disc-card-item',
-      extraAttrs: ' data-dist="' + _distAttr(p) + '" data-saved="' + (p.saved ? '1' : '0') + '"',
+      extraAttrs: ' data-dist="' + _distAttr(p) + '" data-saved="' + (p.saved ? '1' : '0') + '" data-photo="' + (p.image ? '1' : '0') + '"',
       topBadgesHtml: p.saved ? '<div class="panel-card-badge panel-card-badge--saved"><span aria-hidden="true">⭐</span></div>' : ''
     });
   }
@@ -750,7 +823,7 @@
     var thumbStyle = hasImg ? ' style="background-image:url(\'' + _escUrl(imgSrc) + '\')"' : '';
     var thumbContent = hasImg ? '' : ico;
 
-    return '<tr class="disc-card-item" data-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-dist="' + _distAttr(p) + '" data-id="' + (p.id || '') + '">' +
+    return '<tr class="disc-card-item" data-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-dist="' + _distAttr(p) + '" data-saved="' + (p.saved ? '1' : '0') + '" data-photo="' + (p.image ? '1' : '0') + '" data-id="' + (p.id || '') + '">' +
       '<td class="disc-row-cb"><div class="panel-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="' + _discT('panel.discovery.selectItem', 'Select') + ' ' + _esc(p.name) + '"></div></td>' +
       '<td><div class="disc-table-cell">' +
         '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
@@ -2092,7 +2165,7 @@
       var hasSearch = !!(filterInput && typeof filterInput.value === 'string' && filterInput.value.trim());
       var activeChip = slotEl.querySelector('.disc-cat-chip.active');
       var hasCatFilter = activeChip && activeChip.getAttribute('data-cat') !== 'all';
-      var isFiltering = hasSearch || hasCatFilter;
+      var isFiltering = hasSearch || hasCatFilter || _discFilterCount() > 0;
 
       // Count visible card items: only the inline display hides rows now (the
       // category/search filters). The radius never hides anything — it is the
@@ -2100,7 +2173,9 @@
       var allItems = slotEl.querySelectorAll('.disc-card-item');
       var visibleCount = 0;
       for (var ni = 0; ni < allItems.length; ni++) {
-        if (allItems[ni].style.display !== 'none') visibleCount++;
+        var quickHidden = !!(allItems[ni].classList && typeof allItems[ni].classList.contains === 'function'
+          && allItems[ni].classList.contains('disc-quick-hidden'));
+        if (allItems[ni].style.display !== 'none' && !quickHidden) visibleCount++;
       }
 
       noRes.style.display = (isFiltering && visibleCount === 0) ? '' : 'none';
@@ -2118,6 +2193,68 @@
     S.wireCatChips(slotEl, '.disc-cat-chip', '.disc-card-item', 'data-cat', function () {
       _checkNoResults();
     });
+
+    // ── Quick Filters pill ─────────────────────────────────────
+    // Search, category and these filters COMPOSE: the quick pass only adds
+    // `.disc-quick-hidden` (an additive !important hide), never rewrites the
+    // inline display the other two own.
+    var discFilterPill = slotEl.querySelector('#disc-filter-pill');
+    var discFilterMenu = slotEl.querySelector('#disc-filter-menu');
+    var discFilterBadge = slotEl.querySelector('#disc-filter-badge');
+    function _syncDiscFilterBadge() {
+      var n = _discFilterCount();
+      if (discFilterBadge) {
+        discFilterBadge.textContent = String(n);
+        discFilterBadge.hidden = n === 0;
+      }
+    }
+    function _toggleDiscFilter(key) {
+      if (!(key in DISC_QUICK)) return;
+      DISC_QUICK[key] = !DISC_QUICK[key];
+      _writeDiscQuickFilters();
+      _syncDiscFilterBadge();
+      _applyDiscQuickFilters(slotEl);
+      _checkNoResults();
+    }
+    if (discFilterPill && discFilterMenu) {
+      discFilterPill.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var willOpen = !!discFilterMenu.hidden;
+        discFilterMenu.hidden = !willOpen;
+        discFilterPill.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+      var discFilterItems = discFilterMenu.querySelectorAll('[data-disc-filter]');
+      for (var dfi = 0; dfi < discFilterItems.length; dfi++) {
+        (function (item) {
+          function activate() {
+            var key = item.getAttribute('data-disc-filter');
+            _toggleDiscFilter(key);
+            var on = !!DISC_QUICK[key];
+            if (on) item.classList.add('active'); else item.classList.remove('active');
+            item.setAttribute('aria-checked', String(on));
+            var chk = item.querySelector('.disc-filter-chk');
+            if (chk) chk.textContent = on ? '☑' : '◻';
+          }
+          item.addEventListener('click', function (e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            activate();
+          });
+          item.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              activate();
+            }
+          });
+        })(discFilterItems[dfi]);
+      }
+    }
+    // The search + category passes own their own listeners; these run AFTER
+    // them for the same event, so a search/category change never un-hides a
+    // row the quick filters excluded.
+    if (filterInput) filterInput.addEventListener('input', function () { _applyDiscQuickFilters(slotEl); _checkNoResults(); });
+    var discCatWrap = slotEl.querySelector('.disc-toolbar-filters');
+    if (discCatWrap) discCatWrap.addEventListener('click', function () { _applyDiscQuickFilters(slotEl); _checkNoResults(); });
+    _applyDiscQuickFilters(slotEl);
 
     // ── Select all + bulk ops ──────────────────────────────────
     S.wireSelectAll(slotEl, 'disc-select-all-cb', 'panel-card-chk', null, function (count, ids) {

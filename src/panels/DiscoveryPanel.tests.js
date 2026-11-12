@@ -95,6 +95,28 @@ function run() {
   // ── Full-panel UI contract (2026-08): region label, table columns,
   //    bulk-bar wording, sortable headers, group-by re-render ────────────
   const src = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+
+  // ── Quick filters (user request 2026-11-12): a Filters pill to the RIGHT of
+  //    the search, whose menu carries the filters this feed has — distance
+  //    against the scan radius, saved state, photo presence. ─────────────
+  const tbSrc = src.slice(src.indexOf('function _buildToolbar'), src.indexOf('function _buildCatChips('));
+  t.assert(tbSrc.indexOf('id="disc-filter-pill"') !== -1 && tbSrc.indexOf('id="disc-filter-menu"') !== -1,
+    'the toolbar ships the quick-filters pill and its menu');
+  t.assert(tbSrc.indexOf('<div class="disc-search-wrap">') !== -1
+    && tbSrc.lastIndexOf('disc-search-wrap') < tbSrc.lastIndexOf('filterHtml +'),
+    'the pill sits to the RIGHT of the search input');
+  t.assert((tbSrc.match(/_discFilterItemHtml\('(nearby|saved|photo)'/g) || []).length === 3,
+    'the menu offers the three Discovery filters (nearby / saved / photo)');
+  t.assert(tbSrc.indexOf('_readDiscoveryRadius()') !== -1,
+    'the nearby row shows the live scan radius instead of a second copy of it');
+  t.assert(src.indexOf('_applyDiscQuickFilters') !== -1
+    && src.indexOf('disc-quick-hidden') !== -1
+    && src.indexOf('td_disc_quick_filters') !== -1,
+    'one visibility pass + one persisted key drive the quick filters');
+  const discCss = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.css'), 'utf8');
+  t.assert(discCss.indexOf('.disc-filter-pill') !== -1
+    && discCss.indexOf('.disc-quick-hidden{display:none!important}') !== -1,
+    'the pill, its menu and the additive hide class are styled');
   // Offline data-status banners removed by request (condensed offline-available
   // removed; full-panel offline-unavailable hidden).
   t.assert(src.indexOf('Discoveries available offline from this device') === -1,
