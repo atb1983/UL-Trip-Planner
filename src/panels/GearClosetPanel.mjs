@@ -2467,8 +2467,12 @@
       // adding/importing lives.
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBox || '📦') + '</div>'
-        + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
-        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescCondensed', 'Start building your Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.') + '</p>'
+        + '<strong class="gc-empty-title">' + (_gcLibraryAnswered
+          ? _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty')
+          : _t('panel.gearCloset.loadingTitle', 'Loading your Gear Closet')) + '</strong>'
+        + '<p class="gc-empty-desc">' + (_gcLibraryAnswered
+          ? _t('panel.gearCloset.emptyDescCondensed', 'Start building your Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.')
+          : _t('panel.gearCloset.loadingDesc', 'Please wait while your gear syncs — this usually takes a moment.')) + '</p>'
         + '</div>';
     }
 
@@ -2821,7 +2825,10 @@
       // numbers come from the job's own record and from the shared pill, not
       // from a second spinner invented here.
       var _job = _readImportJob();
-      if (_job && _job.state === 'running') {
+      // `pending`/`queued` are the same wait to the user as `running`: a batch
+      // is on its way, so the import buttons must not come back.
+      var _jobBusy = !!(_job && (_job.state === 'running' || _job.state === 'pending' || _job.state === 'queued'));
+      if (_jobBusy) {
         var _jobPct = Math.max(0, Math.min(100, Math.round(Number(_job.percent) || 0)));
         html += '<div class="gc-empty" role="status" aria-live="polite">'
           + '<div class="gc-empty-ico" aria-hidden="true">' + (_gcIcons.svgImport || '📥') + '</div>'
@@ -2833,6 +2840,14 @@
           + '<p class="gc-empty-desc" style="margin:0;"><span id="gc-import-progress-pct">' + _jobPct + '%</span> · '
           + _esc(_t('panel.gearCloset.buildingDesc', 'You can keep using the app — this finishes in the background.')) + '</p>'
           + '</div>';
+      } else if (!_gcLibraryAnswered) {
+      // NO ANSWER YET — say so instead of claiming the closet is empty.
+      html += '<div class="gc-empty" role="status" aria-live="polite">'
+        + '<div class="gc-empty-ico" aria-hidden="true">' + (_gcIcons.svgImport || '📥') + '</div>'
+        + '<strong class="gc-empty-title">' + _t('panel.gearCloset.loadingTitle', 'Loading your Gear Closet') + '</strong>'
+        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.loadingDesc', 'Please wait while your gear syncs — this usually takes a moment.') + '</p>'
+        + '<div class="gc-loading-bar" aria-hidden="true"><span></span></div>'
+        + '</div>';
       } else {
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico" aria-hidden="true">' + (_gcIcons.svgBox || '📦') + '</div>'
@@ -2921,6 +2936,14 @@
   //   · finishing refreshes the closet through `_refreshAfterAdd`, the same
   //     seam every other add path uses.
   var GEAR_IMPORT_JOB_KEY = 'td_gear_import_job';
+
+  // Has the library ever ANSWERED? An unanswered closet is not an empty one:
+  // the first paint and every re-read after an import land here with no rows
+  // yet, and painting "Your Gear Closet is empty" plus the import buttons at
+  // that moment told the user their data was gone while the sync was still in
+  // flight (and invited a second import on top of the first). Cleared whenever
+  // a re-read is started, set whenever an answer arrives.
+  var _gcLibraryAnswered = false;
 
   function _readImportJob() {
     try {
@@ -3026,6 +3049,9 @@
     var slotEl = (typeof window !== 'undefined' && window.GearClosetPanel) ? window.GearClosetPanel._slotEl : null;
     if (!slotEl) return;
     slotEl._gearFetched = false;
+    // A re-read is starting (add, import finish, delete): the next paint shows
+    // the wait state rather than momentarily claiming the closet is empty.
+    _gcLibraryAnswered = false;
     mount(slotEl);
   }
 
@@ -3533,12 +3559,19 @@
               if (globalThis._Logger && typeof globalThis._Logger.debug === 'function') {
                 globalThis._Logger.debug('[GearCloset] discarded a stale getGearLibraryFull resolve');
               }
+              // The answer arrived, it was just too old to apply: stop claiming
+              // to be loading, or the wait bar never goes away.
+              _gcLibraryAnswered = true;
               return;
             }
+            _gcLibraryAnswered = true;
             updateWithItems(items);
           })
           .catch(function (err) {
             console.warn('[GearCloset] getGearLibraryFull failed — falling back to local importer cache:', (err && err.message) || err);
+            // A failed read is still an ANSWER: the local fallback paints now,
+            // and leaving the wait bar up would hide it.
+            _gcLibraryAnswered = true;
             fetchFromImporter();
           });
         };

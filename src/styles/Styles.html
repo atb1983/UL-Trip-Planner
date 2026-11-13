@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-13T11:48:41.890Z
+  Generated: 2026-11-13T21:04:03.331Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -5175,6 +5175,41 @@ button, input, select, textarea, label, form { margin: 0; }
 .gc-empty {
     text-align: center;
     padding: 8px 0 4px;
+}
+
+/* Indeterminate wait bar for the Gear Closet's loading state: shown while the
+   library request is in flight, so an unanswered closet never paints as an
+   empty one. Reduced motion keeps a static bar — the copy still says why. */
+.gc-loading-bar {
+    width: 180px;
+    max-width: 60%;
+    height: 6px;
+    margin: 10px auto 2px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.18);
+    overflow: hidden;
+}
+
+.gc-loading-bar span {
+    display: block;
+    width: 40%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #06b6d4, #3b82f6);
+    animation: gc-loading-slide 1.25s ease-in-out infinite;
+}
+
+@keyframes gc-loading-slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(350%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gc-loading-bar span {
+        animation: none;
+        width: 100%;
+        opacity: 0.5;
+    }
 }
 
 .gc-empty-icon {
