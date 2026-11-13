@@ -207,6 +207,12 @@ function mountGearPackAdvice(host, ctx) {
  * `Adds` branch is the one a cell reaches.
  */
 const FIXTURE_MODE_WORDED = Object.assign({}, MODE_WORDED, {
+  // The fixture DOES render the shortcut when a writer is supplied, so it
+  // restates the shipped exemption: `reach` is a claim about one grid.
+  'widget.gearPack.advice.ulSwitch': {
+    kind: 'cta', target: 'ultralight',
+    reason: 'the fixture offers the shortcut whenever the host supplies a writer',
+  },
   'widget.gearPack.advice.deltaSaves': {
     kind: 'transition', target: 'ultralight',
     reason: 'the fixture surface renders the Saves transition',
