@@ -1401,8 +1401,7 @@ function packSceneHtml(m, state) {
      readable at the orientation the band exists for. It is RIGHT-aligned: the
      fill layers label from the left, and a left tag covered the one label it sat
      on. */
-  bandsOut += '<span class="glmpack-aimtag" style="top:' + (COG_AIM.top / 100 * bodyH - 15) + 'px">' +
-    _esc(_t('widget.gearPack.loadmap.aimHere', 'aim here \u00b7 shoulder blades')) + '</span>';
+  // Aim tag removed per UX request (kept aim band as visual guide).
   bandsOut += '</div>';
 
   /* The guides are a BACKDROP: they sit BEHIND everything, so the aim band and
