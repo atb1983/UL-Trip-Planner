@@ -678,7 +678,7 @@
       '<div class="fav-v2-hero-bar">' +
         '<div class="fav-v2-hero-stats">' +
           // Plural agreement: Spanish rendered "1 guardados" / "1 categorías".
-          '<span class="fav-v2-hero-stat">📍 <strong>' + total + '</strong> ' + _t(total === 1 ? 'panel.favourites.savedOne' : 'panel.favourites.saved', 'saved') + '</span>' +
+          '<span class="fav-v2-hero-stat"><span class="fav-stat-ico" aria-hidden="true">' + _favSvg('pin','📍') + '</span> <strong>' + total + '</strong> ' + _t(total === 1 ? 'panel.favourites.savedOne' : 'panel.favourites.saved', 'saved') + '</span>' +
           '<span class="fav-v2-hero-stat">📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> ' + _t('panel.favourites.nearest', 'nearest') + '</span>' +
           '<span class="fav-v2-hero-stat">🏷️ <strong class="fav-v2-hero-warning">' + categoryCount + '</strong> ' + _t(categoryCount === 1 ? 'panel.favourites.categoriesOne' : 'panel.favourites.categories', 'categories') + '</span>' +
         '</div>' +
@@ -725,9 +725,9 @@
       '</label>' +
       chips +
       '<div class="fav-v2-search-wrap">' +
-        '<span class="fav-v2-search-ico" aria-hidden="true">🔍</span>' +
+        '<span class="fav-v2-search-ico" aria-hidden="true">' + _favSvg('search','🔍') + '</span>' +
         '<input class="search-input-canonical" type="text" id="fav-panel-search" placeholder="' + _esc(_ft('panel.fav.searchPlaceholder', 'Search saved locations…')) + '" aria-label="' + _esc(_ft('panel.fav.searchAria', 'Search saved locations')) + '">' +
-        '<button type="button" class="fav-search-clear" id="fav-search-clear" aria-label="' + _esc(_ft('panel.fav.clearSearch', 'Clear search')) + '" style="display:none">✕</button>' +
+        '<button type="button" class="fav-search-clear" id="fav-search-clear" aria-label="' + _esc(_ft('panel.fav.clearSearch', 'Clear search')) + '" style="display:none">' + _favSvg('close','✕') + '</button>' +
       '</div>' +
     '</div>';
   }
@@ -751,7 +751,7 @@
     }
     imgHtml +=
       '<div class="panel-card-badge panel-card-badge--cat">' + ico + ' ' + _esc(p.category || 'Other') + '</div>' +
-      (p.dist != null ? '<div class="panel-card-badge panel-card-badge--dist">📍 ' + p.dist + ' km</div>' : '') +
+      (p.dist != null ? '<div class="panel-card-badge panel-card-badge--dist"><span aria-hidden="true">' + _favSvg('pin','📍') + '</span> ' + p.dist + ' km</div>' : '') +
     '</div>';
 
     return '<div class="panel-card fav-v2-card fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '" tabindex="0" role="button" aria-label="' + _esc(_ft('panel.fav.viewPlace', 'View {name}').replace(/\{name\}/g, p.name || '')) + '">' +
@@ -789,7 +789,7 @@
 
   function _buildEmptyState() {
     return '<div class="panel-empty" id="fav-empty-state">' +
-      '<div class="panel-empty-ico">⭐</div>' +
+      '<div class="panel-empty-ico" aria-hidden="true">' + _favSvg('star','⭐') + '</div>' +
       '<h3 class="panel-empty-title">' + S.t('panel.favourites.empty', 'No favourites saved yet') + '</h3>' +
       '<p class="panel-empty-desc">' + S.t('panel.favourites.emptyDesc', 'Tap the ＋ Add button above to save your first favourite location.') + '</p>' +
       '<div class="fav-v2-empty-actions">' +
@@ -850,7 +850,7 @@
           '<input class="panel-field-input" id="fav-field-lon" type="number" step="any" placeholder="-3.5984" value="' + (place.lon != null ? place.lon : '') + '">' +
         '</div>' +
       '</div>' +
-      (alreadyValidated ? '' : '<button class="panel-btn panel-btn-primary fav-v2-validate-btn" id="fav-validate-btn" type="button">🔍 ' + _esc(_ft('panel.fav.validateLocation', 'Validate location')) + '</button>') +
+      (alreadyValidated ? '' : '<button class="panel-btn panel-btn-primary fav-v2-validate-btn" id="fav-validate-btn" type="button"><span aria-hidden="true">' + _favSvg('search','🔍') + '</span> ' + _esc(_ft('panel.fav.validateLocation', 'Validate location')) + '</button>') +
 
       // ── STEP 2: Details (revealed when validated) ──
       '<div class="fav-v2-step-2' + (alreadyValidated ? ' revealed' : '') + '" id="fav-step-2">' +
@@ -878,7 +878,7 @@
           '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="' + _esc(_ft('panel.fav.notesPlaceholder', 'Access notes, best season, water sources…')) + '" rows="2">' + _esc(place.notes || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-edit-actions">' +
-          (!isNew ? '<button class="panel-btn panel-btn-danger fav-v2-edit-delete-btn" id="fav-edit-delete" type="button">🗑️ ' + _esc(_ft('panel.fav.delete', 'Delete')) + '</button>' : '') +
+          (!isNew ? '<button class="panel-btn panel-btn-danger fav-v2-edit-delete-btn" id="fav-edit-delete" type="button"><span aria-hidden="true">' + _favSvg('trash','🗑️') + '</span> ' + _esc(_ft('panel.fav.delete', 'Delete')) + '</button>' : '') +
           '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 ' + _esc(_ft('panel.fav.save', 'Save')) + '</button>' +
         '</div>' +
       '</div>' +
@@ -906,7 +906,7 @@
         '<div class="fav-condensed-header-text">' +
           '<div class="panel-condensed-title">' + _ft('panel.favourites.condensedTitle', 'Saved Favourites') + '</div>' +
           '<div class="panel-condensed-sub">' + (hasHome
-            ? '📍 ' + _esc(_ftf('panel.favourites.condensedHomeSub', '{name} · {count} saved locations', { name: home.name || _ft('panel.favourites.homeBase', 'Home Base'), count: total }))
+            ? '<span aria-hidden="true">' + _favSvg('pin','📍') + '</span> ' + _esc(_ftf('panel.favourites.condensedHomeSub', '{name} · {count} saved locations', { name: home.name || _ft('panel.favourites.homeBase', 'Home Base'), count: total }))
             : _esc(_ft('panel.favourites.condensedNoHome', 'Set your home base to add favourites'))) + '</div>' +
         '</div>' +
       '</div>' +
@@ -1233,7 +1233,7 @@
           _buildHeroHeader(places, headerActionsHtml, overflowHtml) +
         '</div>' +
         '<div class="panel-empty" id="fav-empty-state">' +
-          '<div class="panel-empty-ico">🏠</div>' +
+          '<div class="panel-empty-ico" aria-hidden="true">' + _favSvg('home','🏠') + '</div>' +
           '<h3 class="panel-empty-title">' + S.t('panel.favourites.homeBaseEmptyTitle', 'Set your home base') + '</h3>' +
           '<p class="panel-empty-desc">' + S.t('panel.favourites.homeBaseEmptyDesc', 'Tap the Home Base pill above to set your location, then add favourite places.') + '</p>' +
         '</div>' +
@@ -1271,7 +1271,7 @@
       // ── No results (shown when search/category filter matches nothing) ─
       '<div class="fav-v2-no-results" id="fav-no-results" style="display:none">' +
         '<div class="fav-v2-no-results-inner">' +
-          '<div class="fav-v2-no-results-ico" aria-hidden="true">🔍</div>' +
+          '<div class="fav-v2-no-results-ico" aria-hidden="true">' + _favSvg('search','🔍') + '</div>' +
           '<h3 class="fav-v2-no-results-title">No locations found</h3>' +
           '<p class="fav-v2-no-results-desc">Try a different search term or adjust the category filter.</p>' +
         '</div>' +
@@ -1285,8 +1285,8 @@
             '<option value="">Change category…</option>' +
             SORTED_CATS.map(function (c) { return '<option value="' + c + '">' + (CAT_EMOJI[c] || '📍') + ' ' + c + '</option>'; }).join('') +
           '</select>' +
-          '<button class="panel-btn panel-btn-danger panel-btn-sm" id="fav-bulk-delete" type="button">🗑️ Delete</button>' +
-          '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-bulk-clear" type="button">✕ Clear</button>' +
+          '<button class="panel-btn panel-btn-danger panel-btn-sm" id="fav-bulk-delete" type="button"><span aria-hidden="true">' + _favSvg('trash','🗑️') + '</span> ' + _esc(_ft('panel.fav.delete','Delete')) + '</button>' +
+          '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-bulk-clear" type="button"><span aria-hidden="true">' + _favSvg('close','✕') + '</span> ' + _esc(_ft('panel.fav.clear','Clear')) + '</button>' +
         '</div>' +
       '</div>' +
 

@@ -40,6 +40,26 @@ function _escH(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function _histSvg(name, fallback) {
+  var b = 'class="ul-ico-svg hist-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+  var p = {
+    search: '<circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.35-4.35"></path>',
+    bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>',
+    compass: '<circle cx="12" cy="12" r="9"></circle><path d="m15 9-2 6-6 2 2-6 6-2z"></path>',
+    expand: '<path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path>',
+    rocket: '<path d="M14 4c3 0 6 3 6 6l-4 4-6-6 4-4z"></path><path d="M10 8 6 12"></path><path d="M14 12 10 16"></path><path d="M7 17c-2 0-3 1-3 3 2 0 3-1 3-3z"></path><path d="M9 15l-2 2"></path>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4"></path><path d="M8 3v4"></path><path d="M3 10h18"></path>',
+    sortAz: '<path d="M4 7h8"></path><path d="M4 12h6"></path><path d="M4 17h4"></path><path d="M17 6v12"></path><path d="m14 15 3 3 3-3"></path>',
+    distance: '<path d="M4 12h16"></path><path d="M8 8l-4 4 4 4"></path><path d="M16 8l4 4-4 4"></path>',
+    clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
+    mountain: '<path d="M3 20 10 9l4 5 2-2 5 8H3z"></path>',
+    pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path><path d="M12 7v5l3 2"></path>'
+  };
+  if (p[name]) return '<svg ' + b + '>' + p[name] + '</svg>';
+  return fallback || '';
+}
+
 /** Read lifetime aggregate stats (mirrors StatsPanel data source). */
 // Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs),
 // reached through its frozen bridge because this file is an INLINED include and
@@ -275,12 +295,12 @@ function _historyPanelTripFields(t, idx) {
       : ((S && S.t ? S.t('panel.history.crewPeople', '{n} people').replace('{n}', crew) : (crew + ' people')));
   } else if (Array.isArray(crew)) crew = crew.join(', ');
   var subBits = [];
-  if (loc) subBits.push('📍 ' + loc);
+  if (loc) subBits.push('<span class="hist-inline-ico" aria-hidden="true">' + _histSvg('pin','📍') + '</span> ' + _escH(loc));
   if (crew) subBits.push((S && S.t ? S.t('panel.history.crewWith', 'with {crew}').replace('{crew}', crew) : ('with ' + crew)));
   var statBits = [];
-  if (km !== null) statBits.push('📏 ' + _historyPanelFmtNum(km) + ' ' + (S && S.t ? S.t('panel.history.unitKm', 'km') : 'km'));
-  if (elev !== null) statBits.push('⛰️ ' + _historyPanelFmtNum(elev) + ' ' + (S && S.t ? S.t('panel.history.unitM', 'm') : 'm'));
-  if (hrs !== null) statBits.push('⏱️ ' + _historyPanelFmtNum(hrs) + ' ' + (S && S.t ? S.t('panel.history.unitHrs', 'hrs') : 'hrs'));
+  if (km !== null) statBits.push('<span class="hist-inline-ico" aria-hidden="true">' + _histSvg('distance','📏') + '</span> ' + _historyPanelFmtNum(km) + ' ' + (S && S.t ? S.t('panel.history.unitKm', 'km') : 'km'));
+  if (elev !== null) statBits.push('<span class="hist-inline-ico" aria-hidden="true">' + _histSvg('mountain','⛰️') + '</span> ' + _historyPanelFmtNum(elev) + ' ' + (S && S.t ? S.t('panel.history.unitM', 'm') : 'm'));
+  if (hrs !== null) statBits.push('<span class="hist-inline-ico" aria-hidden="true">' + _histSvg('clock','⏱️') + '</span> ' + _historyPanelFmtNum(hrs) + ' ' + (S && S.t ? S.t('panel.history.unitHrs', 'hrs') : 'hrs'));
   var photo = t.photoUrl || t.coverPhoto || t.photo || t.image || t.heroPhoto || (Array.isArray(t.photos) && t.photos[0]) || '';
   return {
     name: name, day: day, month: month, year: year, time: time,
@@ -473,7 +493,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
 
   // Lifetime mini-stats grid
   html += '<div class="mini-section hist-pad-16-20-12">'
-    + '<div class="hist-mini-h"><span>⚡</span> ' + S.t('panel.history.lifetimePerformance', 'Lifetime Performance') + '</div>'
+    + '<div class="hist-mini-h"><span class="hist-mini-h-ico" aria-hidden="true">' + _histSvg('bolt','⚡') + '</span> ' + S.t('panel.history.lifetimePerformance', 'Lifetime Performance') + '</div>'
     // Shared 3-up metric row (.panel-mini-stats) — one primitive for the
     // drawer digest, instead of a history-private copy of the same tile.
     + '<div class="panel-mini-stats">'
@@ -486,7 +506,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
   // Empty state — no trips logged yet
   if (!hasTrips) {
     html += '<div class="hist-empty">'
-      + '<div class="hist-empty-icon">🧭</div>'
+      + '<div class="hist-empty-icon" aria-hidden="true">' + _histSvg('compass','🧭') + '</div>'
       + '<div class="hist-empty-title">' + (S && S.t ? S.t('panel.history.empty', 'No trips yet') : 'No trips yet') + '</div>'
       + '<div class="hist-empty-desc">' + S.t('panel.history.emptyDesc', 'Your completed adventures will appear here. Plan and finish a trip to start building your history.') + '</div>'
       + '</div>';
@@ -513,7 +533,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
         + '<div class="hist-mini-badge" aria-hidden="true">' + badgeContent + '</div>'
         + '<div class="hist-mini-info">'
         +   '<div class="hist-mini-title">' + _escH(mrf.name) + '</div>'
-        +   '<div class="hist-mini-meta"><span>' + _escH(mrf.month + ' ' + mrf.day) + '</span>' + (mrf.sub ? ' · <span>' + _escH(mrf.sub) + '</span>' : '') + '</div>'
+        +   '<div class="hist-mini-meta"><span>' + _escH(mrf.month + ' ' + mrf.day) + '</span>' + (mrf.sub ? ' · <span>' + mrf.sub + '</span>' : '') + '</div>'
         + '</div>'
         + (mStat ? '<span class="hist-mini-stats-pill">' + _escH(mStat) + '</span>' : '')
         + '</div>';
@@ -523,7 +543,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
   }
 
   html += '<div class="hist-pad-0-20-12">'
-    + '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span class="panel-ico">⛶</span> ' + S.t('panel.history.openFull', 'Open Full Trip History') + '</button>'
+    + '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span class="panel-ico" aria-hidden="true">' + _histSvg('expand','⛶') + '</span> ' + S.t('panel.history.openFull', 'Open Full Trip History') + '</button>'
     + '</div>'
     + '</div>' // close .panel-condensed
     + '</div>'; // close .sheet-condensed
@@ -532,10 +552,10 @@ function _historyPanelBuildBodyHtml(props, trips) {
   if (!hasTrips) {
     html += '<div class="sheet-full-only hist-pad-16-20-24">'
       + '<div class="hist-full-empty">'
-      + '<div class="hist-full-empty-icon">🧭</div>'
+      + '<div class="hist-full-empty-icon" aria-hidden="true">' + _histSvg('compass','🧭') + '</div>'
       + '<div class="hist-full-empty-title">' + S.t('panel.history.noAdventures', 'No adventures logged yet') + '</div>'
       + '<div class="hist-full-empty-desc">' + S.t('panel.history.fullEmptyDesc', 'Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.') + '</div>'
-      + '<button type="button" class="hist-full-empty-cta" id="hist-plan-first" data-i18n="panel.history.planFirst">🚀 Plan your first trip</button>'
+      + '<button type="button" class="hist-full-empty-cta" id="hist-plan-first" data-i18n="panel.history.planFirst"><span aria-hidden="true">' + _histSvg('rocket','🚀') + '</span> Plan your first trip</button>'
       + '</div>'
       + '</div>';
   } else {
@@ -570,12 +590,12 @@ function _historyPanelBuildBodyHtml(props, trips) {
     +       '</div>'
     +     '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _escH(S.t('panel.history.sort', 'Sort')) + '</div>'
     +         '<div class="panel-overflow-row">'
-    +           '<button class="panel-overflow-chk" id="hist-sort-newest" role="menuitemradio" aria-checked="true">📅 ' + S.t('panel.history.sortNewest', 'Newest') + '</button>'
-    +           '<button class="panel-overflow-chk" id="hist-sort-oldest" role="menuitemradio" aria-checked="false">📅 ' + S.t('panel.history.sortOldest', 'Oldest') + '</button>'
+    +           '<button class="panel-overflow-chk" id="hist-sort-newest" role="menuitemradio" aria-checked="true"><span class="hist-ov-ico" aria-hidden="true">' + _histSvg('calendar','📅') + '</span> ' + S.t('panel.history.sortNewest', 'Newest') + '</button>'
+    +           '<button class="panel-overflow-chk" id="hist-sort-oldest" role="menuitemradio" aria-checked="false"><span class="hist-ov-ico" aria-hidden="true">' + _histSvg('calendar','📅') + '</span> ' + S.t('panel.history.sortOldest', 'Oldest') + '</button>'
     +         '</div>'
     +         '<div class="panel-overflow-row">'
-    +           '<button class="panel-overflow-chk" id="hist-sort-az" role="menuitemradio" aria-checked="false">🔤 ' + S.t('panel.history.sortAz', 'A–Z') + '</button>'
-    +           '<button class="panel-overflow-chk" id="hist-sort-dist" role="menuitemradio" aria-checked="false">📏 ' + S.t('panel.history.sortDistance', 'Distance') + '</button>'
+    +           '<button class="panel-overflow-chk" id="hist-sort-az" role="menuitemradio" aria-checked="false"><span class="hist-ov-ico" aria-hidden="true">' + _histSvg('sortAz','🔤') + '</span> ' + S.t('panel.history.sortAz', 'A–Z') + '</button>'
+    +           '<button class="panel-overflow-chk" id="hist-sort-dist" role="menuitemradio" aria-checked="false"><span class="hist-ov-ico" aria-hidden="true">' + _histSvg('distance','📏') + '</span> ' + S.t('panel.history.sortDistance', 'Distance') + '</button>'
     +         '</div>'
     +       '</div>'
     +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + S.t('panel.history.group', 'Group') + '</div>'
@@ -599,7 +619,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
     // overflow menu alongside Sort/Group (same pattern as other panels).
     html += '<div class="hist-toolbar">'
     +   '<div class="hist-search-wrap">'
-    +     '<span class="hist-search-icon">🔍</span>'
+    +     '<span class="hist-search-icon" aria-hidden="true">' + _histSvg('search','🔍') + '</span>'
     +     '<input type="text" id="hist-panel-search" placeholder="' + S.t('panel.history.searchPlaceholder', 'Search past trips by name or location…') + '" class="search-input-canonical" />'
     +   '</div>'
     + '</div>';
@@ -642,9 +662,9 @@ function _historyPanelBuildBodyHtml(props, trips) {
        ? ' style="background-image:url(&quot;' + _escH(rf.photo) + '&quot;);"'
        : '';
      var tiles = '';
-      if (rf.km !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">📏</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.km)) + ' ' + S.t('panel.history.unitKm', 'km') + '</span></div>';
-      if (rf.elev !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.elev)) + ' ' + S.t('panel.history.unitM', 'm') + '</span></div>';
-      if (rf.hrs !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⏱️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.hrs)) + ' ' + S.t('panel.history.unitHrs', 'hrs') + '</span></div>';
+      if (rf.km !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico" aria-hidden="true">' + _histSvg('distance','📏') + '</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.km)) + ' ' + S.t('panel.history.unitKm', 'km') + '</span></div>';
+      if (rf.elev !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico" aria-hidden="true">' + (((window.UL_ICONS || {}).svgMountain) || _histSvg('mountain','⛰️')) + '</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.elev)) + ' ' + S.t('panel.history.unitM', 'm') + '</span></div>';
+      if (rf.hrs !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico" aria-hidden="true">' + _histSvg('clock','⏱️') + '</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.hrs)) + ' ' + S.t('panel.history.unitHrs', 'hrs') + '</span></div>';
      if (!tiles) tiles = '<div class="hist-card-tile hist-card-tile--full"><span class="hct-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="hct-val">' + _escH(rf.name) + '</span></div>';
      
      var stageContent = '';
@@ -736,8 +756,8 @@ function _historyPanelBuildBodyHtml(props, trips) {
     html += '<tr class="trip-item-clickable" data-idx="' + tRows[k].idx + '" data-trip-idx="' + tRows[k].idx + '" data-year="' + yrVal + '"' + (actsEnabled ? ' data-activity="' + _escH(String((tRows[k].trip && tRows[k].trip.activity) || '').trim().toLowerCase()) + '"' : '') + '>'
       + '<td class="hist-td-date">' + _escH(tr.month + ' ' + tr.day + (tr.time ? ' · ' + tr.time : '')) + '</td>'
       + '<td class="hist-td-name">' + _escH(tr.name) + '</td>'
-      + '<td class="hist-td-sub">' + _escH(tr.sub) + '</td>'
-      + '<td class="hist-td-stats">' + _escH(tr.stats) + '</td>'
+      + '<td class="hist-td-sub">' + tr.sub + '</td>'
+      + '<td class="hist-td-stats">' + tr.stats + '</td>'
         + '<td class="hist-td-action"><button type="button" class="btn" data-trip-idx="' + tRows[k].idx + '">' + S.t('panel.history.inspect', 'Inspect') + '</button></td>'
       + '</tr>';
   }

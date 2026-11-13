@@ -310,7 +310,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     // make it more pro).
     var h = window.BaseWidget.header('🌇', 'Skyline & Sun Curve', null, {
       i18nKey: 'widget.title.skyline',
-      metaHtml: '<span class="sky-daylight-chip"><span aria-hidden="true">☀️</span> ' + _esc(sky.daylightHrs) + '</span>'
+      metaHtml: '<span class="sky-daylight-chip"><span aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSun)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>') + '</span> ' + _esc(sky.daylightHrs) + '</span>'
     });
     var miniPreview = '<div class="widget-mini-preview sky-mini">' +
       '<span class="sky-mini-ico" aria-hidden="true">🌅</span>' +
@@ -381,8 +381,10 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
         var sunPct = sunElev != null ? Math.round((1 - sunElev / 36) * 100) : null;
         var moonPct = moonElev != null ? Math.round((1 - moonElev / 36) * 100) : null;
         var parts = [timeStr];
-        if (sunPct != null) parts.push('☀️ ' + sunPct + '%');
-        if (moonPct != null) parts.push('🌙 ' + moonPct + '%');
+        var _sunSvg = (window.UL_ICONS&&window.UL_ICONS.svgSun)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>';
+        var _moonSvg = (window.UL_ICONS&&window.UL_ICONS.svgMoon)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>';
+        if (sunPct != null) parts.push(_sunSvg + ' ' + sunPct + '%');
+        if (moonPct != null) parts.push(_moonSvg + ' ' + moonPct + '%');
         tooltipEl.textContent = parts.join('  ');
         tooltipEl.style.left = (pct * 100).toFixed(2) + '%';
         if (sunDotEl) sunDotEl.style.transform = 'scale(1.4)';
