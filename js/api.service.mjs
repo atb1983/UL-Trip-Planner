@@ -204,8 +204,16 @@ export async function apiRequest(endpoint, method = 'GET', data = null) {
     _maybeSessionInvalidated(response.status, 'AUTHENTICATION_REQUIRED');
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || error.message || 'API request failed');
+      // The CODE is what tells a caller WHY. A 503 `DATABASE_UNAVAILABLE` means
+      // the session could not be READ, which is not the same fact as a 401
+      // (`AUTHENTICATION_REQUIRED`) and must not sign the user out — see
+      // `_maybeSessionInvalidated` above and server/db-availability.mjs. Losing
+      // the code here left every caller with a bare message.
+      const error = await response.json().catch(() => ({}));
+      const failure = new Error(error.error || error.message || 'API request failed');
+      failure.code = error.code || (response.status === 503 ? 'SERVICE_UNAVAILABLE' : null);
+      failure.status = response.status;
+      throw failure;
     }
 
     return await response.json();

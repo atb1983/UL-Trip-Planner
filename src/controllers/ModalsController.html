@@ -3534,7 +3534,21 @@
     // window before api.service.mjs's module has evaluated.
     const readAuthCheck = (window.API && typeof window.API.apiGet === 'function')
       ? function () { return window.API.apiGet('/api/auth/check'); }
-      : function () { return fetch('/api/auth/check').then(res => res.json()); };
+      : function () {
+          // Pre-boot fallback. It must NOT read a non-2xx body as an auth
+          // answer: without this, the 503 that says "database unreachable" was
+          // parsed as `{authenticated:false}` and signed the user out — exactly
+          // the bug the server-side 503 exists to prevent.
+          return fetch('/api/auth/check').then(function (res) {
+            if (res.ok) return res.json();
+            return res.json().catch(function () { return {}; }).then(function (body) {
+              var err = new Error(body.error || 'Auth check failed');
+              err.code = body.code || (res.status === 503 ? 'SERVICE_UNAVAILABLE' : 'AUTH_CHECK_FAILED');
+              err.status = res.status;
+              throw err;
+            });
+          });
+        };
     return readAuthCheck()
       .then(data => {
           if (data.authenticated && data.user) {
@@ -3716,7 +3730,11 @@
         // boot, which is an expected state the snapshot branch below exists to
         // serve: `err.offline` is the GET helper's tag for exactly that, and
         // logging it once per offline load is what made the boot look broken.
-        if (!(err && err.offline)) console.error('Failed to fetch user info:', err);
+        // A database outage is an expected, RETRYABLE state rather than a fault,
+        // and the snapshot hydration below keeps the shell rendering the user
+        // instead of looking signed out.
+        const databaseDown = !!(err && err.code === 'DATABASE_UNAVAILABLE');
+        if (!(err && err.offline) && !databaseDown) console.error('Failed to fetch user info:', err);
         try {
           // The snapshot is read FIRST because two things need it and they must
           // not depend on each other: hydrating `__userIdentity`, and scoping

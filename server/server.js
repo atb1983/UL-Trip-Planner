@@ -207,6 +207,11 @@ const { createAuthRouter } = require('./auth/auth.routes.mjs');
 const { createFeedbackService } = require('./api/feedback.service.mjs');
 const { createFeedbackRouter } = require('./api/feedback.routes.mjs');
 const { createHealthRouter } = require('./api/health.routes.mjs');
+const {
+  isDatabaseUnavailable,
+  databaseUnavailableBody,
+  databaseUnavailablePageHtml,
+} = require('./db-availability.mjs');
 const { createTripsRouter } = require('./api/trips.routes.mjs');
 const { createTripsService } = require('./api/trips.service.mjs');
 const { createExportRouter } = require('./api/export.routes.mjs');
@@ -2597,6 +2602,12 @@ const ensureAuthenticated = (req, res, next) => {
   if (req.isAuthenticated()) {
     return next();
   }
+  // A database we cannot reach is NOT a signed-out user. Redirecting to the
+  // login page said "you are anonymous" to someone who is signed in, and the
+  // sign-in they then attempted failed on the same unreachable store.
+  if (isDatabaseUnavailable()) {
+    return res.status(503).type('html').send(databaseUnavailablePageHtml());
+  }
   res.redirect('/login.html');
 };
 
@@ -2616,6 +2627,13 @@ const ensureAuthenticated = (req, res, next) => {
  */
 const ensureApiAuthenticated = (req, res, next) => {
   if (req.isAuthenticated()) return next();
+  // 401 means "your session is gone", and the browser acts on that: it clears
+  // the identity and local user data. While the session store is unreachable
+  // we cannot know that, so say 503 instead — the caller retries instead of
+  // being signed out of a trip it never left.
+  if (isDatabaseUnavailable()) {
+    return res.status(503).json(databaseUnavailableBody());
+  }
   return res.status(401).json({ error: 'Authentication required.', code: 'AUTHENTICATION_REQUIRED' });
 };
 

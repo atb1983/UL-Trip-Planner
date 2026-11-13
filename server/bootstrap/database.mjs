@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const { getMongoDriverOptions } = require('../db-lifecycle');
 const { ensureIndexes } = require('../mongo-indexes');
 const { bootLog } = require('../../src/utils/BootLog.mjs');
+import { watchDatabaseAvailability } from '../db-availability.mjs';
 
 export function buildMongooseConnectionOptions(dbName, env) {
   return { dbName: dbName || 'trip-planner', ...getMongoDriverOptions(env) };
@@ -17,6 +18,10 @@ export async function connectDatabase(uri, dbNameFallback, env, resolveMongoClie
   const connection = dependencies.connection || mongoose.connection;
   const connect = dependencies.connect || ((connectionUri, options) => mongoose.connect(connectionUri, options));
   const ensureIndexesForConnection = dependencies.ensureIndexes || ensureIndexes;
+  // Bound BEFORE connecting so a pool that dies mid-boot is already watched.
+  // The request guards read this flag to tell "we lost the database" apart from
+  // "you are not signed in" (server/db-availability.mjs).
+  watchDatabaseAvailability(connection);
 
   bootLog('DB', 'Connecting to MongoDB (mongoose)...');
   await connect(uri, buildMongooseConnectionOptions(dbName, env));
