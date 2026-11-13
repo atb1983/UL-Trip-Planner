@@ -620,14 +620,23 @@ function _tdAppendIdeasNote(container, key, fallback) {
   container.appendChild(note);
 }
 
-// Row actions pinned to its right edge:
-//   🔄 asks the row for OTHER ideas (re-deals shapes and places) when there
-//      is another place to deal. The ⚙ idea-settings control lives in the
-//      presets banner header (left of the chevron), not in this row.
+// ONE row action, pinned to its right edge: "New ideas" (↻).
+//
+// It used to be TWO pills — ↻ "New ideas" (re-dealt the row from the saved
+// places) and ✦ "More ideas" (opened the ideas engine). Two doors with the same
+// promise sat side by side and read as a choice the reader did not have to make
+// (user report 2026-11-13). They are one control now, and it always answers the
+// same question — "show me other ideas" — with the cheapest honest answer:
+//   · another place to deal  → re-deal the row in place (no panel, no wait);
+//   · nothing left to deal   → open the ideas engine, the surface that can
+//                              actually produce NEW ideas rather than reshuffle
+//                              the same saved places.
+// It is the same door that used to hide behind the ⚙ in the banner header, and
+// still no second generator: the engine owns the ideas, the row dresses them.
+// The ⚙ idea-settings control stays in the banner header, not in this row.
 function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
   var group = document.createElement('div');
   group.className = 'td-suggested-actions';
-  if (withRefresh) {
   var btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'td-suggested-refresh';
@@ -649,6 +658,10 @@ function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
     ? tdI18nText('designer.presets.refreshIdeas', 'New ideas') : 'New ideas';
   btn.appendChild(label);
   btn.addEventListener('click', function () {
+    if (!withRefresh) {
+      if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
+      return;
+    }
     _tdIdeasDeal++;
     if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
     // Show the re-dealt row from its first chip: the reader may have
@@ -657,35 +670,6 @@ function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
     if (strip) { try { strip.scrollLeft = 0; } catch (_) { /* not scrollable */ } }
   });
   group.appendChild(btn);
-  }
-  // The way out to the ideas engine ALWAYS trails the row. It used to live
-  // only behind the ⚙ door in the banner header, so a reader looking for
-  // "more ideas" at the end of the row found a note instead (user report
-  // 2026-11-13). It is the same door: one ideas surface, no second generator.
-  var more = document.createElement('button');
-  more.type = 'button';
-  more.className = 'td-suggested-more';
-  var moreAria = (typeof tdI18nText === 'function')
-    ? tdI18nText('designer.presets.moreIdeasAria', 'Browse more trip ideas')
-    : 'Browse more trip ideas';
-  more.setAttribute('aria-label', moreAria);
-  more.setAttribute('title', moreAria);
-  var mico = document.createElement('span');
-  mico.className = 'td-suggested-more-ico';
-  mico.setAttribute('aria-hidden', 'true');
-  // Typographic sparkle, not 💡: the colour emoji sat at a different weight
-  // from the ↻ beside it (same reason the re-deal arrow is typographic).
-  mico.textContent = '\u2726';
-  more.appendChild(mico);
-  var mlabel = document.createElement('span');
-  mlabel.className = 'td-suggested-more-label';
-  mlabel.textContent = (typeof tdI18nText === 'function')
-    ? tdI18nText('designer.presets.moreIdeas', 'More ideas') : 'More ideas';
-  more.appendChild(mlabel);
-  more.addEventListener('click', function () {
-    if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
-  });
-  group.appendChild(more);
   container.appendChild(group);
 }
 

@@ -3319,10 +3319,12 @@
     color: var(--td-text-tertiary, #64748b);
     align-self: center;
   }
-  /* The row's two verbs share ONE group pinned to its right edge: 🔄 re-deals
-     the ideas, ⚙ opens the Inspiration engine that owns them (user request
-     2026-11-10). Sticky because the strip scrolls horizontally — the old
-     refresh sat past the visible chips, so pressing it looked impossible. */
+  /* The row's ONE verb sits in a group pinned to its right edge: ↻ "New ideas"
+     re-deals the row, or opens the Inspiration engine when there is nothing
+     left to re-deal (the old ↻ + ✦ pair merged — user report 2026-11-13). The
+     ⚙ idea settings live in the banner header. Pinned because the strip
+     scrolls horizontally — the old refresh sat past the visible chips, so
+     pressing it looked impossible. */
   .td-suggested-actions {
     display: inline-flex;
     flex: 0 0 auto;
@@ -3331,10 +3333,8 @@
     margin-left: 2px;
     align-self: center;
   }
-  /* The second verb — "More ideas" — wears the same clothes as the re-deal:
-     two doors at the row's edge, one look (see presets.mjs). */
-  .td-suggested-refresh,
-  .td-suggested-more {
+  /* The row action (see presets.mjs — one control, two honest outcomes). */
+  .td-suggested-refresh {
     display: inline-flex;
     flex: 0 0 auto;
     flex-direction: column;
@@ -3356,19 +3356,16 @@
     cursor: pointer;
     white-space: normal;
   }
-  .td-suggested-refresh:hover,
-  .td-suggested-more:hover {
+  .td-suggested-refresh:hover {
     background: rgba(255, 255, 255, 0.05);
     border-color: rgba(148, 163, 184, 0.28);
     color: var(--text-primary, #e2e8f0);
   }
-  .td-suggested-refresh-ico,
-  .td-suggested-more-ico {
+  .td-suggested-refresh-ico {
     font-size: 18px;
     line-height: 1;
   }
-  .td-suggested-refresh-label,
-  .td-suggested-more-label {
+  .td-suggested-refresh-label {
     font-family: 'Sora', sans-serif;
     font-size: 10px;
     font-weight: 800;
@@ -3380,8 +3377,7 @@
      rendered at a different weight from every other control in the row. The
      explicit "text" presentation keeps it from being swapped for one. */
   .td-suggested-refresh-ico { font-variant-emoji: text; }
-  .td-suggested-refresh:focus-visible,
-  .td-suggested-more:focus-visible {
+  .td-suggested-refresh:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
   }

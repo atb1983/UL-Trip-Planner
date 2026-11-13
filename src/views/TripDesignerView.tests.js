@@ -3299,8 +3299,13 @@ async function runTests() {
     t.assert(st.activity === beforeActivity && st.destination === beforeDestination,
       'the re-deal never touches the trip being built');
 
-    // One place is nothing to re-deal: the control is not offered.
+    // MERGED CONTROL (user report 2026-11-13: the row had TWO pills that both
+    // promised other ideas). One saved place is nothing to RE-DEAL, so the same
+    // control is the ideas-engine door instead of vanishing — asking for other
+    // ideas must always do something.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    const openedPanels = [];
+    sb2.sandbox.window.globalOpenWidgetFullPanel = function (id) { openedPanels.push(id); };
     sb2.sandbox.window.localStorage.setItem('td_favourite_places', JSON.stringify([
       { id: 'f1', name: 'Alpine Meadow' },
     ]));
@@ -3309,16 +3314,23 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const row2 = sb2.canvas.querySelector('#td-suggested-presets');
     const kids2 = (row2 && row2._children) || [];
+    // Exact class token: `indexOf('td-suggested-refresh')` also matches the
+    // button's own `-ico` / `-label` spans.
     const refreshIn2 = (function walk(nodes) {
       var out = [];
       (nodes || []).forEach(function (c) {
-        if (String(c.className || '').indexOf('td-suggested-refresh') !== -1) out.push(c);
+        if (String(c.className || '').split(/\s+/).indexOf('td-suggested-refresh') !== -1) out.push(c);
         out = out.concat(walk(c._children));
       });
       return out;
     })(kids2);
-    t.assert(refreshIn2.length === 0,
-      'one saved place → nothing to re-deal → no refresh control');
+    t.assert(refreshIn2.length === 1,
+      'one saved place → nothing to re-deal → the SAME control stays, as the ideas door (got '
+        + refreshIn2.length + ')');
+    (refreshIn2[0]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(openedPanels.indexOf('Inspiration') !== -1,
+      'pressing it with nothing to re-deal opens the ideas engine (got '
+        + JSON.stringify(openedPanels) + ')');
   });
 
   // 1 preset remains: Custom. The 🪄 trip-idea tile was retired (user request),
@@ -4307,10 +4319,12 @@ async function runTests() {
     t.assert(chips.length > 0 && chips.every(function (c) { return desc(c).indexOf('Ciudad Real') !== -1; }),
       'every chip is dressed with the home base (got '
         + JSON.stringify(chips.map(desc)) + ')');
-    const more = find('td-suggested-more');
-    t.assert(more.length === 1, 'the ideas-engine door trails the row (got ' + more.length + ')');
-    t.assert(String(more[0] && more[0].getAttribute('aria-label') || '').length > 0,
+    const ideas = find('td-suggested-refresh');
+    t.assert(ideas.length === 1, 'the row\'s ONE ideas control trails it (got ' + ideas.length + ')');
+    t.assert(String(ideas[0] && ideas[0].getAttribute('aria-label') || '').length > 0,
       'and carries an accessible name');
+    t.assert(find('td-suggested-more').length === 0,
+      'the retired second ideas button is gone');
   });
 
   // Group 22b — the quick-preset popover describes the trip in LABELS.
