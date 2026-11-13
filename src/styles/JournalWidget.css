@@ -3088,7 +3088,21 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   text-align: center;
   white-space: nowrap;
   transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
+.jfd-tab svg, .jfd-card-title svg, .jfd-lbl svg, .jfd-care-box svg, .jfd-care-head svg, .jf-header-left .emoji svg, .jf-export-btn svg, .jf-btn svg {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+}
+.jfd-card-title { display: inline-flex; align-items: center; gap: 6px; }
+.jfd-lbl { display: inline-flex; align-items: center; gap: 6px; }
+.jf-header-left .emoji { display: inline-flex; align-items: center; justify-content: center; }
 
 .jfd-tab:hover {
   color: var(--text-primary, #f8fafc);
