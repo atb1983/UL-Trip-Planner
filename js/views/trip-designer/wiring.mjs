@@ -1224,11 +1224,35 @@ globalThis.tdWireWho = function tdWireWho(canvasEl) {
 
 globalThis.tdWireDetailPills = function tdWireDetailPills(canvasEl) {
   if (!canvasEl) return;
-  var distPill = canvasEl.querySelector('#td-distance-pill');
-  if (distPill) {
-    distPill.addEventListener('click', function () {
+  var distPickBtn = canvasEl.querySelector('#td-distance-pick-btn');
+  if (distPickBtn) {
+    distPickBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
       tdToggleDetailPopover(canvasEl);
     });
+  } else {
+    var distPill = canvasEl.querySelector('#td-distance-pill');
+    if (distPill) {
+      distPill.addEventListener('click', function () {
+        tdToggleDetailPopover(canvasEl);
+      });
+    }
+  }
+  var distInput = canvasEl.querySelector('#td-distance-km-input');
+  if (distInput && !distInput._tdDistWired) {
+    distInput._tdDistWired = true;
+    var commit = function () {
+      var raw = String(distInput.value || '').trim().replace(',', '.');
+      var km = raw === '' ? 0 : parseFloat(raw);
+      if (!isFinite(km) || km < 0) return;
+      var s2 = tdGetState();
+      s2.distance = km;
+      s2.distanceSource = km > 0 ? 'manual' : '';
+      tdRefreshDetailPillLabels(canvasEl);
+      tdScheduleInspectorRefresh(canvasEl);
+    };
+    distInput.addEventListener('change', commit);
+    distInput.addEventListener('blur', commit);
   }
   // Elevation gain (user request) — the same pill → popover contract as the
   // distance beside it, and mutually exclusive with it (tdOpenElevationPopover

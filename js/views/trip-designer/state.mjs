@@ -531,16 +531,18 @@ globalThis.DETAILS_TEMPLATE = `
           </div>
         </div>
         <div class="td-details-group">
-          <label class="td-field-label" data-i18n="designer.details.distance">Distance</label>
-          <!-- Metric-pill style control; opens the canonical TripDistancePicker popover. -->
-          <button type="button" class="cp-metric-pill td-metric-pill td-distance-pill" id="td-distance-pill"
-                  aria-haspopup="dialog" aria-expanded="false">
+          <label class="td-field-label" for="td-distance-km-input" data-i18n="designer.details.distance">Distance</label>
+          <!-- Metric-pill: editable distance (km) + picker button opens canonical TripDistancePicker. -->
+          <div class="cp-metric-pill td-metric-pill td-distance-pill" id="td-distance-pill" aria-haspopup="dialog" aria-expanded="false">
             <span class="cp-metric-pill-main">
-              <span class="td-detail-pill-val cp-metric-pill-input" id="td-distance-pill-val" data-i18n="designer.details.noDistance">No distance set</span>
-              <span class="cp-metric-pill-unit" aria-hidden="true"></span>
+              <input class="cp-input cp-metric-pill-input" id="td-distance-km-input" name="td-distance-km-input" type="text" inputmode="decimal" maxlength="8"
+                     aria-label="Distance (km)" data-i18n-aria-label="designer.details.distance" placeholder="0" value="" />
+              <span class="cp-metric-pill-unit" aria-hidden="true">km</span>
             </span>
-            <span class="cp-metric-pill-pick" aria-hidden="true">▾</span>
-          </button>
+            <button type="button" class="cp-metric-pill-pick" id="td-distance-pick-btn" aria-label="Distance (km)" title="Distance (km)" data-i18n-aria-label="designer.details.distance" data-i18n-title="designer.details.distance">▾</button>
+          </div>
+          <!-- Legacy hook kept for label refresh compatibility in tests/wiring paths that read pill value. -->
+          <span id="td-distance-pill-val" hidden aria-hidden="true"></span>
           <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" data-i18n-aria-label="designer.details.distance" hidden>
             <div id="td-inline-distance-host"></div>
           </div>
