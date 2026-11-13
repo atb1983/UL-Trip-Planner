@@ -334,7 +334,12 @@ function hiddenActivityValue(bodyHtml) {
     sandbox.globalShowSharedModal = (opts) => { captured = opts; };
     sandbox.globalGetUserTier = () => 'pro';
     vm.createContext(sandbox);
-  loadCustomActivityOwner(sandbox);
+    loadCustomActivityOwner(sandbox);
+    // The REAL taxonomy owner, not a stub: Backpack's subcategory set lives
+    // there (the dialog's own row carries none), and the point of this case is
+    // that the two agree — a stub with `subs: () => []` would keep the
+    // reconciliation a no-op and could never notice it dropping every sub.
+    loadGearTaxonomy(sandbox);
     vm.runInContext(SCRIPT_MATCH[1], sandbox, { filename: 'GearEditDialog-inline.js' });
     sandbox.window.globalShowAddGearModalWithPrefilledItem(prefill, () => {});
     assert.ok(captured && typeof captured.bodyHtml === 'string', 'globalShowSharedModal received bodyHtml');
@@ -396,6 +401,22 @@ function hiddenActivityValue(bodyHtml) {
     /class="cat-pill active"[^>]*data-cat="Backpack 🎒"/.test(backpack),
     'Backpack prefill canonicalizes to the Backpack 🎒 pill (bare tax key mapped)'
   );
+
+  // Backpack's subcategory set is CANONICAL, not local (user report 2026-11:
+  // the subcategory chip said "No subcategories" over a category the closet
+  // groups by subcategory). The dialog row carries no subs for Backpack, and
+  // the reconciliation used to map the four canonical ids onto that empty list
+  // and filter every one away — an empty row, a disabled chip and a category
+  // that looked unfillable.
+  const bpSubs = openPrefilled({ category: 'Backpack' });
+  assert.ok(/class="sub-pill active" data-sub="Pack"/.test(bpSubs),
+    'the Backpack row offers its canonical subcategories, Pack first (auto-selected)');
+  assert.ok(/data-sub="Pack Liner"/.test(bpSubs)
+    && /data-sub="Waterproof Cover"/.test(bpSubs)
+    && /data-sub="Other"/.test(bpSubs),
+    '…including the liner, the cover and the honest Other');
+  assert.ok(!/No subcategories/.test(bpSubs),
+    'the subcategory chip no longer claims the category has none');
 
   // NOTES prefill (user report 2026-10-17: filing the Travel Helper's first aid
   // kit left the item's Notes field empty, so the kit's "what to bring" plan was

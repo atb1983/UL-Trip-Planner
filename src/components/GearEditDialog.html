@@ -2812,6 +2812,14 @@
       ? '<span class="emc-pill-ico" aria-hidden="true">' + svg + '</span><span class="emc-pill-txt">' + _pillText(label) + '</span>'
       : label;
 
+    // Backpack's subs are CANONICAL (GearTaxonomy: Pack, Pack Liner, Waterproof
+    // Cover, Other) and must not be restated here: the row below used to carry
+    // `subs: []`, and the reconciliation further down maps canonical sub ids
+    // onto THIS list's entries before filtering — so an empty list turned
+    // Backpack's four subcategories into none, and the chip said "No
+    // subcategories" over a category the closet was already grouping by
+    // subcategory (user report 2026-11). Empty here means "the taxonomy owns
+    // it"; the reconciliation supplies the entries.
     const mainCats = [
       { id: "Backpack 🎒", label: "🎒 Backpack", subs: [] },
       { id: "Clothing 🧥", label: "🧥 Clothing", subs: [
@@ -2870,7 +2878,13 @@
           if (canonSubs && canonSubs.length) {
             const subById = {};
             for (let sc = 0; sc < mainCats[mc].subs.length; sc++) subById[mainCats[mc].subs[sc].id] = mainCats[mc].subs[sc];
-            mainCats[mc].subs = canonSubs.map(id => subById[id]).filter(Boolean);
+            // A canonical sub with no presentation entry here (Backpack, whose
+            // list is owned entirely by the taxonomy) is still a REAL choice:
+            // build it from its id rather than filtering it away, which is what
+            // rendered "No subcategories" for a category with four of them.
+            // The pill icon comes from GearTaxonomy.subIconSvg, so the label
+            // only has to name the sub.
+            mainCats[mc].subs = canonSubs.map(id => subById[id] || { id: id, label: id });
           }
         }
       }
