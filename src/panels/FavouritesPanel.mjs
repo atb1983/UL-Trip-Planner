@@ -77,6 +77,21 @@
       .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
   }
 
+
+  function _favSvg(name, fallback) {
+    var paths = {
+      pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
+      search: '<circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path>',
+      close: '<path d="M6 6l12 12"></path><path d="M18 6 6 18"></path>',
+      star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"></path>',
+      trash: '<path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M8 7l1 12h6l1-12"></path><path d="M10 11v5"></path><path d="M14 11v5"></path>',
+      home: '<path d="M3 10.5 12 3l9 7.5"></path><path d="M5.5 9.5V20h13V9.5"></path><path d="M10 20v-5h4v5"></path>'
+    };
+    var p = paths[name];
+    if (!p) return fallback || '';
+    return '<svg class="ul-ico-svg fav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+  }
+
   /** Check if a location with the same name or coords already exists.
    *  Returns the matching place object, or null if no duplicate found.
    *  Skips the place with excludeId (for edit-mode updates). */
