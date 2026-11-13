@@ -252,6 +252,15 @@
   background: rgba(255,255,255,0.08);
 }
 
+.mp-popover-label {
+  padding: 4px 12px 2px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+}
+
 /* ── Body (map + details | sidebar) ───────────────────────────── */
 /* The layout is deliberately explicit: the map and its details share the
    left grid column, while #mp-sidebar owns the right grid column. Using grid
@@ -302,7 +311,7 @@
   border-left: 1px solid rgba(255,255,255,0.08);
   /* Left padding clears the collapse grip (see .mp-sidebar-grip): the bar owns
      the inner 14px of the column, so content starts after it. */
-  padding: 10px 10px 10px 20px; display: flex; flex-direction: column; gap: 20px;
+  padding: 10px 10px 10px 20px; display: flex; flex-direction: column; gap: 12px;
   backdrop-filter: blur(16px);
   position: relative;
   transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);

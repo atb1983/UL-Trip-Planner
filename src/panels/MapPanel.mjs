@@ -1811,14 +1811,15 @@ import {
         '<div class="pp-relative" id="mp-more-wrap">'
       + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="' + _escM(_t('panel.map.moreOptions', 'More options')) + '">⋮</button>'
       + '<div class="mp-popover right" id="mp-more-popover" role="menu" hidden>'
+      + '<div class="mp-popover-label">Route</div>'
       // Import REPLACES the drawn route — its own confirm dialog says as much
       // ("Importing a file replaces your current route and its waypoints") — so
       // it is an EDITING entry and a viewer never gets one. It is not merely
       // unwanted: the importer's confirm handler assigns _panelState.waypoints
       // outright, so a viewer that could reach it would overwrite the trip
       // route it was handed.
-      + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute"><span aria-hidden="true">' + _mpSvg('upload','📥') + '</span> Import</div>')
-      + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx"><span aria-hidden="true">' + _mpSvg('download','📤') + '</span> Export</div>'
+      + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute"><span aria-hidden="true">' + _mpSvg('upload','📥') + '</span> Import route</div>')
+      + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx"><span aria-hidden="true">' + _mpSvg('download','📤') + '</span> Export route</div>'
       // Offline map: same warm/check/clear path as Saved Routes, scoped to the
       // route being edited here. Label flips to "💾 Cached (click to delete)"
       // when the waypoint bbox is already in the REAL SW tile cache (refreshed
@@ -1833,7 +1834,7 @@ import {
       // the F10 tile hint) for the flows that mean to change it.
       // OFFLINE SUPPORT GATE: hide when offline support is disabled.
       + ((_readOnlyMode || (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed())) ? '' :
-        '<div class="mp-popover-item" data-action="download-map" id="mp-more-dlmap" role="menuitem" tabindex="0">'
+        '<div class="mp-popover-separator" role="separator"></div><div class="mp-popover-label">Offline</div><div class="mp-popover-item" data-action="download-map" id="mp-more-dlmap" role="menuitem" tabindex="0">'
       + '<span data-cache-label><span aria-hidden="true">' + _mpSvg('download','⬇️') + '</span> ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
       + '<span data-cache-hint hidden></span>'
       + '</div>')
@@ -1841,12 +1842,12 @@ import {
       // out of a viewer's menu — as does everything above it that writes
       // (Import, Download map); what a viewer keeps is Export and the
       // open-elsewhere links, which read.
-      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail"><span aria-hidden="true">' + _mpSvg('trail','📍') + '</span> GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
-      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear"><span aria-hidden="true">' + _mpSvg('broom','🧹') + '</span> Clear trail</div>' : '')
-      // The recorded breadcrumb as a GPX track. Same DEV+editor gate as the
-      // recorder above it: only that toggle puts fixes in td_gps_breadcrumbs,
-      // so an export offered without it would be a permanently empty item.
-      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailExport"><span aria-hidden="true">' + _mpSvg('trail','📍') + '</span> Export trail</div>' : '')
+      + ((isDevUser && !_readOnlyMode)
+        ? '<div class="mp-popover-separator" role="separator"></div><div class="mp-popover-label">Developer</div>'
+          + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail"><span aria-hidden="true">' + _mpSvg('trail','📍') + '</span> GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
+          + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear"><span aria-hidden="true">' + _mpSvg('broom','🧹') + '</span> Clear trail</div>'
+          + '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailExport"><span aria-hidden="true">' + _mpSvg('trail','📍') + '</span> Export trail</div>'
+        : '')
       // A viewer has no pinned Create/Save CTA (see .mp-actions-pin). Map view
       // is view-only, so it does not offer a plan-trip handoff either.
       // Divider between the route-owning actions and the "open elsewhere"
@@ -1854,8 +1855,9 @@ import {
       // Export button moved into this menu, which left the items reading as
       // one flat list.
       + '<div class="mp-popover-separator" role="separator"></div>'
-      + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps"><span aria-hidden="true">' + _mpSvg('external','🌍') + '</span> See on Google Maps</div>'
-      + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap"><span aria-hidden="true">' + _mpSvg('external','🌍') + '</span> See on OpenStreetMap</div>'
+      + '<div class="mp-popover-label">Open in</div>'
+      + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps"><span aria-hidden="true">' + _mpSvg('external','🌍') + '</span> Google Maps</div>'
+      + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap"><span aria-hidden="true">' + _mpSvg('external','🌍') + '</span> OpenStreetMap</div>'
       + '</div></div>')
 
       + '</div>' // .mp-header-toolbar
@@ -2123,7 +2125,7 @@ import {
       // sits in its own span because the button also carries an inline SVG — a
       // data-i18n on the button itself would replace the icon with the string.
       + '<button type="button" class="ul-cta mp-export-details-btn" id="mp-export-details-btn">'
-      + ICO_DOWNLOAD + ' <span data-i18n="panel.map.exportDetails">Export route details</span></button>'
+      + '<span aria-hidden="true">' + _mpSvg('download','⬇️') + '</span> <span data-i18n="panel.map.exportDetails">Export route details</span></button>'
       + (_readOnlyMode ? '' :
         // The bin rides the dictionary value (`panel.map.clearRoute`), where it
         // carries its U+FE0F selector: without it the platform is asked for a
