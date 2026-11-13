@@ -193,6 +193,16 @@ function _celTypeMeta(id) {
 
 
 /** Stroke SVG icon helper for Celestial Outlook UI chrome (falls back to emoji/text). */
+
+function _celPlainLabel(text, fallback) {
+  var t = String(text == null ? '' : text);
+  var fb = String(fallback == null ? '' : fallback);
+  // Strip leading emoji/pictographs/variation selectors/ZWJ and spaces
+  t = t.replace(/^[\s\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Presentation}]+/gu, '').trim();
+  if (!t) t = fb.replace(/^[\s\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Presentation}]+/gu, '').trim() || fb;
+  return t;
+}
+
 function _celSvg(name, fallback) {
   var fb = fallback || '';
   try {
@@ -1743,7 +1753,7 @@ function _celestialPanelBuildBodyHtml(props) {
     }
   })
     + '<div class="panel-overflow-wrap" id="cel-overflow-wrap">'
-    +   '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="cel-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + S.t('panel.celestial.moreOptions', 'More options') + '">⋯</button>'
+    +   '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="cel-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + S.t('panel.celestial.moreOptions', 'More options') + '">' + _celSvg('svgMoreHorizontal', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>') + '</button>'
     +   '<div class="panel-overflow-popover" id="cel-overflow-popover" hidden>'
     +     '<div class="panel-overflow-section">'
     +       '<div class="panel-overflow-section-label">' + S.t('panel.celestial.view', 'View') + '</div>'
@@ -2170,8 +2180,8 @@ function _openCelestialEventDetail(eventObj, opts) {
   // position:sticky unreliable), and one horizontal row keeps both actions in
   // reach without scrolling past the facts and the resource links.
   var footerActions = '<div class="cel-detail-actions">'
-    + '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendar', '📅') + '</span><span>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar') + '</span></button>'
-    + '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCompass', '🧭') + '</span><span>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip') + '</span></button>'
+    + '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendar', '📅') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar', 'Add to Google Calendar')) + '</span></button>'
+    + '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCompass', '🧭') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip', 'Plan Trip')) + '</span></button>'
     + '</div>';
 
   if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
