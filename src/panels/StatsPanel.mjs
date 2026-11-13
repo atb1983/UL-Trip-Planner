@@ -104,6 +104,26 @@ function _spDist(km) {
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  function _statsSvg(name, fallback) {
+    var paths = {
+      globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path>',
+      ruler: '<path d="M4 20 20 4"></path><path d="M7 17l1 1"></path><path d="M10 14l1 1"></path><path d="M13 11l1 1"></path><path d="M16 8l1 1"></path><path d="M5 15 9 19"></path>',
+      backpack: '<path d="M9 6.5V5a3 3 0 0 1 6 0v1.5"></path><path d="M7 8a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3l1 9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3l1-9z"></path><path d="M9 13h6"></path><path d="M10 10h4"></path>',
+      trophy: '<path d="M8 4h8v3a4 4 0 0 1-8 0V4z"></path><path d="M6 4h2v3a3 3 0 0 1-2-2.6V4z"></path><path d="M16 4h2v.4A3 3 0 0 1 16 7V4z"></path><path d="M12 11v3"></path><path d="M9 20h6"></path><path d="M10 17h4v3h-4z"></path>',
+      refresh: '<path d="M20 11a8 8 0 1 0-2.2 5.5"></path><path d="M20 4v7h-7"></path>',
+      chart: '<path d="M4 19V5"></path><path d="M4 19h16"></path><rect x="7" y="11" width="3" height="6" rx="1"></rect><rect x="12" y="8" width="3" height="9" rx="1"></rect><rect x="17" y="6" width="3" height="11" rx="1"></rect>',
+      medal: '<circle cx="12" cy="13" r="4"></circle><path d="M8 3h8l-2 5h-4L8 3z"></path><path d="M10 8 8 3"></path><path d="M14 8l2-5"></path>',
+      boot: '<path d="M4 16h9a3 3 0 0 1 3 3v1H4v-4z"></path><path d="M7 16V9a3 3 0 0 1 3-3h1l2 3-2 2 2 2v3"></path><path d="M13 19h4"></path>',
+      grid: '<rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect>',
+      list: '<path d="M8 6h12"></path><path d="M8 12h12"></path><path d="M8 18h12"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle>',
+      log: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3z"></path><path d="M8 7h8"></path><path d="M8 11h6"></path>'
+    };
+    var p = paths[name];
+    if (!p) return fallback || '';
+    return '<svg class="stats-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+  }
+
+
   // Month labels used by the SVG charts AND the derived-stats summary
   // strip — one source so bucket indexes always line up with labels.
   var MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -895,7 +915,7 @@ function _spDist(km) {
 
     html += '<div class="stats-condensed-hero panel-hero-tinted panel-hero-tint--purple">'
       + '<div class="stats-condensed-top">'
-      +   '<span class="stats-condensed-icon" aria-hidden="true">\u{1F30D}</span>'
+      +   '<span class="stats-condensed-icon" aria-hidden="true">' + _statsSvg('globe','🌍') + '</span>'
       +   '<div class="stats-condensed-title">' + _t('panel.stats.title', 'Lifetime Stats') + '</div>'
       // No level chip / progress track for an account with no trips: "Scout
       // Level · 15 trips to Pathfinder" beside "No trips yet" is placeholder
@@ -967,22 +987,22 @@ function _spDist(km) {
       +     '<h1 class="stats-title">' + _t('panel.stats.title', 'Lifetime Stats') + '</h1>'
       +     '<div class="stats-sub">' + _t('panel.stats.levelLabel', '{level} Level').replace('{level}', _esc(_levelName(prog.level))) + (stats.activeSince ? ' · ' + _t('panel.stats.activeSince', 'Active since') + ' ' + _esc(_fmtMonthYear(stats.activeSince)) : '') + '</div>'
       +     '<div class="stats-hero-pills">'
-      +       '<button type="button" class="stats-hero-stat stats-hs-cyan" data-stat="trips">\u{1F30D} <strong data-count-up="' + stats.tripsCount + '">' + stats.tripsCount + '</strong> ' + _t('panel.stats.pillTrips', 'Trips') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-green" data-stat="distance">\u{1F4CF} <strong data-count-up="' + stats.totalDistance + '">' + stats.totalDistance + '</strong> ' + _t('panel.stats.pillKm', 'Km') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-cyan" data-stat="trips">' + _statsSvg('globe','🌍') + ' <strong data-count-up="' + stats.tripsCount + '">' + stats.tripsCount + '</strong> ' + _t('panel.stats.pillTrips', 'Trips') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-green" data-stat="distance">' + _statsSvg('ruler','📏') + ' <strong data-count-up="' + stats.totalDistance + '">' + stats.totalDistance + '</strong> ' + _t('panel.stats.pillKm', 'Km') + '</button>'
       +       '<button type="button" class="stats-hero-stat stats-hs-amber" data-stat="elevation">' + ((window.UL_ICONS || {}).svgMountain || '') + ' <strong data-count-up="' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000) : stats.totalElevation) + '">' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</strong> ' + _t('panel.stats.pillElev', 'Elev') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-stat="weight">\u{1F392} <strong data-count-up="' + stats.avgBaseWeight.toFixed(1) + '">' + stats.avgBaseWeight.toFixed(1) + '</strong> ' + _t('panel.stats.pillBase', 'Base') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-stat="weight">' + _statsSvg('backpack','🎒') + ' <strong data-count-up="' + stats.avgBaseWeight.toFixed(1) + '">' + stats.avgBaseWeight.toFixed(1) + '</strong> ' + _t('panel.stats.pillBase', 'Base') + '</button>'
       +     '</div>'
       +     (prog.nextLevel
       ?       '<div class="stats-hero-next"><b>' + toNext + '</b> ' + _t('panel.stats.tripsTo', 'trips to') + ' ' + _esc(prog.nextLevel)
       +         '<span class="stats-hero-track"><span class="stats-hero-fill" style="width:' + prog.pct + '%;"></span></span></div>'
-      :       '<div class="stats-hero-next stats-hero-next-max">\u{1F3C6} ' + _t('panel.stats.maxLevel', 'Max level reached') + '</div>')
+      :       '<div class="stats-hero-next stats-hero-next-max">' + _statsSvg('trophy','🏆') + ' ' + _t('panel.stats.maxLevel', 'Max level reached') + '</div>')
       +   '</div>'
       + '</div>'
       + '<div class="panel-overflow-wrap" id="stats-overflow-wrap">'
       +   '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="stats-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _t('panel.stats.moreOptions', 'More options') + '">⋯</button>'
       +   '<div class="panel-overflow-popover" id="stats-overflow-popover" hidden>'
       +     '<div class="panel-overflow-section">'
-      +       '<button class="panel-overflow-action" id="stats-refresh-btn" type="button">\u{1F504} ' + _t('panel.stats.refresh', 'Refresh') + '</button>'
+      +       '<button class="panel-overflow-action" id="stats-refresh-btn" type="button">' + _statsSvg('refresh','🔄') + ' ' + _t('panel.stats.refresh', 'Refresh') + '</button>'
       +     '</div>'
       +   '</div>'
       + '</div>'
@@ -1012,10 +1032,10 @@ function _spDist(km) {
     // ── Highlights strip — useful derived stats (when there is data) ──
     if (stats.hasData && stats.tripsCount > 0) {
       html += '<div class="stats-summary-strip" aria-label="' + _t('panel.stats.highlights', 'Highlights') + '">'
-        + '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F4CF}</span><div class="stats-ss-body"><b data-count-up="' + stats.avgKmPerTrip + '">' + _spDist(stats.avgKmPerTrip) + '</b><span class="stats-ss-lbl">' + _t('panel.stats.avgPerTrip', 'Avg / trip') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">' + _statsSvg('ruler','📏') + '</span><div class="stats-ss-body"><b data-count-up="' + stats.avgKmPerTrip + '">' + _spDist(stats.avgKmPerTrip) + '</b><span class="stats-ss-lbl">' + _t('panel.stats.avgPerTrip', 'Avg / trip') + '</span></div></div>'
         + '<div class="stats-summary-item stats-ss-green"><span class="stats-ss-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><div class="stats-ss-body"><b data-count-up="' + stats.avgElevPerTrip + '">' + stats.avgElevPerTrip + ' m</b><span class="stats-ss-lbl">' + _t('panel.stats.avgElevPerTrip', 'Avg climb / trip') + '</span></div></div>'
-        + '<div class="stats-summary-item stats-ss-amber"><span class="stats-ss-ico" aria-hidden="true">\u{1F3C5}</span><div class="stats-ss-body"><b>' + (stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.bestMonth', 'Best month') + (stats.bestMonthKm > 0 ? ' \u00b7 ' + stats.bestMonthKm + ' km' : '') + '</span></div></div>'
-        + '<div class="stats-summary-item stats-ss-purple"><span class="stats-ss-ico" aria-hidden="true">\u{1F97E}</span><div class="stats-ss-body">' + (stats.longestTrip ? '<b data-count-up="' + stats.longestTrip + '">' + stats.longestTrip + ' km</b>' : '<b>\u2014</b>') + '<span class="stats-ss-lbl">' + _t('panel.stats.longestTrip', 'Longest trip') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-amber"><span class="stats-ss-ico" aria-hidden="true">' + _statsSvg('medal','🏅') + '</span><div class="stats-ss-body"><b>' + (stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.bestMonth', 'Best month') + (stats.bestMonthKm > 0 ? ' \u00b7 ' + stats.bestMonthKm + ' km' : '') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-purple"><span class="stats-ss-ico" aria-hidden="true">' + _statsSvg('boot','🥾') + '</span><div class="stats-ss-body">' + (stats.longestTrip ? '<b data-count-up="' + stats.longestTrip + '">' + stats.longestTrip + ' km</b>' : '<b>\u2014</b>') + '<span class="stats-ss-lbl">' + _t('panel.stats.longestTrip', 'Longest trip') + '</span></div></div>'
         + (stats.totalNights > 0 ? '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span><div class="stats-ss-body"><b data-count-up="' + stats.totalNights + '">' + stats.totalNights + '</b><span class="stats-ss-lbl">' + _t('panel.stats.nights', 'Nights out') + '</span></div></div>' : '')
         + '</div>';
     }
@@ -1026,7 +1046,7 @@ function _spDist(km) {
       // mirroring the Skytime elevation-section pattern.
       html += '<section class="stats-chart-section" id="stats-chart-section" aria-label="' + _t('panel.stats.chartSection', 'Trends') + '">'
         + '<div class="stats-chart-section-head">'
-        +   '<h2 class="stats-chart-section-title">\u{1F4CA} ' + _t('panel.stats.chartSection', 'Trends') + '</h2>'
+        +   '<h2 class="stats-chart-section-title">' + _statsSvg('chart','📊') + ' ' + _t('panel.stats.chartSection', 'Trends') + '</h2>'
         +   '<span class="stats-month-chip" id="stats-month-chip" hidden></span>'
         + '</div>'
         + '<div class="stats-chart-grid" id="stats-chart-grid">'
@@ -1084,10 +1104,10 @@ function _spDist(km) {
       } catch (_) {}
 
       html += '<div class="stats-trip-toolbar">'
-        + '<h2 class="stats-trip-section-title">\u{1F3D4}\uFE0F ' + _t('panel.stats.logTitle', 'Adventure Log') + ' <span class="stats-trip-section-count">' + trips.length + '</span></h2>'
+        + '<h2 class="stats-trip-section-title">' + _statsSvg('log','🏔️') + ' ' + _t('panel.stats.logTitle', 'Adventure Log') + ' <span class="stats-trip-section-count">' + trips.length + '</span></h2>'
         + '<div class="stats-view-toggle">'
-        +   '<button type="button" class="stats-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" id="stats-view-grid-btn" data-view="grid" title="' + _t('panel.stats.gridView', 'Grid') + '">' + _t('panel.stats.gridView', '▦ Grid') + '</button>'
-        +   '<button type="button" class="stats-view-chip' + (viewMode === 'table' ? ' active' : '') + '" id="stats-view-table-btn" data-view="table" title="' + _t('panel.stats.tableView', 'Table') + '">' + _t('panel.stats.tableView', '☰ Table') + '</button>'
+        +   '<button type="button" class="stats-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" id="stats-view-grid-btn" data-view="grid" title="' + _t('panel.stats.gridView', 'Grid') + '">' + _statsSvg('grid','▦') + ' ' + _t('panel.stats.gridView', 'Grid') + '</button>'
+        +   '<button type="button" class="stats-view-chip' + (viewMode === 'table' ? ' active' : '') + '" id="stats-view-table-btn" data-view="table" title="' + _t('panel.stats.tableView', 'Table') + '">' + _statsSvg('list','☰') + ' ' + _t('panel.stats.tableView', 'Table') + '</button>'
         + '</div>'
         + '</div>';
 
@@ -1252,11 +1272,11 @@ function _spDist(km) {
         if (ovBtnEl) ovBtnEl.setAttribute('aria-expanded', 'false');
         var originalHtml = refreshBtn.innerHTML;
         refreshBtn.disabled = true;
-        refreshBtn.innerHTML = '\u23F3 ' + _t('panel.stats.refreshing', 'Refreshing…');
+        refreshBtn.innerHTML = _statsSvg('refresh','⏳') + ' ' + _t('panel.stats.refreshing', 'Refreshing…');
         function finishRefresh() {
           mount(slotEl, props);
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('\u{1F504} ' + _t('panel.stats.refreshed', 'Stats refreshed'), 'info');
+            window.globalShowToast(_t('panel.stats.refreshed', 'Stats refreshed'), 'info');
           }
         }
         if (window.UserStatsRepository && typeof window.UserStatsRepository.refresh === 'function') {
