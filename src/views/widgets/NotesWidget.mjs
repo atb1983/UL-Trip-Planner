@@ -191,18 +191,34 @@ function _t(key, fallback) {
 
 function _readNotes() {
   try {
+    var arr = null;
     if (typeof window !== 'undefined' && window.TripDialedStorage &&
         typeof window.TripDialedStorage.get === 'function') {
       var v = window.TripDialedStorage.get(NOTES_STORAGE_KEY, []);
-      if (Array.isArray(v)) return v;
+      if (Array.isArray(v)) arr = v;
     }
-    if (typeof window !== 'undefined' && window.localStorage) {
+    if (!arr && typeof window !== 'undefined' && window.localStorage) {
       var raw = window.localStorage.getItem(NOTES_STORAGE_KEY);
       if (raw) {
         var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) arr = parsed;
       }
     }
+    if (!Array.isArray(arr)) return [];
+    var changed = false;
+    for (var i = 0; i < arr.length; i++) {
+      var n = arr[i];
+      if (!n || typeof n !== 'object') continue;
+      if (n.id == null || String(n.id) === '') {
+        n.id = 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + i;
+        changed = true;
+      }
+      if (!n.createdAt) { n.createdAt = new Date().toISOString(); changed = true; }
+      if (!n.emoji) { n.emoji = NOTES_EMOJI[0]; changed = true; }
+      if (typeof n.text !== 'string') { n.text = String(n.text == null ? '' : n.text); changed = true; }
+    }
+    if (changed) _writeNotes(arr);
+    return arr;
   } catch (_) { /* private mode / quota */ }
   return [];
 }
@@ -610,18 +626,20 @@ function mountNotesWidget(slotEl, props) {
   if (listEl) {
     listEl.addEventListener('click', function (ev) {
       var t = ev.target;
-      var toggleId = t.getAttribute && t.getAttribute('data-nt-toggle');
-      if (toggleId) {
+      var toggleEl = (t && t.closest) ? t.closest('[data-nt-toggle]') : null;
+      var toggleId = toggleEl && toggleEl.getAttribute ? toggleEl.getAttribute('data-nt-toggle') : (t && t.getAttribute && t.getAttribute('data-nt-toggle'));
+      if (toggleId != null && toggleId !== '') {
         for (var i = 0; i < notes.length; i++) {
-          if (notes[i].id === toggleId) { notes[i].done = !notes[i].done; break; }
+          if (String(notes[i].id) === String(toggleId)) { notes[i].done = !notes[i].done; break; }
         }
         _writeNotes(notes);
         mountNotesWidget(slotEl, props);
         return;
       }
-      var delId = t.getAttribute && t.getAttribute('data-nt-del');
-      if (delId) {
-        notes = notes.filter(function (n) { return n.id !== delId; });
+      var delEl = (t && t.closest) ? t.closest('[data-nt-del]') : null;
+      var delId = delEl && delEl.getAttribute ? delEl.getAttribute('data-nt-del') : (t && t.getAttribute && t.getAttribute('data-nt-del'));
+      if (delId != null) {
+        notes = notes.filter(function (n) { return String(n.id) !== String(delId); });
         _writeNotes(notes);
         mountNotesWidget(slotEl, props);
         return;
