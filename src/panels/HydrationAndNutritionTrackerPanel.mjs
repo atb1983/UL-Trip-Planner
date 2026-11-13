@@ -1052,6 +1052,37 @@
     return fallback || '';
   }
 
+  /**
+   * Stroke SVGs for planner UI chrome (hero stats, categories, pack rows, etc.).
+   * Meal/food content emojis are intentionally left as emoji — this is only for
+   * non-meal interface glyphs. Returns trusted inline SVG markup.
+   */
+  function _hnpUiIcon(name, fallback) {
+    var b = 'class="ul-ico-svg hnp-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+    var p = {
+      water: '<path d="M12 3.5S6.5 10 6.5 14.5a5.5 5.5 0 1 0 11 0C17.5 10 12 3.5 12 3.5z"></path>',
+      flame: '<path d="M12 3c1.5 3 4 4.5 4 8a4 4 0 1 1-8 0c0-2 .8-3.5 2-5 0 2 1 3 2 3 .5-2.5 0-4.5 0-6z"></path>',
+      bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>',
+      foodPack: '<path d="M7 4h10l2 4v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8l2-4z"></path><path d="M9 4v4h6V4"></path><path d="M9 13h6"></path>',
+      paw: '<circle cx="7.5" cy="9" r="1.6"></circle><circle cx="12" cy="7.5" r="1.6"></circle><circle cx="16.5" cy="9" r="1.6"></circle><path d="M12 20c-2.8 0-5-1.7-5-3.8 0-1.5 1.2-2.5 2.4-3.1 1-.5 1.8-1.1 2.6-1.1s1.6.6 2.6 1.1c1.2.6 2.4 1.6 2.4 3.1 0 2.1-2.2 3.8-5 3.8z"></path>',
+      bone: '<path d="M7 8.5a2.5 2.5 0 1 1 2.2-3.6 2.5 2.5 0 0 1 3.6 3.6l-3.3 3.3a2.5 2.5 0 0 1-3.6 3.6 2.5 2.5 0 0 1 1.1-6.9z"></path><path d="M14.5 11.2 11.2 14.5"></path><path d="M17 15.5a2.5 2.5 0 1 1-2.2 3.6 2.5 2.5 0 0 1-3.6-3.6l3.3-3.3a2.5 2.5 0 0 1 3.6 3.6 2.5 2.5 0 0 1-1.1-.3z"></path>',
+      cart: '<circle cx="9" cy="20" r="1.5"></circle><circle cx="17" cy="20" r="1.5"></circle><path d="M3 4h2l2.2 10.5a2 2 0 0 0 2 1.5h7.5a2 2 0 0 0 2-1.6L20 8H6.2"></path>',
+      checkCircle: '<circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.3 2.3 4.7-5.3"></path>',
+      warning: '<path d="M12 4 3.5 19h17L12 4z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path>',
+      note: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><path d="M9 13h6"></path><path d="M9 17h4"></path>',
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4"></path><path d="M8 3v4"></path><path d="M3 10h18"></path>',
+      backpack: '<path d="M9 6V5a3 3 0 0 1 6 0v1"></path><path d="M7 7h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3z"></path><path d="M9 12h6"></path><path d="M10 21v-4a2 2 0 0 1 4 0v4"></path>',
+      mealBox: '<path d="M4 7h16v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z"></path><path d="M4 11h16"></path><path d="M9 7V4"></path><path d="M15 7V4"></path>',
+      salt: '<path d="M7 7h10"></path><path d="M8 7l1 12h6l1-12"></path><path d="M10 11h.01"></path><path d="M14 11h.01"></path><path d="M12 14h.01"></path>',
+      fruit: '<path d="M12 20a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"></path><path d="M12 6c0-2 1.5-3 3-3"></path><path d="M12 6c.5-1.5 2-2 3-1"></path>',
+      can: '<ellipse cx="12" cy="6" rx="6" ry="2.5"></ellipse><path d="M6 6v12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6"></path><path d="M6 12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"></path>',
+      print: '<path d="M7 8V4h10v4"></path><rect x="5" y="8" width="14" height="8" rx="2"></rect><path d="M7 16h10v4H7z"></path>',
+      pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>'
+    };
+    if (p[name]) return '<svg ' + b + '>' + p[name] + '</svg>';
+    return fallback || '';
+  }
+
   function _esc(value) {
     return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -2943,14 +2974,14 @@
         // the sub-line directly above it — three lines to introduce one row.
         // The pills carry their own labels; the sub-line carries the basis.
         '<div class="hnp-hero-stats">' +
-          _heroStat('💧', water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
-          _heroStat('🔥', kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
-          _heroStat('⚡️', tabs, _t('panel.hydrationNutrition.needsTabs', 'Electrolyte tabs')) +
-          _heroStat('🥣', food, _t('panel.hydrationNutrition.needsFood', 'Food to pack')) +
+          _heroStat(_hnpUiIcon('water','💧'), water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
+          _heroStat(_hnpUiIcon('flame','🔥'), kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
+          _heroStat(_hnpUiIcon('bolt','⚡'), tabs, _t('panel.hydrationNutrition.needsTabs', 'Electrolyte tabs')) +
+          _heroStat(_hnpUiIcon('foodPack','🥣'), food, _t('panel.hydrationNutrition.needsFood', 'Food to pack')) +
           // Pet companion pills — only when the trip has pets, so the numbers
           // don't read as "extra baggage" on a human-only trip.
-          (hasPets && petWater ? _heroStat('🐕', petWater, _t('panel.hydrationNutrition.petWater', 'Pet water')) : '') +
-          (hasPets && petFood ? _heroStat('🦴', petFood, _t('panel.hydrationNutrition.petFood', 'Pet food')) : '') +
+          (hasPets && petWater ? _heroStat(_hnpUiIcon('paw','🐕'), petWater, _t('panel.hydrationNutrition.petWater', 'Pet water')) : '') +
+          (hasPets && petFood ? _heroStat(_hnpUiIcon('bone','🦴'), petFood, _t('panel.hydrationNutrition.petFood', 'Pet food')) : '') +
         '</div>' +
       '</div>' +
       // The two surfaces this panel shares its subject with: the library it
@@ -3343,6 +3374,13 @@
    *  brings its own icon; a pack row has only its name, so without this a
    *  water or ration row is a bare checkbox with nothing to recognise it by. */
   var _CONSUME_ICON = { meals: '🍱', water: '💧', food: '🥫', electrolytes: '⚡' };
+  function _consumeIconHtml(key) {
+    if (key === 'meals') return _hnpUiIcon('mealBox', '🍱');
+    if (key === 'water') return _hnpUiIcon('water', '💧');
+    if (key === 'food') return _hnpUiIcon('can', '🥫');
+    if (key === 'electrolytes') return _hnpUiIcon('bolt', '⚡');
+    return _esc(_CONSUME_ICON[key] || '•');
+  }
 
   /** Which category a consumable belongs to — ONE classifier for the groups,
    *  the progress rules and the printed log. It used to be a keyword test
@@ -3456,7 +3494,7 @@
           (mealNotes
             ? '<button type="button" class="hnp-consume-steps" data-hnp-consume-notes="' + _esc(name) + '"' +
                 ' aria-label="' + _esc(notesLabel) + '" title="' + _esc(notesLabel) + '">' +
-                '<span aria-hidden="true">📝</span></button>'
+                '<span aria-hidden="true">' + _hnpUiIcon('note','📝') + '</span></button>'
             : '');
       } else {
         var packLabel = _t('panel.hydrationNutrition.consumePackAria', 'Show {name} in the gear pack').replace('{name}', name);
@@ -3505,7 +3543,7 @@
       // way back. Never colour alone — the n/m count and the ↺ word-stem carry
       // the state too.
       '<div class="hnp-consume-group-head' + (allDone ? ' is-done' : '') + '">' +
-        '<span class="hnp-consume-group-ico" aria-hidden="true">' + _esc(_CONSUME_ICON[cat.key] || '•') + '</span>' +
+        '<span class="hnp-consume-group-ico" aria-hidden="true">' + _consumeIconHtml(cat.key) + '</span>' +
         '<span class="hnp-consumption-category">' + _esc(label) + '</span>' +
         '<span class="hnp-consume-group-count"><b>' + done + '</b>/' + total + '</span>' +
         '<button type="button" class="hnp-consume-all' + (allDone ? ' is-all' : '') + '"' +
@@ -4027,7 +4065,7 @@
           itemsHtml += '<li><span class="box">' + (rows[r].consumed ? '☑' : '☐') + '</span>' +
             // The row's own emoji, falling back to its category's (user report:
             // "export consumtion is also missing the emojis").
-            '<span class="ico" aria-hidden="true">' + _esc(rows[r].icon || _CONSUME_ICON[cat.key] || '•') + '</span>' +
+            '<span class="ico" aria-hidden="true">' + (rows[r].icon ? _esc(rows[r].icon) : _consumeIconHtml(cat.key)) + '</span>' +
             '<span class="item">' + _esc(rows[r].name) + '</span>' +
             '<span class="state">' + (rows[r].consumed ? _t('panel.hydrationNutrition.consumeEaten', 'Eaten') : _t('panel.hydrationNutrition.consumeNotEaten', 'Not eaten')) + '</span></li>';
         }
@@ -5274,7 +5312,7 @@
                       ' data-hnp-open-shop="1"' +
                       ' aria-label="' + _esc(pantryNote
                         ? _t('panel.hydrationNutrition.openShopAria', 'Open the shopping list · {note}').replace('{note}', pantryNote)
-                        : _t('panel.hydrationNutrition.openShop', 'Open the shopping list')) + '">🛒</button>'
+                        : _t('panel.hydrationNutrition.openShop', 'Open the shopping list')) + '">' + _hnpUiIcon('cart','🛒') + '</button>'
                   : '') +
                 '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
                   ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
@@ -5685,7 +5723,7 @@
       // and only when a leg actually crossed it.
       var overRow = _carryOverLimit(scen)
         ? '<div class="hnp-resupply-warn" role="status">'
-          + '<span class="hnp-resupply-ico" aria-hidden="true">⚠️</span>'
+          + '<span class="hnp-resupply-ico" aria-hidden="true">' + _hnpUiIcon('warning','⚠️') + '</span>'
           + '<span class="hnp-resupply-txt">' + _esc(_t('panel.hydrationNutrition.overCarryLimit', 'Over the carry limit')) + '</span>'
           + cta
           + '</div>'
@@ -5790,7 +5828,7 @@
       // long trip whose legs all fit the bag is not a warning (user report).
       var overRow = _carryOverLimit(scen)
         ? '<div class="hnp-resupply-warn" role="status">'
-          + '<span class="hnp-resupply-ico" aria-hidden="true">⚠️</span>'
+          + '<span class="hnp-resupply-ico" aria-hidden="true">' + _hnpUiIcon('warning','⚠️') + '</span>'
           + '<span class="hnp-resupply-txt">' + _esc(_t('panel.hydrationNutrition.overCarryLimit', 'Over the carry limit')) + '</span>'
           + cta
           + '</div>'
@@ -6459,7 +6497,7 @@
    * stepping press is announced rather than silently repainting.
    */
   function _packRowsHtml(rows, canStep) {
-    var icons = { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' };
+    var icons = { water: _hnpUiIcon('water','💧'), food: _hnpUiIcon('fruit','🍎'), electrolytes: _hnpUiIcon('salt','🧂'), petWater: _hnpUiIcon('paw','🐕'), petFood: _hnpUiIcon('bone','🦴') };
     var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petWater: 'petWater', petFood: 'petFood' };
     // One snapshot of today's consumption so every row shares the same read.
     var consumedMap = _consumedTodayMap();
@@ -7002,7 +7040,7 @@ function _packOpenHtml() {
         var gName;
         if (grouped === 'meal') {
           gKey = (vis.extra || !vis.meal) ? '__extra' : vis.meal;
-          gIco = gKey === '__extra' ? '✎' : '🍽️';
+          gIco = gKey === '__extra' ? _hnpUiIcon('note','✎') : _hnpUiIcon('mealBox','🍽️');
           gName = gKey === '__extra'
             ? _t('panel.hydrationNutrition.shopExtraTag', 'Added by you')
             : vis.meal;
@@ -7096,8 +7134,8 @@ function _packOpenHtml() {
     // measure, one door — the card is the list itself now.
     var body =
       '<div class="hnp-shop-cols">' +
-        columnHtml('buy', _t('panel.hydrationNutrition.shopViewToBuy', 'To buy'), '🛒', buy.length, buyBody, buy, false) +
-        columnHtml('have', _t('panel.hydrationNutrition.shopViewHave', 'I have it'), '✅', have.length, haveBody, have, buy.length === 0) +
+        columnHtml('buy', _t('panel.hydrationNutrition.shopViewToBuy', 'To buy'), _hnpUiIcon('cart','🛒'), buy.length, buyBody, buy, false) +
+        columnHtml('have', _t('panel.hydrationNutrition.shopViewHave', 'I have it'), _hnpUiIcon('checkCircle','✅'), have.length, haveBody, have, buy.length === 0) +
       '</div>';
     return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta, body);
   }
@@ -7693,7 +7731,7 @@ function _packOpenHtml() {
     // The Shop stage only exists when the Shop panel does (the list steps aside
     // when it is empty), so the rail never points at a panel that is not there.
     if (opts.showShop) {
-      body += step('shop', '🛒',
+      body += step('shop', _hnpUiIcon('cart','🛒'),
         _t('panel.hydrationNutrition.journeyShop', 'Shop'),
         shopTotal
           ? (toBuy
@@ -7725,7 +7763,7 @@ function _packOpenHtml() {
       // claims no tab (its own hook), so `applyTab` never treats it as a
       // destination (user request: "class=hnp-journey add a new element. it is
       // call print").
-      body += step('', '🖨️',
+      body += step('', _hnpUiIcon('print','🖨️'),
         _t('panel.hydrationNutrition.journeyPrint', 'Print'),
         _t('panel.hydrationNutrition.journeyPrintMeta', 'Full trip sheet'),
         // Printing is an ACT, so it finishes the stage once it has happened in
