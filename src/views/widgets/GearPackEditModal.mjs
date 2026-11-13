@@ -1722,10 +1722,10 @@ function renderGearPackEditFooter(footEl, context) {
       '<div class="gp-em-dw-acts">' +
         '<button type="button" class="gw-pack-btn' + (dwFilterOn ? ' gw-pack-btn--write' : '') + '" data-gp-dw-filter' +
           ' aria-pressed="' + (dwFilterOn ? 'true' : 'false') + '" title="' + esc(dwFilterLbl) + '">' +
-          '<span class="gp-em-foot-ico" aria-hidden="true">🔍</span><span class="gw-pack-lbl">' + esc(dwFilterLbl) + '</span></button>' +
+          '<span class="gp-em-foot-ico" aria-hidden="true">' + (_ico('svgSearch', '') || '🔍') + '</span><span class="gw-pack-lbl">' + esc(dwFilterLbl) + '</span></button>' +
         '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gp-dw-mark-all' +
           ' title="' + esc(dwMarkAllLbl) + '">' +
-          '<span class="gp-em-foot-ico" aria-hidden="true">✅</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
+          '<span class="gp-em-foot-ico" aria-hidden="true">' + (_ico('svgCheck', '') || '✓') + '</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
       '</div>' +
       exportControlHtml(!dwHasUnused, { deadWeight: true }) +
       '<div class="gw-confirm-wrap">' +
@@ -1802,17 +1802,13 @@ function renderGearPackEditFooter(footEl, context) {
     wireExportControl();
     return true;
   }
-  // The footer's controls speak in EMOJI, not the UL_ICONS stroke set (user
-  // request). The glyphs are named constants rather than inline literals so the
-  // SET is one list, and the list is a set: each control names its own action
-  // and no two adjacent controls share a glyph. 🎒 is not a new vocabulary
-  // here — it is the Backpack icon `_catIcon` already uses across the closet,
-  // the pack and the optimizer rail.
-  var ICO_STATUS = '🎒';    // the pack itself
-  var ICO_PACK = '📥';    // put everything in
-  var ICO_UNPACK = '📤';  // take everything out
-  var ICO_OK = '✅';
-  var ICO_LOCK = '🔒';
+  // Footer control glyphs: prefer stroke SVG icons (UI chrome) with fallbacks.
+  var _ico = (context && typeof context.icon === 'function') ? context.icon : function () { return ''; };
+  var ICO_STATUS = _ico('svgBox', '') || '🎒';    // the pack itself
+  var ICO_PACK = _ico('svgImport', '') || '📥';    // put everything in
+  var ICO_UNPACK = _ico('svgExport', '') || '📤';  // take everything out
+  var ICO_OK = _ico('svgCheck', '') || '✓';
+  var ICO_LOCK = _ico('svgLock', '') || '🔒';
   // Every footer glyph gets the SAME wrapper, so the sizing class, the colour
   // and the decorative hiding are one decision rather than five. `aria-hidden`
   // because the label beside it already says what the control does; a glyph
