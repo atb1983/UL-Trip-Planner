@@ -1790,11 +1790,11 @@
           ` : ''}
           <div class="pref-section-body">
           <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions">
-            <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-success" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions (Basic and Pro)">
-              <span class="pref-nowrap"><span aria-hidden="true">${_prefIcon('check', '✓')}</span> <span data-i18n="preferences.plugins.enableAll">Enable All</span></span>
+            <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-success pref-btn-with-icon" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions (Basic and Pro)">
+              <span class="pref-btn-ico" aria-hidden="true">${_prefIcon('check', '✓')}</span><span data-i18n="preferences.plugins.enableAll">Enable All</span>
             </button>
-            <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-danger" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.disableAll" title="Disable all extensions (Basic and Pro)">
-              <span class="pref-nowrap"><span aria-hidden="true">✕</span> <span data-i18n="preferences.plugins.disableAll">Disable All</span></span>
+            <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-danger pref-btn-with-icon" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.disableAll" title="Disable all extensions (Basic and Pro)">
+              <span class="pref-btn-ico" aria-hidden="true">${_prefIcon('alert', '✕')}</span><span data-i18n="preferences.plugins.disableAll">Disable All</span>
             </button>
           </div>
           ${renderSubsection('preferences.plugins.basicTitle', 'Basic Extensions', '#10b981', basicEntry, 'ext-grid', 'ext-table')}
@@ -1983,7 +1983,7 @@
         </div>
         <div class="pref-section-body">
         <div class="pref-restore-row">
-          <button type="button" class="pref-btn pref-btn-ghost" data-pref-restore-defaults><span aria-hidden="true">${_prefIcon('restore', '↺')}</span> <span data-i18n="preferences.restoreDefaults">Restore defaults</span></button>
+          <button type="button" class="pref-btn pref-btn-ghost pref-btn-with-icon" data-pref-restore-defaults><span class="pref-btn-ico" aria-hidden="true">${_prefIcon('restore', '↺')}</span><span data-i18n="preferences.restoreDefaults">Restore defaults</span></button>
         </div>
         <div class="pref-card-grid pref-card-grid--2col">
           ${renderPrefTile({
@@ -5962,10 +5962,14 @@
           display: inline-flex;
           align-items: center;
           justify-content: center;
+          gap: 6px;
           width: fit-content;
           max-width: 100%;
           margin: 0;
         }
+        .pref-btn-with-icon { gap: 8px; }
+        .pref-btn-ico { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1; }
+        .pref-btn-ico svg { width: 1em; height: 1em; display: block; }
 
         .pref-btn-ghost {
           background: rgba(255,255,255,0.04);
