@@ -1813,7 +1813,7 @@ var AT_HERO_TEMPLATE = `
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <strong data-bind="at-wrap-care-count" data-i18n="wrapHub.care.count">{n} care steps</strong>
+            <strong data-bind="at-wrap-care-count" data-i18n="wrapHub.care.count">0 care steps</strong>
           </div>
         </div>
         <div class="at-wrap-card-footer">
