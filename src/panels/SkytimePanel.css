@@ -468,3 +468,19 @@
 .sky-detail-fact-icon .sky-ui-svg{width:16px;height:16px}
 .sky-detail-actions .sky-ui-svg{width:14px;height:14px;margin-right:2px}
 .sky-detail-image-fallback .sky-ui-svg{width:28px;height:28px}
+
+/* Redo pass: scoped SVG UI-chrome sizing/alignment */
+.sky-ui-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
+.sky-inline-ico,.sky-btn-ico,.sky-menu-ico,.sky-stat-l-ico{display:inline-flex;align-items:center;justify-content:center}
+.sky-inline-ico .sky-ui-svg,.sky-btn-ico .sky-ui-svg,.sky-stat-l-ico .sky-ui-svg{width:1em;height:1em}
+.sky-btn-ico .sky-ui-svg{margin-right:4px}
+.sky-menu-ico .sky-ui-svg{width:14px;height:14px;margin-right:6px}
+.sky-stat-l-ico .sky-ui-svg{width:12px;height:12px;margin-right:4px}
+.sky-condensed-hero-ico .sky-ui-svg{width:22px;height:22px}
+.sky-hr-sun .sky-ui-svg{width:16px;height:16px}
+.sky-hr-elev-label .sky-ui-svg{width:12px;height:12px}
+.sky-event-icon-wrap .sky-ui-svg{width:18px;height:18px}
+.sky-tbl-th-elev .sky-ui-svg,.sky-tbl-ev-icon .sky-ui-svg{width:14px;height:14px}
+.sky-cs-ico .sky-ui-svg{width:14px;height:14px}
+.sky-elevation-toggle-icon .sky-ui-svg{width:14px;height:14px;transition:transform .2s ease}
+.sky-elevation-wrap.collapsed .sky-elevation-toggle-icon .sky-ui-svg{transform:rotate(-90deg)}
