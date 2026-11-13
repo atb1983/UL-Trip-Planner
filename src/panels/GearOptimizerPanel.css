@@ -2334,3 +2334,22 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   .summary-item-name { color: #172033 !important; }.summary-item-meta { color: #526274 !important; }.summary-item-brand { color: #087f8c !important; }
   .summary-modal-footer, .pop-close, .gop-mcp-close { display: none !important; }
 }
+
+
+/* UI-chrome SVG icon polish (audit pass) */
+.gop-ui-ico { display:inline-flex; align-items:center; justify-content:center; vertical-align:-0.125em; }
+.gop-ui-ico .ul-ico-svg, .gop-ui-svg.ul-ico-svg, .gop-hero-ico .ul-ico-svg, .gop-cov-bulb .ul-ico-svg, .scab-ico .ul-ico-svg { width:1em; height:1em; }
+.gop-hero-ico { display:inline-flex; align-items:center; justify-content:center; }
+.gop-hero-ico .ul-ico-svg { width:20px; height:20px; }
+.gop-cov-bulb { display:inline-flex; align-items:center; justify-content:center; }
+.gop-cov-bulb .ul-ico-svg { width:16px; height:16px; }
+.gop-mode-btn, .gop-segment, .gop-sim-primary, .gop-closet-switch, .gop-ov-chk, .gop-filter-pill { display:inline-flex; align-items:center; gap:6px; }
+.gop-ov-chk .gop-ui-ico .ul-ico-svg { width:14px; height:14px; }
+.sim-cockpit-title-wrap .sim-cockpit-title { display:inline-flex; align-items:center; gap:6px; }
+.sim-hud-title { display:inline-flex; align-items:center; gap:8px; }
+.sim-hud-title .gop-ui-ico .ul-ico-svg { width:16px; height:16px; }
+.scab-ico { display:inline-flex; align-items:center; justify-content:center; }
+.scab-ico .ul-ico-svg { width:18px; height:18px; }
+.gop-mcp-close .ul-ico-svg, .gop-search-clear .ul-ico-svg, .dh-close .ul-ico-svg { width:14px; height:14px; }
+.gop-sim-collapse .ul-ico-svg { width:14px; height:14px; }
+.dh-detail-btn, .gp-dpa { display:inline-flex; align-items:center; gap:6px; }

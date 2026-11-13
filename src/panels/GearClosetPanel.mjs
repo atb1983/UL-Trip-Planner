@@ -5055,7 +5055,7 @@
     var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
     var typeLabel = isW ? 'Worn' : (isC ? 'Consumable' : 'Base Pack');
     var typeBadgeClass = isW ? 'gc-detail-badge--worn' : (isC ? 'gc-detail-badge--consumable' : 'gc-detail-badge--base');
-    var typeEmoji = isW ? '👕' : (isC ? '⚡' : '🎒');
+    var typeEmoji = isW ? _gcSvg('svgShirt','👕') : (isC ? _gcSvg('svgBolt','⚡') : _gcSvg('svgBackpack','🎒'));
     // No 'Gear' placeholder brand (user request): an item without a brand
     // simply has no brand — the Brand spec card only renders when a real
     // brand exists (same no-empty-cards rule as Link/Photo).
@@ -5097,12 +5097,19 @@
     // Header row: category eyebrow + name + ⋯ overflow (all secondary
     // actions live here, matching the mockup's header-actions). The type
     // badge appears ONCE in the whole detail — in the weight hero card.
+    var _gcIco = function(svg,f){ return '<span class="sp-detail-more-ico" aria-hidden="true">' + svg + '</span> '; };
+    var _gcEditSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+    var _gcDupSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"></rect><rect x="4" y="4" width="11" height="11" rx="2"></rect></svg>';
+    var _gcExpSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 21h14"></path></svg>';
+    var _gcDelSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>';
     var overflowItems = ''
-      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit Item</button>'
-      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
-      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="export" data-gc-idx="' + idx + '">📤 Export</button>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="edit" data-gc-idx="' + idx + '">' + _gcIco(_gcEditSvg) + 'Edit Item</button>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="duplicate" data-gc-idx="' + idx + '">' + _gcIco(_gcDupSvg) + 'Duplicate</button>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="export" data-gc-idx="' + idx + '">' + _gcIco(_gcExpSvg) + 'Export</button>'
       + '<div class="sp-detail-more-divider" role="separator"></div>'
-      + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑️ Delete</button>';
+      + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">' + _gcIco(_gcDelSvg) + 'Delete</button>';
+    var _gcSearchSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>';
+    var _gcScaleSvg = _gcSvg('svgScale', _GC_SVG_WEIGHT);
     // Header actions: NONE (user request) — the ⋯ overflow lives in the
     // pinned footer, far right after Edit. The subpanel head keeps only
     // the ✕ close button. The item name lives in the hero visual below
@@ -5119,12 +5126,15 @@
     // Badge row (hero): one chip per selected best-for-temp / best-for-
     // activity value — same vocabulary the Add Gear dialog's pills show.
     // Renders for every item ('any' included) so the fit is always stated.
+    var _gcStripLead = function(s){ return String(s == null ? '' : s).replace(/^[\s\u2600-\u27BF\ud83c-\ud83f\ufe0f\u200d\u2b50\u23f0-\u23ff\u2190-\u21ff]+/, '').trim(); };
+    var _gcThermSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"></path></svg>';
+    var _gcActSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>';
     var badgeChips = '';
     for (var tb = 0; tb < tempBadges.length; tb++) {
-      badgeChips += '<span class="sp-detail-badge sp-detail-badge--temp" role="listitem">' + _esc(tempBadges[tb]) + '</span>';
+      badgeChips += '<span class="sp-detail-badge sp-detail-badge--temp" role="listitem"><span class="sp-detail-badge-ico" aria-hidden="true">' + _gcThermSvg + '</span> ' + _esc(_gcStripLead(tempBadges[tb])) + '</span>';
     }
     for (var ab = 0; ab < actBadges.length; ab++) {
-      badgeChips += '<span class="sp-detail-badge sp-detail-badge--act" role="listitem">' + _esc(actBadges[ab]) + '</span>';
+      badgeChips += '<span class="sp-detail-badge sp-detail-badge--act" role="listitem"><span class="sp-detail-badge-ico" aria-hidden="true">' + _gcActSvg + '</span> ' + _esc(_gcStripLead(actBadges[ab])) + '</span>';
     }
     var badgeHtml = badgeChips ? '<div class="sp-detail-badges" role="list" aria-label="' + _esc(_t('panel.gearCloset.bestForBadges', 'Best for temperature and activity')) + '">' + badgeChips + '</div>' : '';
 
@@ -5133,7 +5143,7 @@
         + '<div class="sp-detail-media-overlay">'
         + '<div class="sp-detail-hero-name sp-detail-media-name">' + itemName + '</div>'
         + badgeHtml
-        + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewFullImage', 'View image')) + '">🔍 ' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '</button>'
+        + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewFullImage', 'View image')) + '"><span aria-hidden="true">' + _gcSearchSvg + '</span> ' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '</button>'
         + '</div>'
         + '</div>'
       : '<div class="sp-detail-hero-visual">'
@@ -5145,7 +5155,7 @@
     // Weight hero card (mockup): ⚖️ tile + big value + type chip. The type
     // badge renders here and ONLY here — the single source in the detail.
     var weightHeroHtml = '<div class="sp-detail-weight-hero">'
-      + '<div class="sp-detail-weight-ico" aria-hidden="true">⚖️</div>'
+      + '<div class="sp-detail-weight-ico" aria-hidden="true">' + _gcScaleSvg + '</div>'
       + '<div class="sp-detail-weight-info">'
       + '<div class="sp-detail-weight-label">Weight</div>'
       + '<div class="sp-detail-weight-val">' + formattedWeight + '</div>'
@@ -5160,7 +5170,7 @@
     var specCards = '';
     if (brandStr) {
       specCards += '<div class="sp-detail-spec">'
-        + '<div class="sp-spec-ico" aria-hidden="true">🏷️</div>'
+        + '<div class="sp-spec-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.6 13.4 12 22l-8.6-8.6a2 2 0 0 1 0-2.8L10 4h8v8l-6.6 6.6a2 2 0 0 1-2.8 0z"></path><circle cx="14.5" cy="7.5" r="1"></circle></svg></div>'
         + '<div class="sp-spec-info"><div class="sp-spec-label">Brand</div>'
         + '<div class="sp-spec-value">' + _esc(brandStr) + '</div></div></div>';
     }
@@ -5188,23 +5198,23 @@
     var bpCapL = (item.isBackpack === true || _isCarryName(item)) ? item.capacityL : null;
     if (bpCapL != null && !isNaN(Number(bpCapL))) {
       specCards += '<div class="sp-detail-spec sp-detail-spec--bp">'
-        + '<div class="sp-spec-ico" aria-hidden="true">🎒</div>'
+        + '<div class="sp-spec-ico" aria-hidden="true">' + _gcSvg('svgBackpack','🎒') + '</div>'
         + '<div class="sp-spec-info"><div class="sp-spec-label">Capacity</div>'
         + '<div class="sp-spec-value">' + _esc(String(Number(bpCapL))) + ' L</div></div></div>';
     }
     var bpComfortG = (item.isBackpack === true || _isCarryName(item)) ? item.comfortWeightG : null;
     if (bpComfortG != null && !isNaN(Number(bpComfortG))) {
       specCards += '<div class="sp-detail-spec sp-detail-spec--bp">'
-        + '<div class="sp-spec-ico" aria-hidden="true">🏋️</div>'
+        + '<div class="sp-spec-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"></circle><path d="M4 20h16"></path><path d="M7 20l3-11h4l3 11"></path></svg></div>'
         + '<div class="sp-spec-info"><div class="sp-spec-label">Comfort Load</div>'
         + '<div class="sp-spec-value">' + _esc(_fmtWeight(Number(bpComfortG))) + '</div></div></div>';
     }
     if (urlVal) {
       specCards += '<div class="sp-detail-spec">'
-        + '<div class="sp-spec-ico" aria-hidden="true">🔗</div>'
+        + '<div class="sp-spec-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"></path><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 1 0 7.1 7.1l1.7-1.7"></path></svg></div>'
         + '<div class="sp-spec-info"><div class="sp-spec-label">Product Link</div>'
         + '<a href="' + _esc(urlVal) + '" target="_blank" rel="noopener noreferrer" class="sp-detail-ext-link">'
-        + '<span>Open product page</span><span class="sp-detail-ext-ico" aria-hidden="true">↗</span>'
+        + '<span>Open product page</span><span class="sp-detail-ext-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7"></path><path d="M9 7h8v8"></path></svg></span>'
         + '</a></div></div>';
     }
     // No Photo spec card: the image IS the hero banner with its 🔍 View
@@ -5251,7 +5261,7 @@
     // positioned wrap so the document-delegated handler (parentNode
     // lookup) keeps working and the menu opens upward from the footer.
     var footerActions = '<div class="sp-detail-actions">'
-      + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
+      + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '"><span aria-hidden="true">' + _gcEditSvg + '</span> Edit</button>'
       + '<span class="sp-detail-more-wrap">'
       + '<button type="button" class="sp-detail-more" data-gc-detail-more aria-haspopup="menu" aria-expanded="false" aria-label="' + _esc(_t('panel.gearCloset.itemOptions', 'Item options')) + '" title="' + _esc(_t('panel.gearCloset.itemOptions', 'Item options')) + '"><span aria-hidden="true">⋯</span></button>'
       + '<div class="sp-detail-more-menu" role="menu" aria-label="' + _esc(_t('panel.gearCloset.itemOptions', 'Item options')) + '" hidden>' + overflowItems + '</div>'
