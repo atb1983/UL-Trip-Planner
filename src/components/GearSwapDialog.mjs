@@ -52,16 +52,16 @@
     // adopts this shell cannot open with a filter the picker did not apply.
     var chipsRow = o.chips !== false
       ? '<div class="gp-chips">' +
-          '<button type="button" class="gp-chip" data-gp-chip-sub="">&#127919; Same Subcategory</button>' +
-          '<button type="button" class="gp-chip on" data-gp-chip-cat="">&#128230; Same Category</button>' +
-          '<button type="button" class="gp-chip" data-gp-chip-packed="">&#128270; Show Already-Packed</button>' +
+          '<button type="button" class="gp-chip" data-gp-chip-sub=""><span class="gp-ui-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>"</span> Same Subcategory</button>' +
+          '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>"</span> Same Category</button>' +
+          '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>"</span> Show Already-Packed</button>' +
         '</div>'
       : '';
     return '<div class="gp-swap-overlay" hidden>' +
       '<div class="gp-swap-drawer gp-picker" role="dialog" aria-modal="true" aria-label="Swap item alternative">' +
         '<div class="gp-head">' +
           '<div class="gp-head-left">' +
-            '<span class="gp-head-ico">&#128260;</span>' +
+            '<span class="gp-head-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 7h11l-3-3"></path><path d="M18 17H7l3 3"></path></svg>"</span>' +
             '<div>' +
               '<div class="gp-title">Swap Gear Item</div>' +
               '<div class="gp-title-sub">' +
@@ -70,7 +70,7 @@
               '</div>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="gp-close" data-gp-swap-close="" aria-label="Close">&#10005;</button>' +
+          '<button type="button" class="gp-close" data-gp-swap-close="" aria-label="Close">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>"</button>' +
         '</div>' +
         '<div class="gp-body">' +
           '<div class="gp-compare">' +
@@ -94,9 +94,9 @@
           '</div>' +
           '<div class="gp-search">' +
             '<div class="gp-search-wrap">' +
-              '<span class="gp-search-ico">&#128269;</span>' +
+              '<span class="gp-search-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>"</span>' +
               '<input type="text" class="gp-search-input" data-gp-search="" placeholder="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearSwap.searchPlaceholder', 'Search gear closet by name, brand, or tag\u2026')) || 'Search gear closet by name, brand, or tag\u2026') + '" autocomplete="off" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearSwap.searchAria', 'Search your gear closet')) || 'Search your gear closet') + '" />' +
-              '<button type="button" class="gp-clear" data-gp-clear="" hidden>&#10005; Clear</button>' +
+              '<button type="button" class="gp-clear" data-gp-clear="" hidden><span aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>"</span> Clear</button>' +
             '</div>' +
             // NO "Auto-Pick Lightest" press (user request: "remove this button
             // and apply it automatically"). The lightest visible candidate is
@@ -117,14 +117,14 @@
             '</table>' +
             '<div class="gp-empty" data-gp-empty="" hidden>' +
               '<div class="gp-empty-msg">No matches found in your closet.</div>' +
-              '<button type="button" class="gp-btn gp-empty-add" data-gp-add-item="">&#10133; Add new gear item</button>' +
+              '<button type="button" class="gp-btn gp-empty-add" data-gp-add-item=""><span aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>"</span> Add new gear item</button>' +
             '</div>' +
           '</div>' +
           '<div class="gp-foot">' +
-            '<div class="gp-foot-hint">\uD83E\uDEB6 = lightest option \u00B7 \u25BC = lighter \u00B7 \u25B2 = heavier than current</div>' +
+            '<div class="gp-foot-hint"><span aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg>"</span> = lightest option \u00B7 \u25BC = lighter \u00B7 \u25B2 = heavier than current</div>' +
             '<div>' +
               '<button type="button" class="gp-btn cancel" data-gp-cancel="">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
-              '<button type="button" class="gp-btn primary" data-gp-apply="" disabled>&#9889; Replace Item</button>' +
+              '<button type="button" class="gp-btn primary" data-gp-apply="" disabled><span aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"></path></svg>"</span> Replace Item</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -141,13 +141,13 @@
       '.gp-swap-overlay .gp-picker { display:flex; flex-direction:column; overflow:hidden; border-radius:20px; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; } ' +
       '.gp-swap-overlay .gp-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 22px; background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(124,111,240,0.10)); border-bottom:1px solid rgba(255,255,255,0.08); flex-shrink:0; } ' +
       '.gp-swap-overlay .gp-head-left { display:flex; align-items:center; gap:14px; min-width:0; } ' +
-      '.gp-swap-overlay .gp-head-ico { width:42px; height:42px; flex-shrink:0; border-radius:12px; background:rgba(6,182,212,0.16); border:1px solid rgba(6,182,212,0.38); display:flex; align-items:center; justify-content:center; font-size:18px; box-shadow:0 0 14px rgba(6,182,212,0.25); } ' +
+      '.gp-swap-overlay .gp-head-ico { width:42px; height:42px; flex-shrink:0; border-radius:12px; background:rgba(6,182,212,0.16); border:1px solid rgba(6,182,212,0.38); display:flex; align-items:center; justify-content:center; font-size:18px; box-shadow:0 0 14px rgba(6,182,212,0.25); color:#22d3ee; } .gp-swap-overlay .gp-head-ico .ul-ico-svg { width:20px; height:20px; } ' +
       '.gp-swap-overlay .gp-title { font-family:var(--font-display,"Sora",sans-serif); font-weight:850; font-size:15px; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
       '.gp-swap-overlay .gp-title-sub { display:flex; align-items:center; gap:6px; margin-top:4px; flex-wrap:wrap; } ' +
       '.gp-swap-overlay .gp-pill { background:rgba(6,182,212,0.16); border:1px solid #06b6d4; color:#22d3ee; font-size:9px; font-weight:900; letter-spacing:0.8px; padding:3px 9px; border-radius:100px; text-transform:uppercase; box-shadow:0 0 12px rgba(6,182,212,0.35); } ' +
       '.gp-swap-overlay .gp-pill.ghost { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); color:var(--text-secondary,#94a3b8); box-shadow:none; } ' +
       '.gp-swap-overlay button { margin-top:0; width:auto; padding:0; font-size:inherit; line-height:normal; } ' +
-      '.gp-swap-overlay .gp-close { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#9aa7bd; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s ease; font-family:inherit; } ' +
+      '.gp-swap-overlay .gp-close { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#9aa7bd; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s ease; font-family:inherit; } .gp-swap-overlay .gp-close .ul-ico-svg { width:14px; height:14px; } ' +
       '.gp-swap-overlay .gp-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.5); color:#ff7675; transform:scale(1.05); } ' +
       '.gp-swap-overlay .gp-body { padding:16px 22px 20px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; } ' +
       '.gp-swap-overlay .gp-compare { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:14px; } ' +
@@ -166,7 +166,7 @@
       '.gp-swap-overlay .gp-delta.neutral { color:var(--text-tertiary,#64748b); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); } ' +
       '.gp-swap-overlay .gp-search { display:flex; gap:10px; align-items:center; } ' +
       '.gp-swap-overlay .gp-search-wrap { flex:1; position:relative; } ' +
-      '.gp-swap-overlay .gp-search-ico { position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:14px; pointer-events:none; opacity:0.75; } ' +
+      '.gp-swap-overlay .gp-search-ico { position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:14px; pointer-events:none; opacity:0.75; display:inline-flex; align-items:center; } .gp-swap-overlay .gp-search-ico .ul-ico-svg { width:14px; height:14px; } ' +
       '.gp-swap-overlay .gp-search-input { width:100%; height:42px; box-sizing:border-box; padding:0 88px 0 38px; margin:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:12px; color:var(--text-primary,#f8fafc); font-family:inherit; font-size:12.5px; outline:none; transition:border-color 0.15s ease, box-shadow 0.15s ease; } ' +
       '.gp-swap-overlay .gp-search-input::placeholder { color:var(--text-tertiary,#64748b); } ' +
       '.gp-swap-overlay .gp-search-input:focus { border-color:#06b6d4; box-shadow:0 0 0 3px rgba(6,182,212,0.22); background:rgba(255,255,255,0.06); } ' +
@@ -174,7 +174,7 @@
       '.gp-swap-overlay .gp-clear:hover { color:#fff; background:rgba(255,255,255,0.18); } ' +
       '.gp-swap-overlay .gp-chips { display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; scrollbar-width:thin; padding-bottom:2px; } ' +
       '.gp-swap-overlay .gp-chips .gp-chip { flex:1 1 auto; white-space:nowrap; } ' +
-      '.gp-swap-overlay .gp-chip { font-size:10.5px; font-weight:750; padding:6px 14px; border-radius:100px; cursor:pointer; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); font-family:inherit; transition:all 0.14s ease; } ' +
+      '.gp-swap-overlay .gp-chip { font-size:10.5px; font-weight:750; padding:6px 14px; border-radius:100px; cursor:pointer; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); font-family:inherit; transition:all 0.14s ease; display:inline-flex; align-items:center; gap:6px; } .gp-swap-overlay .gp-chip .ul-ico-svg, .gp-swap-overlay .gp-clear .ul-ico-svg, .gp-swap-overlay .gp-btn .ul-ico-svg, .gp-swap-overlay .gp-foot-hint .ul-ico-svg { width:1em; height:1em; vertical-align:-0.125em; } .gp-swap-overlay .gp-btn { display:inline-flex; align-items:center; gap:6px; } .gp-swap-overlay .gp-clear { display:inline-flex; align-items:center; gap:4px; } .gp-swap-overlay .gp-foot-hint { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; } ' +
       '.gp-swap-overlay .gp-chip:hover { border-color:rgba(255,255,255,0.25); color:var(--text-primary,#f8fafc); } ' +
       '.gp-swap-overlay .gp-chip.on { background:rgba(6,182,212,0.14); border-color:#06b6d4; color:#22d3ee; box-shadow:0 0 12px rgba(6,182,212,0.25); } ' +
       '.gp-swap-overlay .gp-list { max-height:260px; overflow-y:auto; overflow-x:auto; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(8,12,20,0.55); } ' +

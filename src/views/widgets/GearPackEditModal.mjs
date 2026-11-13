@@ -2308,7 +2308,7 @@ function createGearPackEditModalController(adapter) {
           (copy.actionsHtml || '') +
           '<span class="gp-em-head-help" id="gp-em-help">' + (copy.noteHtml || '') + '</span>' +
         '</div>' +
-        '<button type="button" class="gp-em-close" data-gp-em-close aria-label="' + escapeHtml(copy.closeLabel || _mt('widget.gearpack.modal.close', 'Close edit pack')) + '">✕</button>' +
+        '<button type="button" class="gp-em-close" data-gp-em-close aria-label="' + escapeHtml(copy.closeLabel || _mt('widget.gearpack.modal.close', 'Close edit pack')) + '">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>' + '</button>' +
       '</div>' +
       '<div class="gp-em-body">' +
         '<div class="gp-em-main" data-gp-em-main></div>' +

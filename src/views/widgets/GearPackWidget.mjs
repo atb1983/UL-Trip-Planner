@@ -1236,7 +1236,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       if (selVal) { selVal.textContent = picked.name || ''; selVal.className = 'gp-cc-val'; }
       var selMeta = ov.querySelector('[data-gp-sel-meta]');
       if (selMeta) {
-        var warn = _gpTempWarn(picked) ? ' <span class="gp-temp-warn" title="' + _esc(_tGp('widget.gearpack.tempWarn', 'Not rated for the trip’s low temp')) + '">\u26A0\uFE0F ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
+        var warn = _gpTempWarn(picked) ? ' <span class="gp-temp-warn" title="' + _esc(_tGp('widget.gearpack.tempWarn', 'Not rated for the trip\u2019s low temp')) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>' + '</span> ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
         selMeta.innerHTML = (picked.brand ? _esc(picked.brand) + ' \u00B7 ' : '') + _fmtWt(_gpGrams(picked.weight)) + ' \u00B7 ' + _gpTempInfo(picked).label + warn;
       }
       var selIco = ov.querySelector('[data-gp-sel-ico]');
@@ -1274,19 +1274,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var dCls = d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral');
       var dArrow = d < 0 ? '\u25BC' : (d > 0 ? '\u25B2' : '\u2022');
       var tInfo = _gpTempInfo(it);
-      var warnPill = _gpTempWarn(it) ? '<span class="gp-temp-warn" title="' + _esc(_tGp('widget.gearpack.tempWarn', 'Not rated for the trip’s low temp')) + '">\u26A0\uFE0F ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
-      var micros = '';
+      var warnPill = _gpTempWarn(it) ? '<span class="gp-temp-warn" title="' + _esc(_tGp('widget.gearpack.tempWarn', 'Not rated for the trip\u2019s low temp')) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>' + '</span> ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
       var inPack = false;
       try { inPack = _packedKeyHas(_packedKeySet(_getPackedState()), it.name); } catch (_) {}
       if (inPack) micros += '<span class="gp-micro packed">IN PACK</span>';
-      if (it === lightest) micros += '<span class="gp-micro best">\uD83E\uDEB6 LIGHTEST</span>';
+      if (it === lightest) micros += '<span class="gp-micro best"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span> LIGHTEST</span>';
       var picked = !!( _gpPicked && _gpPicked.name === it.name);
       h += '<tr class="gp-row' + (inPack ? ' dim' : '') + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-name="' + _esc(it.name) + '" data-gp-pick-cat="' + _esc(it.category || '') + '" data-gp-pick-wt="' + _gpGrams(it.weight) + '" data-gp-pick-tempwarn="' + (it.tempWarn ? '1' : '0') + '">' +
         '<td><div class="gp-cell-item"><span class="thumb">' + (it.icon || '\uD83D\uDCE6') + '</span>' +
           '<span class="nm">' + (it.brand ? '<span class="brand">' + _esc(it.brand) + '</span>' : '') + '<span class="name">' + _esc(it.name) + ' ' + micros + '</span></span></div></td>' +
         '<td class="gp-cell-cat">' + _esc(it.category || '') + (it.subcategory ? ' \u00B7 ' + _esc(it.subcategory) : '') + '</td>' +
         '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span>' + warnPill + '</td>' +
-        '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather">\uD83E\uDEB6</span>' : '') + _fmtWt(_gpGrams(it.weight)) + '</td>' +
+        '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg>"</span>' : '') + _fmtWt(_gpGrams(it.weight)) + '</td>' +
         '<td class="gp-cell-delta ' + dCls + '"><span class="d-arrow">' + dArrow + '</span> ' + (d < 0 ? '\u2212' : '+') + _gpDeltaLabel(d) + '</td>' +
       '</tr>';
     }
@@ -4145,10 +4144,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // "Gear" on both buttons was noise (user request: "rename to Closet … and
     // this one … rename it to Optimizer"). The panels themselves keep their
     // full names.
+    var svgCloset = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>';
+    var svgOpt = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"></path><path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 1 1-4 0v-.2a1 1 0 0 0-.7-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 1 1 0-4h.2a1 1 0 0 0 .9-.7 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2h.1a1 1 0 0 0 .6-.9V4a2 2 0 1 1 4 0v.2a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1v.1a1 1 0 0 0 .9.6H20a2 2 0 1 1 0 4h-.2a1 1 0 0 0-.9.6z"></path></svg>';
     var closetLbl = _tGp('widget.gearpack.v2.scCloset', 'Closet');
     var optLbl = _tGp('widget.gearpack.v2.scOptimizer', 'Optimizer');
-    var destButtons = btn('closet', '\uD83D\uDCE6', closetLbl, closetLbl, '')
-      + btn('optimizer', '\u2699\uFE0F', optLbl, optLbl, '');
+    var destButtons = btn('closet', svgCloset, closetLbl, closetLbl, '')
+      + btn('optimizer', svgOpt, optLbl, optLbl, '');
     // THE TWO REPORTS ARE STAGES NOW (How to Pack, Summary), so the header keeps
     // only the two DESTINATIONS: a control that leaves this dialog belongs beside
     // the title, while the views it offers belong in the flow strip below.
@@ -8617,11 +8618,11 @@ function _gpRunPackAll(names, opts) {
         // "For this trip", not "Trip fit" (user request): the label states the
         // QUESTION the filter answers — what belongs on THIS trip — in the words
         // a person uses, rather than naming the filter mechanism.
-        relEl.innerHTML = '🎯 For this trip';
+        relEl.innerHTML = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> For this trip';
         relEl.title = 'Only gear that fits this trip’s activity and temperature — click to show all gear';
         relEl.setAttribute('aria-label', 'For this trip — only gear that fits this trip’s activity and temperature. Click to show all gear');
       } else {
-        relEl.innerHTML = '🎯 All gear';
+        relEl.innerHTML = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> All gear';
         relEl.title = 'Showing every closet item — click to fit this trip’s activity and temperature';
         relEl.setAttribute('aria-label', 'Trip fit filter off — showing every closet item. Click to fit this trip’s activity and temperature');
       }
@@ -10384,6 +10385,7 @@ function _gpRunPackAll(names, opts) {
       '.gp-qa-btn-second { background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.35); color:#34d399; } ' +
       '.gp-qa-btn-second:hover { background:rgba(16,185,129,0.28); color:#fff; } ' +
       '.gp-add-icon { width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; border-radius:5px; font-size:15px; color:var(--text-tertiary,#64748b); cursor:pointer; transition:all 0.15s; } ' +
+      '.gp-ui-ico{display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.125em;} .gp-ui-ico .ul-ico-svg,.gp-add-icon .ul-ico-svg,.gp-pack-btn .ul-ico-svg,.gp-qa-rel .ul-ico-svg,.gp-qa-panel .ul-ico-svg,.gp-qa-icon .ul-ico-svg,.gp-qa-clear .ul-ico-svg,.gp-worn-toggle .ul-ico-svg,.gp-bp-chip .ic .ul-ico-svg{width:1em;height:1em;} .gp-pack-btn,.gp-qa-rel,.gp-qa-panel{display:inline-flex;align-items:center;gap:6px;} .gp-worn-toggle{display:inline-flex;align-items:center;gap:4px;} .gp-bp-chip .ic{display:inline-flex;align-items:center;} ' +
       '.gp-add-icon:hover { color:var(--accent,#06b6d4); background:rgba(6,182,212,0.08); } ' +
       // Shared gear swap drawer styles (GearSwapDialog.mjs) — the SAME
       // drawer the Gear Optimizer opens on its Swap action (user request).
