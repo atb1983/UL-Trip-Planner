@@ -472,6 +472,41 @@ async function runTests() {
       'peek() does not purge/write back (entry survives for the offline fallback)');
   });
 
+  // 15b-ii. peek() telemetry is DEBUG-ONLY. peek() is a probe, not cache
+  //     traffic: the offline readiness card peeks every trip location twice on
+  //     every paint, so logging probes by default buried the real HIT/MISS/
+  //     STORE lines under hundreds of identical "(peek)" lines (user report:
+  //     console spamming). Probes speak only when the shared
+  //     window.__cacheLogEnabled switch is on — the flag cachedRpc already uses.
+  await tester.group('AppCache — peek() telemetry is debug-gated', (t) => {
+    const ls = makeMockLocalStorage();
+    const lines = [];
+    const ctx = require('vm').createContext({
+      window: { localStorage: ls, __bootLog: (tag, msg) => lines.push(tag + ' ' + msg) },
+      Date: Date,
+      console: console,
+      setTimeout: setTimeout,
+      clearTimeout: clearTimeout
+    });
+    require('vm').runInContext(fs.readFileSync(path.join(__dirname, 'app-cache.mjs'), 'utf8'), ctx);
+    const Cache = ctx.window.AppCache;
+
+    Cache.peek('getWeatherForecast', { lat: 1 });
+    Cache.peek('getCurrentWeather', { lat: 1 });
+    t.assert(lines.length === 0,
+      'peek() emits nothing while __cacheLogEnabled is off (got ' + lines.length + ' line(s))');
+
+    Cache.put('getCurrentWeather', { lat: 2 }, 'sunny');
+    t.assert(lines.some((l) => l.indexOf('STORE') >= 0),
+      'real cache traffic still logs (put emits STORE)');
+
+    ctx.window.__cacheLogEnabled = true;
+    const before = lines.length;
+    Cache.peek('getWeatherForecast', { lat: 1 });
+    t.assert(lines.length === before + 1 && lines[lines.length - 1].indexOf('(peek)') >= 0,
+      'with the debug switch on a probe miss logs its (peek) line again');
+  });
+
   // 15c. Per-user scoping (offline-app §4.2) — scopeToUser prefixes keys
   //     with a hash so user switches never collide; clear()/clearScope reset
   //     to fail-closed (unscoped).

@@ -237,6 +237,31 @@
     }
   }
 
+  /**
+   * Is the detailed cache log switched on?
+   *
+   * `cachedRpc` already gates its own attribution on `window.__cacheLogEnabled`
+   * (off unless a developer turns it on); AppCache honours the same switch.
+   */
+  function _cacheDebugEnabled() {
+    return typeof window !== 'undefined' && window.__cacheLogEnabled === true;
+  }
+
+  /**
+   * Telemetry for a PROBE read (`peek`), only while the debug switch is on.
+   *
+   * `peek` is not cache traffic: the offline readiness card peeks every trip
+   * location twice on every paint, and the dashboard paints on each weather /
+   * trip / reconnect update. Logging probes by default buried the real
+   * HIT/MISS/STORE lines under hundreds of identical
+   * `[CACHE] MISS … (peek) caller=offline-readiness.mjs` lines and paid for a
+   * stack walk per probe (user report 2026-11-13: console spamming).
+   */
+  function _probeLog(eventType, method, detail) {
+    if (!_cacheDebugEnabled()) return;
+    _cacheLog(eventType, method, detail);
+  }
+
   var AppCache = {
     /**
      * Get a cached value.
@@ -304,10 +329,10 @@
       var store = _readStore();
       var entry = store[key];
       if (!entry) {
-        _cacheLog('MISS', method, key + ' (peek)');
+        _probeLog('MISS', method, key + ' (peek)');
         return null;
       }
-      _cacheLog('HIT', method, key + ' (peek stale=' + ((Date.now() - entry.ts) > (entry.ttl * 1000)) + ')');
+      _probeLog('HIT', method, key + ' (peek stale=' + ((Date.now() - entry.ts) > (entry.ttl * 1000)) + ')');
       return { data: entry.data, ts: entry.ts, ttl: entry.ttl };
     },
 
