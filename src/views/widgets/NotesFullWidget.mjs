@@ -27,6 +27,22 @@
 
   var NOTES_STORAGE_KEY = 'td_notes';
   var NOTES_EMOJI = ['📌', '✅', '⚠️', '🔥', '💧', '🎒'];
+
+  function _noteEmojiIcon(emojiChar) {
+    var em = emojiChar || NOTES_EMOJI[0];
+    var key = '';
+    if (em === '📌') key = 'svgPin';
+    else if (em === '✅') key = 'svgCheck';
+    else if (em === '⚠️') key = 'svgAlert';
+    else if (em === '🔥') key = 'svgFlame';
+    else if (em === '💧') key = 'svgCloudRain';
+    else if (em === '🎒') key = 'svgBox';
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+    var svg = (key && icons[key]) ? icons[key] : '';
+    if (!svg) return _esc(em);
+    return svg + '<span style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">' + _esc(em) + '</span>';
+  }
+
   var FILTERS = [
     { id: 'all', key: 'widget.notes.filterAll', fallback: 'All' },
     { id: 'open', key: 'widget.notes.filterOpen', fallback: 'Open' },
@@ -56,16 +72,18 @@
     + '.at-insp-notes .nt-add-row{display:flex;gap:6px;align-items:center;height:36px}'
     + '.at-insp-notes .nt-add-row>*{height:36px;min-height:36px;box-sizing:border-box}'
     + '.at-insp-notes .nt-emoji-wrap{position:relative;flex-shrink:0}'
-    + '.at-insp-notes .nt-emoji-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));background:rgba(15,23,42,0.6);font-size:16px;line-height:1;cursor:pointer;padding:0;transition:border-color 0.15s ease,background 0.15s ease;flex-shrink:0}'
+    + '.at-insp-notes .nt-emoji-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));background:rgba(15,23,42,0.6);font-size:16px;line-height:1;cursor:pointer;padding:0;transition:border-color 0.15s ease,background 0.15s ease;flex-shrink:0;position:relative}'
     + '.at-insp-notes .nt-emoji-btn:hover{border-color:rgba(255,255,255,0.25);background:rgba(255,255,255,0.08)}'
     + '.at-insp-notes .nt-emoji-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
     + '.at-insp-notes .nt-emoji-btn[aria-expanded="true"]{border-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.18)}'
     + '.at-insp-notes .nt-emoji-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:70;display:none;min-width:148px;padding:8px;border-radius:10px;background:var(--surface-2,#0f1624);border:1px solid var(--border-subtle,rgba(255,255,255,0.14));box-shadow:0 12px 32px rgba(0,0,0,0.5)}'
     + '.at-insp-notes .nt-emoji-pop.open{display:block}'
     + '.at-insp-notes .nt-emoji-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}'
-    + '.at-insp-notes .nt-emoji-opt{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid transparent;background:transparent;font-size:17px;line-height:1;cursor:pointer;padding:0;transition:background 0.15s ease,border-color 0.15s ease}'
-    + '.at-insp-notes .nt-emoji-opt:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.12)}'
-    + '.at-insp-notes .nt-emoji-opt[aria-pressed="true"]{border-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.18)}'
+    + '.at-insp-notes .nt-emoji-opt{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid transparent;background:transparent;font-size:17px;line-height:1;cursor:pointer;padding:0;transition:background 0.15s ease,border-color 0.15s ease;color:var(--text-secondary,#94a3b8);position:relative}'
+    + '.at-insp-notes .nt-emoji-opt svg,.at-insp-notes .nt-emoji-btn svg{width:18px;height:18px;display:block}'
+    + '.at-insp-notes .nt-emoji svg{width:16px;height:16px;display:block}'
+    + '.at-insp-notes .nt-emoji-opt:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.12);color:var(--text-primary,#f8fafc)}'
+    + '.at-insp-notes .nt-emoji-opt[aria-pressed="true"]{border-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.18);color:var(--accent-cyan,#22d3ee)}'
     + '.at-insp-notes .nt-emoji-opt:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
     + '.at-insp-notes .nt-input{flex:1;min-width:0;height:36px;padding:0 12px;font-size:13px;font-weight:500;color:var(--text-primary,#f8fafc);background:rgba(15,23,42,0.6);border:1px solid var(--border-subtle,rgba(255,255,255,0.12));border-radius:8px;transition:border-color 0.15s ease,box-shadow 0.15s ease}'
     + '.at-insp-notes .nt-add-btn{flex-shrink:0;width:auto;max-width:100%;margin:0}'
@@ -271,7 +289,7 @@
     var priLabel = pri === 'high' ? 'HIGH' : (pri === 'low' ? 'LOW' : 'MED');
     return '<div class="nt-row' + (n.done ? ' done' : '') + '" data-nt-id="' + _esc(n.id) + '">'
       + '<input type="checkbox" class="nt-check" data-nt-toggle="' + _esc(n.id) + '"' + (n.done ? ' checked' : '') + ' aria-label="' + _esc(_t('widget.notes.doneAria', 'Mark as done')) + '">'
-      + '<span class="nt-emoji" aria-hidden="true">' + _esc(n.emoji || NOTES_EMOJI[0]) + '</span>'
+      + '<span class="nt-emoji" aria-hidden="true">' + _noteEmojiIcon(n.emoji || NOTES_EMOJI[0]) + '</span>'
       + '<span class="nt-content">'
       + '<span class="nt-text">' + _esc(n.text) + '</span>'
       + '<span class="nt-meta">'
@@ -354,7 +372,8 @@
 
     var opts = '';
     for (var e = 0; e < NOTES_EMOJI.length; e++) {
-      opts += '<button type="button" class="nt-emoji-opt" data-nt-emoji="' + NOTES_EMOJI[e] + '"' + (e === 0 ? ' aria-pressed="true"' : '') + ' aria-label="' + _esc(NOTES_EMOJI[e]) + '">' + NOTES_EMOJI[e] + '</button>';
+      var em = NOTES_EMOJI[e];
+      opts += '<button type="button" class="nt-emoji-opt" data-nt-emoji="' + _esc(em) + '"' + (e === 0 ? ' aria-pressed="true"' : '') + ' aria-label="' + _esc(em) + '">' + _noteEmojiIcon(em) + '</button>';
     }
     var emojiPick = _esc(_t('widget.notes.emojiPick', 'Pick an emoji'));
     var searchVal = _esc(String(st.query || ''));
@@ -375,7 +394,7 @@
       + '<div class="nt-add">'
       + '<div class="nt-add-row">'
       + '<span class="nt-emoji-wrap">'
-      + '<button type="button" class="nt-emoji-btn" data-nt-emoji-btn aria-haspopup="listbox" aria-expanded="false" aria-label="' + emojiPick + '">' + NOTES_EMOJI[0] + '</button>'
+      + '<button type="button" class="nt-emoji-btn" data-nt-emoji-btn aria-haspopup="listbox" aria-expanded="false" aria-label="' + emojiPick + '">' + _noteEmojiIcon(NOTES_EMOJI[0]) + '</button>'
       + '<div class="nt-emoji-pop" data-nt-emoji-pop role="listbox" aria-label="' + emojiPick + '">'
       + '<div class="nt-emoji-grid">' + opts + '</div>'
       // Priority group (user request): moved into the emoji popover so the
@@ -517,12 +536,15 @@
       // Selection — delegated on the pop grid so re-rendered options stay wired.
       emojiPop.addEventListener('click', function (ev) {
         var t = ev && ev.target;
-        var opt = t && typeof t.getAttribute === 'function' ? t : null;
-        if (!opt || !opt.getAttribute('data-nt-emoji')) return;
+        var opt = (t && t.closest) ? t.closest('.nt-emoji-opt') : null;
+        if ((!opt || !opt.getAttribute || !opt.getAttribute('data-nt-emoji')) && t && t.getAttribute && t.getAttribute('data-nt-emoji')) {
+          opt = t;
+        }
+        if (!opt || !opt.getAttribute || !opt.getAttribute('data-nt-emoji')) return;
         var chosen = opt.getAttribute('data-nt-emoji');
         state.emoji = chosen || NOTES_EMOJI[0];
-        if (emojiBtn && typeof emojiBtn.textContent !== 'undefined') {
-          emojiBtn.textContent = state.emoji;
+        if (emojiBtn) {
+          emojiBtn.innerHTML = _noteEmojiIcon(state.emoji);
           if (typeof emojiBtn.setAttribute === 'function') {
             emojiBtn.setAttribute('aria-label', emojiPickLabel + ' (' + state.emoji + ')');
           }
