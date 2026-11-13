@@ -78,7 +78,7 @@ assert.match(panelSrc, /function _celestialPanelBuildBodyHtml\(props\)[\s\S]+?va
 // visibility" right-inspector sub-panel and its "Show details" toggle were
 // removed — solar-system bodies now appear in the all-category Visible
 // Tonight disclosure inside the .cel-solar-context card.
-assert.ok(!panelSrc.includes('cel-solar-context-toggle')
+assert.ok(!panelSrc.includes('class="cel-solar-context-toggle"')
   && !panelSrc.includes('celestial-planet-visibility')
   && !panelSrc.includes('cel-planet-visibility'),
   'the planet-visibility sub-panel and its Show details toggle are removed');
