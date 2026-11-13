@@ -315,14 +315,20 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   if (distPill) {
     distPill.textContent = label || noDist;
   }
-  // The ⛰️ elevation pill is refreshed by the SAME pass, through the same
-  // canvas-resolving rule — it used to be gated behind `if (!distPill) return`,
-  // which would have coupled two unrelated optional fields to each other.
+  // Elevation gain (metric-pill): editable metres, keep placeholder empty.
   var elevPill = root.querySelector('#td-elevation-pill-val');
+  var elevInput = root.querySelector('#td-elevation-m-input');
+  var elevLabel = (typeof tdTripAscentLabel === 'function') ? tdTripAscentLabel(state) : '';
+  var noElev = (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.details.noElevation', 'No elevation set') : 'No elevation set');
+  if (elevInput) {
+    var asc = (typeof state.ascent === 'number' && isFinite(state.ascent)) ? state.ascent : 0;
+    var ascSet = state.ascentSet === true || asc > 0;
+    var activeElev = (typeof document !== 'undefined' && document.activeElement === elevInput);
+    if (!activeElev) elevInput.value = ascSet ? String(asc) : '';
+    elevInput.placeholder = '';
+  }
   if (elevPill) {
-    var elevLabel = (typeof tdTripAscentLabel === 'function')
-      ? tdTripAscentLabel(state) : '';
-    elevPill.textContent = elevLabel || (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.details.noElevation', 'No elevation set') : 'No elevation set');
+    elevPill.textContent = elevLabel || noElev;
   }
   // 📝 Notes character counter: the field's OWN maxlength is the limit and its
   // value is the count, so the reading is derived here rather than stored
