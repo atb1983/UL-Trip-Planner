@@ -1254,12 +1254,40 @@ function _dashboardAdvisorHtml(locale, draft) {
 
 function _advisorActionIcon(label, rule) {
   var s = String(label || '') + ' ' + String(rule || '');
-  if (/\bAdd Items\b/i.test(s) || /actAddGear|gear_closet_empty/i.test(s)) return _tdfI('svgBox', '🎒');
+  if (/\bAdd Items\b|Check Gear|Review gear/i.test(s) || /actAddGear|gear_closet_empty/i.test(s)) return _tdfI('svgBox', '🎒');
   if (/\bImport\b/i.test(s) || /actImportGear/i.test(s)) return _tdfI('svgImport', '⬆️');
   if (/\bComplete Profile\b/i.test(s) || /profile_incomplete|actCompleteProfile/i.test(s)) return _tdfI('svgUser', '👤');
   if (/\bView Tips\b/i.test(s) || /tips_not_started|actViewTips/i.test(s)) return _tdfI('svgSparkle', '💡');
-  if (/\bManage Plugins\b/i.test(s) || /plugins_discover|actManagePlugins/i.test(s)) return _tdfI('svgSettings', '⚙️');
+  if (/\bManage Plugins\b|Review Preferences/i.test(s) || /plugins_discover|actManagePlugins|actReviewAll/i.test(s)) return _tdfI('svgSettings', '⚙️');
   if (/\bUpgrade to Pro\b/i.test(s) || /actUpgradePro/i.test(s)) return _tdfI('svgTrophy', '👑');
+  if (/\bResume Trip\b|\bPlan New Trip\b/i.test(s) || /draft_in_progress|all_set_ready/i.test(s)) return _tdfI('svgCompass', '🧭');
+  if (/\bAdd Favourite\b/i.test(s) || /favourites_empty/i.test(s)) return _tdfI('svgStar', _tdfI('svgSparkle', '🌟'));
+  if (/\bSave a Route\b|\bReview Route\b/i.test(s) || /no_saved_routes/i.test(s)) return _tdfI('svgMap', '🗺️');
+  if (/\bView Achievements\b/i.test(s) || /achievements_unlocked/i.test(s)) return _tdfI('svgTrophy', '🏅');
+  if (/\bSky Outlook\b/i.test(s) || /nearby_celestial_event|actCelestial|actSkyOutlook/i.test(s)) return _tdfI('svgTelescope', _tdfI('svgMoon', '🔭'));
+  if (/\bView Active Trip\b/i.test(s) || /active_trip_inprogress/i.test(s)) return _tdfI('svgTarget', '🎯');
+  if (/\bConnect API Key\b/i.test(s) || /api_key_missing/i.test(s)) return _tdfI('svgKey', _tdfI('svgSettings', '🔑'));
+  if (/\bSet Home\b|\bChange Location\b/i.test(s) || /no_home_location|default_home_location/i.test(s)) return _tdfI('svgPin', '📍');
+  if (/\bCustomize Look\b/i.test(s) || /appearance_personalize/i.test(s)) return _tdfI('svgPalette', _tdfI('svgSettings', '🎨'));
+  if (/\bPlan in the Window\b/i.test(s) || /weather_planning_window/i.test(s)) return _tdfI('svgClock', '⏱️');
+  if (/\bView Trip History\b/i.test(s) || /trip_history/i.test(s)) return _tdfI('svgBook', '📜');
+  if (/\bShift\b|Pack All/i.test(s)) return _tdfI('svgBolt', _tdfI('svgSparkle', '⚡'));
+  if (/\bReview Hazard\b/i.test(s)) return _tdfI('svgFlag', '🚩');
+  if (/\bHydration\b|Resupply plan|Log 250 ml/i.test(s)) return _tdfI('svgCloudRain', '💧');
+  if (/\bAdjust\b/i.test(s)) return _tdfI('svgRefresh', _tdfI('svgSettings', '🔄'));
+  if (/\bView Insights\b/i.test(s)) return _tdfI('svgSearch', _tdfI('svgSparkle', '🔍'));
+  if (/\bReview Notes\b|Add to My notes/i.test(s)) return _tdfI('svgNote', _tdfI('svgBook', '📝'));
+  if (/\bPlan meals\b|Log a snack/i.test(s)) return _tdfI('svgMeal', '🍱');
+  if (/\bShopping list\b/i.test(s)) return _tdfI('svgShoppingCart', _tdfI('svgBox', '🛒'));
+  if (/\bBuild the kit\b/i.test(s)) return _tdfI('svgMedical', _tdfI('svgPlus', '🩹'));
+  if (/\bCheck Pitch\b|Camp Pitch/i.test(s)) return _tdfI('svgCamp', '🏕️');
+  if (/\bConfigure SOS\b/i.test(s)) return _tdfI('svgRadio', _tdfI('svgSignal', '📡'));
+  if (/\bManage Crew\b/i.test(s)) return _tdfI('svgUser', '👥');
+  if (/\bUpdate Start\b/i.test(s)) return _tdfI('svgClock', '⏰');
+  if (/\bEdit Date\b/i.test(s)) return _tdfI('svgCalendar', '🗓️');
+  if (/\bOpen Debrief\b/i.test(s)) return _tdfI('svgChart', _tdfI('svgTarget', '📊'));
+  if (/\bJournal Entry\b/i.test(s)) return _tdfI('svgBook', '📓');
+  if (/\bView Forecast\b/i.test(s)) return _tdfI('svgForecast', _tdfI('svgCloudSun', '🌤️'));
   return '';
 }
 
