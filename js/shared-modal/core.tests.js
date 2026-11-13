@@ -138,6 +138,22 @@ test('globalRenderSharedModal reflects initialFullscreen=true with fullscreen cl
   assert.match(html, /⤡/, 'exit glyph when already in fullscreen');
 });
 
+test('globalRenderSharedModal opts.lockedFullscreen opens expanded and emits no toggle', () => {
+  // "Always fullscreen" surface: the class is forced at open, and there is no
+  // toggle button — a shrink affordance would make "always" a default rather
+  // than a guarantee. The close X stays (the overlay must never be a trap).
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', lockedFullscreen: true });
+  assert.equal(overlayClassOf(html), 'shared-modal-overlay fullscreen', 'opens fullscreen');
+  assert.equal(html.includes('toggle-fullscreen'), false, 'no toggle: nothing can shrink a locked surface');
+  assert.match(html, /data-action="close-modal"/, 'the close X remains the exit');
+  // An explicit initialFullscreen:false cannot talk a locked surface down.
+  const forcedNormal = core.globalRenderSharedModal({
+    id: 'smc-x', bodyHtml: 'b', lockedFullscreen: true, initialFullscreen: false
+  });
+  assert.equal(overlayClassOf(forcedNormal), 'shared-modal-overlay fullscreen',
+    'lockedFullscreen outranks an explicit initialFullscreen:false');
+});
+
 test('globalRenderSharedModal renders tour banner when opts.tour provided', () => {
   const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', tour: { text: 'Click to add gear' } });
   assert.match(html, /smc-tour-banner/, 'must render the tour banner container');
@@ -340,8 +356,10 @@ test('globalShowSharedModal caches the fullscreen flag next to the toggle handle
   const source = readFileSync(new URL('./core.mjs', import.meta.url), 'utf8');
   assert.match(source, /Cache the `fullscreen` flag as a local const/,
     'cached-flag comment must stay next to the cache line');
-  assert.match(source, /const fullscreen = !!opts\.fullscreen;/,
-    'globalShowSharedModal must cache opts.fullscreen as a local const (toggle handler depends on it)');
+  // The cache folds in lockedFullscreen (a locked surface implies the
+  // capability) — either form is fine, an uncached reference is not.
+  assert.match(source, /const fullscreen = !!opts\.fullscreen(?: \|\| !!opts\.lockedFullscreen)?;/,
+    'globalShowSharedModal must cache the fullscreen flags as a local const (toggle handler depends on it)');
 });
 
 test('globalRenderSharedModal with opts.mountNode is accepted (mount-time opt — ignores in pure fn)', () => {

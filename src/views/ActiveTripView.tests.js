@@ -7780,6 +7780,8 @@ tester.group('Group 24-D4 — stepper back-navigation lock + locked-step modals'
   tester.assertEq(modals.length, 1, 'one shared modal opened for the weather step');
   tester.assert(modals[0].id === 'at-locked-step-briefing' && modals[0].localMount === true && modals[0].fullscreen === true,
     'briefing modal is fullscreen + localMount (paints above the AT canvas)');
+  tester.assert(modals[0].lockedFullscreen === true,
+    'briefing modal is locked fullscreen (no toggle, no persisted-shrink recall)');
   tester.assert(/data-at-locked-forecast-mount/.test(modals[0].bodyHtml) &&
     /data-at-locked-insights-mount/.test(modals[0].bodyHtml) &&
     /Forecast Detail/.test(modals[0].bodyHtml) &&

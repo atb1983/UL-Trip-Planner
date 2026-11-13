@@ -185,6 +185,20 @@
  *                                    console if you pass initialFullscreen
  *                                    without fullscreen (footgun — user
  *                                    can never exit).
+ * @param {boolean} [opts.lockedFullscreen] — the surface is ALWAYS
+ *                                    fullscreen: the overlay opens with
+ *                                    the fullscreen class and NO toggle
+ *                                    button is emitted, so nothing can
+ *                                    shrink it afterwards (the close X is
+ *                                    the only size-independent exit).
+ *                                    Implies fullscreen for the
+ *                                    capability checks, and overrides the
+ *                                    per-id `smc-fs-<id>` recall — a user
+ *                                    who once toggled this id off still
+ *                                    gets it fullscreen next open. Use for
+ *                                    detail surfaces whose layout only
+ *                                    works expanded (Active Trip's locked
+ *                                    Briefing details).
  * @param {boolean} [opts.noClose] — when true, the modal is fully
  *                                    unclosable: hides the X close button,
  *                                    disables backdrop-click dismissal
@@ -226,7 +240,10 @@ function globalRenderSharedModal(opts) {
   const title = opts.title || '';
   const bodyHtml = opts.bodyHtml;
   const tour = opts.tour || null;
-  const fullscreen = !!opts.fullscreen;
+  const fullscreen = !!opts.fullscreen || !!opts.lockedFullscreen;
+  // lockedFullscreen: "always expanded". Forced open state, no toggle
+  // button, no `smc-fs-<id>` recall — see the opts docblock.
+  const lockedFullscreen = !!opts.lockedFullscreen;
   // Phase 108 PR-N: panel flag — render as an inline page panel
   // (no fixed-overlay backdrop, no slide-in animation, in-flow
   // canvas) so callers like src/components/UserProfile.html can
@@ -268,7 +285,9 @@ function globalRenderSharedModal(opts) {
   // Idempotent re-mount under the same id picks up the persisted
   // state via the live prune + push path in globalShowSharedModal.
   let initialFullscreen;
-  if (Object.prototype.hasOwnProperty.call(opts, 'initialFullscreen')) {
+  if (lockedFullscreen) {
+    initialFullscreen = true;
+  } else if (Object.prototype.hasOwnProperty.call(opts, 'initialFullscreen')) {
     initialFullscreen = !!opts.initialFullscreen;
   } else if (fullscreen) {
     try { initialFullscreen = localStorage.getItem('smc-fs-' + id) === '1'; } catch (_) { initialFullscreen = false; }
@@ -314,7 +333,7 @@ function globalRenderSharedModal(opts) {
   // coherent fullscreen-at-open UI without post-mount button-sync at the
   // caller. Click handlers re-sync these on toggle; no behavior change
   // when initialFullscreen is omitted (defaults false → "⛶"/"Toggle"/"false").
-  const fsHtml = fullscreen ? `
+  const fsHtml = (fullscreen && !lockedFullscreen) ? `
         <button type="button" class="smc-btn" data-action="toggle-fullscreen" aria-label="Toggle fullscreen" title="${initialFullscreen ? 'Exit fullscreen' : 'Toggle fullscreen'}" aria-pressed="${initialFullscreen ? 'true' : 'false'}">${initialFullscreen ? '⤡' : '⛶'}</button>` : '';
 
   // API contract: the rendered base z-index 100040 keeps shared-modal above
@@ -452,7 +471,7 @@ function globalShowSharedModal(opts) {
   // referencing it here without caching would throw
   // `ReferenceError: fullscreen is not defined` at runtime (same bug
   // class as the noClose fix above).
-  const fullscreen = !!opts.fullscreen;
+  const fullscreen = !!opts.fullscreen || !!opts.lockedFullscreen;
   // Remove any prior overlay with the same id (idempotent re-open).
   const prior = topDoc.getElementById(id);
   if (prior) { try { _releaseSharedModalFocusTrap(prior); prior.remove(); } catch (_) {} }
