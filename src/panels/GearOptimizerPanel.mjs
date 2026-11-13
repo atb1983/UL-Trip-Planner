@@ -3970,7 +3970,7 @@
           + '<div class="gop-score-detail-needs"><span class="gop-score-needs-lead">' + needsLabel + '</span>' + kchips + '</div>'
           + '</div>';
       } else {
-        rows = '<div class="gop-score-complete"><strong>✓ ' + _t('panel.gearOptimizer.coverageKitComplete', 'Kit complete — nothing to add.') + '</strong></div>';
+        rows = '<div class="gop-score-complete"><strong><span class="gop-ui-ico" aria-hidden="true">' + '<svg class=\"ul-ico-svg gop-ui-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 6 9 17l-5-5\"></path></svg>' + '</span> ' + _esc(_t('panel.gearOptimizer.coverageKitComplete', 'Kit complete — nothing to add.')) + '</strong></div>';
       }
       if (kitMissing.length) {
         needsHead = '<div class="gop-score-list-head"><h3>' + _t('panel.gearOptimizer.coverageGapsTitle', 'What each band still needs') + '</h3></div>';
@@ -4002,9 +4002,7 @@
       // verdict, the stat row and the hero strip already say. One statement
       // replaces the list; the per-band rows return as soon as a band is short.
       if (!partial && !gaps) {
-        rows = '<div class="gop-score-complete"><strong>✓ '
-          + _t('panel.gearOptimizer.coverageAllBands', 'All {n} bands covered — nothing to add.').replace('{n}', total)
-          + '</strong></div>';
+        rows = '<div class="gop-score-complete"><strong><span class="gop-ui-ico" aria-hidden="true">' + '<svg class=\"ul-ico-svg gop-ui-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 6 9 17l-5-5\"></path></svg>' + '</span> ' + _esc(_t('panel.gearOptimizer.coverageAllBands', 'All {n} bands covered — nothing to add.').replace('{n}', total)) + '</strong></div>';
       }
       if (partial || gaps) {
         needsHead = '<div class="gop-score-list-head"><h3>' + _t('panel.gearOptimizer.coverageGapsTitle', 'What each band still needs') + '</h3></div>';
@@ -4704,11 +4702,11 @@
       // lie the gauge just stopped telling.
       rows = model.reuseLayers > 0
         ? '<div class="gop-score-complete gop-score-complete--reuse">' +
-          '<strong>✓ ' + _t('panel.gearOptimizer.scoreReuseTitle', 'Covered, but partly by reuse') + '</strong>' +
+          '<strong><span class="gop-ui-ico" aria-hidden="true">' + '<svg class=\"ul-ico-svg gop-ui-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 6 9 17l-5-5\"></path></svg>' + '</span> ' + _esc(_t('panel.gearOptimizer.scoreReuseTitle', 'Covered, but partly by reuse')) + '</strong>' +
           '<span>' + _t('panel.gearOptimizer.scoreReuseBody', 'No layer is missing, but {n} are met only by gear rated for other temperatures, so the score stays below 100%. Add temperature-appropriate gear to reach full readiness.').replace('{n}', model.reuseLayers) + '</span>' +
         '</div>'
         : '<div class="gop-score-complete">' +
-          '<strong>✓ ' + _t('panel.gearOptimizer.scoreCompleteTitle', 'Current simulator condition is covered') + '</strong>' +
+          '<strong><span class="gop-ui-ico" aria-hidden="true">' + '<svg class=\"ul-ico-svg gop-ui-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 6 9 17l-5-5\"></path></svg>' + '</span> ' + _esc(_t('panel.gearOptimizer.scoreCompleteTitle', 'Current simulator condition is covered')) + '</strong>' +
           '<span>' + _t('panel.gearOptimizer.scoreCompleteBody', 'No required clothing layer is missing from the live simulator temperature and activity.') + '</span>' +
         '</div>';
     }

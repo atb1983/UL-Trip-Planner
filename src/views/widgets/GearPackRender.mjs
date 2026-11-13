@@ -75,20 +75,20 @@ export function countsAsPill(countsAs) {
      weight effect differently from another. */
   if (type === 'worn') {
     return {
-      cls: ' is-worn', label: '&#128085; Worn', word: 'Worn',
+      cls: ' is-worn', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 4 7l3 3 1-1v10h8V9l1 1 3-3-4-3-2 2h-4z"></path></svg></span> Worn', word: 'Worn',
       tip: resolveText('widget.gearpack.countsAsTip.worn',
         'Counts As: Worn — counts in Worn & Carried, not Packable Base. Click to change.'),
     };
   }
   if (type === 'consumable') {
     return {
-      cls: ' gp-worn-toggle--cons', label: '&#127861; Consumable', word: 'Consumable',
+      cls: ' gp-worn-toggle--cons', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><path d="M12 2v4"></path><path d="M7 7h10l-1 13H8L7 7z"></path><path d="M9 11h6"></path></svg></span> Consumable', word: 'Consumable',
       tip: resolveText('widget.gearpack.countsAsTip.consumable',
         'Counts As: Consumable — counts in Consumables, not Packable Base. Click to change.'),
     };
   }
   return {
-    cls: ' gp-worn-toggle--carry', label: '&#127890; Carry', word: 'Carried in pack',
+    cls: ' gp-worn-toggle--carry', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5a3 3 0 0 1 6 0"></path><rect x="5" y="6" width="14" height="14" rx="3"></rect><path d="M9 13h6"></path></svg></span> Carry', word: 'Carried in pack',
     tip: resolveText('widget.gearpack.countsAsTip.carry',
       'Counts As: Carried in pack — counts in Packable Base, the weight on your back. Click to change.'),
   };
@@ -1254,7 +1254,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     return '<button type="button" class="gp-bp-chip gp-bp-chip--ok gp-bp-chip--btn" data-gp-compare' +
       ' aria-haspopup="dialog" aria-label="' + _esc(compareAria) + '"' +
       ' title="' + _esc(compareAria) + '">' +
-      '<span class="ic">&#129718;</span>' +
+      '<span class="ic" aria-hidden="true">" + svg_feather + "</span>' +
       '<span><b>' + _esc(_tR('widget.gearPack.delta.title', 'Ultralight vs Recommended')) + '</b> — ' +
       _esc(_tR('widget.gearPack.delta.net', 'Net:')) + ' <b>' + netTxt + '</b>' +
       '</span><span class="right" aria-hidden="true">→</span></button>';
@@ -1762,8 +1762,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
             '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? _gprT('widget.gearpack.packedLeft','{packed} packed · {left} left').replace('{packed}', String(catPacked)).replace('{left}', String(leftCount)) : totalDisplayCount + ' ' + _gprT(totalDisplayCount === 1 ? 'widget.gearpack.item' : 'widget.gearpack.items', totalDisplayCount === 1 ? 'item' : 'items')) + '</span></span>' +
           '<div class="gp-gright">' +
-            (totalDisplayCount > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">&#128230; ' + _esc(_gprT(allDone ? 'widget.gearpack.unpackAll' : 'widget.gearpack.packAll', allDone ? 'Unpack all' : 'Pack all')) + '</span>' : '') +
-            '<span class="gp-add-icon" data-gp-focus-qa title="' + _esc(_gprT('widget.gearpack.addItem','Add item')) + '" role="button" aria-label="' + _esc(_gprT('widget.gearpack.addItemTo','Add item to {name}').replace('{name}', catLabel)) + '">&#10010;</span>' +
+            (totalDisplayCount > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '"><span aria-hidden="true">" + svg_box + "</span> ' + _esc(_gprT(allDone ? 'widget.gearpack.unpackAll' : 'widget.gearpack.packAll', allDone ? 'Unpack all' : 'Pack all')) + '</span>' : '') +
+            '<span class="gp-add-icon" data-gp-focus-qa title="' + _esc(_gprT('widget.gearpack.addItem','Add item')) + '" role="button" aria-label="' + _esc(_gprT('widget.gearpack.addItemTo','Add item to {name}').replace('{name}', catLabel)) + '"><span aria-hidden="true">" + svg_plus + "</span></span>' +
             '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
           '</div>' +
         '</div>' +
@@ -2412,7 +2412,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // elements to your gear pack directly without gear closet"): type to
         // SEARCH your closet, or type a NEW name to pack it directly as a
         // not-in-closet placeholder — the placeholder says both.
-        '<span class="gp-qa-icon" aria-hidden="true">&#128269;</span>' +
+        '<span class="gp-qa-icon" aria-hidden="true">" + svg_search + "</span>' +
         // Context chip, INSIDE the field: when the search opens from a
         // sub-chip or a group ✕, a clearable chip shows the destination
         // category (+ sub) and filters the results to it; clicking it (or its
@@ -2422,7 +2422,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // Embedded clear ✕: absolutely positioned over the input's reserved
         // right padding (the canonical input reserves 40px), so it travels
         // with the search component instead of sitting between bar items.
-        '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">\u2715</button>' +
+        '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">" + svg_x + "</button>' +
       '</div>' +
       // Trip-fit toggle (user request): the search field's OWN trailing pill —
       // the same control group, not a separate button beside it (user request:
@@ -2432,7 +2432,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       // GearKit.matchForBandActivity; OFF shows the whole closet. State lives in
       // the widget (td_gear_qa_relevance); this builder only ships the shell the
       // mount paints.
-      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="For this trip — only gear that fits this trip’s activity and temperature">🎯 For this trip</button>' +
+      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="For this trip — only gear that fits this trip’s activity and temperature"><span class="gp-ui-ico" aria-hidden="true">" + svg_target + "</span> For this trip</button>' +
       '<div class="gp-qa-results" hidden>' +
         '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
       '</div>' +
@@ -2453,10 +2453,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     } catch (_) {}
     var html = '';
     if (closetOn) {
-      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="Open your full Gear Closet" aria-label="Open your full Gear Closet">&#128230;</button>';
+      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="Open your full Gear Closet" aria-label="Open your full Gear Closet"><span aria-hidden="true">" + svg_box + "</span></button>';
     }
     if (optimizerOn) {
-      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="Open the full Gear Optimizer matrix" aria-label="Open the full Gear Optimizer matrix">&#9881;&#65039;</button>';
+      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="Open the full Gear Optimizer matrix" aria-label="Open the full Gear Optimizer matrix"><span aria-hidden="true">" + svg_gear + "</span></button>';
     }
     return html;
   }
