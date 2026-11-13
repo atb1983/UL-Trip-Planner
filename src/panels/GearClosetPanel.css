@@ -1900,7 +1900,7 @@
   background: rgba(15, 23, 42, 0.98);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 14px;
-  padding: 10px 0;
+  padding: 8px 0;
   min-width: 220px;
   /* The options below carry the 44px touch floor, which makes this menu ~130px
      taller than the old flat rows. It has no height bound, so on a short
@@ -1915,9 +1915,14 @@
   -webkit-backdrop-filter: blur(20px);
 }
 .ov-popover button { margin: 0; }
-.ov-popover .ov-section { padding: 4px 8px; }
-.ov-popover .ov-section-label { font-size: 9px; font-weight: 800; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.8px; padding: 4px 8px 3px; }
-.ov-popover .ov-row { display: flex; align-items: center; gap: 4px; padding: 2px 6px; }
+/* Tight vertical rhythm: the section label already separates the groups, so
+   the padding above/below each label, row and divider only needs to breathe,
+   not to stack (the old 4px section padding + 4px label padding + 2px row
+   padding put ~14px of dead space between every section — 40px+ of the menu's
+   height was gaps). The 44px option height below is untouched. */
+.ov-popover .ov-section { padding: 6px 8px 0; }
+.ov-popover .ov-section-label { font-size: 9px; font-weight: 800; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.8px; padding: 0 8px 4px; }
+.ov-popover .ov-row { display: flex; align-items: center; gap: 4px; padding: 0 6px; }
 /* The overflow menu's option chips and command rows — ONE rule set, brought up
    to the Gear Optimizer's `.gop-ov-*` parity target.
    These were the panel's last flat "ghost text" controls (`border: none;
@@ -1935,7 +1940,9 @@
   background: var(--surface, rgba(255,255,255,0.05));
   color: var(--text-secondary, #cbd5e1);
   cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap; margin: 0; width: auto;
-  gap: 6px;
+  /* Icon and label are two separate inline children; without a flex row the
+     `gap` above was inert and the SVG sat flush against the word. */
+  display: flex; align-items: center; gap: 8px;
 }
 /* Hover lifts the EDGE, not just the fill — a border change is a quieter,
    more canonical affordance than a 8%-white slab, and it matches .gop-ov-chk. */
@@ -1954,7 +1961,7 @@
 /* The popover had no visible keyboard focus ring at all (AGENTS §5.2). */
 .ov-popover .ov-chk:focus-visible,
 .ov-popover .ov-action:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-.ov-popover .ov-divider { height: 1px; background: rgba(255,255,255,0.12); margin: 6px 8px; }
+.ov-popover .ov-divider { height: 1px; background: rgba(255,255,255,0.12); margin: 4px 8px; }
 /* Command rows (Recommendations / Import / Export) have no selected state, so
    they stay borderless like any menu item — but they borrow the option chips'
    44px height and radius via a TRANSPARENT border, so the menu reads as one
