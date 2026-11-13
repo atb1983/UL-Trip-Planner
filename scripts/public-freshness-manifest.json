@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "3d7ee13cd40d5d30",
+      "dest": "0027fce70bb5e300",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -54,7 +54,7 @@
         "src/components/PrepSteps.mjs": "6bb1ba852219e5ad",
         "src/components/RecentLocations.html": "45fe15fabd67cc8f",
         "src/components/SetLocationPicker.css": "d008cc12a450609f",
-        "src/components/SetLocationPicker.mjs": "aa8e32e631e818f3",
+        "src/components/SetLocationPicker.mjs": "7c5a1f46be0942c5",
         "src/components/StartDateSelection.html": "13d5692b28d72d05",
         "src/components/TimeOfDayBackdrop.html": "6da1e457c094e1f0",
         "src/components/TripCombinedPicker.mjs": "7548ab0cbf442bea",
@@ -97,8 +97,8 @@
         "src/panels/ApiKeysPanel.mjs": "c19df1386a2c1ca8",
         "src/panels/BriefingPanel.css": "32cf602b6d801247",
         "src/panels/BriefingPanel.mjs": "08a7a60e6ac13f09",
-        "src/panels/CalendarPanel.css": "70ed464f5f03adc8",
-        "src/panels/CalendarPanel.mjs": "b18169f74d269b8d",
+        "src/panels/CalendarPanel.css": "2ba0b588a3d66ddf",
+        "src/panels/CalendarPanel.mjs": "e56147998adc4d9e",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "38364d264cc3cee7",
@@ -235,16 +235,16 @@
         "src/utils/UiKit.html": "acd8db7056ecce07",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "13f5f0be358f118a",
+        "src/utils/ver.html": "9a2f9479c44f6aba",
         "src/views/ActiveTripView.html": "bab053e87c31731c",
-        "src/views/ActiveTripView.mjs": "61e2959c9f497d1b",
+        "src/views/ActiveTripView.mjs": "cb40f76e2ef602cc",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
         "src/views/DashboardView.html": "d6838856de138f5a",
         "src/views/DashboardView.mjs": "7fe8bc32c6837947",
         "src/views/EnvironmentView.html": "dbb643fa5ac1012a",
         "src/views/JournalView.html": "ea566ead41a9da6a",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "09664b01e978c4ab",
+        "src/views/TripDesignerView.html": "9498500cf5669e3f",
         "src/views/active-trip/calculations.mjs": "a4379e1259a4e161",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
         "src/views/index-shell.html": "facab7fb089c33e3",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "b6ec954574939679",
+      "dest": "336be60552ef0e69",
       "inputs": {
         "src/views/Landing.html": "7472af63713be50f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "786666a607f46b03",
+      "dest": "4e39af7806205d52",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
