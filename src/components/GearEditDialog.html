@@ -3626,6 +3626,16 @@
         syncUrlVisitButton();
         _gearFieldsTouched = true;
       });
+      // Keep popover input/visit state in sync with the stored URL on open.
+      const hiddenUrlInit = topDoc.getElementById('edit-gear-url');
+      const initialProdUrl = String((hiddenUrlInit && hiddenUrlInit.value) || popoverProdUrl.value || '').trim();
+      if (initialProdUrl && !String(popoverProdUrl.value || '').trim()) popoverProdUrl.value = initialProdUrl;
+      globalSyncUrlChipState(initialProdUrl);
+      syncUrlVisitButton();
+    } else {
+      const hiddenUrlInit = topDoc.getElementById('edit-gear-url');
+      globalSyncUrlChipState(hiddenUrlInit ? hiddenUrlInit.value : '');
+      syncUrlVisitButton();
     }
 
     // Weight · powered by the canonical TripWeightPicker (unitSystem 'g'):
@@ -3658,7 +3668,7 @@
       _gearWeightPickerApi = window.globalInitTripWeightPicker('gew', {
         onChange: (grams) => syncGearWeightChip(grams, true)
       }, { initial: currentWeight, unitSystem: 'g', doc: topDoc });
-      syncGearWeightChip(_gearWeightPickerApi.getValue(), false);
+      syncGearWeightChip(currentWeight, false);
     } else {
       syncGearWeightChip(parseFloat(hiddenWeight ? hiddenWeight.value : 0) || 0, false);
     }
@@ -3726,6 +3736,25 @@
         onChange: (l) => _bpSetCapacity(l)
       }, { value: bpCapacityVal !== null ? bpCapacityVal : 40, unitSystem: 'l', unit: 'L',
           min: BP_CAPACITY_MIN_L, max: BP_CAPACITY_MAX_L, doc: topDoc });
+    }
+    // Keep visible capacity input/presets in sync with stored value on open.
+    if (bpCapacityVal !== null) {
+      if (bpCapacityHidden) bpCapacityHidden.value = String(bpCapacityVal);
+      if (bpCapacityValEl && typeof bpCapacityValEl.value !== 'undefined' && topDoc.activeElement !== bpCapacityValEl) {
+        bpCapacityValEl.value = String(bpCapacityVal);
+      }
+      if (bpCapacityPresetsEl) {
+        bpCapacityPresetsEl.querySelectorAll('.bp-preset-pill[data-cap-l]').forEach(p => {
+          const on = Number(p.getAttribute('data-cap-l')) === bpCapacityVal;
+          p.classList.toggle('active', on);
+          p.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      if (_gearCapacityPickerApi && typeof _gearCapacityPickerApi.setValue === 'function') {
+        _gearCapacityPickerApi.setValue(bpCapacityVal);
+      }
+    } else if (bpCapacityValEl && typeof bpCapacityValEl.value !== 'undefined' && topDoc.activeElement !== bpCapacityValEl && !String(bpCapacityHidden?.value || '').trim()) {
+      bpCapacityValEl.value = '';
     }
 
     if (bpCapacityValEl && bpCapacityValEl.addEventListener) {
@@ -3801,6 +3830,15 @@
         onChange: (kg) => syncComfortUI(kg, true)
       }, { value: bpComfortKgVal !== null ? bpComfortKgVal : 10, unitSystem: 'kg', unit: 'kg',
           min: BP_COMFORT_MIN_KG, max: BP_COMFORT_MAX_KG, doc: topDoc });
+    }
+    // Keep visible comfort input/zones/picker in sync with stored value on open.
+    if (bpComfortKgVal !== null) {
+      syncComfortUI(bpComfortKgVal, false);
+      if (_gearComfortPickerApi && typeof _gearComfortPickerApi.setValue === 'function') {
+        _gearComfortPickerApi.setValue(bpComfortKgVal);
+      }
+    } else {
+      syncBackpackZones();
     }
 
     if (bpComfortValEl && bpComfortValEl.addEventListener) {
