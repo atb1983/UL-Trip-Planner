@@ -536,7 +536,7 @@ globalThis.DETAILS_TEMPLATE = `
           <div class="cp-metric-pill td-metric-pill td-distance-pill" id="td-distance-pill" aria-haspopup="dialog" aria-expanded="false">
             <span class="cp-metric-pill-main">
               <input class="cp-input cp-metric-pill-input" id="td-distance-km-input" name="td-distance-km-input" type="text" inputmode="decimal" maxlength="8"
-                     aria-label="Distance (km)" data-i18n-aria-label="designer.details.distance" placeholder="0" value="" />
+                     aria-label="Distance (km)" data-i18n-aria-label="designer.details.distance" placeholder="" value="" />
               <span class="cp-metric-pill-unit" aria-hidden="true">km</span>
             </span>
             <button type="button" class="cp-metric-pill-pick" id="td-distance-pick-btn" aria-label="Distance (km)" title="Distance (km)" data-i18n-aria-label="designer.details.distance" data-i18n-title="designer.details.distance">▾</button>
