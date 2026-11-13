@@ -92,7 +92,12 @@ function _lunarSvg(name, fallback) {
     book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>',
     link: '<path d="M10 13a5 5 0 0 0 7.1.2l2.8-2.8a5 5 0 0 0-7.1-7.1L11.2 4.9"></path><path d="M14 11a5 5 0 0 0-7.1-.2L4.1 13.6a5 5 0 0 0 7.1 7.1l1.6-1.6"></path>',
     rocket: '<path d="M14 4c2.5 1 4.5 3 5.5 5.5L13 16l-5-5L14 4z"></path><path d="M9 15l-3 3"></path><path d="M7 13l-2 2"></path><path d="M11 17l-2 2"></path>',
-    anchor: '<circle cx="12" cy="5" r="2"></circle><path d="M12 7v13"></path><path d="M5 12H2a10 10 0 0 0 20 0h-3"></path>'
+    anchor: '<circle cx="12" cy="5" r="2"></circle><path d="M12 7v13"></path><path d="M5 12H2a10 10 0 0 0 20 0h-3"></path>',
+    search: '<circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect>',
+    table: '<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path><path d="M3 14h18"></path><path d="M9 4v16"></path>',
+    expand: '<path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M16 3h3a2 2 0 0 1 2 2v3"></path><path d="M8 21H5a2 2 0 0 1-2-2v-3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>',
+    pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>'
   };
   var p = paths[name];
   if (!p) return fallback || '';
@@ -161,7 +166,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       : '';
     var heroSearch = showCalendar
       ? '<span class="lunar-hero-search">'
-        + '<span class="lunar-search-icon" aria-hidden="true">🔍</span>'
+        + '<span class="lunar-search-icon" aria-hidden="true">' + _lunarSvg('search','🔍') + '</span>'
         + '<input type="text" id="lunar-panel-search" placeholder="' + _lunarT('lunar.searchPlaceholder', 'Filter by date or phase name…') + '" aria-label="' + _lunarT('lunar.searchAria', 'Filter lunar forecast') + '" class="search-input-canonical" />'
         + '</span>'
       : '';
@@ -170,15 +175,15 @@ function _lunarForecastPanelBuildBodyHtml(props) {
         + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="lunar-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _lunarT('lunar.moreOptions', 'More options') + '">⋯</button>'
         + '<div class="panel-overflow-popover" id="lunar-overflow-popover" hidden role="menu">'
         + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _lunarT('lunar.view', 'View') + '</div><div class="panel-overflow-row">'
-        + '<button class="panel-overflow-chk active" data-view="grid" type="button" role="menuitem">🧩 ' + _lunarT('lunar.grid', 'Grid') + '</button>'
-        + '<button class="panel-overflow-chk" data-view="table" type="button" role="menuitem">📋 ' + _lunarT('lunar.table', 'Table') + '</button>'
+        + '<button class="panel-overflow-chk active" data-view="grid" type="button" role="menuitem"><span class="lunar-menu-ico" aria-hidden="true">' + _lunarSvg('grid','') + '</span> ' + _esc(_lunarT('lunar.grid', 'Grid')) + '</button>'
+        + '<button class="panel-overflow-chk" data-view="table" type="button" role="menuitem"><span class="lunar-menu-ico" aria-hidden="true">' + _lunarSvg('table','') + '</span> ' + _esc(_lunarT('lunar.table', 'Table')) + '</button>'
         + '</div></div>'
         + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _lunarT('lunar.days', 'Days') + '</div><div class="panel-overflow-row">'
-        + '<button class="panel-overflow-chk' + (_getLunarDays() === 28 ? ' active' : '') + '" data-days="28" type="button" role="menuitem">📅 28 ' + _lunarT('lunar.daysLabel', 'Days') + '</button>'
-        + '<button class="panel-overflow-chk' + (_getLunarDays() === 60 ? ' active' : '') + '" data-days="60" type="button" role="menuitem">📅 60 ' + _lunarT('lunar.daysLabel', 'Days') + '</button>'
+        + '<button class="panel-overflow-chk' + (_getLunarDays() === 28 ? ' active' : '') + '" data-days="28" type="button" role="menuitem"><span class="lunar-menu-ico" aria-hidden="true">' + _lunarSvg('calendar','') + '</span> 28 ' + _esc(_lunarT('lunar.daysLabel', 'Days')) + '</button>'
+        + '<button class="panel-overflow-chk' + (_getLunarDays() === 60 ? ' active' : '') + '" data-days="60" type="button" role="menuitem"><span class="lunar-menu-ico" aria-hidden="true">' + _lunarSvg('calendar','') + '</span> 60 ' + _esc(_lunarT('lunar.daysLabel', 'Days')) + '</button>'
         + '</div></div>'
         + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _lunarT('lunar.calendarSection', 'Calendar') + '</div>'
-        + '<button type="button" class="panel-overflow-action lunar-cal-ev-btn" role="menuitem" aria-label="' + _lunarT('lunar.exportCalendarAria', 'Export dark-sky windows as .ics calendar file') + '">📅 ' + _lunarT('lunar.addAllCalendar', 'Export All Events to Calendar') + '</button>'
+        + '<button type="button" class="panel-overflow-action lunar-cal-ev-btn" role="menuitem" aria-label="' + _esc(_lunarT('lunar.exportCalendarAria', 'Export dark-sky windows as .ics calendar file')) + '"><span class="lunar-menu-ico" aria-hidden="true">' + _lunarSvg('calendar','') + '</span> ' + _esc(_lunarT('lunar.addAllCalendar', 'Export All Events to Calendar')) + '</button>'
         + '</div></div></div>'
       : '';
     // Home base CTA (canonical pattern — matches FavouritesPanel + DiscoveryPanel)
@@ -307,7 +312,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '</div>'
     + '</div></div>';
 
-  html += '<button type="button" class="panel-open-full-btn" id="lunar-panel-open-full"><span style="font-size:15px">⛶</span> '
+  html += '<button type="button" class="panel-open-full-btn" id="lunar-panel-open-full"><span class="lunar-menu-ico" aria-hidden="true">' + _lunarSvg('expand','⛶') + '</span> '
     + _esc(_lunarT('lunar.openFullForecast', 'Open Full {n}-Day Forecast').replace('{n}', String(lunarDays)))
     + '</button>'
     + '</div>';
@@ -321,7 +326,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   // Location warning chip (only shown when no home base is set)
   if (!_hasHomeLocation()) {
-    html += '<div class="lunar-loc-warning" id="lunar-loc-warning" role="status">📍 <span>' + _lunarT('lunar.setHomeAccuracy', 'Set your home base for accurate moonrise/moonset times') + '</span></div>';
+    html += '<div class="lunar-loc-warning" id="lunar-loc-warning" role="status"><span class="lunar-warn-ico" aria-hidden="true">' + _lunarSvg('pin','📍') + '</span> <span>' + _esc(_lunarT('lunar.setHomeAccuracy', 'Set your home base for accurate moonrise/moonset times')) + '</span></div>';
   }
 
   // Search moved into hero (left of Plan Trip).
@@ -609,7 +614,7 @@ function _fetchLunarLocationData(slotEl) {
         var warnChip = slotEl.querySelector('#lunar-loc-warning');
         if (warnChip) {
           warnChip.className = 'lunar-loc-warning';
-          warnChip.innerHTML = '📍 <span>' + _lunarT('lunar.locationData', 'Moon data for your location') + '</span>';
+          warnChip.innerHTML = '<span class="lunar-warn-ico" aria-hidden="true">' + _lunarSvg('pin','📍') + '</span> <span>' + _esc(_lunarT('lunar.locationData', 'Moon data for your location')) + '</span>';
         }
       } else {
         // Data came back but no rise/set — show generic with note
