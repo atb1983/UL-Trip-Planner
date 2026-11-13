@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import { emailMatch, normalizeEmail, normalizeUsername } from './identity.mjs';
+import { MIN_PASSWORD_LENGTH, PASSWORD_HASH_COST } from './password-policy.mjs';
 
 export function createAuthService({ emailService, getBaseUrl, deleteUserData, verifyUserDataDeleted, externalFetch, toPublicUser, db, apiKeyCrypto, apiKeyEncryptionKey }) {
   const User = mongoose.model('User');
@@ -94,8 +95,11 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     if (!username || !email || !password) {
       throw Object.assign(new Error('Username, email, and password are required'), { status: 400 });
     }
-    if (password.length < 6) {
-      throw Object.assign(new Error('Password must be at least 6 characters'), { status: 400 });
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      throw Object.assign(
+        new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
+        { status: 400 }
+      );
     }
 
     // The two collisions are DIFFERENT problems with different fixes, and the
@@ -121,7 +125,7 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
       );
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, PASSWORD_HASH_COST);
     const newUser = new User({ username, email, password: hashedPassword, authType: 'local', displayName: username });
     newUser.apiKeys = defaultApiKeys();
 
@@ -227,7 +231,7 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
       throw Object.assign(new Error('Password reset token is invalid or has expired.'), { status: 400 });
     }
 
-    user.password = await bcrypt.hash(password, 10);
+    user.password = await bcrypt.hash(password, PASSWORD_HASH_COST);
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
     // Burn every session issued before this reset. A reset is usually the
@@ -244,8 +248,11 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     if (!oldPassword || !newPassword) {
       throw Object.assign(new Error('Old password and new password are required.'), { status: 400 });
     }
-    if (newPassword.length < 6) {
-      throw Object.assign(new Error('New password must be at least 6 characters long.'), { status: 400 });
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      throw Object.assign(
+        new Error(`New password must be at least ${MIN_PASSWORD_LENGTH} characters`),
+        { status: 400 }
+      );
     }
     const user = await User.findById(req.user.id).select('+password');
     if (!user) throw Object.assign(new Error('User not found.'), { status: 404 });
@@ -254,7 +261,7 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
       const isMatch = await bcrypt.compare(oldPassword, user.password);
       if (!isMatch) throw Object.assign(new Error('Incorrect current password.'), { status: 400 });
     }
-    user.password = await bcrypt.hash(newPassword, 10);
+    user.password = await bcrypt.hash(newPassword, PASSWORD_HASH_COST);
     // Same invalidation as a reset. `sessionEpoch` is returned so the route can
     // re-stamp the session that made the change and keep THIS browser signed in
     // — every other session fails the check on its next request.

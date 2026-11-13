@@ -18,6 +18,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const {
+  SESSION_MAX_AGE_MS,
   applyPrivateCacheHeaders,
   applySecurityHeaders,
   getSessionCookieOptions,
@@ -120,7 +121,13 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
     store: mongoStoreFactory({
       clientPromise: mongoClientPromise,
       dbName: runtimeConfig.mongoDb,
-      ttl: 14 * 24 * 60 * 60 // 14 days
+      // ONE lifetime for the session, taken from the cookie's own maxAge.
+      // These were two independent numbers (store 14 days, cookie 30), so
+      // between day 14 and day 30 the browser presented a cookie for a session
+      // the store had already forgotten: the user was treated as anonymous
+      // mid-flow instead of being asked to sign in. connect-mongo wants
+      // SECONDS, the cookie carries MILLISECONDS.
+      ttl: Math.floor(SESSION_MAX_AGE_MS / 1000)
     }),
     cookie: getSessionCookieOptions(env)
   }));

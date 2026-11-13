@@ -565,6 +565,24 @@ Schedule the tooling bump; do not treat it as a shipping blocker.
 
 ---
 
+## 2b. Second remediation pass — the remaining findings
+
+| # | Status | What changed, or why not |
+|---|---|---|
+| F-8 | **Open, deliberately** | Not attempted, and that is the finding's own recommendation. A nonce or hash source list *disables* `'unsafe-inline'` per the CSP spec, so it only works if every one of the 141 inline blocks is stamped — and F-1's fix made this harder, because the fragment loaders now create `<script>` elements at runtime, which need the nonce stamped on each node, while `srcdoc` iframes (shared modal, print views) inherit the parent policy. `server/security-baseline.js` documents a measured outage from exactly this mismatch. Doing it needs a browser to verify against; there is none in this environment, so the honest state is: unchanged, correctly `'unsafe-inline'`, with the escaping gates (`audit:attr-escaping`, `audit:gas-style`) still blocking. |
+| F-10 | **Fixed** | The store TTL and the cookie `maxAge` now come from ONE number (`SESSION_MAX_AGE_MS`), converted to the seconds connect-mongo wants. Both are 30 days. |
+| F-11 | **Not a defect — corrected** | Passport 0.6's `SessionManager.logIn` calls `req.session.regenerate()` itself (`node_modules/passport/lib/sessionmanager.js:26-28, 81-83`) unless `keepSessionInfo` is set, and `auth.routes.mjs` passes no options. Session fixation is already covered; no change was needed. The original finding was wrong. |
+| F-12 | **Fixed** | Every generic `RPC_EXECUTION_ERROR` branch now passes the message through `rpcPublicErrorMessage()`. A message that reads like driver internals (`E11000`, `collection:`, `Cast to ObjectId`, driver error names) is replaced with one stable sentence and logged via `logOperationalEvent`; every other message is untouched, because a handler's own text is the client contract. |
+| F-13 | **Fixed** | New `server/auth/password-policy.mjs` owns both numbers: floor 6 → **8**, bcrypt cost 10 → **12**. The Zod schemas and the service checks import the floor, so they cannot disagree. Passport's timing-equaliser hash is now minted from the same cost constant (lazily, on first use) instead of a pasted cost-10 hash that a comment asked the next reader to keep in step. Existing hashes keep verifying — cost is embedded in the hash. |
+| F-14 | Open — documented limitation | In-process buckets. Needs a shared store or a single-instance guarantee; unchanged. |
+| F-15 | Open — accepted with F-8 | Narrowing `img-src` was evaluated and rejected: gear items carry user-supplied `imageUrl` values on arbitrary hosts, so an allow-list would break user images. It is the second half of F-8's accepted risk, as the original finding said. |
+| F-16 | Open — operator action | The Firebase service-account JSON is gitignored, untracked and absent from history. It has to be moved out of the working tree by its owner; deleting a credential file is not something this pass does. |
+| F-17 | **Fixed** | `getEmailBaseUrl` now fails closed in production: with no `APP_BASE_URL` it throws instead of building a link from the `Host` header. Development keeps the documented localhost fallback. |
+| F-18 | **Fixed** | `saveSavedRoute` caps the persisted geometry (waypoints + routeFeature + gpx) at 512 KB and rejects with `ROUTE_TOO_LARGE`. The per-object shape is left as `.passthrough()` on purpose — clients store their own fields there — so the bound is on the total, at the one place every write passes. |
+| F-19 | Open — tooling bump | 13 moderate advisories, all dev-only (`minimatch`/`glob` via eslint, mocha, nodemon, typescript-eslint). Semver-major tooling bumps; not a shipping blocker, not done here. |
+
+---
+
 ## 3. Verified sound (no action needed)
 
 Recording these matters as much as the findings — a later reader should not

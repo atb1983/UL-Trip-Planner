@@ -35,6 +35,19 @@ const SAVED_ROUTE_METHODS = new Set([
 /** A user may store this many routes. A bound, not a target. */
 const SAVED_ROUTE_LIMIT = 500;
 
+/**
+ * Ceiling on one saved route's persisted geometry.
+ *
+ * `waypoints` and `routeFeature` arrive as `.passthrough()` subdocuments
+ * (server/rpc-schemas.js:277-280), so their per-object shape is unconstrained:
+ * up to 1,000 waypoints of arbitrary keys, on each of 500 saved routes, over a
+ * 5 MB request limit. That is an effectively unbounded write path into a
+ * shared database (audit finding F-18). The SHAPE is left alone — clients put
+ * their own fields in there — and the total is bounded here, at the one place
+ * every write passes through.
+ */
+const MAX_ROUTE_BYTES = 512 * 1024;
+
 const COLLECTION = 'saved_routes';
 
 /**
@@ -125,6 +138,17 @@ function createSavedRoutesHandler({ getDb, now = () => new Date() }) {
           throw Object.assign(new Error('id and name are required'), { code: 'VALIDATION_ERROR' });
         }
         const doc = toDocument(route, userId, now());
+        // Bounded at the write rather than in the schema — see MAX_ROUTE_BYTES.
+        const geometryBytes = Buffer.byteLength(
+          JSON.stringify({ waypoints: doc.waypoints, routeFeature: doc.routeFeature, gpx: doc.gpx }),
+          'utf8'
+        );
+        if (geometryBytes > MAX_ROUTE_BYTES) {
+          throw Object.assign(
+            new Error('This route is too large to save (limit 512 KB of track data).'),
+            { code: 'ROUTE_TOO_LARGE' }
+          );
+        }
         // Last-writer-wins upsert on the client id. `$setOnInsert` keeps the
         // ORIGINAL createdAt, so editing a route does not move it to the top
         // of the library on another device.

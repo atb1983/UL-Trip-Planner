@@ -3,7 +3,9 @@ import { emailMatch, normalizeEmail } from './identity.mjs';
 import { googleIdentityFromProfile, linkGoogleAccount } from './google-link.mjs';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 import mongoose from 'mongoose';
+import { PASSWORD_HASH_COST } from './password-policy.mjs';
 
 const GOOGLE_CALLBACK_PATH = '/api/auth/google/callback';
 
@@ -188,13 +190,23 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
     : { nasa: 'DEMO_KEY' };
 
   // A REAL bcrypt hash of a value nobody can supply, at the SAME cost factor
-  // the user records are hashed with (10 — see auth.service.mjs). The cost
-  // factor IS the work: a cost-12 hash would make the "no such account" branch
-  // measurably SLOWER than a real verify and just relocate the signal.
-  // Compared against to burn the time a genuine verify would cost.
-  // Precomputed rather than generated per request, so the per-request cost is
-  // the compare alone.
-  const TIMING_EQUALISER_HASH = '$2b$10$pMU.WntgNHfPZ8ob9K1.quGXxpUn.nKYukp0H.98h0BgaJpmPgcEC';
+  // the user records are hashed with (PASSWORD_HASH_COST — one constant, see
+  // password-policy.mjs). The cost factor IS the work: a hash minted at a
+  // different cost makes the "no such account" branch measurably faster or
+  // slower than a real verify, which relocates the enumeration signal instead
+  // of removing it. Minting it from the shared constant is what stops the two
+  // drifting apart — the previous copy carried a pasted cost-10 hash and a
+  // comment asking the next reader to keep it in step.
+  //
+  // Built once, lazily: the work happens on the first unknown-account attempt
+  // rather than at module load, so importing this file stays free.
+  let timingEqualiserHash = null;
+  function getTimingEqualiserHash() {
+    if (!timingEqualiserHash) {
+      timingEqualiserHash = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), PASSWORD_HASH_COST);
+    }
+    return timingEqualiserHash;
+  }
 
   /**
    * Burn the time a real password verification would have taken.
@@ -206,7 +218,7 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
    */
   async function _burnPasswordCompare(password) {
     try {
-      await bcrypt.compare(typeof password === 'string' ? password : '', TIMING_EQUALISER_HASH);
+      await bcrypt.compare(typeof password === 'string' ? password : '', getTimingEqualiserHash());
     } catch (_) { /* the compare failing is the expected path */ }
   }
 
