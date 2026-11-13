@@ -208,7 +208,8 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
   if (startDisplay || endDisplay) {
     var dl = startDisplay || endDisplay;
     if (startDisplay && endDisplay && endDisplay !== startDisplay) dl = startDisplay + ' → ' + endDisplay;
-    tripDateLine = '<p class="jfd-hero-date">📅 ' + _esc(dl) + '</p>';
+    var _tsDateIco = ((window.UL_ICONS || {}).svgCalendar || '📅');
+    tripDateLine = '<p class="jfd-hero-date">' + _tsDateIco + ' ' + _esc(dl) + '</p>';
   }
   // The trip's DESCRIPTION (user report: the Trip Details hero showed the name,
   // the dates and the pills but never the story the user wrote). The archived
