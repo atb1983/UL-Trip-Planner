@@ -3560,7 +3560,7 @@ function globalMountFooter(container) {
             title="${_topbarT('shell.footer.buildCopyHint', 'Build {version} · {mode} — click to copy the version').replace('{version}', safeBuildVersion).replace('{mode}', safeBuildModeLabel)}"
             aria-label="Build ${safeBuildVersion}, ${safeBuildModeLabel}"
             data-build-version="${safeBuildVersion}">
-            <span class="footer-build-dot" aria-hidden="true">●</span>
+            <span class="footer-build-dot" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="8" height="8" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle></svg></span>
             <!-- "Build" names what the word after it IS (user report 2026-11:
                  a bare "Production" told a reader nothing). The version stays
                  in the tooltip and on the clipboard. -->
@@ -3572,13 +3572,13 @@ function globalMountFooter(container) {
           <button type="button" class="footer-support" id="footer-support"
             title="${safeSupportLabel}" aria-label="${safeSupportLabel}"
             data-i18n-title="shell.footer.support" data-i18n-aria-label="shell.footer.support">
-            <span aria-hidden="true">☕</span>
+            <span aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgCoffee) || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a3 3 0 0 1 0 6h-1"></path><path d="M4 8h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"></path><path d="M7 2v2"></path><path d="M11 2v2"></path></svg>'}</span>
             <span data-i18n="shell.footer.support">${safeSupportLabel}</span>
           </button>
           <button type="button" class="footer-report" id="footer-report"
             title="${safeReportLabel}" aria-label="${safeReportLabel}"
             data-i18n-title="shell.footer.report" data-i18n-aria-label="shell.footer.report">
-            <span aria-hidden="true">💬</span>
+            <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg></span>
             <span data-i18n="shell.footer.report">${safeReportLabel}</span>
           </button>
         </span>
