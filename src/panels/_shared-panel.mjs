@@ -1242,6 +1242,57 @@
     fish: '🎣', fishing: '🎣', explore: '🧭', road: '🚗', drive: '🚗'
   };
 
+  function _tdSvg(name) {
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    var inline = {
+      svgBook: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>',
+      svgRuler: icons.svgRuler || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 2L2 16l6 6L22 8z"></path><path d="M7.5 10.5l2 2"></path><path d="M10.5 7.5l2 2"></path><path d="M13.5 4.5l2 2"></path></svg>',
+      svgClock: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
+      svgBackpack: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6V5a3 3 0 0 1 6 0v1"></path><path d="M6 8a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg>',
+      svgPlay: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5l11 7-11 7z"></path></svg>',
+      svgRocket: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4c3 1 5 3 6 6-2 3-5 6-9 8l-1 3-3-3 3-1c2-4 5-7 8-9z"></path><path d="M9 15l-4 4"></path><path d="M14 10h.01"></path></svg>',
+      svgHistory: icons.svgHistory || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path><path d="M12 7v5l3 2"></path></svg>',
+      svgCalendar: icons.svgCalendar || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg>',
+      svgShare: icons.svgShare || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4"></path><path d="M15.4 6.5l-6.8 4"></path></svg>',
+      svgPencil: icons.svgPencil || '',
+      svgTrash: icons.svgTrash || '',
+      svgExport: icons.svgExport || '',
+      svgMountain: icons.svgMountain || '',
+      svgMore: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>',
+      svgWalk: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="13" cy="5" r="2"></circle><path d="M8 21l3-7 2 2 3 5"></path><path d="M11 14l-1-4 3-2 3 2"></path></svg>',
+      svgHike: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="13" cy="5" r="2"></circle><path d="M8 21l3-7 2 2 3 5"></path><path d="M11 14l-1-4 3-2 3 2"></path><path d="M5 21l2-4"></path></svg>',
+      svgRun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="14" cy="5" r="2"></circle><path d="M6 20l4-5 3 2 4 3"></path><path d="M10 15l-1-4 4-2 3 1"></path></svg>',
+      svgBike: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="5.5" cy="17.5" r="3.5"></circle><circle cx="18.5" cy="17.5" r="3.5"></circle><path d="M5.5 17.5L9 10h4l2.5 4"></path><path d="M13 10l-2 7.5"></path><path d="M9 10l2-3h3"></path></svg>',
+      svgCamp: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 20h18"></path><path d="M7 20L12 6l5 14"></path><path d="M10 20l2-5 2 5"></path></svg>',
+      svgCloudSun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v2"></path><path d="M5.2 5.2l1.4 1.4"></path><path d="M3 12h2"></path><path d="M18.8 5.2l-1.4 1.4"></path><circle cx="12" cy="12" r="4"></circle><path d="M7 18a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.4 2.2A3.5 3.5 0 0 1 17.5 18z"></path></svg>',
+      svgPin: icons.svgPin || '',
+      svgBell: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg>',
+      svgRepeat: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 2l4 4-4 4"></path><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>',
+      svgJournal: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z"></path><path d="M8 3v18"></path><path d="M11 8h5"></path><path d="M11 12h5"></path></svg>'
+    };
+    return icons[name] || inline[name] || '';
+  }
+
+  function _tripDetailActivityIcon(trip) {
+    var a = trip && trip.activity;
+    var key = (typeof a === 'string' && a) ? a.toLowerCase().trim() : '';
+    var map = {
+      hike: 'svgHike', hiking: 'svgHike', walk: 'svgWalk', walking: 'svgWalk',
+      run: 'svgRun', running: 'svgRun', cycle: 'svgBike', cycling: 'svgBike', bike: 'svgBike',
+      camp: 'svgCamp', camping: 'svgCamp', backpack: 'svgBackpack', backpacking: 'svgBackpack',
+      explore: 'svgPin'
+    };
+    var iconName = map[key];
+    if (!iconName) {
+      for (var k in map) { if (key.indexOf(k) !== -1) { iconName = map[k]; break; } }
+    }
+    if (iconName) {
+      var svg = _tdSvg(iconName);
+      if (svg) return svg;
+    }
+    return _tripDetailActivityEmoji(trip);
+  }
+
   // Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs).
 // These three sites passed the key list ['km','distance','distanceKm'] to the
 // generic _tripDetailNum, which is a primitive rather than a fact: the ORDER was
@@ -1495,7 +1546,7 @@ function _tripDetailNum(trip, keys) {
       heroPills.push('<span class="trip-detail-pill trip-detail-pill--status">' + _esc(statusLabel) + '</span>');
     }
     if (isLogged) heroPills.push('<span class="trip-detail-pill trip-detail-pill--logged">' + _esc(t('panel.calendar.logged', 'Logged')) + '</span>');
-    if (activity) heroPills.push('<span class="trip-detail-pill">' + _tripDetailActivityEmoji(trip) + ' ' + _esc(activity) + '</span>');
+    if (activity) heroPills.push('<span class="trip-detail-pill"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _tripDetailActivityIcon(trip) + '</span> ' + _esc(activity) + '</span>');
 
     var detailChips = [];
     if (startIso && endIso && endIso !== startIso) {
@@ -1509,19 +1560,19 @@ function _tripDetailNum(trip, keys) {
     } else if (dateLabel) {
       detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.date', 'Date')) + '</span><span class="trip-detail-chip-v">' + _esc(dateLabel) + '</span></span>');
     }
-    if (remindLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.reminder', 'Reminder')) + '</span><span class="trip-detail-chip-v">⏰ ' + _esc(remindLabel) + '</span></span>');
-    if (repeatLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.repeat', 'Repeat')) + '</span><span class="trip-detail-chip-v">🔁 ' + _esc(repeatLabel) + '</span></span>');
+    if (remindLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.reminder', 'Reminder')) + '</span><span class="trip-detail-chip-v"><span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em;margin-right:4px">' + _tdSvg('svgBell') + '</span>' + _esc(remindLabel) + '</span></span>');
+    if (repeatLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.repeat', 'Repeat')) + '</span><span class="trip-detail-chip-v"><span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em;margin-right:4px">' + _tdSvg('svgRepeat') + '</span>' + _esc(repeatLabel) + '</span></span>');
     if (crew) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.crew', 'Crew')) + '</span><span class="trip-detail-chip-v">' + _esc(crew) + '</span></span>');
 
     var html = '<div class="trip-detail-wrap">';
     if (photo) {
       html += '<div class="trip-detail-cover">'
         + '<div class="trip-detail-cover-shade"></div>'
-        + '<span class="trip-detail-cover-emoji" aria-hidden="true">' + _tripDetailActivityEmoji(trip) + '</span>'
+        + '<span class="trip-detail-cover-emoji" aria-hidden="true">' + _tripDetailActivityIcon(trip) + '</span>'
         + '</div>';
     }
     html += '<div class="trip-detail-hero">'
-      + '<div class="trip-detail-ico">' + _tripDetailActivityEmoji(trip) + '</div>'
+      + '<div class="trip-detail-ico">' + _tripDetailActivityIcon(trip) + '</div>'
       + '<div class="trip-detail-info">'
       +   '<div class="trip-detail-trip-name">' + _esc(name) + '</div>'
       +   (metaBits.length ? '<div class="trip-detail-trip-meta">' + metaBits.join(' · ') + '</div>' : '')
@@ -1530,10 +1581,10 @@ function _tripDetailNum(trip, keys) {
       + '</div>';
 
     var cards = [];
-    if (km !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">📏</span><div class="trip-detail-stat-v">' + _fmtUnitDist(km) + '</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.distance', 'Distance')) + '</div></div>');
-    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + _fmtUnitElev(elev) + '</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.elevationGain', 'Elevation Gain')) + '</div></div>');
-    if (hrs !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⏱️</span><div class="trip-detail-stat-v trip-detail-stat-v--warn">' + _esc(_tripDetailDurationDisplay(trip, hrs)) + '</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.duration', 'Duration')) + '</div></div>');
-    if (bw !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">🎒</span><div class="trip-detail-stat-v trip-detail-stat-v--success">' + bw.toFixed(1) + ' kg</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.baseWeight', 'Base Weight')) + '</div></div>');
+    if (km !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">' + _tdSvg('svgRuler') + '</span><div class="trip-detail-stat-v">' + _fmtUnitDist(km) + '</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.distance', 'Distance')) + '</div></div>');
+    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || _tdSvg('svgMountain')) + '</span><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + _fmtUnitElev(elev) + '</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.elevationGain', 'Elevation Gain')) + '</div></div>');
+    if (hrs !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">' + _tdSvg('svgClock') + '</span><div class="trip-detail-stat-v trip-detail-stat-v--warn">' + _esc(_tripDetailDurationDisplay(trip, hrs)) + '</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.duration', 'Duration')) + '</div></div>');
+    if (bw !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">' + _tdSvg('svgBackpack') + '</span><div class="trip-detail-stat-v trip-detail-stat-v--success">' + bw.toFixed(1) + ' kg</div><div class="trip-detail-stat-l">' + _esc(t('panel.tripDetail.baseWeight', 'Base Weight')) + '</div></div>');
     if (cards.length) {
       html += '<div class="trip-detail-stats">' + cards.join('') + '</div>';
     }
@@ -1549,7 +1600,7 @@ function _tripDetailNum(trip, keys) {
         ? ((wx.condition || wx.summary || '') + (wx.temp ? ' · ' + wx.temp : '') + (wx.wind ? ' · ' + wx.wind : ''))
         : String(wx);
       if (wxStr.trim()) {
-        rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l">🌤️ Weather &amp; Conditions</div><div class="trip-detail-notes-v">' + _esc(wxStr) + '</div></div>');
+        rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l" style="display:flex;align-items:center;gap:6px"><span aria-hidden="true" style="display:inline-flex">' + _tdSvg('svgCloudSun') + '</span> Weather &amp; Conditions</div><div class="trip-detail-notes-v">' + _esc(wxStr) + '</div></div>');
       }
     }
 
@@ -1557,7 +1608,7 @@ function _tripDetailNum(trip, keys) {
     var gearList = trip.packedGear || trip.gear || trip.gearList || trip.items;
     if (Array.isArray(gearList) && gearList.length > 0) {
       var gearHtml = '<div class="trip-detail-section" style="margin-top:14px;">'
-        + '<div class="trip-detail-notes-l" style="margin-bottom:8px;font-weight:700;color:var(--accent,#06b6d4);">🎒 Packed Gear (' + gearList.length + ' items)</div>'
+        + '<div class="trip-detail-notes-l" style="margin-bottom:8px;font-weight:700;color:var(--accent,#06b6d4);display:flex;align-items:center;gap:6px"><span aria-hidden="true" style="display:inline-flex">' + _tdSvg('svgBackpack') + '</span> Packed Gear (' + gearList.length + ' items)</div>'
         + '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
       for (var gi = 0; gi < gearList.length; gi++) {
         var gItem = gearList[gi];
@@ -1575,7 +1626,7 @@ function _tripDetailNum(trip, keys) {
     var journalEntries = trip.journal || trip.journalEntries || trip.logs || trip.entries;
     if (Array.isArray(journalEntries) && journalEntries.length > 0) {
       var jHtml = '<div class="trip-detail-section" style="margin-top:14px;">'
-        + '<div class="trip-detail-notes-l" style="margin-bottom:8px;font-weight:700;color:var(--accent,#06b6d4);">📖 Journal &amp; Field Notes (' + journalEntries.length + ')</div>'
+        + '<div class="trip-detail-notes-l" style="margin-bottom:8px;font-weight:700;color:var(--accent,#06b6d4);display:flex;align-items:center;gap:6px"><span aria-hidden="true" style="display:inline-flex">' + _tdSvg('svgJournal') + '</span> Journal &amp; Field Notes (' + journalEntries.length + ')</div>'
         + '<div style="display:flex;flex-direction:column;gap:8px;">';
       for (var ji = 0; ji < journalEntries.length; ji++) {
         var jEntry = journalEntries[ji];
@@ -1597,7 +1648,7 @@ function _tripDetailNum(trip, keys) {
     var waypoints = trip.waypoints || trip.routeWaypoints;
     if (Array.isArray(waypoints) && waypoints.length > 0) {
       var wpHtml = '<div class="trip-detail-section" style="margin-top:14px;">'
-        + '<div class="trip-detail-notes-l" style="margin-bottom:8px;font-weight:700;color:var(--accent,#06b6d4);">📍 Route Waypoints (' + waypoints.length + ')</div>'
+        + '<div class="trip-detail-notes-l" style="margin-bottom:8px;font-weight:700;color:var(--accent,#06b6d4);display:flex;align-items:center;gap:6px"><span aria-hidden="true" style="display:inline-flex">' + _tdSvg('svgPin') + '</span> Route Waypoints (' + waypoints.length + ')</div>'
         + '<div style="display:flex;flex-direction:column;gap:4px;">';
       for (var wi = 0; wi < waypoints.length; wi++) {
         var wp = waypoints[wi];
@@ -1764,8 +1815,8 @@ function _tripDetailNum(trip, keys) {
       return;
     }
     toast(how === 'ics'
-      ? t('panel.history.calendarSaved', '📅 Calendar event downloaded')
-      : t('panel.history.calendarOpened', '📅 Opening your calendar…'), 'success');
+      ? t('panel.history.calendarSaved', 'Calendar event downloaded')
+      : t('panel.history.calendarOpened', 'Opening your calendar…'), 'success');
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -2395,30 +2446,30 @@ function _tripDetailNum(trip, keys) {
     var sourcePlannedTripId = String((opts && (opts.sourcePlannedTripId || opts.plannedTripId)) || (trip && (trip.sourcePlannedTripId || trip.plannedTripId || trip.baseId || trip.id)) || '').split('@occ@')[0];
     var sourceOccurrenceDate = String((opts && (opts.sourceOccurrenceDate || opts.occurrenceKey || opts.occurrenceDate)) || (trip && (trip.sourceOccurrenceDate || trip.occurrenceKey || trip.occurrenceDate)) || '');
     var startLabel = isCurrent
-      ? '▶ ' + _esc(t('panel.history.resumeTrip', 'Resume trip'))
+      ? '<span aria-hidden="true" class="trip-detail-btn-ico">' + _tdSvg('svgPlay') + '</span><span>' + _esc(t('panel.history.resumeTrip', 'Resume trip')) + '</span>'
       : (isPast
-        ? '🚀 ' + _esc(t('panel.tripDetail.startSimilarTrip', 'Start similar trip'))
-        : '🚀 ' + _esc(t('panel.history.replan', 'Start trip')));
+        ? '<span aria-hidden="true" class="trip-detail-btn-ico">' + _tdSvg('svgRocket') + '</span><span>' + _esc(t('panel.tripDetail.startSimilarTrip', 'Start similar trip')) + '</span>'
+        : '<span aria-hidden="true" class="trip-detail-btn-ico">' + _tdSvg('svgRocket') + '</span><span>' + _esc(t('panel.history.replan', 'Start trip')) + '</span>');
     var moreLabel = t('panel.tripDetail.moreActions', 'More actions');
     // A trip currently in progress should be resumed, not edited from this detail view.
     var canEdit = !!(opts && typeof opts.onEdit === 'function' && !isCurrent && (opts.canEdit === true || (opts.canEdit !== false && !isPast)) && !opts.isActive);
     var canDelete = !!(opts && typeof opts.onDelete === 'function' && (opts.canDelete === true || opts.canDelete !== false));
     var menuHtml = '';
     if (isLoggedTrip) {
-      menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-view-history" data-trip-detail-view-history="1" role="menuitem">📜 ' + _esc(t('panel.tripDetail.viewInHistory', 'View in trip history')) + '</button>';
+      menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-view-history" data-trip-detail-view-history="1" role="menuitem"><span class="trip-detail-more-item-ico" aria-hidden="true">' + _tdSvg('svgHistory') + '</span><span>' + _esc(t('panel.tripDetail.viewInHistory', 'View in trip history')) + '</span></button>';
     }
     if (canEdit) {
-      menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-edit" data-trip-detail-edit="1" role="menuitem">✏️ ' + _esc(t('panel.tripDetail.editEvent', 'Edit event')) + '</button>';
+      menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-edit" data-trip-detail-edit="1" role="menuitem"><span class="trip-detail-more-item-ico" aria-hidden="true">' + _tdSvg('svgPencil') + '</span><span>' + _esc(t('panel.tripDetail.editEvent', 'Edit event')) + '</span></button>';
     }
-    menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-calendar" data-trip-detail-calendar="1" role="menuitem">📅 ' + _esc(t('panel.history.calendar', 'Add to Google Calendar')) + '</button>';
-    menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-share" data-trip-detail-share="1" role="menuitem">📤 ' + _esc(t('panel.history.share', 'Share')) + '</button>';
+    menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-calendar" data-trip-detail-calendar="1" role="menuitem"><span class="trip-detail-more-item-ico" aria-hidden="true">' + _tdSvg('svgCalendar') + '</span><span>' + _esc(t('panel.history.calendar', 'Add to Google Calendar')) + '</span></button>';
+    menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-share" data-trip-detail-share="1" role="menuitem"><span class="trip-detail-more-item-ico" aria-hidden="true">' + _tdSvg('svgShare') + '</span><span>' + _esc(t('panel.history.share', 'Share')) + '</span></button>';
     if (canDelete) {
-      menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-more-item--danger trip-detail-delete" data-trip-detail-delete="1" role="menuitem">🗑️ ' + _esc(t('panel.tripDetail.deleteEvent', 'Delete event')) + '</button>';
+      menuHtml += '<button type="button" class="trip-detail-more-item trip-detail-more-item--danger trip-detail-delete" data-trip-detail-delete="1" role="menuitem"><span class="trip-detail-more-item-ico" aria-hidden="true">' + _tdSvg('svgTrash') + '</span><span>' + _esc(t('panel.tripDetail.deleteEvent', 'Delete event')) + '</span></button>';
     }
     var actionsHtml = '<div class="trip-detail-actions" data-trip-detail-actions="1">'
       + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">' + startLabel + '</button>'
       + '<div class="trip-detail-actions-more">'
-      +   '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-more" data-trip-detail-more="1" aria-haspopup="menu" aria-expanded="false" aria-label="' + _esc(moreLabel) + '" title="' + _esc(moreLabel) + '">⋯</button>'
+      +   '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-more" data-trip-detail-more="1" aria-haspopup="menu" aria-expanded="false" aria-label="' + _esc(moreLabel) + '" title="' + _esc(moreLabel) + '"><span aria-hidden="true">' + _tdSvg('svgMore') + '</span></button>'
       +   '<div class="trip-detail-more-menu" data-trip-detail-menu="1" role="menu" aria-label="' + _esc(moreLabel) + '">' + menuHtml + '</div>'
       + '</div>'
       + '</div>';
@@ -2426,7 +2477,7 @@ function _tripDetailNum(trip, keys) {
     if (!inspector || typeof inspector.openSubPanel !== 'function') return null;
     var overlay = inspector.openSubPanel('trip-detail', {
       title: tripDisplayName(displayTrip),
-      icon: '📚',
+      icon: _tdSvg('svgBook'),
       props: { html: html, trip: trip },
       footerActions: actionsHtml
     });
@@ -2548,7 +2599,7 @@ function _tripDetailNum(trip, keys) {
                 message: message,
                 confirmLabel: confirmLabel,
                 cancelLabel: cancelLabel,
-                iconHtml: '🗑️',
+                iconHtml: _tdSvg('svgTrash'),
                 type: 'danger',
                 onConfirm: doDelete
               });
