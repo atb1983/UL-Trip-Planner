@@ -75,6 +75,17 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     return (g / 1000).toFixed(1) + ' kg';
   }
 
+  function _gwIco(name, fallbackSvg) {
+    try {
+      var icons = window.UL_ICONS || {};
+      if (name && icons[name]) return icons[name];
+    } catch (_) {}
+    return fallbackSvg || '';
+  }
+  var _GW_SVG_PACK_ALL = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>';
+  var _GW_SVG_UNPACK_ALL = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21V9"></path><path d="m7 14 5-5 5 5"></path><path d="M5 3h14"></path></svg>';
+  var _GW_SVG_LOCKED = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 1 1 8 0v3"></path></svg>';
+
   // Item names resolve through GearPackCore's canonical _normGearName (the
   // pack item-list dedupe rule) and the packed flag through its normalized
   // _packedKeyHas — this card's item list is plan ∪ closet, so an item packed
@@ -383,7 +394,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       m.packedCount, m.totalCount, m.pctPacked,
       m.emptyPack ? 1 : 0, m.over ? 1 : 0, m.delta,
       m.noteMode, m.noteInner, m.badgeMode, m.badgeText,
-      m.hasPack ? 1 : 0, m.packKey, m.progressStatusText,
+      m.hasPack ? 1 : 0, m.packKey, m.progressStatusHtml,
       m.actionsDisabled ? 1 : 0, m.toPackN, m.toUnpackN,
       m.ctaCls, m.ctaIco, m.ctaLbl, m.celebrate ? 1 : 0
     ].join('|');
@@ -459,7 +470,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       barVals[b].textContent = wtText[b];
       barFills[b].style.width = pcts[b] + '%';
     }
-    statusEl.textContent = m.progressStatusText;
+    statusEl.innerHTML = m.progressStatusHtml;
     fillEl.style.width = m.pctPacked + '%';
     fillEl.className = 'gw-pp-fill' + (m.emptyPack ? ' warn' : '');
     actionsEl.className = 'gw-pp-actions' + (m.actionsDisabled ? ' is-disabled' : '');
@@ -564,13 +575,12 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // the progress row both read "0/0"): the row names what is missing instead
     // and the confirm CTA drops its pair.
     var hasChecklist = totalCount > 0;
-    // PLAIN TEXT, not an HTML entity: the same string is written by the patch
-    // path through `textContent`, and one value with two serializations is how a
-    // card ends up reading "&#127890; 3 of 5" after an update. One source, and
-    // the build escapes nothing it did not escape before.
-    var progressStatus = '\uD83C\uDF92 ' + (hasChecklist
+    // Status line HTML (stroke SVG icon + text). Patched via innerHTML so the
+    // icon survives cheap updates; text is escaped.
+    var progressStatusText = hasChecklist
       ? packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)'
-      : _tGw('widget.gearWeight.emptyChecklist', 'No items in your checklist yet'));
+      : _tGw('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
+    var progressStatusHtml = '<span class="gw-pp-ico" aria-hidden="true">' + _gwIco('svgBox', '\uD83C\uDF92') + '</span><span class="gw-pp-status-txt">' + _esc(progressStatusText) + '</span>';
     // Nothing to act on (user request: "class=\"gw-pp-actions\" disable this if
     // no items are in our gear checklist yet"): with an EMPTY checklist the
     // three actions have no subject — Pack All / Unpack All have no row to
@@ -678,7 +688,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // changed), not an acknowledgement. It was a hardcoded, un-i18n'd second
       // copy of the state, so a Spanish user saw English here and a translated
       // string in the other modal.
-      ctaIco = '&#128274;';
+      ctaIco = _gwIco('svgPencil', _GW_SVG_LOCKED);
       ctaLbl = _tGw('widget.gearpack.modal.confirmed', 'Update gear');
       ctaCls = ' dialed';
     } else {
@@ -688,7 +698,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // state: a bare checklist states the ACTION without a vacant pair, any
       // other count states (packed/total), and both are the normal green
       // confirm treatment. The progress bar still shows the empty pack.
-      ctaIco = '&#10003;';
+      ctaIco = _gwIco('svgCheck', '&#10003;');
       ctaLbl = hasChecklist
         ? 'Confirm gear packed (' + packedCount + '/' + totalCount + ')'
         : _tGw('widget.gearWeight.confirmBare', 'Confirm gear packed');
@@ -753,7 +763,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // controls are still `gw-*`, they just sit where the checklist's do.
       '<div class="gw-progress-card">' +
         '<div class="gw-pp-line gw-pp-line--state">' +
-          '<span class="gw-pp-status">' + progressStatus + '</span>' +
+          '<span class="gw-pp-status">' + progressStatusHtml + '</span>' +
           '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
         '</div>' +
         '<div class="gw-pp-line gw-pp-line--acts">' +
@@ -761,9 +771,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           + (actionsDisabled ? ' title="' + _esc(_tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
           // Order (user request): Pack All → Unpack All → Summary (last).
           // Pack/Unpack carry count badges; Summary is a list viewer — no badge.
-          '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '>Pack All ' + packBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>Unpack All ' + unpackBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>Summary</button>' +
+          '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '><span class="gw-pack-ico" aria-hidden="true">' + _GW_SVG_PACK_ALL + '</span><span class="gw-pack-lbl">Pack All</span> ' + packBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '><span class="gw-pack-ico" aria-hidden="true">' + _GW_SVG_UNPACK_ALL + '</span><span class="gw-pack-lbl">Unpack All</span> ' + unpackBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '><span class="gw-pack-lbl">Summary</span></button>' +
         '</div>' +
         // The CTA closes the SAME row the bulk pair sits on. Its explanation is
         // the button's tooltip rather than a third line under the card — that is
@@ -771,7 +781,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         // above already carries the one count this card states.
         '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm title="' +
           _esc(_tGw('widget.gearWeight.confirmHint', 'Locks in your checklist and unlocks Start Trip.')) + '">' +
-          '<span class="gw-confirm-ico">' + ctaIco + '</span>' +
+          '<span class="gw-confirm-ico" aria-hidden="true">' + ctaIco + '</span>' +
           '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
         '</button>' +
         '</div>' +
@@ -785,7 +795,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       basePct: basePct, wornPct: wornPct, consPct: consPct,
       packedCount: packedCount, totalCount: totalCount, pctPacked: pctPacked,
       emptyPack: emptyPack, over: over, delta: delta, targetKg: targetKg,
-      progressStatusText: progressStatus,
+      progressStatusHtml: progressStatusHtml,
       noteMode: noteHtml ? (over ? 'over' : 'under') : 'none',
       noteInner: noteHtml,
       badgeMode: badgeMode, badgeAria: badgeAria, badgeTitle: badgeTitle, badgeText: badgeText,
@@ -966,10 +976,8 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // sweep, glow dots, and a shimmering stacked scale — every surface is
       // reactive to hover (rows slide + glow, badges lift, pin flares).
       // prefers-reduced-motion disables the motion at the end of the block.
-      '.gw-card { background:radial-gradient(130% 100% at 88% -12%,rgba(6,182,212,0.18),transparent 55%),radial-gradient(120% 100% at -8% 112%,rgba(16,185,129,0.12),transparent 55%),linear-gradient(175deg,rgba(23,32,54,0.95) 0%,rgba(18,26,46,0.92) 100%); border:1px solid rgba(255,255,255,0.12); border-radius:18px; padding:16px 18px; box-shadow:0 20px 48px rgba(0,0,0,0.6),0 0 0 1px rgba(255,255,255,0.05); position:relative; overflow:hidden; transition:transform 0.25s ease,box-shadow 0.25s ease,border-color 0.25s ease; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; } ' +
-      '.gw-card::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,0.06) 50%,transparent 68%); transform:translateX(-110%); transition:transform 0.9s ease; } ' +
-      '.gw-card:hover { transform:translateY(-2px); border-color:rgba(6,182,212,0.45); box-shadow:0 26px 60px rgba(0,0,0,0.7),0 0 32px rgba(6,182,212,0.2); } ' +
-      '.gw-card:hover::after { transform:translateX(110%); } ' +
+      '.gw-card { background:linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02)); border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:16px 18px; box-shadow:0 8px 24px rgba(0,0,0,0.25); position:relative; overflow:hidden; transition:border-color 0.2s ease,box-shadow 0.2s ease; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; } ' +
+      '.gw-card:hover { border-color:rgba(255,255,255,0.16); box-shadow:0 10px 28px rgba(0,0,0,0.3); } ' +
       '.gw-confirm-subtext { text-align:center; font-size:10px; color:var(--text-tertiary,#94a3b8); margin-top:6px; font-weight:600; } ' +
       '.gw-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; } ' +
       '.gw-title { display:flex; align-items:center; gap:8px; font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
@@ -1021,21 +1029,25 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // Lighter surface (user: "gw-progress-card is too dark") — the old
       // black 0.38 overlay sank into the card; a soft light gradient reads
       // as a raised sub-card like the hero/tip surfaces.
-      '.gw-progress-card { margin-top:14px; background:linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.03)); border:1px solid rgba(255,255,255,0.09); border-radius:14px; padding:13px 14px; display:flex; flex-direction:column; gap:10px; transition:border-color 0.2s ease,box-shadow 0.2s ease; box-shadow:0 6px 20px rgba(0,0,0,0.3); } ' +
-      '.gw-progress-card:hover { border-color:rgba(6,182,212,0.3); box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 16px rgba(6,182,212,0.1); } ' +
+      '.gw-progress-card { margin-top:12px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.09); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; transition:border-color 0.2s ease; } ' +
+      '.gw-progress-card:hover { border-color:rgba(255,255,255,0.14); } ' +
       '.gw-pp-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
-      '.gw-pp-status { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; font-family:var(--font-display,Sora,sans-serif); } ' +
-      '.gw-pp-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } ' +
+      '.gw-pp-status { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; font-family:var(--font-display,Sora,sans-serif); min-width:0; } ' +
+      '.gw-pp-ico, .gw-pack-ico, .gw-confirm-ico { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; } ' +
+      '.gw-pp-ico .ul-ico-svg { width:14px; height:14px; } ' +
+      '.gw-pack-ico .ul-ico-svg, .gw-confirm-ico .ul-ico-svg { width:14px; height:14px; } ' +
+      '.gw-pp-status-txt { min-width:0; } ' +
+      '.gw-pp-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; } ' +
       // Two lines, each with ONE job — the checklist footer's own split: line 1
       // answers "where is this pack" (sentence + bar), line 2 "what do I do about
       // it" (the bulk pair, the viewer and the close-out), with the rule between
       // them carrying the separation so the card reads as one statement with a
       // control row under it.
       '.gw-pp-line { display:flex; align-items:center; gap:10px; min-width:0; flex-wrap:wrap; } ' +
-      '.gw-pp-line--state .gw-pp-track { flex:1 1 90px; min-width:60px; } ' +
-      '.gw-pp-line--acts { gap:8px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); } ' +
-      '.gw-pp-line--acts .gw-pp-actions { flex:1 1 200px; min-width:0; } ' +
-      '.gw-pp-line--acts .gw-confirm-btn { width:auto; flex:0 0 auto; padding:8px 14px; font-size:11.5px; border-radius:8px; } ' +
+      '.gw-pp-line--state .gw-pp-track { flex:1 1 72px; min-width:48px; } ' +
+      '.gw-pp-line--acts { gap:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.07); } ' +
+      '.gw-pp-line--acts .gw-pp-actions { flex:1 1 220px; min-width:0; } ' +
+      '.gw-pp-line--acts .gw-confirm-btn { width:auto; flex:0 1 auto; padding:8px 12px; font-size:11px; border-radius:8px; } ' +
       // A phone keeps the pairing: the actions may wrap under the bar, and the
       // CTA then takes the row's full width instead of shrinking to its label.
       '@media (max-width:520px) { .gw-pp-line--acts .gw-confirm-btn { flex:1 1 100%; width:100%; } } ' +
@@ -1076,9 +1088,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // Count badge on Pack All / Unpack All only (Summary is a viewer).
       '.gw-pp-badge { font-size:8.5px; font-weight:800; font-family:ui-monospace,monospace; min-width:14px; padding:0 4px; border-radius:99px; background:rgba(6,182,212,0.18); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.35); line-height:1.5; text-align:center; flex-shrink:0; } ' +
       '.gw-pp-actions.is-disabled .gw-pp-badge { background:rgba(255,255,255,0.08); color:var(--text-tertiary,#94a3b8); border-color:rgba(255,255,255,0.12); } ' +
-      '.gw-pp-track { height:7px; background:rgba(255,255,255,0.06); border-radius:6px; overflow:hidden; } ' +
-      '.gw-pp-fill { height:100%; border-radius:6px; background:linear-gradient(90deg,#06b6d4,#10b981); box-shadow:0 0 10px rgba(16,185,129,0.35); transition:width 0.4s ease; } ' +
-      '.gw-pp-fill.warn { background:linear-gradient(90deg,#f59e0b,#d97706); box-shadow:0 0 10px rgba(245,158,11,0.35); } ' +
+      '.gw-pp-track { height:4px; background:rgba(255,255,255,0.06); border-radius:999px; overflow:hidden; } ' +
+      '.gw-pp-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#06b6d4,#10b981); transition:width 0.3s ease; } ' +
+      '.gw-pp-fill.warn { background:linear-gradient(90deg,#f59e0b,#d97706); } ' +
       '.gw-confirm-wrap { margin-top:2px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); display:flex; flex-direction:column; gap:6px; } ' +
       '.gw-confirm-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; max-width:100%; margin:0; padding:12px; border:none; border-radius:10px; font-family:var(--font-display,Sora,sans-serif); font-size:13px; font-weight:850; letter-spacing:0.3px; color:#fff; cursor:pointer; transition:all 0.2s cubic-bezier(.16,1,.3,1); min-width:0; } ' +
       // User request: the CTA label reads fully uppercase (like the other
@@ -1123,7 +1135,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '.gw-summary-modal .gp-sm-role.role-consumable { background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); } ' +
       '.gw-summary-modal .gp-sm-empty { font-size:11px; color:var(--text-secondary,#94a3b8); padding:14px; text-align:center; } ' +
       '@keyframes scaleCelebrate { 0% { transform:scale(1); } 30% { transform:scale(1.03); } 60% { transform:scale(0.98); } 100% { transform:scale(1); } } ' +
-      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-bpw-hero,.gw-wbar-fill,.gw-progress-card,.gw-pack-btn,.gw-confirm-btn,.gw-tip{transition:none!important}.gw-card::after{transform:none}.gw-bpw-hero.celebrate{animation:none!important}} ';
+      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-bpw-hero,.gw-wbar-fill,.gw-progress-card,.gw-pack-btn,.gw-confirm-btn,.gw-tip{transition:none!important}.gw-bpw-hero.celebrate{animation:none!important}} ';
 
     document.head.appendChild(style);
   }

@@ -563,16 +563,14 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // sweep; category rows react with a colored edge bar (their own
       // --gc-c hue), popping icon, brightening bar + glowing fill, and a
       // highlighted count chip. prefers-reduced-motion disables the motion.
-      '.gc-card { background:radial-gradient(130% 100% at 85% -12%,rgba(245,158,11,0.18),transparent 55%),radial-gradient(120% 100% at -8% 112%,rgba(16,185,129,0.11),transparent 55%),linear-gradient(175deg,rgba(24,32,54,0.95) 0%,rgba(18,25,45,0.92) 100%); border:1px solid rgba(255,255,255,0.12); border-radius:18px; padding:16px 18px; box-shadow:0 20px 48px rgba(0,0,0,0.6),0 0 0 1px rgba(255,255,255,0.05); border-top:3px solid var(--warning,#f59e0b); position:relative; overflow:hidden; transition:transform 0.25s ease,box-shadow 0.25s ease,border-color 0.25s ease; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; } ' +
-      '.gc-card::before { content:""; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(252,211,77,0.6),transparent); pointer-events:none; } ' +
-      '.gc-card::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,0.06) 50%,transparent 68%); transform:translateX(-110%); transition:transform 0.9s ease; } ' +
-      '.gc-card:hover { transform:translateY(-2px); border-color:rgba(245,158,11,0.45); box-shadow:0 26px 60px rgba(0,0,0,0.7),0 0 32px rgba(245,158,11,0.18); } ' +
-      '.gc-card:hover::after { transform:translateX(110%); } ' +
+      '.gc-card { background:linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02)); border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:16px 18px; box-shadow:0 8px 24px rgba(0,0,0,0.25); border-top:2px solid var(--warning,#f59e0b); position:relative; overflow:hidden; transition:border-color 0.2s ease,box-shadow 0.2s ease; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; } ' +
+      '.gc-card::before { content:""; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(252,211,77,0.35),transparent); pointer-events:none; } ' +
+      '.gc-card:hover { border-color:rgba(245,158,11,0.3); box-shadow:0 10px 28px rgba(0,0,0,0.3); } ' +
       '.gc-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; } ' +
       '.gc-title { display:flex; align-items:center; gap:8px; font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
       '.gc-emoji { font-size:15px; filter:drop-shadow(0 0 8px rgba(245,158,11,0.65)); } ' +
       '.gc-total { font-family:var(--font-display,Sora,sans-serif); font-weight:900; font-size:15px; color:#fbbf24; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); padding:3px 10px; border-radius:99px; text-shadow:0 0 14px rgba(245,158,11,0.45); box-shadow:0 0 14px rgba(245,158,11,0.2); transition:all 0.25s ease; } ' +
-      '.gc-card:hover .gc-total { transform:scale(1.05); text-shadow:0 0 24px rgba(245,158,11,0.85); box-shadow:0 0 20px rgba(245,158,11,0.35); } ' +
+      '.gc-card:hover .gc-total { text-shadow:0 0 12px rgba(245,158,11,0.45); } ' +
       '.gc-segbar { display:flex; height:10px; border-radius:6px; overflow:hidden; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.06); margin-top:2px; } ' +
       '.gc-seg { height:100%; transition:width 0.4s ease,filter 0.2s ease; } ' +
       '.gc-segbar:hover .gc-seg { filter:brightness(1.2); } ' +
@@ -589,7 +587,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '.gp-group.gp-group-highlight { outline:2px solid var(--accent,#06b6d4); box-shadow:0 0 24px rgba(6,182,212,0.3); border-radius:var(--radius-sm,8px); background:rgba(6,182,212,0.06); animation:groupGlow 1.2s ease-in-out infinite; } ' +
       '@keyframes catPulse { 0%,100% { box-shadow:0 0 14px rgba(6,182,212,0.2); } 50% { box-shadow:0 0 28px rgba(6,182,212,0.45); } } ' +
       '@keyframes groupGlow { 0%,100% { box-shadow:0 0 18px rgba(6,182,212,0.25), inset 0 0 0 1px rgba(6,182,212,0.3); } 50% { box-shadow:0 0 36px rgba(6,182,212,0.55), inset 0 0 0 1px rgba(6,182,212,0.55); } } ' +
-      '@media (prefers-reduced-motion:reduce){.gc-card,.gc-card::after,.gc-dist-item,.gcd-dot,.gcd-name,.gcd-count,.gcd-wt,.gcd-pct,.gc-total{transition:none!important}.gc-card::after{transform:none}.gc-dist-item.gc-row-highlight,.gp-group.gp-group-highlight{animation:none!important}} ';
+      '@media (prefers-reduced-motion:reduce){.gc-card,.gc-dist-item,.gcd-dot,.gcd-name,.gcd-count,.gcd-wt,.gcd-pct,.gc-total{transition:none!important}.gc-dist-item.gc-row-highlight,.gp-group.gp-group-highlight{animation:none!important}} ';
 
     document.head.appendChild(style);
   }

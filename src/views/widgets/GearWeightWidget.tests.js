@@ -860,7 +860,9 @@ async function runTests() {
     t.assert(slotOneOfOne._innerHTML.indexOf('1 of 3 Packed (33%)') !== -1
       && slotOneOfOne._innerHTML.indexOf('Confirm gear packed (1/3)') !== -1,
       'a 3-item trip with 1 item packed reads 1 of 3 (the count matches the visible list)');
-    t.assert(slotOneOfOne._innerHTML.indexOf('Pack All <span class="gw-pp-badge" aria-hidden="true">2</span>') !== -1,
+    t.assert(slotOneOfOne._innerHTML.indexOf('data-gw-pack-all') !== -1
+      && slotOneOfOne._innerHTML.indexOf('>Pack All<') !== -1
+      && slotOneOfOne._innerHTML.indexOf('<span class="gw-pp-badge" aria-hidden="true">2</span>') !== -1,
       'Pack All counts the 2 remaining rows of that same list');
 
     // An added-but-unpacked row (the planner writes FALSE) counts in the total
