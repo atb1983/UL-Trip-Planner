@@ -632,7 +632,7 @@
       // ── Header: avatar + title + time + type pill ──
       + '<div class="sky-detail-header sky-detail-hdr-v2">'
       +   '<div class="pp-flex-1">'
-      +     '<div class="sky-detail-title">' + _esc(evtTitle || 'Sky Event') + '</div>'
+      +     '<div class="sky-detail-title">' + _esc(titleNoEmoji || evtTitle || 'Sky Event') + '</div>'
       +     '<div class="sky-detail-time"><span class="sky-inline-ico" aria-hidden="true">' + _skyUiSvg('calendar','⏰') + '</span> ' + _esc(evtTime || '—') + '</div>'
       +     '<span class="sky-detail-type-pill">' + typePill + '</span>'
       +   '</div>'
@@ -663,7 +663,7 @@
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       window.globalRightInspector.openSubPanel('sky-event-detail', {
         title: titleNoEmoji || S.t('panel.sky.skyEvent', 'Sky Event'),
-        icon: icon,
+        icon: _skyEventIcon(evtType),
         props: { html: detailHtml }
       });
       _loadSkyDetailImage(evtTitle, evtTime, evtType);
@@ -759,11 +759,11 @@
     // Full width view
     html += '<div id="sky-view-full"' + (showView !== 'full' ? ' style="display:none;"' : '') + '>'
       + '<div class="sky-stat-row pp-mb12" >'
-      + '<span><div class="sky-stat"><div class="v">' + _esc(sky.daylightHrs) + '</div><div class="l">' + S.t('panel.sky.daylight', 'Daylight') + '</div></div></span>'
-      + '<span><div class="sky-stat"><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">' + S.t('panel.sky.sunrise', 'Sunrise') + '</div></div></span>'
-      + '<span><div class="sky-stat"><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">' + S.t('panel.sky.sunset', 'Sunset') + '</div></div></span>'
-      + '<span><div class="sky-stat"><div class="v v--moon">' + _esc(sky.moonrise) + '</div><div class="l">' + S.t('panel.sky.moonrise', 'Moonrise') + '</div></div></span>'
-      + '<span><div class="sky-stat"><div class="v v--moon-phase">' + _esc(sky.moonPhase) + '</div><div class="l">' + S.t('panel.sky.moonPhase', 'Moon') + '</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v">' + _esc(sky.daylightHrs) + '</div><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('sun','☀️') + '</span> ' + _esc(S.t('panel.sky.daylight', 'Daylight')) + '</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('sunrise','🌅') + '</span> ' + _esc(S.t('panel.sky.sunrise', 'Sunrise')) + '</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('sunset','🌇') + '</span> ' + _esc(S.t('panel.sky.sunset', 'Sunset')) + '</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v v--moon">' + _esc(sky.moonrise) + '</div><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('moon','🌙') + '</span> ' + _esc(S.t('panel.sky.moonrise', 'Moonrise')) + '</div></div></span>'
+      + '<span><div class="sky-stat"><div class="v v--moon-phase">' + _esc(sky.moonPhase) + '</div><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('moon','🌙') + '</span> ' + _esc(S.t('panel.sky.moonPhase', 'Moon')) + '</div></div></span>'
       + '</div>'
       // Interactive elevation chart
       + '<section class="sky-elevation-wrap' + (_getElevationCollapsed() ? ' collapsed' : '') + '" id="sky-elevation-wrap" aria-label="' + S.t('panel.sky.elevationChart', 'Sun and moon elevation chart') + '">'
@@ -814,7 +814,7 @@
       var evtLabel = rows[i][0].replace(/^\S+\s+/, '') || rows[i][0];
       html += '<div class="sky-ev sky-ev-clickable" data-evt-title="' + _esc(rows[i][0]) + '" data-evt-time="' + _esc(rows[i][1]) + '" data-evt-desc="' + _esc(rows[i][3]) + '" data-evt-type="' + evtType + '" data-evt-phase="' + _esc(evtPhase) + '" style="animation-delay:' + (i * 40) + 'ms;">'
         + '<div class="sky-event-card">'
-        + '<div class="sky-event-icon-wrap" style="background:' + c + '20;border:1px solid ' + c + '40;">' + rows[i][0].split(' ')[0] + '</div>'
+        + '<div class="sky-event-icon-wrap" style="background:' + c + '20;border:1px solid ' + c + '40;">' + _skyEventIcon(evtType) + '</div>'
         + '<div class="sky-event-body">'
         + '<div class="sky-event-name">' + _esc(evtLabel) + '</div>'
         + '<div class="sky-event-sub">' + _esc(rows[i][4]) + '</div>'
