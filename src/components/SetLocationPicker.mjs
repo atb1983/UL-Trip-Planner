@@ -67,6 +67,19 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** A shared stroke icon from the UL_ICONS registry, with a text fallback.
+   *  An ICON position must not ask a platform emoji font for a glyph (AGENTS
+   *  §5.1), so the pencil / search / check marks on this surface are SVG; the
+   *  old glyph stays only as the last resort when the registry has not landed. */
+  function _svgMark(name, fallback) {
+    try {
+      if (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) {
+        return String(window.UL_ICONS[name]);
+      }
+    } catch (_) { /* registry unavailable — use the fallback */ }
+    return fallback == null ? '' : String(fallback);
+  }
+
   /** The canonical compact preview host (mapLeaflet.mapPreviewHtml). The host
    *  id + marker classes it carries ARE the contract MapView.html /
    *  MapPanel.css key every inline-chrome rule on (see the CANONICAL MAP
@@ -456,7 +469,7 @@
         + '</div>'
         + '<div class="sl-status-actions">'
         + '<button class="sl-status-clear" id="' + id('clear-loc') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '" title="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '">✕</button>'
-        + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="' + _esc(_t('setlocation.editAria', 'Edit location')) + '" title="' + _esc(_t('setlocation.editAria', 'Edit location')) + '">✏️</button>'
+        + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="' + _esc(_t('setlocation.editAria', 'Edit location')) + '" title="' + _esc(_t('setlocation.editAria', 'Edit location')) + '">' + _svgMark('svgPencil') + '</button>'
         + '</div>'
         + '</div>'
         ;
@@ -485,7 +498,7 @@
       + (hasLocation ? '<button class="sl-clear-loc-edit" id="' + id('clear-loc-edit') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocationAria', 'Clear selected location')) + '">' + _esc(_t('setlocation.clearLocation', 'Remove saved location')) + '</button>' : '')
       + '</div>'
       + '<div class="sl-input-row">'
-      + '<span class="sl-loc-icon" id="' + id('type-icon') + '" aria-hidden="true">🔍</span>'
+      + '<span class="sl-loc-icon" id="' + id('type-icon') + '" aria-hidden="true">' + _svgMark('svgSearch', '🔍') + '</span>'
       + '<div class="sl-input-wrap">'
       + '<input type="text" class="sl-loc-input" id="' + id('input') + '" placeholder="' + _esc(_t('setlocation.inputPlaceholder', 'City, trail, or lat, lon…')) + '" autocomplete="off"/>'
       + '<button class="sl-clear-btn" id="' + id('clear') + '" type="button" aria-label="' + _esc(_t('setlocation.clearInputAria', 'Clear')) + '" hidden>✕</button>'
@@ -792,11 +805,14 @@
       var val = input.value;
       var parsed = _parseCoordInput(val);
       if (state.validated) {
-        icon.textContent = '✅';
+        // A state MARK, not copy: it takes the registry's stroke check the way
+        // the pencil beside the saved place does (user request: emoji → stroke
+        // SVG where it is an icon rather than a label).
+        icon.innerHTML = _svgMark('svgCheck', '✅');
         icon.style.opacity = '1';
         icon.style.color = '#10b981';
       } else if (!val) {
-        icon.textContent = '🔍';
+        icon.innerHTML = _svgMark('svgSearch', '🔍');
         icon.style.opacity = '0.5';
         icon.style.color = '';
       } else if (parsed) {

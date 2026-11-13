@@ -7758,6 +7758,20 @@ function atApplyStepWidgetLayout(canvas, step) {
   var activeStep = atResolveActiveStep(step);
   // The side column's planning cards follow the same step the grids do.
   atSyncSummaryStepAsideCards(canvas, activeStep);
+  // The section-head expand/collapse tools belong to a LIVE canvas. On the
+  // finished trip's summary step the recap owns the page — there is no
+  // planning grid left to expand or collapse — so the ⊞/⊟ pair is hidden
+  // (user request: "hide this if summary mode"). Both heads are handled from
+  // the one step fact, so they can never disagree with each other.
+  try {
+    var secToolNodes = (typeof canvas.querySelectorAll === 'function')
+      ? canvas.querySelectorAll('.ov-section-head .dw-sec-tools') : [];
+    for (var sti = 0; sti < secToolNodes.length; sti++) {
+      if (secToolNodes[sti] && secToolNodes[sti].style) {
+        secToolNodes[sti].style.display = activeStep === 'summary' ? 'none' : '';
+      }
+    }
+  } catch (_) { /* no tools on this canvas — nothing to hide */ }
   var focusList = AT_STEP_FOCUS_SLOTS[activeStep] || [];
   var secondaryList = AT_STEP_SECONDARY_SLOTS[activeStep] || [];
   var hiddenList = AT_STEP_HIDDEN_SLOTS[activeStep] || [];
@@ -9911,7 +9925,10 @@ function atHydrateDeployBtn(canvas) {
       // Severe hazards always keep the review action on top — the pending
       // pack shows up as the amber gear row inside the review dialog.
       if (wxLabel) wxLabel.textContent = _atT('at.cta.reviewHazards', 'REVIEW HAZARDS & CONTINUE');
-      if (wxIcon) wxIcon.textContent = '🚩';
+      // No glyph: the red tint, the label and the accessible name already say
+      // what the press does, and a colour emoji beside an all-caps action
+      // read as decoration (user request: "remove the emoji in this case").
+      if (wxIcon) wxIcon.textContent = '';
     } else if (yellowOnly) {
       // A MED-only caution still gets one click — but the label says what the
       // click DOES. "Confirm" named an acknowledgement the caution does not
@@ -9925,7 +9942,7 @@ function atHydrateDeployBtn(canvas) {
       if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0
         ? _atT('at.cta.reviewAdvisories', 'REVIEW ADVISORIES & CONTINUE')
         : _atT('at.cta.confirmBriefing', 'CONFIRM & CONTINUE');
-      if (wxIcon) wxIcon.textContent = counts.high > 0 ? '🚩' : (counts.med > 0 ? '⚠️' : '✅');
+      if (wxIcon) wxIcon.textContent = counts.med > 0 ? '⚠️' : '✅';
     }
     if (wxCta.classList) {
       wxCta.classList.remove('warn-red', 'warn-amber', 'amber', 'emerald');
@@ -10646,8 +10663,14 @@ function atFinishCompactHtml(entry) {
     fact('📝', _atT('at.finish.factNotes', 'Notes'), String(entry.quickNotes.length));
   }
   if (!facts) {
+    // The chip row above already states where / what / who / when, so the
+    // empty case must not claim the trip has no details — it plainly does.
+    // It names the figures this dialog could not find, which is the honest
+    // reason the tile row is blank (user report: "why it says that no trips
+    // details yet???" over a row of chips).
     return '<div class="at-fp-fallback">' +
-      atFinishEsc(_atT('at.finish.noDetails', 'No trip details to review yet.')) + '</div>';
+      atFinishEsc(_atT('at.finish.noStats',
+        'No distance, ascent or journal notes were recorded for this trip.')) + '</div>';
   }
   return '<div class="at-fp-fallback"><div class="at-fp-facts">' + facts + '</div></div>';
 }

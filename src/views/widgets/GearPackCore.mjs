@@ -1125,6 +1125,13 @@ function _ghostRow(name, entry) {
     for (var k in presentKeys) {
       if (!Object.prototype.hasOwnProperty.call(presentKeys, k)) continue;
       if (!_universeHas(universe, k)) {
+        // A PLAN row outlives the plan's surface. With Hydration & Nutrition
+        // switched off the pack no longer draws the planner's rows, so a
+        // leftover checklist entry for one of them must not keep it in the
+        // denominator — the Edit Pack stage read "18 of 20 packed" over an
+        // 18-row list (user report: "if hydration and meals is disabled, the
+        // gear checklist is counting the 2 elements that are not shown").
+        if (!_isCookHydrationPluginEnabled() && gearPackIsPlanRow(k)) continue;
         universe.push({ key: k, name: k, source: 'checklist' });
         total++;
         if (packedKeys[k] === true) packed++;

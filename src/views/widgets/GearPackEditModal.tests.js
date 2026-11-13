@@ -1290,8 +1290,8 @@ assert(/\.gp-em-foot \.gw-confirm-btn\{width:100%;\}/.test(phoneBlock),
 // All" still ellipsises. The ack card is excluded — its 82px OK leaves its row
 // 484px at 640px, and stretching it would undo the content-sized OK pinned above.
 const p768 = (stylesheetText.split('@media (max-width:768px)')[1] || '').split('@media')[0];
-assert(/\.gw-progress-card:not\(\.gp-em-foot--ack\)\{flex-direction:column;/.test(p768),
-  'the checklist card stacks at 768px so its four actions keep a real row width');
+assert(/\.gw-progress-card:not\(\.gp-em-foot--ack\)\{[^}]*grid-template-columns:minmax\(64px,1fr\) auto minmax\(150px,1fr\)/.test(p768),
+  'the checklist card keeps ONE row at 768px — the progress column shrinks so the four controls fit');
 assert(!/\.gp-em-foot--ack\{/.test(p768),
   '…and never as a TARGET, only as the :not() exclusion — the ack card keeps its content-sized OK above 600px');
 // The footer: three controls about THIS tab, the two read-only reports, and

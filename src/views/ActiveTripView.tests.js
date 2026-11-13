@@ -12791,8 +12791,8 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
     JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00', intensity: 'high' }));
   clickStep('weather');
-  tester.assert(wxIcoEl.textContent === '🚩' && wxCta._classes['warn-red'] === true,
-    'red advisory → CTA shows 🚩 with red tint (got "' + wxIcoEl.textContent + '")');
+  tester.assert(wxIcoEl.textContent === '' && wxCta._classes['warn-red'] === true,
+    'red advisory → CTA shows NO glyph with red tint (got "' + wxIcoEl.textContent + '")');
   // 3) No warnings → ✅, no tint.
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
     JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low' }));
@@ -20006,7 +20006,7 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   });
   tester.assert(hazard.gearBtn.style.display === 'none' && hazard.gearBtn._hidden,
     'unacknowledged serious hazards → the Review gear pack pill is hidden');
-  tester.assert(hazard.wxLabel === 'REVIEW HAZARDS & CONTINUE' && hazard.wxIcon === '🚩',
+  tester.assert(hazard.wxLabel === 'REVIEW HAZARDS & CONTINUE' && hazard.wxIcon === '',
     'the hazard CTA is the single footer instruction (got "' + hazard.wxLabel + '")');
   tester.assert(hazard.wxCta._attrs['title'].indexOf('gear pack also pending') !== -1,
     'the pack is still named — on the hazard action itself, where it belongs');

@@ -264,10 +264,15 @@ function injectGearPackEditModalStyles(doc) {
     // upper-left corner. Collapsed: the side leaves the grid, the main stage
     // takes the full width, and a right-edge tab (the same shape as
     // `.at-side-expand-tab`) brings it back.
-    '.gp-em-side-collapse{position:absolute;left:-18px;top:10px;z-index:3;width:36px;height:36px;min-width:36px;min-height:36px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.16);border-radius:50%;background:rgba(15,23,42,0.95);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:16px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.45);} ' +
-    '.gp-em-side-collapse::after{content:"";position:absolute;left:-4px;right:-4px;top:-4px;bottom:-4px;} ' +
+    /* The SAME chevron the Active Trip sidebar wears (`.at-side-collapse-btn`):
+       a 28px rounded-square chip pinned half outside the panel's left edge,
+       not the old 36px dark circle — the two collapse controls sit on screens
+       one click apart, so they are one control with one look (user request).
+       The `::after` keeps the 44px touch target while the visual stays 28px. */
+    '.gp-em-side-collapse{position:absolute;left:-14px;top:10px;z-index:3;width:28px;height:28px;min-width:28px;min-height:28px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.12);border-radius:8px;background:rgba(24,33,54,0.85);backdrop-filter:blur(8px);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:14px;font-weight:700;line-height:1;cursor:pointer;transition:background 0.15s,color 0.15s;} ' +
+    '.gp-em-side-collapse::after{content:"";position:absolute;left:-8px;right:-8px;top:-8px;bottom:-8px;} ' +
     '.gp-em-side-collapse-arrow,.gp-em-side-expand-arrow{display:inline-block;line-height:1;} ' +
-    '.gp-em-side-collapse:hover{background:rgba(255,255,255,0.12);color:var(--text-primary,#f8fafc);} ' +
+    '.gp-em-side-collapse:hover{background:rgba(24,33,54,0.95);color:var(--text-primary,#f8fafc);} ' +
     '.gp-em-side-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em--side-collapsed .gp-em-body{grid-template-columns:minmax(0,1fr);} ' +
     '.gp-em--side-collapsed .gp-em-side{display:none;} ' +
@@ -498,7 +503,13 @@ function injectGearPackEditModalStyles(doc) {
        still has 484px at 640px and needs no help — and stretching it would
        undo the content-sized OK the tests pin for this footer. The ≤600 block below
        still covers both cards, as it always did. */
-    '@media (max-width:768px){.gp-em-foot .gw-progress-card:not(.gp-em-foot--ack){flex-direction:column;display:flex;align-items:stretch;gap:8px;}} ' +
+    /* ONE ROW, EVEN WHEN IT HAS TO SHRINK (user request: "make the first
+       component with the progressbar width flexible, so if have width the ctas
+       could be shown in 1 single line"). The progress column used to force the
+       card to stack at 768px; now it yields instead — its 64px floor is a
+       visible track, and the actions/confirm keep a row of their own rather
+       than three wrapped lines. The ≤600px rule below still stacks on phones. */
+    '@media (max-width:768px){.gp-em-foot .gw-progress-card:not(.gp-em-foot--ack){display:grid;grid-template-columns:minmax(64px,1fr) auto minmax(150px,1fr);align-items:center;gap:8px;}} ' +
     '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:1 1 0;font-family:inherit;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. BOTH action rows take this rule: the dead-weight row has longer labels still (\u201cShow unused only\u201d, \u201cMark all as used\u201d), so the glyph is even less affordable beside them. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico,.gp-em-foot .gp-em-dw-acts .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. BOTH action rows take this rule too: below 400px the dead-weight row keeps its four labels (the longest pair included) in the same way the checklist row does — by keeping their whole text and scrolling. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar,.gp-em-foot .gp-em-dw-acts::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
   try { doc.head.appendChild(style); } catch (_) {}
   return true;
