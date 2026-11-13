@@ -547,26 +547,19 @@ globalThis.DETAILS_TEMPLATE = `
             <div id="td-inline-distance-host"></div>
           </div>
         </div>
-        <!-- Elevation gain (user request): the optional third Details field,
-             the same pill → popover pattern as the distance beside it, backed
-             by the canonical TripElevationPicker. It writes the EXISTING
-             "ascent" draft key (metres) — the key a calculated route already
-             fills — so a typed gain and a routed gain are one value, never two. -->
+        <!-- Elevation gain (user request): metric-pill style, editable ascent (m) + picker. -->
         <div class="td-details-group">
-          <label class="td-field-label" data-i18n="designer.details.elevation">Elevation gain</label>
-          <button type="button" class="td-detail-pill" id="td-elevation-pill"
-                  aria-haspopup="dialog" aria-expanded="false">
-            <!-- EMPTY by design and filled at mount: UL_ICONS is published by
-                 the classic UiKit include, and the designer is an ESM module,
-                 so a glyph resolved while this template literal is built
-                 could bake in a pre-UIKit "no icon" forever. The mountain is a
-                 U+26F0 pictograph with Emoji_Presentation=No, which is why it
-                 is inline SVG rather than an emoji (audit:emoji-presentation):
-                 a text-default codepoint falls through the whole font chain and
-                 renders as the OS last-resort box. -->
-            <span class="td-detail-pill-ico" id="td-elevation-pill-ico" aria-hidden="true"></span>
-            <span class="td-detail-pill-val" id="td-elevation-pill-val" data-i18n="designer.details.noElevation">No elevation set</span>
-          </button>
+          <label class="td-field-label" for="td-elevation-m-input" data-i18n="designer.details.elevation">Elevation gain</label>
+          <div class="cp-metric-pill td-metric-pill td-elevation-pill" id="td-elevation-pill" aria-haspopup="dialog" aria-expanded="false">
+            <span class="cp-metric-pill-main">
+              <input class="cp-input cp-metric-pill-input" id="td-elevation-m-input" name="td-elevation-m-input" type="text" inputmode="numeric" maxlength="8"
+                     aria-label="Elevation gain (m)" data-i18n-aria-label="designer.details.elevation" placeholder="" value="" />
+              <span class="cp-metric-pill-unit" aria-hidden="true">m</span>
+            </span>
+            <button type="button" class="cp-metric-pill-pick" id="td-elevation-pick-btn" aria-label="Elevation gain" title="Elevation gain" data-i18n-aria-label="designer.details.elevation" data-i18n-title="designer.details.elevation">▾</button>
+          </div>
+          <!-- Legacy hook kept for label refresh compatibility. -->
+          <span id="td-elevation-pill-val" hidden aria-hidden="true"></span>
           <div class="td-inline-picker" id="td-inline-elevation-picker" role="dialog" aria-label="Elevation gain" data-i18n-aria-label="designer.details.elevation" hidden>
             <div id="td-inline-elevation-host"></div>
           </div>

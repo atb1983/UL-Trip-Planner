@@ -1254,25 +1254,39 @@ globalThis.tdWireDetailPills = function tdWireDetailPills(canvasEl) {
     distInput.addEventListener('change', commit);
     distInput.addEventListener('blur', commit);
   }
-  // Elevation gain (user request) — the same pill → popover contract as the
-  // distance beside it, and mutually exclusive with it (tdOpenElevationPopover
-  // closes the distance popover, and tdOpenDetailPopover closes this one), so
-  // two fixed-position panels can never stack over each other.
-  var elevPill = canvasEl.querySelector('#td-elevation-pill');
-  if (elevPill) {
-    elevPill.addEventListener('click', function () {
+  // Elevation gain (metric-pill): picker button opens popover; input commits ascent (m).
+  var elevPickBtn = canvasEl.querySelector('#td-elevation-pick-btn');
+  if (elevPickBtn) {
+    elevPickBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
       tdToggleElevationPopover(canvasEl);
     });
+  } else {
+    var elevPill = canvasEl.querySelector('#td-elevation-pill');
+    if (elevPill) {
+      elevPill.addEventListener('click', function () { tdToggleElevationPopover(canvasEl); });
+    }
   }
-  // Fill the ⛰️ pill icon with the UL_ICONS mountain SVG, at MOUNT time rather
-  // than while the template literal is built: the designer is an ESM module
-  // and the classic UiKit include that publishes `globalIconSpan` is not
-  // guaranteed to have run when the template is evaluated. Filled once — a
-  // re-wire must not wipe a glyph the first one drew.
-  var elevIco = canvasEl.querySelector('#td-elevation-pill-ico');
-  if (elevIco && !elevIco.innerHTML
-      && typeof window !== 'undefined' && typeof window.globalIconSpan === 'function') {
-    try { elevIco.innerHTML = window.globalIconSpan('svgMountain', 'td-detail-pill-svg'); } catch (_) {}
+  var elevInput = canvasEl.querySelector('#td-elevation-m-input');
+  if (elevInput && !elevInput._tdElevWired) {
+    elevInput._tdElevWired = true;
+    var commitElev = function () {
+      var raw = String(elevInput.value || '').trim().replace(',', '.');
+      if (raw === '') {
+        var s0 = tdGetState(); s0.ascent = 0; s0.ascentSet = false;
+        tdRefreshDetailPillLabels(canvasEl); tdScheduleInspectorRefresh(canvasEl);
+        return;
+      }
+      var m = parseFloat(raw);
+      if (!isFinite(m) || m < 0) return;
+      var s2 = tdGetState();
+      s2.ascent = m;
+      s2.ascentSet = true;
+      tdRefreshDetailPillLabels(canvasEl);
+      tdScheduleInspectorRefresh(canvasEl);
+    };
+    elevInput.addEventListener('change', commitElev);
+    elevInput.addEventListener('blur', commitElev);
   }
   // The ✨ Triggers control moved into this section (user request). Its wiring
   // is the one in triggers.mjs (by id); it is called from here as well as from
