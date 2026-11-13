@@ -290,7 +290,7 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   // that paints the row can never skip the pill by calling with the other root.
   var root = canvasEl;
   if (!root || typeof root.querySelector !== 'function'
-      || !root.querySelector('#td-distance-pill-val')) {
+      || (!root.querySelector('#td-distance-pill-val') && !root.querySelector('#td-distance-km-input'))) {
     if (typeof document !== 'undefined') {
       root = document.getElementById('shell-canvas') || document.getElementById('td-canvas') || root;
     }
@@ -302,10 +302,20 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   // manual chain. Private copies of that rule are how the two surfaces ended up
   // quoting different kilometres for one trip.
   var distPill = root.querySelector('#td-distance-pill-val');
+  var distInput = root.querySelector('#td-distance-km-input');
+  var label = (typeof tdTripDistanceLabel === 'function') ? tdTripDistanceLabel(state) : '';
+  var noDist = (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.details.noDistance', 'No distance set') : 'No distance set');
+  if (distInput) {
+    // Editable metric pill: show numeric km value (manual/own distance) when available.
+    var ownKm = (typeof state.distance === 'number' && isFinite(state.distance) && state.distance > 0) ? state.distance : 0;
+    var isManual = ownKm > 0 && (state.distanceSource === 'manual' || state.routeId);
+    // Keep user's in-progress typing intact unless not focused? Simpler: only set when not focused.
+    var active = (typeof document !== 'undefined' && document.activeElement === distInput);
+    if (!active) distInput.value = (isManual || (ownKm > 0 && !label)) ? String(ownKm) : (ownKm > 0 && label && state.distanceSource !== 'manual' ? String(ownKm) : '');
+    distInput.placeholder = label || noDist;
+  }
   if (distPill) {
-    var label = (typeof tdTripDistanceLabel === 'function')
-      ? tdTripDistanceLabel(state) : '';
-    distPill.textContent = label || (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.details.noDistance', 'No distance set') : 'No distance set');
+    distPill.textContent = label || noDist;
   }
   // The ⛰️ elevation pill is refreshed by the SAME pass, through the same
   // canvas-resolving rule — it used to be gated behind `if (!distPill) return`,
