@@ -1067,6 +1067,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <div class="td-risk-card-h" id="td-env-risks-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-risks-body">
         <span class="td-risk-card-title"><span class="br-chip" aria-hidden="true">${(window.UL_ICONS || {}).svgFlag || ''}</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
         <span class="td-risks-count-badge" id="td-env-risks-count" hidden></span>
+        <button type="button" class="wam-expand" data-wam-expand="Insights" aria-label="Open full view" title="Open full insights" data-i18n-aria-label="designer.env.openFullView"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
         <span class="td-sec-chevron" aria-hidden="true">▾</span>
       </div>
       <div class="td-nowcast td-nowcast--inline" id="td-nowcast" hidden>
