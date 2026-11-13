@@ -25,6 +25,40 @@
 if (!window.__componentLifetimeStatsLoaded) {
   window.__componentLifetimeStatsLoaded = true;
 
+
+  function _lsModalSvg(name, fallback) {
+    var paths = {
+      chart: '<path d="M4 19V5"></path><path d="M4 19h16"></path><rect x="7" y="11" width="3" height="6" rx="1"></rect><rect x="12" y="8" width="3" height="9" rx="1"></rect><rect x="17" y="6" width="3" height="11" rx="1"></rect>',
+      target: '<circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="4"></circle><circle cx="12" cy="12" r="1.5"></circle>',
+      compass: '<circle cx="12" cy="12" r="9"></circle><path d="m14.5 9.5-2 5-5 2 2-5 5-2z"></path>',
+      timer: '<circle cx="12" cy="13" r="7"></circle><path d="M12 10v3l2 1"></path><path d="M9 3h6"></path><path d="M12 3v2"></path>',
+      shield: '<path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z"></path><path d="M9.5 12.5 11 14l3.5-4"></path>',
+      pack: '<path d="M9 6.5V5a3 3 0 0 1 6 0v1.5"></path><path d="M7 8a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3l1 9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3l1-9z"></path><path d="M9 13h6"></path><path d="M10 10h4"></path>',
+      scale: '<path d="M12 4v16"></path><path d="M5 7h14"></path><path d="M7 7l-2 5h4L7 7z"></path><path d="M17 7l-2 5h4l-2-5z"></path>',
+      trophy: '<path d="M8 4h8v3a4 4 0 0 1-8 0V4z"></path><path d="M6 4h2v3a3 3 0 0 1-2-2.6V4z"></path><path d="M16 4h2v.4A3 3 0 0 1 16 7V4z"></path><path d="M12 11v3"></path><path d="M9 20h6"></path><path d="M10 17h4v3h-4z"></path>',
+      medal: '<circle cx="12" cy="13" r="4"></circle><path d="M8 3h8l-2 5h-4L8 3z"></path>',
+      warn: '<path d="M12 4 3 20h18L12 4z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path>',
+      globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path>',
+      weight: '<rect x="4" y="7" width="16" height="13" rx="3"></rect><circle cx="12" cy="13" r="3"></circle><path d="M12 10v2"></path>',
+      pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
+      mask: '<circle cx="9" cy="10" r="1.5"></circle><circle cx="15" cy="10" r="1.5"></circle><path d="M8 15c1.2 1 2.5 1.5 4 1.5s2.8-.5 4-1.5"></path><path d="M4 8c2-2 5-3 8-3s6 1 8 3v6c-2 2-5 3-8 3s-6-1-8-3V8z"></path>',
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4"></path><path d="M8 3v4"></path><path d="M3 10h18"></path>',
+      timeline: '<path d="M4 19h16"></path><path d="M6 16V9"></path><path d="M12 16V5"></path><path d="M18 16v-7"></path>',
+      flag: '<path d="M5 21V4"></path><path d="M5 4h11l-2 4 2 4H5"></path>',
+      flame: '<path d="M12 3c1.5 3 4 4.5 4 8a4 4 0 1 1-8 0c0-2 .8-3.5 2-5 0 2 1 3 2 3 .5-2.5 0-4.5 0-6z"></path>',
+      spring: '<path d="M12 21V11"></path><path d="M12 11c-3 0-5-2-5-5 3 0 5 2 5 5z"></path><path d="M12 13c3 0 5-2 5-5-3 0-5 2-5 5z"></path><path d="M12 7c0-2 1.5-4 3.5-4 0 2-1.5 4-3.5 4z"></path>',
+      sun: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5"></path><path d="M12 19.5V22"></path><path d="M4.9 4.9l1.8 1.8"></path><path d="M17.3 17.3l1.8 1.8"></path><path d="M2 12h2.5"></path><path d="M19.5 12H22"></path><path d="M4.9 19.1l1.8-1.8"></path><path d="M17.3 6.7l1.8-1.8"></path>',
+      leaf: '<path d="M20 4c-7 0-12 4-14 10 6 0 10-3 12-8 0 6-2 11-8 14"></path><path d="M6 14c2 2 4 4 4 6"></path>',
+      snow: '<path d="M12 2v20"></path><path d="M4.9 4.9l14.2 14.2"></path><path d="M19.1 4.9 4.9 19.1"></path><path d="M2 12h20"></path>',
+      smile: '<circle cx="12" cy="12" r="9"></circle><path d="M8 10h.01"></path><path d="M16 10h.01"></path><path d="M8.5 14.5c1 1 2.2 1.5 3.5 1.5s2.5-.5 3.5-1.5"></path>',
+      meh: '<circle cx="12" cy="12" r="9"></circle><path d="M8 10h.01"></path><path d="M16 10h.01"></path><path d="M8.5 15h7"></path>',
+      sad: '<circle cx="12" cy="12" r="9"></circle><path d="M8 10h.01"></path><path d="M16 10h.01"></path><path d="M15.5 15.5c-1-1-2.2-1.5-3.5-1.5s-2.5.5-3.5 1.5"></path>'
+    };
+    var p = paths[name];
+    if (!p) return fallback || '';
+    return '<svg class="lsm-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-0.125em">' + p + '</svg>';
+  }
+
   /**
    * Computes all lifetime adventure stats from trip logs.
    * @param {Array} logs — journalRepo.getAll() result (sorted newest-first)
@@ -146,7 +180,7 @@ if (!window.__componentLifetimeStatsLoaded) {
     // Seasonal bars HTML
     const maxSeason = Math.max(1, ...Object.values(seasonCounts));
     const seasonColors = { Spring: '#2ecc71', Summer: '#f39c12', Autumn: '#e67e22', Winter: '#3498db' };
-    const seasonIcons = { Spring: '🌸', Summer: '☀️', Autumn: '🍂', Winter: '❄️' };
+    const seasonIcons = { Spring: _lsModalSvg('spring','🌸'), Summer: _lsModalSvg('sun','☀️'), Autumn: _lsModalSvg('leaf','🍂'), Winter: _lsModalSvg('snow','❄️') };
     const seasonBars = Object.entries(seasonCounts).map(([name, count]) => {
       const pct = Math.round((count / maxSeason) * 100);
       return `<div style="text-align:center; flex:1; min-width:50px;">
@@ -190,7 +224,7 @@ if (!window.__componentLifetimeStatsLoaded) {
       if (typeof globalShowSharedModal === 'function') {
         globalShowSharedModal({
           id: 'smc-lifetime-stats',
-          icon: '📈',
+          icon: _lsModalSvg('chart','📈'),
           title: 'Lifetime Adventure Stats',
           bodyHtml: `<div style="text-align:center; padding: 40px 20px; color: #94a3b8; font-family: 'Inter', sans-serif;">
             <div style="font-size: 56px; margin-bottom: 16px; line-height: 1;">${(window.UL_ICONS || {}).svgMountain || ''}</div>
@@ -207,12 +241,12 @@ if (!window.__componentLifetimeStatsLoaded) {
     // are user data that flowed raw into bodyHtml (innerHTML) before.
     const _esc = window.escapeHtml || (function (v) { return String(v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); });
     const card = (value, label, icon, color) => `<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:16px 14px; text-align:center;">
-      <div style="font-size:18px; margin-bottom:4px;">${icon}</div>
+      <div style="font-size:18px; margin-bottom:4px; line-height:1;">${icon}</div>
       <div style="font-size:20px; font-weight:800; color:${color || '#e2e8f0'}; letter-spacing:-0.3px;">${_esc(value)}</div>
       <div style="font-size:10px; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;">${_esc(label)}</div>
     </div>`;
 
-    const sectionHead = (title, icon) => `<div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px; color:#3b82f6; margin:24px 0 12px 0; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; gap:6px;"><span>${icon}</span> ${title}</div>`;
+    const sectionHead = (title, icon) => `<div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px; color:#3b82f6; margin:24px 0 12px 0; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; gap:6px;"><span style="display:inline-flex;align-items:center;">${icon}</span> ${title}</div>`;
 
     const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:12px;"><span style="color:#94a3b8;">${icon || ''} ${_esc(label)}</span><b style="color:#e2e8f0;">${_esc(value)}</b></div>`;
 
@@ -220,34 +254,34 @@ if (!window.__componentLifetimeStatsLoaded) {
 
     // Hero metric cards (3x2 grid)
     html += `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:4px;">`;
-    html += card(s.totalMissions, 'Total Missions', '🎯', '#60a5fa');
-    html += card(`${s.totalKm.toFixed(0)} km`, 'Total Distance', '🧭', '#34d399');
-    html += card(`${s.totalDurationHrs.toFixed(0)} hrs`, 'Time Outdoors', '⏱️', '#f59e0b');
-    html += card(`${s.avgScore}/100`, 'Avg Score', '🛡️', s.avgScore >= 80 ? '#34d399' : s.avgScore >= 60 ? '#f59e0b' : '#ef4444');
-    html += card(`${s.totalWeight.toFixed(1)} kg`, 'Weight Carried', '🎒', '#a78bfa');
-    html += card(`${s.avgWeight.toFixed(2)} kg`, 'Avg Pack Weight', '⚖️', '#94a3b8');
+    html += card(s.totalMissions, 'Total Missions', _lsModalSvg('target','🎯'), '#60a5fa');
+    html += card(`${s.totalKm.toFixed(0)} km`, 'Total Distance', _lsModalSvg('compass','🧭'), '#34d399');
+    html += card(`${s.totalDurationHrs.toFixed(0)} hrs`, 'Time Outdoors', _lsModalSvg('timer','⏱️'), '#f59e0b');
+    html += card(`${s.avgScore}/100`, 'Avg Score', _lsModalSvg('shield','🛡️'), s.avgScore >= 80 ? '#34d399' : s.avgScore >= 60 ? '#f59e0b' : '#ef4444');
+    html += card(`${s.totalWeight.toFixed(1)} kg`, 'Weight Carried', _lsModalSvg('pack','🎒'), '#a78bfa');
+    html += card(`${s.avgWeight.toFixed(2)} kg`, 'Avg Pack Weight', _lsModalSvg('scale','⚖️'), '#94a3b8');
     html += `</div>`;
 
     // Per-trip averages
     html += `<div style="display:flex; gap:16px; justify-content:center; padding:8px 0; font-size:11px; color:#64748b;">`;
     html += `<span>📏 ${s.avgDist.toFixed(1)} km avg/trip</span>`;
     html += `<span>⏳ ${s.avgDuration.toFixed(1)} hrs avg/trip</span>`;
-    html += `<span>🔥 ${s.recentTrips} trip${s.recentTrips !== 1 ? 's' : ''} last 30d</span>`;
+    html += `<span>${_lsModalSvg('flame','🔥')} ${s.recentTrips} trip${s.recentTrips !== 1 ? 's' : ''} last 30d</span>`;
     html += `</div>`;
 
     // Records section
-    html += sectionHead('Records & Achievements', '🏆');
-    if (s.bestScore > 0) html += statRow('Best Safety Score', `${s.bestScore}/100`, '🏅');
-    if (s.worstScore > 0 && s.worstScore !== s.bestScore) html += statRow('Lowest Score', `${s.worstScore}/100`, '⚠️');
-    if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km — ${s.longestTrip.title}`, '🌍');
-    if (s.heaviestTrip.weight > 0) html += statRow('Heaviest Pack', `${s.heaviestTrip.weight.toFixed(1)} kg — ${s.heaviestTrip.title}`, '🏋️');
+    html += sectionHead('Records & Achievements', _lsModalSvg('trophy','🏆'));
+    if (s.bestScore > 0) html += statRow('Best Safety Score', `${s.bestScore}/100`, _lsModalSvg('medal','🏅'));
+    if (s.worstScore > 0 && s.worstScore !== s.bestScore) html += statRow('Lowest Score', `${s.worstScore}/100`, _lsModalSvg('warn','⚠️'));
+    if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km — ${s.longestTrip.title}`, _lsModalSvg('globe','🌍'));
+    if (s.heaviestTrip.weight > 0) html += statRow('Heaviest Pack', `${s.heaviestTrip.weight.toFixed(1)} kg — ${s.heaviestTrip.title}`, _lsModalSvg('weight','🏋️'));
     s.topLocations.forEach(([name, count], i) => {
-      html += statRow(`Top Location #${i + 1}`, `${name} (${count}×)`, i === 0 ? '📍' : '');
+      html += statRow(`Top Location #${i + 1}`, `${name} (${count}×)`, i === 0 ? _lsModalSvg('pin','📍') : '');
     });
 
     // Activity distribution
     if (s.topActivities.length > 0) {
-      html += sectionHead('Activity Breakdown', '🎯');
+      html += sectionHead('Activity Breakdown', _lsModalSvg('target','🎯'));
       const maxAct = s.topActivities[0][1];
       s.topActivities.forEach(([act, count]) => {
         const pct = Math.round((count / maxAct) * 100);
@@ -260,7 +294,7 @@ if (!window.__componentLifetimeStatsLoaded) {
 
     // Vibe distribution
     if (s.totalVibes > 0) {
-      html += sectionHead('Trip Vibes', '🎭');
+      html += sectionHead('Trip Vibes', _lsModalSvg('mask','🎭'));
       const vibeBar = (label, count, emoji, color) => {
         const pct = s.totalVibes > 0 ? Math.round((count / s.totalVibes) * 100) : 0;
         return `<div style="margin-bottom:6px;">
@@ -268,28 +302,28 @@ if (!window.__componentLifetimeStatsLoaded) {
           <div style="height:4px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px;"></div></div>
         </div>`;
       };
-      html += vibeBar('Epic', s.vibeCounts.epic, '🤩', '#2ecc71');
-      html += vibeBar('Good', s.vibeCounts.good, '🙂', '#3498db');
-      html += vibeBar('Meh', s.vibeCounts.meh, '😞', '#f1c40f');
+      html += vibeBar('Epic', s.vibeCounts.epic, _lsModalSvg('smile','🤩'), '#2ecc71');
+      html += vibeBar('Good', s.vibeCounts.good, _lsModalSvg('meh','🙂'), '#3498db');
+      html += vibeBar('Meh', s.vibeCounts.meh, _lsModalSvg('sad','😞'), '#f1c40f');
     }
 
     // Seasonal breakdown
     if (s.totalMissions > 0) {
-      html += sectionHead('Seasonal Spread', '📅');
+      html += sectionHead('Seasonal Spread', _lsModalSvg('calendar','📅'));
       html += `<div style="display:flex; gap:8px; padding:0 4px;">${s.seasonBars}</div>`;
     }
 
     // Timeline footer
-    html += sectionHead('Adventure Timeline', '🗓️');
-    if (s.firstDate) html += statRow('Adventurer Since', `${s.firstDate} (${s.daysSince} days ago)`, '🏁');
-    html += statRow('Total Days Adventuring', `${s.totalDurationHrs > 0 ? (s.totalDurationHrs / 24).toFixed(1) : '0'} days`, '🌍');
-    html += statRow('Avg Trips / Month', s.tripsPerMonth, '📊');
+    html += sectionHead('Adventure Timeline', _lsModalSvg('timeline','🗓️'));
+    if (s.firstDate) html += statRow('Adventurer Since', `${s.firstDate} (${s.daysSince} days ago)`, _lsModalSvg('flag','🏁'));
+    html += statRow('Total Days Adventuring', `${s.totalDurationHrs > 0 ? (s.totalDurationHrs / 24).toFixed(1) : '0'} days`, _lsModalSvg('globe','🌍'));
+    html += statRow('Avg Trips / Month', s.tripsPerMonth, _lsModalSvg('chart','📊'));
 
     // Open the modal
     if (typeof globalShowSharedModal === 'function') {
       globalShowSharedModal({
         id: 'smc-lifetime-stats',
-        icon: '📈',
+        icon: _lsModalSvg('chart','📈'),
         title: 'Lifetime Adventure Stats',
         bodyHtml: `<div style="font-family:'Inter',-apple-system,sans-serif; color:#e2e8f0;">${html}</div>`
       });
