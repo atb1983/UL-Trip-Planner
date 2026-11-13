@@ -19,6 +19,28 @@
     return String(s || '').replace(/'/g, "\\'").replace(/\\/g, '\\\\');
   }
 
+  function _gcSvg(name, fallbackSvg) {
+    try {
+      var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+      if (name && icons[name]) return icons[name];
+    } catch (_) {}
+    return fallbackSvg || '';
+  }
+  function _gcStripLeadEmoji(str) {
+    return String(str == null ? '' : str).replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  }
+  var _GC_SVG_BACKPACK = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6.5V5a3 3 0 0 1 6 0v1.5"></path><rect x="5" y="6.5" width="14" height="14" rx="3"></rect><path d="M9 11h6"></path><path d="M9 15h6"></path></svg>';
+  var _GC_SVG_WEIGHT = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4"></path><path d="M6 7h12"></path><path d="M8 7l-3 6a3 3 0 0 0 6 0L8 7z"></path><path d="M16 7l-3 6a3 3 0 0 0 6 0l-3-6z"></path><path d="M12 7v14"></path></svg>';
+  var _GC_SVG_CARD = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.5"></rect><path d="M7.5 9h5"></path><path d="M7.5 13h9"></path></svg>';
+  var _GC_SVG_GRID = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect></svg>';
+  var _GC_SVG_LIST = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h12"></path><path d="M8 12h12"></path><path d="M8 18h12"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg>';
+  var _GC_SVG_NAME = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 18h16"></path><path d="M7 18 12 6l5 12"></path><path d="M9 14h6"></path></svg>';
+  var _GC_SVG_FOLDER = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5H10l2 2h6.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path></svg>';
+  var _GC_SVG_FEATHER = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5.5.5-9.5 3-12 7-1.3 2.1-2 4.4-2 7 2.6 0 4.9-.7 7-2 4-2.5 6.5-6.5 7-12z"></path><path d="M6 18c2-2 5-5 10-10"></path></svg>';
+  var _GC_SVG_SNOW = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v18"></path><path d="M4.5 7.5 19.5 16.5"></path><path d="M19.5 7.5 4.5 16.5"></path><path d="m9 5 3 2 3-2"></path><path d="m9 19 3-2 3 2"></path></svg>';
+  var _GC_SVG_SHIRT = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4 4 7l3 3 1-1v10h8V9l1 1 3-3-4-3-2 2h-4z"></path></svg>';
+  var _GC_SVG_BOLT = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6z"></path></svg>';
+
   // i18n — the established classic-include pattern (CrewPanel/SkytimePanel
   // + widget renderers): window._sharedPanel.t wraps globalT against the
   // EN+ES bridge dict with an English fallback; absent the bridge (early
@@ -2585,21 +2607,21 @@
         + '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="' + _t('panel.gearCloset.clearSearch', 'Clear search') + '" hidden>✕</button>'
         + '</div>'
         + '<div class="gc-filter-wrap" id="gc-filter-wrap">'
-        + '<button type="button" class="gc-filter-pill" id="gc-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '" aria-label="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '">⚡ ' + _t('panel.gearCloset.filters', 'Filters')
+        + '<button type="button" class="gc-filter-pill" id="gc-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '" aria-label="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '"><span class="gc-filter-ico" aria-hidden="true">' + _GC_SVG_BOLT + '</span><span>' + _t('panel.gearCloset.filters', 'Filters') + '</span>'
         + '<span class="gc-filter-badge" id="gc-filter-badge"'
         + (_gcFilterCount() > 0 ? '>' : ' hidden>')
         + _gcFilterCount() + '</span></button>'
         + '<div class="gc-filter-menu" id="gc-filter-menu" role="group" aria-label="' + _t('panel.gearCloset.quickFilters', 'Quick filters') + '" hidden>'
-        + _gcFilterItemHtml('lightweight', '🪶', _t('panel.gearCloset.filterLightweight', 'Lightweight'), '≤', 'lightMax', _t('panel.gearFilters.grams', 'g'))
-        + _gcFilterItemHtml('heavy', '⚖️', _t('panel.gearCloset.filterHeavy', 'Heavy'), '>', 'heavyMin', _t('panel.gearFilters.grams', 'g'))
-        + _gcFilterItemHtml('cold', '🥶', _t('panel.gearCloset.filterCold', 'Cold-rated'), '≤', 'coldMax', _t('panel.gearFilters.celsius', '°C'))
+        + _gcFilterItemHtml('lightweight', _GC_SVG_FEATHER, _t('panel.gearCloset.filterLightweight', 'Lightweight'), '≤', 'lightMax', _t('panel.gearFilters.grams', 'g'))
+        + _gcFilterItemHtml('heavy', _gcSvg('svgScale', _GC_SVG_WEIGHT), _t('panel.gearCloset.filterHeavy', 'Heavy'), '>', 'heavyMin', _t('panel.gearFilters.grams', 'g'))
+        + _gcFilterItemHtml('cold', _GC_SVG_SNOW, _t('panel.gearCloset.filterCold', 'Cold-rated'), '≤', 'coldMax', _t('panel.gearFilters.celsius', '°C'))
         + '<div class="gc-filter-sep" aria-hidden="true"></div>'
         + '<div class="gc-filter-class" role="group" aria-label="' + _t('panel.gearCloset.weightClass', 'Weight class') + '">'
         +   '<div class="gc-filter-class-label">' + _t('panel.gearCloset.weightClass', 'Weight class') + '</div>'
         +   '<div class="gc-filter-class-opts">'
-        +     _gcClassFilterBtn('carry', '🎒', _t('panel.gearCloset.carry', 'Carry'))
-        +     _gcClassFilterBtn('worn', '👕', _t('panel.gearCloset.worn', 'Worn'))
-        +     _gcClassFilterBtn('consumable', '⚡', _t('panel.gearCloset.filterConsumable', 'Consumable'))
+        +     _gcClassFilterBtn('carry', _gcSvg('svgBox', _GC_SVG_BACKPACK), _t('panel.gearCloset.carry', 'Carry'))
+        +     _gcClassFilterBtn('worn', _GC_SVG_SHIRT, _t('panel.gearCloset.worn', 'Worn'))
+        +     _gcClassFilterBtn('consumable', _GC_SVG_BOLT, _t('panel.gearCloset.filterConsumable', 'Consumable'))
         +   '</div>'
         + '</div>'
         + '</div>'
@@ -3297,18 +3319,18 @@
     var on = _gcQuickFilters.weightClass === cls;
     return '<button type="button" class="gc-filter-class-btn' + (on ? ' active' : '') + '"'
       + ' data-weight-class-opt="' + cls + '" aria-pressed="' + on + '">'
-      + ico + ' ' + _esc(label) + '</button>';
+      + '<span class="gc-filter-ico" aria-hidden="true">' + ico + '</span><span class="gc-filter-txt">' + _esc(label) + '</span></button>';
   }
 
   function _gcFilterItemHtml(key, ico, label, cmp, thrKey, unit) {
     var on = !!_gcQuickFilters[key];
     var aria = _t('panel.gearFilters.thresholdAria', 'Quick-filter threshold') + ' · ' + label;
     return '<div class="gc-filter-item' + (on ? ' active' : '') + '" data-filter="' + key + '" role="checkbox" aria-checked="' + on + '" tabindex="0">'
-      + '<span class="gc-filter-name">' + ico + ' ' + _esc(label) + '</span>'
+      + '<span class="gc-filter-name"><span class="gc-filter-ico" aria-hidden="true">' + ico + '</span><span>' + _esc(label) + '</span></span>'
       + '<span class="gc-filter-thr-wrap"><span aria-hidden="true">' + cmp + '</span>'
       + '<input type="number" class="gc-filter-thr" data-thr="' + thrKey + '" value="' + _gcThresholds[thrKey] + '" min="' + (thrKey === 'coldMax' ? -30 : 0) + '" max="' + (thrKey === 'coldMax' ? 20 : 5000) + '" step="' + (thrKey === 'coldMax' ? 1 : 10) + '" inputmode="numeric" aria-label="' + _esc(aria) + '" />'
       + '<span class="gc-filter-unit">' + _esc(unit) + '</span></span>'
-      + '<span class="gc-filter-chk">' + (on ? '☑' : '◻') + '</span>'
+      + '<span class="gc-filter-chk" aria-hidden="true">' + (on ? '☑' : '◻') + '</span>'
       + '</div>';
   }
 
