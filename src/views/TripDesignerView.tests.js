@@ -16019,7 +16019,7 @@ async function runTests() {
     // mouse/touch-only affordance: aria-hidden + tabindex=-1 (the pill is
     // the keyboard control for the same action, so no nested interactive
     // element in the a11y tree).
-    t.assert(/id="td-pill-origin-edit"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>✏️<\/button>/.test(mjsSrc),
+    t.assert(/id="td-pill-origin-edit"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>[\s\S]{0,140}?svgPencil[\s\S]{0,40}?<\/button>/.test(mjsSrc),
       'origin pill template includes the pencil (aria-hidden, tabindex=-1)');
     t.assert(/\.td-location-pill\.filled \.td-pill-edit \{[\s\S]*?display: inline-flex/.test(htmlSrc),
       'pencil is visible only on a filled pill (CSS)');
@@ -16086,7 +16086,7 @@ async function runTests() {
     // a filled pill + the i18n key exists (EN/ES). aria-hidden +
     // tabindex=-1 so the dest pill stays the keyboard/AT control (no
     // nested interactive element in the a11y tree).
-    t.assert(/id="td-pill-dest-edit"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>✏️<\/button>/.test(mjsSrc),
+    t.assert(/id="td-pill-dest-edit"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>[\s\S]{0,140}?svgPencil[\s\S]{0,40}?<\/button>/.test(mjsSrc),
       'destination pill template includes the pencil (aria-hidden, tabindex=-1)');
     t.assert(/id="td-pill-dest-clear"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>✕<\/button>/.test(mjsSrc),
       'destination pill template includes the clear ✕ (aria-hidden, tabindex=-1)');
