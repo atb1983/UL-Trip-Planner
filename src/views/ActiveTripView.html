@@ -6049,7 +6049,8 @@
      is communicated by the warning badge/button and advisory surfaces rather
      than recoloring the step itself. */
   /* Weather warning badge on the Brief step chip — anchored to the top-right
-     corner of the step button, hidden once the user confirms the forecast.
+     corner of the step button. Kept visible across the trip (including after
+     advisories are acknowledged) as long as advisories exist.
      Red warnings read as SEVERE; yellow ones are CAUTION/advice. */
   .rm-weather-badge {
     position: absolute;
@@ -6068,8 +6069,7 @@
     white-space: nowrap;
     box-shadow: 0 2px 8px rgba(0,0,0,0.35);
   }
-  .ha-step:not(.done) .rm-weather-badge { display: inline-flex; }
-  .ha-step.done .rm-weather-badge { display: none !important; }
+  .ha-step .rm-weather-badge:not([hidden]) { display: inline-flex; }
   .rm-weather-badge.warn-high {
     background: rgba(239,68,68,0.14);
     color: #fca5a5;

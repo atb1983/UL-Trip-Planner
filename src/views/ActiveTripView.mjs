@@ -9061,12 +9061,13 @@ function atHydrateStepper(canvas) {
     if (chip && def.cls === 'done' && atPrevStepConfirmed && !atPrevStepConfirmed[def.key] && typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       chip.classList.add('rm-pop');
     }
-    // Weather warning badge on the Brief step chip — hidden once the user
-    // confirms the forecast or the trip is past the Brief step.
+    // Weather warning badge on the Brief step chip — keep it visible across
+    // the trip (including after advisories are acknowledged) so the count
+    // remains present as long as advisories exist.
     var weatherStep = canvas.querySelector('.ha-step[data-rm-step="weather"]');
     var weatherBadge = weatherStep ? weatherStep.querySelector('.rm-weather-badge') : null;
     if (weatherBadge) {
-      var showBadge = state === 'pre-deploy' && !wxSatisfied && (warnCounts.high > 0 || warnCounts.med > 0);
+      var showBadge = warnCounts.high > 0 || warnCounts.med > 0;
       if (showBadge) {
         weatherBadge.hidden = false;
         weatherBadge.className = 'rm-weather-badge ' + (warnCounts.high > 0 && warnCounts.med > 0 ? 'warn-mixed' : (warnCounts.high > 0 ? 'warn-high' : 'warn-caution'));
