@@ -1641,7 +1641,7 @@ import {
     // Hero card with the clean location name (no internal marker, no fake
     // elevation — the coordinates live inside the map itself).
     h += '<div class="mp-cond-hero panel-hero-tinted panel-hero-tint--emerald">'
-      + '<div class="mp-cond-hero-ico" aria-hidden="true">📍</div>'
+      + '<div class="mp-cond-hero-ico" aria-hidden="true">' + _mpSvg('pin','📍') + '</div>'
       + '<div class="mp-cond-hero-body">'
       + '<div class="mp-cond-hero-title">' + _escM(_friendlyName(home.name)) + '</div>'
       + '<div class="mp-cond-hero-sub">' + _escM(_mpCoordLabel(home.lat)) + ', ' + _escM(_mpCoordLabel(home.lon)) + '</div>'
@@ -2087,7 +2087,7 @@ import {
       + '<div class="mp-route-page-head">'
       + '<button type="button" class="panel-icon-btn-sm mp-route-page-back" id="mp-route-details-back" aria-label="' + _escM(_t('panel.map.backToSidebar', 'Back to sidebar')) + '" title="' + _escM(_t('panel.map.backToSidebar', 'Back to sidebar')) + '">←</button>'
       + '<span class="mp-route-page-title" id="mp-route-page-title">'
-      + '<span aria-hidden="true">📋</span> <span data-i18n="panel.map.routeDetails">Route Details</span>'
+      + '<span aria-hidden="true">' + _mpSvg('list','📋') + '</span> <span data-i18n="panel.map.routeDetails">Route Details</span>'
       + '<span class="mp-route-details-mode" id="mp-route-details-mode"></span>'
       + '</span>'
       // The page's own control over what the MAP draws (user request): the
@@ -2178,7 +2178,7 @@ import {
       // Clear route moved onto the details page (see .mp-route-page above).
       + '<div class="mp-actions-pin" id="mp-actions-pin">'
       + '<button type="button" class="ul-cta ul-cta--primary mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
-      + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn" data-i18n="panel.map.updatePlanTrip">💾 Update & plan trip</button>' : '')
+      + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn" data-i18n="panel.map.updatePlanTrip"><span aria-hidden="true">' + _mpSvg('download','💾') + '</span> Update & plan trip</button>' : '')
       + '</div>')
       + '</div>'
 
@@ -3028,7 +3028,7 @@ import {
     if (hintEl) hintEl.hidden = true;
     var h = '';
     if (!routing.length) {
-      h = '<div class="mp-empty"><div class="mp-empty-ico">📍</div>'
+      h = '<div class="mp-empty"><div class="mp-empty-ico" aria-hidden="true">' + _mpSvg('pin','📍') + '</div>'
         + '<div class="mp-empty-title" data-i18n="panel.map.noWaypoints">No waypoints yet</div>'
         + '<div class="mp-empty-desc" data-i18n="panel.map.noWaypointsDesc">Click the map or use search to add waypoints to your route.</div>'
         + '</div>';
@@ -3218,7 +3218,7 @@ import {
     // Render route stops
     var routeH = '';
     if (!routingWps.length && !wps.length) {
-      routeH = '<div class="mp-empty"><div class="mp-empty-ico">📍</div>'
+      routeH = '<div class="mp-empty"><div class="mp-empty-ico" aria-hidden="true">' + _mpSvg('pin','📍') + '</div>'
         + '<div class="mp-empty-title" data-i18n="panel.map.noWaypoints">No waypoints yet</div>'
         + '<div class="mp-empty-desc" data-i18n="panel.map.noWaypointsDesc">Click the map or use search to add waypoints to your route.</div>'
         + '</div>';

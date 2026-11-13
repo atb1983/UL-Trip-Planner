@@ -1084,7 +1084,7 @@
       // The cluster owns the auto margin, so the two stay adjacent instead of
       // being split apart by the badge's own `margin-left: auto`.
       '<span class="sr-meta-tail">' +
-      (hasCalc ? '<span class="sr-route-status-item is-calc" title="' + _t('panel.savedRoutes.routeCalculated', 'Route calculated') + '"><span aria-hidden="true">📋</span></span>' : '') +
+      (hasCalc ? '<span class="sr-route-status-item is-calc" title="' + _t('panel.savedRoutes.routeCalculated', 'Route calculated') + '"><span aria-hidden="true">' + _srSvg('list','📋') + '</span></span>' : '') +
       // Offline cache button — populated async from the REAL SW tile cache
       // (offline-map §0.5: cache truth, never the mapCachedAt timestamp).
       '<button type="button" class="sr-cache-badge" data-cache-route="' + _esc(route.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '" aria-label="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></button>' +
@@ -1235,8 +1235,8 @@
       // onto a second row. Each label text is its own span so a narrow rail
       // ellipsizes the WORD rather than wrapping the cell.
       '<div class="sr-stats' + (statsEstimated ? ' is-estimated' : '') + '">' +
-      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.distance', 'Distance') + '</span></div><div class="sr-stat-val accent">' + dist + '</div></div>' +
-      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.duration', 'Duration') + '</span><span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">' + _srSvg('list','📏') + '</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.distance', 'Distance') + '</span></div><div class="sr-stat-val accent">' + dist + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">' + _srSvg('clock','⏱️') + '</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.duration', 'Duration') + '</span><span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.ascent', 'Ascent') + '</span></div><div class="sr-stat-val green">' + ascent + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.descent', 'Descent') + '</span></div><div class="sr-stat-val pink">' + descent + '</div></div>' +
       // Route Details control (user request): a fifth cell in the stats row that
@@ -1254,14 +1254,14 @@
       (statsEstimated
         ? '<span class="sr-stats-warn" role="img"'
           + ' title="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '"'
-          + ' aria-label="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '">⚠️</span>'
+          + ' aria-label="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '">' + _srSvg('warning','⚠️') + '</span>'
         : '') +
       '</div>' +
       '<div class="sr-detail-group">' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> ' + _t('panel.savedRoutes.activity', 'Activity') + '</span><span class="sr-badge ' + act + '">' + _esc(actDisp.label) + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + (TRANSPORT_EMOJI[transport] || '🚶') + '</span> ' + _t('panel.savedRoutes.transport', 'Transport') + '</span><span>' + (TRANSPORT_LABELS[transport] || transport) + '</span></div>' +
-      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> ' + _t('panel.savedRoutes.created', 'Created') + '</span><span>' + createdAt + '</span></div>' +
-      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> ' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</span><span>' + wps.length + ' ' + _t('panel.savedRoutes.stops', 'stops') + '</span></div>' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true"><svg class="ul-ico-svg sr-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4"></path><path d="M8 3v4"></path><path d="M3 10h18"></path></svg></span> ' + _t('panel.savedRoutes.created', 'Created') + '</span><span>' + createdAt + '</span></div>' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + _srSvg('pin','📍') + '</span> ' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</span><span>' + wps.length + ' ' + _t('panel.savedRoutes.stops', 'stops') + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.intensityLabel', 'Intensity') + '</span>' + _buildIntensity(diff, route.activity) + '</div>' +
       '</div>' +
       '</div>' +
@@ -1279,9 +1279,9 @@
       '<div class="sr-draw-toolbar">' +
       '<span class="sr-draw-hint">🌍 ' + _t('panel.savedRoutes.drawHint', 'Click the map to place waypoints') + '</span>' +
       '<span class="sr-draw-hint pp-flex" ></span>' +
-      '<span class="sr-draw-counter"><span aria-hidden="true">📍</span> <span class="count">' + n + '</span> ' + _t('panel.savedRoutes.drawPoints', 'points') + '</span>' +
+      '<span class="sr-draw-counter"><span aria-hidden="true">' + _srSvg('pin','📍') + '</span> <span class="count">' + n + '</span> ' + _t('panel.savedRoutes.drawPoints', 'points') + '</span>' +
       '<button type="button" class="ul-cta ul-cta--ghost" id="sr-draw-cancel"><span aria-hidden="true">' + _srSvg('close','✕') + '</span> ' + _t('panel.savedRoutes.cancel', 'Cancel') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--primary" id="sr-draw-save"' + (n < 2 ? ' disabled' : '') + '>💾 ' + _t('panel.savedRoutes.drawSave', 'Save Route') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-draw-save"' + (n < 2 ? ' disabled' : '') + '><span aria-hidden="true">' + _srSvg('download','💾') + '</span> ' + _t('panel.savedRoutes.drawSave', 'Save Route') + '</button>' +
       '</div></div>';
   }
 
