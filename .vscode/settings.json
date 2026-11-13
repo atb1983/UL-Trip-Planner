@@ -22,12 +22,6 @@
             "alignment": "right"
         },
         {
-            "label": "$(play) Dev: Start All",
-            "task": "Dev: Start (Mongo + Vite + Node)",
-            "tooltip": "Start full dev environment (MongoDB + Vite + Node)",
-            "alignment": "right"
-        },
-        {
             "label": "$(sync) Dev: Restart Server",
             "task": "Dev: Restart Server",
             "tooltip": "Kill existing dev server and restart Node.js",
@@ -37,6 +31,12 @@
             "label": "$(cloud-upload) Android → Firebase",
             "task": "Android: Build + Upload Firebase",
             "tooltip": "Build Android APK and upload to Firebase App Distribution",
+            "alignment": "right"
+        },
+        {
+            "label": "$(robot) OpenCode",
+            "task": "Run OpenCode",
+            "tooltip": "Launch OpenCode AI agent in terminal",
             "alignment": "right"
         },
         {
