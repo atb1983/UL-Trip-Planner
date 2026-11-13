@@ -6004,9 +6004,9 @@ function _scanTripTemps(dayArr, draft) {
     return String(cat || '');
   }
   // Backpack IS a taxonomy category now (GearTaxonomy.BACKPACK — it was
-  // `Essentials 🧭>Pack`, user request), so its 🎒/teal pair comes from that one
-  // descriptor rather than a local copy; the literals stay as the no-taxonomy
-  // fallback (early boot).
+  // `Essentials 🧭>Pack`, user request), so its emoji/teal pair comes from that
+  // one descriptor rather than a local copy; the literals stay as the
+  // no-taxonomy fallback (early boot).
   function _backpackMeta(key, fallback) {
     var tx = _tax();
     var bp = tx && tx.BACKPACK;
@@ -6014,15 +6014,20 @@ function _scanTripTemps(dayArr, draft) {
     return fallback;
   }
   function _catIcon(cat) {
-    if (_catKey(cat) === 'Backpack') return _backpackMeta('icon', '🎒');
     var tx = _tax();
     if (tx) {
-      // The shared stroke mark first; the emoji is the early-boot fallback.
+      // The shared stroke mark first — for EVERY category, Backpack included.
+      // Its emoji is DATA (it is baked into `storageId` as 'Backpack 🎒'), not a
+      // chrome mark, so answering with it here drew 🎒 in the pack's group
+      // header and category tab beside seven SVG siblings (user report).
+      // `iconSvg` is the one registry that owns the category → stroke-icon
+      // mapping, so it is read before any category-specific fallback.
       if (typeof tx.iconSvg === 'function') {
         var svg = '';
         try { svg = tx.iconSvg(cat); } catch (_) { svg = ''; }
         if (svg) return svg;
       }
+      if (_catKey(cat) === 'Backpack') return _backpackMeta('icon', '🎒');
       return tx.icon(cat);
     }
     return '📦';

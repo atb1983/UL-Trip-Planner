@@ -3861,8 +3861,10 @@ async function runTests() {
       t.assert(Object.keys(order).length === txOrder.length,
         'and the map holds exactly the taxonomy set — no second inventory');
     }
-    t.assert(a.api._catIcon('Backpack') === '🎒',
-      'the local category carries the pack icon (the taxonomy has no entry)');
+    const txApi = a.api.window && a.api.window.GearTaxonomy;
+    const bpSvg = (txApi && typeof txApi.iconSvg === 'function') ? (txApi.iconSvg('Backpack') || '') : '';
+    t.assert(a.api._catIcon('Backpack') === (bpSvg || '🎒'),
+      'Backpack draws the same shared stroke icon as every other category (the emoji is only the early-boot fallback)');
     t.assert(a.api._catLabel('Backpack') === 'Backpack',
       'and its label');
 
