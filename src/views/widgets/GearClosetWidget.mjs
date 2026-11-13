@@ -183,6 +183,30 @@
       if (backpackKey && topCats.indexOf(backpackKey) === -1) {
         topCats = topCats.slice(0, 3).concat([backpackKey]);
       }
+      // Display in canonical category order (Backpack first) rather than count order.
+      var tx = _tax();
+      var order = (tx && tx.ORDER) ? tx.ORDER : null;
+      if (order) {
+        var canonLabel = function (name) {
+          if (!name) return '';
+          if (tx && typeof tx.label === 'function') return tx.label(name);
+          return String(name || '');
+        };
+        topCats.sort(function (a, b) {
+          var la = canonLabel(a), lb = canonLabel(b);
+          var ia = -1, ib = -1;
+          for (var oi = 0; oi < order.length; oi++) {
+            if (canonLabel(order[oi]) === la || order[oi] === la || order[oi] === a) { ia = oi; break; }
+          }
+          for (var oj = 0; oj < order.length; oj++) {
+            if (canonLabel(order[oj]) === lb || order[oj] === lb || order[oj] === b) { ib = oj; break; }
+          }
+          if (ia === -1 && ib === -1) return 0;
+          if (ia === -1) return 1;
+          if (ib === -1) return -1;
+          return ia - ib;
+        });
+      }
       body += '<div class="gc-cat-chips">';
       for (var j = 0; j < topCats.length; j++) {
         var c = topCats[j];
