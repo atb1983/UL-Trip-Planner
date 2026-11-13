@@ -10646,6 +10646,25 @@ function atFinishCompactHtml(entry) {
   }
   fact('📏', _atT('at.finish.factDistance', 'Distance'), numOr(entry.distance, ' km'));
   fact('⛰️', _atT('at.finish.factAscent', 'Ascent'), numOr(entry.ascent, ' m'));
+  // THE BRIEF SUMMARY IS NOT ONLY THE EFFORT NUMBERS (user report 2026-11-13:
+  // a two-hour walk with no distance, ascent or journal showed a single
+  // sentence saying nothing was recorded, while the finished trip's summary
+  // plainly has a score, an insight and a lunar phase). These three are the
+  // facts the dialog can state for ANY trip, read from the same seams the
+  // summary reads — so the preview is a summary of the trip, not of its
+  // odometer.
+  var _fpScore = atFinishScoreOf(entry);
+  if (_fpScore != null) {
+    fact('🎯', _atT('at.finish.factScore', 'Trip score'), _fpScore + '/100');
+  }
+  var _fpInsight = atFinishTopAdvisory(entry);
+  if (_fpInsight) {
+    fact('🚩', _atT('at.finish.factInsight', 'Insight'), _fpInsight);
+  }
+  var _fpMoon = atFinishLunarLabel(entry);
+  if (_fpMoon) {
+    fact('🌙', _atT('at.finish.factMoon', 'Lunar phase'), _fpMoon);
+  }
   try {
     var dayCount = 0, momentCount = 0;
     if (entry.days && typeof entry.days === 'object') {
@@ -10673,6 +10692,83 @@ function atFinishCompactHtml(entry) {
         'No distance, ascent or journal notes were recorded for this trip.')) + '</div>';
   }
   return '<div class="at-fp-fallback"><div class="at-fp-facts">' + facts + '</div></div>';
+}
+
+// The score the finish will record, from the ONE reader every summary
+// surface asks (js/trip-record.mjs), with the live engine as the fallback for
+// a trip that has not been archived yet. `null` when neither can answer — a
+// made-up number would be worse than no tile.
+function atFinishScoreOf(entry) {
+  try {
+    var mp = (entry && entry.missionParams && typeof entry.missionParams === 'object')
+      ? entry.missionParams : (entry || {});
+    var n = null;
+    try {
+      if (typeof window !== 'undefined' && window.TripRecord &&
+          typeof window.TripRecord.recordedScore === 'function') {
+        n = window.TripRecord.recordedScore(entry);
+      }
+    } catch (_) { n = null; }
+    if (n == null) {
+      try {
+        if (typeof window !== 'undefined' && window.TripRecord &&
+            typeof window.TripRecord.tripScore === 'function') {
+          var scored = window.TripRecord.tripScore(mp);
+          n = (scored && typeof scored === 'object') ? scored.score : scored;
+        }
+      } catch (_) { n = null; }
+    }
+    if (n == null && mp.score != null) n = mp.score;
+    if (n == null && mp.tripScore != null) n = mp.tripScore;
+    if (n == null) {
+      try {
+        var res = atComputeTripScore(mp);
+        n = (res && typeof res === 'object')
+          ? (res.score != null ? res.score : res.value) : res;
+      } catch (_) { n = null; }
+    }
+    n = Number(n);
+    return (isFinite(n) && n > 0) ? Math.round(n) : null;
+  } catch (_) { return null; }
+}
+
+// The trip's own advisory, as one line: the archived snapshot when the entry
+// has one, otherwise the live derivation. Shape-tolerant because the archive,
+// WarningService and the PDF each carry slightly different objects.
+function atFinishTopAdvisory(entry) {
+  try {
+    var list = (entry && Array.isArray(entry.advisories)) ? entry.advisories : [];
+    if (!list.length) {
+      try {
+        list = atDeriveAdvisories((entry && entry.missionParams) || entry) || [];
+      } catch (_) { list = []; }
+    }
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!it) continue;
+      var txt = (typeof it === 'string')
+        ? it : (it.label || it.text || it.message || it.title || '');
+      txt = String(txt || '').trim();
+      if (txt) return txt;
+    }
+  } catch (_) { /* no advisories — the tile is simply absent */ }
+  return '';
+}
+
+// "Waxing Crescent · 9%" — the phase the summary's Trip Facts row shows.
+function atFinishLunarLabel(entry) {
+  try {
+    var lp = entry && entry.lunarPhase;
+    if (!lp || typeof lp !== 'object') return '';
+    var name = String(lp.name || lp.phase || lp.label || '').trim();
+    var raw = (lp.illumination != null) ? lp.illumination : lp.illum;
+    var num = Number(raw);
+    var pct = (raw != null && isFinite(num))
+      ? Math.round(num > 0 && num <= 1 ? num * 100 : num) : null;
+    if (name && pct != null) return name + ' · ' + pct + '%';
+    if (name) return name;
+    return (pct != null) ? pct + '%' : '';
+  } catch (_) { return ''; }
 }
 
 // Mount the canonical Trip Details content (read-only, same mount the

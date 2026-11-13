@@ -15284,6 +15284,27 @@ tester.group('Group 36f — finish preview modal: full summary, Cancel leaves th
   tester.assert(finishCalls === 1, 'Complete runs the finish steps exactly once (calls: ' + finishCalls + ')');
   tester.assert(lastOverlay() === null || lastOverlay()._removed === true,
     'Complete removes the modal overlay before finishing');
+
+  // ── A trip with no distance / ascent / journal is still a SUMMARY ──
+  // User report 2026-11-13: a two-hour walk previewed as one sentence saying
+  // nothing was recorded, while the finished trip's summary plainly has a
+  // score, an insight and a phase. The brief preview reads those from the SAME
+  // seams the summary does, so the dialog describes the trip rather than its
+  // odometer.
+  sandboxWindow.TripRecord = { recordedScore: function () { return 85; } };
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'ciudad real', activity: 'walk', startDate: '2026-11-13T07:08',
+    durationDays: 1, intensity: 'low', crew: 'solo'
+  }));
+  const openedNoStats = sb.window.atShowFinishPreview({ doc: doc, onFinish: function () {} });
+  tester.assert(openedNoStats === true, 'a stats-less trip still opens the preview');
+  const noStatsHtml = (els['at-fp-host'] && els['at-fp-host'].innerHTML) || '';
+  tester.assert(noStatsHtml.indexOf('85/100') !== -1,
+    'and previews the score the finish will record (got ' + noStatsHtml.slice(0, 240) + ')');
+  tester.assert(noStatsHtml.indexOf('at-fp-facts') !== -1
+    && !/No distance, ascent or journal notes/.test(noStatsHtml),
+    'so the brief summary is not replaced by a "nothing recorded" sentence');
+  els['at-fp-cancel'].dispatch('click');
 });
 
 // ─── Group 36g: finish-preview host lookup works in a REAL-DOM-shaped doc ──
