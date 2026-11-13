@@ -2928,10 +2928,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
     if (!home) {
       blockingGap = true;
       push({
-        cls: 'tp-sug-warn', icon: '📍', id: 'tp-dash-sug-home',
+        cls: 'tp-sug-warn', icon: _tpI('svgPin', '📍'), id: 'tp-dash-sug-home',
         html: _t(locale, 'dashboard.widget.tripDialerDash.noHomeLocation',
           'No home location is set. Set your base for weather, sunrise, and trip insights.'),
-        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSetHome', '📍 Set Home'), actionId: 'tp-dash-act-home',
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSetHome', 'Set Home'), actionId: 'tp-dash-act-home',
         dismissId: 'tp-dash-dsm-home', rule: 'no_home_location',
         weight: 100, dashRule: true, pluginId: 'weather', action: 'Set Home'
       });
@@ -2943,11 +2943,11 @@ function buildDashboardSuggestions(locale, draft, opts) {
     if (readGearItemCount() === 0) {
       blockingGap = true;
       push({
-        cls: 'tp-sug-warn', icon: '🎒', id: 'tp-dash-sug-gear',
+        cls: 'tp-sug-warn', icon: _tpI('svgBox', '🎒'), id: 'tp-dash-sug-gear',
         html: _t(locale, 'dashboard.widget.tripDialerDash.emptyGearCloset',
           'Your gear closet is empty. Add items or import to track what you carry.'),
-        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddGear', '🎒 Add Items'), actionId: 'tp-dash-act-gear',
-        action2Cls: 'tp-btn-action tp-btn-sec', action2Label: _t(locale, 'dashboard.widget.tripDialerDash.actImportGear', '⬆️ Import'), action2Id: 'tp-dash-act-import',
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddGear', 'Add Items'), actionId: 'tp-dash-act-gear',
+        action2Cls: 'tp-btn-action tp-btn-sec', action2Label: _t(locale, 'dashboard.widget.tripDialerDash.actImportGear', 'Import'), action2Id: 'tp-dash-act-import',
         dismissId: 'tp-dash-dsm-gear', rule: 'gear_closet_empty',
         weight: 90, dashRule: true, pluginId: 'gearManager', action: 'Add Items / Import'
       });
@@ -3001,9 +3001,9 @@ function buildDashboardSuggestions(locale, draft, opts) {
           : _t(locale, 'dashboard.widget.tripDialerDash.profileIncompleteAvatar',
               'Add a profile photo to personalize your dashboard.');
       push({
-        cls: '', icon: '👤', id: 'tp-dash-sug-profile',
+        cls: '', icon: _tpI('svgUser', '👤'), id: 'tp-dash-sug-profile',
         html: profHtml,
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actCompleteProfile', '👤 Complete Profile'), actionId: 'tp-dash-act-profile',
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actCompleteProfile', 'Complete Profile'), actionId: 'tp-dash-act-profile',
         dismissId: 'tp-dash-dsm-profile', rule: 'profile_incomplete',
         weight: 75, dashRule: true, pluginId: 'system', action: 'Complete Profile'
       });
@@ -3020,10 +3020,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
     if (readTipsViewed() === 0) {
       blockingGap = true;
       push({
-        cls: '', icon: '💡', id: 'tp-dash-sug-tips',
+        cls: '', icon: _tpI('svgSparkle', '💡'), id: 'tp-dash-sug-tips',
         html: _t(locale, 'dashboard.widget.tripDialerDash.noTipsViewed',
           'Haven\u2019t checked the travel tips yet? Quick safety & prep advice inside.'),
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewTips', '💡 View Tips'), actionId: 'tp-dash-act-tips',
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewTips', 'View Tips'), actionId: 'tp-dash-act-tips',
         dismissId: 'tp-dash-dsm-tips', rule: 'tips_not_started',
         weight: 70, dashRule: true, pluginId: 'travelHelper', action: 'View Tips'
       });
@@ -3100,7 +3100,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
       if (off.length > 3) listTxt += ', …';
       var plugKey = off.length === 1 ? 'disabledPluginsOne' : 'disabledPlugins';
       push({
-        cls: 'tp-tint-slate', icon: proTier ? '🔌' : '👑', id: 'tp-dash-sug-plugins',
+        cls: 'tp-tint-slate', icon: proTier ? _tpI('svgSettings', '🔌') : _tpI('svgTrophy', '👑'), id: 'tp-dash-sug-plugins',
         html: proTier
           ? _t(locale, 'dashboard.widget.tripDialerDash.' + plugKey,
               off.length === 1
@@ -3112,8 +3112,8 @@ function buildDashboardSuggestions(locale, draft, opts) {
               { n: off.length, list: listTxt }),
         actionCls: 'tp-btn-action tp-btn-sec',
         actionLabel: proTier
-          ? _t(locale, 'dashboard.widget.tripDialerDash.actManagePlugins', '⚙️ Manage Plugins')
-          : _t(locale, 'dashboard.widget.tripDialerDash.actUpgradePro', '👑 Upgrade to Pro'),
+          ? _t(locale, 'dashboard.widget.tripDialerDash.actManagePlugins', 'Manage Plugins')
+          : _t(locale, 'dashboard.widget.tripDialerDash.actUpgradePro', 'Upgrade to Pro'),
         actionId: 'tp-dash-act-plugins',
         dismissId: 'tp-dash-dsm-plugins', rule: 'plugins_discover',
         weight: 30, dashRule: true, pluginId: 'system',
@@ -4617,15 +4617,16 @@ function mountTripDialerWidget(slotEl, props) {
     sugHtml = '';
   } else {
     var sg = sugs[currIdx];
+    var _tpDismissIco = '<span aria-hidden="true">' + _tpI('svgX', '✕') + '</span>';
     var counterHtml = totalSugs > 1
       ? '<div class="tp-sug-nav">'
         + '<span class="tp-sug-counter">' + (currIdx + 1) + ' of ' + totalSugs + '</span>'
         + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-prev" title="' + _t(locale, 'dashboard.widget.tripDialer.prevAria', 'Previous suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.prevAria', 'Previous suggestion') + '">‹</button>'
         + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-next" title="' + _t(locale, 'dashboard.widget.tripDialer.nextAria', 'Next suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.nextAria', 'Next suggestion') + '">›</button>'
-        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '">✕</button>'
+        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '">' + _tpDismissIco + '</button>'
         + '</div>'
       : '<div class="tp-sug-nav">'
-        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '">✕</button>'
+        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '">' + _tpDismissIco + '</button>'
         + '</div>';
 
     // Departure-window comparison: when the weather suggestion is in compare
@@ -4657,9 +4658,22 @@ function mountTripDialerWidget(slotEl, props) {
         + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply" title="' + _esc(applyLabel) + '">' + applyLabel + '</button>'
         + '</div>';
     } else {
+      function _tpActionIcon(id, label) {
+        var s = String(id || '') + ' ' + String(label || '');
+        if (/tp-dash-act-gear\b|actAddGear|Add Items/i.test(s)) return _tpI('svgBox', '🎒');
+        if (/tp-dash-act-import\b|actImportGear|\bImport\b/i.test(s)) return _tpI('svgImport', '⬆️');
+        if (/tp-dash-act-profile\b|actCompleteProfile|Complete Profile/i.test(s)) return _tpI('svgUser', '👤');
+        if (/tp-dash-act-tips\b|actViewTips|View Tips/i.test(s)) return _tpI('svgSparkle', '💡');
+        if (/tp-dash-act-plugins\b|actManagePlugins|Manage Plugins/i.test(s)) return _tpI('svgSettings', '⚙️');
+        return '';
+      }
+      function _tpActionHtml(id, label) {
+        var ico = _tpActionIcon(id, label);
+        return (ico ? '<span aria-hidden="true">' + ico + '</span> ' : '') + _esc(String(label || ''));
+      }
       actionsHtml = '<div class="tp-sug-actions">'
-        + (sg.action2Label && sg.action2Id ? '<button type="button" class="' + sg.action2Cls + '" id="' + sg.action2Id + '">' + sg.action2Label + '</button>' : '')
-        + (sg.actionLabel && sg.actionId ? '<button type="button" class="' + sg.actionCls + '" id="' + sg.actionId + '">' + sg.actionLabel + '</button>' : '')
+        + (sg.action2Label && sg.action2Id ? '<button type="button" class="' + sg.action2Cls + '" id="' + sg.action2Id + '">' + _tpActionHtml(sg.action2Id, sg.action2Label) + '</button>' : '')
+        + (sg.actionLabel && sg.actionId ? '<button type="button" class="' + sg.actionCls + '" id="' + sg.actionId + '">' + _tpActionHtml(sg.actionId, sg.actionLabel) + '</button>' : '')
         + '</div>';
     }
 
@@ -6517,19 +6531,42 @@ if (typeof window !== 'undefined') {
 // so no icon position depends on the platform's emoji font. Unknown glyphs
 // render no icon rather than a boxed placeholder; the label beside them still
 // names the thing.
+function _tpI(name, fallback) {
+  var icons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+  return icons[name] || fallback || '';
+}
 function _tpGlyphSvg(glyph) {
-  var key = String(glyph || '').replace(/\uFE0F/g, '').trim();
+  var raw = String(glyph || '');
+  if (raw.indexOf('<svg') !== -1) return raw;
+  var key = raw.replace(/\uFE0F/g, '').trim();
   var name = {
     [String.fromCodePoint(0x1F5FA)]: 'svgRoute',
     [String.fromCodePoint(0x1F324)]: 'svgCloudSun',
     '\u{1F392}': 'svgBox',
+    '\u{1F3D5}': 'svgCamp',
     '\u{1F465}': 'svgUser',
     '\u26A0': 'svgAlert',
     '\u{1F4A1}': 'svgSparkle',
     '\u{1F97E}': 'svgMountain',
     '\u2728': 'svgSparkle',
     '\u2615': 'svgCoffee',
-    '\u{1F3C6}': 'svgTrophy'
+    '\u{1F3C6}': 'svgTrophy',
+    '\u{1F4CD}': 'svgPin',
+    '\u{1F31F}': 'svgStar',
+    '\u{1F3C5}': 'svgTrophy',
+    '\u{1F315}': 'svgMoon',
+    '\u{1F50C}': 'svgSettings',
+    '\u{1F451}': 'svgTrophy',
+    '\u{1F3AF}': 'svgTarget',
+    '\u{1F511}': 'svgKey',
+    '\u{1F3A8}': 'svgPalette',
+    '\u23F1': 'svgClock',
+    '\u{1F4DC}': 'svgBook',
+    '\u2795': 'svgPlus',
+    '\u{1F9ED}': 'svgCompass',
+    '\u{1F52D}': 'svgTelescope',
+    '\u2699': 'svgSettings',
+    '\u2B06': 'svgUpload'
   }[key];
   return (name && (window.UL_ICONS || {})[name]) || '';
 }

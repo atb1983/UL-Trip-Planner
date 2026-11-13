@@ -431,8 +431,8 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('data-tp-advisor-act="no_home_location"'), 'advisor card action is wired by rule');
     t.assert(slot._innerHTML.includes('data-tp-advisor-dismiss="all_set_ready"'), 'advisor renders the all_set_ready card too');
     t.assert(slot._innerHTML.includes('SETUP BASE') && slot._innerHTML.includes('ALL SET'), 'advisor cards carry mono tag chips');
-    t.assert(slot._innerHTML.includes('📍 No Home Location') && slot._innerHTML.includes('🧭 Ready for Your Next Trip'), 'advisor cards carry icon + localized heading');
-    t.assert(slot._innerHTML.includes('📍 Set Home') && slot._innerHTML.includes('🧭 Plan New Trip'), 'advisor cards carry the rule action buttons');
+    t.assert(slot._innerHTML.includes('No Home Location') && slot._innerHTML.includes('Ready for Your Next Trip') && slot._innerHTML.includes('tp-full-sug-heading') && /aria-hidden="true">/.test(slot._innerHTML), 'advisor cards carry icon + localized heading');
+    t.assert(slot._innerHTML.includes('Set Home') && slot._innerHTML.includes('Plan New Trip') && slot._innerHTML.includes('data-tp-advisor-act'), 'advisor cards carry the rule action buttons');
     // Dismissal isolation: the dashboard advisor uses the dashboard key,
     // never the Active-Trip td_guide_dismissed_suggestions key.
     t.assert(/td_guide_dashboard_dismissed/.test(mjsSrc), 'advisor dismiss reads/writes the dashboard dismissal key');
