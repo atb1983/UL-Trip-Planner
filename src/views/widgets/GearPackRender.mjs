@@ -1254,7 +1254,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     return '<button type="button" class="gp-bp-chip gp-bp-chip--ok gp-bp-chip--btn" data-gp-compare' +
       ' aria-haspopup="dialog" aria-label="' + _esc(compareAria) + '"' +
       ' title="' + _esc(compareAria) + '">' +
-      '<span class="ic" aria-hidden="true">" + svg_feather + "</span>' +
+      '<span class="ic" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg>' + '</span>' +
       '<span><b>' + _esc(_tR('widget.gearPack.delta.title', 'Ultralight vs Recommended')) + '</b> — ' +
       _esc(_tR('widget.gearPack.delta.net', 'Net:')) + ' <b>' + netTxt + '</b>' +
       '</span><span class="right" aria-hidden="true">→</span></button>';
