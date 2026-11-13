@@ -2661,6 +2661,16 @@ input[type="range"].slider-ctl::-moz-range-thumb,
    box the SVG rode the text baseline and sat a couple of pixels off its
    neighbour (audit). */
 .jfs-stat-ico svg { width: 14px; height: 14px; display: block; }
+.jfd-hero-pill svg,
+.dsc-title svg,
+.drawer-title-group .icon svg,
+.drawer-btn svg,
+.jf-btn svg,
+.dsc-lbl svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.125em; flex-shrink: 0; }
+.jfd-hero-pill { display: inline-flex; align-items: center; gap: 6px; }
+.drawer-title-group .icon { display: inline-flex; align-items: center; justify-content: center; }
+.drawer-btn, .jf-btn { gap: 6px; }
+.dsc-lbl { display: inline-flex; align-items: center; gap: 6px; }
 
 .jfs-stat-val {
   font-size: 12px;

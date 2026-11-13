@@ -103,6 +103,11 @@ function _tsEdit(slotEl, props, state, activeDayKey, dayData) {
   }
 }
 
+function _tsI(key, fallback) {
+  var icons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+  return icons[key] || fallback || '';
+}
+
 function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
   var trip = props.trip || props.tripObj || null;
   // Historical/past-trip details (HistoryPanel) are
@@ -303,7 +308,7 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
   var _heroPills = '';
   var _heroRoute = [mp.origin, mp.destination].filter(Boolean).join(' \u2192 ')
     || _jfTripStart(trip, mp) || (trip && trip.activity) || mp.cityInput || '';
-  if (_heroRoute) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-route">📍 ' + _esc(String(_heroRoute).slice(0, 30)) + '</span>';
+  if (_heroRoute) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-route">' + _tsI('svgPin', '📍') + ' ' + _esc(String(_heroRoute).slice(0, 30)) + '</span>';
   // A 0 km pill is not a fact worth a chip (user report: the archived hero read
   // "📏 0 km" over a trip whose route the record never carried): a zero or an
   // unparsable distance now simply omits the chip, like the route chip does.
@@ -314,9 +319,9 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
   // card can never quote the same trip differently.
   if (_heroKm != null && _heroKm !== '' && !isNaN(Number(_heroKm)) && Number(_heroKm) > 0) {
     var _heroKmTxt = Math.round(Number(_heroKm) * 10) / 10;
-    _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(_heroKmTxt)) + ' km</span>';
+    _heroPills += '<span class="jfd-hero-pill">' + _tsI('svgRuler', '📏') + ' ' + _esc(String(_heroKmTxt)) + ' km</span>';
   }
-  if (_jfDayCount > 0) _heroPills += '<span class="jfd-hero-pill">🗓️ ' + _jfDayCount + (_jfDayCount === 1 ? ' day' : ' days') + '</span>';
+  if (_jfDayCount > 0) _heroPills += '<span class="jfd-hero-pill">' + _tsI('svgCalendar', '🗓️') + ' ' + _jfDayCount + (_jfDayCount === 1 ? ' day' : ' days') + '</span>';
   // The score is NOT repeated here: the hero's own badge states it beside the
   // name (user request: "remove duplicated data"). One number, one place.
 
@@ -371,13 +376,13 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
     '<!-- Drawer Header -->' +
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
-        '<span class="icon">📓</span>' +
+        '<span class="icon" aria-hidden="true">' + _tsI('svgBook', '📓') + '</span>' +
         '<h3>' + _esc(_jfT('widget.tripSummary.title', 'Trip Summary')) + '</h3>' +
       '</div>' +
       (_onCanvas ? '' : '<div class="drawer-actions">' +
-        ((!isHistorical || _archiveEditable) ? '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log">✏️ Edit</button>' : '') +
-        '<button type="button" class="drawer-btn" data-jfs-action="copy" title="Copy Summary">📋 Copy</button>' +
-        '<button type="button" class="drawer-btn" data-jfs-action="close" title="Close Panel">✕</button>' +
+        ((!isHistorical || _archiveEditable) ? '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log"><span aria-hidden="true">' + _tsI('svgPencil', '✏️') + '</span> Edit</button>' : '') +
+        '<button type="button" class="drawer-btn" data-jfs-action="copy" title="Copy Summary"><span aria-hidden="true">' + _tsI('svgCopy', '📋') + '</span> Copy</button>' +
+        '<button type="button" class="drawer-btn" data-jfs-action="close" title="Close Panel"><span aria-hidden="true">' + _tsI('svgX', '✕') + '</span> Close</button>' +
       '</div>') +
     '</div>' +
 
@@ -429,59 +434,59 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
       // were printed here AND as hero pills four lines above, so the strip is
       // the two facts that exist nowhere else.
       '<div class="jfs-stats-strip jfs-stats-strip--pair">' +
-        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="jfs-stat-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span><span class="jfs-stat-lbl">Ascent</span></div>' +
-        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">⏱️</span><span class="jfs-stat-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span><span class="jfs-stat-lbl">Pace</span></div>' +
+        '<div class="jfs-stat-tile"><span class="jfs-stat-ico" aria-hidden="true">' + _tsI('svgMountain', '⛰️') + '</span><span class="jfs-stat-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span><span class="jfs-stat-lbl">Ascent</span></div>' +
+        '<div class="jfs-stat-tile"><span class="jfs-stat-ico" aria-hidden="true">' + _tsI('svgClock', '⏱️') + '</span><span class="jfs-stat-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span><span class="jfs-stat-lbl">Pace</span></div>' +
       '</div>' +
 
       '<!-- Section: Highlights & Moments -->' +
       '<div class="drawer-section-card highlights jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title highlights">📍 Highlights & Notes</span>' +
+          '<span class="dsc-title highlights"><span aria-hidden="true">' + _tsI('svgPin', '📍') + '</span> Highlights & Notes</span>' +
           '<span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + moments.length + ' logged</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' + momentsHtml + '</div>' +
       '</div>' +
 
-      (notes ? ('<!-- Section: Field Reflections --><div class="drawer-section-card reflections jfs-collapsible"><button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true"><span class="dsc-title reflections">📝 Day Notes</span><span class="dsc-head-right"><span class="dsc-chev" aria-hidden="true">▾</span></span></button><div class="dsc-body dsc-prose">"' + _esc(notes) + '"</div></div>') : '') +
+      (notes ? ('<!-- Section: Field Reflections --><div class="drawer-section-card reflections jfs-collapsible"><button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true"><span class="dsc-title reflections"><span aria-hidden="true">' + _tsI('svgBook', '📝') + '</span> Day Notes</span><span class="dsc-head-right"><span class="dsc-chev" aria-hidden="true">▾</span></span></button><div class="dsc-body dsc-prose">"' + _esc(notes) + '"</div></div>') : '') +
 
       '<!-- Section: Morale & Sleep -->' +
       '<div class="drawer-section-card vibe jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title vibe">⚡ Morale & Sleep</span>' +
+          '<span class="dsc-title vibe"><span aria-hidden="true">' + _tsI('svgSparkle', '⚡') + '</span> Morale & Sleep</span>' +
           '<span class="dsc-head-right"><span class="jsc-vibe-badge">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '--') + ' Vibe</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' +
-        '<div class="dsc-row"><span class="dsc-lbl">🔥 Trail Mood</span><span class="dsc-val">' + _esc(dayData.mood || '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🌙 Sleep Quality</span><span class="dsc-val">' + (dayData.sleep ? _esc(dayData.sleep) + ' hrs' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🔋 Energy Reserves</span><span class="dsc-val">' + (dayData.energy ? _esc(dayData.energy) + '/10' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgFlame', '🔥') + ' Trail Mood</span><span class="dsc-val">' + _esc(dayData.mood || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgMoon', '🌙') + ' Sleep Quality</span><span class="dsc-val">' + (dayData.sleep ? _esc(dayData.sleep) + ' hrs' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgSparkle', '🔋') + ' Energy Reserves</span><span class="dsc-val">' + (dayData.energy ? _esc(dayData.energy) + '/10' : '--') + '</span></div>' +
         '</div>' +
       '</div>' +
 
       '<!-- Section: Movement & Trail -->' +
       '<div class="drawer-section-card movement jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title movement">📈 Movement & Trail</span>' +
+          '<span class="dsc-title movement"><span aria-hidden="true">' + _tsI('svgChart', '📈') + '</span> Movement & Trail</span>' +
           '<span class="dsc-head-right"><span style="font-size:10px; color:var(--accent-blue,#38bdf8); font-family:monospace;">' + (movingNum != null ? movingNum + 'h moving' : '--') + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' +
-        '<div class="dsc-row"><span class="dsc-lbl">📏 Day Distance</span><span class="dsc-val">' + (distNum != null ? distNum + ' km' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">⛰️ Elevation Gain</span><span class="dsc-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">⏱️ Moving Pace</span><span class="dsc-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgRuler', '📏') + ' Day Distance</span><span class="dsc-val">' + (distNum != null ? distNum + ' km' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgMountain', '⛰️') + ' Elevation Gain</span><span class="dsc-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgClock', '⏱️') + ' Moving Pace</span><span class="dsc-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span></div>' +
         '</div>' +
       '</div>' +
 
-      (photosGridHtml ? ('<!-- Section: Field Photos --><div class="drawer-section-card photos jfs-collapsible"><button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true"><span class="dsc-title photos">📸 Field Photos</span><span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + links.length + ' Captured</span><span class="dsc-chev" aria-hidden="true">▾</span></span></button><div class="dsc-body">' + photosGridHtml + '</div></div>') : '') +
+      (photosGridHtml ? ('<!-- Section: Field Photos --><div class="drawer-section-card photos jfs-collapsible"><button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true"><span class="dsc-title photos"><span aria-hidden="true">' + _tsI('svgCopy', '📸') + '</span> Field Photos</span><span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + links.length + ' Captured</span><span class="dsc-chev" aria-hidden="true">▾</span></span></button><div class="dsc-body">' + photosGridHtml + '</div></div>') : '') +
 
       // Crew morale + notes (adventureTeam plugin, mirrors the editor's
       // Section 4 so Trip Details shows what was actually logged).
       ((dayData.crewMorale || dayData.crewNotes) ? ('<!-- Section: Crew -->' +
       '<div class="drawer-section-card crew jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title crew">🤝 Crew & Team</span>' +
+          '<span class="dsc-title crew"><span aria-hidden="true">' + _tsI('svgUser', '🤝') + '</span> Crew & Team</span>' +
           '<span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + _esc(dayData.crewMorale || '') + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' +
-        (dayData.crewMorale ? '<div class="dsc-row"><span class="dsc-lbl">🔥 Crew Morale</span><span class="dsc-val">' + _esc(dayData.crewMorale) + '</span></div>' : '') +
+        (dayData.crewMorale ? '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgFlame', '🔥') + ' Crew Morale</span><span class="dsc-val">' + _esc(dayData.crewMorale) + '</span></div>' : '') +
         (dayData.crewNotes ? '<div class="dsc-note">' + _esc(dayData.crewNotes) + '</div>' : '') +
         '</div>' +
       '</div>') : '') +
@@ -489,14 +494,14 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
       (_gearOn ? ('<!-- Section: Gear Reality Check -->' +
       '<div class="drawer-section-card gear jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title gear">🎒 Gear & Pack Delta</span>' +
+          '<span class="dsc-title gear"><span aria-hidden="true">' + _tsI('svgBox', '🎒') + '</span> Gear & Pack Delta</span>' +
           '<span class="dsc-head-right"><span style="font-size:10.5px; color:var(--accent-green,#10b981); font-weight:700;">' + (deltaVal ? deltaVal : 'On Plan') + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' +
-        '<div class="dsc-row"><span class="dsc-lbl">⚖️ Planned Base</span><span class="dsc-val">' + (dayData.plannedWeight ? _esc(dayData.plannedWeight) + ' kg' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🎒 Actual Pack Wt</span><span class="dsc-val">' + (dayData.actualWeight ? _esc(dayData.actualWeight) + ' kg' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">💧 Hydration Log</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + (electroNum != null ? ' · ' + electroNum + ' tabs' : '') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🍽️ Nutrition</span><span class="dsc-val">' + (calNum != null ? calNum + ' kcal' : '--') + (protNum != null ? ' · ' + protNum + ' g' : '') + (foodNum != null ? ' · ' + foodNum + ' kg' : '') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgScale', '⚖️') + ' Planned Base</span><span class="dsc-val">' + (dayData.plannedWeight ? _esc(dayData.plannedWeight) + ' kg' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgBox', '🎒') + ' Actual Pack Wt</span><span class="dsc-val">' + (dayData.actualWeight ? _esc(dayData.actualWeight) + ' kg' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgCloudRain', '💧') + ' Hydration Log</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + (electroNum != null ? ' · ' + electroNum + ' tabs' : '') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgMeal', '🍽️') + ' Nutrition</span><span class="dsc-val">' + (calNum != null ? calNum + ' kcal' : '--') + (protNum != null ? ' · ' + protNum + ' g' : '') + (foodNum != null ? ' · ' + foodNum + ' kg' : '') + '</span></div>' +
         (dayData.gearNotes ? '<div class="dsc-note">' + _esc(dayData.gearNotes) + '</div>' : '') +
         '</div>' +
       '</div>') : '') +
@@ -544,20 +549,20 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         // A row with no number is not a reading — print the rows that have one,
         // and say plainly when the record carries no weather at all.
         var _wxRows = (_condTxt
-            ? '<div class="dsc-row"><span class="dsc-lbl">\ud83d\udcca Conditions</span><span class="dsc-val">' +
+            ? '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgCloud', '🌤️') + ' Conditions</span><span class="dsc-val">' +
               _esc(_condTxt) + ' ' + _wxTag(!!_condA) + '</span></div>'
             : '') +
           (_hasLo
-            ? '<div class="dsc-row"><span class="dsc-lbl">\u2744\ufe0f Night Low</span><span class="dsc-val">' +
+            ? '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgMoon', '❄️') + ' Night Low</span><span class="dsc-val">' +
               _wxTemp(_loA, _loP) + _wxDelta(_loA, _loP, '\u00b0') + ' ' + _wxTag(_loA != null) + '</span></div>'
             : '') +
           (_hasHi
-            ? '<div class="dsc-row"><span class="dsc-lbl">\u2600\ufe0f Day High</span><span class="dsc-val">' +
+            ? '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgSun', '☀️') + ' Day High</span><span class="dsc-val">' +
               _wxTemp(_hiA, _hiP) + _wxDelta(_hiA, _hiP, '\u00b0') + ' ' + _wxTag(_hiA != null) + '</span></div>'
             : '');
         return '<div class="drawer-section-card weather jfs-collapsible">' +
           '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-            '<span class="dsc-title weather">🌤️ Weather Reality</span>' +
+            '<span class="dsc-title weather"><span aria-hidden="true">' + _tsI('svgCloudSun', '🌤️') + '</span> Weather Reality</span>' +
             '<span class="dsc-head-right"><span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + _headTxt + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
           '</button>' +
           '<div class="dsc-body">' +
@@ -574,14 +579,14 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
       ((_jfPluginEnabled('pitch') && (dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep || dayData.pitchNotes)) ? ('<!-- Section: Pitch & Camp -->' +
       '<div class="drawer-section-card pitch jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title pitch">⛺ Pitch & Camp</span>' +
+          '<span class="dsc-title pitch"><span aria-hidden="true">' + _tsI('svgCamp', '⛺') + '</span> Pitch & Camp</span>' +
           '<span class="dsc-head-right"><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' +
-        '<div class="dsc-row"><span class="dsc-lbl">⛺ Ground Comfort</span><span class="dsc-val">' + _esc(dayData.pitchGround || '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🌲 Wind Shelter</span><span class="dsc-val">' + _esc(dayData.pitchWind || '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🔕 Night Noise</span><span class="dsc-val">' + _esc(dayData.pitchNoise || '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">😴 Night Sleep</span><span class="dsc-val">' + _esc(dayData.pitchSleep || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgCamp', '⛺') + ' Ground Comfort</span><span class="dsc-val">' + _esc(dayData.pitchGround || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgWind', '🌲') + ' Wind Shelter</span><span class="dsc-val">' + _esc(dayData.pitchWind || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgMoon', '🔕') + ' Night Noise</span><span class="dsc-val">' + _esc(dayData.pitchNoise || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">' + _tsI('svgMoon', '😴') + ' Night Sleep</span><span class="dsc-val">' + _esc(dayData.pitchSleep || '--') + '</span></div>' +
         (dayData.pitchNotes ? '<div class="dsc-note">' + _esc(dayData.pitchNotes) + '</div>' : '') +
         '</div>' +
       '</div>') : '') +
@@ -591,7 +596,7 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
       ((waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || dayData.hydrationNotes) ? ('<!-- Section: Hydration & Nutrition -->' +
       '<div class="drawer-section-card hydration jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title hydration">💧 Hydration & Nutrition</span>' +
+          '<span class="dsc-title hydration"><span aria-hidden="true">' + _tsI('svgCloudRain', '💧') + '</span> Hydration & Nutrition</span>' +
           '<span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + (calNum != null ? calNum + ' kcal' : (waterNum != null ? waterNum + ' L' : '')) + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' +
@@ -628,11 +633,11 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
               '<span class="dsc-val">' + _fmtNum(p, digits) + ' \u2192 ' + _fmtNum(a, digits) + ' ' + _esc(unit) +
               ' <span class="jfd-delta">' + sign + _fmtNum(Math.abs(d), digits) + ' ' + _esc(unit) + '</span></span></div>';
           }
-          _metric('\uD83E\uDD64', _jfT('widget.journal.records.water', 'Water'), waterNum, _sc && _sc.totalWater, 'L', true);
-          _metric('\uD83E\uDDF2', _jfT('widget.journal.records.electro', 'Electrolytes'), electroNum, _sc && _sc.electrolytes, _jfT('widget.journal.records.tabs', 'tabs'), false);
-          _metric('\uD83D\uDD25', _jfT('widget.journal.records.calories', 'Calories'), calNum, _sc && _sc.totalCalories, 'kcal', false);
-          _metric('\uD83D\uDCAA', _jfT('widget.journal.records.protein', 'Protein'), protNum, _sc && _sc.protein, 'g', false);
-          _metric('\uD83C\uDF5E', _jfT('widget.journal.records.food', 'Food weight'), foodNum, _sc && _sc.foodKg, 'kg', true);
+          _metric(_tsI('svgCloudRain', '💧'), _jfT('widget.journal.records.water', 'Water'), waterNum, _sc && _sc.totalWater, 'L', true);
+          _metric(_tsI('svgSparkle', '⚡'), _jfT('widget.journal.records.electro', 'Electrolytes'), electroNum, _sc && _sc.electrolytes, _jfT('widget.journal.records.tabs', 'tabs'), false);
+          _metric(_tsI('svgFlame', '🔥'), _jfT('widget.journal.records.calories', 'Calories'), calNum, _sc && _sc.totalCalories, 'kcal', false);
+          _metric(_tsI('svgTarget', '💪'), _jfT('widget.journal.records.protein', 'Protein'), protNum, _sc && _sc.protein, 'g', false);
+          _metric(_tsI('svgMeal', '🍞'), _jfT('widget.journal.records.food', 'Food weight'), foodNum, _sc && _sc.foodKg, 'kg', true);
           return _rows;
         })() +
         (dayData.hydrationNotes ? '<div class="dsc-note">' + _esc(dayData.hydrationNotes) + '</div>' : '') +
@@ -644,7 +649,7 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
       (((Array.isArray(dayData.tags) && dayData.tags.length) || links.length > photoLinks.length) ? ('<!-- Section: Tags & Links -->' +
       '<div class="drawer-section-card tagslinks jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title tagslinks">🏷️ Tags & Links</span>' +
+          '<span class="dsc-title tagslinks"><span aria-hidden="true">' + _tsI('svgTag', '🏷️') + '</span> Tags & Links</span>' +
           '<span class="dsc-head-right"><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' +
@@ -675,15 +680,15 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         // …and only once the trip is OVER: a running trip owns this summary, so
         // offering to plan another one under it is a second, competing action.
         (!_activeTripRunning
-          ? '<button type="button" class="jf-btn jf-btn-plan" data-jfs-action="plan-similar">🔁 ' + _esc(_jfT('widget.journal.planSimilar', 'Plan similar trip')) + '</button>'
+          ? '<button type="button" class="jf-btn jf-btn-plan" data-jfs-action="plan-similar"><span aria-hidden="true">' + _tsI('svgRefresh', '🔁') + '</span> ' + _esc(_jfT('widget.journal.planSimilar', 'Plan similar trip')) + '</button>'
           : '') +
         // Export PDF works for EVERY summary state (user request: the same
         // export affordance the archived trip had now applies to live
         // summaries + the finish preview). Delete stays history-only.
         // The standalone Export Journal + Share buttons were removed
         // (user request 2026-09) — Export PDF is the single export path.
-        '<button type="button" class="jf-btn jf-btn-export" data-jfs-action="export-pdf">🖨️ Export PDF</button>' +
-        ((isHistorical && !_onCanvas) ? '<button type="button" class="jf-btn jf-btn-muted" data-jfs-action="delete-trip">🗑️ Delete Trip</button>' : '') +
+        '<button type="button" class="jf-btn jf-btn-export" data-jfs-action="export-pdf"><span aria-hidden="true">' + _tsI('svgPrint', '🖨️') + '</span> Export PDF</button>' +
+        ((isHistorical && !_onCanvas) ? '<button type="button" class="jf-btn jf-btn-muted" data-jfs-action="delete-trip"><span aria-hidden="true">' + _tsI('svgTrash', '🗑️') + '</span> Delete Trip</button>' : '') +
       '</div>' +
     '</div>' +
   '</div>';
@@ -829,21 +834,21 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
   // button, user request) — the drawer header owns copying now.
   var copyHeaderBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="copy"]') : null;
   function handleCopy() {
-    var text = '🏔️ ' + tripName + ' — ' + activeDayKey + ' Summary\n' +
+    var text = tripName + ' — ' + activeDayKey + ' Summary\n' +
       '• Distance: ' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '\n' +
       '• Morale: ' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + (dayData.mood || 'Not set') + '\n' +
       '• Pack Delta: ' + (deltaVal || 'On Plan') + '\n' +
       (notes ? '• Notes: ' + notes : '');
     function _copySuccess() {
-      if (copyHeaderBtn) copyHeaderBtn.textContent = '✓ Copied!';
+      if (copyHeaderBtn) copyHeaderBtn.innerHTML = '<span aria-hidden="true">' + _tsI('svgCheck', '✓') + '</span> Copied!';
       setTimeout(function() {
-        if (copyHeaderBtn) copyHeaderBtn.textContent = '📋 Copy';
+        if (copyHeaderBtn) copyHeaderBtn.innerHTML = '<span aria-hidden="true">' + _tsI('svgCopy', '📋') + '</span> Copy';
       }, 2000);
     }
     function _copyFail() {
-      if (copyHeaderBtn) copyHeaderBtn.textContent = '✕ Failed';
+      if (copyHeaderBtn) copyHeaderBtn.innerHTML = '<span aria-hidden="true">' + _tsI('svgAlert', '✕') + '</span> Failed';
       setTimeout(function() {
-        if (copyHeaderBtn) copyHeaderBtn.textContent = '📋 Copy';
+        if (copyHeaderBtn) copyHeaderBtn.innerHTML = '<span aria-hidden="true">' + _tsI('svgCopy', '📋') + '</span> Copy';
       }, 2000);
     }
     if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -890,7 +895,7 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         // happens in the browser's print dialog).
         try {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info');
+            window.globalShowToast('Use the print dialog to save as PDF.', 'info');
           }
         } catch (_) {}
       }
@@ -915,7 +920,7 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         } catch (_) { /* no sound surface — the toast still confirms */ }
         try {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('🗑️ Trip deleted from history.', 'success');
+            window.globalShowToast('Trip deleted from history.', 'success');
           }
         } catch (_) {}
         try {
