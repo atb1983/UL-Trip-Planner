@@ -1641,3 +1641,20 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 
 
 .rail-sheet-wrapper.fullscreen .hnp-data-status--condensed-only,.inspector.is-full .hnp-data-status--condensed-only{display:none}
+
+/* UI-chrome SVG icons (HNP simulator/detail/actions/forms) */
+.hnp-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
+.pill-ico{display:inline-flex;align-items:center;justify-content:center}
+.pill-ico .hnp-svg{width:14px;height:14px}
+.pill-caret{display:inline-flex;align-items:center;justify-content:center}
+.pill-caret .hnp-svg{width:12px;height:12px}
+.sim-opt-ico{display:inline-flex;align-items:center;justify-content:center}
+.sim-opt-ico .hnp-svg{width:18px;height:18px}
+.hnp-seg-btn .hnp-svg{width:14px;height:14px}
+.hnp-col-all .hnp-svg{width:14px;height:14px}
+.hnp-more-toggle{display:inline-flex;align-items:center;justify-content:center}
+.hnp-more-toggle .hnp-svg{width:14px;height:14px}
+.hnp-menu-item .hnp-svg{width:14px;height:14px;margin-right:2px}
+.hnp-recipe-caret .hnp-svg{width:12px;height:12px;display:block}
+.hnp-icon-more .hnp-svg{width:14px;height:14px}
+.hnp-details-switch .hnp-svg,.hnp-btn .hnp-svg{width:14px;height:14px;margin-right:4px}
