@@ -1592,6 +1592,26 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
       }
     });
   }
+  // ⛶ expand → open the full Insights & Warnings panel in the inspector,
+  // without toggling the card. Wired once; stopPropagation keeps the header
+  // toggle from also firing.
+  var risksFullBtn = toggleHdr ? toggleHdr.querySelector('[data-wam-expand="Insights"]') : null;
+  if (risksFullBtn && !risksFullBtn._wired) {
+    risksFullBtn._wired = true;
+    risksFullBtn.addEventListener('click', function (ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+          window.globalOpenWidgetFullPanel('Insights');
+          return;
+        }
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('InsightsFull');
+        }
+      } catch (_) { /* best-effort */ }
+    });
+  }
   var sev = function (s) {
     return s === 'high'
       ? { key: 'high', color: '#f87171', bg: 'rgba(239,68,68,0.14)', border: 'rgba(239,68,68,0.38)', tag: 'HIGH', tagBg: 'rgba(239,68,68,0.24)' }
