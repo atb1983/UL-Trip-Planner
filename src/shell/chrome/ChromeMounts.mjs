@@ -3492,7 +3492,7 @@ function globalMountFooter(container) {
              listener and test still finds them. -->
         <div class="footer-now">
           <span id="footer-datetime" class="footer-datetime" role="button" tabindex="0" title="${_topbarT('shell.footer.datetimeTitle', 'Tap to switch 12h / 24h')}" aria-label="${_topbarT('shell.footer.datetimeAria', 'Current date and time — tap to switch 12h / 24h')}">
-            <span class="footer-datetime-ico" aria-hidden="true">🕒</span>
+            <span class="footer-datetime-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
             <span class="footer-datetime-day">—</span>
             <span class="footer-datetime-sep" aria-hidden="true">·</span>
             <span class="footer-datetime-time">--:--:--</span>
