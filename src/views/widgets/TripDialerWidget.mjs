@@ -107,7 +107,7 @@ var TP_CSS = ''
   // override with warning amber (.tp-sug-warn) or red (.tp-sug-red) so they
   // stay the most distinct surface. --tp-sug-mix is the 135deg gradient
   // spill that gives each tint its wash without an opaque panel.
-  + '.tp-sug-box{--tp-sug-c:rgba(6,182,212,0.55);--tp-sug-mix:6,182,212;background:linear-gradient(135deg,rgba(var(--tp-sug-mix),0.08) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(var(--tp-sug-mix),0.30);border-left:3px solid var(--tp-sug-c);border-radius:var(--radius-sm,8px);padding:8px 10px;display:flex;flex-direction:column;gap:6px;width:100%;box-sizing:border-box}'
+  + '.tp-sug-box{--tp-sug-c:rgba(6,182,212,0.55);--tp-sug-mix:6,182,212;background:linear-gradient(135deg,rgba(var(--tp-sug-mix),0.08) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(var(--tp-sug-mix),0.30);border-left:3px solid var(--tp-sug-c);border-radius:var(--radius-sm,8px);padding:6px 8px;display:flex;flex-direction:column;gap:4px;width:100%;box-sizing:border-box}'
   // Plugin/widget tint classes (trip_dialer_v2_mockup + task rule: use the
   // owning plugin's distinct hue). Mirror the canonical per-plugin tints:
   // weather sky, map emerald, gear red, pitch forest, crew navy, celestial
@@ -137,8 +137,8 @@ var TP_CSS = ''
   + '.tp-sug-box .tp-sug-counter{border-color:rgba(255,255,255,0.08);color:var(--text-tertiary,#64748b);background:rgba(255,255,255,0.04)}'
   + '.tp-sug-box.tp-sug-warn .tp-sug-title{color:var(--text-warning,#fbbf24)}'
   + '.tp-sug-box.tp-sug-red .tp-sug-title{color:var(--critical,#ef4444)}'
-  + '.tp-sug-head{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}'
-  + '.tp-sug-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}'
+  + '.tp-sug-head{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%}'
+  + '.tp-sug-left{display:flex;align-items:center;gap:5px;min-width:0;flex:1}'
   + '.tp-sug-icon{font-size:13px;flex-shrink:0}'
   + '.tp-sug-icon svg,.tp-mp-ico svg,.arc-pip-emoji svg{display:block}'
   // FONT CONTRACT for this card (stated once, obeyed by every rule below):
@@ -180,7 +180,7 @@ var TP_CSS = ''
   + '.tp-compare-row{font-size:11px;font-family:var(--font-display,"Sora",sans-serif);line-height:1.5}'
   + '.tp-compare-row.tp-compare-orig{color:var(--text-warning,#fbbf24)}'
   + '.tp-compare-row.tp-compare-rec{color:var(--text-success,#34d399)}'
-  + '.tp-sug-footer{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;padding-top:2px}'
+  + '.tp-sug-footer{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;padding-top:0}'
   + '.tp-sug-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto}'
   // V2 action styling (trip_dialer_v2_mockup): primary actions use the
   // gradient + glow treatment (btn-action-glow), secondary actions the
@@ -2201,6 +2201,7 @@ function readSunState(wData, locale) {
     var h = Math.floor(mins / 60);
     var m = mins % 60;
     return {
+      kind: 'sunrise',
       ico: '\uD83C\uDF05',
       txt: h > 0
         ? _t(locale, 'dashboard.widget.tripDialer.sunriseCountdownHm', 'in {h}h {m}m', { h: h, m: m })
@@ -2209,10 +2210,17 @@ function readSunState(wData, locale) {
     };
   }
   return {
+    kind: 'sunset',
     ico: '☀️',
     txt: readSunsetTime(wData) || '—',
     title: _t(locale, 'dashboard.widget.tripDialer.sunsetTitle', 'Sunset')
   };
+}
+
+function _tpSunStateIconSvg(sunState) {
+  var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+  if (sunState && sunState.kind === 'sunrise') return icons.svgSunrise || icons.svgSun || sunState.ico || '🌅';
+  return icons.svgSunset || icons.svgSun || (sunState && sunState.ico) || '☀️';
 }
 
 // Live elapsed timer — seconds since the trip deployed. Reads the SAME
@@ -4747,8 +4755,7 @@ function mountTripDialerWidget(slotEl, props) {
         return '';
       }
       function _tpActionHtml(id, label) {
-        var ico = _tpActionIcon(id, label);
-        return (ico ? '<span aria-hidden="true">' + ico + '</span> ' : '') + _esc(String(label || ''));
+        return _esc(String(label || ''));
       }
       actionsHtml = '<div class="tp-sug-actions">'
         + (sg.action2Label && sg.action2Id ? '<button type="button" class="' + sg.action2Cls + '" id="' + sg.action2Id + '">' + _tpActionHtml(sg.action2Id, sg.action2Label) + '</button>' : '')
@@ -5275,11 +5282,11 @@ function mountTripDialerWidget(slotEl, props) {
       // be shown a bare "0.7L" for a feature they do not have (same rule the
       // radar cells follow — skipped, never shown dangling).
       + (isPluginEnabled('hydrationNutrition') ? '<div class="tp-metric-item" title="' + _esc(waterTitle) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>' : '')
-      + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
+      + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '⏱️') + '</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
       // Sunrise/sunset are the WEATHER plugin's numbers, so the cell goes with
       // the plugin: a user who switched the forecast off must not be handed an
       // astronomy reading for a surface they do not have (user report 2026-11).
-      + (isPluginEnabled('weather') ? '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + sunState.ico + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>' : '')
+      + (isPluginEnabled('weather') ? '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + _tpSunStateIconSvg(sunState) + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>' : '')
       + '</div>'
       + resupplyRowHtml
       + breakBarHtml
@@ -5293,9 +5300,9 @@ function mountTripDialerWidget(slotEl, props) {
       + '<span>' + ((window.UL_ICONS || {}).svgMountain || '') + ' <strong data-bind="tp-gain">' + stats.gain + '</strong></span>'
       + '</div>'
       + '<div class="tp-metrics">'
-      + '<div class="tp-metric-item"><span aria-hidden="true">🏆</span> <strong data-bind="tp-wpts">—</strong></div>'
-      + '<div class="tp-metric-item"><span aria-hidden="true">⚖️</span> <strong data-bind="tp-unused">—</strong></div>'
-      + '<div class="tp-metric-item"><span aria-hidden="true">📓</span> <strong data-bind="tp-logs">—</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrophy || '🏆') + '</span> <strong data-bind="tp-wpts">—</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgScale || '⚖️') + '</span> <strong data-bind="tp-unused">—</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgBook || '📓') + '</span> <strong data-bind="tp-logs">—</strong></div>'
       + '</div></div>';
   }
 
