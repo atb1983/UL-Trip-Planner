@@ -6497,6 +6497,23 @@ function atGearPackPending(cs) {
 }
 
 /**
+ * Has the user CONFIRMED the pack?
+ *
+ * `packedComplete` is the pack's own Confirm bar (globalFinishPacking) — the
+ * user's word that the pack is settled. It is NOT the tick count: a pack
+ * confirmed with 16 of 18 rows ticked is done, because the two unticked rows
+ * are the user's decision. Readiness kept counting that pack as outstanding and
+ * offered "16 of 18 gear packed →" as the top blocker over a pack the user had
+ * already signed off (user report 2026-11). Any checklist mutation clears
+ * `packedComplete` again (GearPackCore), so this can never freeze a stale
+ * confirmation.
+ */
+function atGearPackConfirmed(cs) {
+  cs = cs || tdTripConfirmState || atLoadConfirmState();
+  try { return !!(cs && cs.packedComplete === true); } catch (_) { return false; }
+}
+
+/**
  * Is there a pack to confirm at all?
  *
  * TWO answers, because the pack has two ways of existing:
@@ -9490,6 +9507,31 @@ var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'acti
   stepper.addEventListener('click', function (ev) {
     var rm = ev.target.closest('.ha-step[data-rm-step]');
     if (!rm) return;
+    // The weather badge is its OWN destination (user request 2026-11: "tapping
+    // here should show the hazard dialog"). It is a count INSIDE the Brief step
+    // button, so without this branch a tap on it just re-selected the step it
+    // already sits on. It opens the same review dialog the footer's warnings
+    // row, the warn-red CTA and the "Review the weather warnings" blocker open
+    // — atReviewHazards, never a second copy of it.
+    // The hit has to BE the badge: `closest` alone is not enough, because the
+    // chain also contains the step button and a test double may answer any
+    // selector — a truthy answer for every click would make the whole stepper
+    // inert. So the hit must differ from the step and carry the badge class.
+    var badgeTapped = false;
+    try {
+      var badgeHit = (ev.target && typeof ev.target.closest === 'function')
+        ? ev.target.closest('.rm-weather-badge') : null;
+      if (badgeHit && badgeHit !== rm) {
+        badgeTapped = (badgeHit.classList && typeof badgeHit.classList.contains === 'function')
+          ? badgeHit.classList.contains('rm-weather-badge')
+          : String(badgeHit.className || '').indexOf('rm-weather-badge') !== -1;
+      }
+    } catch (_) { badgeTapped = false; }
+    if (badgeTapped) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      try { atReviewHazards(); } catch (_) {}
+      return;
+    }
     var step = rm.getAttribute('data-rm-step');
     // Forward-skip lock (user request): the next step is always locked
     // unless the user completes the current step via the hero CTA. Tapping
@@ -21606,6 +21648,10 @@ if (typeof window !== 'undefined') {
   // approximating them — the same pattern as atHasRedHazards above.
   window.atWeatherStepSatisfied = atWeatherStepSatisfied;
   window.atGearPackPending = atGearPackPending;
+  // The pack CONFIRMED question, beside the pending one: every readiness copy
+  // (companion card, briefing fallback, dialer) reads this instead of
+  // re-deriving "packed === total" as if a confirmation never happened.
+  window.atGearPackConfirmed = atGearPackConfirmed;
   window.atReviewHazards = atReviewHazards;
   window.atGetDraftMonth = atGetDraftMonth;
   window.atComputeLunarPhase = atComputeLunarPhase;

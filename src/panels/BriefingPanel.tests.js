@@ -822,6 +822,44 @@ async function runTests() {
     t.assert(/confirm the pack/.test(pillHtml(unconfirmed)),
       'the fallback blocker names the confirmation that is outstanding');
 
+    // 3c. A CONFIRMED pack is settled even with a row left unticked (user
+    //     report 2026-11: a signed-off 2-of-3 pack stayed the top blocker with
+    //     a warn dot). The confirmation is the user's word, so readiness stops
+    //     asking about the tick count; a MISSING confirmation still counts.
+    const confirmedPartial = buildSandbox({
+      storage: {
+        td_gear_checklist: JSON.stringify({ Tent: true, Bag: true }),
+        td_user_profile: JSON.stringify({ emergencyName: 'Alex' }),
+      },
+      winExtras: {
+        __tdWeatherService: { getWeatherData: function () { return { days: [{ wind: 7 }] }; } },
+        atWeatherStepSatisfied: () => true,
+        atGearPackPending: () => false,
+        atGearPackConfirmed: () => true,
+      },
+    });
+    const partV = JSON.parse(vm.runInContext(
+      'JSON.stringify(_brTripDialerReadiness(' + DRAFT + ', { packed: 2, total: 3 }))', confirmedPartial));
+    t.assert(partV.blocker === null && partV.pending === 0,
+      'a confirmed pack is not an outstanding pillar (blocker: ' + (partV.blocker && partV.blocker.key) + ')');
+
+    const confirmedMissing = buildSandbox({
+      storage: {
+        td_gear_checklist: JSON.stringify({ Tent: true, Bag: true }),
+        td_user_profile: JSON.stringify({ emergencyName: 'Alex' }),
+      },
+      winExtras: {
+        __tdWeatherService: { getWeatherData: function () { return { days: [{ wind: 7 }] }; } },
+        atWeatherStepSatisfied: () => true,
+        atGearPackPending: () => true,
+        atGearPackConfirmed: () => false,
+      },
+    });
+    const missV = JSON.parse(vm.runInContext(
+      'JSON.stringify(_brTripDialerReadiness(' + DRAFT + ', { packed: 2, total: 3 }))', confirmedMissing));
+    t.assert(missV.blocker && missV.blocker.key === 'gear',
+      'the same 2-of-3 pack without a confirmation is still the gear blocker');
+
     // 3b. A RED hazard is a different KIND of blocker (user request): the
     //     trip is fine to plan and not fine to leave, so the line escalates
     //     while every other outstanding pillar stays amber. The severity

@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "e4099edeefc68daf",
+      "dest": "1f991c0432d7b9ba",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -60,7 +60,7 @@
         "src/components/TripCombinedPicker.mjs": "7548ab0cbf442bea",
         "src/components/TripCommonCard.html": "776fe4b550281bef",
         "src/components/TripDatePicker.mjs": "82afa29dfd7e8195",
-        "src/components/TripDialerCompanionCard.mjs": "9bb036284c5531f7",
+        "src/components/TripDialerCompanionCard.mjs": "2e2f737bf4ea6ff6",
         "src/components/TripDistancePicker.mjs": "87afdc7884e0fe3b",
         "src/components/TripDurationPicker.mjs": "eac8df229fc96ed7",
         "src/components/TripElevationPicker.mjs": "32971e6b710f0a89",
@@ -96,13 +96,13 @@
         "src/panels/ApiKeysPanel.css": "83c77fa6d880d46e",
         "src/panels/ApiKeysPanel.mjs": "c19df1386a2c1ca8",
         "src/panels/BriefingPanel.css": "32cf602b6d801247",
-        "src/panels/BriefingPanel.mjs": "08a7a60e6ac13f09",
+        "src/panels/BriefingPanel.mjs": "af5231b1b0a67f82",
         "src/panels/CalendarPanel.css": "2ba0b588a3d66ddf",
         "src/panels/CalendarPanel.mjs": "9e0fbe146dd485b5",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
-        "src/panels/CelestialOutlookPanel.css": "38364d264cc3cee7",
-        "src/panels/CelestialOutlookPanel.mjs": "93658d10675b56f8",
+        "src/panels/CelestialOutlookPanel.css": "1e8a76f898f35977",
+        "src/panels/CelestialOutlookPanel.mjs": "918ed05ad8a5a03c",
         "src/panels/ColorTintPanel.css": "146b955f7bf2e030",
         "src/panels/ColorTintPanel.mjs": "1ea5fd4edc9a7285",
         "src/panels/CrewPanel.css": "e8a46cb8148bbc0b",
@@ -141,7 +141,7 @@
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
         "src/panels/PreferencesPanel.mjs": "4f31ed7218c92164",
         "src/panels/ProfilePanel.css": "f702b99dc42349a9",
-        "src/panels/ProfilePanel.mjs": "7f5f44eb7cd53b14",
+        "src/panels/ProfilePanel.mjs": "479edc420f1ab651",
         "src/panels/RightConfigPanel.css": "8938bb5bb93a4d72",
         "src/panels/SavedRoutesPanel.css": "06f37d44db21cd9d",
         "src/panels/SetLocationPanel.mjs": "93a80836aaff822f",
@@ -235,9 +235,9 @@
         "src/utils/UiKit.html": "acd8db7056ecce07",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "4d3ec59091039845",
+        "src/utils/ver.html": "3424212c4563cd54",
         "src/views/ActiveTripView.html": "bab053e87c31731c",
-        "src/views/ActiveTripView.mjs": "619b9952cb5ac57e",
+        "src/views/ActiveTripView.mjs": "5c80929f445460dd",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
         "src/views/DashboardView.html": "0af7bb4e9e449cfa",
         "src/views/DashboardView.mjs": "7544ff536390cc87",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "1bbb71199079e9fd",
+      "dest": "277229b7c5ceca61",
       "inputs": {
         "src/views/Landing.html": "7472af63713be50f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "fe53bfabd9d663af",
+      "dest": "b3f3a537e72e2be9",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

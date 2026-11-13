@@ -620,6 +620,19 @@ function dialerGearNeedsConfirm() {
   return false;
 }
 
+// The pack's own Confirmed flag (packedComplete). A confirmed pack is settled
+// even when some rows were left unticked, so the dialer must not keep it as an
+// outstanding pillar over the user's sign-off (user report 2026-11: a confirmed
+// 16-of-18 pack was reported as the top blocker on the dashboard).
+function dialerGearConfirmed() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atGearPackConfirmed === 'function') {
+      return !!window.atGearPackConfirmed();
+    }
+  } catch (_) {}
+  return false;
+}
+
 function readCtaHazardMode() {
   var red = false;
   var label = '';
@@ -2460,14 +2473,16 @@ function buildReadiness(draft, wData, gc, phase) {
   } else {
     var gearPacked = gc.total > 0 && gc.packed === gc.total;
     var _gearNeedsConfirm = dialerGearNeedsConfirm();
+    var _gearConfirmed = dialerGearConfirmed();
     pillars.push({
       icon: '🎒', key: 'gear', title: 'Gear Checklist',
       desc: gc.total > 0
         ? (gc.packed + ' of ' + gc.total + ' items packed'
           + (_gearNeedsConfirm && gearPacked ? ' — confirm the pack' : ''))
         : 'Verify all essential pack items',
-      // Packed is not confirmed: the Confirm bar sets packedComplete.
-      done: gearPacked && !_gearNeedsConfirm, na: false
+      // Packed is not confirmed: the Confirm bar sets packedComplete — and once
+      // it has, the tick count stops being a readiness question.
+      done: gc.total > 0 && (_gearConfirmed || (gearPacked && !_gearNeedsConfirm)), na: false
     });
   }
   // Campsite pitch — n/a when the plugin is off, and equally n/a on a DAY
