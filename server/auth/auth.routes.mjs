@@ -11,6 +11,7 @@ import { createOAuthState, consumeOAuthState } from './oauth-state.mjs';
 import { describeOAuthFailure } from './oauth-errors.mjs';
 import { getGoogleCallbackUrl } from './passport.mjs';
 import { isUnverifiedLogin, UNVERIFIED_LOGIN_ERROR } from './email-verification.mjs';
+import { isDatabaseUnavailable, databaseUnavailableBody } from '../db-availability.mjs';
 
 // Express is proxy-aware in production (`trust proxy` = 1), so `req.protocol`
 // is https behind Render's TLS terminator. Resolving the callback per request
@@ -94,6 +95,12 @@ export function createAuthRouter({
   // ── Inline ensureAuthenticated for API routes (JSON, no redirect) ────────────
   function requireAuth(req, res, next) {
     if (req.isAuthenticated()) return next();
+    // See db-availability.mjs: 401 is a promise that the session is dead, and
+    // the browser clears the user's identity on it. While the store is
+    // unreachable we cannot make that promise, so this fails retryably.
+    if (isDatabaseUnavailable()) {
+      return res.status(503).json(databaseUnavailableBody());
+    }
     return res.status(401).json({ error: 'Authentication required.' });
   }
 
@@ -197,12 +204,24 @@ export function createAuthRouter({
   router.get('/logout', (_req, res) => res.redirect('/login.html'));
 
   // ── CSRF token issuance ───────────────────────────────────────────────────────
-  router.get('/csrf', createCsrfTokenHandler(process.env));
+  // The token lives in the session, so a store that cannot be read cannot mint
+  // one. Answering 503 beats a 500 from dereferencing a missing session.
+  router.get('/csrf', (req, res, next) => {
+    if (isDatabaseUnavailable()) return res.status(503).json(databaseUnavailableBody());
+    return createCsrfTokenHandler(process.env)(req, res, next);
+  });
 
   // ── Session check ─────────────────────────────────────────────────────────────
   router.get('/check', (req, res) => {
     if (req.isAuthenticated()) {
       return res.json({ authenticated: true, user: toPublicUser(req.user) });
+    }
+    // "We cannot read your session" and "you are not signed in" are different
+    // answers, and the shell signs out on the second. When the store is
+    // unreachable the only honest answer is the first: 503 with a retryable
+    // code, which the client keeps the cached identity for.
+    if (isDatabaseUnavailable()) {
+      return res.status(503).json(databaseUnavailableBody());
     }
     res.json({ authenticated: false });
   });
