@@ -451,8 +451,22 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       // unlocked green CTA already say "ready" — so the forward-looking caption
       // takes the slot instead. Two sentences stacked under one button was the
       // densest part of the bar, and the reader only ever needs one of them.
+      // If CREATE TRIP will kick off background caching, append that fact so
+      // the user knows offline data is still being prepared after deploy.
       var stickyNext = canvasEl.querySelector('#td-sticky-next');
-      if (stickyNext) stickyNext.hidden = !allDone;
+      var cacheHint = '';
+      if (allDone) {
+        try {
+          if (typeof tdGetPendingOfflineCacheHint === 'function') {
+            cacheHint = tdGetPendingOfflineCacheHint(state, canvasEl) || '';
+          }
+        } catch (_) { cacheHint = ''; }
+      }
+      if (stickyNext) {
+        var nextBase = tdResolveBadgeText('designer.action.nextStepsHint', 'Next step: brief the weather and confirm the forecast');
+        stickyNext.textContent = cacheHint ? (nextBase + ' ' + cacheHint) : nextBase;
+        stickyNext.hidden = !allDone;
+      }
       stickyHint.hidden = !!allDone;
     }
   }

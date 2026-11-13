@@ -1038,3 +1038,59 @@ globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
     try { window.removeEventListener('offline', onEvent); } catch (_) {}
   };
 };
+
+/**
+ * Returns a short subtext describing what will be cached in the background
+ * after CREATE TRIP, when caching is still needed (e.g. "and cache map (3 MB)
+ * for offline use"). Empty string when nothing is pending or unavailable.
+ */
+globalThis.tdGetPendingOfflineCacheHint = function tdGetPendingOfflineCacheHint(state, canvasEl) {
+  try {
+    if (!state || typeof state !== 'object') return '';
+    if (typeof tdEditModeActive !== 'undefined' && tdEditModeActive) return '';
+    var w = (typeof window !== 'undefined') ? window : null;
+    var offlineOn = !!(w && typeof w.isOfflineSupportAllowed === 'function' && w.isOfflineSupportAllowed());
+    if (!offlineOn) return '';
+    var sum = (typeof tdOfflineCacheSummary === 'function') ? (tdOfflineCacheSummary(state, canvasEl) || {}) : {};
+    var fcNeeded = !!(sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved');
+    var mapNeeded = !!(sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty');
+    if (!fcNeeded && !mapNeeded) return '';
+
+    var mapSize = '';
+    if (mapNeeded) {
+      try {
+        var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+        if (bbox) {
+          var est = null;
+          if (typeof tdCacheEstimate === 'function') est = tdCacheEstimate(bbox);
+          else est = estimateArea(bbox);
+          if (est) {
+            var bytes = (typeof est.bytes === 'number') ? est.bytes : ((typeof est.kb === 'number') ? est.kb * 1024 : 0);
+            mapSize = formatBytes(bytes) || '';
+          }
+        }
+      } catch (_) { mapSize = ''; }
+    }
+
+    if (fcNeeded && mapNeeded) {
+      if (mapSize) {
+        return _t('designer.offline.cacheHintBothSize',
+          'Will cache forecast and map ({size}) for offline use after you tap CREATE TRIP.',
+          { size: mapSize });
+      }
+      return _t('designer.offline.cacheHintBoth',
+        'Will cache forecast and map for offline use after you tap CREATE TRIP.');
+    }
+    if (mapNeeded) {
+      if (mapSize) {
+        return _t('designer.offline.cacheHintMapSize',
+          'Will cache map ({size}) for offline use after you tap CREATE TRIP.',
+          { size: mapSize });
+      }
+      return _t('designer.offline.cacheHintMap',
+        'Will cache map for offline use after you tap CREATE TRIP.');
+    }
+    return _t('designer.offline.cacheHintForecast',
+      'Will cache forecast for offline use after you tap CREATE TRIP.');
+  } catch (_) { return ''; }
+};
