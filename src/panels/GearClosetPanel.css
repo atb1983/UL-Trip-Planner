@@ -372,7 +372,7 @@
 .gc-badge--super { background: color-mix(in srgb, var(--success, #10b981) 18%, transparent); color: var(--text-success, #34d399); border: 1px solid color-mix(in srgb, var(--success, #10b981) 35%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--text-success, #34d399) 30%, transparent); }
 .gc-badge--light { background: color-mix(in srgb, var(--warning, #f59e0b) 16%, transparent); color: var(--text-warning, #fbbf24); border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent); }
 .gc-badge--heavy { background: color-mix(in srgb, var(--critical, #ef4444) 16%, transparent); color: var(--critical, #f87171); border: 1px solid color-mix(in srgb, var(--critical, #ef4444) 35%, transparent); }
-.gc-badge--cat { background: rgba(255,255,255,0.06); color: var(--text-secondary, #e2e8f0); border: 1px solid rgba(255,255,255,0.14); }
+.gc-badge--cat { background: rgba(255,255,255,0.06); color: var(--text-secondary, #e2e8f0); border: 1px solid rgba(255,255,255,0.14); display: inline-flex; align-items: center; gap: 6px; }
 
 /* ── CATEGORY BARS ──────────────────────────────────────────────── */
 .gc-bars-sect { padding: 16px 20px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.1)); }
@@ -1933,6 +1933,7 @@
   background: var(--surface, rgba(255,255,255,0.05));
   color: var(--text-secondary, #cbd5e1);
   cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap; margin: 0; width: auto;
+  gap: 6px;
 }
 /* Hover lifts the EDGE, not just the fill — a border change is a quieter,
    more canonical affordance than a 8%-white slab, and it matches .gop-ov-chk. */
@@ -1964,6 +1965,8 @@
   transition: all 0.15s; display: flex; align-items: center; gap: 8px; margin: 0;
 }
 .ov-popover .ov-action:hover { background: color-mix(in srgb, #fff 8%, transparent); color: var(--text-primary, #ffffff); }
+.ov-popover .ov-ico .ul-ico-svg,
+.ov-popover .ov-ico svg { width: 1em; height: 1em; }
 
 /* ── ADD/EDIT FORM ──────────────────────────────────────────────── */
 .sp-form { padding: 4px 0; }
