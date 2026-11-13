@@ -1226,15 +1226,18 @@
   }
   function _pillHtml(ev) {
     var st = _classify(ev, _todayMs());
-    var stClass = (st === 'completed' || st === 'cancelled') ? 'past' : st;
+    var isActive = (st === 'current') || _isActiveTripEvent(ev);
+    var stClass = (st === 'completed' || st === 'cancelled') ? 'past' : (isActive ? 'current' : st);
     var isLogged = !ev.planned;
     var isRepeat = !!(ev.recurrence && ev.recurrence.freq);
-    var isActive = (st === 'current');
     var marks = '';
-    if (isActive) marks += '<span class="cp-pill-mark cp-pill-mark--active" aria-hidden="true">▶</span>';
-    else if (isLogged) marks += '<span class="cp-pill-mark cp-pill-mark--logged" aria-hidden="true">✓</span>';
-    if (isRepeat) marks += '<span class="cp-pill-mark cp-pill-mark--repeat" aria-hidden="true">↻</span>';
-    var label = (isActive ? (_t('panel.calendar.current', 'Current') + ': ') : (isLogged ? (_t('panel.calendar.logged', 'Logged') + ': ') : ''))
+    var playSvg = ''; try { playSvg = (window.UL_ICONS && window.UL_ICONS.svgPlay) || ''; } catch (_) {}
+    var checkSvg = ''; try { checkSvg = (window.UL_ICONS && window.UL_ICONS.svgCheck) || ''; } catch (_) {}
+    var repeatSvg = ''; try { repeatSvg = (window.UL_ICONS && window.UL_ICONS.svgRepeat) || ''; } catch (_) {}
+    if (isActive) marks += '<span class="cp-pill-mark cp-pill-mark--active" aria-hidden="true">' + (playSvg || '▶') + '</span>';
+    else if (isLogged) marks += '<span class="cp-pill-mark cp-pill-mark--logged" aria-hidden="true">' + (checkSvg || '✓') + '</span>';
+    if (isRepeat) marks += '<span class="cp-pill-mark cp-pill-mark--repeat" aria-hidden="true">' + (repeatSvg || '↻') + '</span>';
+    var label = (isActive ? (_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active')) + ': ') : (isLogged ? (_t('panel.calendar.logged', 'Logged') + ': ') : ''))
       + ev.name + (ev.activity ? ' · ' + ev.activity : '') + (isRepeat ? ' · ' + (_repeatLabel(ev) || _t('panel.calendar.repeat', 'Repeats')) : '');
     return '<button type="button" class="cp-pill cp-st--' + stClass + ' ' + _colorClass(ev) + (isLogged ? ' cp-pill--logged' : '') + (isRepeat ? ' cp-pill--repeat' : '') + (isActive ? ' cp-pill--active' : '') + '" data-cp-trip="' + _escAttr(ev.id) + '"'
       + ' title="' + _escAttr(label) + '" aria-label="' + _escAttr(label) + '">'
@@ -1371,15 +1374,18 @@
             if (sp.contL && c === sp.from) segCls += ' is-cut-l';
             if (sp.contR && c === sp.to) segCls += ' is-cut-r';
             var spSt = _classify(sp.ev, _todayMs());
-            var spStClass = (spSt === 'completed' || spSt === 'cancelled') ? 'past' : spSt;
+            var spActive = (spSt === 'current') || _isActiveTripEvent(sp.ev);
+            var spStClass = (spSt === 'completed' || spSt === 'cancelled') ? 'past' : (spActive ? 'current' : spSt);
             var spLogged = !sp.ev.planned;
             var spRepeat = !!(sp.ev.recurrence && sp.ev.recurrence.freq);
-            var spActive = (spSt === 'current');
             var spMarks = '';
             if (c === sp.from) {
-              if (spActive) spMarks += '<span class="cp-span-mark" aria-hidden="true">▶</span>';
-              else if (spLogged) spMarks += '<span class="cp-span-mark" aria-hidden="true">✓</span>';
-              if (spRepeat) spMarks += '<span class="cp-span-mark" aria-hidden="true">↻</span>';
+              var _pSvg = ''; try { _pSvg = (window.UL_ICONS && window.UL_ICONS.svgPlay) || ''; } catch (_) {}
+              var _cSvg = ''; try { _cSvg = (window.UL_ICONS && window.UL_ICONS.svgCheck) || ''; } catch (_) {}
+              var _rSvg = ''; try { _rSvg = (window.UL_ICONS && window.UL_ICONS.svgRepeat) || ''; } catch (_) {}
+              if (spActive) spMarks += '<span class="cp-span-mark" aria-hidden="true">' + (_pSvg || '▶') + '</span>';
+              else if (spLogged) spMarks += '<span class="cp-span-mark" aria-hidden="true">' + (_cSvg || '✓') + '</span>';
+              if (spRepeat) spMarks += '<span class="cp-span-mark" aria-hidden="true">' + (_rSvg || '↻') + '</span>';
             }
             segs += '<span class="' + segCls + ' ' + _colorClass(sp.ev) + ' cp-st--' + spStClass + (spLogged ? ' cp-pill--logged' : '') + (spRepeat ? ' cp-pill--repeat' : '') + (spActive ? ' cp-pill--active' : '') + '">'
               + spMarks + '<span class="cp-span-nm">' + _esc(sp.ev.name) + '</span></span>';

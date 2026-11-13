@@ -322,9 +322,13 @@
 .cp-pill:hover { filter: brightness(1.15); }
 .cp-pill-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #06b6d4); flex-shrink: 0; }
-.cp-pill-mark, .cp-span-mark { flex-shrink: 0; font-size: 9px; line-height: 1; opacity: 0.95; }
+.cp-pill-mark, .cp-span-mark { flex-shrink: 0; font-size: 9px; line-height: 1; opacity: 0.95; display: inline-flex; align-items: center; }
+.cp-pill-mark .ul-ico-svg, .cp-span-mark .ul-ico-svg { width: 10px; height: 10px; display: block; }
 .cp-pill-mark--active, .cp-pill--active .cp-pill-dot { filter: saturate(1.2); }
 .cp-pill--active { box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.55); font-weight: 800; }
+.cp-pill.cp-st--current.cp-pill--active,
+.cp-pill.cp-st--today.cp-pill--active { background: rgba(16, 185, 129, 0.22); }
+.cp-pill--active .cp-pill-dot { background: var(--success, #10b981); }
 .cp-pill--logged { box-shadow: inset 2px 0 0 rgba(148, 163, 184, 0.75); }
 .cp-pill--repeat .cp-pill-mark--repeat { color: var(--text-secondary, #cbd5e1); }
 .cp-pill--active.cp-pill--repeat .cp-pill-mark--repeat { color: inherit; }
@@ -397,6 +401,8 @@
 .cp-span:not(.is-start) .cp-span-nm,
 .cp-span:not(.is-start) .cp-span-mark { display: none; }
 .cp-span.cp-pill--active { box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.5); font-weight: 800; }
+.cp-span.cp-st--current.cp-pill--active,
+.cp-span.cp-st--today.cp-pill--active { background: rgba(16, 185, 129, 0.24); }
 .cp-span.cp-pill--logged { box-shadow: inset 2px 0 0 rgba(148, 163, 184, 0.7); }
 /* The SAME three status tones as the pills, so a bar and a pill of the same
    trip read alike. */
