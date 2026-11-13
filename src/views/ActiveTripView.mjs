@@ -6172,7 +6172,13 @@ function atWeatherStepSatisfied(cs) {
   // `weatherConfirmed` entirely and reported the step unsatisfied even after
   // the user confirmed it (that is the Trip Dialer's 100%-while-pending bug).
   cs = cs || tdTripConfirmState || atLoadConfirmState();
-  if (cs && cs.weatherConfirmed) return true;
+  if (cs && cs.weatherConfirmed) {
+    // A prior confirmation is not enough when severe hazards now require a
+    // fresh review (e.g. trip updated and the hazard fingerprint changed).
+    // Without this, START TRIP could appear while red hazards were still owed.
+    try { if (atHazardsNeedAcknowledgement(cs)) return false; } catch (_) {}
+    return true;
+  }
   try {
     var counts = atWeatherWarningCounts();
     return counts.high === 0 && counts.med === 0;
