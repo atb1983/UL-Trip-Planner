@@ -913,9 +913,9 @@ function _groupCelEvents(events, S) {
 /** Build the view toggle button markup for the overflow popover (3D Flow / Grid / Table). */
 function _buildCelViewButtons(S, activeIdx) {
   var views = [
-    { id: 'cards', label: S && typeof S.t === 'function' ? S.t('panel.celestial.cardsView', '🎴 Cards') : '🎴 3D Flow' },
-    { id: 'grid',  label: S && typeof S.t === 'function' ? S.t('panel.celestial.gridView', '\uD83E\uDDE9 Grid') : '\uD83E\uDDE9 Grid' },
-    { id: 'table', label: S && typeof S.t === 'function' ? S.t('panel.celestial.tableView', '\uD83D\uDCCB Table') : '\uD83D\uDCCB Table' }
+    { id: 'cards', label: S && typeof S.t === 'function' ? S.t('panel.celestial.cardsView', 'Cards') : 'Cards' },
+    { id: 'grid',  label: S && typeof S.t === 'function' ? S.t('panel.celestial.gridView', 'Grid') : 'Grid' },
+    { id: 'table', label: S && typeof S.t === 'function' ? S.t('panel.celestial.tableView', 'Table') : 'Table' }
   ];
   var html = '';
   for (var v = 0; v < views.length; v++) {
@@ -1775,6 +1775,7 @@ function _celestialPanelBuildBodyHtml(props) {
         + '</span>'
         + '<span class="cel-hero-spot-count" id="cel-hero-countdown" data-ts="' + (nextEv.date ? nextEv.date.getTime() : '') + '">' + _escCele(nextEvCount) + '</span>'
         + '</div>' : '')
+    + (sunRows.length ? '<div class="cel-full-sky-bar cel-full-sky-bar--in-context">' + (function(){ var h=''; for (var f = 0; f < sunRows.length; f++) { h += '<div class="cel-full-sky-tile"><div class="cel-full-sky-label">' + sunRows[f][0] + '</div><div class="cel-full-sky-val">' + _escCele(sunRows[f][1]) + '</div></div>'; } return h; })() + '</div>' : '')
     + tonightHtml
     + starlinkMountHtml
     + '</div></details>';
@@ -1786,18 +1787,6 @@ function _celestialPanelBuildBodyHtml(props) {
     +     '<input type="text" id="cel-panel-search" placeholder="' + S.t('panel.celestial.search', 'Search events, meteors, eclipses\u2026') + '" class="search-input-canonical" />'
     +   '</div>'
     + '</div>';
-
-  // Tonight's Sky Bar
-  if (sunRows.length) {
-    html += '<div class="cel-full-sky-bar">';
-    for (var f = 0; f < sunRows.length; f++) {
-      html += '<div class="cel-full-sky-tile">'
-        + '<div class="cel-full-sky-label">' + sunRows[f][0] + '</div>'
-        + '<div class="cel-full-sky-val">' + _escCele(sunRows[f][1]) + '</div>'
-        + '</div>';
-    }
-    html += '</div>';
-  }
 
 
   // Category Filter Chips — generated from the canonical taxonomy so the
@@ -1825,18 +1814,7 @@ function _celestialPanelBuildBodyHtml(props) {
   var celGroups = _groupCelEvents(events, S);
   html += '<div id="cel-view-cards-container" class="cel-view-cards-container">';
   if (events.length > 0) {
-    // Cards carousel (featured top events)
-    // User request: the "Cards" track header above the featured carousel is
-    // removed — the carousel is self-explanatory below the filter chips and
-    // the grouped grid has its own per-group headers.
-    html += '<div class="flow-track-wrap cel-flow-track-wrap" id="cel-flow-track-wrap">'
-      +   '<div class="flow-track cel-flow-track" id="cel-flow-track">';
-    for (var cti = 0; cti < Math.min(events.length, 6); cti++) {
-      html += _buildCelFlowCardHtml(events[cti], cti, S, true);
-    }
-    html += '</div></div>';
-
-    // Grouped Cards Grid
+    // Grouped Cards Grid (primary browse view)
     html += '<div class="cel-flow-cards-grid">';
     for (var cfg = 0; cfg < celGroups.length; cfg++) {
       var cfGrp = celGroups[cfg];
