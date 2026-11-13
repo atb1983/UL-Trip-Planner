@@ -61,9 +61,14 @@
 // changes sw.js's bytes — it imports this constant — so the corrected policy is
 // picked up. RULE: any edit to the tile/connect hosts that the worker fetches
 // needs a bump here.
-// 2026-11-11a publishes the Insights simplification and the trip-score
-// forecast-source fix to workers still holding the previous build's modules.
-var CACHE_VERSION = '2026-11-11a';    // bump: a mixed module graph, not a code defect
+// 2026-11-13a publishes the cache-probe log gate (and the gear fixes beside it)
+// to workers still holding the previous build's modules. `js/app-cache.mjs` is a
+// STATIC (/js/) URL, i.e. stale-while-revalidate: an installed worker kept
+// answering with the OLD module, so the console kept printing the `(peek)`
+// telemetry the build had already silenced and the fix looked like it had not
+// landed (user report: "spamming again I think"). One bump publishes the whole
+// shell at once, which is the only way a mixed module graph never happens.
+var CACHE_VERSION = '2026-11-13a';    // bump: a mixed module graph, not a code defect
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
