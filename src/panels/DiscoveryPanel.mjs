@@ -1267,9 +1267,16 @@
         '</div>' +
       '</div>' +      // ── Description (plain paragraph — the category lives on the image
       //    badge and in the stats row, so no duplicated thumbnail / meta) ──
-      (place.desc || place.description ? '<div class="disc-detail-description">'
-        + '<p>' + _esc(place.desc || place.description || '') + '</p>'
-        + '</div>' : '') +
+      (function () {
+        var descText = String(place.desc || place.description || '').trim();
+        if (!descText) return '';
+        var hasWikiLink = !!(place.wikipedia && String(place.wikipedia).indexOf('http') === 0);
+        // Avoid duplicating a bare Wikipedia placeholder when the real Wikipedia
+        // link is already rendered below.
+        var descNorm = descText.replace(/^[^\w]+/, '').trim().toLowerCase();
+        if (hasWikiLink && (descNorm === 'wikipedia article' || descNorm === 'wikipedia')) return '';
+        return '<div class="disc-detail-description"><p>' + _esc(descText) + '</p></div>';
+      })() +
       // ── Notes ──
       (place.notes ? '<div class="disc-detail-notes">'
         + '<p>' + _esc(place.notes) + '</p>'
