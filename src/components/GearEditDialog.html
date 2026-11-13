@@ -2384,7 +2384,10 @@
           : String(det.weightEstimateGrams);
         if (hiddenW) hiddenW.value = String(det.weightEstimateGrams);
         const wd = topDoc.getElementById('weight-display-val');
-        if (wd) wd.innerText = displayValStr;
+        if (wd) {
+          if (typeof wd.value !== 'undefined') wd.value = String(displayValStr);
+          else wd.innerText = displayValStr;
+        }
         const wu = topDoc.getElementById('weight-display-unit');
         if (wu) wu.innerText = unit;
         if (window._editingGearItemData) window._editingGearItemData.unit = unit;
@@ -2402,7 +2405,10 @@
         if (det.capacityL && capHidden && !String(capHidden.value || '').trim()) {
           capHidden.value = String(det.capacityL);
           const capVal = topDoc.getElementById('bp-capacity-val');
-          if (capVal) capVal.innerText = det.capacityL + ' L';
+          if (capVal) {
+            if (typeof capVal.value !== 'undefined') capVal.value = String(det.capacityL);
+            else capVal.innerText = det.capacityL + ' L';
+          }
           const capPresets = topDoc.getElementById('bp-capacity-presets');
           if (capPresets && typeof capPresets.querySelectorAll === 'function') {
             capPresets.querySelectorAll('.bp-preset-pill[data-cap-l]').forEach(p => {
@@ -2423,7 +2429,10 @@
           comHidden.value = String(det.comfortWeightG);
           const kg = det.comfortWeightG / 1000;
           const comVal = topDoc.getElementById('bp-comfort-val');
-          if (comVal) comVal.innerText = kg + ' kg';
+          if (comVal) {
+            if (typeof comVal.value !== 'undefined') comVal.value = String(kg);
+            else comVal.innerText = kg + ' kg';
+          }
           if (_gearComfortPickerApi && typeof _gearComfortPickerApi.setValue === 'function') {
             _gearComfortPickerApi.setValue(kg);
           }
