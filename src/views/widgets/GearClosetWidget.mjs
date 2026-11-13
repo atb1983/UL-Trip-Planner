@@ -169,15 +169,29 @@
       }
 
       // ── Category chips (top 4) ──
+      // Backpack is the primary carry and should stay visible even when it has
+      // fewer items than other categories (often just 1). Prefer top-by-count,
+      // but promote Backpack into the visible set when present.
       var topCats = stats.catKeys.slice(0, 4);
+      var backpackKey = null;
+      for (var bi = 0; bi < stats.catKeys.length; bi++) {
+        if (_catLabel(stats.catKeys[bi]) === 'Backpack' || stats.catKeys[bi] === 'Backpack') {
+          backpackKey = stats.catKeys[bi];
+          break;
+        }
+      }
+      if (backpackKey && topCats.indexOf(backpackKey) === -1) {
+        topCats = topCats.slice(0, 3).concat([backpackKey]);
+      }
       body += '<div class="gc-cat-chips">';
       for (var j = 0; j < topCats.length; j++) {
         var c = topCats[j];
         var ico = getCatIcon(c);
         body += '<span class="gc-chip">' + ico + ' ' + _esc(_catLabel(c)) + ' <span class="gc-chip-count">' + stats.categories[c] + '</span></span>';
       }
-      if (stats.catKeys.length > 4) {
-        body += '<span class="gc-chip gc-chip-more">+' + (stats.catKeys.length - 4) + ' ' + _t('common.more', 'more') + '</span>';
+      var extraCount = stats.catKeys.length - topCats.length;
+      if (extraCount > 0) {
+        body += '<span class="gc-chip gc-chip-more">+' + extraCount + ' ' + _t('common.more', 'more') + '</span>';
       }
       body += '</div>';
     } else {
