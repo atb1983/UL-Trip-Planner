@@ -623,6 +623,33 @@ async function runTests() {
     t.assert(Array.isArray(first.tags) && first.tags.indexOf('sample') !== -1,
       'tagged sample for easy identification/removal');
 
+    // Every seeded row must be FILED: the closet groups on `subcategory`, so a
+    // blank one draws a duplicate sub-group and the category icon instead of
+    // the catalog row's own sub + sub icon (user report: "the backpack items
+    // aren't shown under the correct subcategory"). The Backpack category had
+    // no layer→sub entry at all, so all four pack rows hit this.
+    // Only categories that PUBLISH subs can file a row: 'Other' declares none
+    // in GearTaxonomy, so its generic item legitimately stays unfiled.
+    const catsWithSubs = new Set();
+    Object.keys(GK.SUGGEST).forEach((key) => {
+      if (TAX.subs(key).length) catsWithSubs.add(TAX.storageId(key));
+    });
+    const unfiled = items.filter((it) => catsWithSubs.has(it.category)
+      && (!Array.isArray(it.subcategory) || !it.subcategory.length));
+    t.assert(unfiled.length === 0,
+      'every generated item carries a subcategory (unfiled: ' + unfiled.map((it) => it.name).join(', ') + ')');
+    const packSubs = new Set(
+      items.filter((it) => String(it.category).indexOf('Backpack') === 0
+        && Array.isArray(it.subcategory) && it.subcategory.length)
+        .map((it) => String(it.subcategory[0]).split('>')[1])
+    );
+    ['Pack', 'Pack Liner', 'Waterproof Cover'].forEach((sub) => {
+      t.assert(packSubs.has(sub), 'Backpack rows file under ' + sub);
+    });
+    const phoneItem = items.filter((it) => it.name === 'Mobile Phone')[0];
+    t.assert(phoneItem && /^Essentials .*>Mobile$/.test(phoneItem.subcategory[0]),
+      'the phone files under its Mobile sub (not Navigation)');
+
     // ALL 8 canonical GearKit temperature bands covered.
     const bands = new Set();
     items.forEach((it) => {

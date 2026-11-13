@@ -1744,18 +1744,10 @@
   // sample gear" button (gearClosetData.mjs / gearImporter.js) and the
   // ImportDialog defaults path.
 
-  // Layer → canonical subcategory name (reverse of GearKit.layerFor), keyed
-  // to the GearTaxonomy sub lists so stored subcategory tokens render in the
-  // closet/optimizer exactly like hand-entered items.
-  const SAMPLE_GEAR_SUBCATS = {
-    Clothing: { active: 'Active Layer', bottom: 'Bottoms', shoes: 'Shoes', socks: 'Socks', acc: 'Accessories', gloves: 'Gloves', shell: 'Shell', static: 'Static' },
-    Sleep: { pad: 'Pad', bag: 'Bag', top: 'Top', bottom: 'Bottoms', acc: 'Accessories' },
-    Shelter: { tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy', ground: 'Groundsheet', stakes: 'Stakes' },
-    'Cook & Hydration': { stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food' },
-    Essentials: { nav: 'Navigation', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection' },
-    Companion: { dog: 'Dog Gear', 'dog-sleep': 'Dog Sleep' },
-    Other: {}
-  };
+  // Layer → canonical subcategory name is owned by GearKit
+  // (`sampleSubcategoryFor`), NOT here: it is the same mapping the store heal
+  // reads for an already-seeded cache, and a local copy is exactly how the
+  // Backpack category came to seed `subcategory: []` for every pack.
 
   // Builds the generic sample Gear Closet: one item per SUGGEST catalog entry,
   // rated for its catalog temperature bands + activities. Returns the item
@@ -1770,9 +1762,8 @@
     const items = [];
     Object.keys(kit.SUGGEST).forEach(function (catKey) {
       const storageCat = tax.storageId(catKey);
-      const subs = SAMPLE_GEAR_SUBCATS[catKey] || {};
       (kit.SUGGEST[catKey] || []).forEach(function (entry) {
-        const subName = subs[entry.layer] || '';
+        const subName = kit.sampleSubcategoryFor(catKey, entry.layer);
         // The band strings are the ENGINE's mapping (`catalogBandsFor`), not a
         // second copy here: the one-pass heal of an already-seeded cache
         // (`appDataStore.healSampleGearBands`) has to derive exactly these

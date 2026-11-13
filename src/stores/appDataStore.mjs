@@ -283,6 +283,9 @@ var appDataStore = (function () {
           // …and a category/subcategory pair that disagrees about which
           // category the row belongs in.
           if (healGearCategories(window.cachedGearItems)) healedMem = true;
+          // …and a starter-gear row that was seeded before its catalog layer
+          // had a subcategory mapping (Backpack).
+          if (healSampleGearSubcategories(window.cachedGearItems)) healedMem = true;
           // …and the bands of the app's OWN seeded starter gear, which follow
           // the catalog when the catalog's ratings change.
           if (healSampleGearBands(window.cachedGearItems)) healedMem = true;
@@ -302,6 +305,7 @@ var appDataStore = (function () {
             var healedStored = healGearTags(p);
             if (healGearSubcategories(p)) healedStored = true;
             if (healGearCategories(p)) healedStored = true;
+            if (healSampleGearSubcategories(p)) healedStored = true;
             if (healSampleGearBands(p)) healedStored = true;
             if (healedStored) {
               _persistGearCache(p);
@@ -483,6 +487,69 @@ var appDataStore = (function () {
         item.bestForActivity = bands.bestForActivity;
         changed = true;
       }
+    }
+    return changed;
+  }
+
+  /**
+   * File an UNFILED starter-gear row under the subcategory its catalog layer
+   * owns — the one-pass migration for a closet seeded while the seeder's
+   * layer→sub map was missing that category (user report: "the backpack items
+   * aren't shown under the correct subcategory").
+   *
+   * The Backpack category had no entry in the seeder's map, so all four
+   * generated packs were written with `subcategory: []`; the closet groups on
+   * that field, so it drew a duplicate "Backpack" sub-group and the category
+   * icon instead of Pack / Pack Liner / Waterproof Cover with their own icons.
+   * Re-importing would duplicate the rows, so the fix reaches an existing
+   * closet here instead.
+   *
+   * Deliberately narrow: only `sample`-tagged rows, only a MISSING or EMPTY
+   * subcategory, and only when the stored category agrees with the catalog's
+   * own storage id (a row the user has since filed somewhere else is theirs,
+   * not ours). Both the mapping and the row lookup are GearKit's — the same
+   * `sampleSubcategoryFor` the seeder calls, so the two cannot drift.
+   * Dirty-detecting, so a clean load never rewrites storage.
+   *
+   * @param {Array<object>} items  gear items (mutated in place)
+   * @returns {boolean} true when at least one item gained a subcategory
+   */
+  function healSampleGearSubcategories(items) {
+    if (!Array.isArray(items)) return false;
+    var kit = null;
+    var tax = null;
+    try {
+      kit = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
+      tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+    } catch (_) { kit = null; tax = null; }
+    if (!kit || !tax) return false;
+    if (typeof kit.catalogRouteFor !== 'function' || typeof kit.sampleSubcategoryFor !== 'function') return false;
+    if (typeof tax.storageId !== 'function') return false;
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || !item.name) continue;
+      var tags = Array.isArray(item.tags) ? item.tags : String(item.tags == null ? '' : item.tags).split(/[;,]/);
+      var isSample = false;
+      for (var t = 0; t < tags.length; t++) {
+        if (String(tags[t]).trim() === 'sample') { isSample = true; break; }
+      }
+      if (!isSample) continue;
+      var sub = item.subcategory;
+      var isEmpty = sub == null || sub === '' || (Array.isArray(sub) && sub.length === 0);
+      if (!isEmpty) continue;
+      var route = kit.catalogRouteFor(item.name);
+      if (!route) continue;
+      var subName = kit.sampleSubcategoryFor(route.catKey, route.row && route.row.layer);
+      if (!subName) continue;
+      var storageCat = tax.storageId(route.catKey);
+      // A row the user re-filed under another category is not ours to file.
+      if (item.category && item.category !== storageCat) continue;
+      var token = storageCat + '>' + subName;
+      // Shape-preserving, like `healGearSubcategories`: a '' stays a string,
+      // an empty array stays an array.
+      item.subcategory = (typeof sub === 'string') ? token : [token];
+      changed = true;
     }
     return changed;
   }
@@ -824,6 +891,7 @@ var appDataStore = (function () {
     healGearSubcategories: healGearSubcategories,
     healGearCategories: healGearCategories,
     healSampleGearBands: healSampleGearBands,
+    healSampleGearSubcategories: healSampleGearSubcategories,
     getCrewMembers: getCrewMembers,
     setCrewMembers: setCrewMembers,
     getCrewCount: getCrewCount,
