@@ -87,7 +87,7 @@ function cookieHeader(res) {
   const User = mongoose.model('User');
   const realFindById = User.findById;
 
-  const buildApp = async () => {
+  const buildApp = async (sessionUser = '507f1f77bcf86cd799439011') => {
     const app = express();
     const store = new session.MemoryStore();
     app.use(session({
@@ -102,7 +102,7 @@ function cookieHeader(res) {
 
     // Seed a session that references a user id, then check who we are.
     app.get('/seed', (req, res) => {
-      req.session.passport = { user: '507f1f77bcf86cd799439011' };
+      req.session.passport = { user: sessionUser };
       res.status(200).end('ok');
     });
     app.get('/whoami', (req, res) => {
@@ -120,9 +120,9 @@ function cookieHeader(res) {
     return { port: server.address().port, server, store };
   };
 
-  const runScenario = async ({ findById }) => {
+  const runScenario = async ({ findById, sessionUser = '507f1f77bcf86cd799439011' }) => {
     User.findById = findById;
-    const { port, server, store } = await buildApp();
+    const { port, server, store } = await buildApp(sessionUser);
     try {
       const seeded = await makeRequest(port, { path: '/seed' });
       assert.equal(seeded.status, 200, 'seed request succeeds');
@@ -164,6 +164,72 @@ function cookieHeader(res) {
   result = await runScenario({ findById: async () => { throw new Error('database connection lost'); } });
   assert.equal(result.whoami.status, 500, 'DB outage: surfaces as an error, not silent logout');
   assert.match(result.whoami.body.error, /database connection lost/, 'DB outage: error message preserved');
+
+  // ── Session epoch: a password change ends every other session ─────────
+  // The session carries the account's epoch; the deserializer rejects a
+  // session whose epoch is older than the account's. This is the contract
+  // that makes a password change or reset (which bump the counter) actually
+  // revoke sessions that were minted before it.
+  const epochDoc = {
+    _id: '507f1f77bcf86cd799439011',
+    id: '507f1f77bcf86cd799439011',
+    sessionEpoch: 2,
+  };
+
+  // 6) A session minted before epoch tracking (bare id, read as epoch 0)
+  //    still restores an account that has never bumped its epoch. Existing
+  //    sign-ins must survive the deploy that introduced this.
+  result = await runScenario({ findById: async () => ({ ...epochDoc, sessionEpoch: 0 }) });
+  assert.deepEqual(result.whoami.body, { authed: true },
+    'legacy bare-id session restores an account still at epoch 0');
+
+  // 7) Same bare-id session once the account has bumped → revoked.
+  result = await runScenario({ findById: async () => epochDoc });
+  assert.deepEqual(result.whoami.body, { authed: false },
+    'a session older than the last password change is rejected');
+
+  // 8) A session stamped with the current epoch → restored.
+  result = await runScenario({
+    findById: async () => epochDoc,
+    sessionUser: { id: epochDoc.id, epoch: 2 },
+  });
+  assert.deepEqual(result.whoami.body, { authed: true },
+    'a session stamped with the account current epoch restores');
+
+  // 9) Stale epoch → rejected (the case a stolen cookie hits).
+  result = await runScenario({
+    findById: async () => epochDoc,
+    sessionUser: { id: epochDoc.id, epoch: 1 },
+  });
+  assert.deepEqual(result.whoami.body, { authed: false },
+    'a session one epoch behind the account is rejected');
+
+  // 10) What gets serialized is the source of all of the above: the session
+  //     must carry { id, epoch }, not the bare id.
+  {
+    const app = express();
+    const store = new session.MemoryStore();
+    app.use(session({ secret: 'epoch-secret', resave: false, saveUninitialized: false, store }));
+    app.use(passportLib.initialize());
+    app.use(passportLib.session());
+    app.get('/login', (req, res) => {
+      req.login(epochDoc, (err) => res.status(err ? 500 : 200).end(err ? 'fail' : 'ok'));
+    });
+    const server = await new Promise((resolve) => {
+      const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+    });
+    try {
+      await makeRequest(server.address().port, { path: '/login' });
+      const sessions = await new Promise((resolve) => {
+        store.all((_err, all) => resolve(Object.values(all || {})));
+      });
+      const payload = sessions.map((s) => s && s.passport && s.passport.user).find(Boolean);
+      assert.deepEqual(payload, { id: epochDoc.id, epoch: 2 },
+        'the serialized session carries the account epoch alongside its id');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
 
   User.findById = realFindById;
 
