@@ -448,7 +448,22 @@
         if (loc) item = { key: key, icon: '📍', label: loc };
       } else if (key === 'activity') {
         var act = formatActivity(values.activity, values.customActivityName);
-        if (act) item = { key: key, icon: values.activityIcon || '🏔️', label: act };
+        if (act) {
+          var actIcon = values.activityIcon || '';
+          if (!actIcon) {
+            try {
+              var gk = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
+              var actId = values.activity ? String(values.activity).toLowerCase().trim() : '';
+              if (gk && typeof gk.actMeta === 'function' && actId) {
+                var meta = gk.actMeta(actId);
+                if (meta && meta.icon) actIcon = meta.icon;
+              } else if (gk && gk.ACT_BASE_ICONS && gk.ACT_BASE_ICONS[actId]) {
+                actIcon = gk.ACT_BASE_ICONS[actId];
+              }
+            } catch (_) {}
+          }
+          item = { key: key, icon: actIcon || '🏔️', label: act };
+        }
       } else if (key === 'crew') {
         var crew = formatCrew(values.crew, values._crewMembers);
         if (crew) {

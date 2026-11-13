@@ -13895,6 +13895,16 @@ function atHydrateHeaderFromDraft(canvas) {
       actEmoji = (typeof tdExtractCustomEmoji === 'function' && tdExtractCustomEmoji(draft.customActivityName)) || '✏️';
     } else {
       actLabel = String(draft.activity);
+      try {
+        var _actKit = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
+        var _actKey = (draft && draft.activity) ? String(draft.activity).toLowerCase().trim() : '';
+        if (_actKit && typeof _actKit.actMeta === 'function') {
+          var _actMeta = _actKit.actMeta(_actKey);
+          if (_actMeta && _actMeta.icon) actEmoji = _actMeta.icon;
+        } else if (_actKit && _actKit.ACT_BASE_ICONS && _actKit.ACT_BASE_ICONS[_actKey]) {
+          actEmoji = _actKit.ACT_BASE_ICONS[_actKey];
+        }
+      } catch (_) { /* keep fallback */ }
     }
   }
   atSyncTripChips(canvas, draft, actEmoji);
