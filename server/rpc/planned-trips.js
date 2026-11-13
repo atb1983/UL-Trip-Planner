@@ -85,7 +85,7 @@ function toPlannedTripDto(doc) {
   if (typeof doc.durationDays === 'number' && isFinite(doc.durationDays)) dto.durationDays = doc.durationDays;
   if (typeof doc.distanceKm === 'number' && isFinite(doc.distanceKm)) dto.distanceKm = doc.distanceKm;
   if (typeof doc.elevationGain === 'number' && isFinite(doc.elevationGain)) dto.elevationGain = doc.elevationGain;
-  if (doc.location) doc.location = doc.location;
+  if (doc.location) dto.location = String(doc.location);
   if (doc.linkedLogId) dto.linkedLogId = String(doc.linkedLogId);
   if (doc.sourceLogId) dto.sourceLogId = String(doc.sourceLogId);
   if (doc.startedAt) dto.startedAt = String(doc.startedAt);
