@@ -425,7 +425,9 @@
   border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
   box-shadow: 0 10px 30px color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent), inset 0 1px 0 rgba(255,255,255,0.08);
   animation: gcEmptyFloat 4s ease-in-out infinite;
+  color: var(--accent-cyan, #22d3ee);
 }
+.gc-empty-ico svg { width: 40px; height: 40px; display: block; stroke-width: 1.8; }
 @keyframes gcEmptyFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 .gc-empty-title { font-family: 'Sora', sans-serif; font-weight: 850; font-size: 20px; display: block; letter-spacing: -0.3px; color: var(--text-primary, #ffffff); }
 .gc-empty-desc { font-size: 12.5px; color: var(--text-secondary, #cbd5e1); margin: 8px 0 24px; line-height: 1.65; max-width: 340px; margin-left: auto; margin-right: auto; }
@@ -446,6 +448,22 @@
   color: #ffffff;
   font-weight: 850;
   margin-right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gc-empty-actions .gc-empty-add-ico svg,
+.gc-empty-actions .gc-btn-ico svg,
+.gc-ov-import .gc-btn-ico svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.gc-empty-actions .gc-btn-ico,
+.gc-ov-import .gc-btn-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 /* Bigger empty-state buttons (scoped — the toolbar keeps the 36px btn-can).
    min-height (not height) so a wrapping label grows instead of clipping. The
