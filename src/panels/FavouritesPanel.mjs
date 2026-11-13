@@ -1539,7 +1539,7 @@
   function _buildAddLocationForm() {
     var catOptions = '';
     for (var c = 0; c < SORTED_CATS.length; c++) {
-      catOptions += '<option value="' + SORTED_CATS[c] + '"' + (SORTED_CATS[c] === 'Other' ? ' selected' : '') + '>' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + SORTED_CATS[c] + '</option>';
+      catOptions += '<option value="' + SORTED_CATS[c] + '"' + (SORTED_CATS[c] === 'Location' ? ' selected' : '') + '>' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + SORTED_CATS[c] + '</option>';
     }
     // Own fields (category / photo URL / description / notes) — the canonical picker
     // renders them in its extraHtml slot, revealed once the location
