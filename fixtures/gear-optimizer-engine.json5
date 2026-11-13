@@ -342,6 +342,19 @@
           cookware: ["suggest-cold-soak-jar"],
         },
       },
+      // Pack waterproofing is the second explicit replacement: the cover role
+      // is dropped and the liner role is answered by a refuse bag instead of
+      // the purpose-made liner (user request: "in ultralight mode do not
+      // recommend a water pack cover or waterproof pack liner, just a trash bag
+      // liner should be enough"). Excluding `cover` here also removes it from
+      // the requirement ladder, so the mode cannot ask for a role its own
+      // catalog refuses to offer.
+      Backpack: {
+        excludeLayers: ["cover"],
+        suggestionPicks: {
+          liner: ["suggest-trash-bag-liner"],
+        },
+      },
       // The phone USED to be demoted here (`Essentials: { demoteLayers:
       // ["phone"] }`), moving it out of `req` and into `optional` for
       // Ultralight. The intent was "offered, not required" — but no surface

@@ -915,8 +915,10 @@ despite the picker being kept. So the old gate removed a live axis and preserved
 a dead one. Both halves are now the engine's answer: Companion renders the full
 activity axis (per-activity columns and rows, exactly as Clothing does) and every
 category whose catalogue is uniformly `act: ["any"]` — Sleep, Essentials,
-Shelter, Cook & Hydration, Other and Backpack — collapses to the single 'any'
-pseudo-activity. `_categoryHasActivities` is DELETED, not corrected: its
+Shelter, Cook & Hydration and Other — collapses to the single 'any'
+pseudo-activity. Backpack is no longer in that list: its waterproof kit (pack
+liner, pack cover, ultralight trash-bag liner) is activity-pinned to
+hiking/walking, so the category now measures a live activity axis. `_categoryHasActivities` is DELETED, not corrected: its
 replacement, `_catHasActivityAxis(catKey)`, reads
 `GearKit.categoryAxisProfile(catKey).actVaries` and keeps no list.
 
