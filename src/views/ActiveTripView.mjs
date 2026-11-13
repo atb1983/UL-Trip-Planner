@@ -1991,7 +1991,7 @@ var AT_HERO_TEMPLATE = `
         <span class="predep-checks-chev" aria-hidden="true">▾</span>
       </button>
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
-        <span class="deploy-icon" aria-hidden="true">${(window.UL_ICONS || {}).svgRocket || '🚀'}</span>
+        <span class="deploy-icon" aria-hidden="true">${(window.UL_ICONS || {}).svgPlay || '▶'}</span>
         <span class="deploy-label" data-i18n="at.cta.startTrip">START TRIP (DEPART ON TRAIL)</span>
       </button>
       <!-- User request: the CONFIRM WEATHER BRIEFING CTA matches the hero
