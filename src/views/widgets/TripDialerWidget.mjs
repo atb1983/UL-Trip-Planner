@@ -5956,7 +5956,14 @@ function mountTripDialerWidget(slotEl, props) {
           if (list[i] && String(list[i].text || '').indexOf('documentation') !== -1) { exists = true; break; }
         }
         if (!exists) {
-          list.push({ text: '📋 ' + noteText, done: false, priority: 'medium' });
+          list.push({
+            id: 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            emoji: '📋',
+            text: noteText,
+            done: false,
+            priority: 'medium',
+            createdAt: new Date().toISOString()
+          });
           if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
             window.TripDialedStorage.set('td_notes', list);
           } else {
