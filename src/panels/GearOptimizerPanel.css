@@ -226,13 +226,23 @@
    hero; the outlined group reads as ONE control and matches the 📦 button it
    sits beside. */
 .gop-hero-segmented {
-  margin-top: 8px; padding: 2px; gap: 2px; border-radius: 8px;
+  margin-top: 8px; padding: 3px; gap: 4px; border-radius: 10px;
   background: transparent;
   border: 1px solid var(--gop-border-strong);
 }
 .gop-hero-segmented .gop-mode-btn {
   min-height: 34px; padding: 4px 10px; border-radius: 7px;
   font-size: 10.5px; font-weight: 800;
+  background: transparent;
+  border: 1px solid var(--gop-border);
+  color: var(--text-secondary, #9aa7b8);
+}
+.gop-hero-segmented .gop-mode-btn:hover {
+  border-color: var(--gop-border-strong);
+  background: rgba(255,255,255,0.03);
+}
+.gop-hero-segmented .gop-mode-btn.active {
+  background: rgba(255,255,255,0.04);
 }
 .gop-hero-segmented .gop-mode-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 @media (max-width: 760px) {
