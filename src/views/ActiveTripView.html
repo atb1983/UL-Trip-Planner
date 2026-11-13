@@ -4886,6 +4886,9 @@
        it on a phone, where the nowrap name/next ellipsize INSIDE the pill and
        overflow:hidden keeps that clipping in the pill's own box. */
     flex: 0 0 auto;
+    /* Stretch to the strip's height so the pill IS the row's height, not a
+       26px lozenge floating inside a 46px box. */
+    align-self: stretch;
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
@@ -4905,7 +4908,14 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
-  .ha-current-loc-pin { font-size: 12px; flex-shrink: 0; }
+  .ha-current-loc-pin {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    color: var(--accent, #06b6d4);
+    font-size: 12px;
+  }
+  .ha-current-loc-pin > svg { display: block; width: 12px; height: 12px; }
   .ha-current-loc-name {
     white-space: nowrap;
     overflow: hidden;
@@ -6448,6 +6458,13 @@
     margin-top: 10px;
     padding-top: 8px;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
+    /* ONE height for every control in this row (user request 2026-11: "make
+       sure the elements have the same height"): the hint strip was 32px, the
+       checks chip 44px and the CTA ~40px, so the three siblings sat on three
+       different heights with three different optical centres. 46px keeps the
+       44px touch target (the hint's own gear button owns one) plus the 1px
+       borders that box-sizing counts. */
+    --hf-ctl-h: 46px;
   }
   .hf-hint {
     display: flex;
@@ -6461,8 +6478,8 @@
        weights. A hairline surface at the same 9-11px radius the chip uses
        makes the footer read as one bar (user request: modernize the
        pre-departure strip / hint layout). */
-    padding: 5px 12px 5px 6px;
-    min-height: 32px;
+    padding: 0 12px 0 6px;
+    min-height: var(--hf-ctl-h);
     border-radius: 9px;
     border: 1px solid rgba(255, 255, 255, 0.07);
     background: rgba(255, 255, 255, 0.03);
@@ -6623,7 +6640,7 @@
     flex-shrink: 0;
     margin: 0;
     padding: 6px 11px;
-    min-height: 44px;
+    min-height: var(--hf-ctl-h);
     border-radius: 9px;
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.04);
@@ -6646,7 +6663,19 @@
     outline-offset: 2px;
   }
   .predep-checks-chip[hidden] { display: none; }
-  .predep-checks-ico { font-size: 13px; line-height: 1; }
+  .predep-checks-ico {
+    display: inline-grid;
+    place-items: center;
+    order: -1;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary, #cbd5e1);
+    font-size: 13px;
+    line-height: 1;
+  }
+  .predep-checks-ico > svg { display: block; width: 12px; height: 12px; }
   /* WHICH reviews are owed (see the markup): the chip named only their count,
      so a collapsed list left the pack/plan reviews looking missing. Set in the
      chip's uppercase, the open count's neutral beside it, and empty when
@@ -6802,7 +6831,7 @@
     width: 100%;
     margin: 0;
     padding: 9px 11px;
-    min-height: 44px;
+    min-height: var(--hf-ctl-h);
     border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-left: 3px solid rgba(239, 68, 68, 0.8);
@@ -6897,6 +6926,8 @@
      Sora 12px/850, 11px radius, glow + hover lift. */
   .hero-footer .btn-step-action {
     padding: 11px 22px;
+    /* Same control height as the hint strip and the checks chip. */
+    min-height: var(--hf-ctl-h);
     border-radius: 11px;
     font-family: var(--font-display, 'Sora', sans-serif);
     font-size: 12px;
@@ -6962,6 +6993,30 @@
     border-color: #f87171;
     box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
   }
+
+  /* ── Footer icon slots: stroke marks in tinted tiles ───────────────
+     The footer's glyphs were emoji at four different sizes (12/13/14px)
+     floating on the surface. Every slot is now a tile that owns the icon's
+     size and tint, and the mark is the canonical UL_ICONS stroke SVG — so the
+     hint, the chip, the CTA and the review rows all draw icons from one
+     family, and a red row's mark is red without a second rule. */
+  .hero-footer .deploy-icon,
+  .hero-footer .cta-ico {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.16);
+    color: inherit;
+  }
+  .hero-footer .deploy-icon > svg,
+  .hero-footer .cta-ico > svg { display: block; width: 14px; height: 14px; }
+  .hero-footer .hint-ico > svg { display: block; width: 12px; height: 12px; }
+  .hero-footer .predep-checks-row-ico { color: #fca5a5; }
+  .hero-footer .predep-checks-row-ico > svg { display: block; width: 15px; height: 15px; }
+  .hero-footer .hint-warn-btn.warn-amber .predep-checks-row-ico { color: #fcd34d; }
 
   /* ═══════════════════════════════════════════════════════════════
      WRAP HUB: HORIZONTAL 4-CARD ACTION STRIP (Expedition Finished)
