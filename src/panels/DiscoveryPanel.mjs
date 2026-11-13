@@ -1199,8 +1199,8 @@
 
     // Consistent with favourites edit: Delete (blackish) then Save for existing; Save for new.
     var actionButtonsHtml =
-      (!isNew ? '<button class="panel-btn panel-btn-danger disc-edit-delete-btn" id="disc-edit-delete" type="button">🗑️ Delete</button>' : '') +
-      '<button class="panel-btn-save" id="disc-edit-save" type="button">💾 Save</button>';
+      (!isNew ? '<button class="panel-btn panel-btn-danger disc-edit-delete-btn" id="disc-edit-delete" type="button"><span class="disc-inline-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrash || '') + '</span> Delete</button>' : '') +
+      '<button class="panel-btn-save" id="disc-edit-save" type="button"><span class="disc-inline-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgSave || (window.UL_ICONS || {}).svgCheck || '') + '</span> Save</button>';
 
     return S.buildEditFormLayout({
       isNew: isNew,
@@ -1224,25 +1224,26 @@
 
   function _buildDetailView(place) {
     var ico = CAT_EMOJI[place.category] || '🧭';
+    var icoSvg = ((window.UL_ICONS || {}).svgPin || (window.UL_ICONS || {}).svgCompass || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"></path><circle cx="12" cy="11" r="2.2"></circle></svg>');
     var imgSrc = place.image || _catImage(place.category, 0);
     var hasImg = imgSrc && imgSrc.indexOf('http') === 0;
 
     // Landscape image (uses Unsplash fallback if no explicit image). The
     // category badge overlays the image (per TODO: drop the separate
     // description thumbnail and keep the category on the image itself).
-    var catBadgeHtml = '<div class="disc-detail-img-cat">' + ico + ' ' + _esc(_catLabel(place.category || 'Location')) + '</div>';
+    var catBadgeHtml = '<div class="disc-detail-img-cat"><span class="disc-inline-ico" aria-hidden="true">' + icoSvg + '</span> ' + _esc(_catLabel(place.category || 'Location')) + '</div>';
     var imgHtml = hasImg
       ? '<div class="disc-detail-img" style="background-image:url(\'' + _escUrl(imgSrc) + '\')">' + catBadgeHtml + '</div>'
-      : '<div class="disc-detail-img disc-detail-img--gradient" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.08))">' + ico + catBadgeHtml + '</div>';
+      : '<div class="disc-detail-img disc-detail-img--gradient" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.08))"><span class="disc-detail-img-fallback" aria-hidden="true">' + icoSvg + '</span>' + catBadgeHtml + '</div>';
 
     var detailHtml = '<div class="disc-detail">' +
       imgHtml +
       // ── Header ──
       '<div class="disc-detail-header">' +
-        '<div class="disc-detail-ico">' + ico + '</div>' +
+        '<div class="disc-detail-ico" aria-hidden="true">' + icoSvg + '</div>' +
         '<div>' +
           '<div class="disc-detail-title">' + _esc(place.name) + '</div>' +
-          (place.region ? '<div class="disc-detail-region">📍 ' + _esc(place.region) + '</div>' : '') +
+          (place.region ? '<div class="disc-detail-region"><span class="disc-inline-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgPin || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"></path><circle cx="12" cy="11" r="2.2"></circle></svg>') + '</span> ' + _esc(place.region) + '</div>' : '') +
         '</div>' +
       '</div>' +
       // ── Stats: distance, category, lat, lon ──
@@ -1275,7 +1276,7 @@
         + '</div>' : '') +
       // ── Wikipedia link (when the backend enrichment found a page) ──
       (place.wikipedia && String(place.wikipedia).indexOf('http') === 0
-        ? '<a href="' + _esc(place.wikipedia) + '" target="_blank" rel="noopener noreferrer" class="disc-detail-wiki-link">📖 ' + _discT('panel.discovery.wikiLink', 'Wikipedia') + ': ' + _esc(place.name || '') + '</a>'
+        ? '<a href="' + _esc(place.wikipedia) + '" target="_blank" rel="noopener noreferrer" class="disc-detail-wiki-link"><span class="disc-inline-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBook || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5v16H7A2.5 2.5 0 0 0 4.5 21.5z"></path><path d="M7 3v16"></path></svg>') + '</span> ' + _discT('panel.discovery.wikiLink', 'Wikipedia') + ': ' + _esc(place.name || '') + '</a>'
         : '') +
       // ── Sticky actions bar (Plan Trip + Overflow Menu) ──
       '<div class="disc-detail-actions">' +
@@ -1309,7 +1310,7 @@
 
     window.globalRightInspector.openSubPanel('disc-detail', {
       title: place.name,
-      icon: CAT_EMOJI[place.category] || '🧭',
+      icon: ((window.UL_ICONS || {}).svgPin || (window.UL_ICONS || {}).svgCompass || icoSvg),
       props: { html: _buildDetailView(place), place: place }
     });
 
