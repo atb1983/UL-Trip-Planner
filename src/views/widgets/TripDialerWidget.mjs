@@ -3736,6 +3736,26 @@ function mountTripDialerWidget(slotEl, props) {
     var dashFeed = buildDashboardSuggestions(locale, draft);
     sugs = dashFeed.sugs;
   } else if (phase === 'prep') {
+    // serious_hazard_review: a hazard the Active Trip will not start without
+    // acknowledging. The readiness dial and the hero CTA already read this
+    // state (readCtaHazardMode → atHazardsNeedAcknowledgement), and the
+    // carousel used to open on packing/logistics while that was true — so the
+    // widget said "Gear Packing" next to a dial that said a serious hazard
+    // needed review (user request 2026-11: "if serious hazards that is the
+    // first suggestion we should show"). It also outranks everything in
+    // RULE_PRIORITIES below, so a later rule can never bury it again.
+    if (readCtaHazardMode().red && !isSuggestionDismissed('serious_hazard_review')) {
+      sugs.push({
+        cls: 'tp-sug-red', icon: _tpI('svgAlert', '🚩'), id: 'tp-sug-hazard-review',
+        title: _t(locale, 'dashboard.widget.tripDialer.titleHazardReview', 'Serious Hazards'),
+        html: _t(locale, 'dashboard.widget.tripDialer.sugHazardReview',
+          'Serious hazards need review before you can start. Confirm them in the forecast.'),
+        actionCls: 'tp-btn-action tp-btn-red',
+        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewHazards', 'Review Hazards'),
+        actionId: 'tp-act-hazard-review',
+        dismissId: 'tp-dsm-hazard-review', rule: 'serious_hazard_review'
+      });
+    }
     // start_time_passed: trip start date is in the past (startPassed
     // computed once above for both the countdown label + this suggestion)
     if (startPassed && !isSuggestionDismissed('start_time_passed')) {
@@ -4552,8 +4572,20 @@ function mountTripDialerWidget(slotEl, props) {
     _pushSkyOpportunities(locale, draft, wData, sugs);
   }
 
+  // A hazard card that is the ONLY suggestion must step aside: the tracker's
+  // What's-next red confirm row renders exactly when the feed is empty and
+  // owns this state there (one hazard prompt, never two). The card exists to
+  // outrank COMPETING suggestions — packing, logistics, advisories.
+  if (surface !== 'dashboard' && sugs.length === 1 && sugs[0].rule === 'serious_hazard_review') {
+    sugs = [];
+  }
+
   // Sort suggestions deterministically according to the priority matrix
   var RULE_PRIORITIES = {
+    // An unacknowledged serious hazard is the ONE thing that blocks the trip:
+    // the Active Trip's deploy gate stays red until it is reviewed, so its
+    // card is first and nothing may outrank it (user request 2026-11).
+    serious_hazard_review: 112,
     // Physical hazards first, advisories and logistics after (audit 2026-09
     // rebalance): the score advisory used to outrank a real freezing hazard,
     // and crew trivia outranked permits/prep.
@@ -6083,6 +6115,27 @@ function mountTripDialerWidget(slotEl, props) {
   // panel when the AT view isn't mounted.
   wireById('tp-act-freeze-review', function () {
     openHazardReview(slotEl, props, 'freezing_hazard');
+  });
+  // serious_hazard_review → the same canonical dialog. This card is NOT
+  // dismissed on open (unlike the freeze/rain/heat cards): opening the review
+  // is not the same as acknowledging it, and the card disappearing while the
+  // gate is still red would hide the one blocking step. It goes away by
+  // itself when the hazard state clears.
+  wireById('tp-act-hazard-review', function () {
+    var opened = false;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atReviewHazards === 'function') {
+        window.atReviewHazards();
+        opened = true;
+      }
+    } catch (_) {}
+    if (!opened && typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { window.globalOpenWidgetFullPanel('Forecast'); } catch (_) {}
+    }
+  });
+  wireById('tp-dsm-hazard-review', function () {
+    dismissSuggestionId('serious_hazard_review');
+    mountTripDialerWidget(slotEl, props);
   });
   // weather_shift serious rain → review + acknowledge via the AT's canonical
   // hazard dialog (same flow as freeze).

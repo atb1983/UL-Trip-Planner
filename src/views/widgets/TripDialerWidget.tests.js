@@ -1204,6 +1204,43 @@ async function runTests() {
       'stepping to next suggestion reveals gear suggestion from real unpacked checklist');
   });
 
+  await tester.group('an unacknowledged serious hazard is the FIRST suggestion', (t) => {
+    // User request 2026-11: when the Active Trip is holding the deploy gate
+    // for a hazard (atHazardsNeedAcknowledgement — the same seam the hero CTA
+    // and the readiness dial read), the carousel must open on that review, not
+    // on packing. Before this the feed had no hazard card at all.
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00:00Z', nights: 1 }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
+        td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' })
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
+
+    t.assert(slot._innerHTML.indexOf('tp-sug-hazard-review') !== -1,
+      'the hazard card renders when the Active Trip still needs an acknowledgement');
+    t.assert(slot._innerHTML.indexOf('tp-act-hazard-review') !== -1,
+      'its action is the canonical review, not a dismissal');
+    t.assert(/tp-sug-counter">1 of \d+/.test(slot._innerHTML),
+      'the carousel opens on it (position 1), ahead of packing and logistics');
+
+    // Resolved hazards must not leave a ghost card behind.
+    sb.sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
+    const slot2 = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
+    t.assert(slot2._innerHTML.indexOf('tp-sug-hazard-review') === -1,
+      'no hazard card once the hazard is acknowledged');
+  });
+
   await tester.group('the rain-shift card stands down once the planned departure has passed', (t) => {
     // User report: "Rain at 19:00 (75%). Shift earlier to avoid it." on a trip
     // whose departure hour had already gone by. The action is "shift
