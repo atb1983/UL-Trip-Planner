@@ -1659,7 +1659,19 @@ function _netSurfaceHtml() {
   const safeNetModeWifiLabel = esc(netT('shell.network.modeWifi', 'WiFi only'));
   const safeNetModeOfflineLabel = esc(netT('shell.network.modeOffline', 'Flight mode'));
   const safeNetConfigureLabel = esc(netT('shell.network.configure', 'Configure network'));
+  const safeNetCachedLabel = esc(netT('preferences.offlineCache.title', 'Cached data'));
   const pendingSync = _queueSnapshot().count;
+  const ico = (name) => {
+    const b = 'class="ul-ico-svg footer-net-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+    const p = {
+      wifi: '<path d="M5 9a10 10 0 0 1 14 0"></path><path d="M8.5 12.5a5 5 0 0 1 7 0"></path><path d="M12 16h.01"></path>',
+      mobile: '<rect x="8" y="3" width="8" height="18" rx="2"></rect><path d="M11 18h2"></path>',
+      plane: '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"></path>',
+      gear: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 0 1-4 0v-.1a1 1 0 0 0-.7-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 0 1 0-4h.1a1 1 0 0 0 .9-.7 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2h.1a1 1 0 0 0 .6-.9V4a2 2 0 0 1 4 0v.1a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1v.1a1 1 0 0 0 .9.6H20a2 2 0 0 1 0 4h-.1a1 1 0 0 0-.9.6z"></path>',
+      cache: '<ellipse cx="12" cy="5" rx="7" ry="3"></ellipse><path d="M5 5v6c0 1.7 3.1 3 7 3s7-1.3 7-3V5"></path><path d="M5 11v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"></path>'
+    };
+    return `<svg ${b}>${p[name] || ''}</svg>`;
+  };
   return `
         <span class="footer-net" id="footer-net">
           <button type="button" class="topbar-status-dot" id="footer-status-dot" data-status="${net.status}"
@@ -1690,25 +1702,32 @@ function _netSurfaceHtml() {
               <span class="footer-net-mode-label" data-i18n="shell.network.mode">${safeNetModeLabel}</span>
               <div class="footer-net-mode-seg" role="group" aria-label="${safeNetModeLabel}">
                 <button type="button" class="footer-net-mode-btn" data-net-mode="all" aria-pressed="true">
-                  <span aria-hidden="true">📶+📱</span>
+                  <span class="footer-net-mode-ico" aria-hidden="true">${ico('wifi')}<span class="footer-net-mode-plus">+</span>${ico('mobile')}</span>
                   <span data-i18n="shell.network.modeAll">${safeNetModeAllLabel}</span>
                 </button>
                 <button type="button" class="footer-net-mode-btn" data-net-mode="wifi" aria-pressed="false">
-                  <span aria-hidden="true">📶</span>
+                  <span class="footer-net-mode-ico" aria-hidden="true">${ico('wifi')}</span>
                   <span data-i18n="shell.network.modeWifi">${safeNetModeWifiLabel}</span>
                 </button>
                 <button type="button" class="footer-net-mode-btn" data-net-mode="offline" aria-pressed="false">
-                  <span aria-hidden="true">✈️</span>
+                  <span class="footer-net-mode-ico" aria-hidden="true">${ico('plane')}</span>
                   <span data-i18n="shell.network.modeOffline">${safeNetModeOfflineLabel}</span>
                 </button>
               </div>
             </div>
-            <button type="button" class="footer-net-config" data-net-config="true"
-              aria-label="${safeNetConfigureLabel}"
-              data-i18n-aria-label="shell.network.configure">
-              <span aria-hidden="true">⚙️</span>
-              <span data-i18n="shell.network.configure">${safeNetConfigureLabel}</span>
-            </button>
+            <div class="footer-net-actions">
+              <button type="button" class="footer-net-config" data-net-config="true"
+                aria-label="${safeNetConfigureLabel}"
+                data-i18n-aria-label="shell.network.configure">
+                <span class="footer-net-action-ico" aria-hidden="true">${ico('gear')}</span>
+                <span data-i18n="shell.network.configure">${safeNetConfigureLabel}</span>
+              </button>
+              <button type="button" class="footer-net-config footer-net-cache" data-net-cached="true"
+                aria-label="${safeNetCachedLabel}" title="${safeNetCachedLabel}">
+                <span class="footer-net-action-ico" aria-hidden="true">${ico('cache')}</span>
+                <span>${safeNetCachedLabel}</span>
+              </button>
+            </div>
           </div>
         </span>`;
 }
@@ -3651,8 +3670,34 @@ function globalMountFooter(container) {
           if (ev) ev.stopPropagation();
           _closeNetPopover();
           try {
-            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-              window.globalRightInspector.mountPanel('network-config');
+            var insp = window.globalRightInspector;
+            if (insp && typeof insp.mountPanel === 'function') {
+              insp.mountPanel('network-config');
+            } else if (insp && typeof insp.openSubPanel === 'function') {
+              insp.openSubPanel('network-config', { title: 'Network settings' });
+            } else if (typeof window.globalOpenPreferencesModal === 'function') {
+              window.globalOpenPreferencesModal('sec-plugins');
+            }
+          } catch (_) { /* best-effort */ }
+        });
+      }
+      const cacheBtn = container.querySelector('[data-net-cached]');
+      if (cacheBtn) {
+        cacheBtn.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          _closeNetPopover();
+          try {
+            var insp = window.globalRightInspector;
+            var html = (typeof window.renderOfflineCacheSubpanel === 'function')
+              ? window.renderOfflineCacheSubpanel() : '';
+            if (insp && typeof insp.openSubPanel === 'function') {
+              insp.openSubPanel('offline-cache', {
+                title: 'Cached data',
+                icon: '📶',
+                props: { html: html }
+              });
+            } else if (typeof window.globalOpenPreferencesModal === 'function') {
+              window.globalOpenPreferencesModal('preferences');
             }
           } catch (_) { /* best-effort */ }
         });
