@@ -664,6 +664,12 @@
 .gc-filter-item .gc-filter-chk { margin-left: 2px; }
 .gc-filter-chk { font-size: 12px; color: var(--text-tertiary, #64748b); }
 .gc-filter-item.active .gc-filter-chk { color: #fbbf24; }
+.gc-filter-name { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.gc-filter-name > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.gc-filter-ico { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.gc-filter-ico .ul-ico-svg, .gc-filter-ico svg { width: 14px; height: 14px; display: block; }
+.gc-filter-txt { min-width: 0; overflow-wrap: anywhere; }
+.gc-filter-pill .gc-filter-ico .ul-ico-svg, .gc-filter-pill .gc-filter-ico svg { width: 13px; height: 13px; }
 /* Carry / Worn / Consumable: ONE filter with three mutually exclusive
    choices, so it sits under its own divider and label instead of reading as
    three unrelated toggles. */
@@ -673,14 +679,15 @@
   font-size: 9px; font-weight: 800; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--text-tertiary, #64748b);
 }
-.gc-filter-class-opts { display: flex; gap: 4px; }
+.gc-filter-class-opts { display: flex; flex-wrap: wrap; gap: 4px; }
 .gc-filter-class-btn {
   flex: 1 1 0; min-width: 0; min-height: 30px;
   margin: 0 !important; width: auto !important; /* legacy button leaks */
-  padding: 3px 4px; border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 4px 6px; border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 7px; background: rgba(255, 255, 255, 0.03);
   color: var(--text-secondary, #9aa7b8);
-  font: inherit; font-size: 9.5px; font-weight: 800; white-space: nowrap;
+  font: inherit; font-size: 10px; font-weight: 800; white-space: normal; line-height: 1.2;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-align: center;
   cursor: pointer; transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
 }
 .gc-filter-class-btn:hover { color: var(--text-primary, #f8fafc); background: rgba(255, 255, 255, 0.07); }
