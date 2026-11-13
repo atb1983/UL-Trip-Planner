@@ -1040,12 +1040,46 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
           tdI18nText('designer.env.loc.missingTip', 'No forecast cached — tap Refresh to fetch it'));
       }
     }
+    // Build a combined place label for all trip locations in route order so the
+    // bar includes every location, not just the selected/first one.
+    var allLoc = loc || '—';
+    try {
+      if (typeof tdEnvLocOptions === 'function') {
+        var _locOpts = tdEnvLocOptions(state) || [];
+        if (_locOpts.length) {
+          var _byKey = {};
+          for (var _oi = 0; _oi < _locOpts.length; _oi++) _byKey[_locOpts[_oi].key] = _locOpts[_oi];
+          var _orderedKeys = [];
+          if (_byKey.origin) _orderedKeys.push('origin');
+          if (state && state.destinations && state.destinations.length) {
+            for (var _wi = 0; _wi < state.destinations.length; _wi++) {
+              var _wKey = 'destination-' + (_wi + 1);
+              if (_byKey[_wKey]) _orderedKeys.push(_wKey);
+            }
+          }
+          if (_byKey.destination) _orderedKeys.push('destination');
+          if (!_orderedKeys.length) {
+            for (var _ok = 0; _ok < _locOpts.length; _ok++) _orderedKeys.push(_locOpts[_ok].key);
+          }
+          var _names = [];
+          for (var _li = 0; _li < _orderedKeys.length; _li++) {
+            var _k = _orderedKeys[_li];
+            var _name = (typeof tdEnvSelectedLocLabel === 'function') ? tdEnvSelectedLocLabel(state, _k) : '';
+            if (!_name && _byKey[_k] && _byKey[_k].label) _name = String(_byKey[_k].label).replace(/^[^A-Za-z0-9À-ÿ]+\s*/, '').replace(/^[^—–-]+[—–-]\s*/, '');
+            if (_name) _names.push(_name);
+          }
+          if (_names.length) allLoc = _names.join(' → ');
+        }
+      }
+    } catch (_) { /* fallback to selected location */ }
+
     // A STATUS outranks the place in every mode ("No forecast yet" is why the
-    // strip is hidden), and it rides the place only when no chip states it.
+    // strip is hidden). Show all locations so the bar states the full route,
+    // not just the selected/first location.
     var freshTxt = label
-      ? (hasChoice ? label : (label + ' · ' + (loc || '—')))
-      : (hasChoice ? '' : (loc || '—'));
-    setFreshText(freshTxt, !!(loc && freshTxt && freshTxt !== '\u2014'));
+      ? (label + ' · ' + allLoc)
+      : allLoc;
+    setFreshText(freshTxt, !!(allLoc && freshTxt && freshTxt !== '\u2014'));
   }
 };
 
