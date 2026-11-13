@@ -1999,7 +1999,6 @@ var AT_HERO_TEMPLATE = `
            instead of the old cyan — the step reads as one continuous CTA.
            warn-red/warn-amber still override on advisories. -->
       <button type="button" class="btn-step-action amber confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm conditions briefing" data-i18n-aria-label="at.cta.confirmBriefingAria">
-        <span class="cta-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudSun || '✅'}</span>
         <span class="cta-label" data-i18n="at.cta.confirmBriefing">CONFIRM &amp; CONTINUE</span>
       </button>
       <button type="button" class="btn-step-action emerald confirm-cta confirm-gear" id="at-confirm-gear-cta" style="display:none;" title="Confirm gear packing" aria-label="Confirm gear packing" data-i18n-aria-label="at.cta.reviewGearAria" data-i18n-title="at.cta.reviewGearTitle">
