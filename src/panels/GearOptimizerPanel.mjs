@@ -4318,6 +4318,16 @@
   function _activityOptionsHtml() {
     var out = '';
     var order = (GK && GK.ACT_BASE_COLORS) ? Object.keys(GK.ACT_BASE_COLORS) : ['hiking', 'walk', 'running', 'cycling'];
+    // Display order requested: Walk, Hike, Cycle, Run (keep any others after).
+    var _pickerOrder = ['walk', 'hiking', 'cycling', 'running'];
+    var _pickerOrdered = [];
+    for (var _po = 0; _po < _pickerOrder.length; _po++) {
+      if (order.indexOf(_pickerOrder[_po]) !== -1) _pickerOrdered.push(_pickerOrder[_po]);
+    }
+    for (var _pr = 0; _pr < order.length; _pr++) {
+      if (_pickerOrdered.indexOf(order[_pr]) === -1) _pickerOrdered.push(order[_pr]);
+    }
+    order = _pickerOrdered;
     for (var a = 0; a < order.length; a++) {
       var meta = (GK && typeof GK.actMeta === 'function') ? GK.actMeta(order[a]) : null;
       if (!meta) {
@@ -6688,8 +6698,29 @@
     // the contract the engine's activity axis already states for this category
     // ("no activity chips") — the gate is read, not restated.
     var actAxisTrivial = !_activitiesPluginEnabled() || !_catHasActivityAxis(_activeCat);
-    for (var a = 0; !actAxisTrivial && a < _ACTS.length; a++) {
-      var ar = _ACTS[a];
+    // Display order requested for the activity filter chips: Walk, Hike,
+    // Cycle, Run (after "All Activities"). Keep any other tagged/custom
+    // activities after these in their existing axis order.
+    var _actsForChips = _ACTS;
+    if (!actAxisTrivial && _ACTS && _ACTS.length) {
+      var _gopActChipOrder = ['walk', 'hiking', 'cycling', 'running'];
+      var _gopActOrdered = [];
+      for (var _gao = 0; _gao < _gopActChipOrder.length; _gao++) {
+        for (var _gaf = 0; _gaf < _ACTS.length; _gaf++) {
+          if (_ACTS[_gaf] && _ACTS[_gaf].key === _gopActChipOrder[_gao]) { _gopActOrdered.push(_ACTS[_gaf]); break; }
+        }
+      }
+      for (var _gar = 0; _gar < _ACTS.length; _gar++) {
+        var _garSeen = false;
+        for (var _gac = 0; _gac < _gopActOrdered.length; _gac++) {
+          if (_gopActOrdered[_gac] === _ACTS[_gar]) { _garSeen = true; break; }
+        }
+        if (!_garSeen) _gopActOrdered.push(_ACTS[_gar]);
+      }
+      _actsForChips = _gopActOrdered;
+    }
+    for (var a = 0; !actAxisTrivial && a < _actsForChips.length; a++) {
+      var ar = _actsForChips[a];
       var arStyle = ar.color ? ' style="--act-c:' + _escAttr(ar.color) + '"' : '';
       actsChips += '<button type="button" class="gc-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(ar.label) + ' <span class="gc-chip-cnt">' + (actCounts.buckets[ar.key] || 0) + '</span></button>';
     }
