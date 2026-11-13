@@ -2548,3 +2548,8 @@
   font-family: inherit; transition: all 0.15s ease;
 }
 .mp-transport-dialog-cancel:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+
+
+/* Inline stroke SVG chrome icons */
+.mp-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
+.mp-popover-item .mp-svg,.mp-header-title .mp-svg{margin-right:2px}

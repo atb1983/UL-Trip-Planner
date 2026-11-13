@@ -60,7 +60,12 @@ import {
       list: '<path d="M9 6h11"></path><path d="M9 12h11"></path><path d="M9 18h11"></path><path d="M4 6h.01"></path><path d="M4 12h.01"></path><path d="M4 18h.01"></path>',
       warning: '<path d="M12 4 3.5 19h17L12 4z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path>',
       pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
-      route: '<path d="M4 19c4-2 4-10 8-12s4 8 8 10"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="6" r="2"></circle>'
+      route: '<path d="M4 19c4-2 4-10 8-12s4 8 8 10"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="6" r="2"></circle>',
+      upload: '<path d="M12 17V5"></path><path d="m7 10 5-5 5 5"></path><path d="M5 21h14"></path>',
+      external: '<path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path>',
+      globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path>',
+      broom: '<path d="M3 21h6"></path><path d="M6 21l6-10"></path><path d="m11 12 5 3 4-8-6 1-3 4z"></path>',
+      trail: '<circle cx="5" cy="18" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="6" r="2"></circle><path d="M6.7 16.7 10.3 13.3"></path><path d="M13.7 10.7 17.3 7.3"></path>'
     };
     if (p[name]) return '<svg ' + b + '>' + p[name] + '</svg>';
     return fallback || '';
@@ -1745,7 +1750,7 @@ import {
     // Header
     h += '<div class="mp-header">'
       + '<div class="mp-header-title">'
-      + '<span aria-hidden="true">🌍</span> <span data-i18n="panel.map.title">MAP</span>'
+      + '<span aria-hidden="true">' + _mpSvg('globe','🌍') + '</span> <span data-i18n="panel.map.title">MAP</span>'
       // A viewer announces itself with an ELEMENT, not a CSS ::after: this is
       // copy, so it exists in both locales (a pseudo-element could only ever
       // say "VIEW ONLY"). It matters more now that every condensed card
@@ -1812,8 +1817,8 @@ import {
       // unwanted: the importer's confirm handler assigns _panelState.waypoints
       // outright, so a viewer that could reach it would overwrite the trip
       // route it was handed.
-      + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute">📥 Import</div>')
-      + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export</div>'
+      + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute"><span aria-hidden="true">' + _mpSvg('upload','📥') + '</span> Import</div>')
+      + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx"><span aria-hidden="true">' + _mpSvg('download','📤') + '</span> Export</div>'
       // Offline map: same warm/check/clear path as Saved Routes, scoped to the
       // route being edited here. Label flips to "💾 Cached (click to delete)"
       // when the waypoint bbox is already in the REAL SW tile cache (refreshed
@@ -1836,12 +1841,12 @@ import {
       // out of a viewer's menu — as does everything above it that writes
       // (Import, Download map); what a viewer keeps is Export and the
       // open-elsewhere links, which read.
-      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
-      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
+      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail"><span aria-hidden="true">' + _mpSvg('trail','📍') + '</span> GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
+      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear"><span aria-hidden="true">' + _mpSvg('broom','🧹') + '</span> Clear trail</div>' : '')
       // The recorded breadcrumb as a GPX track. Same DEV+editor gate as the
       // recorder above it: only that toggle puts fixes in td_gps_breadcrumbs,
       // so an export offered without it would be a permanently empty item.
-      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailExport">📍 Export trail</div>' : '')
+      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailExport"><span aria-hidden="true">' + _mpSvg('trail','📍') + '</span> Export trail</div>' : '')
       // A viewer has no pinned Create/Save CTA (see .mp-actions-pin). Map view
       // is view-only, so it does not offer a plan-trip handoff either.
       // Divider between the route-owning actions and the "open elsewhere"
@@ -1849,8 +1854,8 @@ import {
       // Export button moved into this menu, which left the items reading as
       // one flat list.
       + '<div class="mp-popover-separator" role="separator"></div>'
-      + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
-      + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap">🌍 See on OpenStreetMap</div>'
+      + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps"><span aria-hidden="true">' + _mpSvg('external','🌍') + '</span> See on Google Maps</div>'
+      + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap"><span aria-hidden="true">' + _mpSvg('external','🌍') + '</span> See on OpenStreetMap</div>'
       + '</div></div>')
 
       + '</div>' // .mp-header-toolbar
