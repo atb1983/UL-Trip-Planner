@@ -2401,7 +2401,7 @@
       // The canonical bottom CTA (#gc-open-full) opens the full panel where
       // adding/importing lives.
       html += '<div class="gc-empty">'
-        + '<div class="gc-empty-ico">📦</div>'
+        + '<div class="gc-empty-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBox || '📦') + '</div>'
         + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
         + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescCondensed', 'Start building your Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.') + '</p>'
         + '</div>';
@@ -2481,7 +2481,7 @@
         + '<div class="ov-divider"></div>'
         + '<button class="ov-action gc-ov-reco" role="menuitem" title="' + _t('panel.gearCloset.recoTitle', 'Summary of your closet — coverage, gaps, duplicates &amp; things to sell') + '">' + _t('panel.gearCloset.reco', '📊 Trip Dialer Recommendations') + '</button>'
         + '<div class="ov-divider"></div>'
-        + '<button class="ov-action gc-ov-import" role="menuitem">' + _t('panel.gearCloset.importData', '📥 Import Data') + '</button>'
+        + '<button class="ov-action gc-ov-import" role="menuitem"><span class="gc-btn-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgImport || '📥') + '</span> ' + _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '') + '</button>'
         + '<button class="ov-action gc-ov-export" role="menuitem">' + _t('panel.gearCloset.exportData', '📤 Export Data') + '</button>' + '</div>'
         + '</div>'
         + '</div>'
@@ -2734,24 +2734,25 @@
 
     } else {
       // Empty full view
+      var _gcIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
       html += '<div class="gc-empty">'
-        + '<div class="gc-empty-ico">📦</div>'
+        + '<div class="gc-empty-ico" aria-hidden="true">' + (_gcIcons.svgBox || '📦') + '</div>'
         + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
         + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescFull', 'Start building your Gear Closet. Add items manually, or load data from a CSV file or the pre-populated defaults.') + '</p>'
         + '<div class="gc-empty-actions">'
         // The glyph is a TEXT plus in a span, not the emoji ➕ the label carries:
         // an emoji keeps its own colour, so the button could never paint it white
         // (user request). The span is `aria-hidden` — "Add New Item" is the name.
-        + '<button type="button" class="btn-can btn-can--primary gc-empty-add"><span class="gc-empty-add-ico" aria-hidden="true">＋</span> ' + _t('panel.gearCloset.addNewItem', 'Add New Item').replace(/^➕\s*/, '') + '</button>'
+        + '<button type="button" class="btn-can btn-can--primary gc-empty-add"><span class="gc-empty-add-ico" aria-hidden="true">' + (_gcIcons.svgPlus || '＋') + '</span> ' + _t('panel.gearCloset.addNewItem', 'Add New Item').replace(/^➕\s*/, '') + '</button>'
         + '<div class="gc-empty-actions-row">'
-        + '<button type="button" class="btn-can gc-ov-import">' + _t('panel.gearCloset.importData', '📥 Import Data') + '</button>'
+        + '<button type="button" class="btn-can gc-ov-import"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgImport || '📥') + '</span> ' + _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '') + '</button>'
         // EMPTY state offers the DEFAULTS, not the Optimizer (user request: "here
         // instead of Optimizer we could show the load default recommended
         // data"). An Optimizer over zero items has nothing to weigh, while the
         // starter catalog is exactly what an empty closet is missing. The
         // ⚖️ switch keeps its home in the hero above, where items exist and the
         // comparison means something.
-        + '<button type="button" class="btn-can gc-empty-defaults" title="' + _t('panel.gearCloset.loadDefaultsTitle', 'Load the pre-populated gear list into your closet') + '">' + _t('panel.gearCloset.loadDefaults', '🧰 Load defaults') + '</button>'
+        + '<button type="button" class="btn-can gc-empty-defaults" title="' + _t('panel.gearCloset.loadDefaultsTitle', 'Load the pre-populated gear list into your closet') + '"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgSparkle || '🧰') + '</span> ' + _t('panel.gearCloset.loadDefaults', 'Load defaults').replace(/^🧰\s*/, '') + '</button>'
         + '</div>'
         + '</div></div>';
     }
