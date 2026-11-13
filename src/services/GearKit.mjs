@@ -1566,6 +1566,17 @@ var STRATEGY_CATEGORY_POLICY = {
       excludeLayers: ['stove', 'winter-fuel'],
       suggestionPicks: { cookware: ['suggest-cold-soak-jar'] }
     },
+    // Pack waterproofing is the other explicit replacement: the cover role is
+    // dropped outright, and the liner role is answered by a refuse bag rather
+    // than the purpose-made liner (user request: "in ultralight mode do not
+    // recommend a water pack cover or waterproof pack liner, just a trash bag
+    // liner should be enough"). Excluding `cover` here also removes it from the
+    // requirement ladder (`requiredLayersForMode` applies this list), so the
+    // mode never asks for a role its own catalog refuses to offer.
+    'Backpack': {
+      excludeLayers: ['cover'],
+      suggestionPicks: { liner: ['suggest-trash-bag-liner'] }
+    },
     /* `keepShapeLayers` — the shape adds this mode still takes.
        A shape ADD is the night's comfort gear (a static layer, something to
        sleep in), and Ultralight skips them because sleeping in what you wore is
@@ -2007,7 +2018,7 @@ function weatherSeverity(raw, tempLow) {
 // override with subtly different triggers). rain/snow force the shell (+
 // gloves + headwear at freezing-cold bands); wind forces the shell through
 // mild bands. Non-Clothing categories are weather-independent (base spec).
-function requiredLayersForBand(catKey, tempKey, weather, uvi) {
+function requiredLayersForBand(catKey, tempKey, weather, uvi, activity) {
   var base = requiredLayers(catKey, tempKey);
   var req = base.req.slice();
   var reasons = {};
@@ -2047,8 +2058,14 @@ function requiredLayersForBand(catKey, tempKey, weather, uvi) {
   // and the probability tier (40%) reach it through one verdict rather than
   // two drifting ones — a liner is what a soaked pack needs either way.
   var linerToken = normWeather(weather, null);
+  // …and only for the activities the catalog scores for it: hiking always,
+  // walking when the forecast is wet (user request). At critical precipitation
+  // both are wet by definition, so the pair above is the whole condition; a
+  // ride or a run is not asked for pack waterproofing at all.
+  var packAct = actForCatalog(activity);
   if (catKey === 'Backpack' && weatherSeverity(weather) === 'critical'
-      && (linerToken === 'rain' || linerToken === 'snow')) {
+      && (linerToken === 'rain' || linerToken === 'snow')
+      && (packAct === 'hiking' || packAct === 'walk')) {
     // The liner and the cover are the PACK's answer to a soaked pack, so they
     // are required through the Backpack category that owns them (user request:
     // Pack / Pack Liner / Waterproof Cover). Both roles are pushed together:
@@ -2138,7 +2155,7 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, 
       optionalTiers: memoHit.optionalTiers || {}
     };
   }
-  var base = requiredLayersForBand(catKey, tempKey, weather, uvi);
+  var base = requiredLayersForBand(catKey, tempKey, weather, uvi, activity);
   var m = String(mode || '').toLowerCase().trim();
   var policy = strategyCategoryPolicy(m, catKey, hotMeals);
   var req = base.req.slice();
@@ -2150,9 +2167,9 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, 
   // The SHAPE trim runs on every mode, and it runs AFTER the mode trim: a day
   // trip has no kitchen whether you asked for Recommended or Ultralight, and a
   // role the mode already dropped must not come back through the shape.
-  // `activity` is accepted and deliberately NOT consulted: the ladder grades a
-  // trip by band, weather and mode, and the shape's role list is a property of
-  // the trip's LENGTH, not of what the user is doing today.
+  // The shape's role list is a property of the trip's LENGTH, not of what the
+  // user is doing today — `requiredLayersForBand` consults `activity` only for
+  // the pack waterproofing, the one role the catalog scopes by activity.
   var shapeTrim = shapeTrimmedLayers(shape, catKey);
   if (shapeTrim.length) {
     req = req.filter(function (layer) { return shapeTrim.indexOf(layer) === -1; });
@@ -2297,6 +2314,22 @@ function suggestMatchesWeather(item, weather) {
   return item.weather.indexOf(normWeather(weather)) !== -1;
 }
 
+// The per-ACTIVITY half of the weather gate. `weather` says "this row only
+// exists in rain"; `activityWeather` says "and only for THESE activities does
+// that apply". The waterproof pack kit is hiking kit: it is offered on a hike
+// whatever the forecast, and on a walk only when the forecast is wet (user
+// request). An activity the map does not name has no extra gate. A caller
+// with no forecast keeps the row out, the same fail-closed rule
+// `suggestMatchesWeather` applies.
+function suggestMatchesActivityWeather(item, actKey, weather) {
+  var gate = item && item.activityWeather;
+  if (!gate) return true;
+  var allowed = gate[actKey];
+  if (!allowed || !allowed.length) return true;
+  if (weather == null || weather === '') return false;
+  return allowed.indexOf(normWeather(weather)) !== -1;
+}
+
 // The projection cache.
 //
 // WHY IT EXISTS: `suggestFor` and `requiredLayersForMode` are pure functions of
@@ -2398,6 +2431,7 @@ function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
     // added an item to every day-shaped surface.
     if (!suggestMatchesShape(item, shape)) continue;
     if (!suggestMatchesWeather(item, weather)) continue;
+    if (!suggestMatchesActivityWeather(item, actKey, weather)) continue;
     // SEVERE weather promotes the shell ANSWER without changing what the
     // ladder requires. The fixture already says so in two rules —
     // `rain.critical.shell` ("full technical waterproof shell") and
@@ -3520,18 +3554,22 @@ var SUGGEST = {
     // "never recommend what you own" is the more valuable half to keep intact.
     { name: 'Daypack 20–25 L', icon: '🎒', layer: 'carry', wt: '450 g',  temp: ['any'], act: ['any'], shapes: ['day'] },
     { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
-    // The pack's waterproofing lives with the pack now (user request: the
-    // Backpack category owns Pack / Pack Liner / Waterproof Cover). It used to
-    // sit under Essentials, which is where "an owned liner answers the wet
-    // requirement" came from — but a liner is something you put IN the pack,
-    // and filing it beside the map and first-aid kit hid it from the group
-    // whose column it fills. Same severity gate as before: a liner only earns
-    // its 45 g when the pack is likely to be soaked.
-    { name: 'Waterproof Pack Liner', icon: '🧳', layer: 'liner', wt: '45 g', temp: ['any'], act: ['any'], weather: ['rain', 'snow'], severeOnly: true },
+    // The pack's waterproofing lives with the pack (user request: the Backpack
+    // category owns Pack / Pack Liner / Waterproof Cover). It is HIKING kit
+    // (user request): offered on every hike, and on a walk only when the
+    // forecast is wet — a ride or a run is never handed one. `activityWeather`
+    // is the per-activity half of the weather gate; the requirement ladder
+    // reads the same pair (see `requiredLayersForBand`).
+    { name: 'Waterproof Pack Liner', icon: '🧳', layer: 'liner', wt: '45 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { walk: ['rain', 'snow'] }, tags: ['waterproof'] },
     // The cover is the OUTSIDE half of the same answer — the alternative a
     // reader picks instead of (or beside) a liner. Its own role so it can be
     // advised without competing with the liner for one column.
-    { name: 'Waterproof Pack Cover', icon: '🌧️', layer: 'cover', wt: '90 g', temp: ['any'], act: ['any'], weather: ['rain', 'snow'], severeOnly: true }
+    { name: 'Waterproof Pack Cover', icon: '🌧️', layer: 'cover', wt: '90 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { walk: ['rain', 'snow'] }, tags: ['waterproof'] },
+    // Ultralight does not carry purpose-made pack waterproofing: a refuse bag
+    // IS the liner (user request: "just a trash bag liner should be enough").
+    // The mode's policy picks this row for `liner` and drops `cover` entirely,
+    // so neither the plan nor the catalog asks for the heavier kit.
+    { id: 'suggest-trash-bag-liner', name: 'Trash Bag Liner', icon: '🗑️', layer: 'liner', wt: '20 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { walk: ['rain', 'snow'] }, strategies: ['ultralight'], tags: ['waterproof'] }
   ],
   'Essentials': [
     { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], recommended: true },

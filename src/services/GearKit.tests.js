@@ -234,16 +234,18 @@ function run() {
     .filter((s) => s.layer === 'shell').map((s) => s.name);
   assert.ok(heavyShells.indexOf('Full Technical Shell') !== -1 && heavyShells.indexOf('Rain Shell') === -1,
     `heavy rain promotes the shell answer (got ${heavyShells.join(', ') || 'none'})`);
-  // The pack liner is the companion answer to that shell, and it only earns
-  // its weight in critical weather.
-  // The liner lives in the category that owns the pack (user request), so the
+  // The pack liner is HIKING kit (user request): offered on every hike, and on
+  // a walk only when the forecast is wet — so it is no longer a critical-
+  // weather promo. The liner lives in the category that owns the pack, so the
   // wet-weather requirement and its catalog row share one home.
-  const liner = (w) => k.suggestFor('Backpack', 'range8_12', 'hiking', 'recommended', 'day', w)
+  const liner = (act, w) => k.suggestFor('Backpack', 'range8_12', act, 'recommended', 'day', w)
     .filter((s) => /liner/i.test(s.name)).length;
-  assert.equal(liner(heavy), 1, 'heavy rain offers the waterproof pack liner');
-  assert.equal(liner({ precipMm: 0.4, rainPercent: 25 }), 0,
-    'a light-rain forecast does not add the liner');
-  assert.equal(liner('clear'), 0, 'a clear day does not add the liner');
+  assert.equal(liner('hiking', heavy), 1, 'heavy rain offers the waterproof pack liner');
+  assert.equal(liner('hiking', { precipMm: 0.4, rainPercent: 25 }), 1,
+    'a hike is offered it whatever the forecast');
+  assert.equal(liner('hiking', 'clear'), 1, '…including a clear day');
+  assert.equal(liner('walk', 'clear'), 0, 'a dry walk is not');
+  assert.equal(liner('walk', { precipMm: 0.4, rainPercent: 25 }), 1, 'a wet walk is');
 
   // ── requiredLayersForBand: the weather-adjusted spec both surfaces use ──
   const base5 = k.requiredLayersForBand('Clothing', 'range5_8', 'clear');
@@ -779,7 +781,10 @@ function run() {
       'Essentials': { isKit: true, baseRoles: 6, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
       'Companion': { isKit: false, baseRoles: 2, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: true, declaresActivityAxis: true },
       'Other': { isKit: true, baseRoles: 1, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
-      'Backpack': { isKit: true, baseRoles: 1, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
+      // Backpack gained an activity axis with the waterproof pack kit: its
+      // liner/cover rows are hiking kit and walking-in-rain kit, so the catalog
+      // now pins three of its rows to activities.
+      'Backpack': { isKit: true, baseRoles: 1, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: true, declaresActivityAxis: true },
     };
     for (const cat of Object.keys(PROFILE_TABLE)) {
       const want = PROFILE_TABLE[cat];
@@ -801,6 +806,8 @@ function run() {
       'Companion pins 3 of its 6 catalog rows to activities (the live axis the old gate removed)');
     assert.equal(k.categoryAxisProfile('Essentials').actVariedRows, 0,
       'Essentials pins none (the dead axis the old gate preserved)');
+    assert.equal(k.categoryAxisProfile('Backpack').actVariedRows, 3,
+      'Backpack pins its waterproof kit rows (liner, cover, ultralight trash bag) to hiking/walking');
     // The declared and measured halves agree — the same contract `--check`
     // enforces, asserted on the engine side so a divergence fails here too.
     for (const cat of Object.keys(PROFILE_TABLE)) {
@@ -2964,6 +2971,48 @@ function run() {
     assert.ok(sun.sunriseMin !== null && sun.sunsetMin !== null,
       'sunWindowMinutes reads ' + JSON.stringify(Object.keys(shape)) + ' (got ' + JSON.stringify(sun) + ')');
   }
+
+  // ── Waterproof pack kit is HIKING kit ─────────────────────────────────────
+  // User request: "recommend waterproof pack liner or and waterproof pack cover
+  // only for hiking, and do it for walking only if it rains" + "in ultralight
+  // mode do not recommend a water pack cover or waterproof pack liner, just a
+  // trash bag liner should be enough".
+  const packKit = (activity, mode, weather) => k
+    .suggestFor('Backpack', 'range8_12', activity, mode, 'overnight', weather)
+    .map((row) => row.name);
+  const dryHike = packKit('hiking', 'recommended', null);
+  assert.ok(dryHike.indexOf('Waterproof Pack Liner') !== -1,
+    'a hike is offered the waterproof pack liner (dry forecast included)');
+  assert.ok(dryHike.indexOf('Waterproof Pack Cover') !== -1,
+    '…and the waterproof pack cover');
+  assert.equal(packKit('walk', 'recommended', null).indexOf('Waterproof Pack Liner'), -1,
+    'a dry walk is not offered pack waterproofing');
+  const wetWalk = packKit('walk', 'recommended', 'rain');
+  assert.ok(wetWalk.indexOf('Waterproof Pack Liner') !== -1
+    && wetWalk.indexOf('Waterproof Pack Cover') !== -1,
+    'a wet walk is');
+  assert.equal(packKit('cycling', 'recommended', 'rain').indexOf('Waterproof Pack Liner'), -1,
+    'a ride is never offered it, however wet');
+  const ulKit = packKit('hiking', 'ultralight', 'rain');
+  assert.equal(ulKit.indexOf('Waterproof Pack Liner'), -1,
+    'ultralight drops the purpose-made liner');
+  assert.equal(ulKit.indexOf('Waterproof Pack Cover'), -1,
+    '…and the cover');
+  assert.ok(ulKit.indexOf('Trash Bag Liner') !== -1,
+    'a refuse bag is the ultralight liner');
+  assert.equal(packKit('hiking', 'recommended', 'rain').indexOf('Trash Bag Liner'), -1,
+    'while the heavier modes keep the waterproof liner');
+  // The plan may not REQUIRE a role the mode's own catalog refuses to offer.
+  const heavyRain = { precipMm: 12, rainPercent: 10 };
+  const ulReq = k.requiredLayersForMode('Backpack', 'range8_12', heavyRain, 'ultralight', 'overnight', 'hiking');
+  const recReq = k.requiredLayersForMode('Backpack', 'range8_12', heavyRain, 'recommended', 'overnight', 'hiking');
+  assert.equal(ulReq.req.indexOf('cover'), -1, 'ultralight does not require a cover');
+  assert.ok(recReq.req.indexOf('cover') !== -1, 'recommended still does at critical rain');
+  assert.equal(k.requiredLayersForMode('Backpack', 'range8_12', heavyRain, 'recommended', 'overnight', 'cycling').req.indexOf('liner'), -1,
+    'a ride is not required to carry pack waterproofing');
+  const linerRow = k.SUGGEST.Backpack.find((row) => row.name === 'Waterproof Pack Liner');
+  assert.ok(linerRow && Array.isArray(linerRow.tags) && linerRow.tags.indexOf('waterproof') !== -1,
+    'the waterproof rows carry the waterproof tag the seeded closet inherits');
 
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan + dark-window contract verified)`);
 }

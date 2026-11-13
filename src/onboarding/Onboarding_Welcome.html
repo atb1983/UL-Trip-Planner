@@ -1788,7 +1788,10 @@
           url: '',
           quantity: 1,
           markedAsWeightType: 0,
-          tags: ['sample']
+          // Catalog tags travel with the row (`waterproof` on the pack kit), so
+          // the seeded closet can be filtered and read like the catalog. The
+          // `sample` tag stays first: removal and the one-pass heals key on it.
+          tags: ['sample'].concat(Array.isArray(entry.tags) ? entry.tags : [])
         });
       });
     });
