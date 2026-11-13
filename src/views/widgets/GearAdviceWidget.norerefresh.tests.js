@@ -938,6 +938,35 @@ async function runTests() {
     // invent an empty swap block under the empty state.
     const bare = sandbox.sb.buildGearPackAdviceHtml(model({ starters: [], swaps: [] }));
     t.assert(bare.indexOf('gpa-swaps') === -1, 'an empty scan prints no swap block');
+
+    // …and the two must not CONTRADICT each other. Every row ticked with a swap
+    // still on offer printed "Nothing left to pack" directly under the swap
+    // rows (user report: "if we are showing lighter swaps, we don't need to show
+    // that nothing left to pack"). "Nothing worth swapping" under those same
+    // rows is the same claim and is suppressed with it.
+    const allTickedWithSwap = sandbox.sb.buildGearPackAdviceHtml(model({
+      mode: 'ultralight',
+      starters: [],
+      progress: { packed: 1, total: 1, pct: 100 },
+      packable: { total: 1, remaining: 0 },
+    }));
+    t.assert(allTickedWithSwap.indexOf('gpa-block gpa-swaps') !== -1
+      && allTickedWithSwap.indexOf('gpa-done') === -1,
+      'a fully ticked pack with a swap on offer drops "Nothing left to pack"');
+    t.assert(allTickedWithSwap.indexOf('Nothing worth swapping') === -1,
+      'and does not replace it with "Nothing worth swapping" under the same rows');
+
+    // The completion is still the card's sentence when the scan finds nothing —
+    // the guard is about the block on screen, not about hiding the state.
+    const allTickedNoSwap = sandbox.sb.buildGearPackAdviceHtml(model({
+      mode: 'ultralight',
+      starters: [],
+      swaps: [],
+      progress: { packed: 1, total: 1, pct: 100 },
+      packable: { total: 1, remaining: 0 },
+    }));
+    t.assert(allTickedNoSwap.indexOf('gpa-done') !== -1,
+      'with no swaps on offer the completion still renders');
   });
 
   await tester.group('the empty pack states the count the button PACKS, not the pack universe', (t) => {

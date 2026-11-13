@@ -1398,6 +1398,12 @@ function _packAllButtonHtml(opts) {
  */
 function _allAddedHtml(m, opts) {
   if (!m || m.mode === 'manual' || m.needsForecast) return '';
+  // A card that is OFFERING a swap is not done talking. Every row can be ticked
+  // and there still be a change worth making, and the completion printed under
+  // the swap rows contradicted them (user report: "if we are showing lighter
+  // swaps, we don't need to show that nothing left to pack"). The swaps block
+  // above already carries the card's message, so this says nothing.
+  if (opts && opts.haveSwaps) return '';
   if ((m.starters || []).length) return '';
   // An empty pack is the EMPTY state's business, not this one's — "pack them
   // all" over nothing packed is a suggestion, not the completion it claims.
@@ -1785,7 +1791,10 @@ function _gpaBodyHtml(m) {
   // engine's own comparison, not something this block may swallow. It cannot
   // coincide with `starters` — it only renders when the list is empty — so the
   // two never stack.
-  var allAdded = _allAddedHtml(m, { primary: !deltaApplies });
+  // `haveSwaps` is the markup actually being printed, not the raw list: when the
+  // scan yields no block there is nothing to contradict, and the completion is
+  // the card's only remaining sentence.
+  var allAdded = _allAddedHtml(m, { primary: !deltaApplies, haveSwaps: !!swaps });
   if (packed <= 0) {
     // The empty state is its OWN copy, not the hero's count restated: the card
     // must never repeat "1/16 packed" (plan §5). With starter chips the copy has
@@ -1883,7 +1892,10 @@ function _gpaBodyHtml(m) {
     // verdict is information — "they pick the same items" — and only the
     // completion line is noise. With no comparison at all there is nothing left
     // to say once the list is covered.)
-    var covered = !m.delta && !starters && !allAdded && !swaps;
+    // A visible Lighter swaps list also falsifies "Nothing worth swapping", the
+    // same way it falsified the completion above — the box is not printed under
+    // rows that contradict it.
+    var covered = !m.delta && !starters && !allAdded;
     body = starters + swaps + allAdded + (covered ? '' : ('<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.setTitle', 'Nothing worth swapping')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.setHint',
