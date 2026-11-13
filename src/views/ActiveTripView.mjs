@@ -9343,6 +9343,10 @@ function atOpenLockedStepModal(step) {
           icon: '📋',
           title: 'Briefing details',
           fullscreen: true,
+          // Always fullscreen (user request): the header offers no toggle,
+          // so a persisted `smc-fs-` choice or a stray click cannot shrink
+          // the details surface. Close/back remain the exits.
+          lockedFullscreen: true,
           localMount: true,
           bodyHtml: body
         });
@@ -9385,6 +9389,7 @@ function atOpenLockedStepModal(step) {
         icon: '\u26C5',
         title: 'Conditions Briefing',
         fullscreen: true,
+        lockedFullscreen: true,
         localMount: true,
         bodyHtml: body
       });
