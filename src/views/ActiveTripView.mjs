@@ -1933,7 +1933,7 @@ var AT_HERO_TEMPLATE = `
            Review gear pack action is still owed (atFooterReviewPending). -->
       <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
            aria-label="Current location — open place details" data-i18n-aria-label="at.currentLoc.aria">
-        <span class="ha-current-loc-pin" aria-hidden="true">📍</span>
+        <span class="ha-current-loc-pin" aria-hidden="true">${(window.UL_ICONS || {}).svgPin || '📍'}</span>
         <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
         <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
         <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next" hidden></span>
@@ -1973,7 +1973,7 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="predep-checks-chip" id="at-predep-checks-chip" hidden
               aria-expanded="false" aria-controls="at-predep-checks-panel"
               aria-label="Pre-departure checks" data-i18n-aria-label="at.footer.checksAria">
-        <span class="predep-checks-ico" aria-hidden="true">📋</span>
+        <span class="predep-checks-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCheck || '📋'}</span>
         <span class="predep-checks-label" data-i18n="at.footer.checks">Pre-departure checks</span>
         <!-- WHICH reviews are owed, named on the chip itself (user report:
              "the gear pack review or the meals planner review warnings are now
@@ -1991,7 +1991,7 @@ var AT_HERO_TEMPLATE = `
         <span class="predep-checks-chev" aria-hidden="true">▾</span>
       </button>
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
-        <span class="deploy-icon" aria-hidden="true">🚀</span>
+        <span class="deploy-icon" aria-hidden="true">${(window.UL_ICONS || {}).svgRocket || '🚀'}</span>
         <span class="deploy-label" data-i18n="at.cta.startTrip">START TRIP (DEPART ON TRAIL)</span>
       </button>
       <!-- User request: the CONFIRM WEATHER BRIEFING CTA matches the hero
@@ -1999,11 +1999,11 @@ var AT_HERO_TEMPLATE = `
            instead of the old cyan — the step reads as one continuous CTA.
            warn-red/warn-amber still override on advisories. -->
       <button type="button" class="btn-step-action amber confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm conditions briefing" data-i18n-aria-label="at.cta.confirmBriefingAria">
-        <span class="cta-ico" aria-hidden="true">✅</span>
+        <span class="cta-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudSun || '✅'}</span>
         <span class="cta-label" data-i18n="at.cta.confirmBriefing">CONFIRM &amp; CONTINUE</span>
       </button>
       <button type="button" class="btn-step-action emerald confirm-cta confirm-gear" id="at-confirm-gear-cta" style="display:none;" title="Confirm gear packing" aria-label="Confirm gear packing" data-i18n-aria-label="at.cta.reviewGearAria" data-i18n-title="at.cta.reviewGearTitle">
-        <span class="cta-ico" aria-hidden="true">🎒</span>
+        <span class="cta-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgBox || '🎒'}</span>
         <span class="cta-label" data-i18n="at.cta.reviewGear">CONFIRM GEAR PACK</span>
       </button>
       <!-- User request: once the trip is LIVE the trail step's deploy row
@@ -2011,14 +2011,14 @@ var AT_HERO_TEMPLATE = `
            moves the user to the Journal (deploy itself keeps them on the
            trail step). Shown/hidden by atHydrateDeployBtn. -->
       <button type="button" class="btn-step-action purple confirm-cta confirm-log" id="at-log-trip-cta" style="display:none;" title="Log your trip in the Journal" aria-label="Log my trip" data-i18n-aria-label="at.cta.logTripAria" data-i18n-title="at.cta.logTripTitle">
-        <span class="cta-ico" aria-hidden="true">📓</span>
+        <span class="cta-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgBook || '📓'}</span>
         <span class="cta-label" data-i18n="at.cta.logTrip">LOG MY TRIP IN JOURNAL</span>
       </button>
       <!-- User request: once LOG MY TRIP marks the trail step done, this CTA
            replaces it (the final action of a live trip). Shown/hidden by
            atHydrateDeployBtn. -->
       <button type="button" class="btn-step-action emerald confirm-cta confirm-finish" id="at-finish-trip-cta" style="display:none;" title="Finish the trip and view your debrief" aria-label="Finish trip" data-i18n-aria-label="at.cta.finishTripAria" data-i18n-title="at.cta.finishTripTitle">
-        <span class="cta-ico" aria-hidden="true">🏁</span>
+        <span class="cta-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgFlag || '🏁'}</span>
         <span class="cta-label" data-i18n="at.cta.finishTrip">FINISH TRIP &amp; VIEW SUMMARY</span>
       </button>
     </div>
@@ -2063,7 +2063,7 @@ var AT_HERO_TEMPLATE = `
            exist — the hint text carries the red/yellow (HIGH/MED) breakdown,
            and this button opens the hazards review (atReviewHazards). -->
       <button type="button" class="hint-warn-btn predep-checks-row" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings" data-i18n-aria-label="at.footer.warnAria">
-        <span class="predep-checks-row-ico" aria-hidden="true">🚩</span>
+        <span class="predep-checks-row-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgFlag || '🚩'}</span>
         <span class="predep-checks-row-txt">
           <span class="warn-btn-label predep-checks-row-label">Warnings</span>
           <span class="predep-checks-row-sub">See what the forecast flags on this route</span>
@@ -2084,7 +2084,7 @@ var AT_HERO_TEMPLATE = `
            atHydrateDeployBtn from the plan's own count, so it never says
            "nothing planned" over a picked day. -->
       <button type="button" class="hint-warn-btn predep-checks-row hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review meals &amp; hydration" data-i18n-aria-label="at.footer.hydrationAria">
-        <span class="predep-checks-row-ico" aria-hidden="true">🍽️</span>
+        <span class="predep-checks-row-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMeal || '🍽️'}</span>
         <span class="predep-checks-row-txt">
           <span class="hydration-btn-label predep-checks-row-label">Meals &amp; water</span>
           <span class="predep-checks-row-sub">Nothing planned yet</span>
@@ -2097,7 +2097,7 @@ var AT_HERO_TEMPLATE = `
            gear-checklist full panel (Confirm Gear Packed →
            globalFinishPacking). -->
       <button type="button" class="hint-warn-btn predep-checks-row hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack" data-i18n-aria-label="at.footer.gearAria">
-        <span class="predep-checks-row-ico" aria-hidden="true">🎒</span>
+        <span class="predep-checks-row-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgBox || '🎒'}</span>
         <span class="predep-checks-row-txt">
           <span class="gear-btn-label predep-checks-row-label">Gear pack</span>
           <span class="predep-checks-row-sub">Nothing packed yet</span>
@@ -9934,7 +9934,9 @@ function atHydrateDeployBtn(canvas) {
     if (label) label.textContent = atCompleteCtaMorphed
       ? _atT('at.cta.returnToDashboardUpper', 'RETURN TO DASHBOARD')
       : _atT('at.cta.expeditionCompleteUpper', 'EXPEDITION COMPLETED ✓');
-    if (icon) icon.textContent = atCompleteCtaMorphed ? '🏠' : '✅';
+    if (icon) icon.innerHTML = atCompleteCtaMorphed
+      ? ((window.UL_ICONS || {}).svgCompass || '🏠')
+      : ((window.UL_ICONS || {}).svgCheck || '✅');
     btn.setAttribute('aria-label', atCompleteCtaMorphed
       ? _atT('at.cta.returnToDashboard', 'Return to Dashboard')
       : _atT('at.cta.expeditionComplete', 'Expedition complete — return to Dashboard'));
@@ -9949,13 +9951,13 @@ function atHydrateDeployBtn(canvas) {
   } else if (state === 'pre-deploy') {
     btn.classList.add('pre-deploy', 'ready', 'emerald');
     if (label) label.textContent = _atT('at.cta.startTrip', 'START TRIP (DEPART ON TRAIL)');
-    if (icon) icon.textContent = '\uD83D\uDE80';
+    if (icon) icon.innerHTML = (window.UL_ICONS || {}).svgRocket || '\uD83D\uDE80';
     btn.setAttribute('aria-label', _atT('at.cta.startTripAria', 'Start the trip'));
     btn.setAttribute('title', _atT('at.cta.startTripAria', 'Start the trip'));
   } else {
     btn.classList.add('active', 'emerald');
     if (label) label.textContent = _atT('at.cta.finishTripWrap', 'FINISH TRIP & VIEW WRAP');
-    if (icon) icon.textContent = '\uD83C\uDFC1';
+    if (icon) icon.innerHTML = (window.UL_ICONS || {}).svgFlag || '\uD83C\uDFC1';
     btn.setAttribute('aria-label', _atT('at.cta.finishTripWrapAria', 'Finish trip and view wrap'));
   }
   if (wxCta && typeof wxCta.querySelector === 'function') {
@@ -9984,7 +9986,7 @@ function atHydrateDeployBtn(canvas) {
       // names the advisory the click accepts; the tooltip says it can be
       // reviewed first.
       if (wxLabel) wxLabel.textContent = _atT('at.cta.startAnyway', 'START ANYWAY');
-      if (wxIcon) wxIcon.textContent = '⚠️';
+      if (wxIcon) wxIcon.innerHTML = (window.UL_ICONS || {}).svgAlert || '⚠️';
     } else {
       if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0
         ? _atT('at.cta.reviewAdvisories', 'REVIEW ADVISORIES & CONTINUE')

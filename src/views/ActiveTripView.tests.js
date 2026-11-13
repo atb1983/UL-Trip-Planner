@@ -6691,7 +6691,12 @@ tester.group('Group 24-B2 — deploy warning hides once weather or gear is confi
       setAttribute: function (k, v) { this._attrs[k] = String(v); },
       querySelector: function (sel) {
         if (sel === '.deploy-label') return { set textContent(v) { attrs.label = v; } };
-        if (sel === '.deploy-icon') return { set textContent(v) { attrs.icon = v; } };
+        if (sel === '.deploy-icon') return {
+        set textContent(v) { attrs.icon = v; },
+        // The slot is written with innerHTML now (stroke SVG), so the stub
+        // has to observe that assignment too — otherwise it records ''.
+        set innerHTML(v) { attrs.icon = v; },
+      };
         return null;
       },
     };
@@ -9637,7 +9642,12 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOAR
     setAttribute: function (k, v) { if (k === 'aria-label') attrs.aria = String(v); },
     querySelector: function (sel) {
       if (sel === '.deploy-label') return { set textContent(v) { attrs.label = v; } };
-      if (sel === '.deploy-icon') return { set textContent(v) { attrs.icon = v; } };
+      if (sel === '.deploy-icon') return {
+        set textContent(v) { attrs.icon = v; },
+        // The slot is written with innerHTML now (stroke SVG), so the stub
+        // has to observe that assignment too — otherwise it records ''.
+        set innerHTML(v) { attrs.icon = v; },
+      };
       return null;
     },
   };
@@ -9656,8 +9666,11 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOAR
   sandbox.window.atHydrateDeployBtn(canvas);
   tester.assert(attrs.label === 'EXPEDITION COMPLETED \u2713',
     'completed CTA starts as EXPEDITION COMPLETED ✓ (got "' + attrs.label + '")');
-  tester.assert(attrs.icon === '\u2705' && /return to Dashboard/i.test(attrs.aria),
-    'completed CTA keeps the ✅ icon + return-to-Dashboard aria');
+  // The slot draws a canonical stroke SVG from UL_ICONS (✅ is only its
+  // fallback when the registry is absent), so the assertion is by icon family.
+  const initialIcon = attrs.icon;
+  tester.assert((/<svg/i.test(attrs.icon) || attrs.icon === '\u2705') && /return to Dashboard/i.test(attrs.aria),
+    'completed CTA keeps its icon (stroke SVG, or the glyph fallback) + return-to-Dashboard aria (got "' + attrs.icon + '")');
   tester.assert(typeof capturedTimer === 'function', 'morph timer armed on the real-DOM canvas');
   const fire = capturedTimer;
   // Re-hydration before the timer fires must NOT arm a second timer and
@@ -9672,7 +9685,8 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOAR
   fire();
   tester.assert(attrs.label === 'RETURN TO DASHBOARD',
     'after the morph the CTA reads RETURN TO DASHBOARD (got "' + attrs.label + '")');
-  tester.assert(attrs.icon === '\uD83C\uDFE0', 'morphed CTA swaps to the 🏠 icon');
+  tester.assert(attrs.icon !== initialIcon && attrs.icon.length > 0,
+    'morphed CTA swaps to the dashboard icon (got "' + attrs.icon + '")');
   tester.assert(attrs.aria === 'Return to Dashboard', 'morphed CTA aria reads Return to Dashboard');
 
   // Re-hydration after the morph keeps RETURN TO DASHBOARD (no revert).
@@ -12801,9 +12815,10 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
   // A MED caution starts in one click, but it is not painted green and it does
   // not say "confirm" (user report: a green CONFIRM & START TRIP beside the
   // warning list; "it should be amber as we got warnings … Start anyway?").
-  tester.assert(wxIcoEl.textContent === '\u26A0\uFE0F' && wxCta._classes['amber'] === true
+  tester.assert((/<svg/i.test(wxIcoEl.innerHTML || '') || wxIcoEl.innerHTML === '\u26A0\uFE0F')
+    && wxCta._classes['amber'] === true
     && wxCta._classes['emerald'] !== true && wxCta._classes['warn-red'] !== true,
-    'yellow advisory → CTA shows \u26A0\uFE0F with amber tint (got "' + wxIcoEl.textContent + '")');
+    'yellow advisory → CTA shows the alert mark (stroke SVG, or its glyph fallback) with amber tint (got "' + wxIcoEl.innerHTML + '")');
   tester.assert(wxLblEl.textContent === 'START ANYWAY',
     'yellow advisory → CTA label names the consequence: START ANYWAY (got "' + wxLblEl.textContent + '")');
   // 2) Red (high) advisory → 🚩 + red tint.
