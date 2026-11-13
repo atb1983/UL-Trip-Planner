@@ -31,6 +31,20 @@
     font-size: 10px;
     line-height: 1;
     flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pref-dep-chip-ico svg, .pref-section-icon svg, .pref-tile-icon svg, .pref-search-icon svg,
+  .pref-view-ico svg, .pref-api-overview-icon svg, .pref-support-icon svg, .pref-plugin-table-key svg,
+  .pref-api-overview-status svg, .pref-demo-badge svg, .pref-plugin-key-status svg, .pref-loading-icon svg {
+    width: 1em;
+    height: 1em;
+    display: block;
+  }
+  .pref-section-icon, .pref-view-ico, .pref-search-icon, .pref-api-overview-status, .pref-plugin-table-key, .pref-demo-badge, .pref-plugin-key-status, .pref-loading-icon {
+    display: inline-flex;
+    align-items: center;
   }
 
   .pref-dep-chip-n {
@@ -176,12 +190,51 @@
    * effort via POST /api/auth/preferences on each toggle.
    */
 
+  // Targeted UI-chrome stroke SVGs for Preferences (decorative; callers add aria-hidden).
+  function _prefUiIcon(name) {
+    var base = 'class="ul-ico-svg pref-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+    var paths = {
+      search: '<circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+      grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect>',
+      list: '<line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle>',
+      palette: '<circle cx="13.5" cy="6.5" r="1.25" fill="currentColor" stroke="none"></circle><circle cx="17.5" cy="10.5" r="1.25" fill="currentColor" stroke="none"></circle><circle cx="8.5" cy="7.5" r="1.25" fill="currentColor" stroke="none"></circle><circle cx="6.5" cy="12.5" r="1.25" fill="currentColor" stroke="none"></circle><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h1.2A4.8 4.8 0 0 0 18 7.2C18 4.9 15.3 3 12 3z"></path>',
+      key: '<circle cx="8" cy="15" r="4"></circle><path d="M10.85 12.15L19 4"></path><path d="M18 5l2 2"></path><path d="M15 8l2 2"></path>',
+      puzzle: '<path d="M8.5 3a2 2 0 0 1 4 0v1h1.5a2 2 0 0 1 2 2v1.5h1a2 2 0 1 1 0 4h-1V13a2 2 0 0 1-2 2h-1.5v1a2 2 0 1 1-4 0v-1H7a2 2 0 0 1-2-2v-1.5H4a2 2 0 1 1 0-4h1V6a2 2 0 0 1 2-2h1.5V3z"></path>',
+      coffee: '<path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8z"></path><path d="M16 9h2a2 2 0 0 1 0 4h-2"></path><path d="M7 3v2"></path><path d="M11 3v2"></path>',
+      wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-3 3-3-3 3-3z"></path>',
+      scale: '<path d="M12 4v16"></path><path d="M5 8h14"></path><path d="M7 8l-3 5h6l-3-5z"></path><path d="M17 8l-3 5h6l-3-5z"></path><path d="M8 20h8"></path>',
+      type: '<path d="M4 7V5h16v2"></path><path d="M12 5v14"></path><path d="M8 19h8"></path>',
+      globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path>',
+      moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>',
+      wifi: '<path d="M5 9a10 10 0 0 1 14 0"></path><path d="M8.5 12.5a5 5 0 0 1 7 0"></path><path d="M12 16h.01"></path>',
+      bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>',
+      pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
+      restore: '<path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path>',
+      network: '<rect x="9" y="17" width="6" height="4" rx="1"></rect><path d="M12 17v-3"></path><path d="M8 10a6 6 0 0 1 8 0"></path><path d="M5.5 7.5a10 10 0 0 1 13 0"></path>',
+      help: '<circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a3 3 0 0 1 5.5 1.5c0 2-3 2-3 4"></path><circle cx="12" cy="17.5" r="0.8" fill="currentColor" stroke="none"></circle>',
+      utensils: '<path d="M7 3v8"></path><path d="M5 3v4a2 2 0 0 0 4 0V3"></path><path d="M15 3v7a2 2 0 0 0 2 2v9"></path><path d="M15 3h2"></path>',
+      check: '<path d="M20 6L9 17l-5-5"></path>',
+      alert: '<circle cx="12" cy="12" r="9"></circle><path d="M12 8v5"></path><circle cx="12" cy="16.5" r="0.8" fill="currentColor" stroke="none"></circle>',
+      lock: '<rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path>',
+      widget: '<rect x="3" y="3" width="8" height="8" rx="2"></rect><rect x="13" y="3" width="8" height="8" rx="2"></rect><rect x="3" y="13" width="8" height="8" rx="2"></rect><rect x="13" y="13" width="8" height="8" rx="2"></rect>',
+      inspect: '<circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line>',
+      edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>',
+      sound: '<path d="M11 5L6 9H3v6h3l5 4V5z"></path><path d="M15.5 8.5a4 4 0 0 1 0 7"></path><path d="M18 6a7 7 0 0 1 0 12"></path>'
+    };
+    var d = paths[name];
+    if (!d) return '';
+    return '<svg ' + base + '>' + d + '</svg>';
+  }
+  function _prefIcon(name, fallback) {
+    return _prefUiIcon(name) || (fallback || '');
+  }
+
   const PREFERENCES_NAV = [
-    { id: 'preferences', label: 'Preferences', i18nKey: 'preferences.quickjump.preferences', icon: '🎨', section: 'sec-preferences' },
-    { id: 'apikeys', label: 'API Keys', i18nKey: 'preferences.quickjump.apikeys', icon: '🔑', section: 'sec-apikeys' },
-    { id: 'plugins', label: 'Extensions', i18nKey: 'preferences.quickjump.plugins', icon: '🧩', section: 'sec-plugins', proOnly: true },
-    { id: 'support', label: 'Support', i18nKey: 'preferences.quickjump.support', icon: '☕', section: 'sec-support' },
-    { id: 'developer', label: 'Developer', i18nKey: 'preferences.quickjump.developer', icon: '🛠️', section: 'sec-developer', devOnly: true }
+    { id: 'preferences', label: 'Preferences', i18nKey: 'preferences.quickjump.preferences', icon: _prefIcon('palette', '🎨'), section: 'sec-preferences' },
+    { id: 'apikeys', label: 'API Keys', i18nKey: 'preferences.quickjump.apikeys', icon: _prefIcon('key', '🔑'), section: 'sec-apikeys' },
+    { id: 'plugins', label: 'Extensions', i18nKey: 'preferences.quickjump.plugins', icon: _prefIcon('puzzle', '🧩'), section: 'sec-plugins', proOnly: true },
+    { id: 'support', label: 'Support', i18nKey: 'preferences.quickjump.support', icon: _prefIcon('coffee', '☕'), section: 'sec-support' },
+    { id: 'developer', label: 'Developer', i18nKey: 'preferences.quickjump.developer', icon: _prefIcon('wrench', '🛠️'), section: 'sec-developer', devOnly: true }
   ];
 
   // Canonical metadata for the API Keys section. Each row renders from
@@ -190,19 +243,19 @@
   // surface live per-vendor format hints and block saving malformed keys.
   const API_KEY_INFO = [
     {
-      keyName: 'openweather', icon: '🌤️', displayName: 'OpenWeather', signUpUrl: 'https://openweathermap.org/api', usedBy: 'Weather Forecast', category: 'Weather & Sky',
+      keyName: 'openweather', icon: '<svg class="ul-ico-svg pref-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="7.5" cy="7.5" r="2.5"></circle><path d="M7.5 2.5v1.5M7.5 11v1.5M2.5 7.5H4M11 7.5h1.5M4 4l1 1M10 10l1 1M10 5l1-1M4 11l1-1"></path><path d="M9 17h8a3 3 0 0 0 0-6 4.5 4.5 0 0 0-8.4 1.1A2.8 2.8 0 0 0 9 17z"></path></svg>', displayName: 'OpenWeather', signUpUrl: 'https://openweathermap.org/api', usedBy: 'Weather Forecast', category: 'Weather & Sky',
       pluginIds: ['weather'],
       validation: { minLength: 32, pattern: /^[A-Fa-f0-9]+$/, formatLabel: '32-character hexadecimal string (0–9, a–f)' }
     },
     {
-      keyName: 'nasa', icon: '🚀', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook', category: 'Weather & Sky',
+      keyName: 'nasa', icon: '<svg class="ul-ico-svg pref-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4c-3 1-6 4-7 7l6 6c3-1 6-4 7-7l-6-6z"></path><path d="M9 11l-4 4"></path><path d="M13 9l2-2"></path><circle cx="15.5" cy="8.5" r="1"></circle></svg>', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook', category: 'Weather & Sky',
       // Only Celestial Outlook calls the NASA API — Lunar Forecast + Sky
       // Map compute locally and need no key (user request).
       pluginIds: ['celestial'],
       validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters. DEMO_KEY (free, no signup) is rate-limited to 30 requests/hour · 50 requests/day per IP — a personal key raises this to 1,000 requests/hour.' }
     },
     {
-      keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)', category: 'Maps & Location',
+      keyName: 'openrouteservice', icon: _prefIcon('globe', '🗺️'), displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)', category: 'Maps & Location',
       pluginIds: ['map'],
       // ORS keys are 64-character alphanumeric strings; base64-derived
       // keys (e.g. self-hosted or rotated credentials) can also include
@@ -1417,23 +1470,23 @@
     // this CTA nudges toward a fix.
     if (keyInfo && !isProLocked) {
       if (hasKey) {
-        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" class="pref-plugin-key-status pref-plugin-key-status--verified" data-i18n="preferences.apiKey.verified">🔑 API Key verified</div>`;
+        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" class="pref-plugin-key-status pref-plugin-key-status--verified"><span aria-hidden="true">${_prefIcon('key', '🔑')}</span> <span data-i18n="preferences.apiKey.verified">API Key verified</span></div>`;
       } else if (keyOptional) {
         // Optional key (audit F18): neutral prompt, never the ⚠️ warning —
         // the plugin's keyless surfaces (map, tiles, location card) already
         // work; only route lines need the key.
         keyBadgeHtml = `
           <div data-plugin-key-status="${p.id}" class="pref-plugin-key-status pref-plugin-key-status--optional">
-            <button type="button" data-configure-key="${p.id}" class="pref-btn--optional" data-i18n="preferences.apiKey.configureOptionalKey" aria-label="preferences.apiKey.configureOptionalKey" title="${_t('preferences.apiKey.optionalHint', 'Optional — only route lines need this key')}">
-              🔑 Optional key
+            <button type="button" data-configure-key="${p.id}" class="pref-btn--optional" title="${_t('preferences.apiKey.optionalHint', 'Optional — only route lines need this key')}">
+              <span aria-hidden="true">${_prefIcon('key', '🔑')}</span> <span data-i18n="preferences.apiKey.configureOptionalKey">Optional key</span>
           </button>
           </div>
         `;
       } else {
         keyBadgeHtml = `
           <div data-plugin-key-status="${p.id}" class="pref-plugin-key-status">
-            <button type="button" data-configure-key="${p.id}" class="pref-btn--warning" data-i18n="preferences.apiKey.configureKey" aria-label="preferences.apiKey.configureKey">
-              ⚠️ Configure key
+            <button type="button" data-configure-key="${p.id}" class="pref-btn--warning">
+              <span aria-hidden="true">${_prefIcon('alert', '⚠️')}</span> <span data-i18n="preferences.apiKey.configureKey">Configure key</span>
           </button>
           </div>
         `;
@@ -1456,12 +1509,12 @@
     var s = p.surfaces || {};
     var sidebarItems = _sidebarModeItems(s.sidebar);
     var depItems = [];
-    if (s.widget && s.widget.length) depItems.push({ icon: '🧩', key: s.widget.length !== 1 ? 'preferences.plugins.surface.widgets' : 'preferences.plugins.surface.widget', label: s.widget.length !== 1 ? 'widgets' : 'widget', count: s.widget.length });
-    if (sidebarItems && sidebarItems.length) depItems.push({ icon: '📌', key: 'preferences.plugins.surface.sidebar', label: 'sidebar', count: sidebarItems.length });
-    if (s.badge && s.badge.length) depItems.push({ icon: '🔔', key: s.badge.length !== 1 ? 'preferences.plugins.surface.badges' : 'preferences.plugins.surface.badge', label: s.badge.length !== 1 ? 'badges' : 'badge', count: s.badge.length });
-    if (s.active && s.active.length) depItems.push({ icon: '📍', key: 'preferences.plugins.surface.active', label: 'active trip', count: s.active.length });
-    if (s.inspector && s.inspector.length) depItems.push({ icon: '🔍', key: 'preferences.plugins.surface.inspector', label: 'right panel', count: s.inspector.length });
-    if (s.designer && s.designer.length) depItems.push({ icon: '✏️', key: 'preferences.plugins.surface.designer', label: 'designer', count: s.designer.length });
+    if (s.widget && s.widget.length) depItems.push({ icon: _prefIcon('widget', '🧩'), key: s.widget.length !== 1 ? 'preferences.plugins.surface.widgets' : 'preferences.plugins.surface.widget', label: s.widget.length !== 1 ? 'widgets' : 'widget', count: s.widget.length });
+    if (sidebarItems && sidebarItems.length) depItems.push({ icon: _prefIcon('pin', '📌'), key: 'preferences.plugins.surface.sidebar', label: 'sidebar', count: sidebarItems.length });
+    if (s.badge && s.badge.length) depItems.push({ icon: _prefIcon('bell', '🔔'), key: s.badge.length !== 1 ? 'preferences.plugins.surface.badges' : 'preferences.plugins.surface.badge', label: s.badge.length !== 1 ? 'badges' : 'badge', count: s.badge.length });
+    if (s.active && s.active.length) depItems.push({ icon: _prefIcon('pin', '📍'), key: 'preferences.plugins.surface.active', label: 'active trip', count: s.active.length });
+    if (s.inspector && s.inspector.length) depItems.push({ icon: _prefIcon('inspect', '🔍'), key: 'preferences.plugins.surface.inspector', label: 'right panel', count: s.inspector.length });
+    if (s.designer && s.designer.length) depItems.push({ icon: _prefIcon('edit', '✏️'), key: 'preferences.plugins.surface.designer', label: 'designer', count: s.designer.length });
     if (depItems.length) {
       depChipsHtml = '<div class="pref-dep-chips">'
         + depItems.map(function (d) {
@@ -1510,8 +1563,8 @@
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.proLocked">Upgrade to Pro to enable</div>`;
     else if (isDependencyBlocked) footerHtml = dependencyHtml;
-     else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" data-i18n="preferences.plugins.demoMode.running" title="Running in Demo Mode">🌀 Demo</div>`;
-     else if (isKeyMissing) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" data-i18n="preferences.plugins.demoMode.keyMissing" title="Key missing — falls back to Demo Mode">🌀 Demo</div>`;
+     else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" title="Running in Demo Mode"><span aria-hidden="true">${_prefIcon('globe', '🌀')}</span> <span data-i18n="preferences.plugins.demoMode.running">Demo</span></div>`;
+     else if (isKeyMissing) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" title="Key missing — falls back to Demo Mode"><span aria-hidden="true">${_prefIcon('globe', '🌀')}</span> <span data-i18n="preferences.plugins.demoMode.keyMissing">Demo</span></div>`;
     // Visual states (Phase 13.7):
     //   - Pro-locked:    opacity 0.55 (cold gray) — basic user, no escape.
     //   - Key-missing:   yellow tint + dashed border — fixable signal,
@@ -1577,22 +1630,22 @@
     var safeCat = _esc(p.category || 'Other');
     var lockTitle = st.isProLocked ? _t('preferences.plugins.proOnlyLock', 'Pro only — upgrade to enable')
       : (isDependencyBlocked ? _t('preferences.plugins.requiresMap', 'Requires Map — enable the Map extension first') : '');
-    // Key status cell: 🔑 verified / ⚠️ missing (demo-capable) / 🔒 locked / — none.
+    // Key status cell: verified / missing / locked / none (stroke SVG chrome).
     var keyCell = '';
     if (st.keyInfo) {
-      if (st.isProLocked) keyCell = '<span class="pref-plugin-table-key is-locked" title="' + _t('preferences.plugins.keyProOnly', 'Pro only') + '">🔒</span>';
-      else if (st.hasKey) keyCell = '<span class="pref-plugin-table-key is-verified" title="' + _t('preferences.plugins.keyConfigured', 'API key configured') + '">🔑</span>';
+      if (st.isProLocked) keyCell = '<span class="pref-plugin-table-key is-locked" title="' + _t('preferences.plugins.keyProOnly', 'Pro only') + '" aria-hidden="true">' + _prefIcon('lock', '🔒') + '</span>';
+      else if (st.hasKey) keyCell = '<span class="pref-plugin-table-key is-verified" title="' + _t('preferences.plugins.keyConfigured', 'API key configured') + '" aria-hidden="true">' + _prefIcon('key', '🔑') + '</span>';
       // User request: the missing-key warning must be clickable — tapping
       // the ⚠️ jumps straight to THAT plugin's API-key config (same
       // api-keys sub-panel + focusKey the tile CTA and whole-tile nav use).
       // The data-plugin-configure hook makes the delegated row/tile handler
       // open the right panel; the row's data-plugin-card-click excludes
       // [data-plugin-configure] so both don't fire.
-      // Optional keys (audit F18): a neutral 🔑 that still jumps to the
+      // Optional keys (audit F18): a neutral key icon that still jumps to the
       // key config, but never reads as "missing" for a plugin whose
       // keyless surfaces (map tiles/location) already work.
-      else if (st.keyOptional) keyCell = '<span class="pref-plugin-table-key is-optional is-clickable" title="' + _t('preferences.apiKey.optionalHint', 'Optional — only route lines need this key') + '" role="button" tabindex="0" data-plugin-configure="api-keys" data-plugin-configure-id="' + p.id + '">🔑</span>';
-      else keyCell = '<span class="pref-plugin-table-key is-missing is-clickable" title="' + _t('preferences.plugins.keyMissing', 'API key missing — click to configure') + '" role="button" tabindex="0" data-plugin-configure="api-keys" data-plugin-configure-id="' + p.id + '">⚠️</span>';
+      else if (st.keyOptional) keyCell = '<span class="pref-plugin-table-key is-optional is-clickable" title="' + _t('preferences.apiKey.optionalHint', 'Optional — only route lines need this key') + '" role="button" tabindex="0" data-plugin-configure="api-keys" data-plugin-configure-id="' + p.id + '" aria-hidden="true">' + _prefIcon('key', '🔑') + '</span>';
+      else keyCell = '<span class="pref-plugin-table-key is-missing is-clickable" title="' + _t('preferences.plugins.keyMissing', 'API key missing — click to configure') + '" role="button" tabindex="0" data-plugin-configure="api-keys" data-plugin-configure-id="' + p.id + '" aria-hidden="true">' + _prefIcon('alert', '⚠️') + '</span>';
     } else {
       keyCell = '<span class="pref-plugin-table-key is-none" aria-hidden="true">—</span>';
     }
@@ -1637,7 +1690,7 @@
       return `
         <div class="pref-section pref-section--plugins" id="sec-plugins" data-section="plugins">
           <header>
-            <h3 class="pref-plugins-empty-title" data-i18n="preferences.plugins.title">🧩 EXTENSIONS</h3>
+            <h3 class="pref-plugins-empty-title"><span aria-hidden="true">${_prefIcon('puzzle', '🧩')}</span> <span data-i18n="preferences.plugins.title">EXTENSIONS</span></h3>
             <span class="pref-autosave-chip" data-autosave-status><span data-i18n="preferences.saved">Auto-saved</span></span>
           </header>
           <div class="pref-plugins-empty-state" data-i18n="preferences.plugins.empty">Extension catalog not available. The Extensions module failed to load.</div>
@@ -1715,7 +1768,7 @@
           <div class="pref-section-heading">
             <div>
               <div class="pref-section-title">
-                <span class="pref-section-icon">🧩</span>
+                <span class="pref-section-icon" aria-hidden="true">${_prefIcon('puzzle', '🧩')}</span>
                 <span data-i18n="preferences.plugins.title">EXTENSIONS</span>
               </div>
               <div class="pref-section-desc" data-i18n="preferences.plugins.desc">Enable or disable extensions. Basic extensions are free; Pro extensions require an active subscription.</div>
@@ -1738,14 +1791,14 @@
           <div class="pref-section-body">
           <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions">
             <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-success" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions (Basic and Pro)">
-              <span class="pref-nowrap" data-i18n="preferences.plugins.enableAll">✓ Enable All</span>
+              <span class="pref-nowrap"><span aria-hidden="true">${_prefIcon('check', '✓')}</span> <span data-i18n="preferences.plugins.enableAll">Enable All</span></span>
             </button>
             <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-danger" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.disableAll" title="Disable all extensions (Basic and Pro)">
-              <span class="pref-nowrap" data-i18n="preferences.plugins.disableAll">✕ Disable All</span>
+              <span class="pref-nowrap"><span aria-hidden="true">✕</span> <span data-i18n="preferences.plugins.disableAll">Disable All</span></span>
             </button>
           </div>
-          ${renderSubsection('preferences.plugins.basicTitle', '🟢 Basic Extensions', '#10b981', basicEntry, 'ext-grid', 'ext-table')}
-          ${renderSubsection('preferences.plugins.proTitle', '🟡 Pro Extensions', '#f59e0b', proEntry, null, 'ext-table-pro')}
+          ${renderSubsection('preferences.plugins.basicTitle', 'Basic Extensions', '#10b981', basicEntry, 'ext-grid', 'ext-table')}
+          ${renderSubsection('preferences.plugins.proTitle', 'Pro Extensions', '#f59e0b', proEntry, null, 'ext-table-pro')}
         </div>
         </div>
       </div>
@@ -1779,7 +1832,7 @@
           <div class="pref-section-heading">
             <div>
               <div class="pref-section-title">
-                <span class="pref-section-icon">🔑</span>
+                <span class="pref-section-icon" aria-hidden="true">${_prefIcon('key', '🔑')}</span>
                 <span data-i18n="preferences.apikeys.title">API KEYS</span>
               </div>
               <div class="pref-section-desc" data-i18n="preferences.apikeys.desc">Configure providers in the right panel. Keys are stored securely and applied to dependent extensions.</div>
@@ -1802,11 +1855,11 @@
       // Missing-key state: use a clear '!' warning glyph instead of
       // an ambiguous bullet — the badge reads as "attention needed"
       // and the title/aria-label carry the full message.
-      var statusText = configured ? '✓' : '!';
+      var statusText = configured ? _prefIcon('check', '✓') : _prefIcon('alert', '!');
       var statusTitle = configured ? 'API key configured' : 'API key missing';
       var statusCls = configured ? 'is-configured' : 'is-missing';
       if (!cardState.enabled) {
-        statusText = '🔒';
+        statusText = _prefIcon('lock', '🔒');
         statusTitle = 'Extension disabled — enable the plugin to configure this key';
         statusCls = 'is-locked';
       }
@@ -1815,7 +1868,7 @@
         + '<span class="pref-api-overview-icon" aria-hidden="true">' + info.icon + '</span>'
         + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + (info.usedBy || 'App services') + '</small></span>'
         + '</div>'
-        + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + statusTitle + '" aria-label="' + statusTitle + '">' + statusText + '</span>'
+        + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + statusTitle + '" aria-label="' + statusTitle + '" aria-hidden="true">' + statusText + '</span>'
         + '<span class="pref-chevron" aria-hidden="true"></span>'
         + '</article>';
     }).join('')}
@@ -1917,7 +1970,7 @@
           <div class="pref-section-heading">
             <div>
               <div class="pref-section-title">
-                <span class="pref-section-icon">🎨</span>
+                <span class="pref-section-icon" aria-hidden="true">${_prefIcon('palette', '🎨')}</span>
                 <span data-i18n="preferences.section.title">PREFERENCES</span>
               </div>
               <div class="pref-section-desc" data-i18n="preferences.section.desc">Core app behavior: units, language, font size, and visual tint.</div>
@@ -1930,25 +1983,25 @@
         </div>
         <div class="pref-section-body">
         <div class="pref-restore-row">
-          <button type="button" class="pref-btn pref-btn-ghost" data-pref-restore-defaults data-i18n="preferences.restoreDefaults">↺ Restore defaults</button>
+          <button type="button" class="pref-btn pref-btn-ghost" data-pref-restore-defaults><span aria-hidden="true">${_prefIcon('restore', '↺')}</span> <span data-i18n="preferences.restoreDefaults">Restore defaults</span></button>
         </div>
         <div class="pref-card-grid pref-card-grid--2col">
           ${renderPrefTile({
-      icon: '⚖️',
+      icon: _prefIcon('scale', '⚖️'),
       title: '<span data-i18n="preferences.unitPreferences">Unit Preferences</span>',
       desc: '<span data-i18n="preferences.unitPreferences.desc">Choose the default measurement system across temperature, distance, and weight displays.</span>',
       chevron: true,
       wrapAttrs: 'data-open-inspector="units" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
-      icon: '🔤',
+      icon: _prefIcon('type', '🔤'),
       title: '<span data-i18n="preferences.fontSize">Font Size</span>',
       desc: '<span data-i18n="preferences.fontSize.desc">Adjust the app text size from Small to XX-Large.</span>',
       chevron: true,
       wrapAttrs: 'data-open-inspector="font-size" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
-      icon: '🌐',
+      icon: _prefIcon('globe', '🌐'),
       title: '<span data-i18n="preferences.language">Language</span>',
       // data-name feeds the {name} placeholder in the i18n dict value —
       // the walker interpolates it (see applyI18nBridge). Without it the
@@ -1958,14 +2011,14 @@
       wrapAttrs: 'data-open-inspector="language" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
-      icon: '🎨',
+      icon: _prefIcon('palette', '🎨'),
       title: '<span data-i18n="preferences.colorTint">Theme</span>',
       desc: '<span data-i18n="preferences.colorTint.desc">Choose a background color tint for the app.</span>',
       chevron: true,
       wrapAttrs: 'data-open-inspector="color-tint" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
-      icon: '🌙',
+      icon: _prefIcon('moon', '🌙'),
       title: '<span data-i18n="preferences.nightMode">Night mode</span>',
       desc: '<span data-i18n="preferences.nightMode.desc">Dim the app for night viewing. Auto turns it on at sunset and off at sunrise.</span>',
       // Off / On / Auto moved OUT of the tile into a right-panel sub-panel
@@ -1978,7 +2031,7 @@
       wrapAttrs: 'data-night-open-config="1" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
-      icon: '📶',
+      icon: _prefIcon('wifi', '📶'),
       title: '<span data-i18n="preferences.offlineSupport">Offline Support</span>',
       desc: '<span data-i18n="preferences.offlineSupport.desc">Allow the app to cache maps, forecasts and data for use without a connection.</span>',
       control: (function () {
@@ -1998,7 +2051,7 @@
       wrapAttrs: 'data-offline-open-config="1" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
-      icon: '🔔',
+      icon: _prefIcon('sound', '🔔'),
       title: '<span data-i18n="preferences.sound.title">Sound effects</span>',
       desc: '<span data-i18n="preferences.sound.desc">Play short sounds for notifications, trip start and finish, and packing. Turning this off silences every app sound.</span>',
       // The switch writes through NotificationCenter.setSoundEnabled (the ONE
@@ -2008,7 +2061,7 @@
         + (soundEnabled ? 'true' : 'false') + '" class="pref-switch" aria-label="Sound effects"></button>'
     })}
           ${renderPrefTile({
-      icon: '📌',
+      icon: _prefIcon('pin', '📌'),
       title: '<span data-i18n="preferences.sidebar.title">Sidebar</span>',
       desc: '<span data-i18n="preferences.sidebar.desc">Control the left sidebar: visibility, auto-hide, and icon labels. Open the right-panel configuration for the same options as the sidebar ⋯ menu.</span>',
       control: '<button type="button" role="switch" data-sidebar-pref="enabled" aria-checked="' + (sidebarEnabled ? 'true' : 'false') + '" class="pref-switch"></button>',
@@ -2099,7 +2152,7 @@
           <div class="pref-section-heading">
             <div>
               <div class="pref-section-title">
-                <span class="pref-section-icon">☕</span>
+                <span class="pref-section-icon" aria-hidden="true">${_prefIcon('coffee', '☕')}</span>
                 <span data-i18n="preferences.support.title">SUPPORT THE PROJECT</span>
               </div>
               <div class="pref-section-desc" data-i18n="preferences.support.desc">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
@@ -2111,13 +2164,13 @@
         </div>
         <div class="pref-section-body">
           <div class="pref-support-row">
-          <div class="pref-support-icon" aria-hidden="true">☕</div>
+          <div class="pref-support-icon" aria-hidden="true">${_prefIcon('coffee', '☕')}</div>
           <div class="pref-support-copy">
             <div class="pref-support-title" data-i18n="preferences.support.buyCoffee">Buy Me a Coffee</div>
             <div class="pref-support-desc" data-i18n="preferences.support.desc">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
           </div>
           <button type="button" data-buymecoffee-btn class="pref-cta--bmc" aria-label="preferences.support.buyCoffee">
-            ☕ <span data-i18n="preferences.support.buyCoffee">Buy Me a Coffee</span>
+            <span aria-hidden="true">${_prefIcon('coffee', '☕')}</span> <span data-i18n="preferences.support.buyCoffee">Buy Me a Coffee</span>
           </button>
         </div>
       </div>
@@ -4668,7 +4721,7 @@
     // is a no-op.
     const statusEl = tile.querySelector('[data-plugin-key-status="' + pluginId + '"]');
     if (statusEl && statusEl.querySelector('[data-configure-key]')) {
-      statusEl.outerHTML = '<div data-plugin-key-status="' + pluginId + '" class="pref-plugin-key-status pref-plugin-key-status--verified">🔑 API Key verified</div>';
+      statusEl.outerHTML = '<div data-plugin-key-status="' + pluginId + '" class="pref-plugin-key-status pref-plugin-key-status--verified"><span aria-hidden="true">' + _prefIcon('key', '🔑') + '</span> <span data-i18n="preferences.apiKey.verified">API Key verified</span></div>';
     }
     // Drop the "Add API key to enable" footer — the switch is now
     // available, so the warning is no longer accurate.
@@ -4792,14 +4845,14 @@
             <div class="pref-search-bar">
               <div class="pref-search-row">
                 <div class="pref-search-input-wrap">
-                <span class="pref-search-icon" aria-hidden="true">🔍</span>
+                <span class="pref-search-icon" aria-hidden="true">${_prefIcon('search', '🔍')}</span>
                 <input type="search" data-pref-search-input data-i18n-placeholder="preferences.search.placeholder" placeholder="Search preferences, extensions, API keys…"
                   aria-label="Search preferences" class="search-input-canonical" />
                 <button type="button" data-pref-search-clear data-i18n-aria-label="preferences.search.clear" aria-label="Clear search" class="pref-search-clear">✕</button>
               </div>
               <div class="pref-view-switcher" data-pref-view-switcher role="group" aria-label="Preferences view">
-                <button type="button" class="pref-view-option" data-pref-view-option="grid" aria-pressed="${__initialViewMode === 'grid' ? 'true' : 'false'}"><span class="pref-view-ico" aria-hidden="true">☷</span><span data-i18n="preferences.view.grid">Grid</span></button>
-                <button type="button" class="pref-view-option" data-pref-view-option="table" aria-pressed="${__initialViewMode === 'table' ? 'true' : 'false'}"><span class="pref-view-ico" aria-hidden="true">≡</span><span data-i18n="preferences.view.table">Table</span></button>
+                <button type="button" class="pref-view-option" data-pref-view-option="grid" aria-pressed="${__initialViewMode === 'grid' ? 'true' : 'false'}"><span class="pref-view-ico" aria-hidden="true">${_prefIcon('grid', '☷')}</span><span data-i18n="preferences.view.grid">Grid</span></button>
+                <button type="button" class="pref-view-option" data-pref-view-option="table" aria-pressed="${__initialViewMode === 'table' ? 'true' : 'false'}"><span class="pref-view-ico" aria-hidden="true">${_prefIcon('list', '≡')}</span><span data-i18n="preferences.view.table">Table</span></button>
               </div>
               </div>
               <div data-pref-search-count class="pref-search-count" hidden aria-live="polite"></div>
@@ -4807,7 +4860,7 @@
             </div>
             <div data-pref-content>
               <div class="pref-loading">
-                <div class="pref-loading-icon">⏳</div>
+                <div class="pref-loading-icon">${_prefIcon('restore', '⏳')}</div>
                 <div data-i18n="preferences.loading" class="pref-loading-text">Loading extension configurations…</div>
               </div>
             </div>
