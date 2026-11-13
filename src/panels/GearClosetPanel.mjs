@@ -2331,23 +2331,13 @@
       try { recoData = _recoCompute(items, _recoGk()); } catch (_) { recoData = null; }
     }
 
-    // Category chips + list follow the CANONICAL taxonomy order (Clothing,
-    // Companion, Sleep, Shelter, Cook & Hydration, Essentials, Other — user
-    // request: "gc-cat-chips are not in canonical order"), not item count.
-    // Backpack categories lead the row (user request: the backpack filter
-    // comes before the canonical categories), then the canonical set;
-    // custom/unknown categories sink after, still sorted by count so the
-    // most-used custom group leads.
+    // Category chips + list follow the CANONICAL taxonomy order (GearTaxonomy
+    // ORDER), not item count (user request: "gc-cat-chips are not in canonical
+    // order"). Custom/unknown categories sink after the canonical set, sorted
+    // by count so the most-used custom group leads.
     var txOrder = _txOrder();
     var catList = Object.keys(categories).sort(function (a, b) {
-      // Backpack categories LEAD the chip row (user request: the backpack
-      // filter comes before all canonical categories — a pack is the
-      // primary carry, so it leads), then canonical taxonomy order, then
-      // unknown groups by item count.
-      var pa = _isBackpackCat(a) ? 0 : 1;
-      var pb = _isBackpackCat(b) ? 0 : 1;
-      if (pa !== pb) return pa - pb;
-      if (pa === 0) return categories[b] - categories[a];
+      // Canonical taxonomy order, then unknown groups by item count.
       if (txOrder) {
         var ia = txOrder.indexOf(a);
         var ib = txOrder.indexOf(b);
