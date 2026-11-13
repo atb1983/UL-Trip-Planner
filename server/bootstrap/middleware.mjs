@@ -12,6 +12,10 @@ import { isViteDevMode } from './vite.mjs';
 // a request landing mid-boot can never meet an empty deserializer stack.
 import { registerSessionSerialization } from '../auth/passport.mjs';
 import { normalizeEmail } from '../auth/identity.mjs';
+// A stopped database must answer 503 BEFORE the session store is asked for a
+// session, and a store failure must answer 503 rather than Express's default
+// 500. Both live at the session boundary; see the module for the measurement.
+import { createDatabaseOutageGate, createSessionStoreErrorHandler } from '../db-outage-middleware.mjs';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -112,6 +116,13 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
     next();
   });
 
+  // Database outage gate — mounted BEFORE the session middleware because that
+  // middleware is the expensive part: it asks connect-mongo for the session and
+  // waits out `serverSelectionTimeoutMS` (15s) when the store is down. Health
+  // probes and static assets still pass, so the shell can boot and the
+  // reconnect banner can keep polling.
+  app.use(createDatabaseOutageGate());
+
   // Session configuration
   app.use(sessionFactory({
     name: 'tripdialed.sid',
@@ -131,6 +142,12 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
     }),
     cookie: getSessionCookieOptions(env)
   }));
+
+  // The FIRST request after the loss still reaches the store (the flag is not
+  // set yet), and express-session hands its `MongoServerSelectionError` to the
+  // error pipeline. Map it to the retryable 503 contract and record the flag so
+  // the next request takes the gate above. Any other error keeps its 500.
+  app.use(createSessionStoreErrorHandler());
 
   // CSRF protection — a single boundary for EVERY state-changing /api
   // request, including pre-auth POSTs (login, register, forgot/reset
