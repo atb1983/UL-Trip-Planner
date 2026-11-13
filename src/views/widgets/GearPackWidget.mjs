@@ -2069,36 +2069,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (typeof document !== 'undefined' && document.body && ov.parentNode === document.body) {
       _bindWeightOverlay(slotEl, ov);
     }
-    // Canonical picker: init the instance so its slider/ticks show the item's
-    // current weight and its own footer wires Cancel/Confirm to our handlers.
-    var prefix = _weightPickerPrefix(slotEl);
-    if (typeof window !== 'undefined' && typeof window.globalInitTripWeightPicker === 'function') {
-      try {
-        if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') _weightPickerApi.destroy();
-         _weightPickerApi = window.globalInitTripWeightPicker(prefix, {
-           onChange: function (g) {
-             var ov2 = _weightOverlayEl(slotEl);
-             if (ov2) {
-               var num2 = ov2.querySelector ? ov2.querySelector('[data-gp-weight-num]') : null;
-               if (num2) num2.value = Math.max(0, Math.round(g) || 0);
-             }
-           },
-           onCancel: function () { _closeWeightPicker(slotEl); },
-          onConfirm: function (g) {
-            // Shared commit: persist the override, close, re-render, then
-            // offer the one-time "Update closet too?" sync (user review:
-            // weight overrides silently diverge from the closet).
-            // The props of THIS slot's mount — a module-level "last mount props"
-            // here re-rendered the edited surface with the OTHER pack surface's
-            // props when both were mounted (the dashboard card + the AT pack).
-            _commitWeightOverride(slotEl, props, _weightActiveName, Math.max(0, Math.round(g) || 0));
-          }
-        }, { initial: Math.max(0, Math.round(grams) || 0), unitSystem: 'g', doc: ov.ownerDocument || document });
-        var range = ov.querySelector ? ov.querySelector('#' + prefix + '-root .twt-slider') : null;
-        if (range) _focusNoScroll(range);
-        return;
-      } catch (_) { /* fall through to bespoke focus below */ }
+    // Metric-pill editor (user request): direct typing is primary.
+    // Clear any stale canonical picker instance from older renders.
+    if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') {
+      try { _weightPickerApi.destroy(); } catch (_) {}
     }
+    _weightPickerApi = null;
     var num = ov.querySelector ? ov.querySelector('[data-gp-weight-num]') : null;
     if (num) _focusNoScroll(num);
   }
@@ -7124,8 +7100,6 @@ function _gpRunPackAll(names, opts) {
       (window.GearSwapDialog && typeof window.GearSwapDialog.shell === 'function' ? window.GearSwapDialog.shell() : '<div class="gp-swap-overlay" hidden></div>') +
       // Inline weight picker overlay (V3 parity) — card-scoped so it closes
       // cleanly on re-mount; edits persist via the weight-override map.
-      // The popover body is the canonical TripWeightPicker when loaded
-      // (per-instance prefix), else the bespoke slider+stepper fallback.
       '<div class="gp-weight-overlay" hidden data-gp-weight-overlay>' +
         '<div class="gp-weight-popover" role="dialog" aria-modal="true" aria-label="' + _esc(_tGp('widget.gearpack.editItemWeight', 'Edit item weight')) + '">' +
           '<div class="gwp-head"><span class="gwp-title">&#9878;&#65039; Item Weight</span>' +

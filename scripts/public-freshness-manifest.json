@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "4f403abb9794ce48",
+      "dest": "0e7d4d39e41879c7",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -32,7 +32,7 @@
         "src/components/DurationSelection.html": "bd17216404d81a4c",
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "733dba22e395d32f",
-        "src/components/GearEditDialog.html": "09a8aa9c3917d76f",
+        "src/components/GearEditDialog.html": "163147d9157750bb",
         "src/components/GearItemDetail.mjs": "93d8e12a69152b4f",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "32957980ac77a9df",
@@ -73,7 +73,7 @@
         "src/components/WidgetsPanel.html": "0b76239e853c0f60",
         "src/components/component_stats.html": "3149bf28a5530961",
         "src/components/filterEngine.js": "89a2cc6900ca70f9",
-        "src/components/gear-detection.mjs": "0461e9528e4330fb",
+        "src/components/gear-detection.mjs": "343f9ed7eae948c9",
         "src/components/gearClosetDialogs.mjs": "dd1fac7ff30688cb",
         "src/components/gearDialogs.mjs": "5fede6319b8a2ecb",
         "src/components/gearImporter.js": "15cd3456c7f7b6e0",
@@ -116,9 +116,9 @@
         "src/panels/FontSizePanel.css": "0de295aad242a8ae",
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
         "src/panels/GearClosetPanel.css": "e57fc7fbc40948f4",
-        "src/panels/GearClosetPanel.mjs": "54e5c6fe6c8e8110",
+        "src/panels/GearClosetPanel.mjs": "5195622429ea5038",
         "src/panels/GearOptimizerPanel.css": "1cde3ddcc22207c5",
-        "src/panels/GearOptimizerPanel.mjs": "8d244e2510e2f5f9",
+        "src/panels/GearOptimizerPanel.mjs": "99e3c9789d557ff6",
         "src/panels/HistoryPanel.css": "77fd70ad11d67e3a",
         "src/panels/HistoryPanel.mjs": "6d1f81771da610bc",
         "src/panels/HydrationAndNutritionTrackerPanel.css": "05c02d4c66e6e9c6",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "acd8db7056ecce07",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "ceee961502e9f43e",
+        "src/utils/ver.html": "90582aec45b5c7b3",
         "src/views/ActiveTripView.html": "bab053e87c31731c",
         "src/views/ActiveTripView.mjs": "8fe27d836750c752",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "90911cdd06ac8aab",
+      "dest": "79fe6ee7f8b5e17f",
       "inputs": {
         "src/views/Landing.html": "7472af63713be50f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "f6d6fa68401c6c8f",
+      "dest": "ec06403a44c80c2b",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
