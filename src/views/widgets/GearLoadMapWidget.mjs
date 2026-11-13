@@ -1014,8 +1014,9 @@ function isMinimalOn() {
   try {
     var v = (typeof globalThis !== 'undefined' && globalThis.localStorage)
       ? globalThis.localStorage.getItem(MINIMAL_MODE_KEY) : null;
-    return v === '1';
-  } catch (_) { return false; }
+    // Default ON for new users; explicit '0' opts out.
+    return v !== '0';
+  } catch (_) { return true; }
 }
 function setMinimalOn(on) {
   try {
@@ -2476,6 +2477,7 @@ function bodyHtml(m, state) {
     state.mode = 'inside';
     layering = false;
   }
+  var sub = minimal ? '' : subHtml(m, state);
   var switchRow = minimal ? '' : ('<div class="glm-switchrow">' +
     viewTabsHtml(state, { pack: m.count, worn: m.wornCount }) +
     (layering
@@ -2488,18 +2490,19 @@ function bodyHtml(m, state) {
      is rebuilt on selection, but the ORBIT ANGLE is UI state that lives
      outside the markup (see `_wire`), so a tap never resets the turn. */
   var packView = scene;
+  var packInner = sub + switchRow + (layering
+    ? layeringViewHtml(m, state, {
+        figuresHtml: figuresHtml(m, state),
+        fmtKg: fmtKg, zoneLabel: zoneLabel
+      })
+    : packView);
   var body = '<div class="glm-body">' +
       '<div class="glm-col is-full">' +
         card('td_glm_pack_expanded',
           layering
             ? _t('widget.gearPack.loadmap.layeringTitle', 'Layering order')
             : _t('widget.gearPack.loadmap.onBack', 'On your back'),
-          switchRow + (layering
-            ? layeringViewHtml(m, state, {
-                figuresHtml: figuresHtml(m, state),
-                fmtKg: fmtKg, zoneLabel: zoneLabel
-              })
-            : packView)) +
+          packInner) +
       '</div>';
   if (!minimal) {
     body += '<div class="glm-col">' +
@@ -2516,7 +2519,7 @@ function bodyHtml(m, state) {
       '</div>';
   }
   body += '</div></div>';
-  return '<div class="glm' + (minimal ? ' glm--minimal' : '') + '">' + subHtml(m, state) + emptyStateHtml(m) + body;
+  return '<div class="glm' + (minimal ? ' glm--minimal' : '') + '">' + emptyStateHtml(m) + body;
 }
 function modeBtn(mode, current, label) {
   return '<button type="button" class="glm-mode' + (mode === current ? ' is-on' : '') + '" data-mode="' + mode + '" aria-pressed="' + (mode === current) + '">' + _esc(label) + '</button>';
@@ -2609,6 +2612,7 @@ function loadMapStylesCss() {
        that a desktop row is one line, and `wrap` is what keeps a 320px phone
        readable — never `nowrap`, which would overflow. */
     '.glm-sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:9px 22px;border-bottom:1px solid var(--glm-line);background:rgba(15,23,42,0.6);font-size:12px;color:var(--glm-mute);} ' +
+    '.glm-card-body > .glm-sub{padding:0 0 10px;margin:0 0 10px;border-bottom:1px solid var(--glm-line);background:transparent;} ' +
     /* The EMPTY state. It sits directly under the header strip, because that is
        where a reader's eye already is after the "0 items placed" row told them
        the bag is empty — the two have to read as one statement. `role=status`
@@ -3047,6 +3051,7 @@ function loadMapStylesCss() {
     /* the one honest sentence about what the boxes mean. */
     '.glmpack-note{margin:10px 0 0;font-size:10.5px;line-height:1.45;color:var(--glm-mute,#94a3b8);} ' +
     '.glm.glm--minimal .glm-switchrow,.glm.glm--minimal .glmpack-note,.glm.glm--minimal [data-card-key="td_glm_list_expanded"],.glm.glm--minimal [data-card-key="td_glm_rules_expanded"]{display:none !important;} ' +
+    '.glm{display:flex;flex-direction:column;min-height:0;} .glm-body{flex:1 1 auto;min-height:0;} .glm-col.is-full{display:flex;flex-direction:column;min-height:0;} .glm-col.is-full > .glm-card{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;} .glm-col.is-full > .glm-card > .glm-card-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;} .glmpack{flex:1 1 auto;min-height:0;} .glmpack-viewport{flex:1 1 auto;min-height:0;} .glmpack-stage{flex:1 1 auto;min-height:clamp(320px,55vh,720px);} ' +
     '.glmpack .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;' +
       'clip:rect(0 0 0 0);white-space:nowrap;border:0;} ' +
     '.glm-modes{display:flex;gap:6px;justify-content:center;margin-bottom:8px;} ' +
