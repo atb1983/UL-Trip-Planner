@@ -2190,9 +2190,14 @@ function _pgBuildHtml(dayRows) {
         _pgNightHtml(d) +
       '</button>';
   }
-  var ribbonHead = days._location
-    ? '<div class="pg-ribbon-loc"><span aria-hidden="true">📍</span> ' + _pgEsc(days._location) + '</div>'
-    : '';
+  var campChecklistBtn = '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn pg-camp-checklist-btn" data-pg-camp-checklist>' +
+    '<span class="pg-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></span> ' +
+    _pgEsc(_pgT('widget.pitch.campChecklist', 'Camp Checklist')) +
+  '</button>';
+  var ribbonHead = '<div class="pg-ribbon-head">' +
+    (days._location ? '<div class="pg-ribbon-loc"><span aria-hidden="true">📍</span> ' + _pgEsc(days._location) + '</div>' : '<div class="pg-ribbon-loc"></div>') +
+    campChecklistBtn +
+  '</div>';
 
   // Tactical advice (day advice + localized surface advice)
   var surfAdvice = (surface.advice || []).map(function (it, idx) {
@@ -2420,16 +2425,6 @@ function _pgBuildHtml(dayRows) {
     '<div class="pg-panel-wrap">' +
       demoBanner +
       ribbonHead +
-      // CAMP CHECKLIST: the same dialog the two pitch widgets open, from the same
-      // module (window.CampChecklist). The guide is where a reader plans the night,
-      // so the list of things to do once you stop belongs here — one door, not a
-      // second checklist.
-      '<div class="pg-panel-actions">' +
-        '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" data-pg-camp-checklist>' +
-          '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' +
-          _pgEsc(_pgT('widget.pitch.campChecklist', 'Camp Checklist')) +
-        '</button>' +
-      '</div>' +
       '<div class="pg-timeline-ribbon">' + timelineHtml + '</div>' +
 
       '<div class="pg-sim-container' + (_showSimulator ? '' : ' pg-sim-collapsed') + '" id="pgSimContainer">' +
@@ -2519,7 +2514,7 @@ function _pgBuildHtml(dayRows) {
       '<div class="pg-accordion open" id="pgAccTactical">' +
         '<button type="button" class="pg-accordion-head" id="pgHeadTactical" aria-expanded="true" aria-controls="pgAccTactical">' +
           '<span class="pg-acc-head-main">' +
-            '<span class="pg-accordion-title">🎯 ' + _pgT('widget.pitch.tactical', 'Tactical Pitch Recommendations') + '</span>' +
+            '<span class="pg-accordion-title"><span class="pg-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> ' + _pgT('widget.pitch.tactical', 'Tactical Pitch Recommendations') + '</span>' +
             '<span class="pg-advice-count" id="pgAdviceCount">' + _pgT('widget.pitch.tipsCount', '{n} TIPS', { n: adviceItems.length }) + '</span>' +
           '</span>' +
           '<span class="pg-caret" aria-hidden="true">▼</span>' +
@@ -2529,18 +2524,14 @@ function _pgBuildHtml(dayRows) {
         '</div>' +
       '</div>' +
 
-      '<div class="pg-accordion open" id="pgAccQuality">' +
-        '<button type="button" class="pg-accordion-head" id="pgHeadQuality" aria-expanded="true" aria-controls="pgAccQuality">' +
-          '<span class="pg-accordion-title">📊 ' + _pgT('widget.pitch.factors', 'Pitch Quality Factor Metrics') + '</span>' +
+      '<div class="pg-accordion" id="pgAccQuality">' +
+        '<button type="button" class="pg-accordion-head" id="pgHeadQuality" aria-expanded="false" aria-controls="pgAccQuality">' +
+          '<span class="pg-accordion-title"><span class="pg-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 19V5"></path><path d="M4 19h16"></path><path d="M8 16v-4"></path><path d="M12 16V8"></path><path d="M16 16v-6"></path></svg></span> ' + _pgT('widget.pitch.factors', 'Pitch Quality Factor Metrics') + '</span>' +
           '<span class="pg-caret" aria-hidden="true">▼</span>' +
         '</button>' +
         '<div class="pg-accordion-body">' +
           '<div class="pg-factors-list">' + factorHtml + '</div>' +
           '<div class="pg-factors-note">' + _pgT('widget.pitch.factorNote', 'Estimated from the forecast plus your chosen surface — planning guidance, not a site survey.') + '</div>' +
-          '<div class="pg-staking-summary">' +
-            '<div class="pg-staking-sum-head"><span aria-hidden="true">📌</span> ' + _pgT('widget.pitch.stakingSpec', 'Staking Specifications') + '</div>' +
-            '<div id="pgStakingSummary" class="pg-staking-sum-body">' + _pgStakingKitHtml() + '</div>' +
-          '</div>' +
         '</div>' +
       '</div>' +
 
@@ -3120,7 +3111,7 @@ function pitchGuideOpenFullPanel(slotEl, props) {
   ov.innerHTML =
     '<div class="pg-full-modal-head">' +
       '<div class="pg-full-modal-title"><span class="pg-full-modal-ico" aria-hidden="true">⛺</span> ' + _pgEsc(title) + '</div>' +
-      '<button type="button" class="pg-full-modal-close" data-pg-full-close aria-label="' + _pgEsc(closeAria) + '">✕</button>' +
+      '<button type="button" class="pg-full-modal-close" data-pg-full-close aria-label="' + _pgEsc(closeAria) + '"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></button>' +
     '</div>' +
     '<div class="pg-full-modal-body" data-pg-full-body></div>';
   try { document.body.appendChild(ov); } catch (_) { return false; }
