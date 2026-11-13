@@ -194,7 +194,12 @@
       pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
       list: '<path d="M9 6h11"></path><path d="M9 12h11"></path><path d="M9 18h11"></path><path d="M4 6h.01"></path><path d="M4 12h.01"></path><path d="M4 18h.01"></path>',
       warning: '<path d="M12 4 3.5 19h17L12 4z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path>',
-      bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>'
+      bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>',
+      globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path>',
+      inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"></path><path d="M5 7h14l3 5v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6l3-5z"></path>',
+      upload: '<path d="M12 17V5"></path><path d="m7 10 5-5 5 5"></path><path d="M5 21h14"></path>',
+      folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path>',
+      broom: '<path d="M3 21h6"></path><path d="M6 21l6-10"></path><path d="m11 12 5 3 4-8-6 1-3 4z"></path>'
     };
     if (p[name]) return '<svg ' + b + '>' + p[name] + '</svg>';
     return fallback || '';
@@ -879,20 +884,20 @@
     return '<div class="sr-empty" id="sr-drop-zone" data-sr-drop-zone="1">' +
       '<div class="sr-empty-content">' +
       '<div class="sr-empty-icons">' +
-      '<span class="sr-empty-icon-side" aria-hidden="true">🌍</span>' +
-      '<span class="sr-empty-icon-main" aria-hidden="true">📭</span>' +
+      '<span class="sr-empty-icon-side" aria-hidden="true">' + _srSvg('globe','🌍') + '</span>' +
+      '<span class="sr-empty-icon-main" aria-hidden="true">' + _srSvg('inbox','📭') + '</span>' +
       '<span class="sr-empty-icon-side" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>' +
       '</div>' +
       '<div class="sr-empty-title">' + _t('panel.savedRoutes.empty', 'No routes yet') + '</div>' +
       '<div class="sr-empty-desc">' + _t('panel.savedRoutes.emptyDesc', 'Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure!') + '</div>' +
       '<div class="sr-empty-drop-hint">' +
-      '<span class="sr-empty-drop-hint-ico" aria-hidden="true">📥</span>' +
+      '<span class="sr-empty-drop-hint-ico" aria-hidden="true">' + _srSvg('upload','📥') + '</span>' +
       '<span class="sr-empty-drop-hint-txt" data-i18n="panel.savedRoutes.dropHint">Or drop a .gpx / .kml / .kmz file here to import it</span>' +
       '</div>' +
       '<div class="sr-empty-actions">' +
       '<button type="button" class="ul-cta ul-cta--solid sr-empty-cta" id="sr-empty-create">' +
       '＋ ' + _t('panel.savedRoutes.createFirst', 'Create First Route') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--ghost sr-empty-cta sr-empty-import" id="sr-empty-import">📥 ' +
+      '<button type="button" class="ul-cta ul-cta--ghost sr-empty-cta sr-empty-import" id="sr-empty-import"><span aria-hidden="true">' + _srSvg('upload','📥') + '</span> ' +
       _t('panel.savedRoutes.importFile', 'Import from file') + '</button>' +
       '</div>' +
       '</div></div>';
@@ -905,7 +910,7 @@
       '<div class="sr-no-results-ico" aria-hidden="true">🔍</div>' +
       '<div class="sr-no-results-title">' + _t('panel.savedRoutes.noResults', 'No routes found') + '</div>' +
       '<div class="sr-no-results-desc">' + _t('panel.savedRoutes.noResultsDesc', 'Try a different search term or adjust the filters.') + '</div>' +
-      '<button type="button" class="ul-cta ul-cta--ghost ul-cta--sm sr-no-results-clear" id="sr-no-results-clear">🧹 ' +
+      '<button type="button" class="ul-cta ul-cta--ghost ul-cta--sm sr-no-results-clear" id="sr-no-results-clear"><span aria-hidden="true">' + _srSvg('broom','🧹') + '</span> ' +
       _t('panel.savedRoutes.clearSearch', 'Clear search') + '</button>' +
       '</div></div>';
   }
@@ -1321,7 +1326,7 @@
 
     if (recent.length === 0) {
       html += '<div class="sr-cond-empty">' +
-        '<div class="sr-cond-empty-ico" aria-hidden="true">🌍</div>' +
+        '<div class="sr-cond-empty-ico" aria-hidden="true">' + _srSvg('globe','🌍') + '</div>' +
         '<div class="sr-cond-empty-text">' + _t('panel.savedRoutes.empty', 'No routes yet') + '</div>' +
         '</div>';
     } else {
@@ -1544,7 +1549,7 @@
       html += _buildDetail(selectedRoute);
     } else {
       html += '<div class="sr-empty"><div class="sr-empty-content">' +
-        '<div class="sr-empty-icons"><span class="sr-empty-icon-select" aria-hidden="true">📂</span></div>' +
+        '<div class="sr-empty-icons"><span class="sr-empty-icon-select" aria-hidden="true">' + _srSvg('folder','📂') + '</span></div>' +
         '<div class="sr-empty-title">' + _t('panel.savedRoutes.selectRoute', 'Select a route') + '</div>' +
         '<div class="sr-empty-desc">' + _t('panel.savedRoutes.selectRouteDesc', 'Choose a route from the sidebar to view its details.') + '</div>' +
         '</div></div>';
