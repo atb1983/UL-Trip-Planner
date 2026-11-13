@@ -6497,9 +6497,16 @@
   }
   /* The glyph keeps its own tile, matching the row icons the checks list uses
      one level below — a bare emoji in a bordered pill floated on the surface
-     instead of sitting in the row's icon column. */
-  .hf-hint.is-actionable { cursor: pointer; }
-  .hf-hint.is-actionable:hover { border-color: rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); }
+     instead of sitting in the row's icon column. The whole hint component
+     shows the hover affordance when it carries an actionable hint control. */
+  .hf-hint.is-actionable,
+  .hf-hint:has(.hint-ack-btn),
+  .hf-hint:has(.hint-live-btn),
+  .hf-hint:has(#at-hint-open-gear) { cursor: pointer; }
+  .hf-hint.is-actionable:hover,
+  .hf-hint:has(.hint-ack-btn):hover,
+  .hf-hint:has(.hint-live-btn):hover,
+  .hf-hint:has(#at-hint-open-gear):hover { border-color: rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); }
   .hf-hint.is-actionable:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
   .hf-hint .hint-ico {
     display: grid;
@@ -6615,6 +6622,7 @@
     color: #fde68a;
     text-decoration-color: #fbbf24;
   }
+  .hf-hint:has(.hint-gear-btn):hover .hint-gear-btn { color: #fde68a; text-decoration-color: #fbbf24; }
   .hf-hint .hint-gear-btn:focus-visible {
     outline: 2px solid #fbbf24;
     outline-offset: 2px;
