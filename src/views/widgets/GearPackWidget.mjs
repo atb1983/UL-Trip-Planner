@@ -9204,7 +9204,7 @@ function _gpRunPackAll(names, opts) {
       // injected by GearCategoryWidget's own style payload, so a single-class
       // override would be decided by style-element insertion order.
       '.gp-em-side [data-gp-em-advice]:empty { display:none; } ' +
-      '.gc-card.gpa-card { border-top-color:var(--accent-purple,#a78bfa); background:radial-gradient(130% 100% at 85% -12%,rgba(167,139,250,0.16),transparent 55%),linear-gradient(175deg,rgba(24,32,54,0.95) 0%,rgba(18,25,45,0.92) 100%); } ' +
+      '.gc-card.gpa-card { border-top-color:var(--accent-purple,#a78bfa); background:linear-gradient(180deg,rgba(167,139,250,0.08),rgba(255,255,255,0.02)); } ' +
       // SWAP rows (Pack advice, user request: guide the pack you already hold).
       // A swap is TWO STACKED LINES (user request: "lets have 2 rows, on the top
       // the old item, and below the new item and a delta and swap button to the
