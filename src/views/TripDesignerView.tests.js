@@ -17359,6 +17359,16 @@ async function runTests() {
     t.assert(/precomputed === undefined && typeof tdRenderOfflineReadiness === 'function'/.test(tdMapSrc)
       && /tdRenderOfflineReadiness\(canvasEl, /.test(tdMapSrc),
       'the notice painter delegates to the card (single coverage read, no disagreement)');
+    // ONE state resolver for the card, preferring the trip its HOST publishes on
+    // the canvas: the Active Trip reuses this card but never hydrates the
+    // Designer's global store, so every seam measured an empty trip and the
+    // card answered "No trip set" over a started trip (user report 2026-11-13).
+    t.assert(/function _canvasTripState\(canvasEl\)/.test(offlineSrc)
+      && (offlineSrc.match(/_canvasTripState\(canvasEl\)/g) || []).length >= 4,
+      'render, re-check, event re-paint and cache-all resolve the trip through one host-aware resolver');
+    t.assert(/state = state \|\| _canvasTripState\(canvasEl\)/.test(offlineSrc)
+      && /\(canvasEl\.__tdTripState\) \|\| tdGetState\(\)/.test(tdMapSrc),
+      'and the cache bbox reads the same host-published trip');
     t.assert(/var noticeCov = area \|\| \(bboxForNotice \? \{ state: stateKey \} : null\)/.test(offlineSrc)
       && /tdRefreshCacheReadiness\(canvasEl, noticeCov\)/.test(offlineSrc),
       'the card hands its coverage read — and the area it could not measure — to the notice painter');

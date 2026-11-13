@@ -262,7 +262,10 @@ globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
   if (applied && Array.isArray(applied.waypoints) && applied.waypoints.length) {
     pts = applied.waypoints;
   } else {
-    var state = tdGetState();
+    // The trip the card measures: the host's published one when a non-Designer
+    // surface mounted this card (the Active Trip never hydrates the Designer's
+    // global store — see _canvasTripState in offline.mjs), else the Designer's.
+    var state = (canvasEl.__tdTripState) || tdGetState();
     if (state) {
       var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
       if (RU && typeof RU.orderedTripPoints === 'function') {
@@ -494,7 +497,7 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl, 
   // decision (a map plugin that is off must still render its row as
   // unavailable — with the gate first, the card would never render at all).
   if (precomputed === undefined && typeof tdRenderOfflineReadiness === 'function') {
-    try { tdRenderOfflineReadiness(canvasEl, (typeof tdGetState === 'function') ? tdGetState() : null); } catch (_) { /* card fallback below */ }
+    try { tdRenderOfflineReadiness(canvasEl, (canvasEl && canvasEl.__tdTripState) || null); } catch (_) { /* card fallback below */ }
     return;
   }
   if (typeof tdIsPluginEnabled === 'function' && !tdIsPluginEnabled('map')) {
