@@ -63,7 +63,7 @@ function run() {
   // ── actBadgeLabel: activity chips, same emoji + title format ────────
   assert.equal(k.actBadgeLabel('any'), '🌟 Any Activity', 'any activity chip label');
   assert.equal(k.actBadgeLabel('hiking'), '🏔️ Hiking', 'hiking chip label');
-  assert.equal(k.actBadgeLabel('walk'), '🚶 Walk', 'walk chip label');
+  assert.equal(k.actBadgeLabel('walk'), '🚶 Walking', 'walk chip label');
   assert.equal(k.actBadgeLabel('cycling'), '🚴 Cycling', 'cycling chip label');
   assert.equal(k.actBadgeLabel('running'), '🏃 Running', 'running chip label');
 
@@ -77,10 +77,15 @@ function run() {
   assert.equal(hike.desc, 'Multi-day trails & mountain routes', 'hiking picker description');
   assert.equal(hike.color, '#10b981', 'hiking tint color');
   assert.equal(hike.cls, 'hike', 'hiking css class');
+  const walk = k.actMeta('walk');
+  assert.equal(walk.label, 'Walking', 'walk label');
+  assert.equal(walk.sub, 'Casual Walking', 'walk sub-activity name');
   assert.equal(k.actMeta('cycling').sub, 'Bikepacking / Cycle', 'cycling sub-activity name');
   assert.equal(k.actMeta('cycling').color, '#22d3ee', 'cycling tint color');
   assert.equal(k.actMeta('running').color, '#f43f5e', 'running tint color');
   assert.equal(k.actMeta('walk').color, '#60a5fa', 'walk tint color');
+  assert.deepEqual(Array.from(k.ACT_DISPLAY_ORDER), ['walk', 'hiking', 'cycling', 'running'], 'canonical display order tokens');
+  assert.deepEqual(Object.keys(k.ACT_ID_LABELS), ['walk', 'hiking', 'cycling', 'running'], 'ACT_ID_LABELS keys follow display order');
   assert.equal(k.actMeta('any').label, 'All Activities', 'any meta is the all-activities row');
   assert.equal(k.actMeta('bogus').color, '', 'unknown activity has no tint');
   assert.equal(k.actMeta('bogus').icon, '📍', 'unknown activity falls back to the neutral icon');

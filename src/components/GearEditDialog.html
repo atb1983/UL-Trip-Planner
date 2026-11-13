@@ -1664,7 +1664,7 @@
     const esc = (v) => (globalEscapeEditGearTag
       ? globalEscapeEditGearTag(v)
       : String(v == null ? '' : v));
-    const ACTIVITY_LABELS = { any: 'Any activity', walk: 'Walk', hiking: 'Hiking', cycling: 'Cycling', running: 'Running' };
+    const ACTIVITY_LABELS = { any: 'Any activity', walk: 'Walking', hiking: 'Hiking', cycling: 'Cycling', running: 'Running' };
     // Custom activity pills carry the user's own name — resolve it live so
     // the summary badge shows the real label, not a placeholder.
     //
@@ -2649,12 +2649,15 @@
     // enabled (activity_<Label> !== 'false') show, plus their custom
     // activity when one is defined. Mirrors the app-wide plugin gate
     // (PluginsManager: pro-tier plugin fails closed for non-pro users).
+    // Storage keys for per-activity prefs remain `activity_<Label>` (legacy domain).
     const GEAR_ACT_STORAGE_LABEL = { hiking: 'Hike', walk: 'Walk', running: 'Run', cycling: 'Cycle' };
-    // The app's one activity order: walk, hike, cycling, running (user request).
-    const GEAR_ACT_ORDER = ['walk', 'hiking', 'cycling', 'running'];
+    // Canonical gear-activity display order: Walking, Hiking, Cycling, Running.
+    const GEAR_ACT_ORDER = (window.GearKit && Array.isArray(window.GearKit.ACT_DISPLAY_ORDER) && window.GearKit.ACT_DISPLAY_ORDER.length)
+      ? window.GearKit.ACT_DISPLAY_ORDER.slice()
+      : ['walk', 'hiking', 'cycling', 'running'];
     const GEAR_ACT_META = {
+      walk: { icon: '🚶', label: 'Walking' },
       hiking: { icon: '🏔️', label: 'Hiking' },
-      walk: { icon: '🚶', label: 'Walk' },
       cycling: { icon: '🚴', label: 'Cycling' },
       running: { icon: '🏃', label: 'Running' }
     };
@@ -4042,7 +4045,7 @@
       const actSummary = topDoc.getElementById('best-activity-summary');
       if (actSummary) {
         const vals = window.globalSplitGearMultiValue(actInput ? actInput.value : 'any');
-        const ACTIVITY_LABELS = { any: 'Any activity', walk: 'Walk', hiking: 'Hiking', cycling: 'Cycling', running: 'Running', custom: 'Custom' };
+        const ACTIVITY_LABELS = { any: 'Any activity', walk: 'Walking', hiking: 'Hiking', cycling: 'Cycling', running: 'Running', custom: 'Custom' };
         const customName = (() => {
           try { if (window.CustomActivity && typeof window.CustomActivity.read === 'function') { const c = window.CustomActivity.read(); return c ? String(c.name || '').trim() : ''; } } catch (_) {}
           return '';

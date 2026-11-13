@@ -13096,7 +13096,7 @@ async function runTests() {
       html.indexOf('title="') !== -1 && html.indexOf('+2') !== -1,
       'multi-activity bottle shows first badge +N with the full list in the title');
     // Stronger pin for the multi-activity collapse: first actBadgeLabel + '+2'.
-    t.assert(html.indexOf('Walk') !== -1 && html.indexOf('+2') !== -1,
+    t.assert(html.indexOf('Walking') !== -1 && html.indexOf('+2') !== -1,
       'walk;hiking;running collapses to the first activity badge plus +2');
 
     // Source pins (structure lives in one place).

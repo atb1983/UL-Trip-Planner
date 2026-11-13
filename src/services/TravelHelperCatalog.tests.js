@@ -941,7 +941,7 @@ function tipsCtx(opts) {
 
     t.assert(Array.isArray(acts) && acts.length === 4,
       'the vocabulary publishes the four canonical activities (got ' + (acts ? acts.length : 0) + ')');
-    const APP_IDS = ['hiking', 'walk', 'running', 'cycling'];
+    const APP_IDS = ['walk', 'hiking', 'cycling', 'running'];
     t.assert(acts.map((a) => a.id).join(',') === APP_IDS.join(','),
       'and they are GearKit.ACT_ID_LABELS\' own ids, in its order (got '
         + acts.map((a) => a.id).join(',') + ')');
