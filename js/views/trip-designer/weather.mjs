@@ -94,21 +94,50 @@ globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(
   // 1) Shared AppCache FIRST — a previous getCurrentWeather RPC for this exact
   //    place (earlier designer session, or a swap back to a place fetched
   //    today). Pure synchronous localStorage read: zero network, never blocks.
+  //    Try the resolved args plus equivalent keyed forms (selected loc cache
+  //    params, coord-only cell) so a forecast aliased from a nearby trip place
+  //    (<50 km reuse) is found even when names/key shapes differ.
   try {
     if (window.AppCache && typeof window.AppCache.get === 'function') {
-      var cached = window.AppCache.get('getCurrentWeather', cacheArgs);
-      if (cached && typeof cached === 'object' && typeof cached.temp === 'number') {
-        // Honest age: this payload is the DEVICE copy, so stamp when it was
-        // stored. Without it the caller marked it fetched-now and a 5h-old
-        // forecast read "Cached · updated just now" (the readiness card would
-        // then contradict the Conditions card sitting right above it).
-        try {
-          var entry = window.AppCache.peek && window.AppCache.peek('getCurrentWeather', cacheArgs);
-          if (entry && typeof entry.ts === 'number' && entry.ts < Date.now() - 1000) {
-            cached._storeTs = entry.ts;
-          }
-        } catch (_) { /* age enrichment is best-effort */ }
-        return cached;
+      var candidates = [];
+      var pushCand = function (args) {
+        if (!args) return;
+        var sig = (typeof args === 'string') ? ('s:' + args) : ('o:' + JSON.stringify(args));
+        for (var ci = 0; ci < candidates.length; ci++) {
+          var c = candidates[ci];
+          var csig = (typeof c === 'string') ? ('s:' + c) : ('o:' + JSON.stringify(c));
+          if (csig === sig) return;
+        }
+        candidates.push(args);
+      };
+      pushCand(cacheArgs);
+      try {
+        var selKey = (typeof tdEnvSelectedLocKey === 'function') ? tdEnvSelectedLocKey(state) : 'origin';
+        if (typeof tdEnvLocCacheParams === 'function') {
+          var selParams = tdEnvLocCacheParams(state, selKey);
+          if (selParams) pushCand(selParams);
+        }
+      } catch (_) { /* best-effort */ }
+      if (cacheArgs && typeof cacheArgs === 'object'
+          && typeof cacheArgs.lat === 'number' && typeof cacheArgs.lon === 'number') {
+        pushCand({ lat: cacheArgs.lat, lon: cacheArgs.lon });
+      }
+      for (var ai = 0; ai < candidates.length; ai++) {
+        var args = candidates[ai];
+        var cached = window.AppCache.get('getCurrentWeather', args);
+        if (cached && typeof cached === 'object' && typeof cached.temp === 'number') {
+          // Honest age: this payload is the DEVICE copy, so stamp when it was
+          // stored. Without it the caller marked it fetched-now and a 5h-old
+          // forecast read "Cached · updated just now" (the readiness card would
+          // then contradict the Conditions card sitting right above it).
+          try {
+            var entry = window.AppCache.peek && window.AppCache.peek('getCurrentWeather', args);
+            if (entry && typeof entry.ts === 'number' && entry.ts < Date.now() - 1000) {
+              cached._storeTs = entry.ts;
+            }
+          } catch (_) { /* age enrichment is best-effort */ }
+          return cached;
+        }
       }
     }
   } catch (_) { /* cache unavailable — continue */ }
