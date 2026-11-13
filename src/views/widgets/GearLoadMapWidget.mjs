@@ -1006,6 +1006,25 @@ function zoneLabelsOn() {
   } catch (_) { return true; }
 }
 
+/* MINIMALISTIC MODE — a persisted view preference for a stripped-down pack view:
+ * inside mode, front view, weight heat on, zone labels off, and chrome/cards/notes
+ * hidden. The key is a literal for audit/grep visibility. */
+var MINIMAL_MODE_KEY = 'td_glm_minimal';
+function isMinimalOn() {
+  try {
+    var v = (typeof globalThis !== 'undefined' && globalThis.localStorage)
+      ? globalThis.localStorage.getItem(MINIMAL_MODE_KEY) : null;
+    return v === '1';
+  } catch (_) { return false; }
+}
+function setMinimalOn(on) {
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.localStorage) {
+      globalThis.localStorage.setItem(MINIMAL_MODE_KEY, on ? '1' : '0');
+    }
+  } catch (_) { /* no storage */ }
+}
+
 function packSceneHtml(m, state) {
   /* ONE source for the box: the JS constants are pushed into the CSS custom
      properties, so the layout maths and the CSS geometry cannot describe
@@ -1022,8 +1041,12 @@ function packSceneHtml(m, state) {
   var bodyH = Math.max(bands.reduce(function (a, b) { return a + b.h; }, 0), 120);
   BODY_H = bodyH;
 
-  var out = '<div class="glmpack" data-mode="' + state.mode + '" data-zone-labels="' +
-    (zoneLabelsOn() ? '1' : '0') + '">';
+  var minimal = !!(state && state.minimal);
+  var zoneLabels = minimal ? false : zoneLabelsOn();
+  var view = minimal ? 'front' : DEFAULT_VIEW;
+  var heatOn = minimal ? true : false;
+  var out = '<div class="glmpack' + (minimal ? ' glm--minimal' : '') + '" data-mode="' + (minimal ? 'inside' : state.mode) + '" data-zone-labels="' +
+    (zoneLabels ? '1' : '0') + '"' + (heatOn ? ' data-heat="1"' : '') + '>';
   /* THE HUD IS OUTSIDE THE SCROLLER (user request: "when zooming in or out, the
      huds should remain in place"). The stage IS the scroll container — a zoom
      grows its scrollable area — and an absolutely positioned child of a scroll
@@ -1417,17 +1440,20 @@ function packSceneHtml(m, state) {
   /* The pressed button is `DEFAULT_VIEW`'s, not a literal: this markup is on
      screen before `_wire` runs, so a literal here would show the reader one view
      lit while the pack is drawn at another. */
+  var minimalLabel = minimal
+    ? _t('widget.gearPack.loadmap.minimalOff', 'Exit minimal')
+    : _t('widget.gearPack.loadmap.minimalOn', 'Minimal');
   out += '<div class="glmpack-hud glmpack-hud-top"><div class="glmpack-seg" role="group" aria-label="' +
     _esc(_t('widget.gearPack.loadmap.viewAngle', 'View angle')) + '">' +
-    '<button type="button" data-view="front" aria-pressed="' + (DEFAULT_VIEW === 'front') + '">' + _esc(_t('widget.gearPack.loadmap.vFront', 'Front')) + '</button>' +
-    '<button type="button" data-view="angled" aria-pressed="' + (DEFAULT_VIEW === 'angled') + '">' + _esc(_t('widget.gearPack.loadmap.vAngled', 'Angled')) + '</button>' +
-    '<button type="button" data-view="side" aria-pressed="' + (DEFAULT_VIEW === 'side') + '">' + _esc(_t('widget.gearPack.loadmap.vSide', 'Side')) + '</button>' +
+    '<button type="button" data-view="front" aria-pressed="' + (view === 'front') + '">' + _esc(_t('widget.gearPack.loadmap.vFront', 'Front')) + '</button>' +
+    '<button type="button" data-view="angled" aria-pressed="' + (view === 'angled') + '">' + _esc(_t('widget.gearPack.loadmap.vAngled', 'Angled')) + '</button>' +
+    '<button type="button" data-view="side" aria-pressed="' + (view === 'side') + '">' + _esc(_t('widget.gearPack.loadmap.vSide', 'Side')) + '</button>' +
     '</div>' +
     /* THE WEIGHT HEAT CUE (audit follow-up: "a weight heatmap toggle on the
        bands"). A toggle, not a mode: it answers "where is the mass" without
        changing the packing, so it must be reachable at any angle and easy to
        leave — `aria-pressed` states which one it is in. */
-    '<button type="button" class="glmpack-heat" data-heat-toggle aria-pressed="false" title="' +
+    '<button type="button" class="glmpack-heat" data-heat-toggle aria-pressed="' + (heatOn ? 'true' : 'false') + '" title="' +
       _esc(_t('widget.gearPack.loadmap.heatmapTitle', 'Colour the boxes by weight — heaviest is hottest')) + '">' +
       '<span aria-hidden="true">\uD83D\uDD25</span> ' + _esc(_t('widget.gearPack.loadmap.heatmap', 'Weight heat')) +
     '</button>' +
@@ -1436,11 +1462,15 @@ function packSceneHtml(m, state) {
        Same shape as the heat toggle — one attribute on the scene, no rebuild —
        so it cannot re-order the pack or reset the orbit. */
     '<button type="button" class="glmpack-heat" data-zone-labels-toggle aria-pressed="' +
-      (zoneLabelsOn() ? 'true' : 'false') + '" title="' +
+      (zoneLabels ? 'true' : 'false') + '" title="' +
       _esc(_t('widget.gearPack.loadmap.zoneLabelsTitle',
         'Show the Lid, Crown, Core, Base, Side and Belt captions on the model')) + '">' +
       '<span aria-hidden="true">\uD83C\uDFF7\uFE0F</span> ' +
       _esc(_t('widget.gearPack.loadmap.zoneLabels', 'Zone labels')) +
+    '</button>' +
+    '<button type="button" class="glmpack-heat" data-minimal-toggle aria-pressed="' + (minimal ? 'true' : 'false') + '" title="' +
+      _esc(_t('widget.gearPack.loadmap.minimalTitle', 'Minimal view: inside mode, front view, weight heat on, zone labels off')) + '">' +
+      '<span aria-hidden="true">\u25A3</span> ' + _esc(minimalLabel) +
     '</button></div>';
   out += '<div class="glmpack-hud glmpack-hud-bottom">';
   out += '<div class="glmpack-readout" role="status" aria-live="polite" data-readout>' +
@@ -1467,6 +1497,7 @@ function packSceneHtml(m, state) {
   out += '<p class="sr-only" role="status" aria-live="polite" data-orbit-status></p>';
   /* The note is OUTSIDE the scene box, so it can never be the thing a label or a
      band is drawn over. */
+  if (minimal) return out + '</div>';
   return out + '</div><p class="glmpack-note">' + _esc(_t('widget.gearPack.loadmap.sizeCaveat',
     'Box size is proportional to the cube root of weight, so it reads as volume \u2014 a relative cue, not a measured volume. A conforming layer is drawn full width, because that is the shape a loose quilt takes.')) + '</p>'
     + '<p class="glmpack-note">' + _esc(_t('widget.gearPack.loadmap.slackNote',
@@ -2440,20 +2471,24 @@ function bodyHtml(m, state) {
 
      The choice is NOT discarded: `state.mode` is untouched, so switching back
      to Pack lands on the face the reader had chosen. Hidden, not reset. */
-  var switchRow = '<div class="glm-switchrow">' +
+  var minimal = !!state.minimal;
+  if (minimal) {
+    state.mode = 'inside';
+    layering = false;
+  }
+  var switchRow = minimal ? '' : ('<div class="glm-switchrow">' +
     viewTabsHtml(state, { pack: m.count, worn: m.wornCount }) +
     (layering
       ? ''
       : '<span class="glm-mode-sep" aria-hidden="true"></span>' + modeRowHtml(state)) +
-    '</div>';
+    '</div>');
   /* ONE view, and it orbits. There is no 2D/3D switch: two renderers of
      one bag is two things that can disagree, and the default orbit is
      near head-on so the first thing drawn IS the flat diagram. The scene
      is rebuilt on selection, but the ORBIT ANGLE is UI state that lives
      outside the markup (see `_wire`), so a tap never resets the turn. */
   var packView = scene;
-  return '<div class="glm">' + subHtml(m, state) + emptyStateHtml(m) +
-    '<div class="glm-body">' +
+  var body = '<div class="glm-body">' +
       '<div class="glm-col is-full">' +
         card('td_glm_pack_expanded',
           layering
@@ -2465,8 +2500,9 @@ function bodyHtml(m, state) {
                 fmtKg: fmtKg, zoneLabel: zoneLabel
               })
             : packView)) +
-      '</div>' +
-      '<div class="glm-col">' +
+      '</div>';
+  if (!minimal) {
+    body += '<div class="glm-col">' +
         /* ONE CARD OWNS THE BAG'S CONTENTS (audit). The zone FILTER lived in a
            "Load distribution" card and the rows it hid lived in "Inside the
            bag" below — a control separated from its subject, and on a narrow
@@ -2477,8 +2513,10 @@ function bodyHtml(m, state) {
       '</div>' +
       '<div class="glm-col">' +
         card('td_glm_rules_expanded', _t('widget.gearPack.loadmap.rules', 'How hikers pack it'), guidanceHtml()) +
-      '</div>' +
-    '</div></div>';
+      '</div>';
+  }
+  body += '</div></div>';
+  return '<div class="glm' + (minimal ? ' glm--minimal' : '') + '">' + subHtml(m, state) + emptyStateHtml(m) + body;
 }
 function modeBtn(mode, current, label) {
   return '<button type="button" class="glm-mode' + (mode === current ? ' is-on' : '') + '" data-mode="' + mode + '" aria-pressed="' + (mode === current) + '">' + _esc(label) + '</button>';
@@ -3008,6 +3046,7 @@ function loadMapStylesCss() {
     
     /* the one honest sentence about what the boxes mean. */
     '.glmpack-note{margin:10px 0 0;font-size:10.5px;line-height:1.45;color:var(--glm-mute,#94a3b8);} ' +
+    '.glm.glm--minimal .glm-switchrow,.glm.glm--minimal .glmpack-note,.glm.glm--minimal [data-card-key="td_glm_list_expanded"],.glm.glm--minimal [data-card-key="td_glm_rules_expanded"]{display:none !important;} ' +
     '.glmpack .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;' +
       'clip:rect(0 0 0 0);white-space:nowrap;border:0;} ' +
     '.glm-modes{display:flex;gap:6px;justify-content:center;margin-bottom:8px;} ' +
@@ -3552,7 +3591,15 @@ var LOAD_MAP_PRINT_CSS =
  * reader switches to.
  */
 function pageState(tab) {
-  return { zone: '', row: '', sort: 'zone', mode: 'both', tab: tab === 'layering' ? 'layering' : 'pack' };
+  var minimal = isMinimalOn();
+  return {
+    zone: '',
+    row: '',
+    sort: 'zone',
+    mode: minimal ? 'inside' : 'both',
+    tab: tab === 'layering' ? 'layering' : 'pack',
+    minimal: minimal
+  };
 }
 
 /* WHICH VIEW this dialog was OPENED on — `pack` unless the caller asked for the
@@ -3771,7 +3818,8 @@ function _wire(hostRoot) {
      0.15) so the level readout stays a believable number, and far enough in to
      be worth a gesture without losing the pack's edges off the stage. */
   var ZOOM_TAP = 1.8;
-  var orbit = { yaw: VIEWS[DEFAULT_VIEW].ry, pitch: VIEWS[DEFAULT_VIEW].rx, zoom: 1 };
+  var initialView = state.minimal ? 'front' : DEFAULT_VIEW;
+  var orbit = { yaw: VIEWS[initialView].ry, pitch: VIEWS[initialView].rx, zoom: 1 };
   /* `requestAnimationFrame` where it exists, a macrotask where it does not (the
      headless harness has none), so coalescing is never the reason something
      silently stops updating. */
@@ -3785,6 +3833,8 @@ function _wire(hostRoot) {
   function render() {
     var host = root.querySelector('.glm');
     if (!host) return;
+    state.minimal = isMinimalOn();
+    if (state.minimal) state.mode = 'inside';
     /* The whole dialog is one owned subtree, so it is replaced wholesale rather
        than patched. The focus trap is the shared modal's own and survives the
        swap; anything that must NOT be rebuilt (the trap, the scroll container)
@@ -4063,8 +4113,9 @@ function _wire(hostRoot) {
     }
   }
   function resetView() {
-    setViewAngle(DEFAULT_VIEW);
-    setOrbit({ yaw: VIEWS[DEFAULT_VIEW].ry, pitch: VIEWS[DEFAULT_VIEW].rx, zoom: 1 });
+    var base = state.minimal ? 'front' : DEFAULT_VIEW;
+    setViewAngle(base);
+    setOrbit({ yaw: VIEWS[base].ry, pitch: VIEWS[base].rx, zoom: 1 });
   }
   /** The readout: what is under the pointer, or the selected item, or the default
    *  invitation. It NAMES where the zone came from \u2014 declared on the item,
@@ -4240,6 +4291,20 @@ function _wire(hostRoot) {
       packEl.setAttribute('data-zone-labels', on ? '0' : '1');
       labelsBtn.setAttribute('aria-pressed', String(!on));
       try { globalThis.localStorage.setItem(ZONE_LABELS_KEY, on ? '0' : '1'); } catch (_) { /* no storage */ }
+    });
+
+    var minimalBtn = root.querySelector('[data-minimal-toggle]');
+    if (minimalBtn) minimalBtn.addEventListener('click', function () {
+      var next = !isMinimalOn();
+      setMinimalOn(next);
+      state.minimal = next;
+      if (next) {
+        state.mode = 'inside';
+        state.tab = 'pack';
+        setViewAngle('front');
+        orbit.yaw = VIEWS.front.ry; orbit.pitch = VIEWS.front.rx;
+      }
+      try { render(); } catch (_) { /* keep current view */ }
     });
   }
   function applyMode() {
