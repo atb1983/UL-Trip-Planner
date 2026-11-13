@@ -130,50 +130,25 @@
   }
 
   function globalShowErrorOverlay(r) {
-    // Localhost/dev: full technical diagnostics. Production: simple, friendly recovery.
-    const isDev = _isLocalDevErrorMode();
-    const heading = isDev
-      ? `⚠️ ${r.error || 'Unknown Error'}`
-      : '⚠️ Something went wrong';
     const errMsg = r.error || "Unknown Error";
     const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}${r.colNumber ? ', col ' + r.colNumber : ''}`;
     const snippetTxt = r.snippet || "// No code snippet available.";
     const stackTxt = r.stack || "No stack trace available.";
 
-    const bodyHtml = isDev ? `
-      <div class="error-box" id="smc-error-box" style="max-width:100%; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
-        <h3 id="error-msg" style="margin-top:0; color:var(--warning,#fbbf24); font-size:15px;">${escapeHtml(heading)}</h3>
-        <p style="margin:6px 0 0; font-size:12.5px; line-height:1.6; color:var(--text-secondary,#94a3b8);">A technical error occurred (localhost). You can inspect details below, copy the error, or report it.</p>
-
-        <div id="error-dev-details">
-          <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;">${escapeHtml(locTxt)}</span></div>
-          ${r.functionName ? '<div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">Function: <span id="error-fn" style="color:#f59e0b; font-weight:bold;">' + escapeHtml(r.functionName) + '</span></div>' : ''}
-          <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
-          <pre id="error-snippet" style="max-height: 180px; overflow-y: auto;">${escapeHtml(snippetTxt)}</pre>
-          <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Full Stack Trace:</div>
-          <pre id="error-stack" style="max-height: 120px; overflow-y: auto; opacity:0.7;">${escapeHtml(stackTxt)}</pre>
-        </div>
-
-        <div id="error-dev-buttons" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;">
-          <button type="button" class="ul-cta ul-cta--ghost" onclick="globalCopyErrorContext()">📋 Copy Error</button>
-          <button type="button" class="ul-cta ul-cta--warning" onclick="if(typeof globalHardReset === 'function') globalHardReset()">🧹 Clear Cache &amp; Reload</button>
-          <button type="button" class="ul-cta ul-cta--ghost" onclick="location.reload()">Reload App</button>
-          <button type="button" class="ul-cta ul-cta--primary" onclick="globalShowReportBugDialog(globalCollectErrorContext())">🐛 Report Bug</button>
-          <button type="button" class="ul-cta ul-cta--ghost" data-action="close-modal">✕ Dismiss</button>
-        </div>
-
-        <div id="error-toggle-details" style="display:none;"></div>
-        <div id="error-user-buttons" style="display:none;"></div>
-      </div>` : `
+    // User-facing: keep the UI calm and non-technical, but retain hidden
+    // details so "Copy error" and "Send feedback" still include full context.
+    const bodyHtml = `
       <div class="error-box" id="smc-error-box" style="max-width:100%; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:var(--text-primary,#f8fafc); box-shadow:none;">
-        <h3 id="error-msg" style="margin:0; color:var(--text-primary,#f8fafc); font-size:18px; font-weight:700; line-height:1.3;">Something went wrong</h3>
+        <h3 id="error-msg-visible" style="margin:0; color:var(--text-primary,#f8fafc); font-size:18px; font-weight:700; line-height:1.3;">Something went wrong</h3>
         <p style="margin:8px 0 0; font-size:14px; line-height:1.6; color:var(--text-secondary,#94a3b8);">We hit an unexpected problem. You can copy the error details or send feedback so we can fix it.</p>
 
-        <div id="error-dev-details" style="display:none;">
+        <div id="error-dev-details" style="display:none;" aria-hidden="true">
+          <span id="error-msg" style="display:none;">${escapeHtml(errMsg)}</span>
           <span id="error-loc" style="display:none;">${escapeHtml(locTxt)}</span>
           <pre id="error-snippet" style="display:none;">${escapeHtml(snippetTxt)}</pre>
           <pre id="error-stack" style="display:none;">${escapeHtml(stackTxt)}</pre>
         </div>
+        <div id="error-source-section" style="display:none;" aria-hidden="true"><pre id="error-source-context" style="display:none;"></pre></div>
 
         <div id="error-user-buttons" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px;">
           <button type="button" class="ul-cta ul-cta--ghost" onclick="globalCopyErrorContext()">Copy error</button>
@@ -189,13 +164,13 @@
       // message instead of a silent crash. (Never expected in prod
       // because Phase 51 PR-N2's module load is unconditional.)
       console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''), 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Something went wrong. Please try again.', 'error');
       return;
     }
 
     globalShowSharedModal({
       id: 'smc-server-error',
-      icon: isDev ? '🛠️' : '⚠️',
+      icon: '⚠️',
       title: 'Something went wrong',
       // Phase 24 PR-N13: noClose (replaces the prior noBackdropClose
       // flag). The X close button is hidden and the backdrop click is
