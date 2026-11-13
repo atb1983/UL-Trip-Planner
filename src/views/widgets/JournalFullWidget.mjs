@@ -484,9 +484,9 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
           '</div>' +
         '</div>' +
         '<div class="jfe-actions">' +
-          '<button type="submit" class="jf-btn jf-btn-primary" data-jfe-action="save">💾 ' + _esc(_jft('widget.journal.saveChanges', 'Save Changes')) + '</button>' +
-          '<button type="button" class="jf-btn jf-btn-secondary" data-jfe-action="cancel">' + _esc(_jft('common.cancel', 'Cancel')) + '</button>' +
-          '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 ' + _esc(_jft('widget.journal.exportJournal', 'Export journal')) + '</button>' +
+          '<button type="submit" class="jf-btn jf-btn-primary" data-jfe-action="save"><span aria-hidden="true">' + _jfI('svgSave', '💾') + '</span> ' + _esc(_jft('widget.journal.saveChanges', 'Save Changes')) + '</button>' +
+          '<button type="button" class="jf-btn jf-btn-secondary" data-jfe-action="cancel"><span aria-hidden="true">' + _jfI('svgX', '✕') + '</span> ' + _esc(_jft('common.cancel', 'Cancel')) + '</button>' +
+          '<button type="button" class="jf-export-btn" id="jf-export-btn"><span aria-hidden="true">' + _jfI('svgExport', '📤') + '</span> ' + _esc(_jft('widget.journal.exportJournal', 'Export journal')) + '</button>' +
         '</div>' +
       '</form>' +
     '</div>' +
@@ -1699,15 +1699,16 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   if (!advisories) {
     var intensity = mp.intensity || 'mod';
     advisories = [intensity === 'high'
-      ? { icon: '🚩', label: 'High wind on ridges', severity: 'high' }
-      : (intensity === 'low' ? { icon: '🌤️', label: 'Mild conditions', severity: 'low' }
-        : { icon: '🌬️', label: 'Moderate gusts forecast', severity: 'med' })];
+      ? { icon: _jfI('svgFlag', '🚩'), label: 'High wind on ridges', severity: 'high' }
+      : (intensity === 'low' ? { icon: _jfI('svgCloudSun', '🌤️'), label: 'Mild conditions', severity: 'low' }
+        : { icon: _jfI('svgWind', '🌬️'), label: 'Moderate gusts forecast', severity: 'med' })];
   }
   var advHtml = '';
   for (var ai = 0; ai < advisories.length; ai++) {
     var ad = advisories[ai] || {};
     var sevCls = ad.severity === 'high' ? 'jfd-adv-high' : (ad.severity === 'med' ? 'jfd-adv-med' : 'jfd-adv-low');
-    advHtml += '<div class="jfd-adv ' + sevCls + '"><span class="jfd-adv-ico">' + _esc(ad.icon || 'ℹ️') + '</span><span>' + _esc(ad.label || ad.title || '') + '</span></div>';
+    var advIco = ad.icon || _jfI('svgInfo', 'ℹ️');
+    advHtml += '<div class="jfd-adv ' + sevCls + '"><span class="jfd-adv-ico" aria-hidden="true">' + advIco + '</span><span>' + _esc(ad.label || ad.title || '') + '</span></div>';
   }
 
   // Route AND its map preview (user request: "in the briefing include the map
@@ -1735,7 +1736,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   }
   if (wiki) {
     linkCount++;
-    linkHtml = '<a class="jfd-link jfd-link-wiki" href="' + _esc(wiki) + '" target="_blank" rel="noopener noreferrer">🌐 Wikipedia ↗</a>' + linkHtml;
+    linkHtml = '<a class="jfd-link jfd-link-wiki" href="' + _esc(wiki) + '" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">' + _jfI('svgGlobe', '🌐') + '</span> Wikipedia ↗</a>' + linkHtml;
   }
 
   // Lunar phase snapshot: archived trips now embed it at finish
@@ -1796,18 +1797,18 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
           _bdStart.setDate(_bdStart.getDate() + _bdIdx);
           var _bdMoon = window.atComputeLunarPhase({ startDate: _bdStart.toISOString() });
           if (_bdMoon && (_bdMoon.phaseName || _bdMoon.illumination != null)) {
-            _bdLunar = ' · 🌙 ' + _esc(_bdMoon.phaseName || 'Moon')
+            _bdLunar = ' · ' + _jfI('svgMoon', '🌙') + ' ' + _esc(_bdMoon.phaseName || 'Moon')
               + (_bdMoon.illumination != null ? ' ' + _bdMoon.illumination + '%' : '');
           }
         }
       }
     } catch (_) { /* best-effort */ }
     if (_bdDist != null || _bdMove != null || _bdLunar) {
-      var _bdVal = (_bdDist != null ? '📏 ' + _esc(String(_bdDist)) + ' km' : '')
+      var _bdVal = (_bdDist != null ? _jfI('svgRuler', '📏') + ' ' + _esc(String(_bdDist)) + ' km' : '')
         + (_bdDist != null && _bdMove != null ? ' · ' : '')
-        + (_bdMove != null ? '⏱️ ' + _esc(String(_bdMove)) + ' h' : '')
+        + (_bdMove != null ? _jfI('svgClock', '⏱️') + ' ' + _esc(String(_bdMove)) + ' h' : '')
         + (_bdLunar || '');
-      html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">📅 ' + _esc(_jfT('widget.journal.route.dayDetail', 'Day Detail')) + '</span><span class="jfd-chip">' + _esc(_jfDayLabel(briefDayKey, _briefDayZero)) + '</span></div>'
+      html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgCalendar', '📅') + '</span> ' + _esc(_jfT('widget.journal.route.dayDetail', 'Day Detail')) + '</span><span class="jfd-chip">' + _esc(_jfDayLabel(briefDayKey, _briefDayZero)) + '</span></div>'
         + '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_jfDayLabel(briefDayKey, _briefDayZero)) + '</span><span class="jfd-val">' + _bdVal + '</span></div>'
         + '</div>';
     }
@@ -1868,20 +1869,20 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
     if (_fLo != null && (_fcLo == null || _fLo < _fcLo)) _fcLo = _fLo;
     var _fBits = [];
     if (_fHi != null || _fLo != null) {
-      _fBits.push('🌡️ ' + (_fHi != null ? Math.round(_fHi) + '°' : '—') + ' / ' +
+      _fBits.push(_jfI('svgTemp', '🌡️') + ' ' + (_fHi != null ? Math.round(_fHi) + '°' : '—') + ' / ' +
         (_fLo != null ? Math.round(_fLo) + '°' : '—'));
     }
     if (_fCond) _fBits.push(_esc(_fCond));
     if (_fWind != null || _fGust != null) {
-      _fBits.push('💨 ' + (_fWind != null ? Math.round(_fWind) + ' km/h' : '—') +
+      _fBits.push(_jfI('svgWind', '💨') + ' ' + (_fWind != null ? Math.round(_fWind) + ' km/h' : '—') +
         (_fGust != null ? ' (' + _esc(_jfT('widget.journal.forecast.gusts', 'gusts')) + ' ' + Math.round(_fGust) + ')' : ''));
     }
     if (_fRain != null || _fMm != null) {
       var _fRainTxt = (_fRain != null ? Math.round(_fRain) + '%' : '');
       var _fMmTxt = _jfMmVal(_fMm);
-      _fBits.push('🌧️ ' + (_fRainTxt && _fMmTxt ? _fRainTxt + ' · ' + _fMmTxt : (_fRainTxt || _fMmTxt)));
+      _fBits.push(_jfI('svgCloudRain', '🌧️') + ' ' + (_fRainTxt && _fMmTxt ? _fRainTxt + ' · ' + _fMmTxt : (_fRainTxt || _fMmTxt)));
     }
-    _fcRows += '<div class="jfd-row"><span class="jfd-lbl">📅 ' +
+    _fcRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgCalendar', '📅') + '</span> ' +
       _esc(_jfDayLabel('D' + (_fi + 1), false)) + '</span><span class="jfd-val">' +
       _fBits.join(' · ') + '</span></div>';
   }
@@ -1902,21 +1903,21 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       var _sCond = _jfFirstText(_snap.condition, _snap.sky, _snap.summary);
       var _sBits = [];
       if (_sHi != null || _sLo != null) {
-        _sBits.push('🌡️ ' + (_sHi != null ? Math.round(_sHi) + '°' : '—') + ' / ' +
+        _sBits.push(_jfI('svgTemp', '🌡️') + ' ' + (_sHi != null ? Math.round(_sHi) + '°' : '—') + ' / ' +
           (_sLo != null ? Math.round(_sLo) + '°' : '—'));
       }
       if (_sCond) _sBits.push(_esc(_sCond));
       if (_sWind != null || _sGust != null) {
-        _sBits.push('💨 ' + (_sWind != null ? Math.round(_sWind) + ' km/h' : '—') +
+        _sBits.push(_jfI('svgWind', '💨') + ' ' + (_sWind != null ? Math.round(_sWind) + ' km/h' : '—') +
           (_sGust != null ? ' (' + _esc(_jfT('widget.journal.forecast.gusts', 'gusts')) + ' ' + Math.round(_sGust) + ')' : ''));
       }
       if (_sRain != null || _sMm != null) {
         var _sRainTxt = (_sRain != null ? Math.round(_sRain) + '%' : '');
         var _sMmTxt = _jfMmVal(_sMm);
-        _sBits.push('🌧️ ' + (_sRainTxt && _sMmTxt ? _sRainTxt + ' · ' + _sMmTxt : (_sRainTxt || _sMmTxt)));
+        _sBits.push(_jfI('svgCloudRain', '🌧️') + ' ' + (_sRainTxt && _sMmTxt ? _sRainTxt + ' · ' + _sMmTxt : (_sRainTxt || _sMmTxt)));
       }
       if (_sBits.length) {
-        _fcRows = '<div class="jfd-row"><span class="jfd-lbl">📅 ' +
+        _fcRows = '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgCalendar', '📅') + '</span> ' +
           _esc(_jfT('widget.journal.forecast.snapshotDay', 'Trip day')) +
           '</span><span class="jfd-val">' + _sBits.join(' · ') + '</span></div>';
         _fcLo = _sLo;
@@ -1929,13 +1930,13 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       ? '<div class="jfd-chip">' + (_fcLo != null ? Math.round(_fcLo) + '°' : '—') + ' → ' +
         (_fcHi != null ? Math.round(_fcHi) + '°' : '—') + '</div>'
       : '';
-    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🌤️ ' +
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgForecast', '🌤️') + '</span> ' +
       _esc(_jfT('widget.journal.forecast.title', 'Forecast')) + '</span>' + _fcRange + '</div>' +
       _fcRows + '</div>';
   }
 
   if (linkHtml) {
-    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🔗 ' + _esc(_jfT('widget.journal.links.title', 'Links')) + '</span><span class="jfd-chip">' + linkCount + '</span></div>'
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgLink', '🔗') + '</span> ' + _esc(_jfT('widget.journal.links.title', 'Links')) + '</span><span class="jfd-chip">' + linkCount + '</span></div>'
       + '<div class="jfd-link-list">' + linkHtml + '</div></div>';
   }
 
@@ -1972,13 +1973,13 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       mp.startDate, trip && trip.startDate, trip && trip.startTs,
       trip && trip.date, trip && trip.timestamp), true);
     if (_insWhen) {
-      _insBody += '<div class="jfd-row"><span class="jfd-lbl">📅 ' +
+      _insBody += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgCalendar', '📅') + '</span> ' +
         _esc(_jfT('widget.journal.insight.when', 'When')) +
         '</span><span class="jfd-val">' + _esc(_insWhen) + '</span></div>';
     }
     if (_insScore != null) {
       var _verdict = _insScore >= 80 ? 'Well dialed' : (_insScore >= 60 ? 'Some caution needed' : 'Challenging conditions');
-      _insBody += '<div class="jfd-row"><span class="jfd-lbl">🎯 Trip Score</span><span class="jfd-val">' + _insScore + '/100 · ' + _esc(_verdict) + '</span></div>';
+      _insBody += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgTarget', '🎯') + '</span> Trip Score</span><span class="jfd-val">' + _insScore + '/100 · ' + _esc(_verdict) + '</span></div>';
     }
     // "Which advisories are THIS trip's, and which are serious" has one owner
     // too (`js/trip-record.mjs`): archived snapshot first, the live derivation
@@ -2010,11 +2011,11 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       var _serHtml = '';
       for (var _si = 0; _si < _serious.length; _si++) {
         var _s = _serious[_si];
-        _serHtml += '<div class="jfd-adv jfd-adv-high"><span class="jfd-adv-ico">🚩</span><span>' + _esc(_s.label || _s.title || '') + '</span></div>';
+        _serHtml += '<div class="jfd-adv jfd-adv-high"><span class="jfd-adv-ico" aria-hidden="true">' + _jfI('svgFlag', '🚩') + '</span><span>' + _esc(_s.label || _s.title || '') + '</span></div>';
       }
       _insBody += '<div class="jfd-adv-list" style="margin-top:4px;">' + _serHtml + '</div>';
     } else if (_insBody) {
-      _insBody += '<div class="jfd-row"><span class="jfd-lbl">🚩 Serious hazards</span><span class="jfd-val">None flagged</span></div>';
+      _insBody += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgFlag', '🚩') + '</span> Serious hazards</span><span class="jfd-val">None flagged</span></div>';
     }
     // PAST hazards (user request 2026-09): hazards the user actually
     // experienced. Read from the archived trip when a producer stores them
@@ -2033,7 +2034,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
             _pastHaz.push({
               day: _phk,
               label: (typeof _ph === 'string' ? _ph : (_ph.label || _ph.name || _ph.title || '')),
-              icon: (_ph && _ph.icon) || '🚩'
+              icon: (_ph && _ph.icon) || ''
             });
           }
         }
@@ -2043,12 +2044,13 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       var _pastHtml = '';
       for (var _pai = 0; _pai < _pastHaz.length; _pai++) {
         var _pa = _pastHaz[_pai] || {};
-        _pastHtml += '<div class="jfd-adv jfd-adv-high"><span class="jfd-adv-ico">' + _esc(_pa.icon || '🚩') + '</span><span>' + _esc(_pa.label || '')
+        var _paIco = _pa.icon ? _esc(_pa.icon) : _jfI('svgFlag', '🚩');
+        _pastHtml += '<div class="jfd-adv jfd-adv-high"><span class="jfd-adv-ico" aria-hidden="true">' + _paIco + '</span><span>' + _esc(_pa.label || '')
           + (_pa.day ? ' <em style="opacity:0.6;font-style:normal;">(' + _esc(String(_pa.day)) + ')</em>' : '') + '</span></div>';
       }
       _insBody += '<div class="jfd-adv-list" style="margin-top:4px;">' + _pastHtml + '</div>';
     }
-    html += _collapsibleCard('insight', '🚩 Trip Insight', _insScore != null ? _insScore + '/100' : 'Overview', _insBody);
+    html += _collapsibleCard('insight', '<span aria-hidden="true">' + _jfI('svgFlag', '🚩') + '</span> Trip Insight', _insScore != null ? _insScore + '/100' : 'Overview', _insBody);
   }
 
   // Color-graded temperature helpers (user request 2026-09): each day's
@@ -2076,16 +2078,16 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   var _condMeta = function (txt) {
     var s = String(txt || '').toLowerCase();
     var lbl = String(txt || '');
-    if (!s) return { ico: '🌡️', lbl: lbl };
-    if (s.indexOf('thunder') !== -1 || s.indexOf('storm') !== -1) return { ico: '⛈️', lbl: lbl };
-    if (s.indexOf('snow') !== -1) return { ico: '🌨️', lbl: lbl };
-    if (s.indexOf('rain') !== -1 || s.indexOf('shower') !== -1 || s.indexOf('drizzle') !== -1 || s.indexOf('wet') !== -1) return { ico: '🌧️', lbl: lbl };
-    if (s.indexOf('fog') !== -1 || s.indexOf('mist') !== -1) return { ico: '🌫️', lbl: lbl };
-    if (s.indexOf('wind') !== -1 || s.indexOf('gust') !== -1) return { ico: '💨', lbl: lbl };
-    if (s.indexOf('heat') !== -1 || s.indexOf('hot') !== -1) return { ico: '🔥', lbl: lbl };
-    if (s.indexOf('cloud') !== -1 || s.indexOf('overcast') !== -1) return { ico: '☁️', lbl: lbl };
-    if (s.indexOf('clear') !== -1 || s.indexOf('sun') !== -1 || s.indexOf('fair') !== -1) return { ico: '☀️', lbl: lbl };
-    return { ico: '🌡️', lbl: lbl };
+    if (!s) return { ico: _jfI('svgTemp', '🌡️'), lbl: lbl };
+    if (s.indexOf('thunder') !== -1 || s.indexOf('storm') !== -1) return { ico: _jfI('svgThunder', _jfI('svgCloudRain', '⛈️')), lbl: lbl };
+    if (s.indexOf('snow') !== -1) return { ico: _jfI('svgCloudSnow', _jfI('svgCloudRain', '🌨️')), lbl: lbl };
+    if (s.indexOf('rain') !== -1 || s.indexOf('shower') !== -1 || s.indexOf('drizzle') !== -1 || s.indexOf('wet') !== -1) return { ico: _jfI('svgCloudRain', '🌧️'), lbl: lbl };
+    if (s.indexOf('fog') !== -1 || s.indexOf('mist') !== -1) return { ico: _jfI('svgCloud', '🌫️'), lbl: lbl };
+    if (s.indexOf('wind') !== -1 || s.indexOf('gust') !== -1) return { ico: _jfI('svgWind', '💨'), lbl: lbl };
+    if (s.indexOf('heat') !== -1 || s.indexOf('hot') !== -1) return { ico: _jfI('svgTemp', '🔥'), lbl: lbl };
+    if (s.indexOf('cloud') !== -1 || s.indexOf('overcast') !== -1) return { ico: _jfI('svgCloud', '☁️'), lbl: lbl };
+    if (s.indexOf('clear') !== -1 || s.indexOf('sun') !== -1 || s.indexOf('fair') !== -1) return { ico: _jfI('svgSun', _jfI('svgCloudSun', '☀️')), lbl: lbl };
+    return { ico: _jfI('svgTemp', '🌡️'), lbl: lbl };
   };
 
   // Forecast by Day (weather plugin): the predicted (and actual, once
@@ -2205,15 +2207,15 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       var _pCampTxt = _pCampT ? _esc(_jfFormatDateTime(_pCampT, true)) : '';
       if (_pScore != null || _pDepartTxt || _pCampTxt) {
         _pitchBody += '<div class="jfc-pitch-top">'
-          + (_pScore != null ? '<span class="jfc-pitch-score">⛺ <b>' + _esc(String(_pScore)) + '</b>/100</span>' : '')
-          + (_pCampTxt ? '<span class="jfc-pitch-camp">🏕️ Best camp <b>' + _pCampTxt + '</b></span>' : '')
-          + (_pDepartTxt ? '<span class="jfc-pitch-depart">🧭 Best depart <b>' + _pDepartTxt + '</b></span>' : '')
+          + (_pScore != null ? '<span class="jfc-pitch-score"><span aria-hidden="true">' + _jfI('svgCamp', '⛺') + '</span> <b>' + _esc(String(_pScore)) + '</b>/100</span>' : '')
+          + (_pCampTxt ? '<span class="jfc-pitch-camp"><span aria-hidden="true">' + _jfI('svgCamp', '🏕️') + '</span> Best camp <b>' + _pCampTxt + '</b></span>' : '')
+          + (_pDepartTxt ? '<span class="jfc-pitch-depart"><span aria-hidden="true">' + _jfI('svgRoute', '🧭') + '</span> Best depart <b>' + _pDepartTxt + '</b></span>' : '')
           + '</div>';
       }
       var _pChips = '';
-      if (_pWind != null) _pChips += '<span class="jfc-cond-chip">💨 ' + _esc(String(_pWind)) + ' km/h</span>';
-      if (_pRain != null) _pChips += '<span class="jfc-cond-chip">🌧️ ' + _esc(String(_pRain)) + '%</span>';
-      if (_pTmp != null) _pChips += '<span class="jfc-cond-chip" ' + _tempChipStyle(_pTmp) + '>🌡️ ' + _esc(String(_pTmp)) + '°C</span>';
+      if (_pWind != null) _pChips += '<span class="jfc-cond-chip"><span aria-hidden="true">' + _jfI('svgWind', '💨') + '</span> ' + _esc(String(_pWind)) + ' km/h</span>';
+      if (_pRain != null) _pChips += '<span class="jfc-cond-chip"><span aria-hidden="true">' + _jfI('svgCloudRain', '🌧️') + '</span> ' + _esc(String(_pRain)) + '%</span>';
+      if (_pTmp != null) _pChips += '<span class="jfc-cond-chip" ' + _tempChipStyle(_pTmp) + '><span aria-hidden="true">' + _jfI('svgTemp', '🌡️') + '</span> ' + _esc(String(_pTmp)) + '°C</span>';
       if (_pChips) _pitchBody += '<div class="jfc-cond-row">' + _pChips + '</div>';
     }
     html += _collapsibleCard('pitch', '<span aria-hidden="true">' + _jfI('svgCamp', '⛺') + '</span> Pitch Guide', 'Campsite quality', _pitchBody);
@@ -2228,27 +2230,27 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
     var _recRows = '';
     var _recTime = _jfTripElapsedText(trip, mp);
     if (_recTime) {
-      _recRows += '<div class="jfd-row"><span class="jfd-lbl">⏱️ ' +
+      _recRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgClock', '⏱️') + '</span> ' +
         _esc(_jfT('widget.journal.records.time', 'Time on trail')) +
         '</span><span class="jfd-val">' + _esc(_recTime) + '</span></div>';
     }
     if (dist != null && dist > 0) {
-      _recRows += '<div class="jfd-row"><span class="jfd-lbl">📏 ' +
+      _recRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgRuler', '📏') + '</span> ' +
         _esc(_jfT('widget.journal.records.distance', 'Distance')) +
         '</span><span class="jfd-val">' + _esc(String(Math.round(dist * 10) / 10)) + ' km</span></div>';
     }
     if (elev != null) {
-      _recRows += '<div class="jfd-row"><span class="jfd-lbl">⛰️ ' +
+      _recRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgMountain', '⛰️') + '</span> ' +
         _esc(_jfT('widget.journal.records.ascent', 'Ascent')) +
         '</span><span class="jfd-val">+' + _esc(String(elev)) + ' m</span></div>';
     }
     if (days) {
-      _recRows += '<div class="jfd-row"><span class="jfd-lbl">🗓️ ' +
+      _recRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgCalendar', '🗓️') + '</span> ' +
         _esc(_jfT('widget.journal.records.days', 'Days')) +
         '</span><span class="jfd-val">' + _esc(String(duration || days)) + '</span></div>';
     }
     if (_recRows) {
-      html += _collapsibleCard('records', '📊 ' + _jfT('widget.journal.records.title', 'Trip records'), '', _recRows);
+      html += _collapsibleCard('records', '<span aria-hidden="true">' + _jfI('svgChart', _jfI('svgTarget', '📊')) + '</span> ' + _jfT('widget.journal.records.title', 'Trip records'), '', _recRows);
     }
   }
 
@@ -2314,7 +2316,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
     if (_ach && _ach.total) {
       var _achBody = '';
       if (_achLevel) {
-        _achBody += '<div class="jfd-row"><span class="jfd-lbl">🏅 ' +
+        _achBody += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgAward', _jfI('svgTrophy', '🏅')) + '</span> ' +
           _esc(_jfT('widget.journal.ach.level', 'Level')) +
           '</span><span class="jfd-val">' + _esc(_achLevel) + '</span></div>';
       }
@@ -2322,9 +2324,9 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       for (var _ei = 0; _ei < _achTrip.length; _ei++) {
         var _be = _achTrip[_ei] || {};
         _achBody += '<div class="jfd-row"><span class="jfd-lbl">' +
-          _esc(_be.emoji || _be.icon || '🎖️') + ' ' +
+          _esc(_be.emoji || _be.icon || '') + ' ' +
           _esc(_be.name || _be.title || 'Badge') +
-          '</span><span class="jfd-val">✓</span></div>';
+          '</span><span class="jfd-val" aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span></div>';
       }
       // The honest half: a dated record that earned nothing says so, and the
       // overall count stays available as context rather than as a trophy list.
@@ -2333,7 +2335,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
           _esc(_jfT('widget.journal.ach.none', 'No badge was earned on this trip.')) +
           '</span><span class="jfd-val"></span></div>';
       }
-      _achBody += '<div class="jfd-row"><span class="jfd-lbl">🎖️ ' +
+      _achBody += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgTrophy', '🎖️') + '</span> ' +
         _esc(_jfT('widget.journal.ach.unlocked', 'unlocked overall')) +
         '</span><span class="jfd-val">' + _ach.earned + ' / ' + _ach.total + '</span></div>';
       var _achChip = _achTrip.length
@@ -2354,9 +2356,10 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
         var _ce = _celEvents[_ci] || {};
         var _cn = _ce.name || _ce.title || '';
         if (!_cn) continue;
-        _celBody += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_ce.icon || '🔭') + ' ' + _esc(_cn) + '</span><span class="jfd-val">' + _esc(_ce.date || _ce.when || _ce.time || '') + '</span></div>';
+        var _ceIco = _ce.icon ? _esc(_ce.icon) : _jfI('svgTelescope', _jfI('svgMoon', '🔭'));
+        _celBody += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _ceIco + '</span> ' + _esc(_cn) + '</span><span class="jfd-val">' + _esc(_ce.date || _ce.when || _ce.time || '') + '</span></div>';
       }
-      html += _collapsibleCard('celestial', '🔭 Celestial Outlook', _celEvents.length + ' events', _celBody);
+      html += _collapsibleCard('celestial', '<span aria-hidden="true">' + _jfI('svgTelescope', _jfI('svgMoon', '🔭')) + '</span> Celestial Outlook', _celEvents.length + ' events', _celBody);
     }
   }
 
@@ -2546,8 +2549,8 @@ function _jfBuildGearTab(trip, mp) {
     return key;
   }
   function _gearRowCatIcon(key) {
-    try { if (typeof _gpCatIcon === 'function') return _gpCatIcon(key) || '📦'; } catch (_) { /* keep the neutral box */ }
-    return '📦';
+    try { if (typeof _gpCatIcon === 'function') return _gpCatIcon(key) || _jfI('svgBox', '📦'); } catch (_) { /* keep the neutral box */ }
+    return _jfI('svgBox', '📦');
   }
   function _gearRowCatRank(key) {
     try {
@@ -2735,13 +2738,13 @@ function _jfBuildGearTab(trip, mp) {
       // place this tab records a use — the mark in the list stays the dead
       // weight's, so one row never wears two state tags.
       var roleCls = row.role === 'worn' ? '--worn' : (row.role === 'consumable' ? '--cons' : '--carry');
-      var roleIco = row.role === 'worn' ? '👕' : (row.role === 'consumable' ? '🍵' : '🎒');
+      var roleIco = row.role === 'worn' ? _jfI('svgShirt', _jfI('svgUser', '👕')) : (row.role === 'consumable' ? _jfI('svgCup', _jfI('svgMeal', '🍵')) : _jfI('svgBox', '🎒'));
       var roleWord = _gearRowRoleLabel(row.role);
       var useNote = row.dead
         ? _jfT('widget.journal.gear.unusedNote', 'Never used — dead weight')
         : (row.used ? _jfT('widget.journal.gear.usedNote', 'Used on this trip') : '');
       html += '<div class="jfd-gear-row' + (row.dead ? ' jfd-gear-row--dw' : '') + '" data-role="' + row.role + '">'
-        + '<span class="' + (packed ? 'jfd-gear-check' : 'jfd-gear-uncheck') + '">' + (packed ? '✓' : '⚠️') + '</span>'
+        + '<span class="' + (packed ? 'jfd-gear-check' : 'jfd-gear-uncheck') + '" aria-hidden="true">' + (packed ? _jfI('svgCheck', '✓') : _jfI('svgAlert', '⚠️')) + '</span>'
         + (row.visual ? '<span class="jfd-gear-visual" aria-hidden="true">' + row.visual + '</span>' : '')
         + '<span class="jfd-gear-name">' + _esc(row.name) + '</span>'
         + '<span class="jfd-gear-role jfd-gear-role' + roleCls + '"' + (useNote ? ' title="' + _esc(useNote) + '"' : '') + '>'
@@ -2904,7 +2907,7 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
           : _jfT('widget.journal.hnp.mealNotConsumed', 'Not consumed')) + '</span></div>';
     }
     if (_recItems) {
-      mealRows = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🍽️ ' +
+      mealRows = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgMeal', '🍽️') + '</span> ' +
         _esc(_jfT('widget.journal.hnp.meals', 'Meals')) + '</span><span class="jfd-chip">' +
         _recDone + ' / ' + _recMeals.length + '</span></div>' + _recItems + '</div>';
     }
@@ -2940,12 +2943,12 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
         var consumed = state[name] === true;
         if (consumed) mealConsumed++;
         var stateKey = consumed ? 'widget.journal.hnp.mealConsumed' : 'widget.journal.hnp.mealNotConsumed';
-        mealItems += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(entry.icon || '🍽️') + ' ' + _esc(name) + '</span><span class="jfd-val">' + _esc(_jfT(stateKey, consumed ? 'Consumed' : 'Not consumed')) + '</span></div>';
+        mealItems += '<div class="jfd-row"><span class="jfd-lbl">' + (entry.icon ? _esc(entry.icon) : _jfI('svgMeal', '🍽️')) + ' ' + _esc(name) + '</span><span class="jfd-val">' + _esc(_jfT(stateKey, consumed ? 'Consumed' : 'Not consumed')) + '</span></div>';
       }
       if (mealItems) {
         var mealLabel = _jfT('widget.journal.hnp.meals', 'Meals');
         var mealSub = mealConsumed + ' / ' + ids.length;
-        mealRows = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🍽️ ' + _esc(mealLabel) + '</span><span class="jfd-chip">' + _esc(mealSub) + '</span></div>' + mealItems + '</div>';
+        mealRows = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgMeal', '🍽️') + '</span> ' + _esc(mealLabel) + '</span><span class="jfd-chip">' + _esc(mealSub) + '</span></div>' + mealItems + '</div>';
       }
     }
   }
@@ -2970,13 +2973,13 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
       var _pm = _hnpMeals[_pi];
       var _pAte = _pState[_pm.name] === true;
       if (_pAte) _pDone++;
-      _pItems += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_pm.icon || '🍽️') + ' ' + _esc(_pm.name) +
+      _pItems += '<div class="jfd-row"><span class="jfd-lbl">' + (_pm.icon ? _esc(_pm.icon) : _jfI('svgMeal', '🍽️')) + ' ' + _esc(_pm.name) +
         (_pm.servings > 1 ? ' <span class="jfd-chip">× ' + _esc(String(_pm.servings)) + '</span>' : '') +
         '</span><span class="jfd-val">' + _esc(_pAte
           ? _jfT('widget.journal.hnp.mealConsumed', 'Consumed')
           : _jfT('widget.journal.hnp.mealNotConsumed', 'Not consumed')) + '</span></div>';
     }
-    mealRows = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🍽️ ' +
+    mealRows = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgMeal', '🍽️') + '</span> ' +
       _esc(_jfT('widget.journal.hnp.meals', 'Meals')) + '</span><span class="jfd-chip">' +
       _pDone + ' / ' + _hnpMeals.length + '</span></div>' + _pItems + '</div>';
   }
@@ -3015,9 +3018,9 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
     if (_shopList.length && !fromRecord) {
       var _shopItems = '';
       for (var _sq = 0; _sq < _shopList.length && _sq < 8; _sq++) {
-        _shopItems += '<div class="jfd-row"><span class="jfd-lbl">🛒 ' + _esc(_shopList[_sq]) + '</span></div>';
+        _shopItems += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgShoppingCart', _jfI('svgBox', '🛒')) + '</span> ' + _esc(_shopList[_sq]) + '</span></div>';
       }
-      _shopHtml = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🛒 ' +
+      _shopHtml = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgShoppingCart', _jfI('svgBox', '🛒')) + '</span> ' +
         _esc(_jfT('widget.journal.hnp.shopping', 'Shopping list')) + '</span><span class="jfd-chip">' +
         _shopList.length + ' ' + _esc(_jfT('widget.journal.hnp.toBuy', 'to buy')) + '</span></div>' +
         _shopItems + '</div>';
@@ -3036,17 +3039,17 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
       var _rRows = '';
       for (var _rn = 0; _rn < _recDayItems.length && _rn < 10; _rn++) {
         var _rname = String(_recDayItems[_rn]);
-        var _rico = /water/i.test(_rname) ? '💧' : (/tab|electro/i.test(_rname) ? '🧂' : '🍽️');
-        _rRows += '<div class="jfd-row"><span class="jfd-lbl">' + _rico + ' ' + _esc(_rname) +
-          '</span><span class="jfd-val">✓</span></div>';
+        var _rico = /water/i.test(_rname) ? _jfI('svgCloudRain', '💧') : (/tab|electro/i.test(_rname) ? _jfI('svgBeaker', _jfI('svgMeal', '🧂')) : _jfI('svgMeal', '🍽️'));
+        _rRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _rico + '</span> ' + _esc(_rname) +
+          '</span><span class="jfd-val" aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span></div>';
       }
       if (_recDayItems.length || _recDays.length) {
-        _consumeHtml = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">✅ ' +
+        _consumeHtml = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgCheck', '✅') + '</span> ' +
           _esc(_jfT('widget.journal.hnp.consumption', 'Consumption')) + '</span><span class="jfd-chip">' +
           _recDayItems.length + ' ' + _esc(_jfT('widget.journal.hnp.loggedToday', 'logged today')) +
           '</span></div>' + (_rRows ||
           '<div class="jfd-empty">' + _esc(_jfT('widget.journal.hnp.nothingLogged', 'Nothing logged for this day.')) + '</div>') +
-          '<div class="jfd-row"><span class="jfd-lbl">📅 ' + _esc(_jfT('widget.journal.hnp.daysLogged', 'Days logged')) +
+          '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgCalendar', '📅') + '</span> ' + _esc(_jfT('widget.journal.hnp.daysLogged', 'Days logged')) +
           '</span><span class="jfd-val">' + _recDays.length + '</span></div></div>';
       }
     } else if (_C) {
@@ -3069,16 +3072,16 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
         var _cRows = '';
         for (var _cn = 0; _cn < _consumedNames.length && _cn < 10; _cn++) {
           var _cname = _consumedNames[_cn];
-          var _cico = /water/i.test(_cname) ? '💧' : (/tab|electro/i.test(_cname) ? '🧂' : '🍽️');
-          _cRows += '<div class="jfd-row"><span class="jfd-lbl">' + _cico + ' ' + _esc(_cname) +
-            '</span><span class="jfd-val">✓</span></div>';
+          var _cico = /water/i.test(_cname) ? _jfI('svgCloudRain', '💧') : (/tab|electro/i.test(_cname) ? _jfI('svgBeaker', _jfI('svgMeal', '🧂')) : _jfI('svgMeal', '🍽️'));
+          _cRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _cico + '</span> ' + _esc(_cname) +
+            '</span><span class="jfd-val" aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span></div>';
         }
-        _consumeHtml = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">✅ ' +
+        _consumeHtml = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgCheck', '✅') + '</span> ' +
           _esc(_jfT('widget.journal.hnp.consumption', 'Consumption')) + '</span><span class="jfd-chip">' +
           _consumedNames.length + ' ' + _esc(_jfT('widget.journal.hnp.loggedToday', 'logged today')) +
           '</span></div>' + (_cRows ||
           '<div class="jfd-empty">' + _esc(_jfT('widget.journal.hnp.nothingLogged', 'Nothing logged for this day.')) + '</div>') +
-          '<div class="jfd-row"><span class="jfd-lbl">📅 ' + _esc(_jfT('widget.journal.hnp.daysLogged', 'Days logged')) +
+          '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgCalendar', '📅') + '</span> ' + _esc(_jfT('widget.journal.hnp.daysLogged', 'Days logged')) +
           '</span><span class="jfd-val">' + _loggedDays + '</span></div></div>';
       }
     }
@@ -3101,14 +3104,14 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
     html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgCloudRain', '💧') + '</span> ' + _esc(_jfT('widget.journal.hnp.title', 'Hydration & Nutrition')) + '</span></div>';
     html += metricRows;
     if (notes !== '') {
-      html += '<div class="jfd-row"><span class="jfd-lbl">📝 ' + _esc(_jfT('widget.journal.hnp.notes', 'Notes')) + '</span><span class="jfd-val">' + _esc(notes) + '</span></div>';
+      html += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgNote', _jfI('svgBook', '📝')) + '</span> ' + _esc(_jfT('widget.journal.hnp.notes', 'Notes')) + '</span><span class="jfd-val">' + _esc(notes) + '</span></div>';
     }
     html += '</div>';
   }
   if (mealRows) html += mealRows;
   html += _shopHtml + _consumeHtml;
   if (!mealRows && hasData) {
-    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🍽️ ' + _esc(_jfT('widget.journal.hnp.meals', 'Meals')) + '</span></div>'
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgMeal', '🍽️') + '</span> ' + _esc(_jfT('widget.journal.hnp.meals', 'Meals')) + '</span></div>'
       + '<div class="jfd-empty">' + _esc(_jfT('widget.journal.hnp.mealsNone', 'No meals planned')) + '</div></div>';
   }
   return html;
@@ -4550,9 +4553,9 @@ function _openJournalEditModal(slotEl, props, opener) {
   ov.setAttribute('aria-label', 'Edit Journal');
   ov.innerHTML =
     '<div class="je-em-head">' +
-      '<div class="je-em-title"><span class="je-em-ico" aria-hidden="true">📓</span> Edit Journal</div>' +
+      '<div class="je-em-title"><span class="je-em-ico" aria-hidden="true">' + _jfI('svgBook', '📓') + '</span> Edit Journal</div>' +
       '<div class="je-em-head-note">Edits save to your journal instantly.</div>' +
-      '<button type="button" class="je-em-close" data-je-em-close aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.closeEditJournal', 'Close edit journal')) || 'Close edit journal')) + '">✕</button>' +
+      '<button type="button" class="je-em-close" data-je-em-close aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.closeEditJournal', 'Close edit journal')) || 'Close edit journal')) + '"><span aria-hidden="true">' + _jfI('svgX', '✕') + '</span></button>' +
     '</div>' +
     '<div class="je-em-body">' +
       '<div class="je-em-main" data-je-em-main></div>' +
