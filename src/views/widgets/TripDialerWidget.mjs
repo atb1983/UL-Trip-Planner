@@ -4147,23 +4147,23 @@ function mountTripDialerWidget(slotEl, props) {
     }
     // gear_pack: real unpacked checklist items
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
-      // NAME what is left, and state it against the whole list (user report
-      // 2026-11: "3 items remaining in checklist" … "we don't know what those 3
-      // items are", while the pack showed 15). "3 of 15 left to pack: Tent,
-      // Stove, Rope" both names them and reconciles the two numbers the user was
-      // comparing. The names ride the same read as the count, so they cannot
-      // disagree with it, and they are ESCAPED — gear names are user text.
+      // NAME what is left, and state progress against the whole list (user
+      // report 2026-11: "3 items remaining in checklist" … "we don't know what
+      // those 3 items are"). Show packed progress ("0 of 17 items packed") and
+      // still name the remaining items so the count and checklist reconcile.
+      // Names ride the same read as the count and are ESCAPED (user text).
       var gearLeft = gc.unpacked || [];
       var gearShown = gearLeft.slice(0, 3);
       var gearExtra = Math.max(0, needsAttention - gearShown.length);
+      var gearPackedCount = Math.max(0, (gc.total || 0) - needsAttention);
       var gearNamesTxt = gearShown.join(', ')
         + (gearExtra > 0
           ? ', +' + gearExtra + ' ' + _t(locale, 'dashboard.widget.tripDialer.sugGearMore', 'more')
           : '');
       var gearTxt = gearShown.length
         ? _t(locale, 'dashboard.widget.tripDialer.sugGearNamed',
-          '{left} of {total} left to pack: {names}',
-          { left: needsAttention, total: gc.total, names: gearNamesTxt })
+          '{packed} of {total} items packed: {names}',
+          { packed: gearPackedCount, left: needsAttention, total: gc.total, names: gearNamesTxt })
         : _t(locale, 'dashboard.widget.tripDialer.sugGear', needsAttention + ' items remaining in checklist.', { n: needsAttention });
       sugs.push({
         // Optional guidance, not a hazard: amber, never the gear plugin's red

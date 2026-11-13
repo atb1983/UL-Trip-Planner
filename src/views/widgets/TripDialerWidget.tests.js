@@ -1303,7 +1303,7 @@ async function runTests() {
   await tester.group('hydration rows leave the gear suggestion while the hydration plugin is off', (t) => {
     // User report: "the hydratation plugin is trying to add water carry, electrolite
     // tabs into the trip even if that plugin is not enabled", evidenced by the
-    // suggestion "2 of 2 left to pack: Water Carry 0.7L, Electrolyte Tabs x2". The
+    // suggestion "0 of 2 items packed: Water Carry 0.7L, Electrolyte Tabs x2". The
     // pack stands its derived rows down, but this card reads the STORED checklist,
     // so a row an earlier session wrote survived the switch.
     const i18n = minimalI18nDict();
@@ -1333,7 +1333,7 @@ async function runTests() {
       && slot._innerHTML.indexOf('Electrolyte Tabs') === -1,
       'neither hydration row is named while the plugin is off (got '
         + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
-    t.assert(slot._innerHTML.indexOf('1 of 1 left to pack: Tent') !== -1,
+    t.assert(slot._innerHTML.indexOf('0 of 1 items packed: Tent') !== -1,
       'and the count states only the user\u2019s own row (got '
         + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
   });
@@ -1343,7 +1343,7 @@ async function runTests() {
     // card takes its answer from `gearPackChecklistProgress` first, and the
     // pack counts stored entries its own list no longer draws — which is
     // exactly what the hydration rows become when the plugin is switched off.
-    // So the reported card still read "2 of 2 left to pack: Water Carry 2.7L,
+    // So the reported card still read "0 of 2 items packed: Water Carry 2.7L,
     // Electrolyte Tabs x5" while its test stayed green on a no-op seam. These
     // fixtures answer LIKE THE PACK: names in `unpacked`, counted in `total`.
     const i18n = minimalI18nDict();
@@ -1373,7 +1373,7 @@ async function runTests() {
       && mixed._innerHTML.indexOf('Electrolyte Tabs') === -1,
       'the bridge\u2019s own unpacked list is filtered, not just the fallback (got '
         + (mixed._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
-    t.assert(mixed._innerHTML.indexOf('1 of 1 left to pack: Tent') !== -1,
+    t.assert(mixed._innerHTML.indexOf('0 of 1 items packed: Tent') !== -1,
       'and the count drops the rows it dropped (got '
         + (mixed._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
 
@@ -1410,7 +1410,7 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('3/7 pkd') !== -1,
       'the gear metric states the pack\u2019s own pair (got '
         + (slot._innerHTML.match(/tp-cell-val[^>]*>[^<]*/) || ['?'])[0] + ')');
-    t.assert(slot._innerHTML.indexOf('4 of 7 left to pack: Tent, Stove, Rope, +1 more') !== -1,
+    t.assert(slot._innerHTML.indexOf('3 of 7 items packed: Tent, Stove, Rope, +1 more') !== -1,
       'and the card names what the SAME scan says is left (got '
         + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
   });
@@ -4091,7 +4091,7 @@ async function runTests() {
 
     const html = slot._innerHTML || '';
     t.assert(html.indexOf('id="tp-sug-gear"') !== -1, 'precondition: the gear card renders');
-    t.assert(html.indexOf('4 of 5 left to pack: Stove, Rope, Pack Cover, +1 more') !== -1,
+    t.assert(html.indexOf('1 of 5 items packed: Stove, Rope, Pack Cover, +1 more') !== -1,
       'the card names the unpacked rows, caps the list at three and counts the rest');
     t.assert(html.indexOf('items remaining in checklist') === -1,
       'the opaque "N items remaining" sentence is gone when the names are known');
