@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "95911c0dce4cb406",
+      "dest": "aadc8f93673ac196",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -235,16 +235,16 @@
         "src/utils/UiKit.html": "acd8db7056ecce07",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "eb2f7bfbb1f95941",
-        "src/views/ActiveTripView.html": "c99fb3cdb75bd63e",
-        "src/views/ActiveTripView.mjs": "1ea0053b541b4314",
+        "src/utils/ver.html": "24da1b0f8e4441e1",
+        "src/views/ActiveTripView.html": "bab053e87c31731c",
+        "src/views/ActiveTripView.mjs": "2932669446b07fba",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
         "src/views/DashboardView.html": "d6838856de138f5a",
         "src/views/DashboardView.mjs": "7fe8bc32c6837947",
         "src/views/EnvironmentView.html": "dbb643fa5ac1012a",
         "src/views/JournalView.html": "ea566ead41a9da6a",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "baf06d3adfa12da6",
+        "src/views/TripDesignerView.html": "09664b01e978c4ab",
         "src/views/active-trip/calculations.mjs": "a4379e1259a4e161",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
         "src/views/index-shell.html": "facab7fb089c33e3",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "6429fc2cdbdf5cb2",
+      "dest": "d4b2c87f83b210e3",
       "inputs": {
         "src/views/Landing.html": "7472af63713be50f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "060699448215ee63",
+      "dest": "6830d8fcfc198edd",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
