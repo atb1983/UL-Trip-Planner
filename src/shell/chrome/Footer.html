@@ -628,7 +628,7 @@
      rail-ctx-menu). Only the visual surface is styled here; position is
      set inline by JS. */
   .footer-net-popover {
-    width: 260px !important;
+    width: min(360px, calc(100vw - 24px)) !important;
     padding: 12px 14px !important;
     border-radius: 10px !important;
     background: #0f172a !important; /* pre-color-mix fallback */
