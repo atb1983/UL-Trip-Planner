@@ -2612,6 +2612,49 @@ async function runTests() {
       'SUG_LAYER_MAP maps carry → LAYERS.carry');
   });
 
+  // A RECOMMENDATION MATCHES THE REAL CLOSET ITEM, NOT A STARTER SAMPLE
+  // (user report: the daypack row showed the starter "Daypack 20–25 L" —
+  // tags:['sample'] — as "In your closet" while the user's own backpack sat
+  // beside it). The match used to be "first satisfying item in the closet
+  // array"; it is now chosen: real gear outranks sample gear, and the weight
+  // closest to what the plan expects breaks ties among real gear.
+  await tester.group('a recommendation matches the real backpack, not a sample placeholder', (t) => {
+    const items = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    const wx = { tempHigh: 24, tempLow: 15, rain: 0, precip: '0%' };
+    const draft = { dogComing: true };
+    const samplePack = {
+      name: 'Daypack 20–25 L', category: 'Backpack 🎒',
+      subcategory: 'Backpack 🎒>Pack', weight: 450, tags: ['sample'],
+    };
+    const realPack = {
+      name: 'Osprey Kestrel 28', category: 'Backpack 🎒',
+      subcategory: 'Backpack 🎒>Pack', weight: 1100,
+    };
+    const both = buildCore({ storage: { td_gear_closet: JSON.stringify([samplePack, realPack]) } });
+    const carry = both.api._detectMissingMandatory(items, wx, draft).find((m) => m._layer.cls === 'carry');
+    t.assert(!!carry, 'a day trip still draws the carry row');
+    t.assert(carry && carry._closetMatch && carry._closetMatch.name === 'Osprey Kestrel 28',
+      'the row matches the real backpack, not the starter sample (got '
+        + ((carry && carry._closetMatch && carry._closetMatch.name) || 'none') + ')');
+    t.assert(carry && carry._closetMatch && carry._closetMatch.weight === 1100,
+      'and the matched weight is the real pack\'s (got '
+        + ((carry && carry._closetMatch && carry._closetMatch.weight) || 'none') + ')');
+
+    // A SAMPLE-ONLY closet still answers: the starter pack is gear the user can
+    // genuinely pack, so it remains the fallback rather than claiming the closet
+    // is empty (and pushing a duplicate into it).
+    const sampleOnly = buildCore({ storage: { td_gear_closet: JSON.stringify([samplePack]) } });
+    const sCarry = sampleOnly.api._detectMissingMandatory(items, wx, draft).find((m) => m._layer.cls === 'carry');
+    t.assert(sCarry && sCarry._closetMatch && sCarry._closetMatch.name === 'Daypack 20–25 L',
+      'with no real pack, the sample is still the match (got '
+        + ((sCarry && sCarry._closetMatch && sCarry._closetMatch.name) || 'none') + ')');
+  });
+
   // ── THE ITEM'S OWN VISUAL, not the category's ───────────────────────
   // The quick-add results and their popover were calling `_thumb`, which only
   // keyword-matches the NAME and falls back to the category — so two different
