@@ -1077,7 +1077,36 @@
       fruit: '<path d="M12 20a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"></path><path d="M12 6c0-2 1.5-3 3-3"></path><path d="M12 6c.5-1.5 2-2 3-1"></path>',
       can: '<ellipse cx="12" cy="6" rx="6" ry="2.5"></ellipse><path d="M6 6v12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6"></path><path d="M6 12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"></path>',
       print: '<path d="M7 8V4h10v4"></path><rect x="5" y="8" width="14" height="8" rx="2"></rect><path d="M7 16h10v4H7z"></path>',
-      pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>'
+      pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
+      chevronDown: '<path d="m6 9 6 6 6-6"></path>',
+      caretRight: '<path d="m9 6 6 6-6 6"></path>',
+      book: '<path d="M5 4.5h9a3 3 0 0 1 3 3V20a2.5 2.5 0 0 0-2.5-2.5H5z"></path><path d="M5 4.5v13H14.5A2.5 2.5 0 0 1 17 20V7.5"></path>',
+      steps: '<circle cx="7" cy="17" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="17" cy="7" r="2"></circle><path d="M8.4 15.6 10.6 13.4"></path><path d="M13.4 10.6 15.6 8.4"></path>',
+      notes: '<path d="M7 4h7l3 3v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path><path d="M14 4v3h3"></path><path d="M9 13h6"></path><path d="M9 17h4"></path>',
+      check: '<path d="M5 12.5 9.5 17 19 7.5"></path>',
+      undo: '<path d="M20 11a8 8 0 1 0-2.2 5.5"></path><path d="M20 4v7h-7"></path>',
+      plus: '<path d="M12 5v14"></path><path d="M5 12h14"></path>',
+      more: '<circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle>',
+      copy: '<rect x="9" y="9" width="10" height="10" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path>',
+      edit: '<path d="M4 20h4l10-10-4-4L4 16v4z"></path><path d="m12 6 4 4"></path>',
+      trash: '<path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M8 7l1 12h6l1-12"></path><path d="M10 11v5"></path><path d="M14 11v5"></path>',
+      star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"></path>',
+      starOff: '<path d="m5 5 14 14"></path><path d="M10.4 6.6 12 3.5l2.6 5.3 5.9.9-4.2 4.1.4 2.2"></path><path d="M8.2 15.8 6.7 20 12 17.2 17.3 20l-.7-4.2"></path>',
+      ban: '<circle cx="12" cy="12" r="9"></circle><path d="m6.5 6.5 11 11"></path>',
+      users: '<circle cx="8" cy="8" r="3"></circle><circle cx="16" cy="8" r="3"></circle><path d="M3.5 18a4.5 4.5 0 0 1 9 0"></path><path d="M11.5 18a4.5 4.5 0 0 1 9 0"></path>',
+      walk: '<circle cx="13" cy="5" r="2"></circle><path d="M8 21l3-7 2 2 3 5"></path><path d="M11 14l2-5 3 2"></path><path d="M13 9l-3 2-2-1"></path>',
+      hike: '<circle cx="12" cy="5" r="2"></circle><path d="M9 21l2-7 2 1 2 6"></path><path d="M11 14l1-4 3-1 2 2"></path><path d="M8 12l2-1"></path>',
+      run: '<circle cx="14" cy="5" r="2"></circle><path d="M6 18l4-4 3 1 4 4"></path><path d="M10 14l2-5 4 1"></path><path d="M12 9 8 8"></path>',
+      cycle: '<circle cx="6.5" cy="17.5" r="3"></circle><circle cx="17.5" cy="17.5" r="3"></circle><path d="M6.5 17.5 10 12h4l3.5 5.5"></path><path d="M10 12 12 8h3"></path>',
+      cool: '<path d="M12 2v20"></path><path d="M4.9 4.9l14.2 14.2"></path><path d="M19.1 4.9 4.9 19.1"></path><path d="M2 12h20"></path>',
+      mild: '<path d="M12 3v2"></path><path d="M12 19v2"></path><path d="M4.2 4.2l1.4 1.4"></path><path d="M18.4 18.4l1.4 1.4"></path><path d="M1 12h2"></path><path d="M21 12h2"></path><path d="M4.2 19.8l1.4-1.4"></path><path d="M18.4 5.6l1.4-1.4"></path><path d="M16 12.5a4.5 4.5 0 0 1-4.5 4.5H8a3.5 3.5 0 1 1 .8-6.9A5 5 0 0 1 16 12.5z"></path>',
+      warm: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5"></path><path d="M12 19.5V22"></path><path d="M4.9 4.9l1.8 1.8"></path><path d="M17.3 17.3l1.8 1.8"></path><path d="M2 12h2.5"></path><path d="M19.5 12H22"></path><path d="M4.9 19.1l1.8-1.8"></path><path d="M17.3 6.7l1.8-1.8"></path>',
+      hot: '<path d="M12 3c1.5 3 4 4.5 4 8a4 4 0 1 1-8 0c0-2 .8-3.5 2-5 0 2 1 3 2 3 .5-2.5 0-4.5 0-6z"></path>',
+      leaf: '<path d="M20 4c-7 0-12 4-14 10 6 0 10-3 12-8 0 6-2 11-8 14"></path><path d="M6 14c2 2 4 4 4 6"></path>',
+      muscle: '<path d="M7 14.5 4.5 12a2 2 0 0 1 0-2.8l1.2-1.2a2 2 0 0 1 2.8 0l1 1"></path><path d="M17 14.5 19.5 12a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0l-1 1"></path><path d="M9.5 9.5 12 12l2.5-2.5"></path><path d="M9 18l3-3 3 3"></path>',
+      intense: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>',
+      dog: '<circle cx="8.5" cy="8.5" r="2"></circle><circle cx="15.5" cy="8.5" r="2"></circle><path d="M12 20c-3 0-5.5-2-5.5-4.5 0-1.8 1.4-3 2.8-3.6 1-.5 1.9-1 2.7-1s1.7.5 2.7 1c1.4.6 2.8 1.8 2.8 3.6 0 2.5-2.5 4.5-5.5 4.5z"></path>',
+      box: '<path d="M4 7.5 12 4l8 3.5-8 3.5-8-3.5z"></path><path d="M4 7.5v9L12 20l8-3.5v-9"></path><path d="M12 11v9"></path>'
     };
     if (p[name]) return '<svg ' + b + '>' + p[name] + '</svg>';
     return fallback || '';
@@ -2186,13 +2215,13 @@
     };
     return '<div class="hnp-seg hnp-cook-seg" role="group" aria-label="' +
         _esc(_t('panel.hydrationNutrition.detailViewAria', 'How to read this meal')) + '">' +
-      btn('view', _t('panel.hydrationNutrition.detailViewRecipe', 'Recipe'), '📖') +
-      (hasGuide ? btn('cook', _t('panel.hydrationNutrition.detailViewCook', 'Step by step'), '👣') : '') +
+      btn('view', _t('panel.hydrationNutrition.detailViewRecipe', 'Recipe'), _hnpUiIcon('book','📖')) +
+      (hasGuide ? btn('cook', _t('panel.hydrationNutrition.detailViewCook', 'Step by step'), _hnpUiIcon('steps','👣')) : '') +
       // A third reading: the meal's own notes and BOTH guidance texts at once
       // (the guide shows only the active mode's). Only for a meal that has
       // something to read (user request: "the log's tab also needs … the
       // recipe/notes").
-      (hasNotes ? btn('notes', _t('panel.hydrationNutrition.detailViewNotes', 'Notes'), '📝') : '') +
+      (hasNotes ? btn('notes', _t('panel.hydrationNutrition.detailViewNotes', 'Notes'), _hnpUiIcon('notes','📝')) : '') +
       '</div>';
   }
 
@@ -2690,7 +2719,7 @@
         '<button type="button" class="hnp-col-all' + (ingAllDone ? ' is-all' : '') + '"' +
           ' data-hnp-ing-all="' + _esc(meal.id) + '"' +
           ' aria-label="' + _esc(ingAllAria) + '" title="' + _esc(ingAllAria) + '">' +
-          '<span aria-hidden="true">' + (ingAllDone ? '\u21BA' : '\u2713') + '</span></button>' +
+          '<span aria-hidden="true">' + _hnpUiIcon(ingAllDone ? 'undo' : 'check', ingAllDone ? '↺' : '✓') + '</span></button>' +
         '</div><ul>' +
         ingredients.map(function (line) {
           var key = keyOf(line);
@@ -2731,12 +2760,12 @@
           : _t('panel.hydrationNutrition.detailsNoRecipeSuggested', 'This suggestion has no recipe. Save it to My meals to add your own.')) + '</div>' +
         (canEditMeal
           ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-edit="' + _esc(meal.id) + '">' +
-              '✏️ ' + _esc(_t('panel.hydrationNutrition.addRecipe', 'Add ingredients & method')) + '</button>'
+              _hnpUiIcon('edit','✏️') + ' ' + _esc(_t('panel.hydrationNutrition.addRecipe', 'Add ingredients & method')) + '</button>'
           : (_ownedCopyOf(meal)
             ? '<button type="button" class="hnp-btn hnp-btn--quiet" disabled>' +
-              '✓ ' + _esc(_t('panel.hydrationNutrition.inMyMeals', 'In My meals')) + '</button>'
+              _hnpUiIcon('check','✓') + ' ' + _esc(_t('panel.hydrationNutrition.inMyMeals', 'In My meals')) + '</button>'
             : '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-save-copy="' + _esc(meal.id) + '">' +
-              '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>')) +
+              _hnpUiIcon('plus','＋') + ' ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>')) +
         '</div>';
     }
     // Step-by-step is the GUIDE and nothing under it (user request: "if step by
@@ -2770,15 +2799,15 @@
     // near-identical buttons whose only difference was the word "(copy)".
     if (meal.userOwned) {
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dup="' + _esc(meal.id) + '">' +
-        '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>';
+        _hnpUiIcon('copy','⧉') + ' ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>';
     } else {
       // Already adopted: the action becomes the fact, disabled, so the reader
       // can see that it was done instead of saving the same meal twice.
       menuItems += _ownedCopyOf(meal)
         ? '<button type="button" class="hnp-menu-item" role="menuitem" disabled>' +
-          '✓ ' + _esc(_t('panel.hydrationNutrition.inMyMeals', 'In My meals')) + '</button>'
+          _hnpUiIcon('check','✓') + ' ' + _esc(_t('panel.hydrationNutrition.inMyMeals', 'In My meals')) + '</button>'
         : '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
-          '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
+          _hnpUiIcon('plus','＋') + ' ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
     }
     // NO pack item here any more (user request: the planner keeps the checklist
     // in step by itself, and packing is done in the gear checklist). What stays
@@ -2789,13 +2818,13 @@
       // moment ago and the plugin is off. A silently missing item reads as a
       // bug; a disabled one that says why is an instruction.
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" disabled>' +
-        '🎒 ' + _esc(_t('panel.hydrationNutrition.packOff', 'Gear pack is off — enable Gear Manager to pack meals')) + '</button>';
+        _hnpUiIcon('backpack','🎒') + ' ' + _esc(_t('panel.hydrationNutrition.packOff', 'Gear pack is off — enable Gear Manager to pack meals')) + '</button>';
     }
     if (meal.userOwned) {
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-edit="' + _esc(meal.id) + '">' +
-        '✏️ ' + _esc(_t('panel.hydrationNutrition.edit', 'Edit')) + '</button>' +
+        _hnpUiIcon('edit','✏️') + ' ' + _esc(_t('panel.hydrationNutrition.edit', 'Edit')) + '</button>' +
         '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del="' + _esc(meal.id) + '">' +
-        '🗑️ ' + _esc(_t('panel.hydrationNutrition.del', 'Delete')) + '</button>';
+        _hnpUiIcon('trash','🗑️') + ' ' + _esc(_t('panel.hydrationNutrition.del', 'Delete')) + '</button>';
     }
     // TWO ROWS (user request: "perhaps 2 lines"): the meal's own switches — pin
     // and how it is made — sit on a quiet line of their own, and the ONE forward
@@ -2811,7 +2840,7 @@
       '<div class="hnp-details-acts-row hnp-details-acts-row--main">' +
       '<button type="button" class="hnp-btn hnp-btn--quiet hnp-details-switch" data-hnp-fav="' + _esc(meal.id) + '"' +
         ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '">' +
-        (_isFav(meal.id) ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin')) : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>' +
+        (_isFav(meal.id) ? _hnpUiIcon('star','★') + ' ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin')) : _hnpUiIcon('starOff','☆') + ' ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>' +
       // The forward action exists in BOTH states. Without a trip the pick goes
       // to the draft bucket, which `adoptTrip` carries into the first real trip
       // — so telling the reader to "plan a trip first" was not a limitation,
@@ -2838,7 +2867,7 @@
         '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
           ' aria-haspopup="true" aria-expanded="false" aria-label="' +
           _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '"' +
-          ' title="' + _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '">⋯</button>' +
+          ' title="' + _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '">' + _hnpUiIcon('more','⋯') + '</button>' +
         '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' + menuItems + '</div>' +
       '</span>' +
       // No ✕ here: the sub-panel head owns Close (plus the backdrop and Escape),
@@ -3038,7 +3067,7 @@
     return '<span class="hnp-more hnp-hero-more">' +
         '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
           ' aria-haspopup="true" aria-expanded="false" aria-label="' + _esc(moreLabel) + '"' +
-          ' title="' + _esc(moreLabel) + '">⋯</button>' +
+          ' title="' + _esc(moreLabel) + '">' + _hnpUiIcon('more','⋯') + '</button>' +
         '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
           '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopGroupAria', 'Group the list by')) + '</div>' +
           radio('data-hnp-shop-groupby', 'aisle', '🧺', _t('panel.hydrationNutrition.shopGroupAisles', 'Aisles'), grouped === 'aisle') +
@@ -3047,7 +3076,7 @@
           '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopMenuView', 'View')) + '</div>' +
           _viewRadiosHtml() +
           '<div class="hnp-menu-sep" role="separator"></div>' +
-          item('', 'data-hnp-copy-list', '📋', _t('panel.hydrationNutrition.copyList', 'Copy list')) +
+          item('', 'data-hnp-copy-list', _hnpUiIcon('copy','📋'), _t('panel.hydrationNutrition.copyList', 'Copy list')) +
           // The list's OWN doors — the plan hero's menu carries no second copy
           // (one subject per menu). Both files are CSV, so neither label says
           // so: the format is a fact about the file, not the action. The icons
@@ -3063,7 +3092,7 @@
           // printed. NO import here either (user request): the card's import
           // door is the only import control on the shopping surface.
           (ownedCount
-            ? item('', 'data-hnp-reset-shop', '\u21BA', _t('panel.hydrationNutrition.shopReset', 'Start the list over'))
+            ? item('', 'data-hnp-reset-shop', _hnpUiIcon('undo','↺'), _t('panel.hydrationNutrition.shopReset', 'Start the list over'))
             : '') +
         '</div>' +
       '</span>';
@@ -3096,7 +3125,7 @@
     return '<span class="hnp-more hnp-hero-more">' +
         '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
           ' aria-haspopup="true" aria-expanded="false" aria-label="' + _esc(moreLabel) + '"' +
-          ' title="' + _esc(moreLabel) + '">⋯</button>' +
+          ' title="' + _esc(moreLabel) + '">' + _hnpUiIcon('more','⋯') + '</button>' +
         '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
           '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.logGroupAria', 'Group the log by')) + '</div>' +
           radio('data-hnp-log-groupby', 'category', '🗂️', _t('panel.hydrationNutrition.logGroupCategory', 'Categories'), grouped === 'category') +
@@ -3105,8 +3134,8 @@
           '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopMenuView', 'View')) + '</div>' +
           _viewRadiosHtml() +
           '<div class="hnp-menu-sep" role="separator"></div>' +
-          item('data-hnp-log-copy', '📋', _t('panel.hydrationNutrition.logCopy', 'Copy log')) +
-          item('data-hnp-log-reset', '\u21BA', _t('panel.hydrationNutrition.logClear', 'Clear this day')) +
+          item('data-hnp-log-copy', _hnpUiIcon('copy','📋'), _t('panel.hydrationNutrition.logCopy', 'Copy log')) +
+          item('data-hnp-log-reset', _hnpUiIcon('undo','↺'), _t('panel.hydrationNutrition.logClear', 'Clear this day')) +
           // The export is a MENU row, not a hero button (user request: "move
           // [Export consumption PDF] to the ⋯ and remove this button, only
           // [Mark all]"). The hero keeps one action per day + one menu, so a
@@ -3275,7 +3304,7 @@
     var markAllBtn = total > 0
       ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-markall' + (allDoneDay ? ' is-all' : '') + '"' +
           ' data-hnp-consume-all-day="1" aria-label="' + _esc(allAria) + '" title="' + _esc(allAria) + '">' +
-          '<span class="hnp-menu-ico" aria-hidden="true">' + (allDoneDay ? '\u21BA' : '✓') + '</span>' +
+          '<span class="hnp-menu-ico" aria-hidden="true">' + _hnpUiIcon(allDoneDay ? 'undo' : 'check', allDoneDay ? '↺' : '✓') + '</span>' +
           _esc(allLabel) + '</button>'
       : '';
     var h = '<div class="hnp-hero panel-hero-tinted panel-hero-tint--cyan">' +
@@ -3622,7 +3651,7 @@
     var markAllBtn = total > 0
       ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-markall' + (allDoneDay ? ' is-all' : '') + '"' +
           ' data-hnp-consume-all-day="1" aria-label="' + _esc(allAria) + '" title="' + _esc(allAria) + '">' +
-          '<span class="hnp-menu-ico" aria-hidden="true">' + (allDoneDay ? '\u21BA' : '✓') + '</span>' +
+          '<span class="hnp-menu-ico" aria-hidden="true">' + _hnpUiIcon(allDoneDay ? 'undo' : 'check', allDoneDay ? '↺' : '✓') + '</span>' +
           _esc(allLabel) + '</button>'
       : '';
     return _cardHtml('consumption', _t('panel.hydrationNutrition.consumeCardTitle', 'Today\'s consumption'),
@@ -4159,7 +4188,7 @@
     var h = '<span class="hnp-more hnp-hero-more">' +
       '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
         ' aria-haspopup="true" aria-expanded="false" aria-label="' + _esc(label) + '"' +
-        ' title="' + _esc(label) + '">⋯</button>' +
+        ' title="' + _esc(label) + '">' + _hnpUiIcon('more','⋯') + '</button>' +
       '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
       // The MEALS tab's own View pair: the plan's lists are the same kind of
       // surface the log and the shopping list are, and this menu is the plan's
@@ -4168,7 +4197,7 @@
       _viewRadiosHtml() +
       '<div class="hnp-menu-sep" role="separator"></div>';
     if (hiddenCount) {
-      h += item('data-hnp-restore-hidden="1"', '↺',
+      h += item('data-hnp-restore-hidden="1"', _hnpUiIcon('undo','↺'),
         _t('panel.hydrationNutrition.heroResetHidden', 'Reset hidden recommendations ({n})')
           .replace('{n}', String(hiddenCount))) +
         '<div class="hnp-menu-sep" role="separator"></div>';
@@ -4845,29 +4874,29 @@
     var fav = _isFav(meal.id);
     var items = '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-fav="' + _esc(meal.id) + '">' +
       (fav
-        ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin'))
-        : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>';
+        ? _hnpUiIcon('star','★') + ' ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin'))
+        : _hnpUiIcon('starOff','☆') + ' ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>';
     if (meal.userOwned) {
       items += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dup="' + _esc(meal.id) + '">' +
-          '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>' +
+          _hnpUiIcon('copy','⧉') + ' ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>' +
         '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-edit="' + _esc(meal.id) + '">' +
-          '✏️ ' + _esc(_t('panel.hydrationNutrition.edit', 'Edit')) + '</button>' +
+          _hnpUiIcon('edit','✏️') + ' ' + _esc(_t('panel.hydrationNutrition.edit', 'Edit')) + '</button>' +
         '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del="' + _esc(meal.id) + '">' +
-          '🗑️ ' + _esc(_t('panel.hydrationNutrition.del', 'Delete')) + '</button>';
+          _hnpUiIcon('trash','🗑️') + ' ' + _esc(_t('panel.hydrationNutrition.del', 'Delete')) + '</button>';
     } else {
       items += _ownedCopyOf(meal)
         ? '<button type="button" class="hnp-menu-item" role="menuitem" disabled>' +
-          '✓ ' + _esc(_t('panel.hydrationNutrition.inMyMeals', 'In My meals')) + '</button>'
+          _hnpUiIcon('check','✓') + ' ' + _esc(_t('panel.hydrationNutrition.inMyMeals', 'In My meals')) + '</button>'
         : '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
-          '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
+          _hnpUiIcon('plus','＋') + ' ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
       items += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dismiss="' + _esc(meal.id) + '">' +
-          '🚫 ' + _esc(_t('panel.hydrationNutrition.dontRecommend', 'Hide this meal')) + '</button>';
+          _hnpUiIcon('ban','🚫') + ' ' + _esc(_t('panel.hydrationNutrition.dontRecommend', 'Hide this meal')) + '</button>';
     }
     return '<span class="hnp-more hnp-idea-more">' +
       '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
         ' aria-haspopup="true" aria-expanded="false" aria-label="' +
         _esc(_t('panel.hydrationNutrition.rowMoreAria', 'More actions for {name}').replace('{name}', name)) + '"' +
-        ' title="' + _esc(_t('panel.hydrationNutrition.rowMoreAria', 'More actions for {name}').replace('{name}', name)) + '">⋯</button>' +
+        ' title="' + _esc(_t('panel.hydrationNutrition.rowMoreAria', 'More actions for {name}').replace('{name}', name)) + '">' + _hnpUiIcon('more','⋯') + '</button>' +
       '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' + items + '</div>' +
     '</span>';
   }
@@ -7249,7 +7278,7 @@ function _packOpenHtml() {
         '<span class="pill-ico" aria-hidden="true">' + ico + '</span>' +
         '<span class="pill-lbl">' + _esc(label) + ':</span>' +
         '<span class="pill-val" id="hnp-pill-' + name + '-val">' + _esc(value) + '</span>' +
-        '<span class="pill-caret" aria-hidden="true">▼</span>' +
+        '<span class="pill-caret" aria-hidden="true">' + _hnpUiIcon('chevronDown','▼') + '</span>' +
         '</button>' +
         '<div class="sim-popover-picker" id="hnp-picker-' + name + '" role="group" aria-label="' + _esc(label) + '">' +
         '<div class="sim-pop-head"><span>' + _esc(label) + '</span></div>' +
@@ -7267,17 +7296,17 @@ function _packOpenHtml() {
       var dDesc = d === 1
         ? _t('panel.hydrationNutrition.simDayTripDesc', 'Day trip, no overnight resupply')
         : _t('panel.hydrationNutrition.simDaysDesc', '{n} days on the trail').replace('{n}', String(d));
-      dayOpts += simOpt('days', d, '📅', dLabel, dDesc, _simDays === d);
+      dayOpts += simOpt('days', d, _hnpUiIcon('calendar','📅'), dLabel, dDesc, _simDays === d);
     }
     var daysValue = _simDays === 1
       ? _t('panel.hydrationNutrition.simOneDay', '1 day')
       : _t('panel.hydrationNutrition.simDays', '{n} days').replace('{n}', String(_simDays));
     // ── Weather: the temperature band the engine is given ───────────
     var temps = [
-      ['cool', '❄️', _t('panel.hydrationNutrition.simCool', 'Cool'), _t('panel.hydrationNutrition.simCoolDesc', 'Cold conditions')],
-      ['mild', '🌤️', _t('panel.hydrationNutrition.simMild', 'Mild'), _t('panel.hydrationNutrition.simMildDesc', 'Mild conditions')],
-      ['warm', '☀️', _t('panel.hydrationNutrition.simWarm', 'Warm'), _t('panel.hydrationNutrition.simWarmDesc', 'Warm conditions')],
-      ['hot', '🔥', _t('panel.hydrationNutrition.simHot', 'Hot'), _t('panel.hydrationNutrition.simHotDesc', 'Hot conditions')]
+      ['cool', _hnpUiIcon('cool','❄️'), _t('panel.hydrationNutrition.simCool', 'Cool'), _t('panel.hydrationNutrition.simCoolDesc', 'Cold conditions')],
+      ['mild', _hnpUiIcon('mild','🌤️'), _t('panel.hydrationNutrition.simMild', 'Mild'), _t('panel.hydrationNutrition.simMildDesc', 'Mild conditions')],
+      ['warm', _hnpUiIcon('warm','☀️'), _t('panel.hydrationNutrition.simWarm', 'Warm'), _t('panel.hydrationNutrition.simWarmDesc', 'Warm conditions')],
+      ['hot', _hnpUiIcon('hot','🔥'), _t('panel.hydrationNutrition.simHot', 'Hot'), _t('panel.hydrationNutrition.simHotDesc', 'Hot conditions')]
     ];
     var tempOpts = '';
     var tempValue = temps[1][2];
@@ -7291,10 +7320,10 @@ function _packOpenHtml() {
     // table carry (a walker could not simulate their own trip before, because
     // `walk` was the one activity this card omitted).
     var acts = [
-      ['walk', '🚶', _t('panel.hydrationNutrition.simWalk', 'Walk'), _t('panel.hydrationNutrition.simWalkDesc', 'On foot, no pack')],
-      ['hike', '🥾', _t('panel.hydrationNutrition.simHike', 'Hike'), _t('panel.hydrationNutrition.simHikeDesc', 'Walking with a pack')],
-      ['run', '🏃', _t('panel.hydrationNutrition.simRun', 'Run'), _t('panel.hydrationNutrition.simRunDesc', 'Running')],
-      ['cycle', '🚴', _t('panel.hydrationNutrition.simCycle', 'Cycle'), _t('panel.hydrationNutrition.simCycleDesc', 'Cycling')]
+      ['walk', _hnpUiIcon('walk','🚶'), _t('panel.hydrationNutrition.simWalk', 'Walk'), _t('panel.hydrationNutrition.simWalkDesc', 'On foot, no pack')],
+      ['hike', _hnpUiIcon('hike','🥾'), _t('panel.hydrationNutrition.simHike', 'Hike'), _t('panel.hydrationNutrition.simHikeDesc', 'Walking with a pack')],
+      ['run', _hnpUiIcon('run','🏃'), _t('panel.hydrationNutrition.simRun', 'Run'), _t('panel.hydrationNutrition.simRunDesc', 'Running')],
+      ['cycle', _hnpUiIcon('cycle','🚴'), _t('panel.hydrationNutrition.simCycle', 'Cycle'), _t('panel.hydrationNutrition.simCycleDesc', 'Cycling')]
     ];
     var actOpts = '';
     var actValue = acts[0][2];
@@ -7324,7 +7353,8 @@ function _packOpenHtml() {
         var row = calc && calc.intensities ? calc.intensities[band] : null;
         if (row && row.icon) return row.icon;
       } catch (_) { /* no engine → the fallback */ }
-      return '💪';
+      var map = { easy: _hnpUiIcon('leaf','🌿'), moderate: _hnpUiIcon('muscle','💪'), hard: _hnpUiIcon('hot','🔥'), veryHard: _hnpUiIcon('intense','⚡') };
+      return map[band] || _hnpUiIcon('muscle','💪');
     };
     var effortIco = effortIcon(_simIntensity);
     for (var e = 0; e < efforts.length; e++) {
@@ -7346,12 +7376,12 @@ function _packOpenHtml() {
         ? _t('panel.hydrationNutrition.simOnePerson', '1 person')
         : _t('panel.hydrationNutrition.simPeopleAria', '{n} people').replace('{n}', String(p));
       var pDesc = _t('panel.hydrationNutrition.simCookingFor', 'Cooking for {n}').replace('{n}', String(p));
-      peopleOpts += simOpt('people', p, '👥', pTitle, pDesc, _simPeople === p && !_simPets);
+      peopleOpts += simOpt('people', p, _hnpUiIcon('users','👥'), pTitle, pDesc, _simPeople === p && !_simPets);
       if (_simPeople === p && !_simPets) peopleValue = pTitle;
     }
     // The animal case is a PARTY of one, with one pet beside it (pets take no
     // person slot — the service's own rule).
-    peopleOpts += simOpt('crew', 1, '🐕', petOption,
+    peopleOpts += simOpt('crew', 1, _hnpUiIcon('dog','🐕'), petOption,
       _t('panel.hydrationNutrition.simOnePersonOnePetDesc', 'One walker and one animal'),
       _simPeople === 1 && _simPets > 0);
     if (_simPeople === 1 && _simPets > 0) peopleValue = petOption;
@@ -7367,11 +7397,11 @@ function _packOpenHtml() {
       '<p class="hnp-sim-hint">' + _esc(_t('panel.hydrationNutrition.simHint',
         'No trip yet? Change the scenario and the targets and the plan below follow it. Pick meals and they come with you when you plan the trip.')) + '</p>' +
       '<div class="sim-pills-row">' +
-        simPill('days', '📅', _t('panel.hydrationNutrition.simLength', 'Length'), daysValue, dayOpts) +
+        simPill('days', _hnpUiIcon('calendar','📅'), _t('panel.hydrationNutrition.simLength', 'Length'), daysValue, dayOpts) +
         simPill('temp', tempIco, _t('panel.hydrationNutrition.simWeather', 'Weather'), tempValue, tempOpts) +
         simPill('activity', actIco, _t('panel.hydrationNutrition.simActivity', 'Activity'), actValue, actOpts) +
         simPill('intensity', effortIco, _t('panel.hydrationNutrition.simIntensity', 'Intensity'), effortValue, effortOpts) +
-        simPill('people', _simPets > 0 ? '🐕' : '👥', _t('panel.hydrationNutrition.simPeople', 'Crew'), peopleValue, peopleOpts) +
+        simPill('people', _simPets > 0 ? _hnpUiIcon('dog','🐕') : _hnpUiIcon('users','👥'), _t('panel.hydrationNutrition.simPeople', 'Crew'), peopleValue, peopleOpts) +
       '</div>' +
       '</div>';
     return _cardHtml('sim', _t('panel.hydrationNutrition.simTitle', 'Try a scenario'), '', body);
@@ -9153,7 +9183,7 @@ function _packOpenHtml() {
           ICON_PICKS.map(function (glyph) { return iconTile(glyph, 'hnp-icon-pick'); }).join('') +
           '<button type="button" class="hnp-icon-more" data-hnp-icon-open="1" aria-haspopup="true"' +
             ' aria-expanded="false" aria-controls="hnp-m-icon-pop">' +
-            '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.fieldIconMore', 'More icons')) +
+            '<span aria-hidden="true">' + _hnpUiIcon('plus','＋') + '</span> ' + _esc(_t('panel.hydrationNutrition.fieldIconMore', 'More icons')) +
           '</button>' +
         '</div>' +
         '<div class="hnp-icon-pop" id="hnp-m-icon-pop" data-hnp-icon-pop="1" hidden>' +
@@ -9173,7 +9203,7 @@ function _packOpenHtml() {
       // user opened the dialog to change it).
       '<details class="hnp-recipe"' + (isEdit ? ' open' : '') + '>' +
         '<summary class="hnp-form-sec">' +
-          '<span class="hnp-recipe-caret" aria-hidden="true">▸</span>' +
+          '<span class="hnp-recipe-caret" aria-hidden="true">' + _hnpUiIcon('caretRight','▸') + '</span>' +
           '<span>' + _esc(_t('panel.hydrationNutrition.sectionRecipe', 'Recipe')) + '</span>' +
           '<span class="hnp-recipe-opt">' + _esc(_t('panel.hydrationNutrition.recipeOptional', 'optional')) + '</span>' +
         '</summary>' +
