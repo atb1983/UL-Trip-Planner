@@ -591,11 +591,28 @@ function hiddenActivityValue(bodyHtml) {
     'non-backpack item has no forced isBackpack flag');
   assert.ok(nonBp.html.indexOf('id="backpack-specs-group" hidden') !== -1,
     'non-backpack item renders the Backpack Specs drawer HIDDEN');
-  // Legacy item whose NAME matches the backpack regex opens the drawer too
-  // (migration shim — no flag needed).
+  // Legacy item whose NAME matches the backpack regex is still CLASSIFIED as a
+  // backpack (migration shim — no flag needed), but the specs drawer answers a
+  // narrower question: capacity/comfort belong to a `Pack` subcategory.
   const legacyBp = openDialog({}, { name: 'Deuter 60+10 Backpack', category: 'Essentials 🧭' });
   assert.ok(legacyBp.html.indexOf('id="edit-gear-is-backpack" value="1"') !== -1,
-    'legacy backpack name (no flag) still opens the drawer via the name regex');
+    'legacy backpack name (no flag) is still classified as a backpack');
+  assert.ok(legacyBp.html.indexOf('id="backpack-specs-group" hidden') !== -1,
+    'a name-classified backpack without the Pack subcategory is not asked for specs');
+
+  // The Backpack CATEGORY is not the pack: a Pack Liner / Waterproof Cover /
+  // Other item is a backpack for Carry purposes but has no capacity or comfort
+  // load to state (user report 2026-11: a pack liner was asked for capacity).
+  ['Backpack 🎒>Pack Liner', 'Backpack 🎒>Waterproof Cover', 'Backpack 🎒>Other'].forEach(sub => {
+    const otherBp = openDialog({}, { name: 'Trash Compactor Liner', category: 'Backpack 🎒', subcategory: sub });
+    assert.ok(otherBp.html.indexOf('id="backpack-specs-group" hidden') !== -1,
+      'specs are hidden for ' + sub);
+    assert.ok(otherBp.html.indexOf('id="edit-gear-is-backpack" value="1"') !== -1,
+      'but ' + sub + ' is still a backpack (Counts As locked to Carry)');
+  });
+  const packSub = openDialog({}, { name: 'Osprey Exos 48', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack' });
+  assert.ok(packSub.html.indexOf('id="backpack-specs-group" hidden') === -1,
+    'the Pack subcategory does show the specs drawer');
 
   // Polish (2026-08-31): the backpack-name regex is a SINGLE _isBackpackName
   // helper (no drifted copies), and the live drawer sync must NOT classify
@@ -606,6 +623,13 @@ function hiddenActivityValue(bodyHtml) {
   assert.ok(DIALOG_SRC.indexOf('function _isBackpackName') !== -1
     && DIALOG_SRC.indexOf('_BP_NAME_RE') !== -1 && DIALOG_SRC.indexOf('_BP_NAME_EXCLUDE_RE') !== -1,
     'dialog ships ONE shared _isBackpackName helper (name + exclude regex)');
+  // The drawer's live gate is the SUB token, not the classification: reusing
+  // `isBp` there is exactly what showed capacity/comfort to every item filed
+  // under the Backpack category.
+  assert.ok(DIALOG_SRC.indexOf('backpackSpecsGroup.hidden = !isPack') !== -1,
+    'the specs drawer is gated on the Pack subcategory, not on isBackpack');
+  assert.ok(DIALOG_SRC.indexOf('id="backpack-specs-group" ${_bpBySub ? \'\' : \'hidden\'}') !== -1,
+    'the initial render gates the drawer on the same sub token');
   assert.ok(DIALOG_SRC.indexOf('const explicitBp = !!(window._editingGearItemData') !== -1
     && DIALOG_SRC.indexOf('const isBp = explicitBp || bpByCat || isPack || bpByName') !== -1
     && !/const isBp = !!\(backpackFlagInput/.test(DIALOG_SRC),

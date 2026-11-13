@@ -2151,6 +2151,26 @@
   }
 
   /**
+   * True when the item's SUBCATEGORY is the pack itself.
+   *
+   * Subcategory values arrive as `Category>Sub`, an array of those tokens, or a
+   * `;`-joined string. Only a token's TAIL counts, and it must be exactly
+   * `Pack`: a substring test on the whole value also matched `Pack Liner` and
+   * `Backpack`, which is how a pack liner came to be asked for its capacity
+   * (user report 2026-11). The Backpack CATEGORY is not the pack — its other
+   * subcategories (Pack Liner, Waterproof Cover, Other) have no capacity or
+   * comfort load to state.
+   */
+  function _isPackSubcategory(raw) {
+    const tokens = Array.isArray(raw) ? raw : String(raw == null ? '' : raw).split(';');
+    for (let i = 0; i < tokens.length; i++) {
+      const tail = String(tokens[i] == null ? '' : tokens[i]).split('>').pop().trim();
+      if (/^pack$/i.test(tail)) return true;
+    }
+    return false;
+  }
+
+  /**
    * Auto-detect gear specs from a product name.
    *
    * The vocabulary is deliberately BROAD: real product names rarely contain
@@ -2673,7 +2693,7 @@
     // shim for legacy packs (matches the pack's _layer() carry routing). A
     // backpack is forced to Base Weight (Carry) — never 'Worn'/'Consumed'.
     const _bpByName = _isBackpackName(currentName);
-    const _bpBySub = /(^|>|\s)pack(\s|$)/i.test(String(itemData.subcategory || ''));
+    const _bpBySub = _isPackSubcategory(itemData.subcategory);
     // The dialog-only 'Backpack 🎒' main category classifies the item as a
     // backpack too — the drawer opens, Counts As hides, Carry is forced.
     const _bpByCat = String(currentCategory).indexOf('Backpack') === 0;
@@ -3246,8 +3266,11 @@
             </div>
           </div>
 
-          <!-- 6b. Backpack Specs (conditional — backpack-classified items
-               only; docs/backpack-gear-feature.md). Capacity + comfort
+          <!-- 6b. Backpack Specs (conditional — the PACK itself only, i.e. an
+               item whose subcategory is Pack; docs/backpack-gear-feature.md).
+               The rest of the Backpack category (Pack Liner, Waterproof Cover,
+               Other) has no capacity or comfort load to state, and neither has
+               a legacy item classified as a backpack by its name. Capacity + comfort
                weight are chip+popover pickers: capacity gets common-size
                preset pills (ONE scrollable line — 8 pills wrap to two rows
                at 270px and that height JUMPED the modal scrollview on open)
@@ -3259,7 +3282,7 @@
                (capacity stores L, comfort stores GRAMS) and read at save
                time. -->
           <input type="hidden" id="edit-gear-is-backpack" value="${currentIsBackpack ? '1' : ''}">
-          <div class="field-group" id="backpack-specs-group" ${currentIsBackpack ? '' : 'hidden'}>
+          <div class="field-group" id="backpack-specs-group" ${_bpBySub ? '' : 'hidden'}>
             <div class="field-label">🎒 Backpack Specs</div>
             <div class="backpack-specs-row">
               <div class="field-group" style="flex:1; min-width:140px;">
@@ -4090,8 +4113,14 @@
 
     // Backpack-as-gear: selecting a backpack locks Counts As to Carry — the
     // Worn/Consumed options are ignored (a backpack is never worn/consumed;
-    // docs/backpack-gear-feature.md §5.2). The flag + specs drawer sync here
-    // too, so a manual Essentials > Pack pick opens the drawer.
+    // docs/backpack-gear-feature.md §5.2). The classification syncs here, and
+    // so does the specs drawer — but the drawer answers a NARROWER question
+    // than the classification: capacity and comfort load belong to the PACK
+    // only, so it is shown for a `Pack` subcategory and nothing else (user
+    // report 2026-11: a Pack Liner was asked for its capacity). A pack liner,
+    // cover or "Other" item is still a backpack for Carry/weight-type purposes
+    // — only the drawer is withheld. Values already stored on the item survive:
+    // the hidden inputs stay in the DOM.
     const backpackFlagInput = topDoc.getElementById('edit-gear-is-backpack');
     const backpackSpecsGroup = topDoc.getElementById('backpack-specs-group');
     const syncBackpackSpecs = () => {
@@ -4104,13 +4133,17 @@
       // self-referential bug where the flag could never clear once set.
       const explicitBp = !!(window._editingGearItemData && window._editingGearItemData.isBackpack === true);
       const subInput = topDoc.getElementById('edit-gear-subcategory');
-      const isPack = /(^|>|\s)pack(\s|$)/i.test(String(subInput && subInput.value || ''));
+      const isPack = _isPackSubcategory(subInput && subInput.value);
       const nameInput = topDoc.getElementById('edit-gear-name');
       const bpByName = _isBackpackName(nameInput && nameInput.value);
       const catInput = topDoc.getElementById('edit-gear-category');
       const bpByCat = !!(catInput && catInput.value && String(catInput.value).indexOf('Backpack') === 0);
       const isBp = explicitBp || bpByCat || isPack || bpByName;
-      backpackSpecsGroup.hidden = !isBp;
+      // Specs are gated on the SUB token, never on `isBp`: the category, the
+      // explicit flag and the name regex all classify items that are not a pack
+      // (Pack Liner, Waterproof Cover, a legacy "… Backpack" row), and asking
+      // those for capacity/comfort load is the bug this closes.
+      backpackSpecsGroup.hidden = !isPack;
       // A backpack never uses Counts As (always Base Weight / Carry) — hide
       // the whole section so there is nothing to mis-set (the hidden wt
       // input is forced to 0 below; the section reappears when the item
