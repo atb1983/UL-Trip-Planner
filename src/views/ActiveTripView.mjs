@@ -16946,49 +16946,12 @@ function atReviewHazards() {
   items = [];
   // ORDER (user request, twice over):
   //   1. the WEATHER warnings LEAD the list — they are the reason this dialog
-  //      exists ("show the weather warnings before the gear pack or hydration
-  //      warnings"), so the reader meets the conditions first and the two
-  //      housekeeping rows last;
-  //   2. in that housekeeping tail, food + water before the pack (the earlier
-  //      request), which is the same order the hero footer's pills use.
-  // The tail is collected here and appended AFTER the hazard rows below — and
-  // after the multi-day grouping, which rebuilds `items` from the hazard rows.
+  //      exists, so the reader meets the conditions first.
+  //   2. Meal/gear "not confirmed" housekeeping rows are intentionally not
+  //      shown in this dialog.
   var _mealGearRows = [];
   var _hasMealRow = false;
-  try {
-    if (atMealPlanPending(cs)) {
-      _hasMealRow = true;
-      // The row names the STATE the plan is in. Picks no longer clear it (see
-      // atMealPlanPending: only a confirmation does), so a planned-but-
-      // unconfirmed day must not be described as "not planned" — the count is
-      // the plan store's own answer, the same read the footer row uses.
-      var _mealRowPicked = atMealPlanPickedCount();
-      _mealGearRows.push(_mealRowPicked > 0
-        ? {
-          name: 'Hydration & nutrition not confirmed',
-          title: _atT('at.dialog.mealsTitleReady', 'Hydration & nutrition not confirmed'),
-          sub: _atT('at.dialog.mealsSubReady', 'Your meals are picked \u2014 confirm them in the panel \u2014 optional'),
-          emoji: '\uD83C\uDF7D\uFE0F',
-        }
-        : {
-          name: 'Hydration & nutrition not planned',
-          title: _atT('at.dialog.mealsTitle', 'Hydration & nutrition not planned'),
-          sub: _atT('at.dialog.mealsSub', 'No meals or water planned yet \u2014 optional'),
-          emoji: '\uD83C\uDF7D\uFE0F',
-        });
-    }
-  } catch (_) { /* no meal store on this surface — nothing to state */ }
-  // The accept label names the NEXT step: with the pack still unconfirmed
-  // the dialog's own gear row makes "Review Gear" the action after
-  // acknowledge; without it the generic "Continue" stays.
   var _hasGearRow = false;
-  try {
-    var _gRow = atGearPackCautionText();
-    if (_gRow) {
-      _hasGearRow = true;
-      _mealGearRows.push({ name: _atT('at.dialog.gearPackConfirm.itemLabel', 'Gear pack not confirmed — ') + _gRow.text, title: _atT('at.dialog.gearPackConfirm.itemTitle', 'Gear pack not confirmed'), sub: _gRow.text, emoji: '\uD83C\uDF92' });
-    }
-  } catch (_) {}
   // Each hazard rides as { title, sub, severity, time } — NOT a pre-merged
   // "title · sub" name with the sub appended a SECOND time (user report: the
   // dialog repeated the sub line and never highlighted the title). The
@@ -17492,7 +17455,6 @@ function globalDeployMission(opts) {
   if (_gearCaution && !_gearAcknowledged && atShowConfirmDialog({
     title: _atT('at.dialog.gearPackConfirm.title', 'Start with an unconfirmed gear pack?'),
     message: _gearCaution.detail + _atT('at.dialog.gearPackConfirm.bodySuffix', '. You can review and confirm the pack from the gear checklist.'),
-    items: [{ name: _atT('at.dialog.gearPackConfirm.itemLabel', 'Gear pack not confirmed — ') + _gearCaution.text, emoji: '🎒' }],
     confirmLabel: _atT('at.dialog.gearPackConfirm.confirm', 'Start anyway'),
     // Row order (user request: "place the start anyway first and then confirm
     // pack & continue"): the extra normally sits left of Confirm, but here the
