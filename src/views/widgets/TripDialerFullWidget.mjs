@@ -1017,7 +1017,7 @@ function mountTripDialerFull(slotEl, props) {
   // ── Section 3: advisor controls (restore dismissed) ──
   var dismissed = readDismissed();
   var section2Html = '<div class="tp-full-box" data-box="advisor">'
-    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.advisorHead', '💡 Proactive Advisor Controls') + '</span>'
+    + '<div class="tp-full-box-head"><span><span aria-hidden="true">' + _tdfI('svgSparkle', '💡') + '</span> ' + _t(locale, 'dashboard.widget.tripDialerFull.advisorHead', 'Proactive Advisor Controls') + '</span>'
     + (dismissed.length > 0
       ? '<button type="button" class="tp-full-restore" id="tp-full-restore">' + _t(locale, 'dashboard.widget.tripDialerFull.restore', 'Restore ({n})', { n: dismissed.length }) + '</button>'
       : '<span style="font-size:10px;color:var(--text-muted,#64748b);">' + _t(locale, 'dashboard.widget.tripDialerFull.advisorAuto', 'AUTO') + '</span>')
@@ -1177,6 +1177,11 @@ function _dashboardAdvisorSuggestions(locale, draft) {
   } catch (_) {}
   return [];
 }
+function _tdfI(name, fallback) {
+  var icons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+  return icons[name] || fallback || '';
+}
+
 function _dashboardTab(label, tab, badge, active) {
   return '<button type="button" class="tp-full-tab' + (active ? ' active' : '') + '" data-dashboard-tab="' + tab + '" aria-selected="' + (active ? 'true' : 'false') + '">' + label + (badge ? ' <span class="tp-mono">' + badge + '</span>' : '') + '</button>';
 }
@@ -1242,27 +1247,41 @@ function _dashboardAdvisorHtml(locale, draft) {
   }
 
   return '<div class="tp-full-box" data-dashboard-view="advisor">'
-    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.advisorDashHead', '💡 Proactive Dashboard Advisor') + '</span>' + headRight + '</div>'
+    + '<div class="tp-full-box-head"><span><span aria-hidden="true">' + _tdfI('svgSparkle', '💡') + '</span> ' + _t(locale, 'dashboard.widget.tripDialerFull.advisorDashHead', 'Proactive Dashboard Advisor') + '</span>' + headRight + '</div>'
     + body
     + '</div>';
+}
+
+function _advisorActionIcon(label, rule) {
+  var s = String(label || '') + ' ' + String(rule || '');
+  if (/\bAdd Items\b/i.test(s) || /actAddGear|gear_closet_empty/i.test(s)) return _tdfI('svgBox', '🎒');
+  if (/\bImport\b/i.test(s) || /actImportGear/i.test(s)) return _tdfI('svgImport', '⬆️');
+  if (/\bComplete Profile\b/i.test(s) || /profile_incomplete|actCompleteProfile/i.test(s)) return _tdfI('svgUser', '👤');
+  if (/\bView Tips\b/i.test(s) || /tips_not_started|actViewTips/i.test(s)) return _tdfI('svgSparkle', '💡');
+  if (/\bManage Plugins\b/i.test(s) || /plugins_discover|actManagePlugins/i.test(s)) return _tdfI('svgSettings', '⚙️');
+  if (/\bUpgrade to Pro\b/i.test(s) || /actUpgradePro/i.test(s)) return _tdfI('svgTrophy', '👑');
+  return '';
 }
 
 function _advisorCardHtml(sug) {
   var meta = _advisorMeta(sug);
   var tag = meta.tag;
-  var heading = (sug.icon ? sug.icon + ' ' : '') + meta.heading;
+  var iconHtml = sug.icon ? ('<span aria-hidden="true">' + sug.icon + '</span> ') : '';
+  var headingText = meta.heading || '';
   var bodyText = sug.html || '';
   var actions = '';
   var primaryCls = _advisorBtnClass(sug.actionCls);
   if (sug.actionLabel) {
-    actions += '<button type="button" class="tp-full-sug-btn ' + primaryCls + '" data-tp-advisor-act="' + _esc(sug.rule) + '">' + _esc(sug.actionLabel) + '</button>';
+    var aIco = _advisorActionIcon(sug.actionLabel, sug.rule);
+    actions += '<button type="button" class="tp-full-sug-btn ' + primaryCls + '" data-tp-advisor-act="' + _esc(sug.rule) + '">' + (aIco ? '<span aria-hidden="true">' + aIco + '</span> ' : '') + _esc(sug.actionLabel) + '</button>';
   }
   if (sug.action2Label) {
-    actions += '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-advisor-act2="' + _esc(sug.rule) + '">' + _esc(sug.action2Label) + '</button>';
+    var a2Ico = _advisorActionIcon(sug.action2Label, sug.rule);
+    actions += '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-advisor-act2="' + _esc(sug.rule) + '">' + (a2Ico ? '<span aria-hidden="true">' + a2Ico + '</span> ' : '') + _esc(sug.action2Label) + '</button>';
   }
   return '<div class="tp-full-sug' + _advisorTintClass(sug.cls) + '" data-tp-advisor-rule="' + _esc(sug.rule) + '">'
-    + '<div class="tp-full-sug-top"><div class="tp-full-sug-title-row"><span class="tp-full-sug-tag">' + _esc(tag) + '</span><span class="tp-full-sug-heading">' + _esc(heading) + '</span></div>'
-    + '<button type="button" class="tp-full-sug-dismiss" data-tp-advisor-dismiss="' + _esc(sug.rule) + '" aria-label="' + _esc(_t(detectLocale(), 'dashboard.widget.tripDialerFull.dismissAria', 'Dismiss')) + '">✕</button></div>'
+    + '<div class="tp-full-sug-top"><div class="tp-full-sug-title-row"><span class="tp-full-sug-tag">' + _esc(tag) + '</span><span class="tp-full-sug-heading">' + iconHtml + _esc(headingText) + '</span></div>'
+    + '<button type="button" class="tp-full-sug-dismiss" data-tp-advisor-dismiss="' + _esc(sug.rule) + '" aria-label="' + _esc(_t(detectLocale(), 'dashboard.widget.tripDialerFull.dismissAria', 'Dismiss')) + '"><span aria-hidden="true">' + _tdfI('svgX', '✕') + '</span></button></div>'
     + '<div class="tp-full-sug-body">' + bodyText + '</div>'
     + (actions ? '<div class="tp-full-sug-actions">' + actions + '</div>' : '')
     + '</div>';
