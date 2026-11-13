@@ -1362,6 +1362,8 @@ function _sfwTripKm(rec, fallback) {
     }
 
     var chips = [];
+    var _sfIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+    var _sfIco = function (svg, fallback) { return (svg || fallback || ''); };
     // The trip's IDENTITY, in the order a walker reads it: what it was, when it
     // ran, then the plugin snapshots. User report: a stats-only trip's header
     // showed the name and a lone 🌤️ — "a bit dull", and the emoji said nothing
@@ -1376,7 +1378,7 @@ function _sfwTripKm(rec, fallback) {
       : actId;
     if (act) {
       act = act.charAt(0).toUpperCase() + act.slice(1);
-      chips.push('<span class="sf-hero-chip">🥾 <b>' + _esc(act) + '</b></span>');
+      chips.push('<span class="sf-hero-chip">' + _sfIco(_sfIcons.svgFootprints, '🥾') + ' <b>' + _esc(act) + '</b></span>');
     }
     var when = String(draft.startDate || draft.date || '').trim();
     if (when) {
@@ -1387,10 +1389,10 @@ function _sfwTripKm(rec, fallback) {
           whenTxt = wd.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
         }
       } catch (_) { /* keep the raw value the draft stored */ }
-      chips.push('<span class="sf-hero-chip">📅 <b>' + _esc(whenTxt) + '</b></span>');
+      chips.push('<span class="sf-hero-chip">' + _sfIco(_sfIcons.svgCalendar, '📅') + ' <b>' + _esc(whenTxt) + '</b></span>');
     }
     if (route.length) {
-      chips.push('<span class="sf-hero-chip">🧭 <b>' + route.length + '</b> ' + _t('widget.summary.waypoints', 'waypoints') + '</span>');
+      chips.push('<span class="sf-hero-chip">' + _sfIco(_sfIcons.svgCompass, '🧭') + ' <b>' + route.length + '</b> ' + _t('widget.summary.waypoints', 'waypoints') + '</span>');
     }
     var w = draft.weather && typeof draft.weather === 'object' ? draft.weather : null;
     if (w) {
@@ -1400,7 +1402,7 @@ function _sfwTripKm(rec, fallback) {
       // A chip that says only "🌤️" is noise: it asserts weather the payload
       // does not have. Render it only when it carries a condition or a number.
       if (cond || temp) {
-        var wxBits = ['🌤️'];
+        var wxBits = [_sfIco(_sfIcons.svgCloud, '🌤️')];
         if (cond) wxBits.push(_esc(String(cond)));
         if (temp) wxBits.push('<b>' + _esc(temp) + _esc(String(w.tempUnit || '°C')) + '</b>');
         chips.push('<span class="sf-hero-chip">' + wxBits.join(' ') + '</span>');
@@ -1408,7 +1410,7 @@ function _sfwTripKm(rec, fallback) {
     }
     var p = draft.pitch && typeof draft.pitch === 'object' ? draft.pitch : null;
     if (p && (p.score != null || p.depart || p.camp)) {
-      var pBits = ['⛺'];
+      var pBits = [_sfIco(_sfIcons.svgTent || _sfIcons.svgMountain, '⛺')];
       if (p.score != null) pBits.push(_t('widget.summary.pitch', 'Pitch') + ' <b>' + _esc(String(p.score)) + '/100</b>');
       if (p.depart) pBits.push(_t('widget.summary.bestDepart', 'Depart') + ' ' + _esc(String(p.depart)));
       if (p.camp) pBits.push(_t('widget.summary.bestCamp', 'Camp') + ' ' + _esc(String(p.camp)));
@@ -1420,7 +1422,7 @@ function _sfwTripKm(rec, fallback) {
       var jLabel = jdays.length === 1
         ? _t('widget.summary.journalDay', 'journal day')
         : _t('widget.summary.journalDays', 'journal days');
-      chips.push('<span class="sf-hero-chip">📓 <b>' + jdays.length + '</b> ' + _esc(jLabel) + '</span>');
+      chips.push('<span class="sf-hero-chip">' + _sfIco(_sfIcons.svgBook, '📓') + ' <b>' + jdays.length + '</b> ' + _esc(jLabel) + '</span>');
     }
     var chipsHtml = chips.length ? '<div class="sf-hero-chips">' + chips.join('') + '</div>' : '';
 
