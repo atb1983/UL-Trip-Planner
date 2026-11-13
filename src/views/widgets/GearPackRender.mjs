@@ -1260,6 +1260,41 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       '</span><span class="right" aria-hidden="true">→</span></button>';
   }
 
+  // In Recommended mode, surface the same comparison as an opportunity:
+  // "you can save X switching to Ultralight" plus a CTA to switch.
+  function _modeDeltaSwitchChip(delta) {
+    if (!delta) return '';
+    if (delta.identical) {
+      return '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
+        '<span><b>' + _esc(_tR('widget.gearPack.delta.sameTitle', 'Ultralight changes nothing here')) + '</b> — ' +
+        _esc(_tR('widget.gearPack.delta.sameBody', 'for this trip both plans name the same gear, so the lighter mode costs you no kit.')) +
+        '</span></div>';
+    }
+    var net = Number(delta.dwG) || 0;
+    if (net >= 0) {
+      // No saving (same weight or heavier): show comparison but no switch CTA.
+      return _modeDeltaChip(delta);
+    }
+    var savePlain = _fmtWt(Math.abs(net));
+    var msg = _tR('widget.gearPack.delta.saveBySwitching',
+      'You can save {wt} by switching to Ultralight mode.').replace('{wt}', savePlain);
+    var cta = _tR('widget.gearPack.delta.switchToUltralight', 'Switch to Ultralight');
+    var compareAria = _tR('widget.gearPack.delta.compareAria',
+      'Compare both plans item by item — Ultralight is {wt} versus Recommended.')
+      .replace('{wt}', '−' + savePlain);
+    var switchAria = _tR('widget.gearPack.delta.switchAria',
+      'Switch to Ultralight mode and save {wt}.').replace('{wt}', savePlain);
+    return '<div class="gp-bp-chip gp-bp-chip--ok gp-bp-chip--switch" data-gp-switch-ultralight-chip="1">' +
+      '<span class="ic" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg>' + '</span>' +
+      '<span><b>' + _esc(_tR('widget.gearPack.delta.title', 'Ultralight vs Recommended')) + '</b> — ' +
+      _esc(msg) + '</span>' +
+      '<span class="right" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">' +
+      '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini" data-gp-compare aria-haspopup="dialog" aria-label="' + _esc(compareAria) + '" title="' + _esc(compareAria) + '">' +
+      _esc(_tR('widget.gearPack.delta.compareCta', 'Compare')) + '</button>' +
+      '<button type="button" class="gpa-btn gpa-btn--primary gpa-btn--mini" data-gp-switch-mode="ultralight" aria-label="' + _esc(switchAria) + '" title="' + _esc(switchAria) + '">' +
+      _esc(cta) + '</button></span></div>';
+  }
+
   // Backpack-as-gear (docs/backpack-gear-feature.md §4.1): capacity + comfort
   // advisories for the packed backpack. Weight-type-aware — only carried
   // (base) items plus the pack's OWN weight count toward capacity/utilization;
@@ -1477,16 +1512,20 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     var capacityL = (bp && bp.capacityL != null && !isNaN(Number(bp.capacityL))) ? Number(bp.capacityL) : null;
     var comfortG = (bp && bp.comfortWeightG != null && !isNaN(Number(bp.comfortWeightG))) ? Number(bp.comfortWeightG) : null;
     var load = _baseWeightAdvice(filtered, packed);
-    // The ultralight delta. It is engine-derived (both plans from the same
-    // `strategyPlan` call, only the mode differs), so it cannot disagree with
-    // the rows this card is sitting above. Shown ONLY under ultralight: from
-    // any other mode "the delta" has no referent, and recommended is the
-    // baseline rather than a comparison.
+    // The mode delta: compare Ultralight vs Recommended for this trip.
+    // In Ultralight mode the chip is the comparison door (what did this mode buy?).
+    // In Recommended mode it offers the saving and a CTA to switch to Ultralight.
+    var modeNow = '';
+    try { modeNow = String(_gearMode() || '').toLowerCase().trim(); } catch (_) { modeNow = ''; }
     var delta = null;
     try {
-      delta = _strategyModeDelta(_gearMode(), null, null);
+      delta = _strategyModeDelta('ultralight', null, null);
     } catch (_) { delta = null; }
-    var deltaChip = delta ? _modeDeltaChip(delta) : '';
+    var deltaChip = '';
+    if (delta) {
+      if (modeNow === 'ultralight') deltaChip = _modeDeltaChip(delta);
+      else if (modeNow === 'recommended') deltaChip = _modeDeltaSwitchChip(delta);
+    }
     // The NOT-IN-CLOSET warning is part of this card now, so a pack with only
     // ghost items and no backpack still gets its card rendered.
     var ghostRow = _ghostWarnRow(filtered, packed);

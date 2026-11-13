@@ -883,17 +883,8 @@ function _deltaBlockHtml(m, delta) {
           'Switch to Ultralight and update my checklist')) + '</button></div>'
       : '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.changeChip',
         'Ultralight itself is set with the Strategy chip above the checklist.')) + '</p>');
-  // Same visual family as the row-by-row block (`gpa-swaps`), because it is the
-  // same answer applied to the whole list rather than a second, competing one.
-  var _rowSwapsLeft = _liveSwaps(m);
-  return '<div class="gpa-block gpa-swaps">'
-    + '<div class="gpa-headline">' + _esc(headline) + '</div>'
-    + (_rowSwapsLeft.length
-      ? '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.deltaScope',
-        'The swaps above change one row at a time; this applies the mode to the whole list.')) + '</p>'
-      : '')
-    + (rows ? '<ul class="gpa-rows">' + rows + '</ul>' : '')
-    + planNote + rebuild + actions + '</div>';
+  // Mode-delta/whole-list swap block removed from UI (user request).
+  return '';
 }
 
 /**
