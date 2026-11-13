@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -1900,7 +1900,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // in Shelter, like the closet and the optimizer show it. It used to be
         // re-homed into Sleep and captioned 'Bag', which is what left the
         // Shelter card with accessories only on a hot night.
-        var mSubTxt = _subCaption(match || m) || (m._layer && m._layer.label) || '';
+        var mSubTxt = _roleCaption(match || m, m._layer);
         // Tier row class is exclusive: owned recs tint amber (gp-item-rec),
         // unowned tint purple (gp-item-missing) — never both, or the later
         // CSS rule would win and paint an owned row purple.
@@ -2162,7 +2162,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // Layer' instead of 'Accessory · Detail'); layer label is the
         // fallback for items without a subcategory. Carries the category
         // tint (same canonical color as the Gear Category widgets).
-         var subTxt = _subCaption(g) || lyr.label;
+         var subTxt = _roleCaption(g, lyr);
         // weightType / markedAsWeightType may be numeric (canonical closet
         // shape: 1 = worn, 2 = consumable) or strings ('worn'/'carry').
         // _wtType maps the numeric forms (1 → worn) matching the Gear Closet
