@@ -36,6 +36,20 @@ test('a 200 with no elements is not a successful scan', () => {
   assert.ok(/attempt\.value\.length > 0/.test(source), 'empty responses fall through');
 });
 
-test('the Wikipedia fallback asks for a full page of geo-tagged articles', () => {
-  assert.ok(/ggslimit=500&ggsprimary=all/.test(source));
+test('the Wikipedia fallback uses the list API that geo-tags every hit', () => {
+  assert.ok(/list=geosearch/.test(source), 'list=geosearch carries lat/lon for every result');
+  assert.ok(/gslimit=' \+ WIKI_GEOSEARCH_PER_REQUEST/.test(source), 'and asks for a full page');
+});
+
+test('the fallback clamps each request to the 10 km API maximum', () => {
+  assert.ok(/WIKI_GEOSEARCH_MAX_M = 10000/.test(source), 'gsradius is capped at 10 km by the API');
+  assert.ok(/Math\.min\(Math\.round\(radiusM\), WIKI_GEOSEARCH_MAX_M\)/.test(source),
+    'no geosearch request can exceed the API radius cap');
+});
+
+test('a wide fallback scan samples the circle instead of one disc', () => {
+  assert.ok(/function _geosearchCenters\(lat, lon, radiusM\)/.test(source),
+    'the sampling helper exists');
+  assert.ok(/ringFractions = \[0\.45, 0\.85\]/.test(source),
+    'two rings cover a radius wider than one 10 km disc');
 });
