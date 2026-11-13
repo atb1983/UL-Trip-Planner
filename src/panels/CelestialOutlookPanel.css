@@ -599,7 +599,9 @@
     flex: 0 0 auto;
     padding: 10px 20px calc(14px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid rgba(255,255,255,0.08);
-    background: rgba(11, 15, 26, 0.97);
+    background: transparent;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
 }
 .cel-detail-actions {
     display: flex;
@@ -654,6 +656,20 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
 }
+
+
+.cel-detail-cta-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cel-detail-cta-icon .ul-ico-svg,
+.cel-detail-cta-icon svg {
+  width: 1.05em;
+  height: 1.05em;
+}
+
 @media (max-width: 420px) {
     #shell-inspector .insp-subpanel-overlay[data-subpanel="celestial-detail"] .insp-subpanel-footer { padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
     .cel-detail-actions { gap: 6px; }
