@@ -185,6 +185,20 @@ async function runTests() {
     t.assert(onPack.api.gearPackChecklistProgress().total === 1,
       'and it IS counted with the plugin on (got '
         + onPack.api.gearPackChecklistProgress().total + ')');
+
+    // …and the rows an EARLIER build wrote, which never registered themselves in
+    // `td_gear_plan_rows`. The pack stopped drawing them (the plugin is off) but
+    // the caption still counted them: "16 of 18 packed" over a 16-row pack (user
+    // report 2026-11-13). The family is matched by its base, so the amount the
+    // name carries ("0.7L", "x2") does not hide the row.
+    const staleStorage = {
+      'plugin_hydrationNutrition': 'false',
+      'td_gear_checklist': JSON.stringify({ 'Water Carry 0.7L': true, 'Electrolyte Tabs x2': false }),
+    };
+    const stale = buildCore({ storage: staleStorage });
+    t.assert(stale.api.gearPackChecklistProgress().total === 0,
+      'unregistered hydration rows are not in the total while the plugin is off (got '
+        + stale.api.gearPackChecklistProgress().total + ')');
   });
 
   // ── The item's NOTE, written from the Dead Weight audit ──────────────────
