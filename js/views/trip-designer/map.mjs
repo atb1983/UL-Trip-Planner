@@ -1852,6 +1852,7 @@ globalThis.tdApplyCalculatedRoute = function tdApplyCalculatedRoute(canvasEl, ro
     window.globalShowToast(msg, 'success');
   }
   if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
+  if (typeof tdRefreshRouteDistance === 'function' && state) { try { tdRefreshRouteDistance(canvasEl, state); } catch (_) {} }
   if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
 };
 
@@ -1873,6 +1874,7 @@ globalThis.tdInvalidateInlineRoute = function tdInvalidateInlineRoute(canvasEl) 
   }
   var details = canvasEl.querySelector('#td-canvas-route-details');
   if (details) details.hidden = true;
+  if (typeof tdRefreshRouteDistance === 'function' && state) { try { tdRefreshRouteDistance(canvasEl, state); } catch (_) {} }
   // When the dropped route was PUBLISHED as loaded (the applied chip owns the
   // section — a restored trip's route, applied via tdApplyRoute), the manual
   // chain it stood in for comes back: a derived route dropped mid-edit must

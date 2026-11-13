@@ -6151,10 +6151,19 @@
   }
 
   .td-route-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 15px;
     line-height: 1;
     color: #67e8f9;
     filter: drop-shadow(0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent));
+  }
+  .td-route-arrow .ul-ico-svg,
+  .td-route-arrow svg {
+    width: 16px;
+    height: 16px;
+    display: block;
   }
 
   /* Inline elements inside location-input — matching mockup .li-ico/.li-val/.li-check */
@@ -9339,7 +9348,9 @@
      per-leg breakdown is the sr-only line beside it (and the tooltip). */
   .td-route-dist {
     display: inline-flex;
-    align-items: baseline;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
     gap: 4px;
     font-family: 'Inter', system-ui, sans-serif;
     font-size: 9.5px;
@@ -9348,7 +9359,8 @@
     letter-spacing: 0.01em;
     color: var(--td-accent, #06b6d4);
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    white-space: normal;
+    text-align: center;
   }
   .td-route-dist[hidden] {
     display: none;
@@ -9359,6 +9371,15 @@
   .td-route-dist-total {
     white-space: nowrap;
   }
+  .td-route-dist-est {
+    flex-basis: 100%;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--td-text-tertiary, #94a3b8);
+    line-height: 1.2;
+  }
+  .td-route-dist-est[hidden] { display: none; }
 
   /* WAYPOINT #N kicker inside each extra-stop pill (user request): a
      compact uppercase index chip at the LEFT of the pill, before the
@@ -10913,6 +10934,7 @@
     // Straight-line route-distance strip (segment + total).
     'designer.where.distTotal': { en: '≈ {km} km total', es: '≈ {km} km en total' },
     'designer.where.distHint': { en: 'Straight-line distance between your selected points', es: 'Distancia en línea recta entre los puntos seleccionados' },
+    'designer.where.distEstimated': { en: 'Estimated (straight line)', es: 'Estimado (línea recta)' },
     // Saved-route loading (Route bar above the pills + light picker).
     'designer.where.loadRoute': { en: 'Load a saved route', es: 'Cargar una ruta guardada' },
     'designer.where.loadRouteQuiet': { en: 'Load a saved route instead', es: 'O cargar una ruta guardada' },
