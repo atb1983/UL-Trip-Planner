@@ -599,7 +599,7 @@ function _celConstellationIcon(name) {
   var slug = _CEL_CONSTELLATION_ART[name];
   return slug
     ? '<img class="cel-viscon-svg" src="assets/svg/constellations/' + slug + '.svg" alt="" aria-hidden="true" draggable="false">'
-    : '<span class="cel-viscon-chip-icon" aria-hidden="true">✦</span>';
+    : '<span class="cel-viscon-chip-icon" aria-hidden="true">' + _celSvg('svgSparkle','✦') + '</span>';
 }
 
 var _CEL_CONSTELLATIONS = [
@@ -873,6 +873,8 @@ function _groupEventsByMonth(events, S) {
       year: 0,
       month: -1,
       undated: true,
+      icon: '📅',
+      iconSvg: _celSvg('svgCalendar', '📅'),
       items: undated
     });
   }
@@ -896,7 +898,8 @@ function _groupCelEvents(events, S) {
       typeGroups.push({
         label: (S && typeof S.t === 'function') ? S.t('panel.celestial.undated', 'Undated') : 'Undated',
         items: undatedEvents,
-        icon: '❓'
+        icon: '❓',
+        iconSvg: _celSvg('svgHelp', '❓')
       });
     }
     return typeGroups.map(function (group) {
@@ -917,17 +920,20 @@ function _groupCelEvents(events, S) {
       return [{
         label: S && typeof S.t === 'function' ? S.t('panel.celestial.groupAll', 'All events') : 'All events',
         items: datedEvents,
-        icon: '🌌'
+        icon: '🌌',
+        iconSvg: _celSvg('svgSparkle', '🌌')
       }, {
         label: (S && typeof S.t === 'function') ? S.t('panel.celestial.undated', 'Undated') : 'Undated',
         items: undatedEvents,
-        icon: '❓'
+        icon: '❓',
+        iconSvg: _celSvg('svgHelp', '❓')
       }];
     }
     return allItems.length ? [{
       label: S && typeof S.t === 'function' ? S.t('panel.celestial.groupAll', 'All events') : 'All events',
       items: allItems,
-      icon: '🌌'
+      icon: '🌌',
+      iconSvg: _celSvg('svgSparkle', '🌌')
     }] : [];
   }
   var monthGroups = _groupEventsByMonth(datedEvents, S).map(function (group) {
@@ -937,7 +943,8 @@ function _groupCelEvents(events, S) {
     monthGroups.push({
       label: (S && typeof S.t === 'function') ? S.t('panel.celestial.undated', 'Undated') : 'Undated',
       items: undatedEvents,
-      icon: '❓'
+      icon: '❓',
+      iconSvg: _celSvg('svgHelp', '❓')
     });
   }
   return monthGroups;
@@ -946,14 +953,16 @@ function _groupCelEvents(events, S) {
 /** Build the view toggle button markup for the overflow popover (3D Flow / Grid / Table). */
 function _buildCelViewButtons(S, activeIdx) {
   var views = [
-    { id: 'cards', label: S && typeof S.t === 'function' ? S.t('panel.celestial.cardsView', 'Cards') : 'Cards' },
-    { id: 'grid',  label: S && typeof S.t === 'function' ? S.t('panel.celestial.gridView', 'Grid') : 'Grid' },
-    { id: 'table', label: S && typeof S.t === 'function' ? S.t('panel.celestial.tableView', 'Table') : 'Table' }
+    { id: 'cards', icon: 'svgLayers', fallback: '🎴', label: S && typeof S.t === 'function' ? S.t('panel.celestial.cardsView', 'Cards') : 'Cards' },
+    { id: 'grid',  icon: 'svgGrid',   fallback: '🧩', label: S && typeof S.t === 'function' ? S.t('panel.celestial.gridView', 'Grid') : 'Grid' },
+    { id: 'table', icon: 'svgList',   fallback: '📋', label: S && typeof S.t === 'function' ? S.t('panel.celestial.tableView', 'Table') : 'Table' }
   ];
   var html = '';
   for (var v = 0; v < views.length; v++) {
     var isActive = (v === (activeIdx || 0));
-    html += '<button class="panel-overflow-chk' + (isActive ? ' active' : '') + '" data-view="' + views[v].id + '" type="button" role="menuitemradio" aria-checked="' + (isActive ? 'true' : 'false') + '">' + views[v].label + '</button>';
+    html += '<button class="panel-overflow-chk' + (isActive ? ' active' : '') + '" data-view="' + views[v].id + '" type="button" role="menuitemradio" aria-checked="' + (isActive ? 'true' : 'false') + '">'
+      + '<span class="panel-overflow-chk-icon" aria-hidden="true">' + _celSvg(views[v].icon, views[v].fallback) + '</span>'
+      + '<span>' + views[v].label + '</span></button>';
   }
   return html;
 }
@@ -1009,7 +1018,7 @@ function _buildCelFlowCardHtml(ef, idx, S, isCarousel) {
     +   '<div class="flow-card-glow" aria-hidden="true"></div>'
     +   '<div class="flow-card-pedestal" aria-hidden="true"></div>'
     +   '<span class="flow-card-fallback-ico ' + _celAvaCls(ef.type) + '" aria-hidden="true">' + (ef.type === 'neo' ? typeIcon : _celTypeIconSvg(ef.type, ef, typeIcon)) + '</span>'
-    +   '<span class="flow-card-orbit-icon" aria-hidden="true">✦</span>'
+    +   '<span class="flow-card-orbit-icon" aria-hidden="true">' + _celSvg('svgSparkle','✦') + '</span>'
     + '</div>'
     + '<div class="flow-card-meta-top">'
     +   '<span class="flow-card-pill"><span aria-hidden="true">' + typeIcon + '</span> ' + _escCele(typeLabel) + '</span>'
@@ -1752,9 +1761,9 @@ function _celestialPanelBuildBodyHtml(props) {
     +       '</div>'
     +     '</div>'
     +     '<div class="panel-overflow-divider"></div>'
-    +     '<button class="panel-overflow-action" id="cel-add-cal-btn" type="button">' + S.t('panel.celestial.addAllCalendar', '\uD83D\uDCC5 Export all events to calendar') + '</button>'
+    +     '<button class="panel-overflow-action" id="cel-add-cal-btn" type="button"><span class="panel-overflow-action-icon" aria-hidden="true">' + _celSvg('svgCalendar', '\uD83D\uDCC5') + '</span><span>' + S.t('panel.celestial.addAllCalendar', 'Export all events to calendar') + '</span></button>'
     +     '<div class="panel-overflow-divider"></div>'
-    +     '<button class="panel-overflow-action" id="cel-refresh-btn" type="button">' + S.t('panel.celestial.refresh', '\uD83D\uDD04 Refresh') + '</button>'
+    +     '<button class="panel-overflow-action" id="cel-refresh-btn" type="button"><span class="panel-overflow-action-icon" aria-hidden="true">' + _celSvg('svgRefresh', '\uD83D\uDD04') + '</span><span>' + S.t('panel.celestial.refresh', 'Refresh') + '</span></button>'
     +   '</div>'
     + '</div>'
     + '</div>';  // close cel-hero-zone 
