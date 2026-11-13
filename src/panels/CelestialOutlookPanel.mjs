@@ -2170,8 +2170,8 @@ function _openCelestialEventDetail(eventObj, opts) {
   // position:sticky unreliable), and one horizontal row keeps both actions in
   // reach without scrolling past the facts and the resource links.
   var footerActions = '<div class="cel-detail-actions">'
-    + '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar') + '</button>'
-    + '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip') + '</button>'
+    + '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendar', '📅') + '</span><span>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar') + '</span></button>'
+    + '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCompass', '🧭') + '</span><span>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip') + '</span></button>'
     + '</div>';
 
   if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
