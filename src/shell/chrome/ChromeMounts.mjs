@@ -3367,6 +3367,54 @@ function globalMountFooter(container) {
       _footerClockInterval = setInterval(_refreshFooterClock, 1000);
     } catch (_) { /* best-effort */ }
   };
+  const _bindNetPopoverActions = function (pop) {
+    try {
+      if (!pop || pop.__netActionsBound) return;
+      pop.__netActionsBound = true;
+      pop.addEventListener('click', function (ev) {
+        try {
+          var t = ev && ev.target;
+          var cfg = t && t.closest ? t.closest('[data-net-config]') : null;
+          if (cfg) {
+            if (ev) ev.stopPropagation();
+            _closeNetPopover();
+            try {
+              var insp = window.globalRightInspector;
+              if (insp && typeof insp.mountPanel === 'function') {
+                insp.mountPanel('network-config');
+              } else if (insp && typeof insp.openSubPanel === 'function') {
+                insp.openSubPanel('network-config', { title: 'Network settings' });
+              } else if (typeof window.globalOpenPreferencesModal === 'function') {
+                window.globalOpenPreferencesModal('sec-plugins');
+              }
+            } catch (_) { /* best-effort */ }
+            return;
+          }
+          var cache = t && t.closest ? t.closest('[data-net-cached]') : null;
+          if (cache) {
+            if (ev) ev.stopPropagation();
+            _closeNetPopover();
+            try {
+              var insp2 = window.globalRightInspector;
+              var html = (typeof window.renderOfflineCacheSubpanel === 'function')
+                ? window.renderOfflineCacheSubpanel() : '';
+              if (insp2 && typeof insp2.openSubPanel === 'function') {
+                insp2.openSubPanel('offline-cache', {
+                  title: 'Cached data',
+                  icon: '📶',
+                  props: { html: html }
+                });
+              } else if (typeof window.globalOpenPreferencesModal === 'function') {
+                window.globalOpenPreferencesModal('preferences');
+              }
+            } catch (_) { /* best-effort */ }
+            return;
+          }
+        } catch (_) { /* best-effort */ }
+      }, false);
+    } catch (_) { /* best-effort */ }
+  };
+
   const _openNetPopover = function (dot) {
     try {
       // Plugin gate, with the Offline override: the badge is forced on while
@@ -3380,6 +3428,7 @@ function globalMountFooter(container) {
         pop = container ? container.querySelector('#footer-net-popover') : null;
       }
       if (!pop) return;
+      _bindNetPopoverActions(pop);
       // Move out of the clipped chrome into body, anchored just BELOW the
       // trigger via getBoundingClientRect (rail-ctx-menu pattern). The trigger
       // now lives in the topbar, so "above" would open off-screen.
@@ -3396,7 +3445,7 @@ function globalMountFooter(container) {
       // the LEFT edge to the trigger instead, then clamp: the measured width
       // keeps it inside the right edge on narrow viewports where the trigger
       // itself is near the middle.
-      const popW = (pop.getBoundingClientRect && pop.getBoundingClientRect().width) || 260;
+      const popW = (pop.getBoundingClientRect && pop.getBoundingClientRect().width) || 360;
       const maxLeft = Math.max(8, (window.innerWidth || 0) - popW - 8);
       pop.style.right = 'auto';
       pop.style.left = Math.max(8, Math.min(rect.left, maxLeft)) + 'px';
@@ -3661,47 +3710,11 @@ function globalMountFooter(container) {
         });
       }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
-    // Network configuration opens the existing Network config panel, so
-    // the footer does not duplicate the app's canonical setting control.
+    // Network configuration / cached data actions. Bound via delegation on the
+    // popover so clicks still work when the node is moved to document.body.
     try {
-      const configBtn = container.querySelector('[data-net-config]');
-      if (configBtn) {
-        configBtn.addEventListener('click', function (ev) {
-          if (ev) ev.stopPropagation();
-          _closeNetPopover();
-          try {
-            var insp = window.globalRightInspector;
-            if (insp && typeof insp.mountPanel === 'function') {
-              insp.mountPanel('network-config');
-            } else if (insp && typeof insp.openSubPanel === 'function') {
-              insp.openSubPanel('network-config', { title: 'Network settings' });
-            } else if (typeof window.globalOpenPreferencesModal === 'function') {
-              window.globalOpenPreferencesModal('sec-plugins');
-            }
-          } catch (_) { /* best-effort */ }
-        });
-      }
-      const cacheBtn = container.querySelector('[data-net-cached]');
-      if (cacheBtn) {
-        cacheBtn.addEventListener('click', function (ev) {
-          if (ev) ev.stopPropagation();
-          _closeNetPopover();
-          try {
-            var insp = window.globalRightInspector;
-            var html = (typeof window.renderOfflineCacheSubpanel === 'function')
-              ? window.renderOfflineCacheSubpanel() : '';
-            if (insp && typeof insp.openSubPanel === 'function') {
-              insp.openSubPanel('offline-cache', {
-                title: 'Cached data',
-                icon: '📶',
-                props: { html: html }
-              });
-            } else if (typeof window.globalOpenPreferencesModal === 'function') {
-              window.globalOpenPreferencesModal('preferences');
-            }
-          } catch (_) { /* best-effort */ }
-        });
-      }
+      var _netPopForBind = container.querySelector('#footer-net-popover') || (typeof document !== 'undefined' ? document.getElementById('footer-net-popover') : null);
+      _bindNetPopoverActions(_netPopForBind);
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
     // WiFi-only / WiFi+Data quick toggle — same NetworkMonitor.setMode
     // singleton the Network config panel and Live Tracker read, so the
