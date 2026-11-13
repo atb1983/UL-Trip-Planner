@@ -2417,7 +2417,7 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
       } catch (_) { needAck = false; }
       if (advisories.length && needAck) {
         html += '<button type="button" class="atf-cond-ack" id="atf-review-hazards-btn">'
-          + _esc(_t('widget.activeTrip.conditions.review', '⚠️ Review serious hazards')) + '</button>';
+          + '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgAlert || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2.5 20h19L12 3z"></path><path d="M12 9v5"></path><path d="M12 17h.01"></path></svg>') + '</span> ' + _esc(String(_t('widget.activeTrip.conditions.review', 'Review serious hazards')).replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'Review serious hazards') + '</button>';
       }
     }
     return html + '</div>';

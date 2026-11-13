@@ -98,7 +98,7 @@ import {
       // review flow is reachable right where the warnings are listed.
       '<div class="ov-review-row" id="ov-review-row" hidden>' +
         '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="ov-review-hazards-btn">' +
-          '<span aria-hidden="true">🚩</span> Review serious hazards' +
+          '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgFlag || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3v18"></path><path d="M5 4h11l-2 4 2 4H5"></path></svg>') + '</span> Review serious hazards' +
         '</button>' +
       '</div>',
       'insights-widget span-1',

@@ -92,6 +92,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-hero-now-feel:empty{display:none;}'
     + '.fcf-hero-now-cells{display:inline-flex;align-items:center;gap:12px;font:700 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);margin-left:auto;flex-wrap:wrap;}'
     + '.fcf-hero-now-cell{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}'
+    + '.fcf-hero-now-cell .fcf-hero-now-ico,.fcf-hero-now-cell .ul-ico-svg,.fcf-hero-now-cell svg{display:inline-flex;width:1em;height:1em;flex:0 0 auto;}'
     + '.fcf-hero-now-cell:empty{display:none;}'
     + '.fc-hero-nowhint{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;}'
     + '@keyframes fcNowPulse{0%,100%{opacity:1}50%{opacity:0.35}}'
@@ -978,6 +979,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
       for (var i = 0; i < els.length; i++) { els[i].innerHTML = String(val == null ? '' : val); }
     };
+    var _fcIco = function (name, fallbackSvg) {
+      try { var ic = (typeof window !== 'undefined' && window.UL_ICONS) || {}; if (name && ic[name]) return ic[name]; } catch (_) {}
+      return fallbackSvg || '';
+    };
+    var _SVG_DROP = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s5 5.2 5 9a5 5 0 1 1-10 0c0-3.8 5-9 5-9z"></path></svg>';
+    var _fcCell = function (ico, text) {
+      return '<span class="fcf-hero-now-ico" aria-hidden="true">' + ico + '</span><span>' + _esc(String(text || '')) + '</span>';
+    };
     var setAttr = function (bind, attr, val) {
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
       for (var i = 0; i < els.length; i++) { els[i].setAttribute(attr, String(val)); }
@@ -1213,9 +1222,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           setText('fc-hero-now-feel', '');
           setAttr('fc-hero-now-feel', 'class', 'fcf-hero-now-feel');
         }
-        setText('fc-hero-now-rain', nowRain != null ? ('🌧️ ' + Math.round(nowRain) + '%' + (nowMm ? ' · ' + nowMm : '')) : '');
-        setText('fc-hero-now-wind', nowWind != null ? ('💨 ' + Math.round(nowWind) + ' km/h') : '');
-        setText('fc-hero-now-humidity', nowHum != null ? ('💧 ' + Math.round(nowHum) + '%') : '');
+        setHtml('fc-hero-now-rain', nowRain != null ? _fcCell(_fcIco('svgCloudRain', ''), Math.round(nowRain) + '%' + (nowMm ? ' · ' + nowMm : '')) : '');
+        setHtml('fc-hero-now-wind', nowWind != null ? _fcCell(_fcIco('svgWind', ''), Math.round(nowWind) + ' km/h') : '');
+        setHtml('fc-hero-now-humidity', nowHum != null ? _fcCell(_SVG_DROP, Math.round(nowHum) + '%') : '');
       } catch (_) { /* now detail is progressive enhancement */ }
       // Hero warning (user request): the today hero carries the same unified
       // red/yellow ⚠ as the day cards when today has hazards. The tooltip

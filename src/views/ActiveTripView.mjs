@@ -1938,7 +1938,7 @@ var AT_HERO_TEMPLATE = `
         <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
         <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next" hidden></span>
       </div>
-      <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">👉</span>
+      <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgChevronRight || '›'}</span>
        <span class="hint-txt" data-bind="at-footer-hint">Review conditions, hazards, and the forecast before starting.</span>
     </div>
     <!-- Gear and Journal used to sit here as two compact tool chips, LEFT of
@@ -10337,7 +10337,20 @@ function atHydrateDeployBtn(canvas) {
       }
     }
   }
-  if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : (gearHintActive ? '🎒' : ((state === 'active' && liveWx) ? (liveWx.kind === 'rain' ? '🌧️' : '💨') : ((state !== 'active' && wxConfirmed && ackSummary) ? '✅' : '👉'))));
+  if (hintIcon) {
+    var _ico = (window.UL_ICONS || {});
+    var _svg = function (name, fb) { return _ico[name] || fb || ''; };
+    var _svgDrop = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s5 5.2 5 9a5 5 0 1 1-10 0c0-3.8 5-9 5-9z"></path></svg>';
+    hintIcon.innerHTML = state === 'complete'
+      ? _svg('svgCheck', '✓')
+      : (redPending
+        ? _svg('svgFlag', '⚑')
+        : (gearHintActive
+          ? _svg('svgBox', '')
+          : ((state === 'active' && liveWx)
+            ? (liveWx.kind === 'rain' ? _svg('svgCloudRain', '') : _svg('svgWind', ''))
+            : ((state !== 'active' && wxConfirmed && ackSummary) ? _svg('svgCheck', '✓') : _svg('svgChevronRight', '›')))));
+  }
   // The phase's sub-steps, read ONCE (see atPredepCheckState). The row
   // displays, the chip's count and the list's own count line all come from
   // this — a second reading is how the list and its caption drifted apart.
