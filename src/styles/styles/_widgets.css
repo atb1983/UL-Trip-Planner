@@ -386,6 +386,7 @@
     font-size: 15px;
     line-height: 1;
     display: inline-block;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Noto Emoji", sans-serif;
 }
 
 /* Same brand-SVG seam as the header, at the preview row's own size. */
