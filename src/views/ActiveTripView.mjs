@@ -1857,7 +1857,7 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub" data-i18n="wrapHub.export.sub">PDF, GPX &amp; Card</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge yellow" id="at-wrap-badge-export" data-i18n="wrapHub.export.badge">✓ Ready</span>
+          <span class="at-wrap-card-badge emerald" id="at-wrap-badge-export" data-i18n="wrapHub.export.badge">✓ Ready</span>
         </div>
         <!-- No body line: the subtitle already names the formats (PDF, GPX & Card),
              so a second list here was the same information twice. -->
