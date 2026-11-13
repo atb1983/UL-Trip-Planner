@@ -643,10 +643,9 @@ async function setupAuthentication() {
     rateLimit: rateLimits.trips,
   }));
 
-  const ensureApiAuthenticated = (req, res, next) => {
-    if (req.isAuthenticated()) return next();
-    return res.status(401).json({ error: 'Authentication required.', code: 'AUTHENTICATION_REQUIRED' });
-  };
+  // `ensureApiAuthenticated` is the module-level guard below (next to
+  // `ensureAuthenticated`): it is shared with `/api/rpc`, so it has ONE owner
+  // rather than a second copy scoped to this setup function.
   app.use('/api/providers', createProvidersRouter({
     ensureAuthenticated: ensureApiAuthenticated,
     rateLimit: rateLimits.providers,
@@ -2601,6 +2600,25 @@ const ensureAuthenticated = (req, res, next) => {
   res.redirect('/login.html');
 };
 
+/**
+ * The same check, for an endpoint whose caller is `fetch`/XHR and not a
+ * browser navigation.
+ *
+ * A 302 here is worse than useless: the client asked for JSON, follows the
+ * redirect to the login PAGE, and the failure surfaces as a JSON parse error
+ * — or, through the offline wrapper, as "NetworkError when attempting to
+ * fetch resource" — on every RPC the moment a session dies (deleted user,
+ * expired session, or a session store that cannot be reached).
+ * `js/api.service.mjs` already knows how to handle a 401: it signs the user
+ * out through `globalHandleSessionInvalidated` on ANY 401 while it still
+ * believes it is signed in, which is the deleted-user / expired-session path.
+ * A protected API endpoint therefore has to answer 401, not redirect.
+ */
+const ensureApiAuthenticated = (req, res, next) => {
+  if (req.isAuthenticated()) return next();
+  return res.status(401).json({ error: 'Authentication required.', code: 'AUTHENTICATION_REQUIRED' });
+};
+
 // Deploy preflight (advisory): public/ is generated, so a deploy that
 // skipped `npm run build` has no client bundle at all. Surface it in the
 // deploy log at boot instead of only on the first signed-in request.
@@ -2766,7 +2784,9 @@ app.get('/src/presenters/PluginsPresenter.js', ensureAuthenticated, (req, res) =
 // `context[method](...args)` pattern which could be probed by any
 // client (or `curl` bot) that knew a function name registered by
 // `loadScripts()`.
-app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, (req, res, next) => {
+// 401 + JSON, never a redirect: this route's caller is `API.rpc`, which parses
+// the body. See ensureApiAuthenticated.
+app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) => {
   // Bump the domain revision AFTER a successful mutation so the browser can
   // ask "what changed?" instead of refetching every domain on every foreground
   // pass. The dispatcher reports failures as HTTP 200 + { error }, so this
