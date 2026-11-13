@@ -225,7 +225,7 @@
    [.gop-closet-switch]"). The tinted tray read as a second surface inside the
    hero; the outlined group reads as ONE control and matches the 📦 button it
    sits beside. */
-.gop-hero-segmented {
+.gop-segmented.gop-hero-segmented {
   margin-top: 8px; padding: 3px; gap: 4px; border-radius: 10px;
   background: transparent;
   border: 1px solid var(--gop-border-strong);
@@ -237,17 +237,17 @@
   border: 1px solid var(--gop-border);
   color: var(--text-secondary, #9aa7b8);
 }
-.gop-hero-segmented .gop-mode-btn:hover {
+.gop-segmented.gop-hero-segmented .gop-mode-btn:hover {
   border-color: var(--gop-border-strong);
   background: rgba(255,255,255,0.03);
 }
-.gop-hero-segmented .gop-mode-btn.active {
+.gop-segmented.gop-hero-segmented .gop-mode-btn.active {
   background: rgba(255,255,255,0.04);
 }
-.gop-hero-segmented .gop-mode-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
+.gop-segmented.gop-hero-segmented .gop-mode-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 @media (max-width: 760px) {
-  .gop-hero-segmented { width: 100%; }
-  .gop-hero-segmented .gop-mode-btn { flex: 1 1 0; min-height: 44px; justify-content: center; }
+  .gop-segmented.gop-hero-segmented { width: 100%; }
+  .gop-segmented.gop-hero-segmented .gop-mode-btn { flex: 1 1 0; min-height: 44px; justify-content: center; }
 }
 .gop-hero-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; min-height: 36px; }
 .gop-next-missing { color: var(--warning, #f59e0b); font-weight: 800; }
