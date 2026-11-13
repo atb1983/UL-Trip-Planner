@@ -619,3 +619,12 @@
 
 .disc-menu-item.disc-detail-fav-btn{gap:6px}
 .disc-menu-item.disc-detail-fav-btn--saved .disc-menu-ico{color:#fbbf24;opacity:0.95}
+
+/* ── Discovery SVG icon sizing (scoped chrome icons) ─────────────── */
+.disc-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
+.disc-hero-stat .disc-svg,.disc-stat-ico .disc-svg{width:12px;height:12px}
+.disc-search-ico{display:inline-flex;align-items:center;justify-content:center}
+.disc-search-ico .disc-svg{width:14px;height:14px}
+.disc-search-clear .disc-svg{width:12px;height:12px}
+.disc-hero-add-btn .disc-svg,.disc-bulk-save-btn .disc-svg,.disc-bulk-delete-btn .disc-svg,.panel-overflow-row .disc-svg,.disc-validate-btn .disc-svg{width:14px;height:14px;vertical-align:-0.125em}
+.disc-no-results-ico .disc-svg{width:36px;height:36px;display:block;margin:0 auto}
