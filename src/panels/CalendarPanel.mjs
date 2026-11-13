@@ -1024,10 +1024,10 @@
   function _panelIcon() {
     try {
       if (typeof window !== 'undefined' && typeof window.__renderPanelIcon === 'function') {
-        return window.__renderPanelIcon('calendar', '🗓️');
+        return window.__renderPanelIcon('calendar', _ico('calendar') || '🗓️');
       }
     } catch (_) { /* no catalogue — the emoji still draws */ }
-    return '🗓️';
+    return _ico('calendar') || '🗓️';
   }
 
   /** A canonical glyph from the shared icon map (`src/utils/UiKit.html`) through
@@ -1544,11 +1544,11 @@
       var repeatLabel = _repeatLabel(ev);
       var timeLabel = _eventTimeLabel(ev);
       var metaParts = [];
-      if (timeLabel) metaParts.push('🕒 ' + _esc(timeLabel));
+      if (timeLabel) metaParts.push(_ico('svgClock') + _esc(timeLabel));
       if (ev.activity) metaParts.push(_esc(ev.activity));
       if (days > 0) metaParts.push(days + ' ' + _esc(days === 1 ? _t('panel.calendar.day', 'day') : _t('panel.calendar.days', 'days')));
       if (ev.origin) metaParts.push(_esc(ev.origin));
-      if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
+      if (repeatLabel) metaParts.push(_ico('svgRepeat') + _esc(repeatLabel));
       var prefixBadges = '';
       if (isActive) {
         prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
@@ -1584,7 +1584,7 @@
         var metaParts = [];
         if (ev.activity) metaParts.push(_esc(ev.activity));
         metaParts.push(_esc(_t('panel.calendar.noDate', 'No date set')));
-        if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
+        if (repeatLabel) metaParts.push(_ico('svgRepeat') + _esc(repeatLabel));
         var prefixBadges = '';
         if (isActive) {
           prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
@@ -1821,7 +1821,7 @@
     }
     var details = _t('panel.calendar.viewTripDetails', 'View trip details');
     return '<button type="button" class="' + cls + '" data-cp-view-history-trip="' + _escAttr(ev.id) + '"'
-      + ' title="' + _escAttr(details) + '" aria-label="' + _escAttr(details) + '">📖</button>';
+      + ' title="' + _escAttr(details) + '" aria-label="' + _escAttr(details) + '">' + _ico('svgBook') + '</button>';
   }
   function _emptyHtml() {
     var msg = _events.length
@@ -1887,10 +1887,10 @@
         var repeatLabel = _repeatLabel(ev);
         var timeLabel = _eventTimeLabel(ev);
         var metaParts = [];
-        if (timeLabel) metaParts.push('🕒 ' + _esc(timeLabel));
+        if (timeLabel) metaParts.push(_ico('svgClock') + _esc(timeLabel));
         if (ev.activity) metaParts.push(_esc(ev.activity));
         if (ev.origin) metaParts.push(_esc(ev.origin));
-        if (repeatLabel) metaParts.push('🔁 ' + _esc(repeatLabel));
+        if (repeatLabel) metaParts.push(_ico('svgRepeat') + _esc(repeatLabel));
         var prefixBadges = '';
         if (isActive) {
           prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
@@ -2993,7 +2993,7 @@
             try {
               opened = !!insp.openSubPanel('journal', {
                 title: _t('widget.trip.detailsTitle', 'Trip Details'),
-                icon: '📓',
+                icon: (typeof window !== 'undefined' && window.globalIconSpan ? window.globalIconSpan('svgBook') : '📓'),
                 props: { mode: 'summary', readOnly: true, trip: trip }
               });
             } catch (_) { opened = false; }
