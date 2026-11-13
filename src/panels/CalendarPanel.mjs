@@ -98,7 +98,7 @@
    *  than a day squeezed out of `_cursor`, because a week is the unit the week
    *  view steps and a month is not a whole number of weeks. Always a Monday. */
   var _cursorDay = null;
-  var _status = 'all';        // 'all' | 'past' | 'current' | 'future'
+  var _status = ['all'];      // ['all'] or subset of ['past','current','future'] (multi-select)
   var _search = '';           // live search text
   /** Search scope: 'all' = every matching trip, 'thisMonth' = only trips whose
    *  start falls inside the cursor month, 'undated' = only trips without a
@@ -166,10 +166,28 @@
       }
     } catch (_) { /* private mode / quota — the panel still renders from memory */ }
   }
+  function _normalizeStatus(raw) {
+    if (Array.isArray(raw)) {
+      var out = [];
+      for (var i = 0; i < raw.length; i++) {
+        var v = raw[i];
+        if (v === 'past' || v === 'current' || v === 'future') { if (out.indexOf(v) === -1) out.push(v); }
+      }
+      return out.length ? out : ['all'];
+    }
+    if (raw === 'past' || raw === 'current' || raw === 'future') return [raw];
+    return ['all'];
+  }
+  function _statusIsAll() {
+    return !_status || _status.length === 0 || (_status.length === 1 && _status[0] === 'all');
+  }
+  function _statusHas(status) {
+    return !_statusIsAll() && _status.indexOf(status) !== -1;
+  }
   function _restoreState() {
     var s = _readState();
     if (s.view === 'agenda' || s.view === 'month' || s.view === 'week') _view = s.view;
-    if (s.status === 'past' || s.status === 'current' || s.status === 'future' || s.status === 'all') _status = s.status;
+    _status = _normalizeStatus(s.status);
     _searchScope = 'all';
     var m = /^(\d{4})-(\d{2})$/.exec(String(s.month || ''));
     if (m) _cursor = { y: Number(m[1]), m: Number(m[2]) - 1 };
@@ -859,11 +877,14 @@
       var ev = _events[i];
       // Status filter: 'past' includes missed/completed/cancelled planned states.
       // 'current' includes actively running trips and events scheduled today.
+      // Multi-select: show events matching ANY selected status bucket.
       var st = _classify(ev, today);
-      if (_status !== 'all') {
-        if (_status === 'past') { if (!(st === 'past' || st === 'missed' || st === 'completed' || st === 'cancelled')) continue; }
-        else if (_status === 'current') { if (!(st === 'current' || st === 'today')) continue; }
-        else if (st !== _status) continue;
+      if (!_statusIsAll()) {
+        var ok = false;
+        if (_statusHas('past') && (st === 'past' || st === 'missed' || st === 'completed' || st === 'cancelled')) ok = true;
+        if (_statusHas('current') && (st === 'current' || st === 'today')) ok = true;
+        if (_statusHas('future') && st === 'future') ok = true;
+        if (!ok) continue;
       }
       // Date-scope chips removed; show all dates.
       if (!_searchHit(ev)) continue;
@@ -963,11 +984,24 @@
   }
 
   // ═══ Rendering ══════════════════════════════════════════════════════════
+  var STATUS_SVG = {
+    all: function () { try { return (window.UL_ICONS && window.UL_ICONS.svgLayers) || (window.UL_ICONS && window.UL_ICONS.svgCalendar) || ''; } catch (_) { return ''; } },
+    past: function () { try { return (window.UL_ICONS && window.UL_ICONS.svgFlag) || ''; } catch (_) { return ''; } },
+    current: function () { try { return (window.UL_ICONS && window.UL_ICONS.svgRocket) || ''; } catch (_) { return ''; } },
+    future: function () {
+      try { if (window.UL_ICONS && window.UL_ICONS.svgCompass) return window.UL_ICONS.svgCompass; } catch (_) {}
+      return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>';
+    }
+  };
+  function _statusIco(status) {
+    var svg = STATUS_SVG[status] ? STATUS_SVG[status]() : '';
+    return svg ? '<span class="ul-ico" aria-hidden="true">' + svg + '</span>' : '';
+  }
   function _statusChip(status, count) {
-    var on = _status === status;
-    return '<button type="button" class="cp-chip' + (on ? ' is-on' : '') + '" data-cp-status="' + status + '"'
+    var on = (status === 'all') ? _statusIsAll() : _statusHas(status);
+    return '<button type="button" class="cp-chip cp-chip--' + status + (on ? ' is-on' : '') + '" data-cp-status="' + status + '"'
       + ' aria-pressed="' + (on ? 'true' : 'false') + '">'
-      + _ico(STATUS_ICON[status]) + _esc(_statusLabel(status)) + '<span class="cp-chip-n">' + count + '</span></button>';
+      + _statusIco(status) + _esc(_statusLabel(status)) + '<span class="cp-chip-n">' + count + '</span></button>';
   }
   function _menuHtml() {
     return '<div class="cp-menu-wrap">'
@@ -1007,9 +1041,7 @@
     } catch (_) { /* no icon map — the label alone still reads */ }
     return '';
   }
-  /** The three trip states get the map's own glyphs: 🏁 finished, 🚀 the trip you
-   *  are on (the map's "active trip"), ✈️ what is still ahead. */
-  var STATUS_ICON = { all: 'calendar', past: 'flag', current: 'rocket', today: 'sun', future: 'plane' };
+  // STATUS_ICON removed: status chips render stroke SVGs via _statusIco.
   /** A trip's color key maps to a CSS class. The palette is fixed (the store
    *  publishes it as `window.PlannedTrips.palette`) — colour is never the only
    *  meaning. This map is the panel's own mirror of those keys, and the
@@ -2879,13 +2911,18 @@
   }
   function _setStatus(slot, status) {
     _closePopovers();
-    _status = status;
-    // The row has ONE All chip. It means "every trip", so it clears the date
-    // scope too — otherwise it read as just one of two reset buttons.
-    if (status === 'all') _searchScope = 'all';
-    // "Undated" is a date property, not a status: crossing it with Past/Current/
-    // Upcoming can only ever intersect to nothing. Picking a status clears it.
-    else if (_searchScope === 'undated') _searchScope = 'all';
+    if (status === 'all') {
+      _status = ['all'];
+      _searchScope = 'all';
+    } else if (status === 'past' || status === 'current' || status === 'future') {
+      // Multi-select: toggle the chosen status bucket. "All" is cleared when any
+      // specific status is selected; clearing the last specific status restores "All".
+      var next = _statusIsAll() ? [] : _status.slice();
+      var idx = next.indexOf(status);
+      if (idx === -1) next.push(status); else next.splice(idx, 1);
+      _status = next.length ? next : ['all'];
+      if (_searchScope === 'undated') _searchScope = 'all';
+    }
     _writeState();
     _paint(slot);
   }
@@ -3653,7 +3690,7 @@
     return '<div class="panel-featured-item cp-cond-item' + (isActive ? ' cp-cond-item--active' : '') + '" role="button" tabindex="0" data-cp-cond-trip="' + _escAttr(ev.id) + '">'
       // The shared 34px icon box draws the state glyph; the meta line still
       // STATES the state in words, so nothing here is glyph- or colour-only.
-      + '<div class="panel-featured-ico' + ((st === 'current' || st === 'today') ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + _ico(STATUS_ICON[displaySt] || STATUS_ICON[st] || STATUS_ICON.current) + '</div>'
+      + '<div class="panel-featured-ico' + ((st === 'current' || st === 'today') ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + _statusIco((displaySt === 'past' || displaySt === 'missed' || displaySt === 'completed' || displaySt === 'cancelled') ? 'past' : ((displaySt === 'current' || displaySt === 'today') ? 'current' : 'future')) + '</div>'
       + '<div class="panel-featured-body">'
       + '<div class="panel-featured-name"><span class="panel-featured-name-text">' + _esc(ev.name) + '</span></div>'
       + '<div class="panel-featured-cat">' + meta.join(' \u00b7 ') + '</div>'

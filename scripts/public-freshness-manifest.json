@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "8d402d814d4c2b94",
+      "dest": "3d7ee13cd40d5d30",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -97,8 +97,8 @@
         "src/panels/ApiKeysPanel.mjs": "c19df1386a2c1ca8",
         "src/panels/BriefingPanel.css": "32cf602b6d801247",
         "src/panels/BriefingPanel.mjs": "08a7a60e6ac13f09",
-        "src/panels/CalendarPanel.css": "742550d4a67b1809",
-        "src/panels/CalendarPanel.mjs": "c56a75c3c07b080d",
+        "src/panels/CalendarPanel.css": "70ed464f5f03adc8",
+        "src/panels/CalendarPanel.mjs": "b18169f74d269b8d",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "38364d264cc3cee7",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "acd8db7056ecce07",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "380f71f2e765b86f",
+        "src/utils/ver.html": "13f5f0be358f118a",
         "src/views/ActiveTripView.html": "bab053e87c31731c",
         "src/views/ActiveTripView.mjs": "61e2959c9f497d1b",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "69c08e04e4667caf",
+      "dest": "b6ec954574939679",
       "inputs": {
         "src/views/Landing.html": "7472af63713be50f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "e6d12eb09afa4e17",
+      "dest": "786666a607f46b03",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
