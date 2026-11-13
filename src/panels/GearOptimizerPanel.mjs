@@ -6684,7 +6684,7 @@
     var cov = _coverageParts();
 
     var actCounts = _activityCounts();
-    var actsChips = '<span class="gop-lbl">' + _t('panel.gearOptimizer.activity', 'Activity') + '</span>';
+    var actsChips = '';
     // The optimizer uses the closet's activity-pill markup and counts so the
     // two filter ribbons read as one control. Each activity chip carries its
     // OWN hue (--act-c from GearKit's ACT_BASE_COLORS); "All Activities" stays
