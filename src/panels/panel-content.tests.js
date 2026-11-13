@@ -5392,6 +5392,53 @@ async function runTests() {
     toggle('heavy');
   });
 
+  // ─── GearClosetPanel: filtering to nothing says so where the rows were ───
+  await tester.group('GearClosetPanel: a filter that matches nothing shows a no-results state', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter', bestForActivity: 'hiking' },
+        { id: '2', name: 'Mug', weight: 300, category: 'Cook & Hydration', bestForActivity: 'walk' },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const slotHtml = slotEl.innerHTML || '';
+    const gAt = slotHtml.indexOf('id="gc-view-grid"');
+    const tAt = slotHtml.indexOf('id="gc-view-table"');
+    const vAt = slotHtml.indexOf('id="gc-view-visual"');
+    t.assert(gAt !== -1 && tAt > gAt && slotHtml.slice(gAt, tAt).indexOf('id="gc-grid-empty"') !== -1,
+      'the grid no-results state lives INSIDE #gc-view-grid');
+    t.assert(tAt !== -1 && vAt > tAt && slotHtml.slice(tAt, vAt).indexOf('id="gc-table-empty"') !== -1,
+      'the table no-results state lives INSIDE #gc-view-table');
+    t.assert(vAt !== -1 && slotHtml.slice(vAt).indexOf('id="gc-visual-empty"') !== -1,
+      'card view has its own no-results state inside the visual grid');
+
+    const gridEmpty = slotEl.querySelector('#gc-grid-empty');
+    const tableEmpty = slotEl.querySelector('#gc-table-empty');
+    const visEmpty = slotEl.querySelector('#gc-visual-empty');
+    t.assert(gridEmpty && tableEmpty && visEmpty
+      && gridEmpty.hidden && tableEmpty.hidden && visEmpty.hidden,
+      'all three start hidden while gear is visible');
+
+    const input = slotEl.querySelector('#gc-panel-search');
+    input.value = 'zzzz-no-such-gear';
+    input.dispatchEvent({ type: 'input' });
+    t.assert(gridEmpty.hidden === false && tableEmpty.hidden === false && visEmpty.hidden === false,
+      'a search matching nothing unhides the state in every list view');
+
+    const allHidden = (sel) => Array.prototype.slice.call(slotEl.querySelectorAll(sel))
+      .every((e) => (e.style.display || '') === 'none');
+    t.assert(allHidden('.gc-card') && allHidden('.gc-table-row') && allHidden('.vis-card'),
+      'and the cards/rows really are all hidden behind it');
+
+    input.value = '';
+    input.dispatchEvent({ type: 'input' });
+    t.assert(gridEmpty.hidden === true && tableEmpty.hidden === true && visEmpty.hidden === true,
+      'clearing the search hides the no-results state again');
+  });
+
   // ─── GearClosetPanel browse preferences (view / sort / group) persist ───
   await tester.group('GearClosetPanel: view, sort and group choices persist across mounts', (t) => {
     const lsStore = {};
