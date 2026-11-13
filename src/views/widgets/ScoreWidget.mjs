@@ -41,7 +41,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     return window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview" style="gap:10px;">' +
-        '<span style="font-size:22px;" aria-hidden="true">🛡️</span>' +
+        '<span style="font-size:22px;" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></span>' +
         '<span data-bind="ov-scorecard-num" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:var(--text-primary,#f8fafc);">--</span>' +
         // User request: the numeric 88/100 chip was removed — the mini
         // preview shows only the score number (the dial owns the grade).

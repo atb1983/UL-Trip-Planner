@@ -364,7 +364,7 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
 
   // Tooltip for the recommended tag
   const recommendedTooltipText = isRecommended ? "Recommended for current mission conditions." : "";
-  const recommendedTag = isRecommended ? `<span class="has-tooltip" onclick="event.stopPropagation();" style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️<div class="custom-tooltip" style="width:180px;">${recommendedTooltipText}</div></span>` : `<span style="margin-left:4px; font-size:12px; visibility:hidden;">🛡️</span>`;
+  const recommendedTag = isRecommended ? `<span class="has-tooltip" onclick="event.stopPropagation();" style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg><div class="custom-tooltip" style="width:180px;">${recommendedTooltipText}</div></span>` : `<span style="margin-left:4px; font-size:12px; visibility:hidden;">🛡️</span>`;
 
   const contextAttr = `data-name="${cleanNameForJs}" data-display-name="${(displayName || '').replace(/"/g, '&quot;')}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
 
@@ -476,7 +476,7 @@ window.globalRenderWeatherIconWithOverlay = globalRenderWeatherIconWithOverlay;
 function globalShowGearLoadoutModal() {
   const bodyHtml = `
     <div style="text-align:center; padding: 40px 20px;">
-      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
       <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">WEATHER REVIEW COMPLETED</h2>
       <p style="color:#eee; font-size:16px; line-height:1.5;">We will now show your recommended gear based on current mission telemetry.<br>You can start packing elements to verify your loadout before you start your trip.</p>
       <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START PACKING →</button>
@@ -511,7 +511,7 @@ window.globalShowGearLoadoutModal = globalShowGearLoadoutModal;
 function globalShowMissionDeployedModal() {
   const bodyHtml = `
     <div style="text-align:center; padding: 40px 20px;">
-      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
       <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">ADVENTURE IS LIVE</h2>
       <p style="color:#eee; font-size:16px; line-height:1.5;">The gear was checked and you packed what you needed.<br>Now you can start the trip and visit the <b>Journal</b> once you finish to record your adventure.</p>
       <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START JOURNEY →</button>

@@ -47,7 +47,7 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="insights" id="at-insp-insights" role="region" aria-labelledby="at-insp-insights-title">' +
       '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon" aria-hidden="true">\uD83D\uDEE1\uFE0F</span>' +
+        '<span class="at-insp-panel-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></span>' +
         '<span class="at-insp-panel-title" id="at-insp-insights-title">Trip Insights &amp; Warnings</span>' +
         '<span class="at-insp-panel-badge" id="at-insp-insights-badge" data-bind="at-insp-insights-badge">\u2014</span>' +
       '</div>' +

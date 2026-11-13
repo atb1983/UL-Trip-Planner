@@ -1919,7 +1919,7 @@ function _pgTickLine(days, day) {
   if (!_pgTickSeasonActive(days, day)) return '';
   var title = _pgT('widget.insights.adv.tickSeason', 'Tick season is active');
   var sub = _pgT('widget.insights.adv.tickSeasonSub', 'Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.');
-  return '<div class="pg-env-sub pg-env-sub--tick"><span aria-hidden="true">🕷️</span> ' + _pgEsc(title + '. ' + sub) + '</div>';
+  return '<div class="pg-env-sub pg-env-sub--tick"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="4"></circle><path d="M12 9V6"></path><path d="M8 11L5 8"></path><path d="M16 11l3-3"></path><path d="M8 15l-3 2"></path><path d="M16 15l3 2"></path><path d="M9 17l-1 3"></path><path d="M15 17l1 3"></path></svg></span> ' + _pgEsc(title + '. ' + sub) + '</div>';
 }
 
 // ── Time presets / camp-hour helpers (real sun) ───────────────────

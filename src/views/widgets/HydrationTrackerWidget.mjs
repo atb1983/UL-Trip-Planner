@@ -720,7 +720,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         + '<button type="button" class="htw-btn htw-btn--quiet" data-htw-export-consumption-pdf="1"'
         + ' aria-label="' + _esc(_t('hnp.export.consumePdf', 'Export consumption PDF')) + '"'
         + ' title="' + _esc(_t('hnp.export.consumePdf', 'Export consumption PDF')) + '">'
-        + '<span class="htw-btn-ico" aria-hidden="true">🖨️</span>'
+        + '<span class="htw-btn-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V4h12v5"></path><rect x="3" y="9" width="18" height="7" rx="2"></rect><path d="M6 16h12v4H6z"></path></svg></span>'
         + '<span class="htw-btn-txt">' + _esc(_t('hnp.export.consumePdf', 'Export consumption PDF')) + '</span>'
         + '</button>'
         + '</div>';

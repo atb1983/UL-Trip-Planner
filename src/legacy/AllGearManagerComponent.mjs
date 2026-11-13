@@ -860,7 +860,7 @@ export var Component_AllGearManager = {
                 <span class="settings-label">View Layout</span>
                 <div class="agm-unit-toggle" style="margin: 0; display: flex;">
                   <button id="agm-view-btn-list" class="agm-unit-btn ${viewMode === 'list' ? 'active-unit' : ''}" data-agm-action="view-mode" data-agm-mode="list" title="Single List Layout" style="flex: 1;">📋</button>
-                  <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active-unit' : ''}" data-agm-action="view-mode" data-agm-mode="grouped" title="Grouped by Category" style="flex: 1;">🗂️</button>
+                  <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active-unit' : ''}" data-agm-action="view-mode" data-agm-mode="grouped" title="Grouped by Category" style="flex: 1;"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></button>
                   <button id="agm-view-btn-grid" class="agm-unit-btn ${viewMode === 'grid' ? 'active-unit' : ''}" data-agm-action="view-mode" data-agm-mode="grid" title="Visual Grid Layout" style="flex: 1;">田</button>
                 </div>
               </div>

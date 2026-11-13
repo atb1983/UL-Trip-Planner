@@ -182,7 +182,7 @@ export const Global_PDF_Service = {
               <div style="font-size: 8px; opacity: 0.6;">${mapsLink ? `📍 Mission Coordinates: ${mapsLink}` : ''}</div>
               ${scriptUrl ? `<img src="${qrUrl}" class="header-qr" title="Link to technical planner">` : ''}
             </div>
-            ${isCertified ? '<div class="certified-seal"><span>🛡️</span>CERTIFIED<br>ADVENTURE</div>' : ''}
+            ${isCertified ? '<div class="certified-seal"><span><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></span>CERTIFIED<br>ADVENTURE</div>' : ''}
           </div>
 
           ${tocHtml}

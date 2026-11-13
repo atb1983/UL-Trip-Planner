@@ -695,7 +695,7 @@
           // Plural agreement: Spanish rendered "1 guardados" / "1 categorías".
           '<span class="fav-v2-hero-stat"><span class="fav-stat-ico" aria-hidden="true">' + _favSvg('pin','📍') + '</span> <strong>' + total + '</strong> ' + _t(total === 1 ? 'panel.favourites.savedOne' : 'panel.favourites.saved', 'saved') + '</span>' +
           '<span class="fav-v2-hero-stat">📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> ' + _t('panel.favourites.nearest', 'nearest') + '</span>' +
-          '<span class="fav-v2-hero-stat">🏷️ <strong class="fav-v2-hero-warning">' + categoryCount + '</strong> ' + _t(categoryCount === 1 ? 'panel.favourites.categoriesOne' : 'panel.favourites.categories', 'categories') + '</span>' +
+          '<span class="fav-v2-hero-stat"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0l-7-7A2 2 0 0 1 3 12.2V5a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6l7 7a2 2 0 0 1 0 2.8z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg> <strong class="fav-v2-hero-warning">' + categoryCount + '</strong> ' + _t(categoryCount === 1 ? 'panel.favourites.categoriesOne' : 'panel.favourites.categories', 'categories') + '</span>' +
         '</div>' +
         (actionsHtml || '') +
       '</div>' +
