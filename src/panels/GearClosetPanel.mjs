@@ -2735,6 +2735,25 @@
     } else {
       // Empty full view
       var _gcIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+      // A BACKGROUND IMPORT IS RUNNING. The empty state is the right place to
+      // say so — it is what the user is looking at — and it must NOT offer the
+      // import buttons again (a second batch would race the first). The live
+      // numbers come from the job's own record and from the shared pill, not
+      // from a second spinner invented here.
+      var _job = _readImportJob();
+      if (_job && _job.state === 'running') {
+        var _jobPct = Math.max(0, Math.min(100, Math.round(Number(_job.percent) || 0)));
+        html += '<div class="gc-empty" role="status" aria-live="polite">'
+          + '<div class="gc-empty-ico" aria-hidden="true">' + (_gcIcons.svgImport || '📥') + '</div>'
+          + '<strong class="gc-empty-title">' + _t('panel.gearCloset.buildingTitle', 'Building your Gear Closet') + '</strong>'
+          + '<p class="gc-empty-desc" id="gc-import-progress-step">' + _esc(_job.step || _t('panel.gearCloset.buildingStep', 'Importing starter gear…')) + '</p>'
+          + '<div class="gc-import-progress" id="gc-import-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _jobPct + '" style="height:6px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;max-width:320px;margin:2px auto 6px;">'
+          + '<div class="gc-import-progress-fill" id="gc-import-progress-fill" style="height:100%;width:' + _jobPct + '%;border-radius:999px;background:linear-gradient(90deg,#06b6d4,#3b82f6);transition:width .25s ease;"></div>'
+          + '</div>'
+          + '<p class="gc-empty-desc" style="margin:0;"><span id="gc-import-progress-pct">' + _jobPct + '%</span> · '
+          + _esc(_t('panel.gearCloset.buildingDesc', 'You can keep using the app — this finishes in the background.')) + '</p>'
+          + '</div>';
+      } else {
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico" aria-hidden="true">' + (_gcIcons.svgBox || '📦') + '</div>'
         + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
@@ -2755,6 +2774,7 @@
         + '<button type="button" class="btn-can gc-empty-defaults" title="' + _t('panel.gearCloset.loadDefaultsTitle', 'Load the pre-populated gear list into your closet') + '"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgSparkle || '🧰') + '</span> ' + _t('panel.gearCloset.loadDefaults', 'Load defaults').replace(/^🧰\s*/, '') + '</button>'
         + '</div>'
         + '</div></div>';
+      }
     }
 
     html += '</div>'; // close gc-v2-scroll (content scrolls above the footer)
@@ -2802,6 +2822,126 @@
   // item would never appear (the dialog only refreshes AllGearManager).
   // Shared by every add entry point (toolbar button, keyboard shortcut,
   // detail-panel fallback) so no path leaves the panel stale.
+  // ═════════════════════════════════════════════════════════════════
+  // Background gear import — the shared progress pill, not a modal bar
+  // ═════════════════════════════════════════════════════════════════
+  //
+  // The starter import used to run inside the import dialog's own progress
+  // bar: the user watched a bar while ~85 server writes landed, with the app
+  // unusable behind the overlay (user report 2026-11-13: "we need to do it in
+  // bg instead of blocking the ui"). It is now a JOB:
+  //
+  //   · the dialog starts it and closes, so the batch outlives the modal;
+  //   · progress reports through `window.DiscoveryPanel.showBackgroundProgress`
+  //     — the SAME pill discovery's nearby scan ships, so background work looks
+  //     like one thing in this app instead of N spinners;
+  //   · the state is persisted (`td_gear_import_job`, app-owned UI state, no
+  //     user data) so THIS panel's empty state can explain the wait after a
+  //     re-mount instead of offering the import buttons again mid-flight;
+  //   · finishing refreshes the closet through `_refreshAfterAdd`, the same
+  //     seam every other add path uses.
+  var GEAR_IMPORT_JOB_KEY = 'td_gear_import_job';
+
+  function _readImportJob() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(GEAR_IMPORT_JOB_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (_) { return null; }
+  }
+
+  function _writeImportJob(state) {
+    try {
+      if (!window.localStorage) return;
+      if (state) window.localStorage.setItem(GEAR_IMPORT_JOB_KEY, JSON.stringify(state));
+      else window.localStorage.removeItem(GEAR_IMPORT_JOB_KEY);
+    } catch (_) { /* storage blocked — the job still runs, unremembered */ }
+  }
+
+  /** Paint the INLINE progress the empty state shows (no re-mount per item). */
+  function _paintImportJobDom(state) {
+    if (typeof document === 'undefined' || !state) return;
+    try {
+      var pct = Math.max(0, Math.min(100, Math.round(Number(state.percent) || 0)));
+      var fill = document.getElementById('gc-import-progress-fill');
+      if (fill) fill.style.width = pct + '%';
+      var bar = document.getElementById('gc-import-progress');
+      if (bar) bar.setAttribute('aria-valuenow', String(pct));
+      var step = document.getElementById('gc-import-progress-step');
+      if (step && state.step) step.textContent = String(state.step);
+      var pctEl = document.getElementById('gc-import-progress-pct');
+      if (pctEl) pctEl.textContent = pct + '%';
+    } catch (_) { /* the pill still carries it */ }
+  }
+
+  function _reportImportProgress(percent, step) {
+    var state = _readImportJob() || {};
+    state.state = 'running';
+    state.percent = Math.max(0, Math.min(100, Number(percent) || 0));
+    state.step = String(step || state.step || '');
+    _writeImportJob(state);
+    try {
+      if (window.DiscoveryPanel && typeof window.DiscoveryPanel.showBackgroundProgress === 'function') {
+        window.DiscoveryPanel.showBackgroundProgress(state.step, { percent: state.percent });
+      }
+    } catch (_) { /* no pill in a partial host */ }
+    _paintImportJobDom(state);
+  }
+
+  var _gearImportJob = {
+    /** Begin a background import. `label` is the empty state's title line. */
+    start: function (opts) {
+      var o = opts || {};
+      var state = {
+        state: 'running',
+        label: String(o.label || ''),
+        step: String(o.step || ''),
+        percent: 0,
+        startedAt: Date.now()
+      };
+      _writeImportJob(state);
+      _reportImportProgress(0, state.step);
+      return state;
+    },
+    /** 0-100 + the sentence the user is reading right now. */
+    report: function (percent, step) { _reportImportProgress(percent, step); },
+    /** The batch landed: hide the pill after a readable beat, refresh the closet. */
+    finish: function (count) {
+      var n = Number(count) || 0;
+      _writeImportJob({ state: 'done', count: n, percent: 100, finishedAt: Date.now() });
+      try {
+        if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
+          window.DiscoveryPanel.hideBackgroundProgress(1600);
+        }
+      } catch (_) {}
+      try {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('panel.gearCloset.importJobDone', '✅ {n} gear items imported').replace('{n}', String(n)), 'success');
+        }
+      } catch (_) {}
+      // The closet paints from the server: re-read through the ONE add seam.
+      try { _refreshAfterAdd(); } catch (_) {}
+      // The record is UI state, not a fact worth keeping: drop it once painted.
+      setTimeout(function () { _writeImportJob(null); }, 4000);
+    },
+    /** The batch failed: the pill says why, the closet keeps what it had. */
+    fail: function (message) {
+      _writeImportJob(null);
+      try {
+        if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
+          window.DiscoveryPanel.hideBackgroundProgress(0);
+        }
+      } catch (_) {}
+      try {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(String(message || _t('panel.gearCloset.importJobFailed', 'Import failed. You can try again.')), 'error');
+        }
+      } catch (_) {}
+    },
+    read: _readImportJob,
+    isRunning: function () { var s = _readImportJob(); return !!(s && s.state === 'running'); }
+  };
+
   function _refreshAfterAdd() {
     var slotEl = (typeof window !== 'undefined' && window.GearClosetPanel) ? window.GearClosetPanel._slotEl : null;
     if (!slotEl) return;
@@ -6056,6 +6196,9 @@
   }
 
   if (typeof window !== 'undefined') {
+    // The background import job lives on this panel's existing bridge (no new
+    // global): the import dialog starts it, this panel's empty state reads it.
+    GearClosetPanel.importJob = _gearImportJob;
     window.GearClosetPanel = GearClosetPanel;
 
     // Delegated click handling for the inspector subpanel detail actions

@@ -938,6 +938,36 @@
         }
         return;
       }
+      // ── BACKGROUND, NOT A BLOCKING BAR ────────────────────────────────
+      // The starter batch is dozens of server writes, and the modal held the
+      // whole app hostage behind its overlay while they landed (user request
+      // 2026-11-13: "do it in bg instead of blocking the ui"). When the gear
+      // panel's job runner is loaded, hand it the batch and CLOSE this dialog:
+      // progress goes to the shared background pill, the closet's empty state
+      // explains the wait, and the import outlives the modal.
+      const _bgJob = (typeof window !== 'undefined' && window.GearClosetPanel &&
+        window.GearClosetPanel.importJob) ? window.GearClosetPanel.importJob : null;
+      if (_bgJob && typeof _bgJob.start === 'function') {
+        window.globalCloseOnboardingImportDialog();
+        _bgJob.start({
+          label: _dlgT('panel.gearCloset.buildingTitle', 'Building your Gear Closet'),
+          step: _dlgT('panel.gearCloset.buildingStep', 'Importing starter gear…')
+        });
+        try {
+          const bgCount = Number(await window.globalImportDefaultGear({
+            clearFirst: false,
+            onProgress: (percent, message) => _bgJob.report(percent, message)
+          })) || 0;
+          _bgJob.finish(bgCount);
+          if (typeof activeOptions.onComplete === 'function') {
+            try { activeOptions.onComplete({ category: currentCategory, count: bgCount }); } catch (_) {}
+          }
+        } catch (bgErr) {
+          _bgJob.fail((bgErr && bgErr.message) || '');
+        }
+        return;
+      }
+
       try {
         updateProgress(0, _dlgT('panel.gearCloset.defaultsImporting', 'Loading starter gear…'), _dlgT('panel.gearCloset.defaultsPreparingFeed', 'Preparing starter gear'));
         _startCreep();
