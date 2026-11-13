@@ -1363,3 +1363,6 @@
 .cel-starlink-pass-when { color: var(--accent, #06b6d4); font-weight: 700; }
 .cel-starlink-pass-meta,
 .cel-starlink-reentry-meta { color: var(--text-tertiary, #64748b); }
+
+/* Sky times moved into collapsible tonight context to reduce standalone chrome */
+.cel-full-sky-bar--in-context { margin: 2px 0 4px; }
