@@ -2380,8 +2380,8 @@
       + '<div class="gc-hero-stats">'
       // Headline numbers only — the donut below describes the library's
       // composition, so nothing is repeated across the digest.
-      + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
-      + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
+      + '<span><span class="gc-stat-ico" aria-hidden="true">' + _gcSvg('svgBox', _GC_SVG_BACKPACK) + '</span> <strong class="gc-hero-accent">' + totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
+      + '<span><span class="gc-stat-ico" aria-hidden="true">' + _gcSvg('svgScale', _GC_SVG_WEIGHT) + '</span> <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
       + '</div>'
       + '</div>'
       + '</div>';
@@ -2439,8 +2439,8 @@
         + '<div class="gc-hero-title">' + _t('panel.gearCloset.title', 'Gear Closet') + '</div>'
         + '</div>'
         + '<div class="gc-hero-stats">'
-        + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
-        + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
+        + '<span><span class="gc-stat-ico" aria-hidden="true">' + _gcSvg('svgBox', _GC_SVG_BACKPACK) + '</span> <strong class="gc-hero-accent">' + totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
+        + '<span><span class="gc-stat-ico" aria-hidden="true">' + _gcSvg('svgScale', _GC_SVG_WEIGHT) + '</span> <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
         + (recoData
           // ONE summary pill (user request): the four findings pills + the
           // separate shortcut collapsed into a single pill that opens the
@@ -2463,30 +2463,30 @@
         + '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
         + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.view', 'View') + '</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-ov-view-card gc-ov-view-visual" role="menuitemradio" aria-checked="' + (_viewMode === 'visual' ? 'true' : 'false') + '">' + _t('panel.gearCloset.card', '🎴 Card') + '</button>'
-        + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="' + (_viewMode === 'grid' ? 'true' : 'false') + '">' + _t('panel.gearCloset.grid', '▦ Grid') + '</button>'
-        + '<button class="ov-chk gc-ov-view-table gc-ov-view-list" role="menuitemradio" aria-checked="' + (_viewMode === 'table' ? 'true' : 'false') + '">' + _t('panel.gearCloset.list', '☰ List') + '</button>'
+        + '<button class="ov-chk gc-ov-view-card gc-ov-view-visual" role="menuitemradio" aria-checked="' + (_viewMode === 'visual' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_CARD + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.card', 'Card')) + '</span></button>'
+        + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="' + (_viewMode === 'grid' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_GRID + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.grid', 'Grid')) + '</span></button>'
+        + '<button class="ov-chk gc-ov-view-table gc-ov-view-list" role="menuitemradio" aria-checked="' + (_viewMode === 'table' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_LIST + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.list', 'List')) + '</span></button>'
         + '</div>'
         + '</div>'
         + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.sortBy', 'Sort by') + '</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="' + (!_activeTableSort || _activeTableSort.field === 'name' ? 'true' : 'false') + '">' + _t('panel.gearCloset.name', '🔤 Name') + '</button>'
-        + '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="' + (_activeTableSort && _activeTableSort.field === 'weight' ? 'true' : 'false') + '">' + _t('panel.gearCloset.weight', '⚖️ Weight') + '</button>'
-        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="' + (!_activeTableSort || _activeTableSort.field === 'cat' ? 'true' : 'false') + '">' + _t('panel.gearCloset.category', '📂 Category') + '</button>'
+        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="' + (!_activeTableSort || _activeTableSort.field === 'name' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_NAME + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.name', 'Name')) + '</span></button>'
+        + '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="' + (_activeTableSort && _activeTableSort.field === 'weight' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgScale', _GC_SVG_WEIGHT) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.weight', 'Weight')) + '</span></button>'
+        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="' + (!_activeTableSort || _activeTableSort.field === 'cat' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_FOLDER + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.category', 'Category')) + '</span></button>'
         + '</div>'
         + '</div>'
         + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.groupBy', 'Group by') + '</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-group-cat" role="menuitemradio" aria-checked="' + (_groupBy === 'category' ? 'true' : 'false') + '">' + _t('panel.gearCloset.category', '📂 Category') + '</button>'
-        + '<button class="ov-chk gc-group-subcat" role="menuitemradio" aria-checked="' + (_groupBy === 'subcategory' ? 'true' : 'false') + '">' + _t('panel.gearCloset.subcategory', '🏷️ Subcategory') + '</button>'
-        + (actSelectable.length ? '<button class="ov-chk gc-group-act" role="menuitemradio" aria-checked="' + (_groupBy === 'activity' ? 'true' : 'false') + '">' + _t('panel.gearCloset.activity', '🏃 Activity') + '</button>' : '')
+        + '<button class="ov-chk gc-group-cat" role="menuitemradio" aria-checked="' + (_groupBy === 'category' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_FOLDER + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.category', 'Category')) + '</span></button>'
+        + '<button class="ov-chk gc-group-subcat" role="menuitemradio" aria-checked="' + (_groupBy === 'subcategory' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgTag', _GC_SVG_FOLDER) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.subcategory', 'Subcategory')) + '</span></button>'
+        + (actSelectable.length ? '<button class="ov-chk gc-group-act" role="menuitemradio" aria-checked="' + (_groupBy === 'activity' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgActivity', _GC_SVG_NAME) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.activity', 'Activity')) + '</span></button>' : '')
         + '</div>'
         + '</div>'
         + '<div class="ov-divider"></div>'
-        + '<button class="ov-action gc-ov-reco" role="menuitem" title="' + _t('panel.gearCloset.recoTitle', 'Summary of your closet — coverage, gaps, duplicates &amp; things to sell') + '">' + _t('panel.gearCloset.reco', '📊 Trip Dialer Recommendations') + '</button>'
+        + '<button class="ov-action gc-ov-reco" role="menuitem" title="' + _t('panel.gearCloset.recoTitle', 'Summary of your closet — coverage, gaps, duplicates &amp; things to sell') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgChart', _gcSvg('svgTarget','')) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.reco', 'Trip Dialer Recommendations')) + '</span></button>'
         + '<div class="ov-divider"></div>'
         + '<button class="ov-action gc-ov-import" role="menuitem"><span class="gc-btn-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgImport || '📥') + '</span> ' + _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '') + '</button>'
-        + '<button class="ov-action gc-ov-export" role="menuitem">' + _t('panel.gearCloset.exportData', '📤 Export Data') + '</button>' + '</div>'
+        + '<button class="ov-action gc-ov-export" role="menuitem"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgExport', _gcSvg('svgShare','')) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.exportData', 'Export Data')) + '</span></button>' + '</div>'
         + '</div>'
         + '</div>'
         + '</div>'; // close gc-hero-main
@@ -2508,8 +2508,8 @@
         // Library facts only — no base/worn split or load verdict, because a
         // trip carries a subset of this closet rather than the whole library.
         + '<div class="gc-analytics-donut-pills">'
-        + '<span class="gc-badge gc-badge--cat">📦 ' + catList.length + ' ' + _t('panel.gearCloset.categories', 'categories') + '</span>'
-        + '<span class="gc-badge gc-badge--cat">⚖️ ' + _fmtWeight(avgItemWeight) + ' ' + _t('panel.gearCloset.avgItem', 'avg item') + '</span>'
+        + '<span class="gc-badge gc-badge--cat"><span class="gc-badge-ico" aria-hidden="true">' + _gcSvg('svgBox', _GC_SVG_BACKPACK) + '</span> ' + catList.length + ' ' + _t('panel.gearCloset.categories', 'categories') + '</span>'
+        + '<span class="gc-badge gc-badge--cat"><span class="gc-badge-ico" aria-hidden="true">' + _gcSvg('svgScale', _GC_SVG_WEIGHT) + '</span> ' + _fmtWeight(avgItemWeight) + ' ' + _t('panel.gearCloset.avgItem', 'avg item') + '</span>'
         + '</div>'
         + '</div>'
         + '</div>'
@@ -5514,13 +5514,14 @@
   // the SAME Trip Dialer Recommendations modal.
   function _recoSummaryPill(f) {
     var parts = [];
+    var ico = '<span class="gc-stat-ico" aria-hidden="true">' + _gcSvg('svgChart', _gcSvg('svgTarget', '')) + '</span> ';
     if (f && f.coveragePct != null) parts.push('<strong>' + f.coveragePct + '%</strong> ' + _t('panel.gearCloset.recoCoverage', 'coverage'));
     if (f && f.gaps) parts.push('<strong>' + f.gaps + '</strong> ' + (f.gaps === 1
       ? _t('panel.gearCloset.recoGap', 'gap area')
       : _t('panel.gearCloset.recoGaps', 'gap areas')));
     if (f && f.duplicates) parts.push('<strong>' + f.duplicates + '</strong> ' + _t('panel.gearCloset.recoDup', 'dup'));
     if (f && f.redundant) parts.push('<strong>' + f.redundant + '</strong> ' + _t('panel.gearCloset.recoRedundant', 'redundant'));
-    return parts.length ? '📊 ' + parts.join(' · ') : '📊 ' + _t('panel.gearCloset.recoRecommendations', 'Recommendations');
+    return ico + (parts.length ? parts.join(' · ') : _t('panel.gearCloset.recoRecommendations', 'Recommendations'));
   }
 
   function _recoFindingsHtml(f) {
