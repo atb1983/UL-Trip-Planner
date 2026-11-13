@@ -266,9 +266,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // pill when the select is hidden, so tapping "📍 London" opens the place
     // details instead of doing nothing (a disabled form control dispatches no
     // click at all, so an overlay is the only thing that can take the tap).
-    + '.fc-loc-info{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:999px;}'
+    + '.fc-loc-info{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:999px;color:var(--accent,#06b6d4);}'
     + '.fc-loc-info[hidden]{display:none;}'
     + '.fc-loc-info:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+    + '.fc-loc-info-ico{position:absolute;left:9px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;pointer-events:none;font-size:10px;line-height:1;}'
     // A one-place control has nothing to open, so it must not offer a pointer
     // (the widget disables it — see the option-count rule in the render pass).
     + '.fc-loc-select[disabled]{cursor:default;}'
@@ -745,13 +746,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var metaLine = '<div class="fc-meta-line" data-bind="fc-meta-line">' +
       '<div class="fc-loc-pill-wrap">' +
         '<span class="fc-loc-pill">' +
-          '<span>📍</span> <b data-bind="fc-meta-loc">--</b>' +
+          '<span aria-hidden="true" class="fc-loc-pill-pin"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span> <b data-bind="fc-meta-loc">--</b>' +
         '</span>' +
         '<select class="fc-loc-select" id="fc-loc-select" aria-label="' + _esc(_t('widget.forecast.loc.ariaTrip', 'Select location or waypoint')) + '">' +
           '<option value="base" selected>📍 ' + _esc(_t('widget.forecast.loc.base', 'Base Location')) + '</option>' +
         '</select>' +
         '<span class="fc-loc-arrow" aria-hidden="true">▾</span>' +
-        '<button type="button" class="fc-loc-info" id="fc-loc-info" hidden aria-haspopup="dialog" aria-label="' + _esc(_t('shell.sheet.title.place-details', 'Location Details')) + '"></button>' +
+        '<button type="button" class="fc-loc-info" id="fc-loc-info" hidden aria-haspopup="dialog" aria-label="' + _esc(_t('shell.sheet.title.place-details', 'Location Details')) + '"><span class="fc-loc-info-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span></button>' +
       '</div>' +
       '<span class="fc-updated-note">' + _esc(_t('widget.forecast.updated', 'Updated')) + ' <b data-bind="fc-meta-time">--</b></span>' +
       '<span class="fc-stale-note" data-bind="fc-stale-note" hidden>' +

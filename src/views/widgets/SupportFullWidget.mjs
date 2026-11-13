@@ -17,6 +17,7 @@
 
   var SUPPORT_URL = 'https://www.buymeacoffee.com/atb1983';
   var SUPPORT_QR_IMG = 'assets/images/buymeacoffee-qr.png';
+  var _SUPP_COFFEE_SVG = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a3 3 0 0 1 0 6h-1"></path><path d="M4 8h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"></path><path d="M7 2v2"></path><path d="M11 2v2"></path></svg>';
 
   function _t(key, fallback) {
     try {
@@ -53,10 +54,10 @@
       +   '<div style="padding:12px;border-radius:14px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.25);">'
       +     '<img src="' + SUPPORT_QR_IMG + '" alt="' + _escAttr(alt) + '" style="display:block;width:min(320px,72vw);height:auto;aspect-ratio:1/1;image-rendering:pixelated;" loading="eager" decoding="async">'
       +   '</div>'
-      +   '<a href="' + SUPPORT_URL + '" target="_blank" rel="noopener noreferrer" class="ul-cta ul-cta--primary" style="text-decoration:none;">☕ ' + openLabel + '</a>'
+      +   '<a href="' + SUPPORT_URL + '" target="_blank" rel="noopener noreferrer" class="ul-cta ul-cta--primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;">' + _SUPP_COFFEE_SVG + ' ' + openLabel + '</a>'
       + '</div>';
     try {
-      window.globalShowSharedModal({ id: 'smc-support-bmc-qr', icon: '☕', title: title, bodyHtml: bodyHtml });
+      window.globalShowSharedModal({ id: 'smc-support-bmc-qr', icon: _SUPP_COFFEE_SVG, title: title, bodyHtml: bodyHtml });
     } catch (_) {
       try { window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer'); } catch (__) {}
     }
@@ -98,13 +99,13 @@
     var html =
       '<div class="at-insp-panel" data-panel-name="support" id="at-insp-support" role="region" aria-labelledby="at-insp-support-title">' +
         '<div class="at-insp-panel-head">' +
-          '<span class="at-insp-panel-icon" aria-hidden="true">☕</span>' +
+          '<span class="at-insp-panel-icon" aria-hidden="true">' + _SUPP_COFFEE_SVG + '</span>' +
           '<span class="at-insp-panel-title" id="at-insp-support-title" data-i18n="widget.title.support">Support the App</span>' +
           '<span class="at-insp-panel-badge" data-i18n="widget.supportFull.badge">Free forever</span>' +
         '</div>' +
 
         '<div class="at-insp-supp-hero">' +
-          '<span class="at-insp-supp-emoji" aria-hidden="true">☕</span>' +
+          '<span class="at-insp-supp-emoji" aria-hidden="true">' + _SUPP_COFFEE_SVG + '</span>' +
           '<div class="at-insp-supp-title" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</div>' +
           '<p class="at-insp-supp-sub" data-i18n="dashboard.widget.support.body">Help us keep building the best ultralight trip planner.</p>' +
         '</div>' +
@@ -115,9 +116,9 @@
           '<div class="at-insp-supp-row"><span class="at-insp-supp-ico" aria-hidden="true">🌱</span><span class="at-insp-supp-txt"><strong data-i18n="widget.supportFull.rowCommunity">Community driven</strong><em data-i18n="widget.supportFull.rowCommunitySub">Roadmap shaped by user feedback like yours.</em></span></div>' +
         '</div>' +
 
-        '<a class="ul-cta ul-cta--primary" id="at-insp-supp-link" data-i18n="dashboard.widget.support.cta" ' +
+        '<a class="ul-cta ul-cta--primary" id="at-insp-supp-link" style="display:inline-flex;align-items:center;gap:6px;" ' +
           'target="_blank" rel="noopener noreferrer" ' +
-          'href="' + SUPPORT_URL + '">☕ Buy a Coffee</a>' +
+          'href="' + SUPPORT_URL + '">' + _SUPP_COFFEE_SVG + '<span data-i18n="dashboard.widget.support.cta">Buy a Coffee</span></a>' +
 
         '<button type="button" class="at-insp-supp-qr-btn" id="at-insp-supp-qr-btn" aria-label="' + _escAttr(_t('widget.supportFull.qrCta', 'Scan QR code')) + '">' +
           '<img class="at-insp-supp-qr-thumb" src="' + SUPPORT_QR_IMG + '" alt="" aria-hidden="true" loading="lazy" decoding="async">' +

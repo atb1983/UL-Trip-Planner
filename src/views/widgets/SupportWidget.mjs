@@ -77,22 +77,23 @@
     + '.spt-mini-cta{margin-left:auto;font-size:10px;font-weight:800;color:var(--warning,#f59e0b);text-decoration:none;white-space:nowrap}'
     + '.spt-mini-cta:hover{color:#fbbf24;text-decoration:underline}';
 
+  var _sptCoffeeSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a3 3 0 0 1 0 6h-1"></path><path d="M4 8h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"></path><path d="M7 2v2"></path><path d="M11 2v2"></path></svg>';
   var SUPPORT_MINI = '<div class="widget-mini-preview">'
-    + '<span style="font-size:15px;" aria-hidden="true">☕</span>'
+    + '<span style="font-size:15px;display:inline-flex;align-items:center;" aria-hidden="true">' + _sptCoffeeSvg + '</span>'
     + '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</span>'
-    + '<a class="ul-cta ul-cta--ghost ul-cta--sm" href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" data-i18n="dashboard.widget.support.cta">☕ Buy a Coffee</a>'
+    + '<a class="ul-cta ul-cta--ghost ul-cta--sm" href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;">' + _sptCoffeeSvg + '<span data-i18n="dashboard.widget.support.cta">Buy a Coffee</span></a>'
     + '</div>';
 
   var TEMPLATE = (function () {
-    var h = window.BaseWidget.header('☕', 'Support the App', null, { titleId: 'sup-title', i18nKey: 'widget.title.support' });
+    var h = window.BaseWidget.header(_sptCoffeeSvg, 'Support the App', null, { titleId: 'sup-title', i18nKey: 'widget.title.support' });
     var body = ''
       + '<div class="spt-body">'
-      +   '<span class="spt-emoji" aria-hidden="true">☕</span>'
+      +   '<span class="spt-emoji" aria-hidden="true">' + _sptCoffeeSvg + '</span>'
       +   '<div class="spt-title" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</div>'
       +   '<p class="spt-sub" data-i18n="dashboard.widget.support.body">Help us keep building the best ultralight trip planner.</p>'
-      +   '<a class="spt-cta" id="dash-support-link" data-i18n="dashboard.widget.support.cta" '
+      +   '<a class="spt-cta" id="dash-support-link" style="display:inline-flex;align-items:center;gap:6px;" '
       +     'target="_blank" rel="noopener noreferrer" '
-      +     'href="' + SUPPORT_URL + '">☕ Buy a Coffee</a>'
+      +     'href="' + SUPPORT_URL + '">' + _sptCoffeeSvg + '<span data-i18n="dashboard.widget.support.cta">Buy a Coffee</span></a>'
       +   '<button type="button" class="spt-qr-btn" id="dash-support-qr-btn" aria-label="Scan QR code">'
       +     '<img src="' + SUPPORT_QR_IMG + '" alt="" aria-hidden="true" loading="lazy" decoding="async">'
       +     '<span data-i18n="widget.supportFull.qrCta">Scan QR code</span>'
