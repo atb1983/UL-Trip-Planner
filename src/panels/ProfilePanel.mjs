@@ -136,6 +136,18 @@
     return parseFloat(n.toFixed(1)) + ' kg';
   }
 
+  function _profIcon(name) {
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    var inline = {
+      svgLogOut: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5"></path><path d="M21 12H9"></path></svg>',
+      svgKey: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"></circle><path d="M10.85 12.15L19 4"></path><path d="M18 5l2 2"></path><path d="M15 8l2 2"></path></svg>',
+      svgChat: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg>',
+      svgExpand: icons.svgExpand || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg>',
+      svgCrown: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7l4.5 4L12 4l4.5 7L21 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>'
+    };
+    return icons[name] || inline[name] || '';
+  }
+
   function _saveProfile(data) {
     try {
       if (window.localStorage) {
@@ -271,7 +283,7 @@
     // Open full profile — the ONLY action on the condensed sheet (Edit and
     // Sign out live in the full view / topbar instead).
     html += '<button type="button" class="panel-open-full-btn" id="profile-panel-open-full">'
-      + '<span aria-hidden="true">⛶</span> ' + _t('panel.profile.openFull', 'Edit Profile & Settings') + '</button>'
+      + '<span aria-hidden="true">' + _profIcon('svgExpand') + '</span> ' + _t('panel.profile.openFull', 'Edit Profile & Settings') + '</button>'
       + '</div>';
 
     // ── Full-only view ──
@@ -295,8 +307,8 @@
         // source, which is a backslash followed by a literal "s" — it matched
         // nothing, so the handle printed the raw display name ("@alejandro
         // franco núñez") instead of the mockup's slug ("@alejandro.franco.núñez").
-        ? '<div class="prof-handle">@' + _esc(p.displayName.trim().toLowerCase().replace(/\s+/g, '.')) + ' · ' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>'
-        : '<div class="prof-handle">' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>')
+        ? '<div class="prof-handle">@' + _esc(p.displayName.trim().toLowerCase().replace(/\s+/g, '.')) + ' · ' + _esc(p.email) + (hasHome && home.name ? ' · <span aria-hidden="true" style="display:inline-flex;vertical-align:-0.125em">' + _profIcon('svgPin') + '</span> ' + _esc(home.name) : '') + '</div>'
+        : '<div class="prof-handle">' + _esc(p.email) + (hasHome && home.name ? ' · <span aria-hidden="true" style="display:inline-flex;vertical-align:-0.125em">' + _profIcon('svgPin') + '</span> ' + _esc(home.name) : '') + '</div>')
       + '<div class="prof-stats-row">'
       + '<div class="prof-stat-item"><span class="prof-stat-val">' + p.tripsCount + '</span><span class="prof-stat-lbl">' + _t('panel.profile.trips', 'Trips') + '</span></div>'
       + '<div class="prof-stat-item"><span class="prof-stat-val">' + p.totalKm + '</span><span class="prof-stat-lbl">' + _t('panel.profile.km', 'Total km') + '</span></div>'
@@ -305,9 +317,9 @@
       + (p.bio ? '<div class="prof-bio">' + _esc(p.bio) + '</div>' : '')
       + '</div>'
       + '<div class="prof-actions">'
-      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-edit-btn" type="button">✏️ ' + _t('panel.profile.edit', 'Edit profile') + '</button>'
-      + (p.isPro ? '' : '<button class="prof-form-btn prof-form-btn--primary" id="profile-upgrade-btn" type="button">👑 ' + _t('panel.profile.upgradePro', 'Upgrade to Pro') + '</button>')
-      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-signout-btn" type="button">🚪 ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-edit-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgPencil') + '</span> ' + _t('panel.profile.edit', 'Edit profile') + '</button>'
+      + (p.isPro ? '' : '<button class="prof-form-btn prof-form-btn--primary" id="profile-upgrade-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgCrown') + '</span> ' + _t('panel.profile.upgradePro', 'Upgrade to Pro') + '</button>')
+      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-signout-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgLogOut') + '</span> ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -328,7 +340,7 @@
     // ── Account Section ──
     html += '<div class="prof-section prof-section--account">'
       + '<div class="prof-section-h">'
-      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔑</span>' + _t('panel.profile.account', 'Account') + '</div>'
+      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">' + _profIcon('svgKey') + '</span>' + _t('panel.profile.account', 'Account') + '</div>'
       + '</div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.email', 'Email') + '</span><span class="prof-field-value">' + _esc(p.email) + '</span></div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.weight', 'Weight') + '</span><span class="prof-field-value">' + _esc(_formatProfileWeight(p.weight)) + '</span></div>'
@@ -339,15 +351,15 @@
     if (_isPluginEnabled('travelHelper')) {
       html += '<div class="prof-section prof-section--emergency">'
       + '<div class="prof-section-h">'
-      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🚨</span>' + _t('panel.profile.emergency', 'Emergency Contact') + '</div>'
+      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">' + _profIcon('svgAlert') + '</span>' + _t('panel.profile.emergency', 'Emergency Contact') + '</div>'
       + '</div>'
       + '<div class="prof-link-row">'
-      + '<div class="prof-link-icon prof-link-icon--emergency" aria-hidden="true">🚨</div>'
+      + '<div class="prof-link-icon prof-link-icon--emergency" aria-hidden="true">' + _profIcon('svgAlert') + '</div>'
       + '<div class="prof-link-info">'
       + '<div class="prof-link-name">' + (p.emergencyName ? _esc(p.emergencyName) : _t('panel.profile.emergencyNone', 'No emergency contact set')) + '</div>'
       + '<div class="prof-link-desc">' + (p.emergencyPhone ? _esc(p.emergencyPhone) : _t('panel.profile.emergencyHint', 'Shown on your active trip card for quick access.')) + '</div>'
       + '</div>'
-      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-emergency-edit-btn" type="button">✏️ ' + _t('panel.profile.emergencyEdit', 'Edit') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-emergency-edit-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgPencil') + '</span> ' + _t('panel.profile.emergencyEdit', 'Edit') + '</button>'
       + '</div>'
       + '</div>';
     } else {
@@ -357,38 +369,38 @@
     // ── Support & Feedback Section ──
     html += '<div class="prof-section prof-section--account">'
       + '<div class="prof-section-h">'
-      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">💬</span>' + _t('panel.profile.support', 'Support & Feedback') + '</div>'
+      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">' + _profIcon('svgChat') + '</span>' + _t('panel.profile.support', 'Support & Feedback') + '</div>'
       + '</div>'
       + '<div class="prof-link-row">'
-      + '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">💬</div>'
+      + '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">' + _profIcon('svgChat') + '</div>'
       + '<div class="prof-link-info">'
       + '<div class="prof-link-name">' + _t('panel.profile.feedback', 'Send Feedback') + '</div>'
       + '<div class="prof-link-desc">' + _t('panel.profile.feedbackDesc', 'Share your thoughts, report a bug, or suggest a new feature.') + '</div>'
       + '</div>'
-      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-feedback-btn" type="button">💬 ' + _t('panel.profile.feedback', 'Send Feedback') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-feedback-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgChat') + '</span> ' + _t('panel.profile.feedback', 'Send Feedback') + '</button>'
       + '</div>'
       + '</div>';
 
     // ── Danger Zone ──
     html += '<div class="prof-section prof-danger">'
       + '<div class="prof-section-h">'
-      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">⚠️</span>' + _t('panel.profile.danger', 'Danger Zone') + '</div>'
+      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">' + _profIcon('svgAlert') + '</span>' + _t('panel.profile.danger', 'Danger Zone') + '</div>'
       + '</div>'
       + '<div class="prof-link-row">'
-      + '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">📤</div>'
+      + '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">' + _profIcon('svgExport') + '</div>'
       + '<div class="prof-link-info">'
       + '<div class="prof-link-name">' + _t('panel.profile.exportAll', 'Export all data') + '</div>'
       + '<div class="prof-link-desc">' + _t('panel.profile.exportDesc', 'Download a complete archive of trips, gear, journal entries, and preferences as JSON') + '</div>'
       + '</div>'
-      + '<button class="prof-form-btn prof-form-btn--primary" id="profile-export-btn" type="button">📤 ' + _t('panel.profile.export', 'Export') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--primary" id="profile-export-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgExport') + '</span> ' + _t('panel.profile.export', 'Export') + '</button>'
       + '</div>'
       + '<div class="prof-link-row">'
-      + '<div class="prof-link-icon prof-link-icon--danger" aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrash || '') + '</div>'
+      + '<div class="prof-link-icon prof-link-icon--danger" aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrash || _profIcon('svgTrash')) + '</div>'
       + '<div class="prof-link-info">'
       + '<div class="prof-link-name">' + _t('panel.profile.delete', 'Delete account') + '</div>'
       + '<div class="prof-link-desc">' + _t('panel.profile.deleteDesc', 'Permanently delete your account and all associated data. This action cannot be undone.') + '</div>'
       + '</div>'
-      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-delete-account-btn" type="button">🗑️ ' + _t('panel.profile.delete', 'Delete Account') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-delete-account-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + ((window.UL_ICONS || {}).svgTrash || _profIcon('svgTrash')) + '</span> ' + _t('panel.profile.delete', 'Delete Account') + '</button>'
       + '</div>'
       + '</div>';
 
