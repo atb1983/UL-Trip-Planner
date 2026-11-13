@@ -1388,3 +1388,29 @@
 
 /* Sky times moved into collapsible tonight context to reduce standalone chrome */
 .cel-full-sky-bar--in-context { margin: 2px 0 4px; }
+
+/* Group headers: subtle section tint + underline for scannability */
+.cel-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+  padding: 6px 10px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: var(--text-secondary, #94a3b8);
+  text-transform: uppercase;
+  background: linear-gradient(90deg, rgba(6,182,212,0.10) 0%, rgba(6,182,212,0.02) 100%);
+  border-radius: 8px 8px 0 0;
+  border-bottom: 1px solid rgba(6,182,212,0.28);
+  position: relative;
+}
+.cel-group-header:first-child { margin-top: 4px; }
+.cel-group-header .ul-ico-svg,
+.cel-group-header svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex-shrink: 0;
+  color: var(--accent, #06b6d4);
+}
