@@ -2342,6 +2342,18 @@
       return a < b ? -1 : (a > b ? 1 : 0);
     });
     var actSelectable = actKeys.filter(function (k) { return k !== 'any'; });
+    // Display order requested for the activity filter chips: Walk, Hike,
+    // Cycle, Run (after "All Activities"). Preserve any other tagged
+    // activities after these, in their existing canonical/content order.
+    var _actChipOrder = ['walk', 'hiking', 'cycling', 'running'];
+    var _actOrdered = [];
+    for (var _aco = 0; _aco < _actChipOrder.length; _aco++) {
+      if (actSelectable.indexOf(_actChipOrder[_aco]) !== -1) _actOrdered.push(_actChipOrder[_aco]);
+    }
+    for (var _acr = 0; _acr < actSelectable.length; _acr++) {
+      if (_actOrdered.indexOf(actSelectable[_acr]) === -1) _actOrdered.push(actSelectable[_acr]);
+    }
+    actSelectable = _actOrdered;
 
     var packWeight = 0, wornWeight = 0, consumableWeight = 0;
     var categories = {}, categoryWeight = {};
