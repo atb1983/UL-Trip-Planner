@@ -306,13 +306,11 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   var label = (typeof tdTripDistanceLabel === 'function') ? tdTripDistanceLabel(state) : '';
   var noDist = (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.details.noDistance', 'No distance set') : 'No distance set');
   if (distInput) {
-    // Editable metric pill: show numeric km value (manual/own distance) when available.
+    // Editable metric pill: show numeric km value when present; keep placeholder empty.
     var ownKm = (typeof state.distance === 'number' && isFinite(state.distance) && state.distance > 0) ? state.distance : 0;
-    var isManual = ownKm > 0 && (state.distanceSource === 'manual' || state.routeId);
-    // Keep user's in-progress typing intact unless not focused? Simpler: only set when not focused.
     var active = (typeof document !== 'undefined' && document.activeElement === distInput);
-    if (!active) distInput.value = (isManual || (ownKm > 0 && !label)) ? String(ownKm) : (ownKm > 0 && label && state.distanceSource !== 'manual' ? String(ownKm) : '');
-    distInput.placeholder = label || noDist;
+    if (!active) distInput.value = ownKm > 0 ? String(ownKm) : '';
+    distInput.placeholder = '';
   }
   if (distPill) {
     distPill.textContent = label || noDist;
