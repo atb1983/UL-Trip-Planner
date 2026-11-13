@@ -626,7 +626,7 @@
 }
 .gc-filter-badge[hidden] { display: none; }
 .gc-filter-menu {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 700; min-width: 210px;
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 700; min-width: 300px;
   background: #1b2432; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px;
   padding: 6px; box-shadow: 0 20px 48px rgba(0, 0, 0, 0.8);
   display: flex; flex-direction: column; gap: 2px;
