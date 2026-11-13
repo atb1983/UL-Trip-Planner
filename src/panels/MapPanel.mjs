@@ -1931,7 +1931,7 @@ import {
       + '<div class="mp-search-wrap">'
       + '<span class="search-ico" aria-hidden="true">' + _mpSvg('search','🔍') + '</span>'
       + '<input type="text" id="mp-search" data-i18n-placeholder="panel.map.searchPlaceholder" placeholder="Search location or coordinates…">'
-      + '<button type="button" class="mp-search-go" id="mp-search-go" title="' + _escM(_t('panel.map.searchGoTitle', 'Search (Enter)')) + '" aria-label="' + _escM(_t('panel.map.searchAria', 'Search')) + '">GO</button>'
+      + '<button type="button" class="mp-search-go" id="mp-search-go" title="' + _escM(_t('panel.map.searchGoTitle', 'Search (Enter)')) + '" aria-label="' + _escM(_t('panel.map.searchAria', 'Search')) + '"><span aria-hidden="true">' + _mpSvg('search','🔍') + '</span><span class="sr-only">' + _escM(_t('panel.map.searchAria', 'Search')) + '</span></button>'
       + '</div>'
 
       // Sidebar lists — TWO TABS (user request): route stops and points of
@@ -2002,7 +2002,7 @@ import {
       // LISTS the route's stops, it just cannot grow them.
       + (_readOnlyMode ? '' :
         '<div class="mp-add-wrap" id="mp-add-route-stop-wrap">'
-      + '<button type="button" class="mp-add-btn" id="mp-add-route-stop-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint')) + '" data-i18n="panel.map.addRouteStop">＋ Add route stop</button>'
+      + '<button type="button" class="mp-add-btn" id="mp-add-route-stop-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '" data-i18n="panel.map.addRouteStop">＋ Add route stop</button>'
       // The reason it cannot be clicked, IN SIGHT (user request): a hover title
       // and a toast both require the user to already suspect something. Empty on
       // purpose — _syncAddIdleWrap writes the copy, so the visible line, the
@@ -2077,7 +2077,7 @@ import {
       + '<span class="sr-only" id="mp-poi-hidden-status" role="status" aria-live="polite"></span>'
       + (_readOnlyMode ? '' :
         '<div class="mp-add-wrap" id="mp-add-poi-wrap">'
-      + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint')) + '" data-i18n="panel.map.addPoi">＋ Add POI</button>'
+      + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '" data-i18n="panel.map.addPoi">＋ Add POI</button>'
       + '<span class="mp-add-hint" id="mp-add-poi-hint" hidden></span>'
       + '</div>')
       + '</div>'
@@ -5946,7 +5946,7 @@ import {
           _highlightWaypointSection();
           _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
         } else {
-          _toast(_t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint'), 'info');
+          _toast(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it'), 'info');
         }
       });
     }
@@ -5973,7 +5973,7 @@ import {
           // silently drop a waypoint at the map center (the old behaviour):
           // a marker with no context lands somewhere the user never chose.
           // Hint instead, and let the map click set the pending draft.
-          _toast(_t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint'), 'info');
+          _toast(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it'), 'info');
         }
       });
     }
@@ -7963,7 +7963,7 @@ import {
       return _t('panel.map.routingHardCap', 'Maximum {n} route stops — remove a stop or split the route.')
         .replace('{n}', String(ROUTING_WAYPOINT_HARD_CAP));
     }
-    return _t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint');
+    return _t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it');
   }
 
   /** Keep an idle add button's WRAPPER in step with the button it wraps.
@@ -8026,7 +8026,7 @@ import {
     var routeHintEl = _slotEl.querySelector('#mp-add-route-stop-hint');
     var poiHintEl = _slotEl.querySelector('#mp-add-poi-hint');
     var armed = !!(_pendingWaypoint && typeof _pendingWaypoint.lat === 'number');
-    var idleHint = _t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint');
+    var idleHint = _t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it');
     if (routeBtn) {
       // Ceiling reached → the button says so and stops accepting stops (the
       // click guard still runs, so a stale render can never slip one through).
