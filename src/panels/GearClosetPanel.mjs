@@ -1874,7 +1874,14 @@
     }
     for (var i = 0; i < items.length; i++) {
       var subs = _subTokens(items[i]);
-      if (!subs.length) { bucket('Uncategorized').push(items[i]); continue; }
+      // A row with no subcategory still HAS a category — and at this depth that
+      // category is the header ABOVE it. Filing the row under "Uncategorized"
+      // told the reader it had neither (user report 2026-11: imported Backpack
+      // rows appeared under a 🏷️ Uncategorized bucket INSIDE the Backpack
+      // group), which is the same defect the FLAT subcategory mode was already
+      // corrected for. The category's own label is the honest home; it inherits
+      // nothing, so it gets no per-group "+".
+      if (!subs.length) { bucket(_chipLabel(items[i].category || catKey || 'Other')).push(items[i]); continue; }
       for (var s = 0; s < subs.length; s++) bucket(subs[s]).push(items[i]);
     }
     var out = [];
@@ -1884,10 +1891,17 @@
       // 'Sleep 🛌>Quilts' → 'Quilts'; a bare token has no parent to name, so
       // the + (if any) stays on the category level above.
       var child = (key === 'Uncategorized' || sep === -1) ? '' : key.slice(sep + 1).trim();
+      // A bucket named after its CATEGORY (a row with no subcategory) wears that
+      // category's own icon — the same rule the flat mode applies, so a sub-less
+      // row reads as a category, never as a broken group.
+      var firstRow = map[key][0];
+      var isCatBucket = !!(firstRow && _chipLabel(firstRow.category || 'Other') === key);
       out.push({
         key: key,
         label: child || key,
-        iconHtml: (map[key][0] ? (_subCatIcon(map[key][0]) || '🏷️') : '🏷️'),
+        iconHtml: isCatBucket
+          ? _catIcon(key)
+          : (firstRow ? (_subCatIcon(firstRow) || '🏷️') : '🏷️'),
         tint: _catColor(key),
         items: map[key],
         cat: catKey,
