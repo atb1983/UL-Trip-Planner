@@ -1524,10 +1524,20 @@
             var c = document.getElementById('shell-canvas');
             if (!c) return;
             window.tdSetField(c, 'tripName', name);
-            if (lat && lon) {
-              window.tdSetField(c, 'destination', {
-                lat: parseFloat(lat), lon: parseFloat(lon), name: name
-              });
+            // `destination` is the trip's LABEL, not a point. It feeds the
+            // auto-name ("Leisurely Walk to <dest>") and every label reader, so
+            // a `{lat, lon, name}` object stringified to "[object Object]" in
+            // the header (user report 2026-11: starting a trip from a discovered
+            // place titled it "Leisurely Walk to [object Object]"). The NAME
+            // goes in the label; the numbers go in the coordinate fields that
+            // RouteUiHelpers and the Conditions card read.
+            window.tdSetField(c, 'destinationName', name);
+            window.tdSetField(c, 'destination', name);
+            var destLat = parseFloat(lat);
+            var destLon = parseFloat(lon);
+            if (isFinite(destLat) && isFinite(destLon)) {
+              window.tdSetField(c, 'destinationLat', destLat);
+              window.tdSetField(c, 'destinationLon', destLon);
             }
             if (typeof window.tdRefreshCompletion === 'function') {
               window.tdRefreshCompletion();
@@ -2738,8 +2748,13 @@
           var c = document.getElementById('shell-canvas');
           if (!c) return;
           window.tdSetField(c, 'tripName', name);
+          // Same rule as the detail card's Plan trip: the label holds the NAME,
+          // the numbers live on destinationLat/Lon (see the comment above).
+          window.tdSetField(c, 'destinationName', name);
+          window.tdSetField(c, 'destination', name);
           if (!isNaN(lat) && !isNaN(lon)) {
-            window.tdSetField(c, 'destination', { lat: lat, lon: lon, name: name });
+            window.tdSetField(c, 'destinationLat', lat);
+            window.tdSetField(c, 'destinationLon', lon);
           }
           if (typeof window.tdRefreshCompletion === 'function') window.tdRefreshCompletion();
           try { delete window.__tdPlanTripDestination; } catch (_) {}
