@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a88a4273a0cbfbe0",
+      "dest": "e32f2f1dd7453259",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -37,7 +37,7 @@
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "32957980ac77a9df",
         "src/components/HeroRing.mjs": "5aa72e40634e8c79",
-        "src/components/ImportDialog.html": "4045c0aee53e697d",
+        "src/components/ImportDialog.html": "d17875f09012c136",
         "src/components/Journal.html": "f8696fedc7c3c915",
         "src/components/Loader.html": "0c87b8a93956087d",
         "src/components/LocationInput.html": "a874e2191bf9b719",
@@ -110,13 +110,13 @@
         "src/panels/CustomActivityPackPanel.css": "2e9e20b0d369e992",
         "src/panels/CustomActivityPackPanel.mjs": "e6617988800e9f80",
         "src/panels/DiscoveryPanel.css": "8ac337b6e1ac7013",
-        "src/panels/DiscoveryPanel.mjs": "a108bf7bc41970b0",
+        "src/panels/DiscoveryPanel.mjs": "41c99a1fe683ace3",
         "src/panels/FavouritesPanel.css": "68b28f7f29429cd1",
         "src/panels/FavouritesPanel.mjs": "2644a0db2e427ea4",
         "src/panels/FontSizePanel.css": "0de295aad242a8ae",
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
         "src/panels/GearClosetPanel.css": "6b660cd11f35edd8",
-        "src/panels/GearClosetPanel.mjs": "6c1f10434311f66f",
+        "src/panels/GearClosetPanel.mjs": "7fee89d28323b640",
         "src/panels/GearOptimizerPanel.css": "1cde3ddcc22207c5",
         "src/panels/GearOptimizerPanel.mjs": "99e3c9789d557ff6",
         "src/panels/HistoryPanel.css": "77fd70ad11d67e3a",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "acd8db7056ecce07",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "575546735efd7eef",
+        "src/utils/ver.html": "07412fb6b4d6ebe0",
         "src/views/ActiveTripView.html": "bab053e87c31731c",
         "src/views/ActiveTripView.mjs": "68a644bd58ee5140",
         "src/views/DashboardCustomizeMenu.mjs": "235b41d72b1d49e7",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "851392553ba94b5e",
+      "dest": "df727c97f064f525",
       "inputs": {
         "src/views/Landing.html": "7472af63713be50f"
       }
@@ -302,7 +302,7 @@
     "public/import-dialog.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "c2e25c9be90c24c4",
+      "dest": "8d5267ab23d2735c",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "a398d152cde6b781",
@@ -314,7 +314,7 @@
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
-        "src/components/ImportDialog.html": "4045c0aee53e697d"
+        "src/components/ImportDialog.html": "d17875f09012c136"
       }
     },
     "public/fragments/map-view.html": {
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "6e46e3d8837c5f50",
+      "dest": "be59ee2cf809962e",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

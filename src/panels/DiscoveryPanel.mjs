@@ -2856,10 +2856,12 @@
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
     el.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;min-width:220px;max-width:min(320px,calc(100vw - 24px));padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.18);box-shadow:0 10px 30px rgba(0,0,0,0.35);backdrop-filter:blur(8px);color:#e2e8f0;font:600 12px/1.35 Inter,system-ui,sans-serif;display:none;pointer-events:none;';
-    el.innerHTML = '<div class="disc-bg-scan-text" style="margin-bottom:8px;"></div>' +
-      '<div class="disc-bg-scan-bar" style="height:4px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;">' +
+    el.innerHTML = '<div class="disc-bg-scan-text" style="margin-bottom:2px;"></div>' +
+      '<div class="disc-bg-scan-sub" style="margin-bottom:8px;font-weight:500;opacity:.72;"></div>' +
+      '<div class="disc-bg-scan-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style="height:4px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;">' +
         '<div class="disc-bg-scan-bar-fill" style="height:100%;width:38%;border-radius:999px;background:linear-gradient(90deg,#06b6d4,#3b82f6);animation:discBgScanPulse 1.2s ease-in-out infinite;"></div>' +
-      '</div>';
+      '</div>' +
+      '<div class="disc-bg-scan-meta" style="margin-top:6px;font-weight:600;font-size:11px;opacity:.85;"></div>';
     if (!document.getElementById('disc-bg-scan-progress-style')) {
       var style = document.createElement('style');
       style.id = 'disc-bg-scan-progress-style';
@@ -2870,11 +2872,43 @@
     return el;
   }
 
-  function _showBgScanProgress(text) {
+  /**
+   * Show / update the background progress pill.
+   *
+   * ONE component for every long job, not just discovery's scan: the gear
+   * import reports through it too (`window.DiscoveryPanel.showBackgroundProgress`,
+   * called by GearClosetPanel's job runner). `opts.percent` switches the bar
+   * from the shipped pulse to an honest determinate fill — a job that knows how
+   * far along it is must not show a bar creeping toward a number it never
+   * reports.
+   */
+  function _showBgScanProgress(text, opts) {
     var el = _ensureBgScanProgressEl();
     if (!el) return;
+    var o = opts || {};
     var textEl = el.querySelector('.disc-bg-scan-text');
     if (textEl) textEl.textContent = text || '';
+    var subEl = el.querySelector('.disc-bg-scan-sub');
+    if (subEl) subEl.textContent = o.sub || '';
+    var bar = el.querySelector('.disc-bg-scan-bar');
+    var fill = el.querySelector('.disc-bg-scan-bar-fill');
+    var meta = el.querySelector('.disc-bg-scan-meta');
+    var determinate = typeof o.percent === 'number' && isFinite(o.percent);
+    var pct = determinate ? Math.max(0, Math.min(100, Math.round(o.percent))) : null;
+    if (bar) {
+      if (determinate) bar.setAttribute('aria-valuenow', String(pct));
+      else bar.removeAttribute('aria-valuenow');
+    }
+    if (fill) {
+      if (determinate) {
+        fill.style.animation = 'none';
+        fill.style.width = pct + '%';
+      } else {
+        fill.style.animation = '';
+        fill.style.width = '38%';
+      }
+    }
+    if (meta) meta.textContent = (pct != null) ? (pct + '%') : '';
     el.style.display = 'block';
   }
 
@@ -3030,5 +3064,10 @@
 
   if (typeof window !== 'undefined') {
     window.DiscoveryPanel = DiscoveryPanel;
+    // THE SHARED BACKGROUND-PROGRESS COMPONENT. Published on this panel's
+    // EXISTING bridge (no new global): any long job reports through the pill
+    // discovery already ships — the gear import is the first caller.
+    DiscoveryPanel.showBackgroundProgress = _showBgScanProgress;
+    DiscoveryPanel.hideBackgroundProgress = _hideBgScanProgress;
   }
 })();
