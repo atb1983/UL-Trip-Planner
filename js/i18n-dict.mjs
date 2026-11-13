@@ -4426,6 +4426,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.offline.retry': '↻ Retry',
     'shell.offline.dismissAria': 'Dismiss offline notice',
     'shell.offline.stillOffline': 'Still offline — check your connection and try again.',
+    'shell.dbReconnect.title': 'Reconnecting to your data',
+    'shell.dbReconnect.msg': 'The database is not answering right now. Your trip is safe — this notice clears as soon as the connection is back.',
+    'shell.dbReconnect.retry': '↻ Retry now',
+    'shell.dbReconnect.retryAria': 'Check the database connection again',
     // Offline support toggle (NetworkConfigPanel + OfflineBlockedModal)
     'network.offlineSupport.title': 'Offline Support',
     'network.offlineSupport.desc': 'Allow the app to cache maps and work offline. When off, the app requires an internet connection.',
@@ -14719,6 +14723,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.offline.retry': '↻ Reintentar',
     'shell.offline.dismissAria': 'Descartar aviso sin conexión',
     'shell.offline.stillOffline': 'Sigues sin conexión: comprueba tu conexión e inténtalo de nuevo.',
+    'shell.dbReconnect.title': 'Reconectando con tus datos',
+    'shell.dbReconnect.msg': 'La base de datos no responde en este momento. Tu viaje está a salvo: este aviso desaparece en cuanto vuelva la conexión.',
+    'shell.dbReconnect.retry': '↻ Reintentar ahora',
+    'shell.dbReconnect.retryAria': 'Comprobar de nuevo la conexión con la base de datos',
     // Alternar soporte sin conexión (NetworkConfigPanel + OfflineBlockedModal)
     'network.offlineSupport.title': 'Soporte sin conexión',
     'network.offlineSupport.desc': 'Permitir que la app guarde mapas y funcione sin internet. Cuando está desactivado, la app requiere conexión a internet.',

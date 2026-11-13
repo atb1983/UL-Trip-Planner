@@ -238,3 +238,184 @@ function globalInitOfflineGate() {
 // is parsed and ConnectionMonitor has started (index-shell.html), so the
 // banner can mount into document.body and the monitor bridge is available.
 globalInitOfflineGate();
+
+// ───────────────────────────────────────────────────────────────────────────
+// RECONNECTING TO YOUR DATA — the DATABASE banner
+//
+// A different outage from the one above: the browser is online and the server
+// answers, but MongoDB does not. Every authenticated request then gets a 503
+// with `code: 'DATABASE_UNAVAILABLE'` (server/db-availability.mjs) and the page
+// that was already open keeps its cached render — so the only way a user could
+// learn what was happening was to trip over a failed write. The server-side
+// page (databaseUnavailablePageHtml) only covers a full navigation.
+//
+// The fact is published by the same public probe the footer already reads:
+// GET /api/health answers `{ ok, db, ready }` and does NOT 503 when the database
+// is down (only a missing client bundle does). So this banner polls that one
+// endpoint — 15s while healthy, 5s while down, so recovery is noticed quickly —
+// and it FAILS OPEN: until a probe reports `db: false` (or a request comes back
+// `DATABASE_UNAVAILABLE`), nothing is shown. A connection-level failure is the
+// offline gate's state, not this one's.
+//
+// It has no dismiss control on purpose: the user asked for a banner WHILE the
+// database is unavailable, so it clears itself on the first `db: true` instead
+// of asking someone to acknowledge an outage that is still happening. Its one
+// control re-probes now.
+// ───────────────────────────────────────────────────────────────────────────
+
+let _dbBanner = null;
+let _dbVisible = false;
+let _dbKnownDown = false;   // only a probe that said `db: false` sets this
+let _dbTimer = null;
+let _dbInFlight = false;
+let _dbWired = false;
+
+function _dbShowBanner() {
+  const el = _dbEnsureBanner();
+  if (!el) return;
+  _dbVisible = true;
+  try { el.hidden = false; } catch (_) { /* best-effort */ }
+}
+
+function _dbHideBanner() {
+  _dbVisible = false;
+  if (_dbBanner) {
+    try { _dbBanner.hidden = true; } catch (_) { /* already gone */ }
+  }
+}
+
+// Static markup only; every label is assigned through textContent (AGENTS.md
+// §3.6). The structure mirrors the offline banner so the two notices share the
+// same placement rules (the database one sits one slot higher).
+function _dbEnsureBanner() {
+  if (_dbBanner && _dbBanner.isConnected) return _dbBanner;
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function' ||
+      !document.body || typeof document.body.appendChild !== 'function') {
+    return null;
+  }
+  try {
+    const el = document.createElement('div');
+    el.id = 'db-reconnect-banner';
+    el.className = 'db-reconnect-banner';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.setAttribute('aria-atomic', 'true');
+    el.hidden = true;
+    el.innerHTML =
+      '<div class="db-reconnect-banner-inner">' +
+        '<span class="db-reconnect-banner-icon" aria-hidden="true">\u21BB</span>' +
+        '<div class="db-reconnect-banner-copy">' +
+          '<span class="db-reconnect-banner-title"></span>' +
+          '<span class="db-reconnect-banner-msg"></span>' +
+        '</div>' +
+        '<div class="db-reconnect-banner-actions">' +
+          '<button type="button" class="db-reconnect-banner-retry"></button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(el);
+
+    const titleEl = el.querySelector('.db-reconnect-banner-title');
+    const msgEl = el.querySelector('.db-reconnect-banner-msg');
+    const retryBtn = el.querySelector('.db-reconnect-banner-retry');
+    if (titleEl) titleEl.textContent = _offT('shell.dbReconnect.title', 'Reconnecting to your data');
+    if (msgEl) msgEl.textContent = _offT('shell.dbReconnect.msg',
+      'The database is not answering right now. Your trip is safe — this notice clears as soon as the connection is back.');
+    if (retryBtn) {
+      const retryAria = _offT('shell.dbReconnect.retryAria', 'Check the database connection again');
+      retryBtn.textContent = _offT('shell.dbReconnect.retry', '\u21BB Retry now');
+      retryBtn.setAttribute('aria-label', retryAria);
+      retryBtn.setAttribute('title', retryAria);
+      retryBtn.addEventListener('click', function () { _dbProbe(); });
+    }
+
+    _dbBanner = el;
+    return el;
+  } catch (_) { return null; /* no DOM (test sandbox without body) */ }
+}
+
+/** The probe's own answer: true/false when the body states it, null when it doesn't. */
+function _dbReadAvailability(body) {
+  if (!body || typeof body !== 'object') return null;
+  if (body.db === true) return true;
+  if (body.db === false) return false;
+  return null;
+}
+
+/** ONE read of /api/health, through the shared offline-aware GET when it exists. */
+function _dbReadHealth() {
+  const api = (typeof window !== 'undefined' && window.API) ? window.API : null;
+  if (api && typeof api.apiGet === 'function') {
+    return api.apiGet('/api/health', { credentials: 'same-origin' });
+  }
+  if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+  return fetch('/api/health', { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) {
+      // A 503 here is the client-bundle check, not the database; its body still
+      // carries `db`, so read it when the response parses, and answer "unknown"
+      // otherwise.
+      return (r && typeof r.json === 'function' && (r.ok || r.status === 503)) ? r.json() : null;
+    });
+}
+
+function _dbApply(available) {
+  const down = available === false;
+  const changed = down !== _dbKnownDown;
+  _dbKnownDown = down;
+  if (down) _dbShowBanner();
+  else if (changed || _dbVisible) _dbHideBanner();
+}
+
+function _dbProbe() {
+  if (_dbInFlight) return;
+  _dbInFlight = true;
+  Promise.resolve()
+    .then(_dbReadHealth)
+    .then(function (body) {
+      const next = _dbReadAvailability(body);
+      if (next !== null) _dbApply(next);
+    })
+    .catch(function (err) {
+      // The one API answer that names this outage: a guarded route said the
+      // database is gone. A connection-level failure is NOT this banner's
+      // state — OfflineGate owns "the server cannot be reached".
+      if (err && (err.code === 'DATABASE_UNAVAILABLE' || err.code === 'DB_UNAVAILABLE')) {
+        _dbApply(false);
+      }
+    })
+    .then(function () {
+      _dbInFlight = false;
+      _dbSchedule();
+    });
+}
+
+// 15s while healthy (the outage is not urgent until it happens), 5s while down
+// (recovery should clear the banner promptly). One timer, always replaced.
+function _dbSchedule() {
+  if (_dbTimer) { clearTimeout(_dbTimer); _dbTimer = null; }
+  if (typeof setTimeout !== 'function') return;
+  const delay = _dbKnownDown ? 5000 : 15000;
+  _dbTimer = setTimeout(function () {
+    _dbTimer = null;
+    _dbProbe();
+  }, delay);
+  // Node test harnesses must not be kept alive by this poll.
+  try { if (_dbTimer && typeof _dbTimer.unref === 'function') _dbTimer.unref(); } catch (_) { /* browser */ }
+}
+
+function globalInitDbReconnectBanner() {
+  if (_dbWired) return true;
+  _dbWired = true;
+  // A reconnect is the one moment worth an immediate probe: the outage may
+  // already be over, and waiting up to 15s would keep a stale notice up.
+  try {
+    if (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.onChange === 'function') {
+      window.ConnectionMonitor.onChange(function (snap) {
+        if (!snap || snap.status !== 'offline') _dbProbe();
+      });
+    }
+  } catch (_) { /* best-effort */ }
+  _dbProbe();
+  return true;
+}
+
+globalInitDbReconnectBanner();
