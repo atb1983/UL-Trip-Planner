@@ -530,6 +530,11 @@
     // read 'pack', a second name for one role that no other surface used, so
     // nothing could meet the catalog on it.
     'Pack':             { key: 'carry', ico: '🎒', label: 'Pack' },
+    // The pack's waterproofing columns (user request: the Backpack category
+    // owns Pack / Pack Liner / Waterproof Cover). Their keys are the engine's
+    // own roles, so `layerFor(item, 'Backpack')` and this column agree.
+    'Pack Liner':       { key: 'liner', ico: '🧳', label: 'Liner' },
+    'Waterproof Cover': { key: 'cover', ico: '🌧️', label: 'Cover' },
     'Active Layer':     { key: 'active', ico: '👕', label: 'Active' },
     // The Clothing static role's DISPLAY label comes from the engine
     // (GearKit.layerLabel → 'Static'), so the matrix header and the Gear

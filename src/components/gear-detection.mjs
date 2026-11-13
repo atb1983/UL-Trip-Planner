@@ -81,14 +81,28 @@
       // sacks and 'packable' items fall through to the generic rule below
       // (Essentials, no Pack sub), so only genuine backpacks get the
       // drawer + capacity/comfort estimates.
-      category: 'Backpack 🎒', subCategory: '', isBackpack: true, weightType: 0,
+      category: 'Backpack 🎒', subCategory: 'Pack', isBackpack: true, weightType: 0,
       tags: ['essentials', 'carry'],
       regex: /\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b(?![ -]liner|able)/i
     },
     {
+      // The pack's waterproofing: a liner goes INSIDE the bag, a cover goes
+      // OVER it. Both belong to the Backpack category's own subs now (user
+      // request), and both are matched before the generic pack rule so a
+      // "Waterproof Pack Liner" is not filed as an anonymous pack.
+      category: 'Backpack 🎒', subCategory: 'Pack Liner', weightType: 0,
+      tags: ['essentials', 'carry'],
+      regex: /pack liner|liner bag|nyloflume|compactor bag/i
+    },
+    {
+      category: 'Backpack 🎒', subCategory: 'Waterproof Cover', weightType: 0,
+      tags: ['essentials', 'carry'],
+      regex: /pack cover|rain cover|backpack cover|waterproof cover/i
+    },
+    {
       category: 'Essentials 🧭', weightType: 0,
       tags: ['essentials', 'carry'],
-      regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|pack liner|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag|bag/i
+      regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag|bag/i
     },
     // Clothing is split by subcategory (first match wins): Shell / Bottoms /
     // Socks / Shoes / Gloves / Accessories, with Active Layer as the base

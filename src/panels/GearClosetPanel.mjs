@@ -604,12 +604,16 @@
   function _isCarryName(item) {
     if (!item) return false;
     if (/\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b/.test(String(item.name || item.item || '').toLowerCase())
-      && !/(pack liner|packable|packing)/.test(String(item.name || item.item || '').toLowerCase())) {
+      && !/(pack liner|packable|packing|pack cover|rain cover)/.test(String(item.name || item.item || '').toLowerCase())) {
       return true;
     }
     var subs = Array.isArray(item.subcategory)
       ? item.subcategory.join(' ')
       : String(item.subcategory || '');
+    // The pack's OTHER subs are not packs: a liner or a cover must not bring
+    // the backpack spec cards (capacity/comfort) with it, and '>Pack Liner'
+    // would otherwise match the '>Pack ' prefix below.
+    if (/pack liner|waterproof cover|pack cover/i.test(subs)) return false;
     return /(^|>|\s)pack(\s|$)/i.test(subs);
   }
 

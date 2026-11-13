@@ -135,21 +135,30 @@ function run() {
   // four facts have one owner — and the stored (emoji-suffixed) id resolves
   // through the enum instead of falling back to its own raw label, which is
   // what makes `label/icon/color/subs` reachable for a real closet row.
-  assert.deepEqual(norm(t.subs('Backpack')), ['Pack'],
+  assert.deepEqual(norm(t.subs('Backpack')),
+    ['Pack', 'Pack Liner', 'Waterproof Cover', 'Other'],
     'the category declares the ONE subcategory a stored backpack carries (Pack), which is the optimizer\'s carry column');
   assert.equal(t.icon('Backpack'), t.BACKPACK.icon, 'the category icon is the descriptor icon');
   assert.equal(t.color('Backpack'), t.BACKPACK.color, '…the colour likewise');
   assert.equal(t.label('Backpack 🎒'), 'Backpack', 'the stored emoji-suffixed id resolves to the canonical label');
   assert.equal(t.icon('Backpack 🎒'), t.BACKPACK.icon, '…and its icon');
   assert.equal(t.color('Backpack 🎒'), t.BACKPACK.color, '…and its colour');
-  assert.deepEqual(norm(t.subs('Backpack 🎒')), ['Pack'], '…and its subs');
+  assert.deepEqual(norm(t.subs('Backpack 🎒')),
+    ['Pack', 'Pack Liner', 'Waterproof Cover', 'Other'], '…and its subs');
   assert.equal(t.storageId('Backpack'), t.BACKPACK.storageId,
     'and the storage id the descriptor publishes is the one the enum computes');
   assert.equal(t.normalizeCategory('Backpack 🎒'), 'Backpack',
     'the stored category label normalizes onto the key (so the enum, not the raw string, answers)');
   // Still a category, not an Essentials sub — and the neighbours are untouched.
-  assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack Liner' }), 'Essentials',
-    'a Pack Liner is not a backpack, so it stays Essentials');
+  // Since the pack owns its waterproofing (Pack / Pack Liner / Waterproof
+  // Cover), a liner filed under Essentials resolves to the category that
+  // publishes the sub — the same unique-owner rule that moves a mispaired
+  // sunscreen. It is still NOT a backpack: `isBackpackSubcategory` stays
+  // anchored, so the pack's own row is never stolen by its liner.
+  assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack Liner' }), 'Backpack',
+    'a pack liner files under the Backpack category that publishes the sub');
+  assert.equal(t.isBackpackSubcategory('Backpack 🎒>Pack Liner'), false,
+    'but a liner is not a backpack');
   assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack' }), 'Backpack',
     'a legacy Essentials>Pack item resolves to the Backpack category');
   assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Navigation' }), 'Essentials',
