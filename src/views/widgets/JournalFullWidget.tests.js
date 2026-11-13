@@ -1542,7 +1542,7 @@ async function runTests() {
     t.assert(html.indexOf('jfd-map') !== -1, 'waypoint coordinates render a mini route map');
 
     // Weather card: snapshot condition + numbers render.
-    t.assert(html.indexOf('🌤️ Weather') !== -1, 'weather card renders');
+    t.assert(html.indexOf('Weather') !== -1, 'weather card renders');
     t.assert(html.indexOf('Sunny') !== -1, 'weather card shows the stored condition');
     t.assert(html.indexOf('21°C') !== -1, 'weather card shows the stored high temp');
     t.assert(html.indexOf('9°C') !== -1, 'weather card shows the stored night low');

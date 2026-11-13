@@ -191,6 +191,11 @@ function _jfPluginEnabled(id) {
   return true;
 }
 
+function _jfI(key, fallback) {
+  var icons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+  return icons[key] || fallback || '';
+}
+
 // Mirror of the editor's moment meta (JournalWidget._momentMetaHtml): moments
 // now carry the best-effort trip location + day date when logged, and every
 // moment list (editor rows, summary drawer, companion feed) shows them the
@@ -200,7 +205,7 @@ function _jfMomentMeta(m) {
   var location = String(m.location || '').trim();
   var date = String(m.date || '').trim();
   if (!location && !date) return '';
-  return '<span class="moment-meta">' + (location ? '📍 ' + _esc(location) + (date ? ' · ' : '') : '') + (date ? '📅 ' + _esc(date) : '') + '</span>';
+  return '<span class="moment-meta">' + (location ? _jfI('svgPin', '📍') + ' ' + _esc(location) + (date ? ' · ' : '') : '') + (date ? _jfI('svgCalendar', '📅') + ' ' + _esc(date) : '') + '</span>';
 }
 
 // Display label for a stored day key. The journal shows human 1-based day
@@ -359,11 +364,11 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
   var html = '<div class="jf-card journal-full-widget jf-trip-summary jfs-edit-mode">' +
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
-        '<span class="icon">✏️</span>' +
+        '<span class="icon" aria-hidden="true">' + _jfI('svgPencil', '✏️') + '</span>' +
         '<h3>' + _esc(_jft('widget.journal.editTripLog', 'Edit Trip Log')) + '</h3>' +
       '</div>' +
       '<div class="drawer-actions">' +
-        '<button type="button" class="drawer-btn" data-jfe-action="cancel">✕ ' + _esc(_jft('common.cancel', 'Cancel')) + '</button>' +
+        '<button type="button" class="drawer-btn" data-jfe-action="cancel"><span aria-hidden="true">' + _jfI('svgX', '✕') + '</span> ' + _esc(_jft('common.cancel', 'Cancel')) + '</button>' +
       '</div>' +
     '</div>' +
     '<div class="drawer-content" style="padding:14px;">' +
@@ -574,7 +579,7 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
 
       if (typeof window !== 'undefined') {
         if (typeof window.globalShowToast === 'function') {
-          try { window.globalShowToast((window.globalT&&window.globalT('toast.journal.saved','Trip log saved ✓'))||'Trip log saved ✓'); } catch (_) {}
+          try { window.globalShowToast((window.globalT&&window.globalT('toast.journal.saved','Trip log saved'))||'Trip log saved'); } catch (_) {}
         }
         if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
           try { window.dispatchEvent(new CustomEvent('journal:saved', { detail: { day: activeDayKey, data: dayData } })); } catch (_) {}
@@ -672,9 +677,9 @@ function _jfRecordedReviewHtml(trip) {
       totalG += Number(gear[i].g) || 0;
       if (gear[i].unused) unusedN++;
     }
-    rows += '<div class="jfd-row"><span class="jfd-lbl">🎒 ' + _esc(_jfT('widget.journal.review.pack', 'Pack carried')) +
+    rows += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgBox', '🎒') + ' ' + _esc(_jfT('widget.journal.review.pack', 'Pack carried')) +
       '</span><span class="jfd-val">' + gear.length + ' · ' + _esc(_jfReviewWt(totalG)) + '</span></div>';
-    rows += '<div class="jfd-row"><span class="jfd-lbl">⚖️ ' + _esc(_jfT('widget.journal.review.dead', 'Dead weight')) +
+    rows += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgScale', '⚖️') + ' ' + _esc(_jfT('widget.journal.review.dead', 'Dead weight')) +
       '</span><span class="jfd-val">' + (unusedN
         ? unusedN + ' · ' + _esc(_jfReviewWt(Math.round((Number(rev.deadWeightKg) || 0) * 1000)))
         : _esc(_jfT('widget.journal.review.none', 'None recorded'))) + '</span></div>';
@@ -688,16 +693,16 @@ function _jfRecordedReviewHtml(trip) {
   if (hnp && _jfPluginEnabled('hydrationNutrition')) {
     var meals = Array.isArray(hnp.meals) ? hnp.meals : [];
     var days = Array.isArray(hnp.days) ? hnp.days : [];
-    rows += '<div class="jfd-row"><span class="jfd-lbl">🍽️ ' + _esc(_jfT('widget.journal.review.meals', 'Meals planned')) +
+    rows += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgMeal', '🍽️') + ' ' + _esc(_jfT('widget.journal.review.meals', 'Meals planned')) +
       '</span><span class="jfd-val">' + meals.length + ' · ' + (Number(hnp.servings) || 0) + ' ' +
       _esc(_jfT('widget.journal.review.servings', 'servings')) + '</span></div>';
-    rows += '<div class="jfd-row"><span class="jfd-lbl">💧 ' + _esc(_jfT('widget.journal.review.logged', 'Items logged')) +
+    rows += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgCloudRain', '💧') + ' ' + _esc(_jfT('widget.journal.review.logged', 'Items logged')) +
       '</span><span class="jfd-val">' + (Number(hnp.consumed) || 0) +
       (days.length ? ' · ' + days.length + ' ' + _esc(_jfT('widget.journal.review.days', 'days')) : '') +
       '</span></div>';
   }
   if (!rows) return '';
-  return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">📋 ' +
+  return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgBook', '📋') + '</span> ' +
     _esc(_jfT('widget.journal.summary.title', 'Summary')) + '</span>' +
     '<span class="jfd-chip">' + _esc(_jfT('widget.journal.review.chip', 'This trip')) + '</span></div>' +
     rows + '</div>';
@@ -1263,7 +1268,7 @@ function _jfBuildCareTab(trip, mp) {
       var on = !!done[id];
       lis += '<li><button type="button" class="jfd-care-step' + (on ? ' is-done' : '') + '"' +
         ' data-jfc-care-step="' + _esc(id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        '<span class="jfd-care-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+        '<span class="jfd-care-box" aria-hidden="true">' + (on ? _jfI('svgCheck', '✓') : '') + '</span>' +
         '<span class="jfd-care-txt">' + _esc(_jfT(steps[s].key, steps[s].text)) + '</span>' +
       '</button></li>';
     }
@@ -1291,9 +1296,9 @@ function _jfBuildCareTab(trip, mp) {
 
 function _jfTabBarHtml(activeTab, includeJournal, includeGear, includeHnp, includeCare) {
   var tabs = [
-    { id: 'briefing', icon: '📋', label: _jfT('widget.journal.tab.briefing', 'Briefing') }
+    { id: 'briefing', icon: _jfI('svgBook', '📋'), label: _jfT('widget.journal.tab.briefing', 'Briefing') }
   ];
-  tabs.push({ id: 'route', icon: '🗺️', label: _jfT('widget.journal.route.title', 'Route') });
+  tabs.push({ id: 'route', icon: _jfI('svgMap', '🗺️'), label: _jfT('widget.journal.route.title', 'Route') });
   // Hydration & Nutrition sits IMMEDIATELY after Briefing (user report: "its
   // order is incorrect, it should be shown after the briefing"). The order is
   // the SUBJECT order the Active Trip footer and the hydration panel already
@@ -1304,18 +1309,18 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear, includeHnp, inclu
   // omitted when that plugin is disabled (user request 2026-11: "we need to
   // hide that tab if that plugin is disabled") — same rule as Gear/Journal.
   if (includeHnp !== false) {
-    tabs.push({ id: 'hnp', icon: '💧', label: _jfT('widget.journal.hnp.title', 'Hydration & Nutrition') });
+    tabs.push({ id: 'hnp', icon: _jfI('svgCloudRain', '💧'), label: _jfT('widget.journal.hnp.title', 'Hydration & Nutrition') });
   }
   // User request: with the Gear Manager plugin disabled the Gear Packed
   // tab is omitted from Trip Details entirely (same rule as the Journal
   // tab below).
   if (includeGear !== false) {
-    tabs.push({ id: 'gear', icon: '🎒', label: _jfT('widget.journal.tab.gearPacked', 'Gear Packed') });
+    tabs.push({ id: 'gear', icon: _jfI('svgBox', '🎒'), label: _jfT('widget.journal.tab.gearPacked', 'Gear Packed') });
   }
   // User request: with the Journal plugin disabled the Journal tab is
   // omitted from Trip Details entirely.
   if (includeJournal !== false) {
-    tabs.push({ id: 'journal', icon: '📓', label: _jfT('widget.journal.tab.journal', 'Journal') });
+    tabs.push({ id: 'journal', icon: _jfI('svgBook', '📓'), label: _jfT('widget.journal.tab.journal', 'Journal') });
   }
   // GEAR CARE last: it is what happens after the trip, so it reads after the
   // record. The rules are js/gear-care.mjs's — the same module the wrap hub's
@@ -1324,14 +1329,14 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear, includeHnp, inclu
   // …and Gear care is the Gear Manager's domain (user request 2026-11: hide it
   // with the gear-manager plugin disabled).
   if (includeCare !== false) {
-    tabs.push({ id: 'care', icon: '🧼', label: _jfT('widget.journal.care.title', 'Gear care') });
+    tabs.push({ id: 'care', icon: _jfI('svgSparkle', '🧼'), label: _jfT('widget.journal.care.title', 'Gear care') });
   }
   var html = '<div class="jfd-tabs" role="tablist" aria-label="' + _esc(_jfT('widget.journal.tabs.aria', 'Trip details')) + '">';
   for (var i = 0; i < tabs.length; i++) {
     var tb = tabs[i];
     var active = tb.id === activeTab;
     html += '<button type="button" class="jfd-tab' + (active ? ' active' : '') + '" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-jfd-tab="' + tb.id + '">'
-      + tb.icon + ' ' + tb.label + '</button>';
+      + '<span aria-hidden="true">' + tb.icon + '</span> ' + _esc(tb.label) + '</button>';
   }
   html += '</div>';
   return html;
@@ -1580,7 +1585,7 @@ function _jfBuildRouteTab(trip, mp) {
   // chain: the chain read three aliases in one statement and disagreed with
   // every other surface about precedence.
   var km = _jfwTripKm(trip, _jfwTripKm(mp, null));
-  var head = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🗺️ ' + _esc(_jfT('widget.journal.route.title', 'Route')) + '</span>'
+  var head = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgMap', '🗺️') + '</span> ' + _esc(_jfT('widget.journal.route.title', 'Route')) + '</span>'
     + (r.wpList.length ? '<span class="jfd-chip">' + r.wpList.length + ' ' + _esc(_jfT('widget.journal.route.points', 'points')) + '</span>' : '')
     + '</div>';
   // The START leads the card (user request: "it should say at the very least the
@@ -1589,11 +1594,11 @@ function _jfBuildRouteTab(trip, mp) {
   // the three — not that it merely has no waypoints.
   var _routeRows = '';
   if (r.origin) {
-    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">🚩 ' + _esc(_jfT('widget.journal.route.start', 'Start')) + '</span><span class="jfd-val">' +
+    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgFlag', '🚩') + ' ' + _esc(_jfT('widget.journal.route.start', 'Start')) + '</span><span class="jfd-val">' +
       _esc(r.origin) + '</span></div>';
   }
   if (r.dest) {
-    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">🏁 ' + _esc(_jfT('widget.journal.route.destination', 'Destination')) + '</span><span class="jfd-val">' +
+    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgFlag', '🏁') + ' ' + _esc(_jfT('widget.journal.route.destination', 'Destination')) + '</span><span class="jfd-val">' +
       _esc(r.dest) + '</span></div>';
   }
   if (!r.wpList.length && !r.mapSvg && !_routeRows) {
@@ -1601,7 +1606,7 @@ function _jfBuildRouteTab(trip, mp) {
   }
   var body = _routeRows + (r.mapSvg || '');
   if (km != null) {
-    body += '<div class="jfd-row"><span class="jfd-lbl">📏 ' + _esc(_jfT('widget.journal.route.distance', 'Distance')) + '</span><span class="jfd-val">'
+    body += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgRuler', '📏') + ' ' + _esc(_jfT('widget.journal.route.distance', 'Distance')) + '</span><span class="jfd-val">'
       + _esc(String(Math.round(km * 10) / 10)) + ' km</span></div>';
   }
   if (r.wpList.length) {
@@ -1748,7 +1753,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   }
   var lunarRow = '';
   if (lunar && (lunar.phaseName || lunar.illumination != null)) {
-    lunarRow = '<div class="jfd-row jfd-row-lunar"><span class="jfd-lbl">🌙 Lunar Phase</span>'
+    lunarRow = '<div class="jfd-row jfd-row-lunar"><span class="jfd-lbl">' + _jfI('svgMoon', '🌙') + ' Lunar Phase</span>'
       + '<span class="jfd-val">' + _esc(lunar.phaseName || 'Moon') + (lunar.illumination != null ? ' · ' + lunar.illumination + '% illum' : '') + '</span></div>';
   }
 
@@ -1757,11 +1762,11 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   // the summary data — the hero already carries route/distance/days/score
   // as at-a-glance pills, so this card keeps only the facts the hero does
   // not show: activity, region, crew, elevation, lunar.
-  html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎯 ' + _esc(_jfT('widget.journal.tripFacts.title', 'Trip Facts')) + '</span></div>'
-    + '<div class="jfd-row"><span class="jfd-lbl">🏷️ ' + _esc(_jfT('widget.journal.tripFacts.activity', 'Activity')) + '</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
-    + (region ? '<div class="jfd-row"><span class="jfd-lbl">🗺️ ' + _esc(_jfT('widget.journal.tripFacts.region', 'Region')) + '</span><span class="jfd-val">' + _esc(region) + '</span></div>' : '')
-    + (crewInfo.count > 0 ? '<div class="jfd-row jfd-row-crew"><span class="jfd-lbl">👥 ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + (crewInfo.chips || _esc(crew)) + '</span></div>' : (crew ? '<div class="jfd-row"><span class="jfd-lbl">👥 ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : ''))
-    + '<div class="jfd-row"><span class="jfd-lbl">⛰️ ' + _esc(_jfT('widget.journal.tripFacts.elevationGain', 'Elevation Gain')) + '</span><span class="jfd-val">' + (elev != null ? '+' + elev + ' m' : '—') + '</span></div>'
+  html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgTarget', '🎯') + '</span> ' + _esc(_jfT('widget.journal.tripFacts.title', 'Trip Facts')) + '</span></div>'
+    + '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgTag', '🏷️') + ' ' + _esc(_jfT('widget.journal.tripFacts.activity', 'Activity')) + '</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
+    + (region ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgMap', '🗺️') + ' ' + _esc(_jfT('widget.journal.tripFacts.region', 'Region')) + '</span><span class="jfd-val">' + _esc(region) + '</span></div>' : '')
+    + (crewInfo.count > 0 ? '<div class="jfd-row jfd-row-crew"><span class="jfd-lbl">' + _jfI('svgUser', '👥') + ' ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + (crewInfo.chips || _esc(crew)) + '</span></div>' : (crew ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgUser', '👥') + ' ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : ''))
+    + '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgMountain', '⛰️') + ' ' + _esc(_jfT('widget.journal.tripFacts.elevationGain', 'Elevation Gain')) + '</span><span class="jfd-val">' + (elev != null ? '+' + elev + ' m' : '—') + '</span></div>'
     + lunarRow
     + '</div>';
 
@@ -1809,7 +1814,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   }
 
   if (wpList.length) {
-    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🧭 ' + _esc(_jfT('widget.journal.route.waypoints', 'Route & Waypoints')) + '</span><span class="jfd-chip">' + wpList.length + ' ' + _esc(_jfT('widget.journal.route.points', 'points')) + '</span></div>'
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgRoute', '🧭') + '</span> ' + _esc(_jfT('widget.journal.route.waypoints', 'Route & Waypoints')) + '</span><span class="jfd-chip">' + wpList.length + ' ' + _esc(_jfT('widget.journal.route.points', 'points')) + '</span></div>'
       + (mapSvg || '')
       + '<div class="jfd-wp-list">';
     for (var wi = 0; wi < wpList.length; wi++) {
@@ -1819,12 +1824,12 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   }
 
   if (cur && (cond || temp || wind || rain)) {
-    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🌤️ ' + _esc(_jfT('widget.journal.weather.title', 'Weather')) + '</span>'
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgCloudSun', '🌤️') + '</span> ' + _esc(_jfT('widget.journal.weather.title', 'Weather')) + '</span>'
       + (temp ? '<span class="jfd-chip jfd-chip-cyan">' + _esc(temp) + '</span>' : '') + '</div>'
-      + (cond ? '<div class="jfd-row"><span class="jfd-lbl">📊 ' + _esc(_jfT('widget.journal.weather.conditions', 'Conditions')) + '</span><span class="jfd-val">' + _esc(cond) + '</span></div>' : '')
-      + (lo ? '<div class="jfd-row"><span class="jfd-lbl">🌙 ' + _esc(_jfT('widget.journal.weather.nightLow', 'Night Low')) + '</span><span class="jfd-val">' + _esc(lo) + '</span></div>' : '')
-      + (wind ? '<div class="jfd-row"><span class="jfd-lbl">💨 ' + _esc(_jfT('widget.journal.weather.wind', 'Wind')) + '</span><span class="jfd-val">' + _esc(wind) + '</span></div>' : '')
-      + (rain ? '<div class="jfd-row"><span class="jfd-lbl">🌧️ ' + _esc(_jfT('widget.journal.weather.precip', 'Precip')) + '</span><span class="jfd-val">' + _esc(rain) + '</span></div>' : '')
+      + (cond ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgCloud', '📊') + ' ' + _esc(_jfT('widget.journal.weather.conditions', 'Conditions')) + '</span><span class="jfd-val">' + _esc(cond) + '</span></div>' : '')
+      + (lo ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgMoon', '🌙') + ' ' + _esc(_jfT('widget.journal.weather.nightLow', 'Night Low')) + '</span><span class="jfd-val">' + _esc(lo) + '</span></div>' : '')
+      + (wind ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgWind', '💨') + ' ' + _esc(_jfT('widget.journal.weather.wind', 'Wind')) + '</span><span class="jfd-val">' + _esc(wind) + '</span></div>' : '')
+      + (rain ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgCloudRain', '🌧️') + ' ' + _esc(_jfT('widget.journal.weather.precip', 'Precip')) + '</span><span class="jfd-val">' + _esc(rain) + '</span></div>' : '')
       + (advHtml ? '<div class="jfd-adv-list">' + advHtml + '</div>' : '')
       + '</div>';
   }
@@ -2158,7 +2163,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
           + '</div>';
       }
     }
-    html += _collapsibleCard('forecast', _jfT('widget.journal.forecastByDay.title', '🌤️ Forecast by Day'), _fcCount ? (_fcCount + ' ' + (_fcCount === 1 ? _jfT('common.dayLower', 'day') : _jfT('common.daysLower', 'days'))) : _jfT('common.forecast', 'Forecast'), _fcBody);
+    html += _collapsibleCard('forecast', '<span aria-hidden="true">' + _jfI('svgForecast', '🌤️') + '</span> ' + _jfT('widget.journal.forecastByDay.title', 'Forecast by Day'), _fcCount ? (_fcCount + ' ' + (_fcCount === 1 ? _jfT('common.dayLower', 'day') : _jfT('common.daysLower', 'days'))) : _jfT('common.forecast', 'Forecast'), _fcBody);
   }
 
   // Pitch Guide (pitch plugin): prefers the archived pitch snapshot
@@ -2211,7 +2216,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       if (_pTmp != null) _pChips += '<span class="jfc-cond-chip" ' + _tempChipStyle(_pTmp) + '>🌡️ ' + _esc(String(_pTmp)) + '°C</span>';
       if (_pChips) _pitchBody += '<div class="jfc-cond-row">' + _pChips + '</div>';
     }
-    html += _collapsibleCard('pitch', '⛺ Pitch Guide', 'Campsite quality', _pitchBody);
+    html += _collapsibleCard('pitch', '<span aria-hidden="true">' + _jfI('svgCamp', '⛺') + '</span> Pitch Guide', 'Campsite quality', _pitchBody);
   }
 
   // TRIP RECORDS (user request: "it would be nice having records … time spent in
@@ -2334,7 +2339,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       var _achChip = _achTrip.length
         ? _achTrip.length + ' ' + _jfT('widget.journal.ach.onTrip', 'on this trip')
         : '';
-      html += _collapsibleCard('achievements', '🎖️ ' + _jfT('widget.journal.ach.title', 'Achievements'), _achChip, _achBody);
+      html += _collapsibleCard('achievements', '<span aria-hidden="true">' + _jfI('svgTrophy', '🎖️') + '</span> ' + _jfT('widget.journal.ach.title', 'Achievements'), _achChip, _achBody);
     }
   }
 
@@ -2475,8 +2480,8 @@ function _jfBuildGearTab(trip, mp) {
     } catch (_) { /* no pack state (historic trip, pre-boot) → the honest empty card */ }
   }
   if (!Array.isArray(list) || !list.length) {
-    return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">'
-      + _esc(_jfT('widget.journal.gear.title', '🎒 Gear Packed')) + '</span></div>'
+    return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgBox', '🎒') + '</span> '
+      + _esc(_jfT('widget.journal.gear.title', 'Gear Packed')) + '</span></div>'
       + '<div class="jfd-empty">' + _esc(_jfT('widget.journal.gear.empty', 'No gear list recorded for this trip.')) + '</div></div>';
   }
   var checklist = mp.checklist || trip.checklist || null;
@@ -3093,7 +3098,7 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
       '</div>';
   }
   if (hasData) {
-    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">💧 ' + _esc(_jfT('widget.journal.hnp.title', 'Hydration & Nutrition')) + '</span></div>';
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgCloudRain', '💧') + '</span> ' + _esc(_jfT('widget.journal.hnp.title', 'Hydration & Nutrition')) + '</span></div>';
     html += metricRows;
     if (notes !== '') {
       html += '<div class="jfd-row"><span class="jfd-lbl">📝 ' + _esc(_jfT('widget.journal.hnp.notes', 'Notes')) + '</span><span class="jfd-val">' + _esc(notes) + '</span></div>';
@@ -3451,7 +3456,7 @@ function mountJournalFull(slotEl, props) {
     '<!-- Header with Active Day & Progress Badge -->' +
     '<div class="jf-header">' +
       '<div class="jf-header-left">' +
-        '<span class="emoji">📓</span>' +
+        '<span class="emoji" aria-hidden="true">' + _jfI('svgBook', '📓') + '</span>' +
         '<h3 class="title">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripJournalCompanion', 'Trip Journal Companion')) || 'Trip Journal Companion')) + '</h3>' +
       '</div>' +
       '<div style="display:flex; gap:6px; align-items:center;">' +
@@ -3481,7 +3486,7 @@ function mountJournalFull(slotEl, props) {
     html += '<button type="button" class="jf-sec-pill ' + (item.done ? 'done' : '') + '" data-jump-sec="' + item.id + '">' +
       '<span class="jf-sec-pill-dot" style="background:' + item.chroma + ';"></span>' +
       '<span>' + item.num + '. ' + item.label + '</span>' +
-      (item.done ? '<span>✓</span>' : '') +
+      (item.done ? '<span aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span>' : '') +
       '</button>';
   }
 
@@ -3492,7 +3497,7 @@ function mountJournalFull(slotEl, props) {
     '<div class="jf-grid">' +
       '<div class="jf-stat-card"><div class="jf-stat-lbl">Rating / Mood</div><div class="jf-stat-val accent">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + _esc(dayData.mood || 'Not set') + '</div></div>' +
       '<div class="jf-stat-card"><div class="jf-stat-lbl">Distance & Elev</div><div class="jf-stat-val green">' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '</div></div>' +
-      (_gearOn !== false ? '<div class="jf-stat-card"><div class="jf-stat-lbl">Gear Delta</div><div class="jf-stat-val ' + (deltaVal ? 'amber' : '') + '">' + (deltaVal ? '⚠️ ' + deltaVal : 'On Plan') + '</div></div>' : '') +
+      (_gearOn !== false ? '<div class="jf-stat-card"><div class="jf-stat-lbl">Gear Delta</div><div class="jf-stat-val ' + (deltaVal ? 'amber' : '') + '">' + (deltaVal ? _jfI('svgAlert', '⚠️') + ' ' + deltaVal : 'On Plan') + '</div></div>' : '') +
       '<div class="jf-stat-card"><div class="jf-stat-lbl">Hydration</div><div class="jf-stat-val green">' + (waterNum != null ? waterNum + ' L' : '--') + (electroNum != null ? ' (' + electroNum + ' tabs)' : '') + '</div></div>' +
       '<div class="jf-stat-card"><div class="jf-stat-lbl">Nutrition</div><div class="jf-stat-val orange">' + (calNum != null ? calNum + ' kcal' : '--') + (protNum != null ? ' · ' + protNum + ' g' : '') + (foodNum != null ? ' · ' + foodNum + ' kg' : '') + '</div></div>' +
     '</div>' +
@@ -3507,7 +3512,7 @@ function mountJournalFull(slotEl, props) {
     for (var mIdx = 0; mIdx < moments.length; mIdx++) {
       var m = moments[mIdx];
       html += '<div class="jf-moment-row">' +
-        '<span>' + _esc(m.icon || '📍') + ' ' + _esc(m.text || '') + _jfMomentMeta(m) + '</span>' +
+        '<span>' + _esc(m.icon || '') + ' ' + _esc(m.text || '') + _jfMomentMeta(m) + '</span>' +
         '<span class="jf-moment-time">' + _esc(m.time || '') + '</span>' +
         '</div>';
     }
@@ -3526,8 +3531,8 @@ function mountJournalFull(slotEl, props) {
   // affordance).
   html += '<!-- Companion Actions -->' +
     '<div class="jf-actions jf-actions-row">' +
-      '<button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary">📋 Copy to Clipboard</button>' +
-      '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 Export journal</button>' +
+      '<button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary"><span aria-hidden="true">' + _jfI('svgCopy', '📋') + '</span> Copy to Clipboard</button>' +
+      '<button type="button" class="jf-export-btn" id="jf-export-btn"><span aria-hidden="true">' + _jfI('svgExport', '📤') + '</span> Export journal</button>' +
     '</div>' +
     '</div>';
 
@@ -3552,22 +3557,22 @@ function mountJournalFull(slotEl, props) {
     var copyBtn = slotEl.querySelector('[data-jf-action="copy-day-summary"]');
     if (copyBtn && copyBtn.addEventListener) {
       copyBtn.addEventListener('click', function () {
-        var text = '📓 ' + (state.tripName ? state.tripName + ' — ' : '') + activeDayKey + ' Summary\n' +
+        var text = (state.tripName ? state.tripName + ' — ' : '') + activeDayKey + ' Summary\n' +
           '• Rating / Vibe: ' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + (dayData.mood || 'Not set') + '\n' +
           '• Distance & Elev: ' + (distNum != null ? distNum + ' km, +' + (elevNum || 0) + 'm' : 'Not set') + '\n' +
           '• Gear Weight Delta: ' + (deltaVal || 'On Plan') + '\n' +
           '• Water & Electrolytes: ' + (waterNum != null ? waterNum + ' L' : 'Not set') + (electroNum != null ? ' (' + electroNum + ' tabs)' : '') + '\n' +
           '• Key Moments (' + moments.length + '):\n' +
-          (moments.length > 0 ? moments.map(function (m) { return '  - ' + (m.icon || '📍') + ' ' + m.text + ' (' + (m.time || '') + ')'; }).join('\n') : '  - None logged') + '\n' +
+          (moments.length > 0 ? moments.map(function (m) { return '  - ' + (m.icon || '') + ' ' + m.text + ' (' + (m.time || '') + ')'; }).join('\n') : '  - None logged') + '\n' +
           (notes ? '• Notes: ' + notes + '\n' : '');
 
         function _ok() {
-          copyBtn.textContent = '✓ Summary Copied!';
-          setTimeout(function () { copyBtn.textContent = '📋 Copy to Clipboard'; }, 1800);
+          copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span> Summary Copied!';
+          setTimeout(function () { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgCopy', '📋') + '</span> Copy to Clipboard'; }, 1800);
         }
         function _fail() {
-          copyBtn.textContent = '✕ Copy failed';
-          setTimeout(function () { copyBtn.textContent = '📋 Copy to Clipboard'; }, 1800);
+          copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgAlert', '✕') + '</span> Copy failed';
+          setTimeout(function () { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgCopy', '📋') + '</span> Copy to Clipboard'; }, 1800);
         }
 
         if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -4211,7 +4216,7 @@ function _jfExportTripPackPdf(state, trip) {
       if (opened) {
         try {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info');
+            window.globalShowToast('Use the print dialog to save as PDF.', 'info');
           }
         } catch (_) {}
         return true;
@@ -4230,7 +4235,7 @@ function _jfExportJournalPdf(state, trip) {
       if (opened) {
         try {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info');
+            window.globalShowToast('Use the print dialog to save as PDF.', 'info');
           }
         } catch (_) {}
         return true;
