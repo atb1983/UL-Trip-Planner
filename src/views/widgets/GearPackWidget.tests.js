@@ -7297,9 +7297,13 @@ async function runTests() {
     // with a poorer row than the pack it was opened from — and it is rendered
     // only for a row that HAS a category, so the glyph never claims a fact the
     // row does not also state in words beside it.
+    // The mark is the shared Backpack stroke icon (taxonomy → svgBox), with the
+    // emoji only as the early-boot fallback — the same `_catIcon` the pack rows
+    // draw, so this row cannot keep an emoji the pack no longer draws.
+    const bpGhostIco = (sbRender.sandbox.window.UL_ICONS || {}).svgBox || '🎒';
     t.assert((rowsHtml.match(/class="gw-ghost-item-ico"/g) || []).length === 2
-      && /<span class="gw-ghost-item-ico" aria-hidden="true">🎒<\/span><span class="gw-ghost-item-name">Daypack/.test(rowsHtml),
-      'each row leads with its category glyph (Backpack → 🎒) — the same _catIcon the pack rows use');
+      && rowsHtml.indexOf('<span class="gw-ghost-item-ico" aria-hidden="true">' + bpGhostIco + '</span><span class="gw-ghost-item-name">Daypack') !== -1,
+      'each row leads with its category glyph — the same _catIcon the pack rows use (stroke SVG, emoji only as its fallback)');
     const rowsNoCat = sbRender.sandbox._gpGhostSummaryHtml(
       [{ name: 'Mystery Item', wt: 10 }],
       { canCreateCloset: false, t: (k, fb) => fb });
@@ -15952,8 +15956,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(bpTab > slot._innerHTML.indexOf('data-gp-filter-cat="all"') &&
       bpTab < slot._innerHTML.indexOf('data-gp-filter-cat="Clothing"'),
       'and the Backpack tab comes FIRST, right after All Categories');
-    t.assert(slot._innerHTML.indexOf('🎒 Backpack') !== -1,
-      'the tab carries the pack icon (the taxonomy has no Backpack entry)');
+    // Backpack gets the same shared stroke mark as every other tab; its emoji
+    // is DATA (baked into `storageId`) and is only the early-boot fallback.
+    const bpTabIco = (sb.sandbox.window.UL_ICONS || {}).svgBox || '🎒';
+    t.assert(slot._innerHTML.indexOf(bpTabIco + ' Backpack') !== -1,
+      'the tab carries the pack icon — the shared stroke mark, emoji only as its fallback');
 
     // Category tab filtering click
     const shelterTab = {

@@ -1403,8 +1403,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       if (g && g.cat) {
         try { gIco = _catIcon(g.cat) || ''; } catch (_) { gIco = ''; }
       }
+      // NOT `_esc(gIco)`: the mark is app-owned markup from the icon registry
+      // (`_catIcon` → a stroke SVG), not user text, so escaping it printed the
+      // tag source. Only the user-controlled fields beside it are escaped.
       return '<li class="gw-ghost-item">' +
-        (gIco ? '<span class="gw-ghost-item-ico" aria-hidden="true">' + _esc(gIco) + '</span>' : '') +
+        (gIco ? '<span class="gw-ghost-item-ico" aria-hidden="true">' + gIco + '</span>' : '') +
         '<span class="gw-ghost-item-name">' + _esc(gName) + '</span>' +
         (g && g.cat ? '<span class="gw-ghost-item-cat">' + _esc(g.cat) + '</span>' : '') +
         '<span class="gw-ghost-item-wt">' + (g && g.wt ? _fmtWt(g.wt) : '--') + '</span>' +
