@@ -3194,15 +3194,27 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
               ghostBtn.addEventListener('click', function () { _openGhostSummary(); });
             }
           } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
-          // …and the mode-delta chip, which is now the ONLY door onto the
-          // strategy comparison (user request: combine it with the advice
-          // card's "Compare both lists"). Re-bound with the markup for the same
-          // reason the ghost row is: this card is rebuilt whenever its numbers
-          // move, and a handler on the previous node leaves a dead control.
+          // …and the mode-delta chip: compare door, and in Recommended mode a CTA
+          // to switch to Ultralight (same comparison, actionable). Re-bound with
+          // the markup because this card is rebuilt whenever its numbers move.
           try {
             var compareChip = bpEl.querySelector ? bpEl.querySelector('[data-gp-compare]') : null;
             if (compareChip && compareChip.addEventListener) {
               compareChip.addEventListener('click', function () { _openStrategyCompare(); });
+            }
+            var switchBtn = bpEl.querySelector ? bpEl.querySelector('[data-gp-switch-mode="ultralight"]') : null;
+            if (switchBtn && switchBtn.addEventListener) {
+              switchBtn.addEventListener('click', function (ev) {
+                try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+                try {
+                  if (!_gpApplyStrategyFromAdvice('ultralight')) {
+                    _setGearMode('ultralight');
+                    _gpRefreshEditModalCompanions();
+                  }
+                } catch (_) {
+                  try { _setGearMode('ultralight'); } catch (_) {}
+                }
+              });
             }
           } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
         }
