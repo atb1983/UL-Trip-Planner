@@ -1709,11 +1709,10 @@
   border: none;
   border-radius: 0;
   padding: 0;
-  margin-left: auto;
   flex: 0 0 auto;
 }
 .gc-group-hdr .gc-group-count::before { content: '· '; }
-.gc-group-hdr .gc-add-in-group { flex: 0 0 auto; }
+.gc-group-hdr .gc-add-in-group { flex: 0 0 auto; margin-left: auto; }
 .gc-group-row td { padding: 0 !important; }
 .gc-group-row:hover td { background: transparent !important; box-shadow: none !important; }
 .gc-table tbody tr.gc-group-row:nth-child(even) { background: transparent; }
@@ -1750,18 +1749,14 @@
 }
 .gc-group-hdr-in > .gc-group-count,
 .gc-group-hdr-in > .gc-add-in-group { margin-left: 0 !important; }
-/* The table's header cell expresses the same right-aligned pair through its
-   inline-flex wrapper: the wrapper fills the band and the count's auto margin
-   swallows the free space, so the label stays where it is while both controls
-   land flush right (cell side padding still keeps them off the card edge).
-   CSS only — the one-row markup contract above is untouched — and scoped to
-   the cell, because the wrapper is where the table's row alignment lives.
-   `flex: 0 0 auto` keeps the two controls from being squeezed out of shape
-   while a long label wraps at narrow widths. */
+/* The table's header cell expresses the same row: the wrapper fills the band
+   and the add button's auto margin pushes it to the far right edge, while the
+   count stays beside the label. Scoped to the cell where the table's row
+   alignment lives. */
 .gc-group-hdr-cell .gc-group-hdr-in { width: 100%; }
 .gc-group-hdr-cell .gc-group-hdr-in > .gc-group-count,
 .gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group { flex: 0 0 auto; }
-.gc-group-hdr-cell .gc-group-hdr-in > .gc-group-count { margin-left: auto !important; }
+.gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group { margin-left: auto !important; }
 /* Same depth ladder for the table view's header rows. */
 /* Same ladder in the table: 40px / 76px from the cell edge, plus a hairline
    rail. The `td` qualifier is load-bearing: `.gc-group-row td.gc-group-hdr-cell`
