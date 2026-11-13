@@ -3186,8 +3186,8 @@ async function runTests() {
     // (d) Ribbon Apply label names the resolved hour (mockup: Lock Start).
     const shiftBtn = slot2.querySelector('#tp-act-shift');
     (shiftBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
-    t.assert(slot2._innerHTML.includes('⚡ Lock Start 06:00'),
-      'ribbon Apply button locks the resolved hour (⚡ Lock Start 06:00)');
+    t.assert(slot2._innerHTML.includes('Lock Start 06:00'),
+      'ribbon Apply button locks the resolved hour (Lock Start 06:00)');
   });
 
   // ── Camp Wind: the cell must state the PEAK the trip camps in ──────────

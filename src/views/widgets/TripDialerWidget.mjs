@@ -1868,7 +1868,7 @@ function _buildDepartureRibbon(wData, locale, cmp) {
     ? _t(locale, 'dashboard.widget.tripDialer.compare.nodata', 'No data')
     : (cmp.recRain <= 0 ? _t(locale, 'dashboard.widget.tripDialer.compare.clear', 'Clear Skies') : Math.round(cmp.recRain) + '% Rain');
   return '<div class="tp-ribbon">'
-    + '<div class="tp-ribbon-head"><span>' + _t(locale, 'dashboard.widget.tripDialer.ribbon.title', '⚡ 12-Hour Weather Window') + '</span>'
+    + '<div class="tp-ribbon-head"><span><span aria-hidden="true">' + _tpI('svgBolt', _tpI('svgSparkle', '⚡')) + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.ribbon.title', '12-Hour Weather Window') + '</span>'
     + '<span class="tp-ribbon-delta">' + _esc(_t(locale, 'dashboard.widget.tripDialer.ribbon.delta', 'Clear window: {time}', { time: padHour(cmp.recHour) })) + ' · ' + _esc(recRainTxt) + '</span></div>'
     + '<div class="tp-ribbon-slots">' + slots + '</div>'
     + '</div>';
@@ -2638,13 +2638,13 @@ function _pushSkyOpportunities(locale, draft, wData, sugs) {
             when = at.toLocaleTimeString(locale === 'es' ? 'es-ES' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
           } catch (_) { when = ''; }
           sugs.push({
-            cls: 'tp-sug-succ tp-tint-teal', icon: '🛰️', id: 'tp-sug-starlink',
+            cls: 'tp-sug-succ tp-tint-teal', icon: _tpI('svgRadio', _tpI('svgSignal', '🛰️')), id: 'tp-sug-starlink',
             title: _t(locale, 'widget.insights.adv.satellitePass', 'Starlink pass tonight {n}', { n: when ? '· ' + when : '' }),
             html: _t(locale, 'widget.insights.adv.satellitePassSub',
               '{n} passes predicted. Look up after dusk — trains of satellites may be visible.',
               { n: passes.length }),
             actionCls: 'tp-btn-action tp-btn-sec',
-            actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCelestial', '🔭 Sky Outlook'),
+            actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCelestial', 'Sky Outlook'),
             actionId: 'tp-act-starlink',
             dismissId: 'tp-dsm-starlink', rule: 'starlink_pass', weight: 38
           });
@@ -2669,11 +2669,11 @@ function _pushSkyOpportunities(locale, draft, wData, sugs) {
         }
         if (bal) {
           sugs.push({
-            cls: 'tp-sug-succ tp-tint-teal', icon: bal.icon || '☁️', id: 'tp-sug-balanced-light',
+            cls: 'tp-sug-succ tp-tint-teal', icon: _tpGlyphSvg(bal.icon) || _tpI('svgCloudSun', '☁️'), id: 'tp-sug-balanced-light',
             title: bal.badge || _t(locale, 'widget.insights.opp.badge.balanced', 'Balanced Light'),
-            html: bal.title + (bal.sub ? ' — ' + bal.sub : ''),
+            html: _esc(bal.title || '') + (bal.sub ? ' — ' + _esc(bal.sub) : ''),
             actionCls: 'tp-btn-action tp-btn-sec',
-            actionLabel: _t(locale, 'dashboard.widget.tripDialer.actForecast', '🌤️ View Forecast'),
+            actionLabel: _t(locale, 'dashboard.widget.tripDialer.actForecast', 'View Forecast'),
             actionId: 'tp-act-balanced-light',
             dismissId: 'tp-dsm-balanced-light', rule: 'balanced_light', weight: 42
           });
@@ -2905,12 +2905,12 @@ function buildDashboardSuggestions(locale, draft, opts) {
       try { dashMeals = mealPlanBrief(draftHere); } catch (_) { dashMeals = null; }
     }
     push({
-      cls: '', icon: '🧭', id: 'tp-dash-sug-draft',
+      cls: '', icon: _tpI('svgCompass', '🧭'), id: 'tp-dash-sug-draft',
       html: _draftCardHtml(locale, draftHere),
       // The press RESUMES the live trip (deployed), so the label names that
       // route rather than the planning it resumes (user request: "here it should
       // say Resume trip").
-      actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actResumeTrip', '🧭 Resume Trip'), actionId: 'tp-dash-act-draft',
+      actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actResumeTrip', 'Resume Trip'), actionId: 'tp-dash-act-draft',
       dismissId: 'tp-dash-dsm-draft', rule: 'draft_in_progress',
       weight: 50, dashRule: true, pluginId: 'system', action: 'Resume Trip'
     });
@@ -2959,10 +2959,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
     if (readFavouritesCount() === 0) {
       blockingGap = true;
       push({
-        cls: '', icon: '🌟', id: 'tp-dash-sug-fav',
+        cls: '', icon: _tpI('svgStar', _tpI('svgSparkle', '🌟')), id: 'tp-dash-sug-fav',
         html: _t(locale, 'dashboard.widget.tripDialerDash.emptyFavourites',
           'You have no favourite locations saved. Add places to build your go-to spots.'),
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddFavourite', '🌟 Add Favourite'), actionId: 'tp-dash-act-fav',
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddFavourite', 'Add Favourite'), actionId: 'tp-dash-act-fav',
         dismissId: 'tp-dash-dsm-fav', rule: 'favourites_empty',
         weight: 88, dashRule: true, pluginId: 'locations', action: 'Add Favourite'
       });
@@ -2974,10 +2974,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
     if (readSavedRoutesCount() === 0) {
       blockingGap = true;
       push({
-        cls: '', icon: '🗺️', id: 'tp-dash-sug-routes',
+        cls: '', icon: _tpI('svgMap', '🗺️'), id: 'tp-dash-sug-routes',
         html: _t(locale, 'dashboard.widget.tripDialerDash.noSavedRoutes',
           'No saved routes yet. Save routes to plan future adventures.'),
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSaveRoute', '🗺️ Save a Route'), actionId: 'tp-dash-act-routes',
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSaveRoute', 'Save a Route'), actionId: 'tp-dash-act-routes',
         dismissId: 'tp-dash-dsm-routes', rule: 'no_saved_routes',
         weight: 85, dashRule: true, pluginId: 'map', action: 'Save a Route'
       });
@@ -3035,10 +3035,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
     var ach = readAchievementCount();
     if (ach >= 3) {
       push({
-        cls: 'tp-sug-succ', icon: '🏅', id: 'tp-dash-sug-ach',
+        cls: 'tp-sug-succ', icon: _tpI('svgTrophy', '🏅'), id: 'tp-dash-sug-ach',
         html: _t(locale, 'dashboard.widget.tripDialerDash.achievementsUnlocked',
           '{n} achievements unlocked. Check your progress and what\u2019s next.', { n: ach }),
-        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewAchievements', '🏅 View Achievements'), actionId: 'tp-dash-act-ach',
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewAchievements', 'View Achievements'), actionId: 'tp-dash-act-ach',
         dismissId: 'tp-dash-dsm-ach', rule: 'achievements_unlocked',
         weight: 60, dashRule: true, pluginId: 'achievements', action: 'View Achievements'
       });
@@ -3056,13 +3056,13 @@ function buildDashboardSuggestions(locale, draft, opts) {
       if (lunarInfo && (lunarInfo.phaseName === 'New Moon' || lunarInfo.phaseName === 'Full Moon')) {
         var isNew = lunarInfo.phaseName === 'New Moon';
         push({
-          cls: 'tp-sug-succ', icon: isNew ? '✨' : '🌕', id: 'tp-dash-sug-celestial',
+          cls: 'tp-sug-succ', icon: isNew ? _tpI('svgSparkle', '✨') : _tpI('svgMoon', '🌕'), id: 'tp-dash-sug-celestial',
           html: isNew
             ? _t(locale, 'dashboard.widget.tripDialerDash.nearbyCelestialEventNew',
                 'New Moon tonight — optimal dark skies for stargazing.')
             : _t(locale, 'dashboard.widget.tripDialerDash.nearbyCelestialEventFull',
                 'Full Moon tonight — bright moonlight along the route.'),
-          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSkyOutlook', '🔭 Sky Outlook'), actionId: 'tp-dash-act-celestial',
+          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSkyOutlook', 'Sky Outlook'), actionId: 'tp-dash-act-celestial',
           dismissId: 'tp-dash-dsm-celestial', rule: 'nearby_celestial_event',
           weight: 40, dashRule: true, pluginId: 'celestial', action: 'Sky Outlook'
         });
@@ -3133,10 +3133,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
   if (!blockingGap && !isDashboardSuggestionDismissed('active_trip_inprogress')
       && liveTrip) {
     push({
-      cls: 'tp-sug-succ', icon: '🎯', id: 'tp-dash-sug-active-trip',
+      cls: 'tp-sug-succ', icon: _tpI('svgTarget', '🎯'), id: 'tp-dash-sug-active-trip',
       html: _t(locale, 'dashboard.widget.tripDialerDash.activeTripInProgress',
         'Your trip is live — track progress on the Active Trip surface.'),
-      actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewActiveTrip', '🎯 View Active Trip'), actionId: 'tp-dash-act-active-trip',
+      actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewActiveTrip', 'View Active Trip'), actionId: 'tp-dash-act-active-trip',
       dismissId: 'tp-dash-dsm-active-trip', rule: 'active_trip_inprogress',
       weight: 95, dashRule: true, pluginId: 'system', action: 'View Active Trip'
     });
@@ -3185,9 +3185,9 @@ function buildDashboardSuggestions(locale, draft, opts) {
         apiKeyCopy = 'Connect your OpenRouteService API key to unlock live route data.';
       }
       push({
-        cls: 'tp-tint-sky', icon: '🔑', id: 'tp-dash-sug-apikey',
+        cls: 'tp-tint-sky', icon: _tpI('svgKey', _tpI('svgSettings', '🔑')), id: 'tp-dash-sug-apikey',
         html: _t(locale, apiKeyCopyKey, apiKeyCopy),
-        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', '🔑 Connect API Key'), actionId: 'tp-dash-act-apikey',
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', 'Connect API Key'), actionId: 'tp-dash-act-apikey',
         dismissId: 'tp-dash-dsm-apikey', rule: 'api_key_missing',
         // TODO 16: for new users the missing key is the most important first
         // task — the card leads the feed above the setup-gap cards (100) and
@@ -3205,11 +3205,11 @@ function buildDashboardSuggestions(locale, draft, opts) {
     var defaultHome = readHomeLocation();
     if (defaultHome && isDefaultHomeLocation(defaultHome)) {
       push({
-        cls: 'tp-tint-sky', icon: '📍', id: 'tp-dash-sug-default-home',
+        cls: 'tp-tint-sky', icon: _tpI('svgPin', '📍'), id: 'tp-dash-sug-default-home',
         html: _t(locale, 'dashboard.widget.tripDialerDash.defaultHomeLocation',
           'Your home location is set to London by default. Update it for accurate weather, sunrise, and trip insights.'),
         actionCls: 'tp-btn-action tp-btn-sec',
-        actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actChangeLocation', '📍 Change Location'),
+        actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actChangeLocation', 'Change Location'),
         actionId: 'tp-dash-act-default-home',
         dismissId: 'tp-dash-dsm-default-home',
         rule: 'default_home_location',
@@ -3230,10 +3230,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
   if (!blockingGap && !isDashboardSuggestionDismissed('appearance_personalize')) {
     if (readAppearanceUntouched()) {
       push({
-        cls: 'tp-tint-slate', icon: '🎨', id: 'tp-dash-sug-appearance',
+        cls: 'tp-tint-slate', icon: _tpI('svgPalette', _tpI('svgSettings', '🎨')), id: 'tp-dash-sug-appearance',
         html: _t(locale, 'dashboard.widget.tripDialerDash.appearancePersonalize',
           'Make it yours — pick a color tint or backdrop to personalize the dashboard.'),
-        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAppearance', '🎨 Customize Look'), actionId: 'tp-dash-act-appearance',
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAppearance', 'Customize Look'), actionId: 'tp-dash-act-appearance',
         dismissId: 'tp-dash-dsm-appearance', rule: 'appearance_personalize',
         weight: 70, dashRule: true, pluginId: 'system', action: 'Customize Look'
       });
@@ -3261,10 +3261,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
           // render time because the click cannot re-scan the forecast.
           setPendingWeatherWindow(winSpan);
           push({
-            cls: 'tp-sug-succ', icon: '⏱️', id: 'tp-dash-sug-weather-window',
+            cls: 'tp-sug-succ', icon: _tpI('svgClock', '⏱️'), id: 'tp-dash-sug-weather-window',
             html: _t(locale, 'dashboard.widget.tripDialerDash.weatherWindow',
               'Clear weather window in ~{h}h — ideal for planning your trip start.', { h: winSpan.startOffset }),
-            actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actWeatherWindow', '⏱️ Plan in the Window'), actionId: 'tp-dash-act-weather-window',
+            actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actWeatherWindow', 'Plan in the Window'), actionId: 'tp-dash-act-weather-window',
             dismissId: 'tp-dash-dsm-weather-window', rule: 'weather_planning_window',
             weight: 45, dashRule: true, pluginId: 'weather', action: 'Plan in the Window'
           });
@@ -3282,10 +3282,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
     var tripCount = readTripCount();
     if (tripCount > 0) {
       push({
-        cls: 'tp-tint-slate', icon: '📜', id: 'tp-dash-sug-history',
+        cls: 'tp-tint-slate', icon: _tpI('svgBook', '📜'), id: 'tp-dash-sug-history',
         html: _t(locale, 'dashboard.widget.tripDialerDash.tripHistory',
           'You\u2019ve completed {n} trip(s) — revisit them or plan your next adventure.', { n: tripCount }),
-        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actTripHistory', '📜 View Trip History'), actionId: 'tp-dash-act-history',
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actTripHistory', 'View Trip History'), actionId: 'tp-dash-act-history',
         dismissId: 'tp-dash-dsm-history', rule: 'trip_history',
         weight: 35, dashRule: true, pluginId: 'system', action: 'View Trip History'
       });
@@ -3304,10 +3304,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
   if (!blockingGap && !hasActiveTripInProgress()
       && !isDashboardSuggestionDismissed('all_set_ready')) {
     push({
-      cls: 'tp-sug-succ', icon: '🧭', id: 'tp-dash-sug-ready',
+      cls: 'tp-sug-succ', icon: _tpI('svgCompass', '🧭'), id: 'tp-dash-sug-ready',
       html: _t(locale, 'dashboard.widget.tripDialerDash.allSetReady',
         'Everything\u2019s ready. Plan your next adventure.'),
-      actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actPlanTrip', '🧭 Plan New Trip'), actionId: 'tp-dash-act-plan-trip',
+      actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actPlanTrip', 'Plan New Trip'), actionId: 'tp-dash-act-plan-trip',
       dismissId: 'tp-dash-dsm-ready', rule: 'all_set_ready',
       weight: 10, dashRule: true, pluginId: 'system', action: 'Plan New Trip'
     });
@@ -3328,12 +3328,12 @@ function buildDashboardSuggestions(locale, draft, opts) {
     var hiddenCount = sugs.length - DASH_SUGGESTION_CAP;
     sugs = sugs.slice(0, DASH_SUGGESTION_CAP);
     sugs.push({
-      cls: 'tp-tint-slate', icon: '➕', id: 'tp-dash-sug-more',
+      cls: 'tp-tint-slate', icon: _tpI('svgPlus', '➕'), id: 'tp-dash-sug-more',
       html: _t(locale, 'dashboard.widget.tripDialerDash.moreItems',
         '{n} more setup items are queued — work through them a few at a time.',
         { n: hiddenCount }),
       actionCls: 'tp-btn-action tp-btn-sec',
-      actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actReviewAll', '⚙️ Review Preferences'),
+      actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actReviewAll', 'Review Preferences'),
       actionId: 'tp-dash-act-more',
       dismissId: 'tp-dash-dsm-more', rule: 'more_items',
       weight: 1, dashRule: true, pluginId: 'system', action: 'Review Preferences'
@@ -3725,11 +3725,11 @@ function mountTripDialerWidget(slotEl, props) {
     // computed once above for both the countdown label + this suggestion)
     if (startPassed && !isSuggestionDismissed('start_time_passed')) {
       sugs.push({
-        cls: 'tp-sug-warn', icon: '⏰', id: 'tp-sug-start-passed',
+        cls: 'tp-sug-warn', icon: _tpI('svgClock', '⏰'), id: 'tp-sug-start-passed',
         title: _t(locale, 'dashboard.widget.tripDialer.titleStartPassed', 'Departure Time Passed'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugStartPassed',
           'Trip start time has passed. Update your start date to continue.'),
-        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actUpdateStart', '⏰ Update Start'), actionId: 'tp-act-update-start',
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actUpdateStart', 'Update Start'), actionId: 'tp-act-update-start',
         dismissId: 'tp-dsm-start-passed', rule: 'start_time_passed'
       });
     }
@@ -3759,7 +3759,7 @@ function mountTripDialerWidget(slotEl, props) {
         // ⚡ Shift comparison stays available as the secondary action.
         var rainSevere = isRainSevere(rain);
         var rainSug = {
-          cls: rainSevere ? 'tp-sug-red' : 'tp-sug-warn', icon: '🌤️', id: 'tp-sug-weather',
+          cls: rainSevere ? 'tp-sug-red' : 'tp-sug-warn', icon: _tpI('svgCloudSun', '🌤️'), id: 'tp-sug-weather',
           title: _t(locale, 'dashboard.widget.tripDialer.titleWeatherShift', 'Weather Window Shift'),
           html: _t(locale, 'dashboard.widget.tripDialer.sugWeather',
             'Rain expected (' + Math.round(rain) + '%). Shift start or verify waterproof gear.',
@@ -3769,14 +3769,14 @@ function mountTripDialerWidget(slotEl, props) {
         };
         if (rainSevere) {
           rainSug.actionCls = 'tp-btn-action tp-btn-red';
-          rainSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', '🚩 Review Hazard');
+          rainSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', 'Review Hazard');
           rainSug.actionId = 'tp-act-rain-review';
           rainSug.action2Cls = 'tp-btn-action tp-btn-warn';
-          rainSug.action2Label = _t(locale, 'dashboard.widget.tripDialer.actShift', '⚡ Shift');
+          rainSug.action2Label = _t(locale, 'dashboard.widget.tripDialer.actShift', 'Shift');
           rainSug.action2Id = 'tp-act-shift';
         } else {
           rainSug.actionCls = 'tp-btn-action tp-btn-warn';
-          rainSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actShift', '⚡ Shift');
+          rainSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actShift', 'Shift');
           rainSug.actionId = 'tp-act-shift';
         }
         sugs.push(rainSug);
@@ -3815,7 +3815,7 @@ function mountTripDialerWidget(slotEl, props) {
         }
         var freezeSug = {
           cls: severe ? 'tp-sug-red' : 'tp-sug-warn',
-          icon: '❄️', id: 'tp-sug-freeze',
+          icon: _tpI('svgTemp', '❄️'), id: 'tp-sug-freeze',
           title: _t(locale, 'dashboard.widget.tripDialer.titleFreeze', 'Freezing Conditions'),
           html: hasGear
             ? _t(locale, 'dashboard.widget.tripDialer.sugFreeze',
@@ -3828,16 +3828,16 @@ function mountTripDialerWidget(slotEl, props) {
         };
         if (severe) {
           freezeSug.actionCls = 'tp-btn-action tp-btn-red';
-          freezeSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', '🚩 Review Hazard');
+          freezeSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', 'Review Hazard');
           freezeSug.actionId = 'tp-act-freeze-review';
           freezeSug.action2Cls = 'tp-btn-ghost';
           freezeSug.action2Label = hasGear
-            ? _t(locale, 'dashboard.widget.tripDialer.actGear', '🎒 Check Gear')
+            ? _t(locale, 'dashboard.widget.tripDialer.actGear', 'Check Gear')
             : _t(locale, 'dashboard.widget.tripDialer.actOk', 'OK');
           freezeSug.action2Id = hasGear ? 'tp-act-gear' : 'tp-act-freeze-ok';
         } else {
           freezeSug.actionCls = hasGear ? 'tp-btn-action tp-btn-warn' : 'tp-btn-action tp-btn-sec';
-          freezeSug.actionLabel = hasGear ? _t(locale, 'dashboard.widget.tripDialer.actGear', '🎒 Check Gear') : _t(locale, 'dashboard.widget.tripDialer.actOk', 'OK');
+          freezeSug.actionLabel = hasGear ? _t(locale, 'dashboard.widget.tripDialer.actGear', 'Check Gear') : _t(locale, 'dashboard.widget.tripDialer.actOk', 'OK');
           freezeSug.actionId = hasGear ? 'tp-act-gear' : 'tp-act-freeze-ok';
           freezeSug.action2Cls = hasGear ? 'tp-btn-ghost' : '';
           freezeSug.action2Label = hasGear ? _t(locale, 'dashboard.widget.tripDialer.actOk', 'OK') : '';
@@ -3874,7 +3874,7 @@ function mountTripDialerWidget(slotEl, props) {
         var heatGrade = dialerWindowGradedSeverity(draft, _heatPeak && _heatPeak.whenMs, heatSevere);
         heatSevere = heatGrade.severe;
         var heatSug = {
-          cls: heatSevere ? 'tp-sug-red' : 'tp-sug-warn', icon: '☀️', id: 'tp-sug-heat',
+          cls: heatSevere ? 'tp-sug-red' : 'tp-sug-warn', icon: _tpI('svgSun', _tpI('svgCloudSun', '☀️')), id: 'tp-sug-heat',
           title: _t(locale, 'dashboard.widget.tripDialer.titleHeat', 'High Heat Alert'),
           html: (hasHydration
             ? _t(locale, 'dashboard.widget.tripDialer.sugHeat',
@@ -3887,16 +3887,16 @@ function mountTripDialerWidget(slotEl, props) {
         };
         if (heatSevere) {
           heatSug.actionCls = 'tp-btn-action tp-btn-red';
-          heatSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', '🚩 Review Hazard');
+          heatSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', 'Review Hazard');
           heatSug.actionId = 'tp-act-heat-review';
           if (hasHydration) {
             heatSug.action2Cls = 'tp-btn-action tp-btn-warn';
-            heatSug.action2Label = _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration');
+            heatSug.action2Label = _t(locale, 'dashboard.widget.tripDialer.actHydration', 'Hydration');
             heatSug.action2Id = 'tp-act-hydrate';
           }
         } else {
           heatSug.actionCls = hasHydration ? 'tp-btn-action tp-btn-warn' : '';
-          heatSug.actionLabel = hasHydration ? _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration') : '';
+          heatSug.actionLabel = hasHydration ? _t(locale, 'dashboard.widget.tripDialer.actHydration', 'Hydration') : '';
           // Dedicated id (NOT tp-act-water, which belongs to the active-phase
           // water_refill rule): each rule's action dismisses ITS OWN rule.
           heatSug.actionId = hasHydration ? 'tp-act-hydrate' : '';
@@ -3918,12 +3918,12 @@ function mountTripDialerWidget(slotEl, props) {
           var _scoreInfo = window.atComputeTripScore(_scoreDraft);
           if (_scoreInfo && typeof _scoreInfo.score === 'number' && _scoreInfo.score < 60) {
             sugs.push({
-              cls: 'tp-sug-warn', icon: '⚠️', id: 'tp-sug-score',
+              cls: 'tp-sug-warn', icon: _tpI('svgAlert', '⚠️'), id: 'tp-sug-score',
               title: _t(locale, 'dashboard.widget.tripDialer.titleScore', 'Challenging Conditions'),
               html: _t(locale, 'dashboard.widget.tripDialer.sugScoreHazard',
                 'Trip score ' + _scoreInfo.score + '/100 — challenging conditions. Consider a different day or route.',
                 { score: _scoreInfo.score }),
-              actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actAdjust', '🔄 Adjust'), actionId: 'tp-act-adjust',
+              actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actAdjust', 'Adjust'), actionId: 'tp-act-adjust',
               dismissId: 'tp-dsm-score', rule: 'score_hazard'
             });
           }
@@ -3948,12 +3948,12 @@ function mountTripDialerWidget(slotEl, props) {
             var _isTactical = _topOpp.type === 'tactical_shift';
             sugs.push({
               cls: _isTactical ? 'tp-sug-warn tp-tint-amber' : 'tp-sug-succ tp-tint-teal',
-              icon: _topOpp.icon || '⚡',
+              icon: _tpGlyphSvg(_topOpp.icon) || _tpI('svgBolt', _tpI('svgSparkle', '⚡')),
               id: 'tp-sug-opportunity',
               title: _topOpp.badge || (_isTactical ? 'Tactical Shift' : 'Prime Opportunity'),
-              html: (_topOpp.windowLabel ? '\uD83D\uDD57 ' + _topOpp.windowLabel + ' — ' : '') + _topOpp.title + (_topOpp.sub ? ' — ' + _topOpp.sub : ''),
+              html: (_topOpp.windowLabel ? '<span aria-hidden="true">' + _tpI('svgClock', '🕗') + '</span> ' + _esc(_topOpp.windowLabel) + ' — ' : '') + _esc(_topOpp.title || '') + (_topOpp.sub ? ' — ' + _esc(_topOpp.sub) : ''),
               actionCls: _isTactical ? 'tp-btn-action tp-btn-warn' : 'tp-btn-action tp-btn-succ',
-              actionLabel: _t(locale, 'dashboard.widget.tripDialer.actInsights', '🔍 View Insights'),
+              actionLabel: _t(locale, 'dashboard.widget.tripDialer.actInsights', 'View Insights'),
               actionId: 'tp-act-insights',
               dismissId: 'tp-dsm-opportunity',
               rule: 'prime_opportunity',
@@ -3986,14 +3986,14 @@ function mountTripDialerWidget(slotEl, props) {
         }
         sugs.push({
           cls: isHigh ? 'tp-sug-warn' : 'tp-tint-slate',
-          icon: isHigh ? '⚠️' : '📝',
+          icon: isHigh ? _tpI('svgAlert', '⚠️') : _tpI('svgNote', _tpI('svgBook', '📝')),
           id: 'tp-sug-notes-prio',
           title: isHigh
             ? _t(locale, 'dashboard.widget.tripDialer.titlePriorityNotesHigh', 'Important Notes')
             : _t(locale, 'dashboard.widget.tripDialer.titlePriorityNotesMed', 'Pending Notes'),
           html: pText,
           actionCls: isHigh ? 'tp-btn-action tp-btn-warn' : 'tp-btn-action tp-btn-sec',
-          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewNotes', '📝 Review Notes'),
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewNotes', 'Review Notes'),
           actionId: 'tp-act-review-notes',
           dismissId: 'tp-dsm-notes-prio',
           rule: 'priority_notes',
@@ -4008,12 +4008,12 @@ function mountTripDialerWidget(slotEl, props) {
     var isQuickTrip = !!(draft && typeof draft.durationDays === 'number' && draft.durationDays < 0.2);
     if (!isSuggestionDismissed('pre_trip_check') && !isQuickTrip) {
       sugs.push({
-        cls: 'tp-tint-slate', icon: '📋', id: 'tp-sug-docs',
+        cls: 'tp-tint-slate', icon: _tpI('svgBook', '📋'), id: 'tp-sug-docs',
         title: _t(locale, 'dashboard.widget.tripDialer.titlePreTrip', 'Pre-Trip Preparation'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugPreTripCheck',
           'Before you start: check documentation, permits/visa, and grab a physical map for offline use.'),
         actionCls: 'tp-btn-action tp-btn-sec',
-        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actAddToNotes', '📝 Add to My notes'),
+        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actAddToNotes', 'Add to My notes'),
         actionId: 'tp-act-docs',
         dismissId: 'tp-dsm-docs', rule: 'pre_trip_check'
       });
@@ -4041,7 +4041,7 @@ function mountTripDialerWidget(slotEl, props) {
         var mealKcal = Math.max(0, Math.round(Number(mealBrief.kcalPerDay) || 0));
         sugs.push({
           // LOGISTICS, never a hazard: a missing meal plan is not a safety event.
-          cls: 'tp-tint-navy', icon: '🍱', id: 'tp-sug-meals',
+          cls: 'tp-tint-navy', icon: _tpI('svgMeal', '🍱'), id: 'tp-sug-meals',
           title: _t(locale, 'dashboard.widget.tripDialer.titleMealPlan', 'Meals & Water'),
           // An EMPTY plan says what to do, not "0 servings · 0%" (a measured
           // shortfall over a step never taken). The partial case keeps the
@@ -4053,7 +4053,7 @@ function mountTripDialerWidget(slotEl, props) {
               'Meals aren’t planned for this trip — {n} servings picked, {pct}% of the {kcal} kcal a day covered.',
               { n: mealServings, pct: mealPct, kcal: mealKcal }),
           actionCls: 'tp-btn-action tp-btn-sec',
-          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPlanMeals', '🍱 Plan meals'),
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPlanMeals', 'Plan meals'),
           actionId: 'tp-act-mealplan',
           dismissId: 'tp-dsm-mealplan', rule: 'meal_plan_check'
         });
@@ -4071,13 +4071,13 @@ function mountTripDialerWidget(slotEl, props) {
       var shopGap = readMealShoppingGap(draft);
       if (shopGap && shopGap.toBuy > 0) {
         sugs.push({
-          cls: 'tp-tint-navy', icon: '🛒', id: 'tp-sug-shopping',
+          cls: 'tp-tint-navy', icon: _tpI('svgShoppingCart', _tpI('svgBox', '🛒')), id: 'tp-sug-shopping',
           title: _t(locale, 'dashboard.widget.tripDialer.titleShopping', 'Shopping List'),
           html: _t(locale, 'dashboard.widget.tripDialer.sugShopping',
             '{n} of {total} ingredients are still to buy for this trip.',
             { n: shopGap.toBuy, total: shopGap.total }),
           actionCls: 'tp-btn-action tp-btn-sec',
-          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actShopping', '🛒 Shopping list'),
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actShopping', 'Shopping list'),
           actionId: 'tp-act-shopping',
           dismissId: 'tp-dsm-shopping', rule: 'meal_shopping'
         });
@@ -4092,12 +4092,12 @@ function mountTripDialerWidget(slotEl, props) {
     if (isPluginEnabled('gearManager') && !isSuggestionDismissed('first_aid_kit')
         && readClosetHasFirstAid() === false) {
       sugs.push({
-        cls: 'tp-tint-amber', icon: '🩹', id: 'tp-sug-firstaid',
+        cls: 'tp-tint-amber', icon: _tpI('svgMedical', _tpI('svgPlus', '🩹')), id: 'tp-sug-firstaid',
         title: _t(locale, 'dashboard.widget.tripDialer.titleFirstAid', 'First Aid Kit'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugFirstAid',
           'No first-aid kit in your closet. It is the one item a trip cannot improvise — Travel Helper composes one for this trip’s length and conditions.'),
         actionCls: 'tp-btn-action',
-        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actFirstAid', '🩹 Build the kit'),
+        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actFirstAid', 'Build the kit'),
         actionId: 'tp-act-firstaid',
         dismissId: 'tp-dsm-firstaid', rule: 'first_aid_kit'
       });
@@ -4125,14 +4125,14 @@ function mountTripDialerWidget(slotEl, props) {
       sugs.push({
         // Optional guidance, not a hazard: amber, never the gear plugin's red
         // (user request — "this is optional so it should be amber").
-        cls: 'tp-tint-amber', icon: '🎒', id: 'tp-sug-gear',
+        cls: 'tp-tint-amber', icon: _tpI('svgBox', '🎒'), id: 'tp-sug-gear',
         title: _t(locale, 'dashboard.widget.tripDialer.titleGearPack', 'Gear Packing'),
         html: _esc(gearTxt),
         // REVIEW, not a blind bulk pack (user request 2026-11): the button opens
         // the pack, where each remaining row is a tick the user can see and
         // check. The pack keeps its own Pack All over those same rows, so the
         // bulk action lives where its subject does.
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewGear', '🎒 Review gear', { n: needsAttention }), actionId: 'tp-act-pack-review',
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewGear', 'Review gear', { n: needsAttention }), actionId: 'tp-act-pack-review',
         dismissId: 'tp-dsm-gear', rule: 'gear_pack'
       });
     }
@@ -4179,15 +4179,15 @@ function mountTripDialerWidget(slotEl, props) {
       if (crewLines.length) {
         sugs.push({
           cls: soloNoSos ? 'tp-sug-warn' : 'tp-tint-navy',
-          icon: soloNoSos ? '📡' : '👥', id: 'tp-sug-crew',
+          icon: soloNoSos ? _tpI('svgRadio', _tpI('svgSignal', '📡')) : _tpI('svgUser', '👥'), id: 'tp-sug-crew',
           title: soloNoSos
             ? _t(locale, 'dashboard.widget.tripDialer.titleCrewSos', 'Crew & SOS')
             : _t(locale, 'dashboard.widget.tripDialer.titleCrewCheck', 'Crew Coordination'),
           html: crewLines.join('<br>'),
           actionCls: soloNoSos ? 'tp-btn-action tp-btn-warn' : 'tp-btn-action tp-btn-sec',
           actionLabel: soloNoSos
-            ? _t(locale, 'dashboard.widget.tripDialer.actSos', '📡 Configure SOS')
-            : _t(locale, 'dashboard.widget.tripDialer.actCrew', '👥 Manage Crew'),
+            ? _t(locale, 'dashboard.widget.tripDialer.actSos', 'Configure SOS')
+            : _t(locale, 'dashboard.widget.tripDialer.actCrew', 'Manage Crew'),
           actionId: 'tp-act-crew',
           dismissId: 'tp-dsm-crew', rule: 'crew_check'
         });
@@ -4197,12 +4197,12 @@ function mountTripDialerWidget(slotEl, props) {
     if (dialerPitchApplies(draft) && !isSuggestionDismissed('camp_pitch')) {
       var wind = peakWind(wData);
       sugs.push({
-        cls: 'tp-tint-forest', icon: '🏕️', id: 'tp-sug-pitch',
+        cls: 'tp-tint-forest', icon: _tpI('svgCamp', '🏕️'), id: 'tp-sug-pitch',
         title: _t(locale, 'dashboard.widget.tripDialer.titlePitch', 'Campsite Pitch'),
         html: wind != null && wind > 20
           ? _t(locale, 'dashboard.widget.tripDialer.sugPitchWind', 'Camp wind ' + wind + ' km/h. Check pitch angle.', { wind: wind })
           : _t(locale, 'dashboard.widget.tripDialer.sugPitchVerify', 'Verify your campsite pitch before departure.'),
-        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPitch', '🏕️ Check Pitch'), actionId: 'tp-act-pitch',
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPitch', 'Check Pitch'), actionId: 'tp-act-pitch',
         dismissId: 'tp-dsm-pitch', rule: 'camp_pitch'
       });
     }
@@ -4216,12 +4216,12 @@ function mountTripDialerWidget(slotEl, props) {
         if (lunarInfo && (lunarInfo.phaseName === 'New Moon' || lunarInfo.phaseName === 'Full Moon')) {
           var isNew = lunarInfo.phaseName === 'New Moon';
           sugs.push({
-            cls: 'tp-tint-violet', icon: isNew ? '✨' : '🌕', id: 'tp-sug-celestial',
+            cls: 'tp-tint-violet', icon: isNew ? _tpI('svgSparkle', '✨') : _tpI('svgMoon', '🌕'), id: 'tp-sug-celestial',
             title: _t(locale, 'dashboard.widget.tripDialer.titleCelestial', 'Celestial Outlook'),
             html: isNew
               ? _t(locale, 'dashboard.widget.tripDialer.sugNewMoon', 'New Moon tonight — optimal dark skies for stargazing.')
               : _t(locale, 'dashboard.widget.tripDialer.sugFullMoon', 'Full Moon tonight — bright moonlight along the route.'),
-            actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCelestial', '🔭 Sky Outlook'), actionId: 'tp-act-celestial',
+            actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCelestial', 'Sky Outlook'), actionId: 'tp-act-celestial',
             dismissId: 'tp-dsm-celestial', rule: 'celestial_event'
           });
         }
@@ -4235,10 +4235,10 @@ function mountTripDialerWidget(slotEl, props) {
       var mins = sunsetMinutes(wData);
       if (mins != null && mins <= SUNSET_PITCH_WINDOW_MINUTES) {
         sugs.push({
-          cls: 'tp-sug-warn', icon: '🌅', id: 'tp-sug-sunset',
+          cls: 'tp-sug-warn', icon: _tpI('svgSun', _tpI('svgCloudSun', '🌅')), id: 'tp-sug-sunset',
           title: _t(locale, 'dashboard.widget.tripDialer.titleSunset', 'Sunset Camp Pitch'),
           html: _t(locale, 'dashboard.widget.tripDialer.sugSunset', 'Sunset in {min} min. Check the camp pitch.', { min: mins }),
-          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCampPitch', '🏕️ Camp Pitch'), actionId: 'tp-act-sunset',
+          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCampPitch', 'Camp Pitch'), actionId: 'tp-act-sunset',
           dismissId: 'tp-dsm-sunset', rule: 'sunset_pitch'
         });
       }
@@ -4251,12 +4251,12 @@ function mountTripDialerWidget(slotEl, props) {
       if (trailPace && typeof trailPace.minutesAhead === 'number' &&
           trailPace.minutesAhead <= -PACE_BEHIND_MINUTES) {
         sugs.push({
-          cls: 'tp-sug-warn', icon: '🐢', id: 'tp-sug-pace',
+          cls: 'tp-sug-warn', icon: _tpI('svgClock', '🐢'), id: 'tp-sug-pace',
           title: _t(locale, 'dashboard.widget.tripDialer.titleBehindPace', 'Behind the Plan'),
           html: _t(locale, 'dashboard.widget.tripDialer.sugBehindPace',
             '{min} min behind the planned pace — consider a shorter day or an earlier camp.',
             { min: Math.abs(trailPace.minutesAhead) }),
-          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewRoute', '🗺️ Review Route'), actionId: 'tp-act-behind-pace',
+          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewRoute', 'Review Route'), actionId: 'tp-act-behind-pace',
           dismissId: 'tp-dsm-behind-pace', rule: 'behind_pace'
         });
       }
@@ -4296,7 +4296,7 @@ function mountTripDialerWidget(slotEl, props) {
           }
         } catch (_) { _openBreak = null; }
         sugs.push({
-          cls: _allLogged ? 'tp-sug-succ' : 'tp-tint-sky', icon: '📍', id: 'tp-sug-checkin',
+          cls: _allLogged ? 'tp-sug-succ' : 'tp-tint-sky', icon: _tpI('svgPin', '📍'), id: 'tp-sug-checkin',
           title: _t(locale, 'dashboard.widget.tripDialer.titleWaypoint', 'Waypoint Check-In'),
           html: _allLogged
             ? _t(locale, 'dashboard.widget.tripDialer.sugCheckinDone',
@@ -4380,11 +4380,11 @@ function mountTripDialerWidget(slotEl, props) {
             'You’re {n} ml behind the pace.', { n: behindMl });
         }
         sugs.push({
-          cls: 'tp-tint-emerald', icon: '💧', id: 'tp-sug-water',
+          cls: 'tp-tint-emerald', icon: _tpI('svgCloudRain', '💧'), id: 'tp-sug-water',
           title: _t(locale, 'dashboard.widget.tripDialer.titleWater', 'Hydration Log'),
           html: waterHtml,
           actionCls: 'tp-btn-action',
-          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actWaterLog', '💧 Log 250 ml'),
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actWaterLog', 'Log 250 ml'),
           actionId: 'tp-act-water-log',
           action2Cls: 'tp-btn-action tp-btn-sec',
           action2Label: _t(locale, 'dashboard.widget.tripDialer.actHydration', 'Hydration'),
@@ -4421,12 +4421,12 @@ function mountTripDialerWidget(slotEl, props) {
         var sinceMins = lastFoodMins < 0 ? 100000 : Math.max(0, nowMins - lastFoodMins);
         if (sinceMins >= foodGapH * 60) {
           sugs.push({
-            cls: 'tp-tint-navy', icon: '🍱', id: 'tp-sug-food',
+            cls: 'tp-tint-navy', icon: _tpI('svgMeal', '🍱'), id: 'tp-sug-food',
             title: _t(locale, 'dashboard.widget.tripDialer.titleFood', 'Food Check-In'),
             html: _t(locale, 'dashboard.widget.tripDialer.sugFood',
               'Nothing logged for {h} — time for a snack.', { h: Math.round(foodGapH * 10) / 10 + ' h' }),
             actionCls: 'tp-btn-action tp-btn-sec',
-            actionLabel: _t(locale, 'dashboard.widget.tripDialer.actFoodLog', '🍱 Log a snack'),
+            actionLabel: _t(locale, 'dashboard.widget.tripDialer.actFoodLog', 'Log a snack'),
             actionId: 'tp-act-food-log',
             dismissId: 'tp-dsm-food', rule: 'food_checkin'
           });
@@ -4477,11 +4477,11 @@ function mountTripDialerWidget(slotEl, props) {
             'Food is short by {k} kg too.', { k: gatherKg });
         }
         sugs.push({
-          cls: 'tp-tint-sky', icon: '🛒', id: 'tp-sug-resupply',
+          cls: 'tp-tint-sky', icon: _tpI('svgShoppingCart', _tpI('svgBox', '🛒')), id: 'tp-sug-resupply',
           title: _t(locale, 'dashboard.widget.tripDialer.titleResupply', 'Resupply Plan'),
           html: resHtml,
           actionCls: 'tp-btn-action tp-btn-sec',
-          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actResupply', '💧 Resupply plan'),
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actResupply', 'Resupply plan'),
           actionId: 'tp-act-resupply',
           dismissId: 'tp-dsm-resupply', rule: 'resupply_plan'
         });
@@ -4500,32 +4500,32 @@ function mountTripDialerWidget(slotEl, props) {
     if (!isSuggestionDismissed('trip_stats')) {
       var wrapStats = readTripStats(draft);
       sugs.push({
-        cls: 'tp-sug-succ', icon: '📊', id: 'tp-sug-wrap-stats',
+        cls: 'tp-sug-succ', icon: _tpI('svgChart', _tpI('svgTarget', '📊')), id: 'tp-sug-wrap-stats',
         title: _t(locale, 'dashboard.widget.tripDialer.titleWrapStats', 'Trip Numbers'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugWrapStats',
           '{dist} · {time} · {gain}', { dist: wrapStats.dist, time: wrapStats.time, gain: wrapStats.gain }),
-        actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actOpenDebrief', '📊 Open Debrief'), actionId: 'tp-act-wrap-stats',
+        actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actOpenDebrief', 'Open Debrief'), actionId: 'tp-act-wrap-stats',
         dismissId: 'tp-dsm-wrap-stats', rule: 'trip_stats'
       });
     }
     // dead_weight: gearManager on + real checklist
     if (isPluginEnabled('gearManager') && gc.total > 0 && !isSuggestionDismissed('dead_weight')) {
       sugs.push({
-        cls: 'tp-tint-red', icon: '⚖️', id: 'tp-sug-dead',
+        cls: 'tp-tint-red', icon: _tpI('svgScale', _tpI('svgBox', '⚖️')), id: 'tp-sug-dead',
         title: _t(locale, 'dashboard.widget.tripDialer.titleDeadWeight', 'Pack Debrief'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugDead', 'Review your packed gear for next trip.'),
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewGear', '⚖️ Review Gear'), actionId: 'tp-act-dead',
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewGear', 'Review Gear'), actionId: 'tp-act-dead',
         dismissId: 'tp-dsm-dead', rule: 'dead_weight'
       });
     }
     // journal_entry: capture the trip while it is fresh.
     if (!isSuggestionDismissed('journal_entry')) {
       sugs.push({
-        cls: 'tp-tint-sky', icon: '📓', id: 'tp-sug-wrap-journal',
+        cls: 'tp-tint-sky', icon: _tpI('svgBook', '📓'), id: 'tp-sug-wrap-journal',
         title: _t(locale, 'dashboard.widget.tripDialer.titleWrapJournal', 'Trip Journal'),
         html: _t(locale, 'dashboard.widget.tripDialer.sugWrapJournal',
           'Write down what you learned while the trip is still fresh.'),
-        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actWriteJournal', '📓 Journal Entry'), actionId: 'tp-act-wrap-journal',
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actWriteJournal', 'Journal Entry'), actionId: 'tp-act-wrap-journal',
         dismissId: 'tp-dsm-wrap-journal', rule: 'journal_entry'
       });
     }
@@ -4621,8 +4621,8 @@ function mountTripDialerWidget(slotEl, props) {
     var counterHtml = totalSugs > 1
       ? '<div class="tp-sug-nav">'
         + '<span class="tp-sug-counter">' + (currIdx + 1) + ' of ' + totalSugs + '</span>'
-        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-prev" title="' + _t(locale, 'dashboard.widget.tripDialer.prevAria', 'Previous suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.prevAria', 'Previous suggestion') + '">‹</button>'
-        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-next" title="' + _t(locale, 'dashboard.widget.tripDialer.nextAria', 'Next suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.nextAria', 'Next suggestion') + '">›</button>'
+        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-prev" title="' + _t(locale, 'dashboard.widget.tripDialer.prevAria', 'Previous suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.prevAria', 'Previous suggestion') + '"><span aria-hidden="true">' + _tpI('svgChevronLeft', '‹') + '</span></button>'
+        + '<button type="button" class="tp-sug-nav-btn" id="tp-sug-next" title="' + _t(locale, 'dashboard.widget.tripDialer.nextAria', 'Next suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.nextAria', 'Next suggestion') + '"><span aria-hidden="true">' + _tpI('svgChevronRight', '›') + '</span></button>'
         + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.dismissAria', 'Dismiss suggestion') + '">' + _tpDismissIco + '</button>'
         + '</div>'
       : '<div class="tp-sug-nav">'
@@ -4643,8 +4643,8 @@ function mountTripDialerWidget(slotEl, props) {
     // showing (mockup: "⚡ Lock Recommended Start (05:30)") so the action
     // and the visual never disagree.
     var applyLabel = ribbonHtml
-      ? _t(locale, 'dashboard.widget.tripDialer.compare.lock', '⚡ Lock Start {time}', { time: padHour(slotEl._tpCompare.recHour) })
-      : _t(locale, 'dashboard.widget.tripDialer.compare.apply', '⚡ Apply Recommended');
+      ? _t(locale, 'dashboard.widget.tripDialer.compare.lock', 'Lock Start {time}', { time: padHour(slotEl._tpCompare.recHour) })
+      : _t(locale, 'dashboard.widget.tripDialer.compare.apply', 'Apply Recommended');
     // V2 action bar order (trip_dialer_v2_mockup): secondary/ghost actions
     // render LEFT, the primary glow action renders LAST (rightmost) — the
     // glow is the hierarchy signal. Keep Original is a ghost. (User request:
@@ -4655,16 +4655,48 @@ function mountTripDialerWidget(slotEl, props) {
     if (compareActive) {
       actionsHtml = '<div class="tp-sug-actions">'
         + '<button type="button" class="tp-btn-ghost" id="tp-act-compare-keep" title="' + _t(locale, 'dashboard.widget.tripDialer.compare.keep', 'Keep Original') + '">' + _t(locale, 'dashboard.widget.tripDialer.compare.keep', 'Keep Original') + '</button>'
-        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply" title="' + _esc(applyLabel) + '">' + applyLabel + '</button>'
+        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply" title="' + _esc(applyLabel) + '"><span aria-hidden="true">' + _tpI('svgBolt', _tpI('svgSparkle', '⚡')) + '</span> ' + _esc(applyLabel) + '</button>'
         + '</div>';
     } else {
       function _tpActionIcon(id, label) {
         var s = String(id || '') + ' ' + String(label || '');
-        if (/tp-dash-act-gear\b|actAddGear|Add Items/i.test(s)) return _tpI('svgBox', '🎒');
+        if (/tp-dash-act-gear\b|actAddGear|Add Items|Check Gear|Review gear/i.test(s)) return _tpI('svgBox', '🎒');
         if (/tp-dash-act-import\b|actImportGear|\bImport\b/i.test(s)) return _tpI('svgImport', '⬆️');
         if (/tp-dash-act-profile\b|actCompleteProfile|Complete Profile/i.test(s)) return _tpI('svgUser', '👤');
         if (/tp-dash-act-tips\b|actViewTips|View Tips/i.test(s)) return _tpI('svgSparkle', '💡');
         if (/tp-dash-act-plugins\b|actManagePlugins|Manage Plugins/i.test(s)) return _tpI('svgSettings', '⚙️');
+        if (/actUpgradePro|Upgrade to Pro/i.test(s)) return _tpI('svgTrophy', '👑');
+        if (/actResumeTrip|actPlanTrip|Plan New Trip|Resume Trip/i.test(s)) return _tpI('svgCompass', '🧭');
+        if (/actAddFavourite|Add Favourite/i.test(s)) return _tpI('svgStar', _tpI('svgSparkle', '🌟'));
+        if (/actSaveRoute|Save a Route|actReviewRoute|Review Route/i.test(s)) return _tpI('svgMap', '🗺️');
+        if (/actViewAchievements|View Achievements/i.test(s)) return _tpI('svgTrophy', '🏅');
+        if (/actSkyOutlook|actCelestial|Sky Outlook/i.test(s)) return _tpI('svgTelescope', _tpI('svgMoon', '🔭'));
+        if (/actViewActiveTrip|View Active Trip/i.test(s)) return _tpI('svgTarget', '🎯');
+        if (/actAddApiKey|Connect API Key/i.test(s)) return _tpI('svgKey', _tpI('svgSettings', '🔑'));
+        if (/actSetHome|actChangeLocation|Set Home|Change Location/i.test(s)) return _tpI('svgPin', '📍');
+        if (/actAppearance|Customize Look/i.test(s)) return _tpI('svgPalette', _tpI('svgSettings', '🎨'));
+        if (/actWeatherWindow|Plan in the Window/i.test(s)) return _tpI('svgClock', '⏱️');
+        if (/actTripHistory|View Trip History/i.test(s)) return _tpI('svgBook', '📜');
+        if (/actReviewAll|Review Preferences/i.test(s)) return _tpI('svgSettings', '⚙️');
+        if (/actShift|Shift|Pack All/i.test(s)) return _tpI('svgBolt', _tpI('svgSparkle', '⚡'));
+        if (/actReviewHazard|Review Hazard|actReviewHazards/i.test(s)) return _tpI('svgFlag', '🚩');
+        if (/actHydration|Hydration|Resupply plan|Log 250 ml/i.test(s)) return _tpI('svgCloudRain', '💧');
+        if (/actAdjust|Adjust/i.test(s)) return _tpI('svgRefresh', _tpI('svgSettings', '🔄'));
+        if (/actInsights|View Insights/i.test(s)) return _tpI('svgSearch', _tpI('svgSparkle', '🔍'));
+        if (/actReviewNotes|Review Notes|actAddToNotes|Add to My notes/i.test(s)) return _tpI('svgNote', _tpI('svgBook', '📝'));
+        if (/actPlanMeals|Plan meals|Log a snack/i.test(s)) return _tpI('svgMeal', '🍱');
+        if (/actShopping|Shopping list/i.test(s)) return _tpI('svgShoppingCart', _tpI('svgBox', '🛒'));
+        if (/actFirstAid|Build the kit/i.test(s)) return _tpI('svgMedical', _tpI('svgPlus', '🩹'));
+        if (/actPitch|Check Pitch|Camp Pitch/i.test(s)) return _tpI('svgCamp', '🏕️');
+        if (/actSos|Configure SOS/i.test(s)) return _tpI('svgRadio', _tpI('svgSignal', '📡'));
+        if (/actCrew|Manage Crew/i.test(s)) return _tpI('svgUser', '👥');
+        if (/actUpdateStart|Update Start/i.test(s)) return _tpI('svgClock', '⏰');
+        if (/actEditDate|Edit Date/i.test(s)) return _tpI('svgCalendar', '🗓️');
+        if (/actOpenDebrief|Open Debrief/i.test(s)) return _tpI('svgChart', _tpI('svgTarget', '📊'));
+        if (/actWriteJournal|Journal Entry/i.test(s)) return _tpI('svgBook', '📓');
+        if (/actForecast|View Forecast/i.test(s)) return _tpI('svgForecast', _tpI('svgCloudSun', '🌤️'));
+        if (/actBreak|Take a break|End break/i.test(s)) return _tpI('svgCoffee', '☕');
+        if (/actCheckin|Check In|Check in at Return/i.test(s)) return _tpI('svgPin', '📍');
         return '';
       }
       function _tpActionHtml(id, label) {
