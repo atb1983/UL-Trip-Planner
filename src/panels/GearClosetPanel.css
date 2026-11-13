@@ -1039,6 +1039,23 @@
   display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 12px; padding: 4px 20px 20px;
 }
+/* One block per leaf group (user request: a group's cards read as their own
+   block, not loose cards between two headers). The block is a full-width grid
+   item directly under its header, so a card can never be painted in another
+   group's band, and folding the group hides the block — not each card. */
+.gc-group-cards {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  /* Slightly inset and tinted like the header it belongs to, so the block
+     reads as that group's compartment. */
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.015);
+}
+/* A group whose cards all filtered out must not leave an empty compartment
+   (the block keeps its padding and gap otherwise). */
+.gc-group-cards:empty { display: none; }
 .gc-card {
   display: flex; flex-direction: column;
   background: rgba(255, 255, 255, 0.03);
@@ -2949,7 +2966,7 @@
   .gc-hero-actions { width: 100%; justify-content: flex-end; }
   /* One card per row on a phone: two 150px cards per row truncated every
      name, and the grid is scanned by name. */
-  .gc-grid { grid-template-columns: 1fr; }
+  .gc-grid, .gc-group-cards { grid-template-columns: 1fr; }
   .vis-grid { grid-template-columns: 1fr 1fr; }
 }
 /* Phones (≤420px): the inspector is full-screen, so nothing may depend on
@@ -2992,7 +3009,7 @@
 }
 
 @media (max-width: 400px) {
-  .gc-grid { grid-template-columns: 1fr; }
+  .gc-grid, .gc-group-cards { grid-template-columns: 1fr; }
   .vis-grid { grid-template-columns: 1fr; }
   .vis-toolbar { flex-direction: column; align-items: flex-start; }
 }

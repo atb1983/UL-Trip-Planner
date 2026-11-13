@@ -1,0 +1,102 @@
+/**
+ * GearClosetPanel.group-blocks.tests.js
+ *
+ * One BLOCK per leaf group in `#gc-view-grid` (user request: a group's cards
+ * must read as their own block, not a run of loose cards between two headers).
+ *
+ * The grid's cards used to be direct children of the CSS grid, so the only
+ * thing separating one group from the next was a full-width header. The render
+ * now wraps a leaf group's cards in `.gc-group-cards`, which is a STRUCTURAL
+ * change three walkers depend on:
+ *
+ *   - collapse (`_applyGroupCollapse`) hides the block as one sibling rather
+ *     than each card — it must never learn a new depth level;
+ *   - the header sync (`_syncClosetGroupHeaders`) counts the block's cards, or
+ *     every group would read "0 shown" and be hidden under any filter;
+ *   - the group-aware sorter sorts inside the block and re-appends header then
+ *     block, or a sort would pull the grouping apart.
+ *
+ * This suite pins the render shape and those three readers.
+ */
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'panels', 'GearClosetPanel.mjs'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'src', 'panels', 'GearClosetPanel.css'), 'utf8');
+
+const gridRender = PANEL.slice(
+  PANEL.indexOf('id="gc-view-grid"'),
+  PANEL.indexOf('id="gc-view-table"')
+);
+
+test('the grid render wraps each leaf group\'s cards in its own block', () => {
+  assert.ok(gridRender.length > 200, 'the grid render region was located');
+  assert.match(gridRender, /html \+= '<div class="gc-group-cards">'/,
+    'the item callback opens a block for the group\'s first card');
+  assert.match(gridRender, /if \(_gridBlockOpen\) \{ html \+= '<\/div>'; _gridBlockOpen = false; \}/,
+    'the next header closes the open block before it paints');
+  assert.match(gridRender, /if \(_gridBlockOpen\) html \+= '<\/div>';\s*\n\s*html \+= '<\/div>';/,
+    'the grid closes a block still open on its last card');
+  // The header must stay a DIRECT child of the grid: collapse and the header
+  // sync walk the grid's children, and a header nested inside a card block is
+  // invisible to both.
+  assert.doesNotMatch(gridRender, /<div class="gc-group-cards">[^']*gc-group-hdr/,
+    'the group header is never placed inside the card block');
+});
+
+test('a group block is a full-width grid item with its own card grid', () => {
+  const block = CSS.slice(CSS.indexOf('.gc-group-cards {'), CSS.indexOf('.gc-group-cards:empty'));
+  assert.ok(block.length > 80, 'the block rule exists');
+  assert.match(block, /grid-column:\s*1 \/ -1/,
+    'the block spans the grid so it cannot share a row with another group');
+  assert.match(block, /grid-template-columns:\s*repeat\(auto-fill, minmax\(210px, 1fr\)\)/,
+    'cards inside the block keep the grid view\'s column rhythm');
+  assert.match(CSS, /\.gc-group-cards:empty \{ display: none; \}/,
+    'an empty block collapses instead of leaving a padded compartment');
+});
+
+test('the header sync counts a block\'s cards instead of the block', () => {
+  const sync = PANEL.slice(
+    PANEL.indexOf('function _syncClosetGroupHeaders'),
+    PANEL.indexOf('// Card view carousel: same rule one level deeper')
+  );
+  assert.match(sync, /kids\[j\]\.classList\.contains\('gc-group-cards'\)/,
+    'the sync recognises the grid\'s block');
+  assert.match(sync, /blk\[b\]\.classList\.contains\(cont\.itemCls\)/,
+    'it counts the block\'s cards');
+  assert.match(sync, /blockEl\.style\.display = visible > 0 \? '' : 'none'/,
+    'a group whose cards all filtered out hides its block with its header');
+});
+
+test('the group-aware sorter sorts inside the block and re-appends it under its header', () => {
+  const sort = PANEL.slice(
+    PANEL.indexOf('function _sortGrouped'),
+    PANEL.indexOf('// Sort a container by the row')
+  );
+  assert.match(sort, /cur\.block = ch/,
+    'the sorter records the block that owns a group\'s cards');
+  assert.match(sort, /groups\[g\]\.block \|\| container/,
+    'cards are re-appended into their block when one exists');
+  assert.match(sort, /if \(groups\[g\]\.block\) container\.appendChild\(groups\[g\]\.block\)/,
+    'the block itself follows its header after a sort');
+});
+
+test('fold still works on the block as one sibling', () => {
+  // The block is a non-header child, which is exactly the shape the collapse
+  // pass already hides; it must not have gained its own header/depth handling.
+  const collapse = PANEL.slice(
+    PANEL.indexOf('function _applyGroupCollapse'),
+    PANEL.indexOf('function _setCollapsedClass')
+  );
+  assert.match(collapse, /gc-group-hdr'\) \|\| el\.classList\.contains\('gc-group-row'\)/,
+    'the collapse pass still walks headers, with the block as an ordinary child');
+  assert.doesNotMatch(collapse, /gc-group-cards/,
+    'the block adds no second tree to the collapse pass');
+  assert.match(CSS, /\.gc-collapsed-child \{ display: none !important; \}/,
+    'a folded block is hidden by the shared fold class');
+});
