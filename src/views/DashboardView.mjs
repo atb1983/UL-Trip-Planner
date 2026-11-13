@@ -561,7 +561,7 @@ var HERO_TEMPLATE = `
         <button type="button" class="ul-cta ul-cta--primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
                 data-i18n-aria-label="dashboard.hero.action.resumeAria"
                 aria-label="Resume your active trip">
-          <span aria-hidden="true">▶️</span>
+          <span aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgPlay) || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5v14l10-7z"></path></svg>'}</span>
           <span data-i18n="dashboard.hero.action.resume">Resume Trip</span>
         </button>
         <button type="button" class="ul-cta ul-cta--primary dashboard-plan-cta" id="dashboard-btn-plan-new"
@@ -569,7 +569,7 @@ var HERO_TEMPLATE = `
                 aria-label="Plan new trip — opens Trip Designer">
           <span class="dashboard-cta-hint" id="dashboard-cta-hint" aria-hidden="true"><span data-i18n="dashboard.hero.ctaHint.startHere">Start here</span></span>
           <span class="plan-cta-ico" aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgRocket) || '🚀'}</span>
-          <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
+          <span class="plan-warn-ico" aria-hidden="true" hidden>${(window.UL_ICONS && window.UL_ICONS.svgAlert) || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2.5 20h19L12 3z"></path><path d="M12 9v5"></path><path d="M12 17h.01"></path></svg>'}</span>
           <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
       </div>
