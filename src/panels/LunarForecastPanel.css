@@ -475,3 +475,11 @@
 .lunar-detail-meta-ico .lunar-svg,.lunar-detail-k-ico .lunar-svg{width:14px;height:14px;margin-right:4px;vertical-align:-0.12em}
 .lunar-rise-icon .lunar-svg,.lunar-set-icon .lunar-svg{width:15px;height:15px;opacity:.9}
 .lunar-resource-link{gap:4px}
+
+/* Additional lunar UI-chrome SVG sizing */
+.lunar-search-icon{display:inline-flex;align-items:center;justify-content:center}
+.lunar-search-icon .lunar-svg{width:14px;height:14px}
+.lunar-menu-ico{display:inline-flex;align-items:center;justify-content:center;margin-right:4px}
+.lunar-menu-ico .lunar-svg{width:14px;height:14px}
+.lunar-warn-ico{display:inline-flex;align-items:center;justify-content:center}
+.lunar-warn-ico .lunar-svg{width:14px;height:14px}
