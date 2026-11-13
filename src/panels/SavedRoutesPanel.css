@@ -1010,17 +1010,25 @@
 .sr-empty-cta {
   height: 44px; padding: 0 22px; font-size: 13px;
 }
-/* The Import from file button keeps its ghost border but gains a subtle
-   filled background so it reads as a real secondary action next to the
-   solid Create button, not a bare text link. */
+/* Secondary "Import from file" action: keep it clearly enabled next to the
+   solid Create button (ghost defaults can read as muted/disabled on dark). */
 .sr-empty-import {
-  background: rgba(255,255,255,0.08);
-  border-color: rgba(255,255,255,0.18);
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(255,255,255,0.1) !important;
+  border-color: rgba(255,255,255,0.24) !important;
+  color: var(--text-primary, #f8fafc) !important;
+  opacity: 1 !important;
 }
-.sr-empty-import:hover {
-  background: rgba(255,255,255,0.14);
-  border-color: rgba(255,255,255,0.28);
+.sr-empty-import:hover,
+.sr-empty-import:focus-visible {
+  background: rgba(255,255,255,0.16) !important;
+  border-color: rgba(255,255,255,0.34) !important;
+  color: #fff !important;
 }
+.sr-empty-import .ul-ico-svg { width: 1em; height: 1em; flex-shrink: 0; }
 .sr-empty-actions {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   flex-wrap: wrap;
