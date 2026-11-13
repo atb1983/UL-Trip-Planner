@@ -2635,14 +2635,13 @@
       }
 
       // Browse ribbon — ONE row with the optimizer's exact order/metrics:
-      // Activity label + chips · search · ⚡ Quick Filters. The two stacked
+      // Activity chips · search · ⚡ Quick Filters. The two stacked
       // rows this replaced pushed the activity chips below the search and had
       // no quick filters at all.
       html += '<div class="gc-browse-controls">'
         + '<div class="gc-browse-row">';
       if (actChipsHtml) {
-        html += '<span class="gc-filter-label">' + _t('panel.gearCloset.activityFilter', 'Activity') + '</span>'
-          + actChipsHtml;
+        html += actChipsHtml;
       }
       html += '<div class="gc-search-wrap">'
         + '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
