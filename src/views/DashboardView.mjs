@@ -568,7 +568,7 @@ var HERO_TEMPLATE = `
                 data-i18n-aria-label="dashboard.hero.action.planAria"
                 aria-label="Plan new trip — opens Trip Designer">
           <span class="dashboard-cta-hint" id="dashboard-cta-hint" aria-hidden="true"><span data-i18n="dashboard.hero.ctaHint.startHere">Start here</span></span>
-          <span class="plan-cta-ico" aria-hidden="true">🚀</span>
+          <span class="plan-cta-ico" aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgRocket) || '🚀'}</span>
           <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
           <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
