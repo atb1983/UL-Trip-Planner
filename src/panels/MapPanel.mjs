@@ -1659,9 +1659,9 @@ import {
     h += _mapPreviewHostHtml();
 
     // Open Full Map CTA — data-i18n so Spanish users see translated label
-    h += '<button type="button" class="mp-open-full-btn" id="mp-open-full-btn" data-i18n="panel.map.openFull">⛶ Open Full Map Canvas</button>'
+    h += '<button type="button" class="mp-open-full-btn" id="mp-open-full-btn" data-i18n="panel.map.openFull"><span aria-hidden="true">' + _mpSvg('external','⛶') + '</span> Open Full Map Canvas</button>'
       // Hidden backward-compat ID for panel-content.tests.js
-      + '<button type="button" class="mp-open-full-btn" id="map-panel-open-full" style="display:none;" aria-hidden="true">⛶ Open Full Map Canvas</button>';
+      + '<button type="button" class="mp-open-full-btn" id="map-panel-open-full" style="display:none;" aria-hidden="true"><span aria-hidden="true">' + _mpSvg('external','⛶') + '</span> Open Full Map Canvas</button>';
 
     h += '</div>'; // .mp-condensed
     return h;
@@ -1953,8 +1953,8 @@ import {
           // full names ("Points of interest") truncated to nothing there. The tab's
           // accessible name is the icon (aria-hidden) + this label + the count, so
           // a screen reader still hears "Stops 3" / "POIs 0".
-          + _sidebarTabHtml('stops', '📍', 'panel.map.tabStops', 'Stops', 'mp-tab-count is-routing', 'mp-route-stops-count', activeTab === 'stops')
-          + _sidebarTabHtml('pois', '🏕️', 'panel.map.tabPois', 'POIs', 'mp-tab-count is-poi', 'mp-pois-count', activeTab === 'pois')
+          + _sidebarTabHtml('stops', _mpSvg('pin','📍'), 'panel.map.tabStops', 'Stops', 'mp-tab-count is-routing', 'mp-route-stops-count', activeTab === 'stops')
+          + _sidebarTabHtml('pois', _mpSvg('route','🏕️'), 'panel.map.tabPois', 'POIs', 'mp-tab-count is-poi', 'mp-pois-count', activeTab === 'pois')
           + '</div>'
         : '')
 

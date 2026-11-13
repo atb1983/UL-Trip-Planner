@@ -2552,4 +2552,4 @@
 
 /* Inline stroke SVG chrome icons */
 .mp-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
-.mp-popover-item .mp-svg,.mp-header-title .mp-svg{margin-right:2px}
+.mp-tab .mp-svg,.mp-popover-item .mp-svg,.mp-header-title .mp-svg,.mp-open-full-btn .mp-svg,.mp-route-page-title .mp-svg{margin-right:2px}
