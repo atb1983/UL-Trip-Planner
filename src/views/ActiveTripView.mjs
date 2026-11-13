@@ -1680,7 +1680,7 @@ var AT_HERO_TEMPLATE = `
     <span class="ha-road-track" id="track-1" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
     <button type="button" class="ha-step" id="rm-step-ontrail" data-rm-step="ontrail">
       <span class="ha-node" aria-hidden="true">
-        <span class="ha-si" aria-hidden="true">🥾</span>
+        <span class="ha-si" data-bind="rm-step-icon-ontrail" aria-hidden="true">${(window.UL_ICONS || {}).svgFootprints || '🥾'}</span>
         <span class="ha-index">02</span>
       </span>
       <span class="ha-step-col">
@@ -2550,13 +2550,42 @@ var AT_CANVAS_TEMPLATE =
   '</div>' +
   '</div>';
 
+
+function atOnTrailStepIconSvg(activity) {
+  var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+  var act = String(activity || '').toLowerCase();
+  var name = 'svgFootprints';
+  if (/climb|mountain|alpine|scrambl|via ferr|boulder/.test(act)) name = 'svgMountain';
+  else if (/camp|overnight|bivy|pitch/.test(act)) name = 'svgCamp';
+  else if (/bike|cycl|mtb|biking/.test(act)) name = icons.svgBike ? 'svgBike' : 'svgRoute';
+  else if (/run|trail run|jog/.test(act)) name = 'svgFootprints';
+  else if (/kayak|canoe|paddle|raft|sup/.test(act)) name = icons.svgWaves ? 'svgWaves' : 'svgRoute';
+  else if (/ski|snowshoe|winter|snow/.test(act)) name = icons.svgSnowflake ? 'svgSnowflake' : 'svgMountain';
+  else if (/hike|walk|trek|trail|backpack/.test(act)) name = 'svgFootprints';
+  else if (/route|navigate|travel/.test(act)) name = 'svgRoute';
+  return icons[name] || icons.svgFootprints || icons.svgRoute || icons.svgCompass || '🥾';
+}
+
+function atCurrentOnTrailActivity() {
+  try {
+    var d = (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null)
+      || (typeof atReadRawTripDraft === 'function' ? atReadRawTripDraft() : null)
+      || null;
+    return d ? (d.activity || d.customActivityName || d.activityType || '') : '';
+  } catch (_) { return ''; }
+}
+
 function atSetBind(canvas, key, value) {
   if (!canvas || !key) return;
   if (value === undefined || value === null) return;
   try {
     const el = canvas.querySelector('[data-bind="' + key + '"]');
     if (el) {
-      try { el.textContent = String(value); } catch (_) { /* non-writable property */ }
+      try {
+        var v = String(value);
+        if (v.indexOf('<svg') !== -1 || v.indexOf('<span') !== -1) el.innerHTML = v;
+        else el.textContent = v;
+      } catch (_) { /* non-writable property */ }
     }
   } catch (_) { /* canvas.querySelector may be absent in test stubs */ }
 }
@@ -9025,7 +9054,7 @@ function atHydrateStepper(canvas) {
     { key: 'weather', label: briefName.label, i18nKey: briefName.i18nKey, icon: '🌤️', title: _atT('at.roadmap.briefTitle', 'Brief — review the weather advisories'),
       state: briefStepState,
       cls: state === 'pre-deploy' ? 'active' : 'done' },
-    { key: 'ontrail', label: ontrailName.label, i18nKey: ontrailName.i18nKey, icon: '🥾', title: _atT('at.roadmap.onTrailTitle', 'On Trail — monitor the live trip and record notes'),
+    { key: 'ontrail', label: ontrailName.label, i18nKey: ontrailName.i18nKey, icon: atOnTrailStepIconSvg(atCurrentOnTrailActivity()), title: _atT('at.roadmap.onTrailTitle', 'On Trail — monitor the live trip and record notes'),
       state: onTrailState,
       cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
     { key: 'summary', label: wrapName.label, i18nKey: wrapName.i18nKey, icon: '🏁', title: _atT('at.roadmap.wrapTitle', 'Wrap — review the trip, journal, and gear audit'),
@@ -9081,7 +9110,10 @@ function atHydrateStepper(canvas) {
     if (def.key === activeKey) rm.setAttribute('aria-current', 'step');
     else if (typeof rm.removeAttribute === 'function') rm.removeAttribute('aria-current');
     var icon = rm.querySelector('.ha-si');
-    if (icon) icon.textContent = def.icon;
+    if (icon) {
+      if (typeof def.icon === 'string' && def.icon.indexOf('<svg') !== -1) icon.innerHTML = def.icon;
+      else icon.textContent = def.icon;
+    }
     var label = rm.querySelector('.ha-sl');
     if (label) {
       label.textContent = def.label;
@@ -15011,6 +15043,7 @@ function atHydrateHeroWeather(canvas, draft) {
   // the header) so the stepper chip shows the real condition when
   // available, not the static template emoji.
   atSetBind(canvas, 'rm-step-icon-weather', icon);
+  atSetBind(canvas, 'rm-step-icon-ontrail', atOnTrailStepIconSvg(atCurrentOnTrailActivity()));
   // Demo / API-key badge: with the weather plugin ON but its OpenWeather
   // key missing, the telemetry capsule shows the canonical plugin-demo-badge
   // (same strategy as Gear Pack / Forecast — click opens the API-key
