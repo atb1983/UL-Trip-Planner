@@ -105,6 +105,15 @@ function makeEl(tag, doc) {
         actions.appendChild(mk('button', 'offline-mode-banner-retry'));
         actions.appendChild(mk('button', 'offline-mode-banner-dismiss'));
       }
+      if (this.id === 'db-reconnect-banner') {
+        mk('div', 'db-reconnect-banner-inner');
+        mk('span', 'db-reconnect-banner-icon');
+        const copy = mk('div', 'db-reconnect-banner-copy');
+        copy.appendChild(mk('span', 'db-reconnect-banner-title'));
+        copy.appendChild(mk('span', 'db-reconnect-banner-msg'));
+        const actions = mk('div', 'db-reconnect-banner-actions');
+        actions.appendChild(mk('button', 'db-reconnect-banner-retry'));
+      }
     },
     get() { return ''; },
   });
@@ -176,6 +185,23 @@ function bannerEl(sb, cls) {
   const b = findBanner(sb);
   return b ? b.querySelector(cls) : null;
 }
+
+// ── Database reconnect banner helpers ────────────────────────────────────
+function findDbBanner(sb) {
+  return sb.__doc.body.children.find((c) => c.id === 'db-reconnect-banner') || null;
+}
+function dbVisible(sb) {
+  const b = findDbBanner(sb);
+  return !!(b && b.hidden === false);
+}
+function dbEl(sb, cls) {
+  const b = findDbBanner(sb);
+  return b ? b.querySelector(cls) : null;
+}
+function dbReply(body) {
+  return { ok: true, status: 200, json: () => Promise.resolve(body) };
+}
+function settle() { return new Promise((resolve) => setTimeout(resolve, 30)); }
 
 function waitFor(predicate, ms) {
   const start = Date.now();
@@ -317,6 +343,77 @@ function waitFor(predicate, ms) {
     await waitFor(() => findBanner(sb).hidden === true, 300);
     assert(findBanner(sb).hidden === true, 'stale probe result ignored — banner stays hidden');
     assert(sb.__toasts.length === 0, 'no toast from a stale probe');
+  });
+
+  // ─── Database reconnect banner ───────────────────────────────────────────
+  // OfflineGate owns TWO connectivity notices now: the browser-link one above
+  // and this one, which appears while GET /api/health reports db:false (the
+  // same probe the footer reads). It fails open and has no dismiss control.
+
+  await it('db unavailable → "Reconnecting to your data" banner shows (EN copy)', async () => {
+    const sb = makeSandbox({ fetch: () => Promise.resolve(dbReply({ db: false, ready: false })) });
+    await waitFor(() => dbVisible(sb), 500);
+    const banner = findDbBanner(sb);
+    assert(banner, 'the database banner is injected while the database is down');
+    assert(banner.getAttribute('role') === 'status', 'it is a status region');
+    assert(banner.getAttribute('aria-live') === 'polite', 'announced politely, not as an alert');
+    assert(banner.getAttribute('aria-atomic') === 'true', 'read as one complete sentence');
+    assert(dbEl(sb, '.db-reconnect-banner-title').textContent === 'Reconnecting to your data',
+      'title matches the server-side page (got "' + dbEl(sb, '.db-reconnect-banner-title').textContent + '")');
+    assert(dbEl(sb, '.db-reconnect-banner-msg').textContent.indexOf('database is not answering') !== -1,
+      'the message names the outage and the safety of the data');
+    assert(dbEl(sb, '.db-reconnect-banner-retry').getAttribute('aria-label')
+      === 'Check the database connection again', 'the one control has an accessible name');
+    assert(dbEl(sb, '.db-reconnect-banner-dismiss') === null,
+      'no dismiss control: the notice must clear itself when the database answers');
+  });
+
+  await it('db healthy → banner stays hidden (fail-open, never a false alarm)', async () => {
+    const sb = makeSandbox({ fetch: () => Promise.resolve(dbReply({ db: true, ready: true })) });
+    await settle();
+    assert(dbVisible(sb) === false, 'a healthy probe shows nothing');
+  });
+
+  await it('a DATABASE_UNAVAILABLE 503 shows the banner even when the health body is unreadable', async () => {
+    const sb = makeSandbox({
+      fetch: () => Promise.reject(Object.assign(new Error('503'), { code: 'DATABASE_UNAVAILABLE', status: 503 })),
+    });
+    await waitFor(() => dbVisible(sb), 500);
+    assert(dbVisible(sb), 'the API code that names this outage is enough to show the notice');
+  });
+
+  await it('a connection-level failure is NOT this banner (the offline gate owns it)', async () => {
+    const sb = makeSandbox({ fetch: () => Promise.reject(new Error('network down')) });
+    await settle();
+    assert(dbVisible(sb) === false,
+      'an unreachable server says nothing here — otherwise every offline boot would show two banners');
+  });
+
+  await it('retry after recovery hides the banner', async () => {
+    let body = { db: false, ready: false };
+    const sb = makeSandbox({ fetch: () => Promise.resolve(dbReply(body)) });
+    await waitFor(() => dbVisible(sb), 500);
+    body = { db: true, ready: true };
+    dbEl(sb, '.db-reconnect-banner-retry').click();
+    await waitFor(() => !dbVisible(sb), 500);
+    assert(dbVisible(sb) === false, 'the first db:true answer clears the notice');
+  });
+
+  await it('db banner copy localizes (ES) via globalT', async () => {
+    const sb = makeSandbox({
+      fetch: () => Promise.resolve(dbReply({ db: false, ready: false })),
+      globalT: (key) => ({
+        'shell.dbReconnect.title': 'Reconectando con tus datos',
+        'shell.dbReconnect.msg': 'La base de datos no responde en este momento.',
+        'shell.dbReconnect.retry': '↻ Reintentar ahora',
+        'shell.dbReconnect.retryAria': 'Comprobar de nuevo la conexión',
+      })[key] || null,
+    });
+    await waitFor(() => dbVisible(sb), 500);
+    assert(dbEl(sb, '.db-reconnect-banner-title').textContent === 'Reconectando con tus datos',
+      'ES title (got "' + dbEl(sb, '.db-reconnect-banner-title').textContent + '")');
+    assert(dbEl(sb, '.db-reconnect-banner-retry').textContent.indexOf('Reintentar') !== -1,
+      'ES retry label');
   });
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
