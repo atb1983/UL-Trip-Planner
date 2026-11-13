@@ -210,12 +210,15 @@ export async function fetchNearbyLocations(
   }
 
   // Overpass had nothing usable — try a different provider before giving up.
-  // Wikipedia geosearch has its own 8 s cap: it used to be reachable only
-  // after both Overpass phases, which the client never waited for.
+  // The fallback has its own 12 s cap: it used to be reachable only after
+  // both Overpass phases, which the client never waited for. A wide scan
+  // samples the circle with several geosearch requests (the API caps each at
+  // 10 km), so the budget has to cover a few waves — still far inside the
+  // 60 s RPC client timeout.
   try {
     var geoFallbacks = await Promise.race([
-      _fetchWikipediaGeosearch(lat, lon, r, _regionLangFor(lat, lon)),
-      new Promise(function (resolve) { setTimeout(function () { resolve([]); }, 8000); })
+      _fetchWikipediaGeosearch(lat, lon, r, _regionLangFor(lat, lon), Date.now() + 11000),
+      new Promise(function (resolve) { setTimeout(function () { resolve([]); }, 12000); })
     ]);
     if (geoFallbacks && geoFallbacks.length) {
       _cachePut(cacheKey, geoFallbacks);
@@ -248,6 +251,7 @@ export {
   categorizeElement,
   mapElementToItem,
   _regionLangFor,
+  _geosearchCenters,
   _wikiLangFromUrl,
   _wikiTitleFromUrl,
   _searchWikipediaTitle,
@@ -739,35 +743,152 @@ async function _wikiTitleFromUrl(url) {
 }
 
 /**
- * Fallback / supplementary discovery using Wikipedia Geosearch API.
- * Guarantees real photos, descriptions, and Wikipedia links for nearby places.
+ * Fallback / supplementary discovery using Wikipedia's GeoSearch LIST API.
+ *
+ * Two hard limits of the public API shape this code, and together they were
+ * the "discovery stops at 10 km with ten results" report:
+ *  - `gsradius` is capped at 10 000 m, so ONE request can never describe a
+ *    50 km scan. The old generator query clamped to 10 km, so a 50 km search
+ *    silently answered with the centre's 10 km disc.
+ *  - `generator=geosearch` geo-tags only ~10 of the pages it returns (measured:
+ *    57 pages, 10 with coordinates), which is where the ten-item ceiling came
+ *    from. `list=geosearch` carries lat/lon for EVERY hit.
+ *
+ * A wide scan therefore samples the circle with a ring of centres, merges the
+ * hits, dedupes by page id, keeps the requested circle and ranks by distance.
  */
-async function _fetchWikipediaGeosearch(lat, lon, radius, lang) {
+const WIKI_GEOSEARCH_MAX_M = 10000;    // gsradius hard cap on the public API
+const WIKI_GEOSEARCH_LIMIT = 100;      // matches the Overpass scan cap
+const WIKI_GEOSEARCH_PER_REQUEST = 500;
+const WIKI_GEOSEARCH_CONCURRENCY = 9;
+
+/** Sample centres covering a circle of `radiusM`: the centre itself, plus two
+ *  8-point rings once the radius outgrows one 10 km geosearch disc. A ring's
+ *  chord stays under the 2 × 10 km disc diameter, so neighbouring samples
+ *  overlap instead of leaving holes between them. */
+function _geosearchCenters(lat, lon, radiusM) {
+  var centers = [{ lat: lat, lon: lon }];
+  if (!(radiusM > WIKI_GEOSEARCH_MAX_M)) return centers;
+  var ringFractions = [0.45, 0.85];
+  var radiusKm = radiusM / 1000;
+  var cosLat = Math.max(Math.cos((lat * Math.PI) / 180), 1e-6);
+  for (var r = 0; r < ringFractions.length; r++) {
+    var ringKm = radiusKm * ringFractions[r];
+    for (var i = 0; i < 8; i++) {
+      var bearing = (Math.PI / 4) * i;
+      centers.push({
+        lat: lat + (ringKm * Math.cos(bearing)) / 111.32,
+        lon: lon + (ringKm * Math.sin(bearing)) / (111.32 * cosLat)
+      });
+    }
+  }
+  return centers;
+}
+
+/** One `list=geosearch` request. Every hit carries lat/lon (unlike the
+ *  generator variant), which is why this API is used. Its own radius is
+ *  clamped to the API maximum no matter how wide the user's scan is. */
+async function _wikiGeosearchHits(language, center, radiusM) {
+  var url = 'https://' + language + '.wikipedia.org/w/api.php?action=query&list=geosearch'
+    + '&gscoord=' + center.lat + '|' + center.lon
+    + '&gsradius=' + Math.min(Math.round(radiusM), WIKI_GEOSEARCH_MAX_M)
+    + '&gslimit=' + WIKI_GEOSEARCH_PER_REQUEST
+    + '&gsnamespace=0&format=json';
+  var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
+  var resp = await fetchFn(url, { headers: WIKI_HEADERS });
+  if (!resp.ok) return [];
+  var data = await resp.json();
+  var list = data && data.query && data.query.geosearch;
+  return Array.isArray(list) ? list : [];
+}
+
+/** Batched image/extract enrichment for the pages that survived the distance
+ *  cut. MediaWiki caps `exlimit` at 20 per request, so this walks the ids in
+ *  chunks and leaves anything unanswered plain rather than failing the scan. */
+async function _enrichGeosearchHits(items, language) {
+  var byId = {};
+  for (var i = 0; i < items.length; i++) byId[String(items[i].pageid)] = items[i];
+  // 20 is also the first-page worth of cards the panel shows before scrolling;
+  // enriching beyond it costs a second round trip for nothing visible.
+  var ids = Object.keys(byId).slice(0, 20);
+  for (var start = 0; start < ids.length; start += 20) {
+    var chunk = ids.slice(start, start + 20);
+    try {
+      var url = 'https://' + language + '.wikipedia.org/w/api.php?action=query&pageids=' + chunk.join('|')
+        + '&prop=pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exchars=300&pithumbsize=600'
+        + '&exlimit=max&format=json';
+      var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
+      var resp = await fetchFn(url, { headers: WIKI_HEADERS });
+      if (!resp.ok) continue;
+      var data = await resp.json();
+      var pages = data && data.query && data.query.pages;
+      if (!pages) continue;
+      var list = Array.isArray(pages) ? pages : Object.values(pages);
+      for (var p = 0; p < list.length; p++) {
+        var item = byId[String(list[p].pageid)];
+        if (!item) continue;
+        if (list[p].thumbnail && list[p].thumbnail.source) item.image = list[p].thumbnail.source;
+        if (typeof list[p].extract === 'string' && list[p].extract) item.desc = list[p].extract;
+        if (list[p].fullurl) item.wiki = list[p].fullurl;
+      }
+    } catch (_) { /* enrichment is best-effort */ }
+  }
+}
+
+/** @param {number} [deadline] epoch ms after which sampling stops early */
+async function _fetchWikipediaGeosearch(lat, lon, radius, lang, deadline) {
   try {
     var language = (lang && /^[a-z]{2,3}(-[a-z]{2,4})?$/i.test(lang)) ? lang.toLowerCase() : 'en';
-    var r = Math.min(Math.max(radius, 1000), 10000);
-    var url = 'https://' + language + '.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord='
-      + lat + '|' + lon + '&ggsradius=' + r + '&ggslimit=500&ggsprimary=all&prop=coordinates|pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exchars=300&pithumbsize=600&format=json';
-    var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
-    var resp = await fetchFn(url, { headers: WIKI_HEADERS });
-    if (!resp.ok) return [];
-    var data = await resp.json();
-    if (!data || !data.query || !data.query.pages) return [];
-    var pages = Object.values(data.query.pages);
-    return pages.map(function (p) {
-      var coords = p.coordinates && p.coordinates[0];
-      if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lon)) return null;
+    var centers = _geosearchCenters(lat, lon, radius);
+    var seen = {};
+    var hits = [];
+    for (var i = 0; i < centers.length; i += WIKI_GEOSEARCH_CONCURRENCY) {
+      if (deadline && Date.now() > deadline) break;
+      var wave = centers.slice(i, i + WIKI_GEOSEARCH_CONCURRENCY);
+      var results = await Promise.allSettled(wave.map(function (center) {
+        return _wikiGeosearchHits(language, center, radius);
+      }));
+      for (var wi = 0; wi < results.length; wi++) {
+        if (results[wi].status !== 'fulfilled') continue;
+        var list = results[wi].value || [];
+        for (var li = 0; li < list.length; li++) {
+          var hit = list[li];
+          if (!hit || !Number.isFinite(hit.lat) || !Number.isFinite(hit.lon)) continue;
+          var key = hit.pageid != null
+            ? 'p' + hit.pageid
+            : String(hit.title) + '@' + hit.lat.toFixed(4) + ',' + hit.lon.toFixed(4);
+          if (seen[key]) continue;
+          seen[key] = true;
+          hits.push(hit);
+        }
+      }
+    }
+    var ranked = [];
+    for (var hi = 0; hi < hits.length; hi++) {
+      var d = _distanceKm(lat, lon, hits[hi].lat, hits[hi].lon);
+      if (d <= radius / 1000) ranked.push({ hit: hits[hi], d: d });
+    }
+    ranked.sort(function (a, b) { return a.d - b.d; });
+    ranked = ranked.slice(0, WIKI_GEOSEARCH_LIMIT);
+    if (!ranked.length) return [];
+    var items = ranked.map(function (entry) {
+      var hit = entry.hit;
       return {
-        name: p.title || 'Landmark',
-        lat: coords.lat,
-        lon: coords.lon,
+        name: hit.title || 'Landmark',
+        lat: hit.lat,
+        lon: hit.lon,
         category: 'landmark',
         details: '📖 Wikipedia landmark',
-        desc: p.extract || '',
-        image: (p.thumbnail && p.thumbnail.source) || '',
-        wiki: p.fullurl || ('https://' + language + '.wikipedia.org/wiki/' + encodeURIComponent(p.title || ''))
+        desc: '',
+        image: '',
+        wiki: 'https://' + language + '.wikipedia.org/wiki/'
+          + encodeURIComponent(String(hit.title || '').replace(/ /g, '_')),
+        pageid: hit.pageid
       };
-    }).filter(Boolean);
+    });
+    if (!deadline || Date.now() < deadline) await _enrichGeosearchHits(items, language);
+    for (var ri = 0; ri < items.length; ri++) delete items[ri].pageid;
+    return items;
   } catch (_) {
     return [];
   }

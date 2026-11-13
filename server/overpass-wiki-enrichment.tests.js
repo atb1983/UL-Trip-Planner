@@ -145,6 +145,55 @@ async function run() {
     assert.ok(landmarks[0].lat === 38.99 && landmarks[0].lon === -3.93,
       'landmark coordinates pass through');
 
+    // ── Fallback covers the WHOLE scan radius ────────────────────────
+    // Production report: "never more than 10 elements and never further than
+    // 10 km, always the same kinds of places". Overpass was answering 502, so
+    // this fallback was the scan: the generator query clamped every radius to
+    // 10 km and geo-tagged only ten of its pages. The list API + sampled
+    // centres must now answer a wide scan with results across that radius.
+    mod._resetCacheForTesting();
+    const geoUrls = [];
+    global.fetch = function (url) {
+      const href = String(url);
+      if (href.indexOf('list=geosearch') !== -1) {
+        geoUrls.push(href);
+        const coord = decodeURIComponent((href.match(/gscoord=([^&]+)/) || [])[1] || '');
+        const lat = Number(coord.split('|')[0]);
+        const lon = Number(coord.split('|')[1]);
+        return Promise.resolve({
+          ok: true,
+          json() {
+            return Promise.resolve({ query: { geosearch: [
+              { pageid: Math.round(lat * 1e5) * 1000 + 1, title: 'Lugar ' + lat.toFixed(2), lat: lat, lon: lon, dist: 0 }
+            ] } });
+          }
+        });
+      }
+      if (href.indexOf('overpass') !== -1) {
+        return Promise.resolve({
+          ok: false, status: 502,
+          text() { return Promise.resolve('# 502 Gateway Timeout'); }
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json() { return Promise.resolve({}); },
+        text() { return Promise.resolve('{}'); }
+      });
+    };
+    const wide = await mod.fetchNearbyLocations(38.9848, -3.9291, true, 50000, 'all');
+    assert.ok(geoUrls.length > 1,
+      'a 50 km scan samples more than one geosearch centre (got ' + geoUrls.length + ')');
+    assert.ok(geoUrls.every(function (u) { return u.indexOf('gsradius=10000') !== -1; }),
+      'every request clamps its own radius to the API maximum');
+    assert.ok(wide.length > 1, 'the merged fallback list is not capped at one 10 km disc');
+    const far = wide.filter(function (item) {
+      return mod._distanceKm(38.9848, -3.9291, item.lat, item.lon) > 10;
+    });
+    assert.ok(far.length > 0, 'the fallback returns places beyond 10 km (got ' + far.length + ')');
+    assert.ok(wide.every(function (item) { return item.pageid === undefined; }),
+      'the provider-internal pageid never reaches the client DTO');
+
     console.log('overpass wiki enrichment tests passed');
   } finally {
     global.fetch = previousFetch;
