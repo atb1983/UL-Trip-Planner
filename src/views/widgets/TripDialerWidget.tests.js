@@ -1241,6 +1241,26 @@ async function runTests() {
       'no hazard card once the hazard is acknowledged');
   });
 
+  await tester.group('suggestion actions draw their icon, not an emoji in the label', (t) => {
+    // `_tpActionIcon` already prefixes every one of these actions with a
+    // canonical stroke SVG (svgBox for Review gear, svgCloudSun for View
+    // Forecast, …). The i18n values carried the same pictograph again, so the
+    // button rendered as icon + emoji + words (user report 2026-11: the
+    // "🎒 Review gear" button). The label is words only.
+    const dictSrc = require('node:fs').readFileSync(
+      require('node:path').join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const keys = ['actReviewGear', 'actForecast', 'actWaterLog', 'actFoodLog',
+      'actResupply', 'actPlanMeals', 'actShopping', 'actFirstAid'];
+    const lines = dictSrc.split('\n').filter((l) => keys.some((k) =>
+      l.indexOf("'dashboard.widget.tripDialer." + k + "'") !== -1));
+    t.assert(lines.length === keys.length * 2,
+      'every action label was found in both locales (got ' + lines.length + ')');
+    const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+    const withEmoji = lines.filter((l) => emoji.test(l));
+    t.assert(withEmoji.length === 0,
+      'action labels carry no emoji — the stroke icon is the icon: ' + withEmoji.join(' | '));
+  });
+
   await tester.group('the rain-shift card stands down once the planned departure has passed', (t) => {
     // User report: "Rain at 19:00 (75%). Shift earlier to avoid it." on a trip
     // whose departure hour had already gone by. The action is "shift
