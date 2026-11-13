@@ -363,6 +363,24 @@ globalThis.tdReadSuggestionDestinationPool = function tdReadSuggestionDestinatio
   for (var f = 0; f < favourites.length; f++) _push(favourites[f], 0);
   var discovered = (typeof tdReadDiscoverySuggestionNames === 'function') ? tdReadDiscoverySuggestionNames() : [];
   for (var d = 0; d < discovered.length; d++) _push(discovered[d], 0);
+  // The home base is the LAST source, and the row's own note has promised
+  // home-base ideas all along — but the pool only read routes, favourites and
+  // discoveries, so a reader with a home base and nothing saved got "ideas
+  // build on your home base and saved places" while every chip said "pick a
+  // place" (user report 2026-11-13). Saved places stay the better idea: the
+  // home base only fills an otherwise empty pool, never displaces one.
+  if (pool.length === 0 && typeof tdGetAvailableUserLocation === 'function') {
+    var home = null;
+    try { home = tdGetAvailableUserLocation(); } catch (_) { home = null; }
+    var homeName = home && (home.locationName || home.name);
+    // A coordinate pair is not a place name the chip can show.
+    if (homeName && typeof tdLooksLikeCoords === 'function' && tdLooksLikeCoords(homeName)) homeName = '';
+    var _before = pool.length;
+    _push(homeName, 0, '');
+    // Marked so the row can dress EVERY idea with it: one base is not one
+    // destination, it is the place all the local ideas start from.
+    if (pool.length > _before) pool[pool.length - 1].home = true;
+  }
   return pool;
 };;
 

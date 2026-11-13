@@ -4266,6 +4266,53 @@ async function runTests() {
       'the ⚙ door opens the Inspiration surface rather than a second idea generator (got ' + opened + ')');
   });
 
+  // A home base is a PLACE, not a hint: with nothing saved the row builds its
+  // ideas on it instead of asking the reader to save something (user report
+  // 2026-11-13: "I do have a home base set"). And the way out to the ideas
+  // engine trails the row, so "more ideas" is a control, never just a note.
+  await tester.group('Suggested ideas: the home base seeds the row and More ideas trails it', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.sandbox.window.localStorage.setItem('user_location_coords',
+      JSON.stringify({ lat: 39.0, lon: -3.9 }));
+    sb.sandbox.window.localStorage.setItem('user_location_name', 'Ciudad Real');
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const kids = (container && container._children) || [];
+    const find = function (cls) {
+      const out = [];
+      (function walk(nodes) {
+        (nodes || []).forEach(function (c) {
+          if (String((c && c.className) || '').split(/\s+/).indexOf(cls) !== -1) out.push(c);
+          walk(c && c._children);
+        });
+      })(kids);
+      return out;
+    };
+    const chips = kids.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested');
+    });
+    const desc = function (chip) {
+      const d = ((chip && chip._children) || []).filter(function (c) {
+        return String(c.className || '') === 'pd';
+      })[0];
+      return d ? String(d.textContent || d._text || '') : '';
+    };
+
+    t.assert(find('td-suggested-note').length === 0,
+      'a home base is a place the row can build on — it does not ask for a saved place (got '
+        + find('td-suggested-note').length + ' notes)');
+    t.assert(chips.length > 0 && chips.every(function (c) { return desc(c).indexOf('Ciudad Real') !== -1; }),
+      'every chip is dressed with the home base (got '
+        + JSON.stringify(chips.map(desc)) + ')');
+    const more = find('td-suggested-more');
+    t.assert(more.length === 1, 'the ideas-engine door trails the row (got ' + more.length + ')');
+    t.assert(String(more[0] && more[0].getAttribute('aria-label') || '').length > 0,
+      'and carries an accessible name');
+  });
+
   // Group 22b — the quick-preset popover describes the trip in LABELS.
   // The suggested chips carry the crew the trip was SAVED with — the storage
   // encoding, not a label ('__self__,prt-…') — and the info popover printed it
