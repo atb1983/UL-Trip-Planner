@@ -193,6 +193,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // leak (AGENTS.md §5.2) that pushed the 5-Day button down out of the
     // switcher row and stretched the pills (user request: "pushed downwards").
     + '.fc-mode-btn{margin:0;width:auto;box-sizing:border-box;padding:3px 6px;border:none;border-radius:999px;background:transparent;color:var(--text-secondary,#94a4b8);font-family:Sora,sans-serif;font-weight:800;font-size:9px;letter-spacing:0.02em;cursor:pointer;transition:all 0.18s ease;display:inline-flex;align-items:center;gap:0;line-height:1.2;}'
+    + '.fc-mode-btn svg{width:14px;height:14px;display:block;}'
     + '.fc-mode-btn:hover{color:var(--text-primary,#f8fafc);}'
     // Selected mode: a quiet tint of the accent, not a solid fill (user
     // request 2026-11: the switcher read a bit too loud beside the widget's
@@ -607,8 +608,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // Segmented mode switcher + trend toggle button (mockup: Today is the
       // active default; the user's last choice persists under td_fc_view_mode).
       actionsHtml: '<div class="fc-mode-switcher" role="group" aria-label="' + _esc(_t('widget.forecast.mode.group', 'Forecast display mode')) + '">' +
-        '<button type="button" class="fc-mode-btn" data-fc-mode="today" aria-pressed="true" title="' + _esc(_t('widget.forecast.mode.today', "Today's hourly weather")) + '" aria-label="' + _esc(_t('widget.forecast.mode.today', "Today's hourly weather")) + '"><span aria-hidden="true">🕒</span></button>' +
-        '<button type="button" class="fc-mode-btn" data-fc-mode="5day" aria-pressed="false" title="' + _esc(_t('widget.forecast.mode.5day', '5-Day forecast')) + '" aria-label="' + _esc(_t('widget.forecast.mode.5day', '5-Day forecast')) + '"><span aria-hidden="true">📅</span></button>' +
+        '<button type="button" class="fc-mode-btn" data-fc-mode="today" aria-pressed="true" title="' + _esc(_t('widget.forecast.mode.today', "Today's hourly weather")) + '" aria-label="' + _esc(_t('widget.forecast.mode.today', "Today's hourly weather")) + '"><span aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgClock) || '🕒') + '</span></button>' +
+        '<button type="button" class="fc-mode-btn" data-fc-mode="5day" aria-pressed="false" title="' + _esc(_t('widget.forecast.mode.5day', '5-Day forecast')) + '" aria-label="' + _esc(_t('widget.forecast.mode.5day', '5-Day forecast')) + '"><span aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgCalendar) || '📅') + '</span></button>' +
       '</div>'
     });
 
