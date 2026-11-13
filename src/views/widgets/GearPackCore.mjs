@@ -1144,7 +1144,8 @@ function _ghostRow(name, entry) {
         // denominator — the Edit Pack stage read "18 of 20 packed" over an
         // 18-row list (user report: "if hydration and meals is disabled, the
         // gear checklist is counting the 2 elements that are not shown").
-        if (!_isCookHydrationPluginEnabled() && gearPackIsPlanRow(k)) continue;
+        if (!_isCookHydrationPluginEnabled()
+            && (gearPackIsPlanRow(k) || gearPackIsHydrationPlanName(k))) continue;
         universe.push({ key: k, name: k, source: 'checklist' });
         total++;
         if (packedKeys[k] === true) packed++;
@@ -2298,6 +2299,29 @@ function _ghostRow(name, entry) {
     var n = _normGearName(name);
     if (!n) return false;
     return _getPlanRows().indexOf(n) !== -1;
+  }
+
+  // THE HYDRATION PLAN'S ROW FAMILIES, by normalized BASE.
+  //
+  // `gearPackIsPlanRow` is the precise answer — "the plan recorded writing
+  // this" — but it depends on `td_gear_plan_rows`, and a row written by an
+  // earlier build (or by a surface that wrote `td_gear_checklist` directly) is
+  // NOT in that list. Those rows are exactly the ones that could not recognise
+  // themselves when Hydration & Nutrition was switched off: the pack stopped
+  // drawing them, and the stage caption still counted them (user report
+  // 2026-11-13: "16 of 18 packed" over a 16-row pack, the two extra being the
+  // planner's rows). The amount CLOSES the name ("Water Carry 0.7L",
+  // "Electrolyte Tabs x2"), so a base-prefix match is the honest test — and
+  // `_normGearName` already removed the spaces and punctuation those names
+  // differ by.
+  var HYDRATION_PLAN_BASES = ['water carry', 'electrolyte tabs', 'pet water', 'pet food'];
+  function gearPackIsHydrationPlanName(name) {
+    var n = _normGearName(name);
+    if (!n) return false;
+    for (var i = 0; i < HYDRATION_PLAN_BASES.length; i++) {
+      if (n.indexOf(_normGearName(HYDRATION_PLAN_BASES[i])) === 0) return true;
+    }
+    return false;
   }
 
   /** Remember that a plan wrote this row (called only by the mutation below).
