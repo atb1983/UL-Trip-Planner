@@ -550,8 +550,19 @@
      per user request. The field-group is a column-flex, so align-self
      controls the horizontal (cross-axis) placement; the popover still
      anchors right:0 to the dialog edge and stays flush with it. */
+  .edit-modal-card .emc-spec-row .field-group:has(.link-attach-chip) {
+    width: fit-content;
+  }
+  .edit-modal-card .emc-spec-row .field-group:has(.link-attach-chip) .field-label,
   .edit-modal-card .emc-spec-row .field-group:has(.link-attach-chip) .popover-anchor {
-    align-self: flex-start;
+    width: 100%;
+  }
+  .edit-modal-card .emc-spec-row .field-group:has(.link-attach-chip) .popover-anchor {
+    align-self: stretch;
+  }
+  .edit-modal-card .emc-spec-row .field-group:has(.link-attach-chip) .link-attach-chip {
+    width: 100%;
+    min-width: 44px;
   }
 
   /* The Product Link popover's "Visit product page ↗" action — shown only
@@ -3371,7 +3382,7 @@
         <div class="emc-footer">
           <button type="button" id="edit-gear-cancel-btn" class="btn-ghost" data-i18n="common.cancel">Cancel</button>
           <button type="button" id="edit-gear-save-btn" class="btn-primary">
-            <span id="edit-gear-save-label">💾 ${(itemData.name || itemData.item) && !_forceCreate ? 'Save Changes' : 'Create Item'}</span>
+            <span id="edit-gear-save-label">${((itemData.name || itemData.item) && !_forceCreate) ? (window.UL_ICONS?.svgCheck || '✓') : (window.UL_ICONS?.svgPlus || '➕')} ${((itemData.name || itemData.item) && !_forceCreate) ? 'Save Changes' : 'Create Item'}</span>
           </button>
         </div>
       </div>
@@ -4445,7 +4456,10 @@
         saveBtn.style.opacity = '1';
         saveBtn.style.cursor = 'pointer';
       }
-      if (saveLabel) saveLabel.innerHTML = '💾 ' + ((window._editingGearItemData?.name || window._editingGearItemData?.item) && window._editingGearItemData?._forceCreate !== true ? 'Save Changes' : 'Create Item');
+      if (saveLabel) {
+        const _saveIsEdit = (window._editingGearItemData?.name || window._editingGearItemData?.item) && window._editingGearItemData?._forceCreate !== true;
+        saveLabel.innerHTML = (_saveIsEdit ? (window.UL_ICONS?.svgCheck || '✓') : (window.UL_ICONS?.svgPlus || '➕')) + ' ' + (_saveIsEdit ? 'Save Changes' : 'Create Item');
+      }
     };
 
     // _forceCreate (pre-filled add flow) keeps ADD mode even with a name present.
