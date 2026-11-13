@@ -1719,7 +1719,8 @@
   flex: 0 0 auto;
 }
 .gc-group-hdr .gc-group-count::before { content: '· '; }
-.gc-group-hdr .gc-add-in-group { flex: 0 0 auto; margin-left: auto; }
+.gc-group-hdr .gc-add-in-group { flex: 0 0 auto; margin-left: 0; }
+.gc-group-hdr .gc-group-toggle { margin-left: auto; }
 .gc-group-row td { padding: 0 !important; }
 .gc-group-row:hover td { background: transparent !important; box-shadow: none !important; }
 .gc-table tbody tr.gc-group-row:nth-child(even) { background: transparent; }
@@ -1762,8 +1763,10 @@
    alignment lives. */
 .gc-group-hdr-cell .gc-group-hdr-in { width: 100%; }
 .gc-group-hdr-cell .gc-group-hdr-in > .gc-group-count,
-.gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group { flex: 0 0 auto; }
-.gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group { margin-left: auto !important; }
+.gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group,
+.gc-group-hdr-cell .gc-group-hdr-in > .gc-group-toggle { flex: 0 0 auto; }
+.gc-group-hdr-cell .gc-group-hdr-in > .gc-add-in-group { margin-left: 0 !important; }
+.gc-group-hdr-cell .gc-group-hdr-in > .gc-group-toggle { margin-left: auto !important; }
 /* Same depth ladder for the table view's header rows. */
 /* Same ladder in the table: 40px / 76px from the cell edge, plus a hairline
    rail. The `td` qualifier is load-bearing: `.gc-group-row td.gc-group-hdr-cell`

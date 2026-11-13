@@ -1084,6 +1084,24 @@
   function _actLabelFor(token) {
     return ACT_LABELS && ACT_LABELS[token] ? ACT_LABELS[token] : token;
   }
+  // Canonical activity sequence for grouping/chips (GearKit vocabulary order),
+  // matching the optimizer/fixture ribbon: known activities in GearKit order,
+  // then unknown/custom activities alphabetically after them.
+  function _actGroupRank(token) {
+    if (token === 'any') return 999;
+    try {
+      var GK = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
+      var base = (GK && GK.ACT_BASE_COLORS) || (GK && GK.ACT_BASE_ICONS) || null;
+      if (base) {
+        var ids = Object.keys(base);
+        var idx = ids.indexOf(token);
+        if (idx !== -1) return idx;
+      }
+    } catch (_) {}
+    var fb = ['hiking', 'walk', 'running', 'cycling'];
+    var fi = fb.indexOf(token);
+    return fi !== -1 ? fi : 100;
+  }
   // Canonical per-activity tint for the filter chip's border / bottom bar —
   // GearKit.actMeta().color (same hues as .gop-ab-* badges). Unknown tokens
   // answer '' so the chip keeps its neutral border.
@@ -1823,15 +1841,18 @@
       groups.push({ key: key, label: label, iconHtml: iconHtml, tint: tint, items: map[key] });
     }
     // Category and subcategory sections follow the taxonomy's reading order.
-    // Activity groups stay count-desc (activities have no canonical sequence),
-    // with 'any' last. 'Uncategorized' sinks to the end in every mode.
+    // Category, subcategory and activity sections follow canonical reading
+    // order (user request: activities must not sort by item count). 'Uncategorized'
+    // sinks to the end in every mode; the 'any' activity bucket stays last.
     if (groupBy === 'subcategory') {
       groups.sort(function (a, b) { return _cmpCanonicalGroups(a, b, _flatSubRank); });
     } else if (groupBy === 'activity') {
       groups.sort(function (a, b) {
         if (a.key === 'any') return 1;
         if (b.key === 'any') return -1;
-        return b.items.length - a.items.length;
+        var ra = _actGroupRank(a.key), rb = _actGroupRank(b.key);
+        if (ra !== rb) return ra - rb;
+        return a.label < b.label ? -1 : (a.label > b.label ? 1 : 0);
       });
     } else {
       groups.sort(function (a, b) {
@@ -2058,10 +2079,10 @@
     return '<div class="gc-group-hdr' + (_isGroupCollapsed(path) ? ' gc-group-collapsed' : '') + '"'
       + ' data-group="' + _esc(group.key) + '" data-gc-depth="' + depth + '" data-gc-path="' + _esc(path) + '"'
       + (group.tint ? ' style="--gc-group-tint:' + _esc(group.tint) + '"' : '') + '>'
-      + _groupToggleHtml(path)
       + group.iconHtml + ' ' + _esc(group.label)
       + '<span class="gc-group-count">' + group.items.length + '</span>'
-      + _groupAddHtml(group, _groupAddOpts(group, depth)) + '</div>';
+      + _groupAddHtml(group, _groupAddOpts(group, depth))
+      + _groupToggleHtml(path) + '</div>';
   }
 
   // "+" on a grouped header (user request): opens the Add Item dialog
@@ -2712,10 +2733,10 @@
             // straddling the text baseline (user request). The td itself stays
             // display:table-cell (a flex td loses its colspan box).
             + '<span class="gc-group-hdr-in">'
-            + _groupToggleHtml(path)
             + grp.iconHtml + ' ' + _esc(grp.label)
             + '<span class="gc-group-count">' + grp.items.length + '</span>'
-            + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</span></td></tr>';
+            + _groupAddHtml(grp, _groupAddOpts(grp, depth))
+            + _groupToggleHtml(path) + '</span></td></tr>';
         },
         function (grp, item) { html += _gcTableRowHtml(item, items.indexOf(item)); });
       html += '</tbody></table></div>';
