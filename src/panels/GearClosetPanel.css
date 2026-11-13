@@ -428,6 +428,28 @@
   color: var(--accent-cyan, #22d3ee);
 }
 .gc-empty-ico svg { width: 40px; height: 40px; display: block; stroke-width: 1.8; }
+
+/* ── NO-RESULTS STATE (filters hide every item) ─────────────────────── */
+/* Painted INSIDE the list container it belongs to (#gc-view-grid,
+   #gc-view-table, the card grid), so it takes the rows' place instead of
+   leaving a blank panel. grid-column spans it across the grid; in the table
+   container it simply follows the table. */
+.gc-no-results {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 44px 20px 40px;
+}
+.gc-no-results-ico { opacity: 0.55; }
+.gc-no-results-ico svg { width: 34px; height: 34px; display: inline-block; stroke-width: 1.8; }
+.gc-no-results-title {
+  font-family: 'Sora', sans-serif; font-weight: 800; font-size: 16px;
+  color: var(--text-primary, #f8fafc); margin: 10px 0 6px;
+}
+.gc-no-results-desc {
+  font-size: 12.5px; color: var(--text-secondary, #cbd5e1); line-height: 1.6;
+  max-width: 340px; margin: 0 auto 16px;
+}
+.gc-no-results-clear { min-height: 44px; }
 @keyframes gcEmptyFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 .gc-empty-title { font-family: 'Sora', sans-serif; font-weight: 850; font-size: 20px; display: block; letter-spacing: -0.3px; color: var(--text-primary, #ffffff); }
 .gc-empty-desc { font-size: 12.5px; color: var(--text-secondary, #cbd5e1); margin: 8px 0 24px; line-height: 1.65; max-width: 340px; margin-left: auto; margin-right: auto; }

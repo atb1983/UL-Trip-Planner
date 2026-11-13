@@ -2725,6 +2725,7 @@
           html += _gcCardHtml(item, items.indexOf(item));
         });
       if (_gridBlockOpen) html += '</div>';
+      html += _gcNoResultsHtml('gc-grid-empty');
       html += '</div>';
 
       // Table view (hidden by default). Overflow/display live in CSS so the
@@ -2761,7 +2762,7 @@
             + _groupToggleHtml(path) + '</span></td></tr>';
         },
         function (grp, item) { html += _gcTableRowHtml(item, items.indexOf(item)); });
-      html += '</tbody></table></div>';
+      html += '</tbody></table>' + _gcNoResultsHtml('gc-table-empty') + '</div>';
 
       // Card view (formerly Visual view; photo-first browse — default view).
       // Contains a grid (scan everything) and per-category carousels. The
@@ -2776,7 +2777,8 @@
       _walkGroups(_visGroups, 1,
         function (grp, depth, path) { html += _groupHdrHtml(grp, depth, path); },
         function (grp, item) { html += _visCardHtml(item, items.indexOf(item)); });
-      html += '</div></div>'
+      html += _gcNoResultsHtml('gc-visual-empty')
+        + '</div></div>'
         + '<div id="gc-visual-carousel-sect" hidden>';
       // One carousel track per LEAF group, under the SAME tree the scan grid
       // walks: a level that has children (an Activity, then a Category) is a
@@ -3218,22 +3220,7 @@
       var btn = el.querySelector('[data-gc-clear-filters]');
       if (btn && !btn._bound) {
         btn._bound = true;
-        btn.addEventListener('click', function () {
-          try {
-            var search = slotEl.querySelector('#gc-panel-search');
-            if (search) {
-              search.value = '';
-              try { search.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { /* best-effort */ }
-            }
-            var allCat = slotEl.querySelector('.gc-chip[data-cat="all"]');
-            if (allCat) allCat.click();
-            var allAct = slotEl.querySelector('.gc-chip[data-activity="all"]');
-            if (allAct) allAct.click();
-            var findClear = slotEl.querySelector('#gc-find-filter-bar [data-reco-find-clear], #gc-find-filter-bar .gc-find-filter-clear, #gc-find-filter-bar button');
-            if (findClear && typeof findClear.click === 'function') findClear.click();
-            _updateFilterStatus(slotEl);
-          } catch (_) {}
-        });
+        btn.addEventListener('click', function () { _clearClosetFilters(slotEl); });
       }
     } catch (_) { try { el.innerHTML = ''; } catch (_) {} }
   }
@@ -3342,6 +3329,10 @@
         shEl.style.display = hasVisibleChild ? '' : 'none';
       }
     }
+    // Every filter path (search, chips, quick filters, thresholds, the
+    // findings lens, a restore after re-render) reaches this one seam, so the
+    // "no matches" state follows the view it belongs to.
+    _syncClosetEmptyStates(slotEl);
     _updateFilterStatus(slotEl);
   }
 
@@ -3397,6 +3388,87 @@
       + '<span class="gc-filter-unit">' + _esc(unit) + '</span></span>'
       + '<span class="gc-filter-chk" aria-hidden="true">' + (on ? '☑' : '◻') + '</span>'
       + '</div>';
+  }
+
+  // The empty state for "the closet has gear, but the filters hide all of it".
+  // It is painted INSIDE each list container (#gc-view-table, #gc-view-grid,
+  // the card grid) so the message takes the rows' place instead of leaving a
+  // blank panel. `hidden` until _syncClosetEmptyStates proves every rendered
+  // item is filtered out.
+  function _gcNoResultsHtml(id) {
+    var ico = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgBox) || '';
+    return '<div class="gc-no-results" id="' + id + '" role="status" aria-live="polite" hidden>'
+      + '<div class="gc-no-results-ico" aria-hidden="true">' + ico + '</div>'
+      + '<div class="gc-no-results-title">' + _esc(_t('panel.gearCloset.noMatches', 'No gear matches these filters')) + '</div>'
+      + '<p class="gc-no-results-desc">' + _esc(_t('panel.gearCloset.noMatchesDesc', 'Try a different search term, or clear the filters to see everything in your closet.')) + '</p>'
+      + '<button type="button" class="btn-can gc-no-results-clear">' + _esc(_t('panel.gearCloset.clearFilters', 'Clear')) + '</button>'
+      + '</div>';
+  }
+
+  // Show that state only when the view HAS items and every one of them is
+  // hidden by the filters. A genuinely empty closet renders the .gc-empty
+  // onboarding state instead of these containers, so "nothing rendered" here
+  // means "not painted yet", never "no matches".
+  function _syncClosetEmptyStates(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var views = [
+      { item: '.gc-card', empty: '#gc-grid-empty' },
+      { item: '.gc-table-row', empty: '#gc-table-empty' },
+      { item: '.vis-card', empty: '#gc-visual-empty' }
+    ];
+    for (var v = 0; v < views.length; v++) {
+      var empty = slotEl.querySelector(views[v].empty);
+      if (!empty) continue;
+      var items = slotEl.querySelectorAll(views[v].item);
+      var visible = 0;
+      for (var i = 0; i < items.length; i++) {
+        if ((items[i].style.display || '') !== 'none') visible++;
+      }
+      empty.hidden = !(items.length > 0 && visible === 0);
+    }
+  }
+
+  // ONE clear for both Clear affordances (the status bar's and the no-results
+  // state's): search, category, activity, the findings lens AND the quick
+  // filters, because any of them can be the reason nothing matches.
+  function _clearClosetFilters(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    try {
+      // Quick filters first: an activity-chip click re-mounts the panel, and
+      // the re-mount reads these prefs, so they must already be cleared.
+      _gcQuickFilters.lightweight = false;
+      _gcQuickFilters.heavy = false;
+      _gcQuickFilters.cold = false;
+      _gcQuickFilters.weightClass = null;
+      _writePref('td_gc_quick_filters', JSON.stringify(_gcQuickFilters));
+      var filterItems = slotEl.querySelectorAll('.gc-filter-item');
+      for (var i = 0; i < filterItems.length; i++) {
+        filterItems[i].classList.remove('active');
+        filterItems[i].setAttribute('aria-checked', 'false');
+        var chk = filterItems[i].querySelector('.gc-filter-chk');
+        if (chk) chk.textContent = '◻';
+      }
+      var classBtns = slotEl.querySelectorAll('[data-weight-class-opt]');
+      for (var c = 0; c < classBtns.length; c++) {
+        classBtns[c].classList.remove('active');
+        classBtns[c].setAttribute('aria-pressed', 'false');
+      }
+      var badge = slotEl.querySelector('#gc-filter-badge');
+      if (badge) { badge.hidden = true; badge.textContent = '0'; }
+      var search = slotEl.querySelector('#gc-panel-search');
+      if (search) {
+        search.value = '';
+        try { search.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { /* best-effort */ }
+      }
+      var allCat = slotEl.querySelector('.gc-chip[data-cat="all"]');
+      if (allCat && typeof allCat.click === 'function') allCat.click();
+      var allAct = slotEl.querySelector('.gc-chip[data-activity="all"]');
+      if (allAct && typeof allAct.click === 'function') allAct.click();
+      _recoFindState = null;
+      _recoApplyFindFilter(slotEl);
+      _applyClosetBrowseFilters(slotEl);
+      _updateFilterStatus(slotEl);
+    } catch (_) { /* clearing must never throw */ }
   }
 
   // ONE predicate for the browse ribbon: search · category · activity · quick
@@ -4480,6 +4552,13 @@
     // thin wrapper for the historical intra-bind call sites.
     function _syncGroupHeaders() {
       _syncClosetGroupHeaders(slotEl);
+    }
+
+    // The no-results state's Clear button is painted with the list at mount,
+    // so it is bound here like the other static controls.
+    var noResClearBtns = slotEl.querySelectorAll('.gc-no-results-clear');
+    for (var nrc = 0; nrc < noResClearBtns.length; nrc++) {
+      noResClearBtns[nrc].addEventListener('click', function () { _clearClosetFilters(slotEl); });
     }
 
     // ── Search + quick filters (ONE predicate) ─────────────────
