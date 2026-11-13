@@ -1793,7 +1793,7 @@ function globalMountTopbar(container) {
            <span class="topbar-loc-hint-arrow" aria-hidden="true">→</span>
          </button>
          <button type="button" class="topbar-loc-badge" id="topbar-location" title="${_topbarT('shell.topbar.setHomeBase', 'Set home base')}" aria-label="${_topbarT('shell.topbar.setHomeBase', 'Set home base')}" style="display:none">
-           <span class="topbar-loc-pin" aria-hidden="true">${window.UL_ICONS.pin}</span>
+           <span class="topbar-loc-pin" aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgPin) || window.UL_ICONS.pin || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>'}</span>
            <span class="topbar-loc-prefix" data-i18n="shell.topbar.homeBasePrefix">Home base</span>
            <span class="topbar-loc-name" data-bind="topbar-loc-name" data-i18n="shell.topbar.location">Location</span>
            <span class="topbar-loc-edit" aria-hidden="true"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></span>
