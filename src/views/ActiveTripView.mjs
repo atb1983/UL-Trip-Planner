@@ -16901,7 +16901,11 @@ function atReviewHazards() {
       // Double <br>s give the score block real breathing room (user
       // request) — the paragraph, the score line and the advice read as
       // three distinct sections instead of one run-on sentence.
-      scoreHtml = '<br><br><b>\uD83C\uDFAF ' + _atT('at.score.dialog.tripScore', 'Trip Score {n}/100', { n: _scN }) + ' \u2014 ' + _scV + '</b><br><br>' + _scS;
+      var _scNumStr = String(_scN);
+      var _scNumColor = (typeof atTripScoreColor === 'function') ? atTripScoreColor(_scN) : (_scN >= 80 ? '#14b8a6' : (_scN >= 60 ? '#f1c40f' : '#ff7675'));
+      var _scTripScoreTxt = _atT('at.score.dialog.tripScore', 'Trip Score {n}/100', { n: _scN });
+      _scTripScoreTxt = _scTripScoreTxt.replace(_scNumStr, '<span style="color:' + _scNumColor + '">' + _scNumStr + '</span>');
+      scoreHtml = '<br><br><b>\uD83C\uDFAF ' + _scTripScoreTxt + ' \u2014 ' + _scV + '</b><br><br>' + _scS;
     }
   } catch (_) { /* score unavailable — the hazards still list */ }
   var baseMsg = _atT('at.score.dialog.baseMsg', 'These conditions may affect your route. Review and acknowledge them before continuing.');
