@@ -198,11 +198,11 @@
 .prof-field {
   display: flex; justify-content: space-between; align-items: center;
   padding: 5px 8px; margin: 0 -8px; border-radius: 8px;
-  border-top: 1px solid rgba(255,255,255,0.04); font-size: 12px;
+  font-size: 12px;
   transition: background 0.15s ease;
 }
+.prof-field + .prof-field { border-top: 1px solid rgba(255,255,255,0.04); }
 .prof-field:hover { background: rgba(255,255,255,0.03); }
-.prof-field:first-of-type { border-top: none; padding-top: 0; }
 .prof-field-label { color: var(--text-secondary,#94a3b8); }
 .prof-field-value {
   color: var(--text-primary,#f8fafc); font-weight: 600;
@@ -301,10 +301,10 @@ button.prof-pill,
 .prof-link-row {
   display: flex; align-items: center; gap: 10px;
   padding: 6px 8px; margin: 0 -8px; border-radius: 8px;
-  border-top: 1px solid rgba(255,255,255,0.04);
   transition: background 0.15s ease;
   flex-wrap: nowrap;
 }
+.prof-link-row + .prof-link-row { border-top: 1px solid rgba(255,255,255,0.04); }
 .prof-link-row:hover { background: rgba(255,255,255,0.025); }
 .prof-link-row .prof-form-btn {
   flex: 0 0 auto;
@@ -312,7 +312,6 @@ button.prof-pill,
   margin-top: 0;
   white-space: nowrap;
 }
-.prof-link-row:first-of-type { border-top: none; padding-top: 0; }
 .prof-link-icon {
   width: 28px; height: 28px; border-radius: 8px;
   background: rgba(255,255,255,0.05);
