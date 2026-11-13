@@ -580,6 +580,7 @@ function _brTripDialerReadiness(draft, gear) {
   // two verdicts are the same question, so they now ask it identically.
   var weatherNeedsReview = _brWeatherNeedsReview();
   var gearNeedsConfirm = _brGearNeedsConfirm();
+  var gearConfirmed = _brGearPackConfirmed();
   // Pillar order IS the blocker priority — route → weather → gear → pitch →
   // sos, the same order the compact widget's readiness uses and the same order
   // the radar renders. The fallback used to name a different blocker than the
@@ -612,7 +613,10 @@ function _brTripDialerReadiness(draft, gear) {
             ? _brT('dashboard.widget.tripDialerCompanion.pillarGearConfirm', '{packed} of {total} packed — confirm the pack', { packed: gear.packed, total: gear.total })
             : _brT('dashboard.widget.tripDialerCompanion.pillarGearPacked', '{packed} of {total} gear packed', { packed: gear.packed, total: gear.total }))
         : _brT('dashboard.widget.tripDialerCompanion.pillarGearPack', 'Pack your checklist')),
-      done: gear.total > 0 && gear.packed === gear.total && !gearNeedsConfirm, na: !_isPluginEnabled('gearManager') },
+      // CONFIRMED settles the pillar: a signed-off pack is not outstanding just
+      // because a couple of rows were left unticked. Before a confirmation the
+      // old rule stands (every box ticked is not confirmed).
+      done: gear.total > 0 && (gearConfirmed || (gear.packed === gear.total && !gearNeedsConfirm)), na: !_isPluginEnabled('gearManager') },
     // Campsite Pitch (n/a when pitch off)
     { key: 'pitch', icon: '🏕️', label: wind != null
         ? _brT('dashboard.widget.tripDialerCompanion.pillarPitchWind', 'Wind {wind} km/h at camp', { wind: wind })
@@ -702,6 +706,22 @@ function _brGearNeedsConfirm() {
   return false;
 }
 
+// Has the pack been CONFIRMED (the pack's Confirm bar set packedComplete)?
+//
+// Confirmation settles the gear pillar even when some rows are unticked: the
+// fallback used to require every box (`packed === total`), so a confirmed
+// 16-of-18 pack stayed the top blocker ("16 of 18 gear packed →") with a warn
+// dot over a pack the user had already signed off (user report 2026-11).
+// Absent bridge ⇒ not confirmed, which preserves the old rule.
+function _brGearPackConfirmed() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atGearPackConfirmed === 'function') {
+      return !!window.atGearPackConfirmed();
+    }
+  } catch (_) {}
+  return false;
+}
+
 function _brTripDialerCompanionHtml(draft) {
   if (!draft) return '';
   var phase = _brTripDialerPhase(draft);
@@ -766,7 +786,10 @@ function _brTripDialerCompanionHtml(draft) {
   // telling two stories about one fact — which is exactly what this row did
   // when the briefing was unreviewed but the forecast had loaded.
   var weatherOk = !_isPluginEnabled('weather') || (!!wData && !hazNeedAck && !_brWeatherNeedsReview());
-  var gearOk = !_isPluginEnabled('gearManager') || (gear.total > 0 && gear.packed === gear.total && !_brGearNeedsConfirm());
+  // Same rule as the verdict and the canonical card (see the gear pillar
+  // above): a CONFIRMED pack is green, so the dot cannot stay amber over a
+  // pillar the pill counts as done.
+  var gearOk = !_isPluginEnabled('gearManager') || (gear.total > 0 && (_brGearPackConfirmed() || (gear.packed === gear.total && !_brGearNeedsConfirm())));
   var pitchOk = !_brPitchApplies(draft) || (wind != null && wind <= 20);
   var sosOk = !!(contact.name || contact.phone);
 
@@ -901,7 +924,10 @@ function _brTripDialerCardHtml(draft) {
         // can no longer disagree about whether the forecast was reviewed or
         // the pack confirmed.
         weatherNeedsReview: _brWeatherNeedsReview(),
-        gearNeedsConfirm: _brGearNeedsConfirm()
+        gearNeedsConfirm: _brGearNeedsConfirm(),
+        // The pack's own Confirmed flag, so a signed-off pack stops counting
+        // as outstanding work on the card as well.
+        gearConfirmed: _brGearPackConfirmed()
       }
     });
   }

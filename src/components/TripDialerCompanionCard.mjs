@@ -46,6 +46,7 @@ export function computeCompanionReadiness(draft, gear, env) {
   // them, so a caller that only fills the old env shape still gets the fix.
   var weatherNeedsReview = (env && typeof env.weatherNeedsReview === 'boolean') ? env.weatherNeedsReview : _weatherNeedsReview();
   var gearNeedsConfirm = (env && typeof env.gearNeedsConfirm === 'boolean') ? env.gearNeedsConfirm : _gearNeedsConfirm();
+  var gearConfirmed = (env && typeof env.gearConfirmed === 'boolean') ? env.gearConfirmed : _gearPackConfirmed();
   // The PITCH pillar is overnight-only — there is no campsite on a four-hour
   // day fastpack, which is also why the rail hides the Pitch Guide for one.
   // The host may state it; otherwise it reads the canonical seam (GearPackCore
@@ -82,9 +83,15 @@ export function computeCompanionReadiness(draft, gear, env) {
             ? _tdccT('dashboard.widget.tripDialerCompanion.pillarGearConfirm', '{packed} of {total} packed — confirm the pack', { packed: gear.packed, total: gear.total })
             : _tdccT('dashboard.widget.tripDialerCompanion.pillarGearPacked', '{packed} of {total} gear packed', { packed: gear.packed, total: gear.total }))
         : _tdccT('dashboard.widget.tripDialerCompanion.pillarGearPack', 'Pack your checklist')),
-      // Packed is not CONFIRMED: the pack's Confirm bar sets packedComplete,
-      // and until it does the pre-deploy hero already raises a gear caution.
-      done: !!(gear && gear.total > 0 && gear.packed === gear.total) && !gearNeedsConfirm, na: !isPluginEnabled('gearManager') },
+      // CONFIRMED settles the pillar. Packed is not confirmed — the pack's
+      // Confirm bar sets packedComplete — but once the user HAS confirmed, the
+      // tick count stops being a readiness question: a confirmed 16-of-18 pack
+      // kept rendering as the top blocker ("16 of 18 gear packed →") over a
+      // pack the user had already signed off (user report 2026-11). Any
+      // checklist mutation clears packedComplete again (GearPackCore), so the
+      // confirmation cannot outlive the pack it described. Before a
+      // confirmation the old rule stands: every box ticked is not confirmed.
+      done: !!(gear && gear.total > 0) && (gearConfirmed || (gear.packed === gear.total && !gearNeedsConfirm)), na: !isPluginEnabled('gearManager') },
     { key: 'pitch', icon: '🏕️', label: wind != null
         ? _tdccT('dashboard.widget.tripDialerCompanion.pillarPitchWind', 'Wind {wind} km/h at camp', { wind: wind })
         : _tdccT('dashboard.widget.tripDialerCompanion.pillarPitch', 'Verify camp pitch'), done: wind != null && wind <= 20, na: !pitchApplies },
@@ -1174,6 +1181,22 @@ function _gearNeedsConfirm() {
   try {
     if (typeof window !== 'undefined' && typeof window.atGearPackPending === 'function') {
       return !!window.atGearPackPending();
+    }
+  } catch (_) {}
+  return false;
+}
+
+// Is the pack CONFIRMED (the pack's Confirm bar set packedComplete)?
+//
+// The pillar's other half. A confirmed pack is settled even when some rows are
+// unticked, so readiness must ask this rather than treating "not every box
+// ticked" as outstanding (user report 2026-11: a confirmed 16-of-18 pack was
+// the top blocker with a warn dot). Absent bridge ⇒ not confirmed, which keeps
+// the pre-existing rule (packed === total).
+function _gearPackConfirmed() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atGearPackConfirmed === 'function') {
+      return !!window.atGearPackConfirmed();
     }
   } catch (_) {}
   return false;

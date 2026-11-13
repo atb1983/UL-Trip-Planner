@@ -589,6 +589,34 @@ test('TripDialerCompanionCard: confirming the pack turns the gear pillar green',
   assert.equal(result.blocker, null);
 });
 
+test('TripDialerCompanionCard: a CONFIRMED pack is done even with rows left unticked', () => {
+  // Reported state: 16 of 18 rows ticked and the pack CONFIRMED. Readiness
+  // kept it as the top blocker ("16 of 18 gear packed →") with a warn dot.
+  const partial = { packed: 16, total: 18 };
+  const result = computeCompanionReadiness(READY_DRAFT, partial, {
+    ...FULL_ENV, gearNeedsConfirm: false, gearConfirmed: true,
+  });
+  assert.equal(result.pillars.gear, true, 'the confirmation settles the gear pillar');
+  assert.equal(result.blocker, null, 'a confirmed pack is no longer the blocker');
+  assert.equal(result.pct, 100);
+
+  const html = renderCompanionCardHtml({
+    draft: READY_DRAFT,
+    gear: partial,
+    env: { ...FULL_ENV, gearNeedsConfirm: false, gearConfirmed: true },
+    departs: 'in 3h',
+  });
+  assert.doesNotMatch(html, /data-br-blocker-action="gear-checklist"/,
+    'the "gear packed" blocker button is gone once the pack is confirmed');
+
+  // UNCONFIRMED with rows missing still counts: the rule only relaxes for a
+  // confirmation, which is the user's word, not a hop the count could take.
+  const unconfirmed = computeCompanionReadiness(READY_DRAFT, partial, {
+    ...FULL_ENV, gearNeedsConfirm: true, gearConfirmed: false,
+  });
+  assert.equal(unconfirmed.pillars.gear, false, 'an unconfirmed partial pack is still outstanding');
+});
+
 test('TripDialerCompanionCard: BOTH outstanding ⇒ the card cannot read 100% / no blockers', () => {
   // The full reported state, end to end through the rendered HTML.
   const env = { ...FULL_ENV, weatherNeedsReview: true, gearNeedsConfirm: true };

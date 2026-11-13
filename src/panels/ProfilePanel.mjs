@@ -238,7 +238,6 @@
     // made the small sheet cluttered); dummy placeholder data (default
     // level 'Explorer', default activity 'Hiking') is no longer rendered.
     var html = '<div class="sheet-condensed">';
-    html += '<div class="panel-data-status prof-data-status" role="status" aria-live="polite">' + _esc(_t('panel.profile.offlineReady', 'Profile available offline on this device')) + '</div>';
 
     // Condensed avatar row — show photo or initial
     html += '<div class="prof-condensed-avatar-row">'

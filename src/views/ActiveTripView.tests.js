@@ -22903,6 +22903,35 @@ tester.group('the finished page drops the hero score ring and weather cell', fun
     'and the hero flag probes the methods its double may not supply');
 });
 
+// Two 2026-11 editing requests, pinned as source contracts because both are
+// wiring rather than pure helpers:
+//  - the weather badge sits INSIDE the Brief step button, so a tap on the count
+//    only re-selected the step it already sits on. It must open the shared
+//    hazards review (atReviewHazards) BEFORE the step switch runs.
+//  - a pack the user CONFIRMED (packedComplete) is settled even when some rows
+//    were left unticked; every readiness copy must read atGearPackConfirmed
+//    rather than re-deriving "packed === total" as if no confirmation happened.
+tester.group('weather badge opens the hazards review; a confirmed pack settles the gear pillar', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+
+  const clickAt = src.indexOf("stepper.addEventListener('click'");
+  tester.assert(clickAt !== -1, 'the stepper has a delegated click handler');
+  const handler = src.slice(clickAt, clickAt + 2600);
+  const badgeAt = handler.indexOf("ev.target.closest('.rm-weather-badge')");
+  const switchAt = handler.indexOf("var step = rm.getAttribute('data-rm-step');");
+  tester.assert(badgeAt !== -1, 'the handler resolves a tap on the weather badge');
+  tester.assert(badgeAt !== -1 && switchAt !== -1 && badgeAt < switchAt,
+    'and does it BEFORE the step switch (a badge tap is not a step re-select)');
+  const branch = handler.slice(badgeAt, switchAt);
+  tester.assert(/if \(badgeTapped\)/.test(branch) && /atReviewHazards\(\)/.test(branch),
+    'the badge opens the shared hazards review, not a second dialog');
+
+  tester.assert(/window\.atGearPackConfirmed = atGearPackConfirmed;/.test(src),
+    'atGearPackConfirmed is published for the readiness copies (card, panel, dialer)');
+  tester.assert(/function atGearPackConfirmed\(cs\)[\s\S]{0,320}packedComplete === true/.test(src),
+    'and reads the pack confirm flag, not the tick count');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
