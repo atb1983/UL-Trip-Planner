@@ -392,9 +392,9 @@ async function run() {
     els['edit-gear-name'] = { value: '20L backpack osprey' };
     await window.globalAutoRecommendGearFields(true);
     assert.equal(els['edit-gear-capacity'].value, '20', 'capacity auto-filled from the name');
-    assert.equal(els['bp-capacity-val'].innerText, '20 L', 'capacity chip updated');
+    assert.equal(els['bp-capacity-val'].value, '20', 'capacity chip updated');
     assert.equal(els['edit-gear-comfort-weight'].value, '5000', 'comfort weight auto-filled (grams)');
-    assert.equal(els['bp-comfort-val'].innerText, '5 kg', 'comfort chip updated');
+    assert.equal(els['bp-comfort-val'].value, '5', 'comfort chip updated');
     assert.equal(els['edit-gear-weight'].value, '690', 'backpack weight estimate applied (20 × 22 + 250)');
     const msg = toasts[toasts.length - 1].msg;
     assert.ok(msg.includes('Capacity: 20 L'), 'toast reports the parsed capacity');
@@ -522,7 +522,7 @@ async function run() {
 
     assert.equal(fields['edit-gear-brand'].value, 'Adidas', 'brand is auto-filled');
     assert.equal(fields['edit-gear-weight'].value, '150', 'weight estimate auto-filled in g (hidden field is always grams)');
-    assert.equal(fields['weight-display-val'].innerText, '150', 'weight chip shows the estimate (g mode)');
+    assert.equal(fields['weight-display-val'].value, '150', 'weight chip shows the estimate (g mode)');
     assert.equal(fields['weight-display-unit'].innerText, 'g', 'weight chip unit follows the tracked unit');
     assert.equal(fields['popover-img-url'].value, 'https://images.example.com/pants.jpg', 'photo gets the ACTUAL first-match image URL from the server adapter');
     assert.equal(fields['edit-gear-img'].value, 'https://images.example.com/pants.jpg', 'hidden img mirrors the found photo');
