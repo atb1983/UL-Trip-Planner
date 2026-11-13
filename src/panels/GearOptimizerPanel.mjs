@@ -377,6 +377,52 @@
       .replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
+  function _gopSvg(name, fallback) {
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    var paths = {
+      zap: '<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"></path>',
+      box: '<path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path>',
+      grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect>',
+      ruler: '<path d="M3 5h18v4H3z"></path><path d="M7 5v2"></path><path d="M11 5v3"></path><path d="M15 5v2"></path><path d="M19 5v3"></path><path d="M5 14h14"></path><path d="M5 18h10"></path>',
+      target: '<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle>',
+      chart: '<path d="M4 19V5"></path><path d="M4 19h16"></path><path d="M8 16v-4"></path><path d="M12 16V8"></path><path d="M16 16v-6"></path>',
+      shield: '<path d="M12 3 5 6v6c0 5 3.5 7.5 7 9 3.5-1.5 7-4 7-9V6l-7-3z"></path><path d="m9 12 2 2 4-4"></path>',
+      scale: '<path d="M12 4v16"></path><path d="M5 8h14"></path><path d="M7 8 4 14h6L7 8z"></path><path d="M17 8 14 14h6l-3-6z"></path>',
+      search: '<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>',
+      lab: '<path d="M9 3h6"></path><path d="M10 3v6L5 18a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-9V3"></path><path d="M8 14h8"></path>',
+      backpack: '<path d="M9 5a3 3 0 0 1 6 0"></path><rect x="5" y="6" width="14" height="14" rx="3"></rect><path d="M9 13h6"></path><path d="M5 11h14"></path>',
+      chevronDown: '<path d="m6 9 6 6 6-6"></path>',
+      chevronRight: '<path d="m9 18 6-6-6-6"></path>',
+      x: '<path d="M18 6 6 18"></path><path d="M6 6l12 12"></path>',
+      bulb: '<path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12c.6.6 1 1.3 1 2h6c0-.7.4-1.4 1-2A7 7 0 0 0 12 2z"></path>',
+      sparkles: '<path d="M12 3v4"></path><path d="M12 17v4"></path><path d="M4.9 4.9l2.8 2.8"></path><path d="M16.3 16.3l2.8 2.8"></path><path d="M3 12h4"></path><path d="M17 12h4"></path><path d="M4.9 19.1l2.8-2.8"></path><path d="M16.3 7.7l2.8-2.8"></path>',
+      feather: '<path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path>',
+      hand: '<path d="M18 11V7a2 2 0 1 0-4 0"></path><path d="M14 10V6a2 2 0 1 0-4 0v8"></path><path d="M10 9.5V5a2 2 0 1 0-4 0v10"></path><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-3 0-4.5-1.5-6.4-4.2L3 14"></path>',
+      pin: '<path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle>',
+      edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>',
+      trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path>',
+      copy: '<rect x="9" y="9" width="11" height="11" rx="2"></rect><rect x="4" y="4" width="11" height="11" rx="2"></rect>',
+      export: '<path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 21h14"></path>',
+      list: '<path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path>'
+    };
+    var ul = icons['svg' + name.charAt(0).toUpperCase() + name.slice(1)];
+    if (name === 'box' && icons.svgBox) ul = icons.svgBox;
+    if (name === 'layers' && icons.svgLayers) ul = icons.svgLayers;
+    if (name === 'thermometer' && icons.svgThermometer) ul = icons.svgThermometer;
+    if (name === 'eye' && icons.svgEye) ul = icons.svgEye;
+    if (name === 'scale' && icons.svgScale) ul = icons.svgScale;
+    if (name === 'chart' && icons.svgChart) ul = icons.svgChart;
+    if (name === 'target' && icons.svgTarget) ul = icons.svgTarget;
+    if (ul) return ul;
+    var p = paths[name];
+    if (!p) return fallback != null ? String(fallback) : '';
+    return '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+  }
+  function _gopStripLeadEmoji(s) {
+    return String(s == null ? '' : s).replace(/^[\s\u2600-\u27BF\ud83c-\ud83f\ufe0f\u200d\u2b50\u23f0-\u23ff\u2190-\u21ff]+/, '').trim();
+  }
+
+
   // i18n — the established classic-include pattern (GearClosetPanel /
   // CrewPanel + widget renderers): window._sharedPanel.t wraps globalT
   // against the EN+ES bridge dict with an English fallback; absent the
@@ -5053,8 +5099,8 @@
           // CLOSING the simulator and losing its ON state. A real button with
           // `aria-expanded` + `aria-controls`, and a decorative caret — the
           // button's own name says what it does.
-          '<button type="button" class="gop-mcp-close gop-sim-collapse" id="btn-collapse-sim-drawer" aria-expanded="' + (simCollapsed ? 'false' : 'true') + '" aria-controls="gop-sim-body" title="' + (simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '" aria-label="' + (simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '"><span aria-hidden="true">' + (simCollapsed ? '▸' : '▾') + '</span></button>' +
-          '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _t('panel.gearOptimizer.closeSim', 'Close Simulator') + '" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
+          '<button type="button" class="gop-mcp-close gop-sim-collapse" id="btn-collapse-sim-drawer" aria-expanded="' + (simCollapsed ? 'false' : 'true') + '" aria-controls="gop-sim-body" title="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '" aria-label="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '"><span aria-hidden="true">' + _gopSvg(simCollapsed ? 'chevronRight' : 'chevronDown', simCollapsed ? '▸' : '▾') + '</span></button>' +
+          '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _escAttr(_t('panel.gearOptimizer.closeSim', 'Close Simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.close', 'Close')) + '">' + _gopSvg('x','✕') + '</button>' +
         '</div>' +
       '</div>' +
       '<div class="gop-sim-body" id="gop-sim-body"' + (simCollapsed ? ' hidden' : '') + '>' +
@@ -5156,7 +5202,7 @@
       '<div class="sim-cockpit-grid">' +
         '<div class="sim-hud-card sim-hud-env">' +
           '<div class="sim-hud-head">' +
-            '<span class="sim-hud-title">🛡️ ' + _t('panel.gearOptimizer.scoreReadiness', 'Gear readiness') + '</span>' +
+            '<span class="sim-hud-title"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('shield','🛡️') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.scoreReadiness', 'Gear readiness'))) + '</span>' +
             // Score is ONE unit in the head: ring + label side-by-side, so
             // the gauge can never collide with a body meta row.
             '<button type="button" class="sim-hud-score" id="btn-score-details" aria-haspopup="dialog" aria-expanded="false" aria-controls="gop-score-details-modal" aria-label="' + _t('panel.gearOptimizer.scoreDetailsAria', 'View why the gear readiness score is {score}').replace('{score}', scoreVal + '%') + '" title="' + _t('panel.gearOptimizer.scoreDetailsHint', 'See the score breakdown and how to reach 100%') + '">' +
@@ -5188,7 +5234,7 @@
         '</div>' +
         '<div class="sim-hud-card sim-hud-pack">' +
           '<div class="sim-hud-head">' +
-            '<span class="sim-hud-title">⚖️ ' + _t('panel.gearOptimizer.packWeight', 'Pack Weight &amp; Breakdown') + '</span>' +
+            '<span class="sim-hud-title"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('scale','⚖️') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.packWeight', 'Pack Weight & Breakdown'))) + '</span>' +
           '</div>' +
           '<div class="sim-pack-body">' +
             '<div class="sim-weight-bar-wrap">' +
@@ -5225,11 +5271,11 @@
         '</div>' +
         '<div class="sim-hud-card sim-hud-actions">' +
           '<div class="sim-hud-head">' +
-            '<span class="sim-hud-title">🔍 ' + _t('panel.gearOptimizer.deepDives', 'Explore') + '</span>' +
+            '<span class="sim-hud-title"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('search','🔍') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.deepDives', 'Explore'))) + '</span>' +
           '</div>' +
           '<div class="sim-actions-body">' +
             '<button type="button" class="sim-cockpit-action-btn btn-anatomy-preview" id="btn-open-sim-anatomy">' +
-              '<div class="scab-ico">🥼</div>' +
+              '<div class="scab-ico" aria-hidden="true">' + _gopSvg('lab','🥼') + '</div>' +
               '<div class="scab-body">' +
                 '<span class="scab-title">' + _t('panel.gearOptimizer.layeringAnatomy', 'Layering Anatomy') + '</span>' +
                 '<span class="scab-sub">' + _t('panel.gearOptimizer.mannequinInspection', 'Visual inspection') + '</span>' +
@@ -5257,7 +5303,7 @@
               '<span class="scab-arrow" aria-hidden="true">→</span>' +
             '</button>' +
             '<button type="button" class="sim-cockpit-action-btn btn-pack-summary" id="btn-open-sim-pack">' +
-              '<div class="scab-ico">🎒</div>' +
+              '<div class="scab-ico" aria-hidden="true">' + _gopSvg('backpack','🎒') + '</div>' +
               '<div class="scab-body">' +
                 '<span class="scab-title">' + _t('panel.gearOptimizer.packSummary', 'Pack Summary &amp; Checklist') + '</span>' +
                 '<span class="scab-sub">' + totalItemsCount + ' ' + _t('panel.gearOptimizer.items', 'Items') + ' · PDF / ' + _t('panel.gearOptimizer.copy', 'Copy') + '</span>' +
@@ -6661,9 +6707,9 @@
       // Named for what the mode SHOWS — the user's own pack — not for the
       // algorithm word it used to carry (user request: "rename this to 'Your
       // Pack'"). The internal mode key stays 'manual': it is persisted state.
-      { key: 'manual', icon: '🖐️', label: _t('panel.gearOptimizer.modeManual', 'Your Pack') },
-      { key: 'recommended', icon: '✨', label: _t('panel.gearOptimizer.modeRecommended', 'Recommended') },
-      { key: 'ultralight', icon: '🪶', label: _t('panel.gearOptimizer.modeUltralight', 'Ultralight') },
+      { key: 'manual', icon: _gopSvg('hand','🖐️'), label: _t('panel.gearOptimizer.modeManual', 'Your Pack') },
+      { key: 'recommended', icon: _gopSvg('sparkles','✨'), label: _t('panel.gearOptimizer.modeRecommended', 'Recommended') },
+      { key: 'ultralight', icon: _gopSvg('feather','🪶'), label: _t('panel.gearOptimizer.modeUltralight', 'Ultralight') },
     ];
     for (var mo = 0; mo < modeOptions.length; mo++) {
       var modeOption = modeOptions[mo];
@@ -6675,8 +6721,8 @@
 
     var viewControlsHtml = kit ? '' :
       '<div class="gop-segmented" id="gop-view-switch">' +
-          '<button type="button" class="gop-segment' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table" aria-pressed="' + (_viewMode === 'table') + '">📋 ' + _t('panel.gearOptimizer.viewFullMatrix', 'Full Matrix') + '</button>' +
-        '<button type="button" class="gop-segment' + (_viewMode === 'compact' ? ' active' : '') + '" data-view="compact" aria-pressed="' + (_viewMode === 'compact') + '">📏 ' + _t('panel.gearOptimizer.viewCompact', 'Compact Spans') + '</button>' +
+          '<button type="button" class="gop-segment' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table" aria-pressed="' + (_viewMode === 'table') + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('grid','📋') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.viewFullMatrix', 'Full Matrix'))) + '</button>' +
+        '<button type="button" class="gop-segment' + (_viewMode === 'compact' ? ' active' : '') + '" data-view="compact" aria-pressed="' + (_viewMode === 'compact') + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('ruler','📏') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.viewCompact', 'Compact Spans'))) + '</button>' +
       '</div>';
 
     // The feature is named ONE way everywhere (user request: "rename the Live
@@ -6690,7 +6736,7 @@
     // can set the band, the weather and the trip style, but it cannot delete a
     // category or role from the user's own pack.
     var simControlHtml = '<button type="button" class="gop-sim-primary' + (_simEnabled ? ' active' : '') + '" id="gop-sim-toggle">' +
-      '<span>🎯 ' + _t('panel.gearOptimizer.activeTripSim', 'Active Trip Simulator') + '</span>' +
+      '<span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('target','🎯') + '</span><span>' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.activeTripSim', 'Active Trip Simulator'))) + '</span>' +
       '<span class="gop-control-state">' + (_simEnabled ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + '</span>' +
     '</button>';
 
@@ -6729,7 +6775,7 @@
             '<button type="button" class="gop-ov-chk' + (_showGaps ? ' active' : '') + '" id="gop-gaps-toggle">' + ((window.UL_ICONS || {}).svgEye || '') + ' ' + _t('panel.gearOptimizer.showGaps', 'Show Gaps') + ' (' + (_showGaps ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>' +
           '</div>' +
           '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk" id="gop-reco-action" title="' + _t('panel.gearOptimizer.recoTitle', 'Open the shared Trip Dialer Recommendations digest — coverage, gaps, duplicates &amp; things to sell') + '">📊 ' + _t('panel.gearOptimizer.closetRecs', 'Closet Recommendations') + '</button>' +
+            '<button type="button" class="gop-ov-chk" id="gop-reco-action" title="' + _escAttr(_t('panel.gearOptimizer.recoTitle', 'Open the shared Trip Dialer Recommendations digest — coverage, gaps, duplicates & things to sell')) + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('chart','📊') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.closetRecs', 'Closet Recommendations'))) + '</button>' +
           '</div>' +
           // The reuse-anywhere switch is retired: reuse is now offered for
           // every layer unconditionally, so there is no preference left for a
@@ -6742,7 +6788,7 @@
       '<div class="gop-hero panel-hero-tinted panel-hero-tint--red">' +
         '<div class="gop-hero-top">' +
           '<div class="gop-hero-brand">' +
-            '<div class="gop-hero-ico" aria-hidden="true">⚡</div>' +
+            '<div class="gop-hero-ico" aria-hidden="true">' + _gopSvg('zap','⚡') + '</div>' +
             '<div class="gop-hero-title-group">' +
               '<div class="gop-hero-title">' + _t('panel.gearOptimizer.title', 'Gear Optimizer') + '</div>' +
               '<div class="gop-hero-subtitle">' + _t('panel.gearOptimizer.subtitle', 'Multi-season layering matrix &amp; adaptive gap solver') + '</div>' +
@@ -6756,7 +6802,7 @@
             '</div>' +
           '</div>' +
           '<div class="gop-hero-actions">' +
-            '<button type="button" class="gop-closet-switch" id="gop-closet-switch" title="' + _t('panel.gearOptimizer.openCloset', 'Open the Gear Closet') + '">📦 ' + _t('panel.gearOptimizer.closet', 'Closet') + '</button>' +
+            '<button type="button" class="gop-closet-switch" id="gop-closet-switch" title="' + _escAttr(_t('panel.gearOptimizer.openCloset', 'Open the Gear Closet')) + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('backpack','📦') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.closet', 'Closet'))) + '</button>' +
             overflowHtml +
           '</div>' +
         '</div>' +
@@ -6767,7 +6813,7 @@
           // control.
           '<button type="button" class="gop-cov-btn" id="btn-coverage-details" aria-haspopup="dialog" aria-expanded="false" aria-controls="gop-coverage-details-modal" aria-label="' + _escAttr(_t('panel.gearOptimizer.coverageAria', 'View coverage details for {cat}').replace('{cat}', (CATS[_activeCat] && CATS[_activeCat].label) || _activeCat)) + '">' +
           '<span class="gop-cov-left">' +
-            '<span class="gop-cov-bulb" aria-hidden="true">💡</span>' +
+            '<span class="gop-cov-bulb" aria-hidden="true">' + _gopSvg('bulb','💡') + '</span>' +
             '<span class="gop-cov-insight" id="gop-hero-next">' + cov.next + '</span>' +
           '</span>' +
           '<span class="gop-cov-heatstrip" id="gop-cov-heatstrip"' + (!cov.strip ? ' hidden' : '') + '>' + cov.strip + '</span>' +
@@ -6784,10 +6830,10 @@
         // The 🔍 lives in the dictionary value (the inline duplicate rendered
         // "🔍 🔍 Search gear…" — user report).
         '<input type="search" class="gop-search" id="gop-search" placeholder="' + _t('panel.gearOptimizer.searchPlaceholder', 'Search gear…') + '" aria-label="' + _t('panel.gearOptimizer.searchAria', 'Search gear') + '" value="' + _escAttr(_searchQ) + '" />' +
-        '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="' + _t('panel.gearOptimizer.clearSearch', 'Clear search') + '" title="' + _t('panel.gearOptimizer.clearSearch', 'Clear search') + '"' + (_searchQ ? '' : ' hidden') + '>✕</button>' +
+        '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="' + _escAttr(_t('panel.gearOptimizer.clearSearch', 'Clear search')) + '" title="' + _escAttr(_t('panel.gearOptimizer.clearSearch', 'Clear search')) + '"' + (_searchQ ? '' : ' hidden') + '>' + _gopSvg('x','✕') + '</button>' +
       '</div>' +
       '<div class="gop-filter-wrap" id="gop-filter-wrap">' +
-        '<button type="button" class="gop-filter-pill" id="gop-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '">⚡ ' + _t('panel.gearOptimizer.filters', 'Filters') + '<span class="gop-filter-badge" id="gop-filter-badge"' + (_activeFilters.lightweight || _activeFilters.heavy || _activeFilters.cold ? '' : ' hidden') + '>' +
+        '<button type="button" class="gop-filter-pill" id="gop-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _escAttr(_t('panel.gearOptimizer.quickFilters', 'Quick filters')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.quickFilters', 'Quick filters')) + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('zap','⚡') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.filters', 'Filters'))) + '<span class="gop-filter-badge" id="gop-filter-badge"' + (_activeFilters.lightweight || _activeFilters.heavy || _activeFilters.cold ? '' : ' hidden') + '>' +
           (Number(!!_activeFilters.lightweight) + Number(!!_activeFilters.heavy) + Number(!!_activeFilters.cold)) + '</span></button>' +
         '<div class="gop-filter-menu" id="gop-filter-menu" role="group" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" hidden>' +
           '<div class="gop-filter-item' + (_activeFilters.lightweight ? ' active' : '') + '" data-filter="lightweight" role="checkbox" aria-checked="' + (_activeFilters.lightweight) + '" tabindex="0"><span class="gop-filter-name">🪶 ' + _t('panel.gearOptimizer.filterLightweight', 'Lightweight') + '</span>' + _gopThrHtml('lightMax', '≤', _t('panel.gearFilters.grams', 'g'), _t('panel.gearOptimizer.filterLightweight', 'Lightweight')) + '<span class="gop-filter-chk">' + (_activeFilters.lightweight ? '☑' : '◻') + '</span></div>' +
@@ -7343,13 +7389,13 @@
     // the shared pack-style classes (dla/.swap/.edit/.unpin/.add) so the
     // dialog looks identical; data-pop-action keeps the existing delegation.
     var actions = isSug
-      ? '<button type="button" class="add gp-dpa gp-dpa-add" data-pop-action="add">🛒 ' + _t('panel.gearOptimizer.addToCloset', 'Add to Closet') + '</button>'
-      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-pop-action="edit">✏️ ' + _t('panel.gearOptimizer.edit', 'Edit') + '</button>' +
-        '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-pop-action="remove">✕ ' + _t('panel.gearOptimizer.remove', 'Remove') + '</button>';
+      ? '<button type="button" class="add gp-dpa gp-dpa-add" data-pop-action="add"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('box','🛒') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.addToCloset', 'Add to Closet'))) + '</button>'
+      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-pop-action="edit"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('edit','✏️') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.edit', 'Edit'))) + '</button>' +
+        '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-pop-action="remove"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('x','✕') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.remove', 'Remove'))) + '</button>';
     // Full Details opens the item's full Gear Item dialog — the pack's
     // popover carries the same button; here it reuses the Edit flow.
-    var fullHtml = isSug ? '' : '<button type="button" class="dh-detail-btn" data-pop-action="full">&#128203; ' + _t('panel.gearOptimizer.fullDetails', 'Full Details') + '</button>';
-    var closeHtml = '<button type="button" class="dh-close gp-dp-close" data-pop-action="close" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">\u2715</button>';
+    var fullHtml = isSug ? '' : '<button type="button" class="dh-detail-btn" data-pop-action="full"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('list','📋') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.fullDetails', 'Full Details'))) + '</button>';
+    var closeHtml = '<button type="button" class="dh-close gp-dp-close" data-pop-action="close" aria-label="' + _escAttr(_t('panel.gearOptimizer.close', 'Close')) + '">' + _gopSvg('x','✕') + '</button>';
     var body = (typeof window !== 'undefined' && window.GearItemDetail && typeof window.GearItemDetail.render === 'function')
       ? window.GearItemDetail.render({
           name: name,

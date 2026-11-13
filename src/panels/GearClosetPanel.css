@@ -3289,3 +3289,15 @@
   .gcr-backdrop { padding: 0; align-items: flex-end; }
   .gcr-modal { width: 100%; max-height: 92vh; border-radius: 16px 16px 0 0; }
 }
+
+
+/* Detail/subpanel SVG icon polish */
+.sp-detail-more-item { display:flex; align-items:center; gap:8px; }
+.sp-detail-more-ico { display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; flex:0 0 16px; }
+.sp-detail-more-ico .ul-ico-svg, .sp-detail-badge-ico .ul-ico-svg, .sp-detail-weight-ico .ul-ico-svg, .sp-detail-media-zoom-btn .ul-ico-svg { width:1em; height:1em; }
+.sp-detail-badge { display:inline-flex; align-items:center; gap:6px; }
+.sp-detail-badge-ico { display:inline-flex; align-items:center; justify-content:center; }
+.sp-detail-weight-ico { display:inline-flex; align-items:center; justify-content:center; }
+.sp-detail-media-zoom-btn { display:inline-flex; align-items:center; gap:6px; }
+.sp-detail-weight-type { display:inline-flex; align-items:center; gap:6px; }
+.sp-detail-weight-type .ul-ico-svg { width:14px; height:14px; }
