@@ -89,7 +89,7 @@ function run() {
     // marker, and comfort weight derived from capacity (20 L × 0.25 = 5 kg).
     const d = det.detect('20L backpack osprey');
     assert.equal(d.category, 'Backpack 🎒', 'backpack name → Backpack main category');
-    assert.equal(d.subCategory, '', 'Backpack category has no subcategory');
+    assert.equal(d.subCategory, 'Pack', 'backpack files under Backpack>Pack');
     assert.equal(d.isBackpack, true, 'backpack flagged');
     assert.equal(d.capacityL, 20, 'capacity parsed from explicit liter marker');
     assert.equal(d.comfortWeightG, 5000, 'comfort weight derived from capacity (5 kg)');
@@ -161,13 +161,16 @@ function run() {
     // Backpack-as-gear: a real backpack resolves to the dedicated
     // 'Backpack 🎒' main category (no subs) so the dialog opens the Backpack
     // Specs drawer with the category itself (docs/backpack-gear-feature.md).
-    assert.equal(det.detect('Osprey Exos 58 Backpack').subCategory, '', 'backpack has no subcategory');
+    assert.equal(det.detect('Osprey Exos 58 Backpack').subCategory, 'Pack', 'backpack → Backpack>Pack');
     assert.equal(det.detect('Osprey Exos 58 Backpack').category, 'Backpack 🎒', 'backpack → Backpack category');
     assert.equal(det.detect('Osprey Exos 58 Backpack').isBackpack, true, 'backpack flagged isBackpack');
     // Fringe pack-like items stay generic (no Backpack category) — fanny
     // packs, pack liners and packable items are NOT backpacks.
     assert.equal(det.detect('Hip Sack Fanny Pack').subCategory, '', 'fanny pack has no Pack sub');
-    assert.equal(det.detect('Sea to Summit Pack Liner').subCategory, '', 'pack liner has no Pack sub');
+    assert.equal(det.detect('Sea to Summit Pack Liner').subCategory, 'Pack Liner', 'pack liner → Backpack>Pack Liner');
+    assert.equal(det.detect('Sea to Summit Pack Liner').category, 'Backpack 🎒', 'pack liner files under Backpack');
+    assert.equal(det.detect('Osprey Rain Cover 35L').subCategory, 'Waterproof Cover', 'rain cover → Backpack>Waterproof Cover');
+    assert.equal(det.detect('Osprey Rain Cover 35L').category, 'Backpack 🎒', 'rain cover files under Backpack');
     assert.equal(det.detect('Packable Daypack').isBackpack, true, 'packable DAYPACK still a backpack (name keyword wins)');
   }
 

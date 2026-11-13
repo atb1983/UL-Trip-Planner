@@ -15281,9 +15281,11 @@ async function runTests() {
     t.assert(/kit complete/.test(warm._innerHTML),
       'the same kitchen at 22 °C is complete — winter fuel is a cold-band tier, not a base role');
 
-    // 2a. Critical precipitation adds the `liner` role, which has no column:
-    //     the kit line must use the engine's name for it.
-    const storm = mountGop('Essentials', 0, 'storm');
+    // 2a. Critical precipitation adds the `liner` role. It belongs to the
+    //     Backpack category now (Pack / Pack Liner / Waterproof Cover), so the
+    //     pack's kit line is the one that must use the engine's name for it
+    //     rather than print the raw token.
+    const storm = mountGop('Backpack', 0, 'storm');
     // Read the 💡 line itself, not the whole document: layer keys legitimately
     // appear in data-* attributes (`data-gop-cell="…|liner"`), and the claim
     // here is about COPY.

@@ -231,7 +231,9 @@ function run() {
     `heavy rain promotes the shell answer (got ${heavyShells.join(', ') || 'none'})`);
   // The pack liner is the companion answer to that shell, and it only earns
   // its weight in critical weather.
-  const liner = (w) => k.suggestFor('Essentials', 'range8_12', 'hiking', 'recommended', 'day', w)
+  // The liner lives in the category that owns the pack (user request), so the
+  // wet-weather requirement and its catalog row share one home.
+  const liner = (w) => k.suggestFor('Backpack', 'range8_12', 'hiking', 'recommended', 'day', w)
     .filter((s) => /liner/i.test(s.name)).length;
   assert.equal(liner(heavy), 1, 'heavy rain offers the waterproof pack liner');
   assert.equal(liner({ precipMm: 0.4, rainPercent: 25 }), 0,

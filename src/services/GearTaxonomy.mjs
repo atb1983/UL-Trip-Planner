@@ -102,9 +102,17 @@ const CATEGORIES = Object.freeze({
   // stored backpack already carries (`Essentials 🧭>Pack` before the split,
   // `Backpack 🎒>Pack` after), so owned packs classify into the `carry` column
   // with no second migration.
+  // 'Pack Liner' and 'Waterproof Cover' are SUBcategories of the pack, not
+  // second packs (user request: "category Backpack. we need to add
+  // subcategories: pack, packliner, waterproof cover, others"). Each one names
+  // its own job — the bag, the bag's waterproofing and the cover that backs it
+  // up — so the pack's group, the optimizer's columns and the closet's chips
+  // can file an owned liner or cover without pretending it is a pack. 'Other'
+  // is the honest home for a pack accessory none of the three names ('Pack')
+  // stays the DEFAULT answer for an unfiled pack row.
   'Backpack': {
     label: BACKPACK.label, icon: BACKPACK.icon, color: BACKPACK.color,
-    subs: Object.freeze(['Pack']),
+    subs: Object.freeze(['Pack', 'Pack Liner', 'Waterproof Cover', 'Other']),
   },
   'Clothing': {
     label: 'Clothing', icon: '🧥', color: '#38bdf8',
@@ -216,6 +224,8 @@ const CATEGORY_ICON_NAMES = Object.freeze({
 // and Sleep, and both read as the same silhouette).
 const SUBCATEGORY_ICON_NAMES = Object.freeze({
   'Pack': 'svgBox',
+  'Pack Liner': 'svgLayers',
+  'Waterproof Cover': 'svgCloudRain',
   'Accessories': 'svgTag',
   'Gloves': 'svgTag',
   'Active Layer': 'svgActivity',

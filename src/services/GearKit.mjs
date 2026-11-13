@@ -1187,7 +1187,7 @@ function estimatedWeight(name, layer) {
 var TYPICAL_LAYER_ESTIMATE = {
   active: 150, bottom: 280, shoes: 350, socks: 45, gloves: 55,
   insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60,
-  carry: 450, 'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
+  carry: 450, cover: 90, 'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
   ground: 120, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
   filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
   light: 60, repair: 45, sun: 50, liner: 45, other: 100, phone: 220
@@ -1214,7 +1214,22 @@ function layerFor(item, catKey) {
   // and the one the gear pack's own layer class uses; the panel's column map
   // points its 'Pack' SUBCATEGORY at it. Additive — no other consumer passes
   // this catKey today.
-  if (catKey === 'Backpack') return 'carry';
+  // The pack's own subs decide the role (user request: Pack / Pack Liner /
+  // Waterproof Cover / Other). A liner or a cover is not a second pack — if
+  // they all answered `carry` the pack's one-row-per-layer rule would let a
+  // liner displace the pack, and the optimizer's three columns could never be
+  // filled. The fallback stays `carry`: an unfiled or legacy pack row is the
+  // bag.
+  if (catKey === 'Backpack') {
+    var bpSub = String(item.subcategory || '').toLowerCase();
+    var bpSeg = bpSub.indexOf('>') >= 0 ? bpSub.slice(bpSub.lastIndexOf('>') + 1) : bpSub;
+    bpSeg = bpSeg.trim();
+    var bpName = String(item.name || item.item || '').toLowerCase();
+    if (bpSeg === 'pack liner' || (!bpSeg && /pack liner|liner bag/.test(bpName))) return 'liner';
+    if (bpSeg === 'waterproof cover' || (!bpSeg && /pack cover|rain cover/.test(bpName))) return 'cover';
+    if (bpSeg === 'other') return 'other';
+    return 'carry';
+  }
   var name = String(item.name || item.item || '').toLowerCase();
   var gt = token.indexOf('>');
   if (gt >= 0) token = token.slice(gt + 1);
@@ -1995,9 +2010,15 @@ function requiredLayersForBand(catKey, tempKey, weather, uvi) {
   // and the probability tier (40%) reach it through one verdict rather than
   // two drifting ones — a liner is what a soaked pack needs either way.
   var linerToken = normWeather(weather, null);
-  if (catKey === 'Essentials' && weatherSeverity(weather) === 'critical'
+  if (catKey === 'Backpack' && weatherSeverity(weather) === 'critical'
       && (linerToken === 'rain' || linerToken === 'snow')) {
+    // The liner and the cover are the PACK's answer to a soaked pack, so they
+    // are required through the Backpack category that owns them (user request:
+    // Pack / Pack Liner / Waterproof Cover). Both roles are pushed together:
+    // a liner inside the bag and a cover over it are the same wet-weather job
+    // asked from two directions, and either one can cover it.
     if (req.indexOf('liner') === -1) { req.push('liner'); reasons['liner'] = 'weather'; }
+    if (req.indexOf('cover') === -1) { req.push('cover'); reasons['cover'] = 'weather'; }
   }
   return { req: req, anyOf: base.anyOf || [], reasons: reasons, tiers: tiersFromReasons(reasons) };
 }
@@ -3461,7 +3482,19 @@ var SUGGEST = {
     // — is a copy/tier question about the severity vocabulary itself, and
     // "never recommend what you own" is the more valuable half to keep intact.
     { name: 'Daypack 20–25 L', icon: '🎒', layer: 'carry', wt: '450 g',  temp: ['any'], act: ['any'], shapes: ['day'] },
-    { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] }
+    { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
+    // The pack's waterproofing lives with the pack now (user request: the
+    // Backpack category owns Pack / Pack Liner / Waterproof Cover). It used to
+    // sit under Essentials, which is where "an owned liner answers the wet
+    // requirement" came from — but a liner is something you put IN the pack,
+    // and filing it beside the map and first-aid kit hid it from the group
+    // whose column it fills. Same severity gate as before: a liner only earns
+    // its 45 g when the pack is likely to be soaked.
+    { name: 'Waterproof Pack Liner', icon: '🧳', layer: 'liner', wt: '45 g', temp: ['any'], act: ['any'], weather: ['rain', 'snow'], severeOnly: true },
+    // The cover is the OUTSIDE half of the same answer — the alternative a
+    // reader picks instead of (or beside) a liner. Its own role so it can be
+    // advised without competing with the liner for one column.
+    { name: 'Waterproof Pack Cover', icon: '🌧️', layer: 'cover', wt: '90 g', temp: ['any'], act: ['any'], weather: ['rain', 'snow'], severeOnly: true }
   ],
   'Essentials': [
     { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], recommended: true },
@@ -3481,15 +3514,6 @@ var SUGGEST = {
     // kept its gate when the pack moved to its own category.
     { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
     { name: 'Repair Kit / Tape', icon: '🩹', layer: 'repair', wt: '45 g', temp: ['any'], act: ['any'] },
-    // The companion answer to the shell: a pack liner. Offered only at CRITICAL
-    // severity (`severeOnly`) AND only in rain/snow (`weather`) — which the
-    // AMOUNT tier now reaches at `rain.criticalMinMm` (5 mm per 3h) whatever
-    // the chance figure said. A liner only earns its 45 g when the pack is
-    // likely to be soaked; a 60% chance of drizzle does not buy one, and a dry
-    // trip never sees the row at all. Its own layer (`liner`) so it can be
-    // advised beside the map/phone/first-aid rows rather than competing with
-    // one of them for a single (category, layer) slot.
-    { name: 'Waterproof Pack Liner', icon: '🧳', layer: 'liner', wt: '45 g', temp: ['any'], act: ['any'], weather: ['rain', 'snow'], severeOnly: true },
     // The sunscreen row wore the 🕶️ emoji, which is the EYE-protection icon:
     // one row claiming to be the other item. Each role carries its own icon, and
     // sunglasses are the CLOTHING accessory row above (`acc`, sun-gated) — this

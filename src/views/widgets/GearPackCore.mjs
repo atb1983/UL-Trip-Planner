@@ -4784,7 +4784,11 @@ function _scanTripTemps(dayArr, draft) {
     // Its own Essentials role (the ladder requires it under heavy precipitation
     // — see GearKit.requiredLayersForBand): a liner row that fell to the generic
     // `accessory` fallback was captionless beside the shell it exists to back up.
-    liner:        { cls: 'liner',       label: 'Essentials · Pack liner',         color: '#f59e0b' },
+    // The pack's waterproofing lives under the Backpack category now (user
+    // request: Pack / Pack Liner / Waterproof Cover), so the captions name the
+    // pack rather than Essentials.
+    liner:        { cls: 'liner',       label: 'Backpack · Pack liner',           color: '#2dd4bf' },
+    cover:        { cls: 'cover',       label: 'Backpack · Waterproof cover',    color: '#2dd4bf' },
     other:        { cls: 'other',       label: 'Other · Kit',                     color: '#94a3b8' }
   };
 
@@ -4832,6 +4836,10 @@ function _scanTripTemps(dayArr, draft) {
     // The pack liner, name-first (the engine's own Essentials role): it backs up
     // the shell under heavy rain, and without this it classified as a generic
     // Accessory and lost the caption the shell row wears.
+    // The cover is the OUTSIDE half of the pack's waterproofing, matched before
+    // the liner so "Pack Cover" cannot be read as a liner.
+    if (rawName.indexOf('pack cover') >= 0 || rawName.indexOf('rain cover') >= 0 ||
+        rawName.indexOf('waterproof cover') >= 0) return LAYERS.cover;
     if (rawName.indexOf('pack liner') >= 0 || rawName.indexOf('liner bag') >= 0) return LAYERS.liner;
     // The OTHER role: a row that STATES the canonical Other category is that
     // category's row — the multi-tool, the pack liner — and wears its layer
@@ -5353,7 +5361,7 @@ function _scanTripTemps(dayArr, draft) {
     // this the carry row bucketed to nothing, the `Pack` sub read as empty and
     // the group grew an "+ Add gear" chip row under a recommendation it already
     // had — the row was painted and the group still read as a dead end.
-    carry: 'Pack',
+    carry: 'Pack', liner: 'Pack Liner', cover: 'Waterproof Cover',
     // Kit-category layers → canonical subcategory sections (Companion /
     // Sleep extras / Shelter / Cook & Hydration / Essentials).
     'dog': 'Dog Gear', 'dog-sleep': 'Dog Sleep', top: 'Top',
@@ -5361,13 +5369,6 @@ function _scanTripTemps(dayArr, draft) {
     stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
     nav: 'Navigation', phone: 'Mobile', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
 
-    // The pack liner is a role with no taxonomy sub of its own: a real Essentials
-    // requirement with no subcategory of its own (the Essentials taxonomy subs
-    // are fixed — Navigation / Mobile / First Aid / Headlamp / Repair / Sun
-    // Protection), so it buckets into the section that keeps gear serviceable
-    // rather than inventing a fifteenth sub. Its neighbouring row is the repair
-    // kit, which is the other "keep the pack working" essential.
-    liner: 'Repair',
     other: 'Other'
   };
 

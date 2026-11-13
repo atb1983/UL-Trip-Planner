@@ -2144,7 +2144,7 @@
   // lookahead keeps Pack Liners, packable items and packing accessories out
   // (they match the generic pack rule, not the Backpack drawer).
   const _BP_NAME_RE = /\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b/;
-  const _BP_NAME_EXCLUDE_RE = /(pack liner|packable|packing)/;
+  const _BP_NAME_EXCLUDE_RE = /(pack liner|packable|packing|pack cover|rain cover)/;
   function _isBackpackName(name) {
     const lower = String(name || '').toLowerCase();
     return _BP_NAME_RE.test(lower) && !_BP_NAME_EXCLUDE_RE.test(lower);
