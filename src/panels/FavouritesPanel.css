@@ -416,6 +416,19 @@
 .fav-v2-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.4)}
 .fav-v2-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.6)}
 
+/* ── Favourites SVG icon sizing (scoped chrome icons) ─────────────── */
+.fav-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
+.panel-condensed-sub .fav-svg{width:12px;height:12px;vertical-align:-0.12em}
+.fav-v2-hero-stat{align-items:center}
+.fav-stat-ico{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.fav-v2-hero-stat .fav-svg,.fav-stat-ico .fav-svg{width:12px;height:12px}
+.fav-v2-search-ico{display:inline-flex;align-items:center;justify-content:center}
+.fav-v2-search-ico .fav-svg{width:14px;height:14px}
+.fav-search-clear .fav-svg{width:12px;height:12px}
+.fav-v2-validate-btn .fav-svg,.fav-v2-edit-delete-btn .fav-svg{width:14px;height:14px;vertical-align:-0.125em}
+.panel-card-badge .fav-svg{width:12px;height:12px;vertical-align:-0.1em}
+.panel-empty-ico .fav-svg{width:36px;height:36px;display:block}
+
 /* ═══════════════════════════════════════════════════════════════════
    CANONICAL: Overflow menu (⋯) + collapsible group headers
    Matches DiscoveryPanel .disc-overflow-* + .disc-group-* patterns
