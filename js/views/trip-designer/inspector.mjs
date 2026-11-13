@@ -756,6 +756,35 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   if (!hasRealForEmpty && !weatherLiveForEmpty) {
     wxDemoForEmpty = (wxForEmpty && typeof wxForEmpty.temp === 'number') ? wxForEmpty : tdResolveDemoWeather();
   }
+  // Swapping to a nearby trip place can reuse another place's cached forecast
+  // (<50 km). Ensure any shareable cache is aliased to the selected place and
+  // adopt its device copy into the display payload so this preview shows cached
+  // conditions instead of "No forecast for this location yet".
+  if (state && state.origin && state.startDate
+      && (tdWeatherLive() || (wxDemoForEmpty && typeof wxDemoForEmpty.temp === 'number'))
+      && !tdEnvPayloadCoversSelected(state, wxForEmpty)
+      && !tdEnvPayloadCoversSelected(state, wxDemoForEmpty)) {
+    try {
+      var selEnvKey = (typeof tdEnvSelectedLocKey === 'function') ? tdEnvSelectedLocKey(state) : 'origin';
+      if (typeof tdEnvLocForecastMissing === 'function') tdEnvLocForecastMissing(state, selEnvKey);
+      if (typeof tdPrefillForecastForLocation === 'function') {
+        var cachedForSel = tdPrefillForecastForLocation(state);
+        if (cachedForSel && typeof cachedForSel === 'object' && typeof cachedForSel.temp === 'number'
+            && tdEnvPayloadCoversSelected(state, cachedForSel)) {
+          wxForEmpty = cachedForSel;
+          if (typeof window !== 'undefined') {
+            window.__tdLastWeatherData = cachedForSel;
+            if (!cachedForSel._fetchedAt) cachedForSel._fetchedAt = Date.now();
+            if (typeof _tdForecastLocKey === 'function') window.__tdForecastOrigin = _tdForecastLocKey(state);
+            if (typeof window.__tdForecastFetchTime !== 'number') window.__tdForecastFetchTime = Date.now();
+          }
+          hasRealForEmpty = !!(!cachedForSel.isDemo && !cachedForSel.demo);
+          weatherLiveForEmpty = tdWeatherLive() || (hasRealForEmpty && tdEnvHasForecastFor(state, cachedForSel));
+          if (hasRealForEmpty || weatherLiveForEmpty) wxDemoForEmpty = null;
+        }
+      }
+    } catch (_) { /* best-effort cached adoption */ }
+  }
   var emptyTitleEl = card.querySelector('[data-bind="env-empty-title"]');
   var emptyDescEl = card.querySelector('[data-bind="env-empty-desc"]');
   // ONE owner for the strip's Refresh control. It used to be written only by the
