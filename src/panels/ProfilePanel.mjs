@@ -310,9 +310,9 @@
         ? '<div class="prof-handle">@' + _esc(p.displayName.trim().toLowerCase().replace(/\s+/g, '.')) + ' · ' + _esc(p.email) + (hasHome && home.name ? ' · <span aria-hidden="true" style="display:inline-flex;vertical-align:-0.125em">' + _profIcon('svgPin') + '</span> ' + _esc(home.name) : '') + '</div>'
         : '<div class="prof-handle">' + _esc(p.email) + (hasHome && home.name ? ' · <span aria-hidden="true" style="display:inline-flex;vertical-align:-0.125em">' + _profIcon('svgPin') + '</span> ' + _esc(home.name) : '') + '</div>')
       + '<div class="prof-stats-row">'
-      + '<div class="prof-stat-item"><span class="prof-stat-val">' + p.tripsCount + '</span><span class="prof-stat-lbl">' + _t('panel.profile.trips', 'Trips') + '</span></div>'
-      + '<div class="prof-stat-item"><span class="prof-stat-val">' + p.totalKm + '</span><span class="prof-stat-lbl">' + _t('panel.profile.km', 'Total km') + '</span></div>'
-      + '<div class="prof-stat-item"><span class="prof-stat-val">' + Math.round(p.elevationGain / 1000) + 'k</span><span class="prof-stat-lbl">' + _t('panel.profile.elev', 'Elev m') + '</span></div>'
+      + '<div class="prof-stat-item"><span class="prof-stat-lbl">' + _t('panel.profile.trips', 'Trips') + '</span><span class="prof-stat-val">' + p.tripsCount + '</span></div>'
+      + '<div class="prof-stat-item"><span class="prof-stat-lbl">' + _t('panel.profile.km', 'Total km') + '</span><span class="prof-stat-val">' + p.totalKm + '</span></div>'
+      + '<div class="prof-stat-item"><span class="prof-stat-lbl">' + _t('panel.profile.elev', 'Elev m') + '</span><span class="prof-stat-val">' + Math.round(p.elevationGain / 1000) + 'k</span></div>'
       + '</div>'
       + (p.bio ? '<div class="prof-bio">' + _esc(p.bio) + '</div>' : '')
       + '</div>'
