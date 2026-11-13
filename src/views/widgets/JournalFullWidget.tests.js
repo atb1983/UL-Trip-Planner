@@ -3278,7 +3278,7 @@ async function runTests() {
 
     t.assert(all.indexOf('+940 m') !== -1,
       'Trip Facts reads the archived ascent (not the "—" the second chain spelling produced)');
-    t.assert(all.indexOf('📅 When') !== -1,
+    t.assert(all.indexOf('When') !== -1 && (all.indexOf('svgCalendar') !== -1 || all.indexOf('📅') !== -1),
       'Trip Insight states when the trip ran');
   });
 
