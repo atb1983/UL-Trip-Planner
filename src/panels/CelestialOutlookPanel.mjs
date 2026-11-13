@@ -84,13 +84,13 @@ var _DAYS_AHEAD_OPTIONS = [
   { label: '6 Months', days: 180 }
 ];
 
-/** Read the user's preferred range (default 180 = 6 months). */
+/** Read the user's preferred range (default 30 days for a simpler first view). */
 function _getCelRange() {
   try {
-    var val = parseInt(String(_tdsGet('cel_range_days', 180)), 10);
+    var val = parseInt(String(_tdsGet('cel_range_days', 30)), 10);
     if (val > 0) return val;
   } catch (_) {}
-  return 180;
+  return 30;
 }
 
 /** Persist the user's preferred range and return the new value. */
@@ -113,13 +113,13 @@ function _setCelView(mode) {
   _tdsSet('cel_view_mode', mode);
 }
 
-/** Read the user's preferred grouping mode (default 'type' for new users). */
+/** Read the user's preferred grouping mode (default 'none' for a simpler first view). */
 function _getCelGroupMode() {
   try {
     var val = _tdsGet('cel_group_mode');
     if (val === 'month' || val === 'type' || val === 'none') return val;
   } catch (_) {}
-  return 'type';
+  return 'none';
 }
 
 /** Persist the user's preferred grouping mode. */
@@ -1760,11 +1760,8 @@ function _celestialPanelBuildBodyHtml(props) {
   // less time-critical supplementary surface. Renders ABOVE the search
   // toolbar (user request 2026-08: the solar context was moved up from below
   // the toolbar).
-  html += '<section class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">'
-    + '<div class="cel-solar-context-current">'
-    +   '<span class="cel-solar-context-icon" aria-hidden="true">☀️</span>'
-    +   '<span class="cel-solar-context-summary"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b> · ' + S.t('panel.celestial.objectsTonight', '{n} objects visible tonight').replace('{n}', tonightTargets.length) + '</span>'
-    + '</div>'
+  html += '<details class="cel-solar-context" open aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">☀️</span><span><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b> · ' + S.t('panel.celestial.objectsTonight', '{n} objects visible tonight').replace('{n}', tonightTargets.length) + '</span></summary>'
+    + '<div class="cel-solar-context-body">'
     + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
         + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celIcon(nextEv.type, nextEv) + '</span>'
         + '<span class="cel-hero-spot-body">'
@@ -1780,7 +1777,7 @@ function _celestialPanelBuildBodyHtml(props) {
         + '</div>' : '')
     + tonightHtml
     + starlinkMountHtml
-    + '</section>';
+    + '</div></details>';
 
   // Toolbar: search only (⋯ overflow menu lives in the hero zone)
   html += '<div class="cel-full-toolbar">'

@@ -182,14 +182,31 @@
    The "Tonight" planets summary (current) and the moved next-event
    spotlight (next) share one coherent surface below the sky bar. */
 .cel-solar-context {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: block;
   margin: 0 0 10px;
   padding: 10px 12px;
   border: 1px solid rgba(251, 191, 36, .22);
   border-radius: 12px;
   background: rgba(251, 191, 36, .05);
+}
+.cel-solar-context-summary-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text-secondary, #cbd5e1);
+  cursor: pointer;
+  list-style: none;
+}
+.cel-solar-context-summary-toggle::-webkit-details-marker { display: none; }
+.cel-solar-context-summary-toggle b { color: var(--text-primary, #f8fafc); }
+.cel-solar-context-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
 }
 .cel-solar-context-current {
   display: flex;
