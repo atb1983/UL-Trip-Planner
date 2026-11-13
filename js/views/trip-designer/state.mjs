@@ -60,7 +60,7 @@ globalThis.HEADER_TEMPLATE = `
          surface the Active Trip hero reuses). Hidden until a start is set. -->
     <div class="td-hero-end">
       <div class="td-hero-start" id="td-hero-start" hidden>
-        <span class="td-hero-start-ico" aria-hidden="true"><svg class="td-hero-start-ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="4" cy="19" r="1.5"></circle><path d="M4 19C4 14 11 15 11 11C11 7 18 8 18 5"></path><path d="M18 2a3 3 0 0 0-3 3c0 2.25 3 5.5 3 5.5s3-3.25 3-5.5a3 3 0 0 0-3-3Z"></path><circle cx="18" cy="5" r="0.9"></circle></svg></span>
+        <span class="td-hero-start-ico" aria-hidden="true"><svg class="td-hero-start-ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l3 2"></path><path d="M9 3h6"></path><path d="M12 3v2"></path></svg></span>
         <span class="td-hero-start-day" id="td-hero-start-day">—</span>
         <span class="td-hero-start-sep" aria-hidden="true">·</span>
         <span class="td-hero-start-time" id="td-hero-start-time">—</span>
