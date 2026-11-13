@@ -1845,7 +1845,7 @@
     return '<button type="button" class="cp-add' + (extraClass ? ' ' + extraClass : '') + '" data-cp-future'
       + (ok ? '' : ' disabled aria-disabled="true"')
       + ' title="' + _escAttr(ok ? label : _t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now \u2014 reopen the app and try again.')) + '"'
-      + ' aria-label="' + _escAttr(label) + '"><span class="ul-ico" aria-hidden="true">+</span>' + _esc(label) + '</button>';
+      + ' aria-label="' + _escAttr(label) + '">' + _esc(label) + '</button>';
   }
   /** The day the user picked, listed under the grid. Picking a day is how a
    *  month of pills becomes readable (and how a trip's own export is reached
