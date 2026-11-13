@@ -118,12 +118,15 @@
     var collapseLabel = _wamT('widget.wam.collapse', 'Collapse', 'Contraer');
     var menuAria = _wamT('widget.wam.menuAria', widgetName + ' widget options', 'Opciones de ' + widgetName);
 
+    var _wamIco = function (name, fallback) {
+      return ((typeof window !== 'undefined' && window.UL_ICONS) || {})[name] || fallback || '';
+    };
     var settingsItem = pluginId
       ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">' +
-          '<span class="wam-item-ico">⚙️</span> ' + _escapeAttr(settingsLabel) +
+          '<span class="wam-item-ico">' + _wamIco('svgSettings', '') + '</span> ' + _escapeAttr(settingsLabel) +
         '</button>'
       : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">' +
-          '<span class="wam-item-ico">⚙️</span> ' + _escapeAttr(settingsLabel) +
+          '<span class="wam-item-ico">' + _wamIco('svgSettings', '') + '</span> ' + _escapeAttr(settingsLabel) +
         '</button>';
 
     // Refresh is opt-in per widget: only render when a matching
@@ -133,14 +136,14 @@
       && typeof window['refresh' + widgetName + 'Widget'] === 'function';
     var refreshItem = hasRefreshHook
       ? '<button type="button" class="wam-item wam-item-refresh" data-wam-action="refresh" role="menuitem">' +
-          '<span class="wam-item-ico">🔄</span> ' + _escapeAttr(refreshLabel) +
+          '<span class="wam-item-ico">' + _wamIco('svgRefresh', '') + '</span> ' + _escapeAttr(refreshLabel) +
         '</button>'
       : '';
 
     return '' +
       '<div class="' + MENU_CLASS + '" role="menu" aria-label="' + _escapeAttr(menuAria) + '" hidden>' +
         '<button type="button" class="wam-item" data-wam-action="toggle" role="menuitem">' +
-          '<span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">' + _escapeAttr(collapseLabel) + '</span>' +
+          '<span class="wam-item-ico">' + _wamIco('svgRuler', '') + '</span> <span class="wam-item-lbl" data-wam-lbl="toggle">' + _escapeAttr(collapseLabel) + '</span>' +
         '</button>' +
         refreshItem +
         '<button type="button" class="wam-item" data-wam-action="hide" role="menuitem">' +
