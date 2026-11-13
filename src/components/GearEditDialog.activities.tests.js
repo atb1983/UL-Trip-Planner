@@ -614,6 +614,28 @@ function hiddenActivityValue(bodyHtml) {
   assert.ok(packSub.html.indexOf('id="backpack-specs-group" hidden') === -1,
     'the Pack subcategory does show the specs drawer');
 
+  // Create-flow audit (2026-11): the item name is the dialog's ONLY mandatory
+  // field. It has to say so at a glance (mark + one legend) and to AT
+  // (required/aria-required, aria-describedby, role="alert"), and the labels
+  // use the canonical stroke registry rather than ad-hoc emoji.
+  const createForm = openDialog({}, {});
+  assert.ok(/id="gear-name-group"[\s\S]{0,300}?class="field-label is-required"[\s\S]{0,300}?class="emc-req"[^>]*>\*</.test(createForm.html),
+    'the item name label carries the required mark');
+  assert.ok(/id="edit-gear-name"[^>]*aria-required="true"[^>]*aria-describedby="edit-gear-name-error"/.test(createForm.html)
+    || /aria-required="true"[^>]*aria-describedby="edit-gear-name-error"/.test(createForm.html),
+    'the name input states the requirement and points AT at its error');
+  assert.ok(/id="edit-gear-name-error"[^>]*role="alert"/.test(createForm.html),
+    'the name error is a live region, not a hidden span');
+  assert.ok(createForm.html.indexOf('class="emc-form-legend"') !== -1,
+    'the form says once that everything except the name is optional');
+  assert.ok(/class="emc-lbl-ico"/.test(createForm.html) || DIALOG_SRC.indexOf('_uiIcon(') !== -1,
+    'field labels are drawn from the stroke-icon registry');
+  assert.ok(DIALOG_SRC.indexOf('🎒 Backpack Specs') === -1,
+    'the specs label no longer carries an emoji');
+  assert.ok(DIALOG_SRC.indexOf('_setGearNameInvalid(topDoc, true)') !== -1
+    && DIALOG_SRC.indexOf("nameInput.style.borderColor = 'var(--critical, #ef4444)'") === -1,
+    'the empty-name state is a persistent class, not a 1.2s inline-style flash');
+
   // Polish (2026-08-31): the backpack-name regex is a SINGLE _isBackpackName
   // helper (no drifted copies), and the live drawer sync must NOT classify
   // from the hidden flag itself — that self-reference made the flag
