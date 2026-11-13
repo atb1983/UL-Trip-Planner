@@ -230,6 +230,10 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     user.password = await bcrypt.hash(password, 10);
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
+    // Burn every session issued before this reset. A reset is usually the
+    // answer to "someone else has my account", so leaving the attacker's
+    // session valid would defeat the point of taking the action.
+    user.sessionEpoch = (Number(user.sessionEpoch) || 0) + 1;
     await user.save();
     return { success: true, message: 'Password has been reset successfully.' };
   }
@@ -251,8 +255,12 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
       if (!isMatch) throw Object.assign(new Error('Incorrect current password.'), { status: 400 });
     }
     user.password = await bcrypt.hash(newPassword, 10);
+    // Same invalidation as a reset. `sessionEpoch` is returned so the route can
+    // re-stamp the session that made the change and keep THIS browser signed in
+    // — every other session fails the check on its next request.
+    user.sessionEpoch = (Number(user.sessionEpoch) || 0) + 1;
     await user.save();
-    return { success: true, message: 'Password changed successfully.' };
+    return { success: true, message: 'Password changed successfully.', sessionEpoch: user.sessionEpoch };
   }
 
   /** Update the user's profile name — the single name concept (user request:

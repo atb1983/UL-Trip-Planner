@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import session from 'express-session';
 import { MongoStore } from 'connect-mongo';
 import path from 'path';
@@ -10,6 +11,7 @@ import { isViteDevMode } from './vite.mjs';
 // Passport's session (de)serializer: mounted with passport.session() below, so
 // a request landing mid-boot can never meet an empty deserializer stack.
 import { registerSessionSerialization } from '../auth/passport.mjs';
+import { normalizeEmail } from '../auth/identity.mjs';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -29,6 +31,22 @@ export function setupRateLimits() {
   return {
     register: createRateLimiter({ name: 'auth:register', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByIp }),
     login: createRateLimiter({ name: 'auth:login', windowMs: 15 * 60 * 1000, max: 10, keyFn: keyByIp }),
+    // Per-ACCOUNT login throttle, layered on the per-IP one above. An attacker
+    // holding a pool of addresses is never slowed by an IP-keyed bucket, so the
+    // ACCOUNT needs its own: 10 attempts per 15 minutes against one address.
+    // Keyed on the normalized spelling so `Sam@Example.com` and `sam@example.com`
+    // share a bucket; a request with no usable email falls back to the IP key
+    // (that request cannot authenticate anyway, so it must not consume the
+    // budget of a real account).
+    loginAccount: createRateLimiter({
+      name: 'auth:login-account',
+      windowMs: 15 * 60 * 1000,
+      max: 10,
+      keyFn: (req) => {
+        const email = normalizeEmail(req.body && req.body.email);
+        return email ? 'email:' + email : keyByIp(req);
+      },
+    }),
     oauth: createRateLimiter({ name: 'auth:oauth', windowMs: 15 * 60 * 1000, max: 30, keyFn: keyByIp }),
     verifyEmail: createRateLimiter({ name: 'auth:verify-email', windowMs: 60 * 60 * 1000, max: 30, keyFn: keyByIp }),
     forgotPassword: createRateLimiter({ name: 'auth:forgot-password', windowMs: 60 * 60 * 1000, max: 5, keyFn: keyByIp }),
@@ -72,6 +90,14 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
 
   // Request correlation ID
   app.use(createRequestIdMiddleware());
+
+  // Response compression, mounted first so it also wraps the static mounts
+  // below. Without it the authenticated shell — one document after the legacy
+  // include pipeline inlines every panel — shipped raw on every cold load
+  // (measured 11.73 MB raw / 3.03 MB gzip / 2.61 MB brotli). `compression`
+  // appends `Accept-Encoding` to an existing `Vary` rather than replacing it,
+  // so it composes with the private `Vary: Cookie` set below.
+  app.use(compression());
 
   // Security headers baseline
   app.use((req, res, next) => {
@@ -122,9 +148,9 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
     env
   }));
 
-  // Body parsers
-  app.post('/api/rpc', express.json({ limit: '5mb' }), (req, res, next) => { next(); });
-  app.use(express.json({ limit: '1mb' }));
+  // Body parsers live at the END of this function, after passport.session().
+  // See the note there: reading a body costs memory in proportion to what the
+  // caller sends, so it must not happen before the server knows who is calling.
 
   // Static directories
   app.use('/assets', express.static(path.join(__dirname, '..', '..', 'public', 'assets')));
@@ -239,6 +265,37 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
   registerSessionSerialization(passport);
   app.use(passport.initialize());
   app.use(passport.session());
+
+  // ── Body parsers ──────────────────────────────────────────────────────────
+  // Deliberately mounted AFTER the session stack. Parsing is the only step
+  // whose cost an anonymous caller controls directly, so it must run after the
+  // server can tell an anonymous caller from a signed-in one. The previous
+  // order had it before the session middleware, which meant any client could
+  // make the process buffer a 5 MB JSON body per connection and only then be
+  // told it was unauthenticated.
+  //
+  // /api/rpc keeps its larger limit (trip drafts and gear libraries travel
+  // through it) but only for an authenticated session; an unauthenticated
+  // request reaches NO JSON parser and is answered 401 by the route's own
+  // guard. Every other route stays on the global 1 MB bound (AGENTS.md §3.3:
+  // keep the global limit small, widen only the specific import routes).
+  const rpcJson = express.json({ limit: '5mb' });
+  const globalJson = express.json({ limit: '1mb' });
+  const isSignedIn = (req) => typeof req.isAuthenticated === 'function' && req.isAuthenticated();
+
+  app.post('/api/rpc', (req, res, next) => {
+    if (!isSignedIn(req)) return next();
+    return rpcJson(req, res, next);
+  });
+
+  app.use((req, res, next) => {
+    if (req.method === 'POST' && req.path === '/api/rpc' && !isSignedIn(req)) {
+      // Nothing downstream reads a body on the rejecting path; skipping the
+      // parse is what keeps the cost off an anonymous caller's tab.
+      return next();
+    }
+    return globalJson(req, res, next);
+  });
 
   // Post-session cache headers
   app.use((req, res, next) => {

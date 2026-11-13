@@ -41,6 +41,15 @@ const userSchema = new mongoose.Schema({
   preferences: { type: mongoose.Schema.Types.Mixed, default: {} },
   isDeveloper: { type: Boolean, default: false },
   recentLocations: { type: [{ name: String, lat: Number, lon: Number }], default: [], select: false },
+  // Monotonic counter bumped by every password change or reset. It is copied
+  // into the session at sign-in and re-checked on every request, so a password
+  // change invalidates every OTHER session (a stolen cookie stops working) and
+  // the session that made the change re-stamps itself. Deliberately NOT
+  // `select: false`: it is a counter, not a secret, and all three readers
+  // (passport's serializer, the deserializer, both password paths) need the
+  // real value — a reader that got `undefined` would read it as epoch 0 and
+  // either never invalidate or invalidate every sign-in.
+  sessionEpoch: { type: Number, default: 0 },
   // Secret provider credentials are excluded from normal User queries.
   // Any server-side provider path must explicitly opt in with .select('+apiKeys').
   apiKeys: { type: apiKeysSchema, select: false }

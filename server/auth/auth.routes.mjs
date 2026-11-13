@@ -137,7 +137,11 @@ export function createAuthRouter({
   });
 
   // ── Login ─────────────────────────────────────────────────────────────────────
-  router.post('/login', rateLimits.login, validateBody(loginSchema), async (req, res, next) => {
+  // Two limiters, because they answer different attacks: `login` bounds one
+  // ADDRESS (a botnet is never slowed by it), `loginAccount` bounds one ACCOUNT
+  // (spraying a single password across many addresses is never slowed by the
+  // IP one). Both must pass.
+  router.post('/login', rateLimits.login, rateLimits.loginAccount, validateBody(loginSchema), async (req, res, next) => {
     try {
       const captchaCheck = await authService.verifyTurnstileToken(req);
       if (!captchaCheck.ok) {
@@ -414,6 +418,13 @@ export function createAuthRouter({
   router.post('/change-password', requireAuth, rateLimits.changePassword, validateBody(changePasswordSchema), async (req, res) => {
     try {
       const result = await authService.changePassword(req);
+      // Re-stamp this session with the epoch the change just minted. Without
+      // it the deserializer sees a session older than the last password change
+      // and signs the user out of the browser they just used — while every
+      // other session is invalidated, which is the point of the epoch.
+      if (req.session && req.session.passport && typeof result.sessionEpoch === 'number') {
+        req.session.passport.user = { id: String(req.user._id), epoch: result.sessionEpoch };
+      }
       res.json(result);
     } catch (err) {
       if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message });

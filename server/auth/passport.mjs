@@ -109,11 +109,20 @@ export function registerSessionSerialization(passport) {
   if (_sessionSerializationRegistered.has(passport)) return false;
   _sessionSerializationRegistered.add(passport);
 
+  // The session carries the account's epoch alongside its id, so the
+  // deserializer can answer "is this session older than the last password
+  // change?" without a second lookup. A bare id (every session minted before
+  // epoch tracking) reads as epoch 0 — which is also every account's starting
+  // epoch, so existing sign-ins survive the deploy.
   passport.serializeUser((user, done) => {
-    done(null, user.id);
+    done(null, { id: user.id, epoch: Number(user.sessionEpoch) || 0 });
   });
 
-  passport.deserializeUser((id, done) => {
+  passport.deserializeUser((payload, done) => {
+    const id = typeof payload === 'string' ? payload : (payload && payload.id);
+    const epoch = (payload && typeof payload === 'object' && Number.isFinite(Number(payload.epoch)))
+      ? Number(payload.epoch)
+      : 0;
     // A session may reference a user that no longer exists — deleted account,
     // wiped database, or a stale/corrupt session (e.g. after a dev DB reset).
     // Passport treats a deserializer resolving `null`/`false` as "user
@@ -139,7 +148,13 @@ export function registerSessionSerialization(passport) {
       return done(null, false);
     }
     User.findById(id).then((user) => {
-      done(null, user || false);
+      if (!user) return done(null, false);
+      // Password changed or reset after this session was minted: treat it as
+      // removed, which makes passport clear the session user. Every session
+      // issued before the change dies here; the one that made the change
+      // re-stamps its own epoch (see the change-password route).
+      if ((Number(user.sessionEpoch) || 0) !== epoch) return done(null, false);
+      done(null, user);
     }).catch((err) => {
       if (err && err.name === 'CastError') {
         return done(null, false);
