@@ -1045,7 +1045,7 @@ function packSceneHtml(m, state) {
   var minimal = !!(state && state.minimal);
   var zoneLabels = minimal ? false : zoneLabelsOn();
   var view = minimal ? 'front' : DEFAULT_VIEW;
-  var heatOn = minimal ? true : false;
+  var heatOn = minimal ? false : (state && state.heat === true);
   var out = '<div class="glmpack' + (minimal ? ' glm--minimal' : '') + '" data-mode="' + (minimal ? 'inside' : state.mode) + '" data-zone-labels="' +
     (zoneLabels ? '1' : '0') + '"' + (heatOn ? ' data-heat="1"' : '') + '>';
   /* THE HUD IS OUTSIDE THE SCROLLER (user request: "when zooming in or out, the
@@ -1470,7 +1470,7 @@ function packSceneHtml(m, state) {
       _esc(_t('widget.gearPack.loadmap.zoneLabels', 'Zone labels')) +
     '</button>' +
     '<button type="button" class="glmpack-heat" data-minimal-toggle aria-pressed="' + (minimal ? 'true' : 'false') + '" title="' +
-      _esc(_t('widget.gearPack.loadmap.minimalTitle', 'Minimal view: inside mode, front view, weight heat on, zone labels off')) + '">' +
+      _esc(_t('widget.gearPack.loadmap.minimalTitle', 'Minimal view: inside mode, front view, zone labels off')) + '">' +
       '<span aria-hidden="true">\u25A3</span> ' + _esc(minimalLabel) +
     '</button></div>';
   out += '<div class="glmpack-hud glmpack-hud-bottom">';
@@ -2479,6 +2479,7 @@ function bodyHtml(m, state) {
   var minimal = !!state.minimal;
   if (minimal) {
     state.mode = 'inside';
+    state.heat = false;
     layering = false;
   }
   var sub = minimal ? '' : subHtml(m, state);
