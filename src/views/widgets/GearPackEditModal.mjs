@@ -302,12 +302,12 @@ function injectGearPackEditModalStyles(doc) {
        export PDF to `.gp-em-foot`). The pill itself is the map's own
        `.glm-export` — that sheet is mounted with the map — so only the footer's
        touch floor and alignment are stated here. */
-    '.gp-em-foot .gp-em-foot-export{flex:0 0 auto;align-self:center;display:flex;} .gp-em-foot .gp-em-foot-export .glm-export{min-height:44px;margin-left:0;align-self:center;} .gp-em-foot--review .gw-progress-card{grid-template-columns:minmax(140px,1fr) auto auto;} ' +
+    '.gp-em-foot .gp-em-foot-export{flex:0 0 auto;align-self:center;display:flex;} .gp-em-foot .gp-em-foot-export .glm-export{min-height:44px;margin-left:0;align-self:center;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-primary,#f8fafc);font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;} .gp-em-foot .gp-em-foot-export .glm-export:hover:not(:disabled){background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.22);} .gp-em-foot .gp-em-foot-export .glm-export:disabled{opacity:0.45;cursor:not-allowed;} .gp-em-foot--review .gw-progress-card{grid-template-columns:minmax(140px,1fr) auto auto;} ' +
     // COMPACT FOOTER (2026-11): one row, not three stacked bands. The status
     // and track share the left cell, the two bulk writes sit beside them, and
     // Confirm owns the right edge. The 44px control floor stays on every
     // button; what shrinks is the padding and the space BETWEEN bands.
-    '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;display:grid;grid-template-columns:minmax(140px,1fr) auto minmax(190px,240px);align-items:center;gap:10px;padding:6px 10px;} ' +
+    '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;display:grid;grid-template-columns:minmax(140px,1fr) auto auto minmax(160px,220px);align-items:center;gap:10px;padding:6px 10px;} ' +
     '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;max-width:100%;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:normal;padding:8px 14px;max-width:100%;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
     /* THE ACTIONS ROW IS ONE ROW, and always was meant to be: `.gw-pp-actions` had
        NO base rule at all, so its four buttons were inline-blocks that wrapped the
@@ -510,8 +510,8 @@ function injectGearPackEditModalStyles(doc) {
        card to stack at 768px; now it yields instead — its 64px floor is a
        visible track, and the actions/confirm keep a row of their own rather
        than three wrapped lines. The ≤600px rule below still stacks on phones. */
-    '@media (max-width:768px){.gp-em-foot .gw-progress-card:not(.gp-em-foot--ack){display:grid;grid-template-columns:minmax(64px,1fr) auto minmax(150px,1fr);align-items:center;gap:8px;}} ' +
-    '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:1 1 0;font-family:inherit;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. BOTH action rows take this rule: the dead-weight row has longer labels still (\u201cShow unused only\u201d, \u201cMark all as used\u201d), so the glyph is even less affordable beside them. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico,.gp-em-foot .gp-em-dw-acts .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. BOTH action rows take this rule too: below 400px the dead-weight row keeps its four labels (the longest pair included) in the same way the checklist row does — by keeping their whole text and scrolling. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar,.gp-em-foot .gp-em-dw-acts::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
+    '@media (max-width:768px){.gp-em-foot .gw-progress-card:not(.gp-em-foot--ack){display:grid;grid-template-columns:minmax(64px,1fr) auto auto minmax(150px,1fr);align-items:center;gap:8px;}} ' +
+    '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gp-em-foot-export,.gp-em-foot .gp-em-foot-export .glm-export{width:100%;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{width:100%;gap:6px;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:1 1 0;font-family:inherit;padding:0 6px;font-size:11.5px;gap:4px;}} /* Below this the four labels stop fitting BESIDE their glyphs, and the glyph is the right thing to lose: it is aria-hidden decoration while the label is the accessible name. Dropping it keeps all four controls on one row AND readable; truncating \u201cUnpack All\u201d to \u201cUn\u2026\u201d instead would make the button lie about what it does. Measured at 414px: with the glyph, all four labels ellipsised; without it, none. BOTH action rows take this rule: the dead-weight row has longer labels still (\u201cShow unused only\u201d, \u201cMark all as used\u201d), so the glyph is even less affordable beside them. */ @media (max-width:560px){.gp-em-foot .gw-pp-actions .gw-pack-btn .gp-em-foot-ico,.gp-em-foot .gp-em-dw-acts .gw-pack-btn .gp-em-foot-ico{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{padding:0 4px;font-size:11px;gap:3px;}} /* At the narrowest phones even glyph-less labels stop fitting: four labels plus two count badges need ~300px and a 320px viewport leaves 252px. Ellipsis there would read \u201cUn\u2026\u201d, i.e. the button lying about what it does \u2014 so below 400px the row SCROLLS instead, still one line, each control keeping its whole label. A scrollable action row is the honest answer; a truncated label is not. BOTH action rows take this rule too: below 400px the dead-weight row keeps its four labels (the longest pair included) in the same way the checklist row does — by keeping their whole text and scrolling. */ @media (max-width:400px){.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px;}.gp-em-foot .gw-pp-actions::-webkit-scrollbar,.gp-em-foot .gp-em-dw-acts::-webkit-scrollbar{display:none;}.gp-em-foot .gw-pp-actions .gw-pack-btn,.gp-em-foot .gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;padding:0 8px;}} ';
   // ONE ROW WHEN THE FOOTER HAS THE ROOM (user request 2026-11-13: "if width is
   // available try to place the CTAs in 1 row"). The layout answered the WINDOW,
   // but this card is often embedded in a narrow panel: a 480px editor on a wide
@@ -524,14 +524,14 @@ function injectGearPackEditModalStyles(doc) {
   // queries carry no specificity, so the last one wins.
   style.textContent += ' .gp-em-foot{container-type:inline-size;} '
     + '@container (min-width:430px){'
-    + '.gp-em-foot .gw-progress-card{width:auto;grid-template-columns:minmax(0,1fr) auto minmax(150px,min-content);gap:8px;padding:6px 10px;} '
+    + '.gp-em-foot .gw-progress-card{width:auto;grid-template-columns:minmax(0,1fr) auto auto minmax(150px,min-content);gap:8px;padding:6px 10px;} '
     + '.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{width:auto;} '
     + '.gp-em-foot .gw-confirm-wrap{width:auto;min-width:0;} '
     + '.gp-em-foot .gw-confirm-btn{width:auto;} '
     + '.gp-em-foot .gw-pp-status{overflow-wrap:anywhere;} '
     + '} '
     + '@container (min-width:620px){'
-    + '.gp-em-foot .gw-progress-card{grid-template-columns:minmax(140px,1fr) auto minmax(190px,240px);} '
+    + '.gp-em-foot .gw-progress-card{grid-template-columns:minmax(140px,1fr) auto auto minmax(160px,220px);} '
     + '}';
   try { doc.head.appendChild(style); } catch (_) {}
   return true;
@@ -1878,7 +1878,6 @@ function renderGearPackEditFooter(footEl, context) {
       exportHtml +
       '<div class="gw-confirm-wrap">' +
         '<button type="button" class="gw-confirm-btn dialed" data-gp-em-done aria-label="' + esc(doneAria) + '" title="' + esc(doneTitle) + '">' +
-          '<span class="gw-confirm-ico">' + footIco(ICO_OK) + '</span>' +
           '<span class="gw-confirm-lbl">' + esc(doneLbl) + '</span>' +
         '</button>' +
       '</div>' +
@@ -1929,10 +1928,9 @@ function renderGearPackEditFooter(footEl, context) {
     exportControlHtml(shownTotal <= 0) +
     '<div class="gw-confirm-wrap">' +
       '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
-        '<span class="gw-confirm-ico">' + footIco(ctaIco) + '</span>' +
         '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
       '</button>' +
-      '<div class="gw-confirm-subtext">' + esc(t('widget.gearpack.modal.confirmHint', 'Locks in your checklist and unlocks 🚀 Start Trip.')) + '</div>' +
+      '<div class="gw-confirm-subtext">' + esc(t('widget.gearpack.modal.confirmHint', 'Locks in your checklist and unlocks Start Trip.')) + '</div>' +
     '</div>' +
   '</div>';
   if (!footEl.querySelector) return true;
