@@ -49,6 +49,9 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
       tdSyncActivityGrid(canvasEl, '');
       state.activity = '';
       state.intensity = '';
+      // An explicit deselect is also the next plan's answer: forget the memory
+      // rather than reopening the next trip on the activity just cleared.
+      if (typeof tdPersistActivitySelection === 'function') tdPersistActivitySelection('', '');
       tdRefreshCompletion(canvasEl, state);
       tdScheduleInspectorRefresh(canvasEl);
       if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
@@ -62,6 +65,9 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
       : tdIntensityFor(a);
     state.activity = a;
     state.intensity = intensity;
+    // Remember the pick for the next FRESH plan (a preference, not trip
+    // state — see tdAdoptPersistedActivity).
+    if (typeof tdPersistActivitySelection === 'function') tdPersistActivitySelection(a, intensity);
     tdRefreshCompletion(canvasEl, state);
     tdScheduleInspectorRefresh(canvasEl);
     if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
@@ -122,6 +128,13 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
       selectOpt(next, false);
       if (typeof next.focus === 'function') next.focus();
     });
+  }
+
+  // A FRESH plan offers the activity picked last session. A restored draft has
+  // already written its own answer (so this is a no-op), which is why the
+  // adoption only fills an empty state.
+  if (!tdGetState().activity && typeof tdAdoptPersistedActivity === 'function') {
+    tdAdoptPersistedActivity(canvasEl);
   }
 
   // Mount-time assertion of the group's tab stop: a restored draft has just

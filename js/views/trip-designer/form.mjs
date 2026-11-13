@@ -441,6 +441,9 @@ globalThis.tdClearForm = function tdClearForm(canvasEl) {
   // session-persisted selection (user request: persistence survives until
   // the user clicks reset).
   if (typeof _tdClearPersistedCrew === 'function') _tdClearPersistedCrew();
+  // Reset is the user asking for a blank plan, so it also forgets the activity
+  // remembered for the NEXT plan (same rule as the crew memory above).
+  if (typeof tdClearPersistedActivitySelection === 'function') tdClearPersistedActivitySelection();
   if (typeof tdRenderCrewMembers === 'function') {
     tdRenderCrewMembers(canvasEl, { noAutoSeed: true });
   }
