@@ -377,6 +377,35 @@ async function runTests() {
     t.assert(refreshes === 0, 'a populated closet needs no server round-trip on mount');
   });
 
+  // The empty-closet mount fires its own read, and "the read succeeded" used
+  // to be the only condition for re-rendering: a server answer of [] re-mounted
+  // the card into the same empty branch, which fired the same read again — ~100
+  // `getGearLibraryFull` requests in a burst, then 429 (user report 2026-11-13).
+  await tester.group('an EMPTY server answer does not re-fetch in a loop', (t) => {
+    const i18n = minimalI18nDict();
+    let refreshes = 0;
+    const sb = buildSandbox({ overrides: { i18nDict: i18n }, storage: { td_gear_closet: '[]' } });
+    sb.sandbox.window.gearClosetStore = {
+      read: () => [],
+      readVisible: () => [],
+      refresh: () => {
+        refreshes++;
+        // A regression spins forever; the cap turns the cycle into a `false`
+        // answer so the assertion fails instead of hanging the suite.
+        return Promise.resolve(refreshes < 6);
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearClosetWidget(slot);
+    return new Promise((resolve) => setTimeout(resolve, 20)).then(() => {
+      t.assert(refreshes === 1,
+        'the empty-state read runs ONCE, not once per re-render (got ' + refreshes + ')');
+      t.assert(slot._innerHTML.includes('Gear closet is empty'),
+        'and the card keeps its empty state');
+    });
+  });
+
   await tester.group('the closet store\'s own DOM event repaints the card', (t) => {
     const i18n = minimalI18nDict();
     const storage = { td_gear_closet: '[]' };

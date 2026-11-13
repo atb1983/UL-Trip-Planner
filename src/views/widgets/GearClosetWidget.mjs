@@ -380,9 +380,18 @@
           // leaving the mini preview at "0 items" after a network failure made
           // the two surfaces contradict each other. Fall back to the store's
           // count instead of claiming the closet is empty.
+          // A REFRESH THAT CHANGES NOTHING MUST NOT RE-RENDER. `refresh()`
+          // answers true whenever it wrote the server's list through the store,
+          // and an EMPTY closet is a successful answer too — so re-rendering on
+          // `ok` alone re-mounted this card into the same empty branch, which
+          // fired the same read again: a self-feeding cycle that issued ~100
+          // `getGearLibraryFull` requests in a burst and tripped the 300/min
+          // RPC limit (429, user report 2026-11-13). The card is ALREADY
+          // showing its empty branch, so only a closet with rows to paint is
+          // worth a re-mount; anything else is a count sync.
           Promise.resolve(store.refresh()).then(function (ok) {
-            if (ok) _rerender(slotEl);
-            else _syncGearCount(slotEl);
+            if (ok && readItems().length) { _rerender(slotEl); return; }
+            _syncGearCount(slotEl);
           }).catch(function () { _syncGearCount(slotEl); });
         }
       } catch (_) { /* best-effort */ }

@@ -211,7 +211,12 @@
       var line = lines[i].trim();
       if (line.indexOf('app-cache') >= 0 || line.indexOf('AppCache') >= 0 ||
           line.indexOf('cached-rpc') >= 0 || line.indexOf('cachedRpc') >= 0 ||
-          line.indexOf('_cacheLog') >= 0 || line.indexOf('__cacheLog') >= 0) {
+          line.indexOf('_cacheLog') >= 0 || line.indexOf('__cacheLog') >= 0 ||
+          // …and the transport itself: every raw `API.rpc` result is stored
+          // from api.service.mjs, so stopping the walk there labelled ALL of
+          // them `caller=service.mjs` — a burst of 100 reads from one looping
+          // surface was unattributable in the console.
+          line.indexOf('api.service') >= 0) {
         continue;
       }
       var mjsMatch = line.match(/([A-Za-z][A-Za-z0-9_-]*\.mjs):/);
