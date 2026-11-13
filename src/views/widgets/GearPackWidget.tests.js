@@ -16996,11 +16996,6 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // PR-GP-3: the AT confirm gate needs a pack with rows to confirm, which the
     // closet-UNION list provides - so the mode is stated.
     const sb = buildSandbox({ storage: { 'td_gear_pack_strategy': 'recommended' } });
-    const pickers = [];
-    sb.sandbox.window.globalInitTripWeightPicker = function (prefix, handlers) {
-      pickers.push({ prefix: prefix, handlers: handlers });
-      return { destroy() {}, setValue() {} };
-    };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const dash = buildMockSlot();
     const at = buildMockSlot();
@@ -17013,13 +17008,17 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(at._innerHTML.indexOf('gp-confirm-btn') !== -1, 'precondition: the AT pack carries the confirm gate');
     t.assert(dash._innerHTML.indexOf('gp-confirm-btn') === -1, 'precondition: the dashboard card has no gate');
 
-    dash._els['[data-gp-weight-overlay]'] = {
+    const numEl = { value: '', textContent: '' };
+    const overlay = {
       hidden: true,
       querySelector(sel) {
-        if (sel === '[data-gp-weight-num]' || sel === '[data-gp-weight-val]') return { value: '', textContent: '' };
+        if (sel === '[data-gp-weight-num]') return numEl;
+        if (sel === '[data-gp-weight-val]') return { value: '', textContent: '' };
+        if (sel === '[data-gp-weight-slider]') return { value: '' };
         return null;
       },
     };
+    dash._els['[data-gp-weight-overlay]'] = overlay;
     dash._card.fire('click', {
       stopPropagation() {},
       target: {
@@ -17035,8 +17034,12 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         },
       },
     });
-    t.assert(pickers.length === 1, 'the canonical picker opened for the dashboard card');
-    pickers[0].handlers.onConfirm(300);
+    t.assert(overlay.hidden === false, 'the metric-pill weight picker opened for the dashboard card');
+    numEl.value = '300';
+    dash._card.fire('click', {
+      stopPropagation() {},
+      target: { closest(sel) { return sel === '[data-gp-weight-confirm]' ? {} : null; } },
+    });
 
     const ovrs = JSON.parse(sb.storage['td_gear_pack_weight_overrides'] || '{}');
     t.assert(ovrs['Puffy Jacket'] === 300, 'the override is persisted');
@@ -17356,11 +17359,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and it asks the browser not to scroll at all (preventScroll), whichever '
       + 'control took focus');
 
-    // The helper serves BOTH open-time focus sites, so the canonical-slider
-    // path and the bespoke-number fallback behave the same.
+    // Focus is routed through the scroll-preserving helper (metric-pill input).
     t.assert(/function _focusNoScroll\(/.test(mjsSrc), 'the scroll-preserving focus helper exists');
-    t.assert((mjsSrc.match(/_focusNoScroll\(/g) || []).length === 3,
-      'both open-time focus sites use it (definition + canonical slider + fallback number)');
+    t.assert((mjsSrc.match(/_focusNoScroll\(/g) || []).length === 2,
+      'open-time focus uses the helper (definition + metric-pill number input)');
     t.assert(!/if \(range && range\.focus\) range\.focus\(\);/.test(mjsSrc),
       'the plain scroll-triggering focus on the canonical slider is gone');
   });
