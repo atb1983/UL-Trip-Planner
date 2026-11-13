@@ -1150,6 +1150,38 @@ function catalogBandsFor(catKey, entry) {
   };
 }
 
+// Layer → canonical GearTaxonomy subcategory name, per SUGGEST category. This
+// is the ONE copy: the starter closet (`globalGenerateSampleGear`) seeds a
+// stored `subcategory` token from it, and the store's heal of an already-seeded
+// cache (`appDataStore.healSampleGearSubcategories`) derives the SAME token
+// from the same row. It used to live in the onboarding script, where it drifted:
+// the Backpack category had no key at all, so every pack generated
+// `subcategory: []` and the closet filed all four under a duplicate "Backpack"
+// sub instead of Pack / Pack Liner / Waterproof Cover. Every SUGGEST layer must
+// answer here — the starter-closet test asserts it per entry, so a new catalog
+// layer without a sub fails instead of silently seeding a blank one.
+const SAMPLE_SUBCAT_BY_LAYER = Object.freeze({
+  'Backpack': Object.freeze({ carry: 'Pack', liner: 'Pack Liner', cover: 'Waterproof Cover' }),
+  'Clothing': Object.freeze({ active: 'Active Layer', bottom: 'Bottoms', shoes: 'Shoes', socks: 'Socks', acc: 'Accessories', gloves: 'Gloves', shell: 'Shell', static: 'Static' }),
+  'Sleep': Object.freeze({ pad: 'Pad', bag: 'Bag', top: 'Top', bottom: 'Bottoms', acc: 'Accessories' }),
+  'Shelter': Object.freeze({ tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy', ground: 'Groundsheet', stakes: 'Stakes' }),
+  'Cook & Hydration': Object.freeze({ stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food' }),
+  // `phone` is the engine's own role; its sub is 'Mobile' (GearTaxonomy's
+  // ESSENTIALS subs), not 'Navigation'.
+  'Essentials': Object.freeze({ nav: 'Navigation', phone: 'Mobile', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection' }),
+  'Companion': Object.freeze({ dog: 'Dog Gear', 'dog-sleep': 'Dog Sleep' }),
+  'Other': Object.freeze({})
+});
+
+/** Canonical subcategory name for a catalog row, or '' when the catalog owns no
+ *  sub for that layer. Callers decide what to do with '' (the seeder leaves the
+ *  item unfiled rather than inventing a token). */
+function sampleSubcategoryFor(catKey, layer) {
+  var byLayer = SAMPLE_SUBCAT_BY_LAYER[catKey];
+  if (!byLayer) return '';
+  return byLayer[layer] || '';
+}
+
 function estimatedWeight(name, layer) {
   var want = catalogNameFor(name).toLowerCase().trim();
   if (want) {
@@ -3579,6 +3611,7 @@ var GearKit = {
   catalogNameFor: catalogNameFor,
   catalogRouteFor: catalogRouteFor,
   catalogBandsFor: catalogBandsFor,
+  sampleSubcategoryFor: sampleSubcategoryFor,
   CATALOG_NAME_ALIASES: CATALOG_NAME_ALIASES,
   // The OTHER shape verdict, beside the category gate above and read by the
   // same caller family: the roles a shape REMOVES from a category it still

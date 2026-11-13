@@ -372,6 +372,39 @@ function loadStore(storage, returnSandbox) {
   // rewrites it in one pass on load, through the taxonomy's own alias map,
   // preserving the shape (array stays array, ';'-joined stays a string) and
   // leaving anything the taxonomy does not own byte-identical.
+  await tester.group('appDataStore: healSampleGearSubcategories files unfiled starter gear', (t) => {
+    const store = loadStore();
+    const items = [
+      { name: 'Daypack 20–25 L', category: 'Backpack 🎒', tags: ['sample'] },
+      { name: 'Waterproof Pack Liner', category: 'Backpack 🎒', subcategory: [], tags: ['sample'] },
+      { name: 'Mobile Phone', category: 'Essentials 🧭', subcategory: '', tags: ['sample'] },
+      { name: 'Headlamp', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Headlamp', tags: ['sample'] },
+      { name: 'Daypack 20–25 L', category: 'Backpack 🎒', tags: [] },
+      { name: 'Not In The Catalog', category: 'Other', tags: ['sample'] },
+      { name: 'Daypack 20–25 L', category: 'Clothing 🧥', tags: ['sample'] },
+    ];
+    t.assert(store.healSampleGearSubcategories(items) === true,
+      'the heal reports a change when a sample row is unfiled');
+    t.assert(/^Backpack .*>Pack$/.test(items[0].subcategory[0]),
+      'an unfiled sample pack gains its Pack sub');
+    t.assert(items[1].subcategory.length === 1 && /^Backpack .*>Pack Liner$/.test(items[1].subcategory[0]),
+      'an empty-array sub keeps its array shape and gains Pack Liner');
+    t.assert(/^Essentials .*>Mobile$/.test(items[2].subcategory),
+      'the phone is filed under Mobile, not Navigation');
+    t.assert(items[3].subcategory === 'Essentials 🧭>Headlamp',
+      'a filed sample row is left byte-identical');
+    t.assert(!('subcategory' in items[4]),
+      'a user-owned row (no sample tag) never gains one');
+    t.assert(!('subcategory' in items[5]),
+      'a sample name the catalog does not own is left alone');
+    t.assert(!('subcategory' in items[6]),
+      'a sample row the user re-filed under another category is not re-filed by us');
+    t.assert(store.healSampleGearSubcategories(items) === false,
+      'a second pass reports no change (clean loads never rewrite storage)');
+    t.assert(store.healSampleGearSubcategories(null) === false && store.healSampleGearSubcategories('nope') === false,
+      'non-array input returns false');
+  });
+
   await tester.group('appDataStore: healGearSubcategories rewrites the renamed value in place', (t) => {
     const store = loadStore();
     const items = [
