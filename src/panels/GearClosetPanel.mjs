@@ -2652,9 +2652,24 @@
       // the active _groupBy mode (category / subcategory / activity).
       html += '<div id="gc-view-grid" class="gc-grid" style="display:none;">';
       var _gridGroups = _computeGroups(items, _groupBy, groupFilter);
+      // One BLOCK per leaf group (user request: a group's cards must read as
+      // their own block, not a run of loose cards between two headers). The
+      // header stays a direct child of the grid — collapse and the header sync
+      // walk the grid's children — and the cards sit in a `.gc-group-cards`
+      // block right after it. Grid placement puts the header on its own row and
+      // the block on the next, so a block can never straddle another group's
+      // header; the block is what receives the fold class when the group folds.
+      var _gridBlockOpen = false;
       _walkGroups(_gridGroups, 1,
-        function (grp, depth, path) { html += _groupHdrHtml(grp, depth, path); },
-        function (grp, item) { html += _gcCardHtml(item, items.indexOf(item)); });
+        function (grp, depth, path) {
+          if (_gridBlockOpen) { html += '</div>'; _gridBlockOpen = false; }
+          html += _groupHdrHtml(grp, depth, path);
+        },
+        function (grp, item) {
+          if (!_gridBlockOpen) { html += '<div class="gc-group-cards">'; _gridBlockOpen = true; }
+          html += _gcCardHtml(item, items.indexOf(item));
+        });
+      if (_gridBlockOpen) html += '</div>';
       html += '</div>';
 
       // Table view (hidden by default). Overflow/display live in CSS so the
@@ -3174,18 +3189,34 @@
         var myDepth = depthOf(kids[i]);
         var visible = 0;
         var total = 0;
+        var blockEl = null;
         for (var j = i + 1; j < kids.length; j++) {
           if (kids[j].classList.contains(cont.hdrCls)) {
             if (depthOf(kids[j]) <= myDepth) break;
             continue; // a deeper sub-header belongs to this group
+          }
+          // The grid keeps each leaf group's cards in ONE `.gc-group-cards`
+          // block (one block per group), so there the items are one level
+          // down: count the block's cards, not the block itself.
+          if (kids[j].classList.contains('gc-group-cards')) {
+            blockEl = kids[j];
+            var blk = kids[j].children || [];
+            for (var b = 0; b < blk.length; b++) {
+              if (!blk[b].classList || !blk[b].classList.contains(cont.itemCls)) continue;
+              total++;
+              if ((blk[b].style.display || '') !== 'none') visible++;
+            }
+            continue;
           }
           if (kids[j].classList.contains(cont.itemCls)) {
             total++;
             if ((kids[j].style.display || '') !== 'none') visible++;
           }
         }
-        // Hide a group entirely when a filter/search hides every item in it.
+        // Hide a group entirely when a filter/search hides every item in it —
+        // header AND its block, so no empty compartment is left behind.
         kids[i].style.display = visible > 0 ? '' : 'none';
+        if (blockEl) blockEl.style.display = visible > 0 ? '' : 'none';
         // Reflect the SHOWN count (user request: group counters should track
         // the filtered view). When only part of a group is visible, show
         // "visible/total" so the hidden remainder is clear; else just total.
@@ -3703,8 +3734,17 @@
       for (var ci = 0; ci < children.length; ci++) {
         var ch = children[ci];
         if (ch.classList.contains('gc-group-hdr') || ch.classList.contains('gc-group-row')) {
-          cur = { hdr: ch, items: [] };
+          cur = { hdr: ch, items: [], block: null };
           groups.push(cur);
+        } else if (cur && ch.classList.contains('gc-group-cards')) {
+          // The grid keeps a leaf group's cards in one block (one block per
+          // group): sort INSIDE the block and re-append the block under its
+          // header, so a sort never unpicks the grouping.
+          cur.block = ch;
+          var blkKids = Array.prototype.slice.call(ch.children || []);
+          for (var bk = 0; bk < blkKids.length; bk++) {
+            if (blkKids[bk].classList && blkKids[bk].classList.contains(itemCls)) cur.items.push(blkKids[bk]);
+          }
         } else if (cur && ch.classList.contains(itemCls)) {
           cur.items.push(ch);
         }
@@ -3731,7 +3771,9 @@
       for (var g = 0; g < groups.length; g++) {
         groups[g].items.sort(cmp);
         container.appendChild(groups[g].hdr);
-        for (var j = 0; j < groups[g].items.length; j++) container.appendChild(groups[g].items[j]);
+        var target = groups[g].block || container;
+        for (var j = 0; j < groups[g].items.length; j++) target.appendChild(groups[g].items[j]);
+        if (groups[g].block) container.appendChild(groups[g].block);
       }
       return true;
     }
