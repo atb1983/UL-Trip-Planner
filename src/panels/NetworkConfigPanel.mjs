@@ -25,6 +25,32 @@ function _formatBytes(bytes) {
   return (bytes / 1048576).toFixed(2) + ' MB';
 }
 
+
+// Inline stroke SVG chrome icons (UI only). Decorative; keep text labels.
+function _netSvg(name, fallback) {
+  var paths = {
+    antenna: '<path d="M12 20v-7"></path><path d="M8 17a5.7 5.7 0 0 1 8 0"></path><path d="M5 14a10 10 0 0 1 14 0"></path><path d="M12 10.5a1.5 1.5 0 1 0 0 .01"></path>',
+    plane: '<path d="M17.8 19.2 16 11l3.5-3.5a1.4 1.4 0 0 0-2-2L14 9 5.8 7.2a1 1 0 0 0-1 1.7L8 12l-2 2-2.5-.5L2 15l3.5 1.5L7 20l1.5-1.5L8 16l2-2 3.1 3.2a1 1 0 0 0 1.7-1z"></path>',
+    info: '<circle cx="12" cy="12" r="9"></circle><path d="M12 10v6"></path><path d="M12 7h.01"></path>',
+    warn: '<path d="M12 4 3 20h18L12 4z"></path><path d="M12 9v4"></path><path d="M12 16h.01"></path>',
+    block: '<circle cx="12" cy="12" r="9"></circle><path d="m5.7 5.7 12.6 12.6"></path>',
+    check: '<circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.3 2.3 4.7-5.3"></path>',
+    phone: '<rect x="7" y="3.5" width="10" height="17" rx="2"></rect><path d="M11 17h2"></path>',
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"></path>',
+    map: '<path d="M3 6.5 9 4l6 2.5 6-2.5v13L15 19.5 9 17 3 19.5z"></path><path d="M9 4v13"></path><path d="M15 6.5v13"></path>',
+    cloud: '<path d="M7 18h9a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.7 1.5A3.5 3.5 0 0 0 7 18z"></path>',
+    plug: '<path d="M9 3v5"></path><path d="M15 3v5"></path><path d="M7 8h10v3a5 5 0 0 1-5 5h0a5 5 0 0 1-5-5V8z"></path><path d="M12 16v5"></path>',
+    image: '<rect x="3.5" y="5" width="17" height="14" rx="2"></rect><circle cx="9" cy="10" r="1.5"></circle><path d="m6 16 4-4 3 3 2-2 3 3"></path>',
+    chart: '<path d="M4 20h16"></path><rect x="6" y="11" width="3" height="6" rx="1"></rect><rect x="11" y="8" width="3" height="9" rx="1"></rect><rect x="16" y="5" width="3" height="12" rx="1"></rect>',
+    reset: '<path d="M20 11a8 8 0 1 0-2.2 5.5"></path><path d="M20 4v7h-7"></path>',
+    clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
+    save: '<path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path><path d="M8 4v5h7V4"></path><path d="M9 20v-5h6v5"></path>'
+  };
+  var p = paths[name] || paths.info;
+  var fb = fallback ? String(fallback) : '';
+  return '<span class="net-svg-wrap" aria-hidden="true"><svg class="net-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + p + '</svg>' + (fb ? '<span class="sr-only">' + fb + '</span>' : '') + '</span>';
+}
+
 function _networkConfigBuildBodyHtml() {
   var Nm = window.NetworkMonitor;
   var mode = (Nm && typeof Nm.getMode === 'function') ? Nm.getMode() : { allowMobileData: true, offline: false, saveData: false };
@@ -38,22 +64,22 @@ function _networkConfigBuildBodyHtml() {
   var allowOfflineSupport = mode.allowOfflineSupport !== false;
 
   var statusChart = isOffline
-    ? '<span class="net-cfg-status net-cfg-err">✈️ Flight mode active — network requests blocked.</span>'
+    ? '<span class="net-cfg-status net-cfg-err">' + _netSvg('plane','✈️') + ' Flight mode active — network requests blocked.</span>'
     : (!allowOfflineSupport
-      ? '<span class="net-cfg-status net-cfg-warn">📱 Offline support disabled — app requires internet connection.</span>'
+      ? '<span class="net-cfg-status net-cfg-warn">' + _netSvg('phone','📱') + ' Offline support disabled — app requires internet connection.</span>'
       : (!exposesConn
-        ? '<span class="net-cfg-status net-cfg-warn" title="This browser doesn\'t reveal whether you\'re on WiFi or mobile data (Safari, Firefox private mode, some WebViews). The WiFi-only switch is a best-effort hint here — it may not always be enforced, so data can still load on cellular.">ℹ️ Can\'t detect your connection type here — WiFi-only is a best-effort hint.</span>'
+        ? '<span class="net-cfg-status net-cfg-warn" title="This browser doesn\'t reveal whether you\'re on WiFi or mobile data (Safari, Firefox private mode, some WebViews). The WiFi-only switch is a best-effort hint here — it may not always be enforced, so data can still load on cellular.">' + _netSvg('info','ℹ️') + ' Can\'t detect your connection type here — WiFi-only is a best-effort hint.</span>'
         : (!allowMobile && isCellular)
-          ? '<span class="net-cfg-status net-cfg-err">⚠️ On cellular — fetches blocked.</span>'
+          ? '<span class="net-cfg-status net-cfg-err">' + _netSvg('warn','⚠️') + ' On cellular — fetches blocked.</span>'
           : (!allowMobile)
-            ? '<span class="net-cfg-status net-cfg-warn">🛑 WiFi-only mode active.</span>'
-            : '<span class="net-cfg-status net-cfg-ok">✅ All networks allowed.</span>'));
+            ? '<span class="net-cfg-status net-cfg-warn">' + _netSvg('block','🛑') + ' WiFi-only mode active.</span>'
+            : '<span class="net-cfg-status net-cfg-ok">' + _netSvg('check','✅') + ' All networks allowed.</span>'));
 
   return ''
     + '<div class="net-cfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
     +   '<div class="net-cfg-head">'
-    +     '<span class="net-cfg-head-icon" aria-hidden="true">📡</span>'
+    +     '<span class="net-cfg-head-icon" aria-hidden="true">' + _netSvg('antenna','📡') + '</span>'
     +     '<div class="net-cfg-head-copy">'
     +       '<div class="net-cfg-head-kicker">Data &amp; Bandwidth</div>'
     +       '<div class="net-cfg-head-title">Network Control</div>'
@@ -64,7 +90,7 @@ function _networkConfigBuildBodyHtml() {
     +   '<div class="net-cfg-row">'
     +     '<button type="button" role="switch" class="pref-switch net-cfg-switch" data-net-mode="offline" aria-checked="' + (isOffline ? 'true' : 'false') + '" aria-label="Flight mode"></button>'
     +     '<div class="net-cfg-body">'
-    +       '<div class="net-cfg-title">✈️ Flight mode</div>'
+    +       '<div class="net-cfg-title">' + _netSvg('plane','✈️') + ' Flight mode</div>'
     +       '<div class="net-cfg-desc">Simulate offline conditions. All network requests are blocked.</div>'
     +     '</div>'
     +   '</div>'
@@ -78,29 +104,29 @@ function _networkConfigBuildBodyHtml() {
     +   '<div class="net-cfg-row">'
     +     '<button type="button" role="switch" class="pref-switch net-cfg-switch" data-net-mode="saveData" aria-checked="' + (isSaveData ? 'true' : 'false') + '" aria-label="Data saver mode"></button>'
     +     '<div class="net-cfg-body">'
-    +       '<div class="net-cfg-title">⚡ Data saver mode</div>'
+    +       '<div class="net-cfg-title">' + _netSvg('bolt','⚡') + ' Data saver mode</div>'
     +       '<div class="net-cfg-desc">Sends Save-Data headers and minimizes bandwidth usage.</div>'
     +     '</div>'
     +   '</div>'
     +   '<div class="net-cfg-row">'
     +     '<button type="button" role="switch" class="pref-switch net-cfg-switch" data-net-mode="allowOfflineSupport" aria-checked="' + (allowOfflineSupport ? 'true' : 'false') + '" aria-label="Offline support"></button>'
     +     '<div class="net-cfg-body">'
-    +       '<div class="net-cfg-title">📱 Offline support</div>'
+    +       '<div class="net-cfg-title">' + _netSvg('phone','📱') + ' Offline support</div>'
     +       '<div class="net-cfg-desc">Allow the app to cache maps and work offline. When off, the app requires an internet connection.</div>'
     +     '</div>'
     +   '</div>'
     +   '<div class="net-cfg-breakdown">'
     +     '<div class="net-cfg-breakdown-title">Session Usage by Category</div>'
     +     '<div class="net-cfg-breakdown-grid">'
-    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">🗺️ Maps</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.map) + '</span></div>'
-    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">⛅ Weather</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.weather) + '</span></div>'
-    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">🔌 API / Sync</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.api) + '</span></div>'
-    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">🖼️ Media</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.media) + '</span></div>'
+    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('map','🗺️') + ' Maps</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.map) + '</span></div>'
+    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('cloud','⛅') + ' Weather</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.weather) + '</span></div>'
+    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('plug','🔌') + ' API / Sync</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.api) + '</span></div>'
+    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('image','🖼️') + ' Media</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.media) + '</span></div>'
     +     '</div>'
     +   '</div>'
     +   '<div class="net-cfg-actions">'
-    +     '<button type="button" class="net-cfg-action" data-net-action="tracker">📊 Open Live Tracker</button>'
-    +     '<button type="button" class="net-cfg-action" data-net-action="reset">↺ Reset session</button>'
+    +     '<button type="button" class="net-cfg-action" data-net-action="tracker">' + _netSvg('chart','📊') + ' Open Live Tracker</button>'
+    +     '<button type="button" class="net-cfg-action" data-net-action="reset">' + _netSvg('reset','↺') + ' Reset session</button>'
     +   '</div>'
     + '</div>';
 }
@@ -179,10 +205,10 @@ function _networkConfigFlashSave(scope) {
   if (badge._cfgSaveTimer) { clearTimeout(badge._cfgSaveTimer); badge._cfgSaveTimer = null; }
   badge.hidden = false;
   badge.setAttribute('data-state', 'saving');
-  badge.textContent = '⏳ Saving…';
+  badge.innerHTML = _netSvg('clock','⏳') + ' Saving…';
   badge._cfgSaveTimer = setTimeout(function () {
     badge.setAttribute('data-state', 'saved');
-    badge.textContent = '✓ Saved';
+    badge.innerHTML = _netSvg('check','✓') + ' Saved';
     badge._cfgSaveTimer = setTimeout(function () { badge.hidden = true; }, 1400);
   }, 250);
 }
