@@ -322,11 +322,12 @@ function injectGearPackEditModalStyles(doc) {
        node becomes an anonymous flex item and `text-overflow` never applies to it,
        so without this span the guard below is silently inert and the row overflows
        the modal instead of truncating. */
+    '.gp-em-foot .gw-pack-text{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;line-height:1.1;} ' +
     '.gp-em-foot .gw-pack-lbl{min-width:0;text-align:center;line-height:1.15;overflow-wrap:break-word;} ' +/* The label WRAPS rather than ellipsises. Ellipsis was the first answer and it is the wrong one: at 768px \u2014 a viewport with room to spare \u2014 \u201cUnpack All\u201d became \u201cUnpack \u2026\u201d, and a button whose label is cut off misstates what it does. Two lines inside a 44px-tall control keeps the whole word AND the glyph, and because the row stretches, every button grows to the tallest so the row stays one line. */ 
     /* Tabular figures plus a width floor: the badge is a COUNT, and letting it
        change the button width as the number changes makes the whole row twitch
        while you pack. */
-    '.gp-em-foot .gw-pp-badge{flex:none;font-variant-numeric:tabular-nums;min-width:1.6em;text-align:center;} ' +
+    '.gp-em-foot .gw-pp-badge{flex:none;font-variant-numeric:tabular-nums;min-width:1.6em;text-align:center;line-height:1.1;} ' +
     // Dead weight tab: this footer is a row of three SHORT controls, not a
     // progress card with a CTA hung off it — so every one of them is sized to
     // its own label and the row is right-aligned.
@@ -1922,8 +1923,8 @@ function renderGearPackEditFooter(footEl, context) {
     '</div>' +
     '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"' +
       (actionsDisabled ? ' title="' + esc(emptyHint) + '"' : '') + '>' +
-      '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco(ICO_PACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></button>' +
-      '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco(ICO_UNPACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></button>' +
+      '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco(ICO_PACK) + '<span class="gw-pack-text"><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + '</span><span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></span></button>' +
+      '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco(ICO_UNPACK) + '<span class="gw-pack-text"><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + '</span><span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></span></button>' +
     '</div>' +
     exportControlHtml(shownTotal <= 0) +
     '<div class="gw-confirm-wrap">' +
