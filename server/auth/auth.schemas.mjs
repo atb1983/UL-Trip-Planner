@@ -1,6 +1,13 @@
 import { z } from 'zod';
+import { MIN_PASSWORD_LENGTH } from './password-policy.mjs';
 
-const boundedPassword = z.string().min(6, 'Password must be at least 6 characters').max(128, 'Password is too long');
+// The floor comes from ONE constant (password-policy.mjs) so this gate and the
+// service check in auth.service.mjs cannot disagree — they used to be written
+// out separately, and raising one left the other accepting what the first had
+// just rejected.
+const boundedPassword = z.string()
+  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+  .max(128, 'Password is too long');
 const boundedEmail = z.string().trim().email('Invalid email address').max(254, 'Email is too long');
 
 export const registerSchema = z.object({

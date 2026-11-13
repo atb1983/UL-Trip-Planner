@@ -118,9 +118,22 @@ function validateBaseUrl(value) {
  * (and must pass validation); the request-derived fallback is used only in
  * local development where no base URL is configured.
  */
-function getEmailBaseUrl({ configuredBaseUrl, req }) {
+function getEmailBaseUrl({
+  configuredBaseUrl,
+  req,
+  production = String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production',
+}) {
   if (configuredBaseUrl) {
     return validateBaseUrl(configuredBaseUrl);
+  }
+  // Production fails CLOSED. The fallback below trusts the request's Host
+  // header, which is the classic action-link-poisoning shape: whoever can
+  // make the app mail a link with their own host in it receives the reset
+  // token. `env-contract.js` already requires APP_BASE_URL in production when
+  // mail or Google OAuth is configured, but the link builder must not depend
+  // on an unrelated config check being correct — it refuses to build one.
+  if (production) {
+    throw new Error('APP_BASE_URL must be set in production to build action links.');
   }
   const host = req && typeof req.get === 'function' ? req.get('host') : '';
   if (!host) {

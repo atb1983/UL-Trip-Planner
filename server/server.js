@@ -2619,6 +2619,37 @@ const ensureApiAuthenticated = (req, res, next) => {
   return res.status(401).json({ error: 'Authentication required.', code: 'AUTHENTICATION_REQUIRED' });
 };
 
+/**
+ * The message an RPC caller may see for an unexpected failure.
+ *
+ * A catch-all that echoes `e.message` hands the database's own text to the
+ * browser: `E11000 duplicate key error collection: trip-planner.gear_items
+ * index: userId_1_name_1` names the collection, its indexes and the field.
+ *
+ * Most messages must survive untouched — a handler says `Route not found` or
+ * `Name is already in use` and that text is what the user acts on. So this
+ * replaces only text that reads like driver or engine internals, and sends the
+ * detail to the operational log where an operator can still see it.
+ */
+const INTERNAL_FAILURE_PATTERNS = /\bE11000\b|duplicate key|collection:|MongoServerError|MongoNetworkError|MongoNotConnected|MongoServerSelectionError|Cast to ObjectId|BSONTypeError|write concern|topology was destroyed|ECONNREFUSED/i;
+
+function rpcPublicErrorMessage(err) {
+  const raw = (err && err.message) ? String(err.message) : '';
+  if (!raw) return 'The request could not be completed. Please try again.';
+  if (!INTERNAL_FAILURE_PATTERNS.test(raw)) return raw;
+  try {
+    logOperationalEvent({
+      event: 'rpc_internal_failure',
+      level: 'error',
+      code: (err && err.code) || 'RPC_EXECUTION_ERROR',
+      data: { message: raw.slice(0, 300) },
+    });
+  } catch (_) { /* logging must never mask the response */ }
+  // One stable sentence: it tells the user to retry and tells an attacker
+  // nothing about the schema behind it.
+  return 'The request could not be completed. Please try again.';
+}
+
 // Deploy preflight (advisory): public/ is generated, so a deploy that
 // skipped `npm run build` has no client bundle at all. Surface it in the
 // deploy log at boot instead of only on the first signed-in request.
@@ -2909,7 +2940,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         const result = await logicRulesHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3004,7 +3035,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         return res.json({ result: { success: true, persisted: true, name: newName, originalName: origName } });
       } catch (e) {
         if (e.code === 11000) return res.json({ result: { success: true, persisted: true, name: newName, note: 'name already exists — merged' } });
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3018,7 +3049,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         var result = await col.deleteOne({ userId, name: name });
         return res.json({ result: { success: true, persisted: true, name: name, deletedCount: result.deletedCount || 0 } });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3067,7 +3098,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         if (ops.length > 0) await scCol.bulkWrite(ops, { ordered: false });
         return res.json({ result: { success: true, persisted: true, category: categoryName, count: ops.length } });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3094,7 +3125,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         }
         return res.json({ result: { success: true, persisted: false, count: names.length, action: act, note: 'unknown action — no-op' } });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3110,7 +3141,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         var swResult = await swCol.updateOne({ userId, name: _name }, { $set: { weightType: _wt, updatedAt: new Date() } });
         return res.json({ result: { success: true, persisted: true, item: _name, weightType: _wt, modifiedCount: swResult.modifiedCount || 0 } });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3139,7 +3170,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         var members = await crewCol.find({ userId }).sort({ sortOrder: 1 }).limit(500).toArray();
         return res.json({ result: members });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3158,7 +3189,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         );
         return res.json({ result: { success: true, persisted: true, memberId: member.memberId } });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3171,7 +3202,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         await delCol.deleteOne({ userId, memberId: memberId });
         return res.json({ result: { success: true, persisted: true, memberId: memberId } });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3195,7 +3226,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         if (bulkOps.length > 0) await roCol.bulkWrite(bulkOps);
         return res.json({ result: { success: true, persisted: true, count: bulkOps.length } });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3265,7 +3296,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         const result = await syncRevisionsHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3290,7 +3321,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         if (e.code === 'METHOD_NOT_REGISTERED') {
           return res.status(500).json({ error: e.message, code: 'METHOD_NOT_REGISTERED' });
         }
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3301,7 +3332,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         const result = await locationHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3312,7 +3343,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         const result = await weatherHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3321,7 +3352,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         const result = await renderHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3330,7 +3361,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         const result = await journalHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3339,7 +3370,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         const result = await userHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
@@ -3348,7 +3379,7 @@ app.post('/api/rpc', ensureApiAuthenticated, rateLimits.rpc, (req, res, next) =>
         const result = await miscHandler.execute(method, validArgs, userId);
         return res.json({ result });
       } catch (e) {
-        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+        return res.json({ error: rpcPublicErrorMessage(e), code: 'RPC_EXECUTION_ERROR' });
       }
     }
 
