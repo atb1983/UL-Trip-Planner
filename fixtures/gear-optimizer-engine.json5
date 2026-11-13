@@ -120,7 +120,7 @@
     },
     {
       id: "walk",
-      label: "Walk",
+      label: "Walking",
       icon: "🚶",
       cssClass: "walk",
       aliases: ["walk", "walking", "day-hike", "nature-walk"],

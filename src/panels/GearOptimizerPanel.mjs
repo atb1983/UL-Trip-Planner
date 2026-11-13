@@ -4318,8 +4318,10 @@
   function _activityOptionsHtml() {
     var out = '';
     var order = (GK && GK.ACT_BASE_COLORS) ? Object.keys(GK.ACT_BASE_COLORS) : ['hiking', 'walk', 'running', 'cycling'];
-    // Display order requested: Walk, Hike, Cycle, Run (keep any others after).
-    var _pickerOrder = ['walk', 'hiking', 'cycling', 'running'];
+    // Canonical display order lives in GearKit (keep any others after).
+    var _pickerOrder = (GK && Array.isArray(GK.ACT_DISPLAY_ORDER) && GK.ACT_DISPLAY_ORDER.length)
+      ? GK.ACT_DISPLAY_ORDER.slice()
+      : ['walk', 'hiking', 'cycling', 'running'];
     var _pickerOrdered = [];
     for (var _po = 0; _po < _pickerOrder.length; _po++) {
       if (order.indexOf(_pickerOrder[_po]) !== -1) _pickerOrdered.push(_pickerOrder[_po]);
@@ -4333,10 +4335,10 @@
       if (!meta) {
         // No GearKit — legacy literals (same content as before).
         var legacy = {
+          walk: { ico: '🚶', label: 'Walking', sub: 'Casual Walking', desc: 'Easy day walks & town strolls' },
           hiking: { ico: '🏔️', label: 'Hiking', sub: 'Hiking / Trek', desc: 'Multi-day trails & mountain routes' },
-          walk: { ico: '🚶', label: 'Walk', sub: 'Casual Walk', desc: 'Easy day walks & town strolls' },
-          running: { ico: '🏃', label: 'Running', sub: 'Trail Running', desc: 'Fast light running kits' },
-          cycling: { ico: '🚴', label: 'Cycling', sub: 'Bikepacking / Cycle', desc: 'Bike touring & commuting' }
+          cycling: { ico: '🚴', label: 'Cycling', sub: 'Bikepacking / Cycle', desc: 'Bike touring & commuting' },
+          running: { ico: '🏃', label: 'Running', sub: 'Trail Running', desc: 'Fast light running kits' }
         }[order[a]] || { ico: '📍', label: order[a], sub: order[a], desc: '' };
         meta = { key: order[a], icon: legacy.ico, label: legacy.label, sub: legacy.sub, desc: legacy.desc, color: '' };
       }
@@ -6698,12 +6700,14 @@
     // the contract the engine's activity axis already states for this category
     // ("no activity chips") — the gate is read, not restated.
     var actAxisTrivial = !_activitiesPluginEnabled() || !_catHasActivityAxis(_activeCat);
-    // Display order requested for the activity filter chips: Walk, Hike,
-    // Cycle, Run (after "All Activities"). Keep any other tagged/custom
-    // activities after these in their existing axis order.
+    // Canonical display order lives in GearKit (Walking, Hiking, Cycling,
+    // Running). Keep any other tagged/custom activities after these in their
+    // existing axis order.
     var _actsForChips = _ACTS;
     if (!actAxisTrivial && _ACTS && _ACTS.length) {
-      var _gopActChipOrder = ['walk', 'hiking', 'cycling', 'running'];
+      var _gopActChipOrder = (GK && Array.isArray(GK.ACT_DISPLAY_ORDER) && GK.ACT_DISPLAY_ORDER.length)
+        ? GK.ACT_DISPLAY_ORDER.slice()
+        : ['walk', 'hiking', 'cycling', 'running'];
       var _gopActOrdered = [];
       for (var _gao = 0; _gao < _gopActChipOrder.length; _gao++) {
         for (var _gaf = 0; _gaf < _ACTS.length; _gaf++) {

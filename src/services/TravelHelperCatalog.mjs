@@ -5645,17 +5645,14 @@ function helperAdviceMatchesIssue(advice, issueId) {
 // ── Activity pills ───────────────────────────────────────────────────────
 // The filter bar's THIRD vocabulary, and the only one that speaks the app's own
 // activity words instead of the advice's: "which activity am I doing?" answered
-// from the canonical four (`GearKit.ACT_ID_LABELS` — hiking / walk / running /
-// cycling, the ids the Trip Designer stores).
+// from the canonical four (`GearKit.ACT_ID_LABELS` / `GearKit.ACT_DISPLAY_ORDER`
+// — walk, hiking, cycling, running; display Walking, Hiking, Cycling, Running).
 //
 // `keys` are the RECORD stems each pill answers for, and that mapping is the
 // whole reason this table lives HERE and not in the panel. The records are
 // written in stems (`applies.activity: ['hike']`, `['bike']`) while the app's
-// vocabulary is ids, and the first draft of this row asked for `hiking` and
-// `cycling` against records declaring `hike` and `bike` — so three of the four
-// pills could never match a record, and the fourth ("Walk") matched only the 12
-// walk-stem records while hiding every other activity. Two vocabularies, one
-// translation table, declared next to the records it reads.
+// vocabulary is ids, so this is the translation table declared next to the
+// records it reads.
 //
 // The glyphs are `GearKit.ACT_BASE_ICONS` — the same four the rest of the app
 // draws for these activities — carried as data rather than looked up, so the
@@ -5665,10 +5662,10 @@ function helperAdviceMatchesIssue(advice, issueId) {
 // record token that no pill claims, or that two pills claim: the mapping is a
 // partition, so a pill cannot be dead and a record cannot be unreachable.
 var HELPER_ACTIVITIES = [
-  { id: 'hiking', emoji: '\uD83C\uDFD4\uFE0F', keys: ['hike', 'hiking'] },
   { id: 'walk', emoji: '\uD83D\uDEB6', keys: ['walk', 'walking'] },
-  { id: 'running', emoji: '\uD83C\uDFC3', keys: ['run', 'running'] },
-  { id: 'cycling', emoji: '\uD83D\uDEB4', keys: ['bike', 'cycling'] }
+  { id: 'hiking', emoji: '\uD83C\uDFD4\uFE0F', keys: ['hike', 'hiking'] },
+  { id: 'cycling', emoji: '\uD83D\uDEB4', keys: ['bike', 'cycling'] },
+  { id: 'running', emoji: '\uD83C\uDFC3', keys: ['run', 'running'] }
 ];
 
 /** The record stems one activity pill answers for, or null for an id this table

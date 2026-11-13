@@ -1006,16 +1006,16 @@
     if (kit && typeof kit.actBadgeLabel === 'function') {
       ACT_LABELS = {
         'any': kit.actBadgeLabel('any'),
-        'hiking': kit.actBadgeLabel('hiking'),
         'walk': kit.actBadgeLabel('walk'),
+        'hiking': kit.actBadgeLabel('hiking'),
         'cycling': kit.actBadgeLabel('cycling'),
         'running': kit.actBadgeLabel('running')
       };
     } else {
       ACT_LABELS = {
         'any': '🌟 Any Activity',
+        'walk': '🚶 Walking',
         'hiking': '🏔️ Hiking',
-        'walk': '🚶 Walk',
         'cycling': '🚴 Cycling',
         'running': '🏃 Running'
       };
@@ -1150,6 +1150,9 @@
   // Conservative duplicate grouping requires a recognized role, so a tent and
   // its footprint never collide. Canonical activities for the matrix.
   function _recoActs(GK) {
+    if (GK && Array.isArray(GK.ACT_DISPLAY_ORDER) && GK.ACT_DISPLAY_ORDER.length) {
+      return GK.ACT_DISPLAY_ORDER.slice();
+    }
     return (GK && GK.ACT_BASE_ICONS)
       ? Object.keys(GK.ACT_BASE_ICONS)
       : ['walk', 'hiking', 'cycling', 'running'];
@@ -2342,10 +2345,13 @@
       return a < b ? -1 : (a > b ? 1 : 0);
     });
     var actSelectable = actKeys.filter(function (k) { return k !== 'any'; });
-    // Display order requested for the activity filter chips: Walk, Hike,
-    // Cycle, Run (after "All Activities"). Preserve any other tagged
-    // activities after these, in their existing canonical/content order.
-    var _actChipOrder = ['walk', 'hiking', 'cycling', 'running'];
+    // Canonical display order lives in GearKit (Walk/Walking, Hike/Hiking,
+    // Cycle/Cycling, Run/Running). Preserve any other tagged activities after
+    // these, in their existing canonical/content order.
+    var _kitAct = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
+    var _actChipOrder = (_kitAct && Array.isArray(_kitAct.ACT_DISPLAY_ORDER) && _kitAct.ACT_DISPLAY_ORDER.length)
+      ? _kitAct.ACT_DISPLAY_ORDER.slice()
+      : ['walk', 'hiking', 'cycling', 'running'];
     var _actOrdered = [];
     for (var _aco = 0; _aco < _actChipOrder.length; _aco++) {
       if (actSelectable.indexOf(_actChipOrder[_aco]) !== -1) _actOrdered.push(_actChipOrder[_aco]);

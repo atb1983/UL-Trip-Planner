@@ -416,22 +416,27 @@ function triggerBadgesHtml(badges, cls) {
 // and the pick-option description. Previously the optimizer's activity
 // picker hardcoded icons + labels + sub-labels + descriptions inline and the
 // tint lived only as per-class CSS in the optimizer panel.
-var ACT_BASE_ICONS = { hiking: '🏔️', walk: '🚶', running: '🏃', cycling: '🚴' };
-var ACT_BASE_CLS = { hiking: 'hike', walk: 'walk', running: 'run', cycling: 'cyc' };
-var ACT_ID_LABELS = { hiking: 'Hiking', walk: 'Walk', running: 'Running', cycling: 'Cycling' };
+//
+// Canonical display names: Walking, Hiking, Cycling, Running.
+// Canonical display ORDER (tokens): walk, hiking, cycling, running.
+// Tokens/IDs remain stable for persisted data, matching, and aliases.
+var ACT_DISPLAY_ORDER = ['walk', 'hiking', 'cycling', 'running'];
+var ACT_BASE_ICONS = { walk: '🚶', hiking: '🏔️', cycling: '🚴', running: '🏃' };
+var ACT_BASE_CLS = { walk: 'walk', hiking: 'hike', cycling: 'cyc', running: 'run' };
+var ACT_ID_LABELS = { walk: 'Walking', hiking: 'Hiking', cycling: 'Cycling', running: 'Running' };
 // Tint colors — the canonical per-activity hues (matched to the optimizer's
 // existing .gop-ab-* badge tints so the canonical values ARE the UI today).
-var ACT_BASE_COLORS = { hiking: '#10b981', walk: '#60a5fa', running: '#f43f5e', cycling: '#22d3ee' };
+var ACT_BASE_COLORS = { walk: '#60a5fa', hiking: '#10b981', cycling: '#22d3ee', running: '#f43f5e' };
 // Sub-activity names (pick-option headlines).
 var ACT_SUB_LABELS = {
-  hiking: 'Hiking / Trek', walk: 'Casual Walk', running: 'Trail Running', cycling: 'Bikepacking / Cycle'
+  walk: 'Casual Walking', hiking: 'Hiking / Trek', cycling: 'Bikepacking / Cycle', running: 'Trail Running'
 };
 // Pick-option descriptions.
 var ACT_DESCRIPTIONS = {
-  hiking: 'Multi-day trails & mountain routes',
   walk: 'Easy day walks & town strolls',
-  running: 'Fast light running kits',
-  cycling: 'Bike touring & commuting'
+  hiking: 'Multi-day trails & mountain routes',
+  cycling: 'Bike touring & commuting',
+  running: 'Fast light running kits'
 };
 // The app's OWN activity vocabulary, alias-complete. This table was a strict
 // SUBSET of the fixture's declared aliases: 12 of the 18 the app documents
@@ -3585,6 +3590,7 @@ var GearKit = {
   shapeTrimmedLayers: shapeTrimmedLayers,
   LAYER_LABELS: LAYER_LABELS,
   layerLabel: layerLabel,
+  ACT_DISPLAY_ORDER: ACT_DISPLAY_ORDER,
   ACT_BASE_ICONS: ACT_BASE_ICONS,
   ACT_BASE_CLS: ACT_BASE_CLS,
   ACT_ID_LABELS: ACT_ID_LABELS,
