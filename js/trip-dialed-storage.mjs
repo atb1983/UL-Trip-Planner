@@ -213,6 +213,11 @@
     'td_custom_activity',
     'customActivityName',
     'customIntensity',
+    // the Trip Designer's last activity choice (owner: js/views/trip-designer/
+    // activity.mjs → tdPersistActivitySelection): a preference, not trip state,
+    // so a fresh plan can preselect it — which is exactly why an account
+    // boundary must not hand the next reader the previous user's activity.
+    'td_designer_activity_selection',
     // the user's own resupply plan: which waypoints they tagged as restock
     // points (js/waypoint-checkins.mjs owns the key). It is the input to the
     // resupply plan every surface reads, so leaving it behind would hand the

@@ -93,6 +93,73 @@ globalThis.tdFirstAvailableActivity = function tdFirstAvailableActivity() {
   return 'walk';
 };
 
+// Activity-selection memory (user request 2026-11: "persist the previously
+// selected activity"). It mirrors the crew memory beside it: the choice is a
+// PREFERENCE, not trip state — a restored draft always carries its own answer
+// and wins, and Reset clears the key because Reset is the user asking for a
+// blank plan. Only the grid's own option ids can come back out of storage, so
+// a renamed or hand-edited value cannot select a tile that is not there.
+var TD_ACTIVITY_PERSIST_KEY = 'td_designer_activity_selection';
+var TD_ACTIVITY_PERSIST_IDS = ['walk', 'hike', 'cycle', 'run', 'custom'];
+
+globalThis.tdPersistActivitySelection = function tdPersistActivitySelection(activity, intensity) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    var id = String(activity || '').trim();
+    if (!id) {
+      window.localStorage.removeItem(TD_ACTIVITY_PERSIST_KEY);
+      return;
+    }
+    window.localStorage.setItem(TD_ACTIVITY_PERSIST_KEY, JSON.stringify({
+      activity: id,
+      intensity: String(intensity || '').trim()
+    }));
+  } catch (_) { /* storage unavailable — the memory is best-effort */ }
+};
+
+globalThis.tdReadPersistedActivitySelection = function tdReadPersistedActivitySelection() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem(TD_ACTIVITY_PERSIST_KEY);
+    if (!raw) return null;
+    var doc = JSON.parse(raw);
+    var id = (doc && typeof doc.activity === 'string') ? doc.activity.trim() : '';
+    if (TD_ACTIVITY_PERSIST_IDS.indexOf(id) === -1) return null;
+    var intensity = (doc && typeof doc.intensity === 'string')
+      ? doc.intensity.trim().slice(0, 20) : '';
+    return { activity: id, intensity: intensity };
+  } catch (_) { return null; }
+};
+
+globalThis.tdClearPersistedActivitySelection = function tdClearPersistedActivitySelection() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(TD_ACTIVITY_PERSIST_KEY);
+    }
+  } catch (_) {}
+};
+
+/**
+ * Fill a plan that has NO activity with the one chosen last session. The
+ * draft's own value always wins (`state.activity` non-empty → no-op), and an
+ * activity the user has switched off in Preferences is not offered back.
+ * Returns whether the state was adopted.
+ */
+globalThis.tdAdoptPersistedActivity = function tdAdoptPersistedActivity(canvasEl) {
+  var saved = tdReadPersistedActivitySelection();
+  if (!saved) return false;
+  var state = tdGetState();
+  if (!state || state.activity) return false;
+  if (!tdActivityAvailable(saved.activity)) return false;
+  state.activity = saved.activity;
+  state.intensity = saved.activity === 'custom'
+    ? (state.customIntensity || saved.intensity || 'mod')
+    : tdIntensityFor(saved.activity);
+  if (typeof tdSyncActivityGrid === 'function') tdSyncActivityGrid(canvasEl, saved.activity);
+  if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, state);
+  return true;
+};
+
 globalThis.tdClearSuggestedSelection = function tdClearSuggestedSelection(canvasEl) {
   if (!canvasEl) return;
   var host = canvasEl.querySelector('#td-suggested-presets');

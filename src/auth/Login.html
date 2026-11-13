@@ -1935,6 +1935,10 @@
       // it: it is what is actually read after the migration, so a sign-out that
       // missed it would hand the next account the previous user's custom activity.
       'td_custom_activity', 'customActivityName', 'customIntensity',
+      // the Trip Designer's remembered activity (owner: js/views/trip-designer/
+      // activity.mjs): a preference for the NEXT plan, so it must not cross an
+      // account boundary either.
+      'td_designer_activity_selection',
       // the user's own resupply plan (js/waypoint-checkins.mjs owns the key):
       // which waypoints they tagged as restock points. Wiped here for the same
       // reason as the rest — a leftover tag would key the next account's plan.
