@@ -350,12 +350,31 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
 
 globalThis.tdSetField = function tdSetField(canvasEl, field, value) {
   const state = tdGetState();
-  state[field] = value;
 
   // Helper: is this a location field (origin, destination, or extra stop)?
   var isLocationField = field === 'origin' || field === 'destination'
     || (typeof field === 'string' && /^destination-\d+$/.test(field));
   var isExtraDest = typeof field === 'string' && /^destination-\d+$/.test(field);
+
+  // A location label holds TEXT. Three callers (Discovery's two Plan trip
+  // buttons and Favourites' plan action) used to hand this seam the whole
+  // `{lat, lon, name}` point, which stored an object: the auto-name then
+  // stringified it and #td-title read "Leisurely Walk to [object Object]"
+  // (user report 2026-11). The owners now pass the parts; this seam refuses to
+  // store the shape again, so the label keeps the NAME and the numbers go where
+  // every position reader looks for them (<field>Lat / <field>Lon).
+  if (isLocationField && value && typeof value === 'object') {
+    var pointName = String(value.name || value.label || '').trim();
+    var pointLat = parseFloat(value.lat);
+    var pointLon = parseFloat(value.lon);
+    var hasPoint = isFinite(pointLat) && isFinite(pointLon);
+    if (!isExtraDest && hasPoint) {
+      state[field + 'Lat'] = pointLat;
+      state[field + 'Lon'] = pointLon;
+    }
+    value = pointName || (hasPoint ? pointLat + ', ' + pointLon : '');
+  }
+  state[field] = value;
 
   if (isLocationField) {
     // A calculated (inline) route is DERIVED from this chain: changing a point

@@ -258,6 +258,19 @@ function run() {
   t.assert(/_savePlaces\(mergedResult\.places\);\s*_emitDiscoveryChanged\(\);[\s\S]{0,800}?mount\(_mountedSlotEl, _props\)/.test(src),
     'the home-change scan repaints the mounted panel, so its new spots and count appear without reopening');
 
+  // `destination` is the trip's LABEL, not a point. Both Plan trip buttons used
+  // to hand tdSetField a `{lat, lon, name}` object, which was stored verbatim:
+  // the designer's auto-name then stringified it and #td-title read
+  // "Leisurely Walk to [object Object]" (user report 2026-11). The label now
+  // carries the NAME and the numbers go to destinationLat/Lon, which is what
+  // RouteUiHelpers and the Conditions card read.
+  t.assert(src.indexOf("'destination', {") === -1,
+    'Plan trip never stores a point object in the destination label field');
+  t.assert(/'destinationName', name[\s\S]{0,240}?'destination', name/.test(src)
+    && /'destinationLat', (destLat|lat)/.test(src)
+    && /'destinationLon', (destLon|lon)/.test(src),
+    'Plan trip writes the place NAME as the destination label and its coordinates to destinationLat/Lon');
+
   if (!t.report()) process.exit(1);
 }
 

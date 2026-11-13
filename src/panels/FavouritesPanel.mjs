@@ -2519,13 +2519,20 @@
                   window.tdSetField(canvas, 'tripName', name);
                 }
 
-                // Pre-populate destination with lat/lon if available
-                if (lat && lon && typeof window.tdSetField === 'function') {
-                  window.tdSetField(canvas, 'destination', {
-                    lat: parseFloat(lat),
-                    lon: parseFloat(lon),
-                    name: name
-                  });
+                // Pre-populate destination with lat/lon if available. The label
+                // holds the NAME and the numbers live on destinationLat/Lon —
+                // handing the whole point object here stored it verbatim and the
+                // header titled the trip "Leisurely Walk to [object Object]"
+                // (user report 2026-11).
+                if (typeof window.tdSetField === 'function') {
+                  var favLat = parseFloat(lat);
+                  var favLon = parseFloat(lon);
+                  window.tdSetField(canvas, 'destinationName', name);
+                  window.tdSetField(canvas, 'destination', name);
+                  if (isFinite(favLat) && isFinite(favLon)) {
+                    window.tdSetField(canvas, 'destinationLat', favLat);
+                    window.tdSetField(canvas, 'destinationLon', favLon);
+                  }
                 }
 
                 if (typeof window.tdRefreshCompletion === 'function') {
