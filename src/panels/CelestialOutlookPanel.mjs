@@ -131,8 +131,8 @@ function _setCelGroupMode(mode) {
 // User request: switching the group-by (or range) re-mounts the panel, which
 // rebuilt the category chips to "All". The active category is remembered here
 // and re-applied by the fresh mount so the user's filter survives the
-// re-render.
-var _celActiveCat = 'all';
+// re-render. null means "All" (no type restriction).
+var _celActiveCats = null;
 
 /** Map the persisted view mode to the VIEW_CYCLE index (cards=0, grid=1, table=2). */
 function _celViewIdx() {
@@ -1795,7 +1795,7 @@ function _celestialPanelBuildBodyHtml(props) {
   // they have entries for this location/date (a dead 0-count chip would just
   // add filter-row height and a filter that only ever shows an empty list).
   html += '<div class="cel-filters">'
-    + '<button class="chip cel-filter-chip active" data-cat="all">🌌 ' + S.t('panel.celestial.all', 'All') + ' (' + events.length + ')</button>';
+    + '<button class="chip cel-filter-chip active" data-cat="all" aria-pressed="true">🌌 ' + S.t('panel.celestial.all', 'All') + ' (' + events.length + ')</button>';
   for (var ct = 0; ct < CEL_TYPES.length; ct++) {
     var ctype = CEL_TYPES[ct];
     var ccount = typeCounts[ctype.id] || 0;
@@ -1804,7 +1804,7 @@ function _celestialPanelBuildBodyHtml(props) {
     // discoverable next to the Starlink disclosure even with 0 passes ahead.
     var satelliteChip = ctype.id === 'satellite' && starlinkAvailable;
     if (ctype.chip === 'always' || ccount > 0 || satelliteChip) {
-      html += '<button class="chip cel-filter-chip" data-cat="' + ctype.id + '">'
+      html += '<button class="chip cel-filter-chip" data-cat="' + ctype.id + '" aria-pressed="false">'
         + ctype.icon + ' ' + S.t(ctype.chipKey, ctype.chipLabel) + ' (' + ccount + ')</button>';
     }
   }
@@ -2703,19 +2703,10 @@ function celestialPanelMount(slotEl, props) {
     }
   }
 
-  // Wire search filter
+  // Wire search + category filters (multi-select). Category state is
+  // module-level so it survives re-mounts (group/range changes).
   var searchInput = slotEl.querySelector('#cel-panel-search');
-  if (searchInput) {
-    searchInput.addEventListener('input', function () {
-      var q = searchInput.value.toLowerCase().trim();
-      var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable');
-      for (var i = 0; i < items.length; i++) {
-        var txt = items[i].textContent.toLowerCase();
-        items[i].classList.toggle('cel-filter-hidden', !!(q && txt.indexOf(q) === -1));
-      }
-      _updateCelGroupHeaders();
-    });
-  }
+  var _celSearchQuery = '';
 
   // The "Major Solar System Objects visibility" right-inspector sub-panel and
   // its "Show details" toggle were removed (user request): solar-system bodies
@@ -2724,22 +2715,38 @@ function celestialPanelMount(slotEl, props) {
 
   // Wire category filter chips
   var chips = slotEl.querySelectorAll('.cel-filter-chip');
-  function _applyCelFilter(cat) {
-    _celActiveCat = cat || 'all';
+  function _syncCelFilterChips() {
+    var allOn = !_celActiveCats || _celActiveCats.length === 0;
+    var selected = {};
+    if (!allOn) {
+      for (var si = 0; si < _celActiveCats.length; si++) selected[_celActiveCats[si]] = true;
+    }
     for (var k = 0; k < chips.length; k++) {
-      var isActive = chips[k].getAttribute('data-cat') === cat;
+      var cat = chips[k].getAttribute('data-cat');
+      var isActive = (cat === 'all') ? allOn : !!selected[cat];
       chips[k].classList.toggle('active', isActive);
       chips[k].setAttribute('aria-pressed', isActive ? 'true' : 'false');
     }
+  }
+  function _applyCelFilters() {
+    _syncCelFilterChips();
+    var allCats = !_celActiveCats || _celActiveCats.length === 0;
+    var selected = null;
+    if (!allCats) {
+      selected = {};
+      for (var si = 0; si < _celActiveCats.length; si++) selected[_celActiveCats[si]] = true;
+    }
+    var q = _celSearchQuery;
     // Event rows (cards / grid / table) AND the Visible Tonight tiles share the
-    // data-cat contract, so one chip filters both surfaces — the tonight list
-    // obeys .cel-filters unless the active chip is "All" (user request).
+    // data-cat contract, so filters apply to both surfaces.
     var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable, .cel-deepsky-tile[data-cat]');
     var tonightShown = 0;
     var mainShown = 0;
     for (var i = 0; i < items.length; i++) {
       var icat = items[i].getAttribute('data-cat');
-      var hidden = cat !== 'all' && icat !== cat;
+      var catHidden = !allCats && !selected[icat];
+      var searchHidden = !!(q && items[i].textContent.toLowerCase().indexOf(q) === -1);
+      var hidden = catHidden || searchHidden;
       items[i].classList.toggle('cel-filter-hidden', hidden);
       if (!hidden) {
         if (String(items[i].className || '').indexOf('cel-deepsky-tile') !== -1) tonightShown++;
@@ -2756,34 +2763,50 @@ function celestialPanelMount(slotEl, props) {
     var mainEmpty = slotEl.querySelector('.cel-grid-empty');
     if (!mainEmpty) mainEmpty = slotEl.querySelector('.cel-featured-empty');
     if (mainEmpty) mainEmpty.hidden = !(mainShown === 0 && events.length > 0);
-    // Also show/hide the table's own "no results" note. Both notes are
-    // unhideable at once now — each lives inside its own view container — so
-    // the user sees the sentence once, on the view they are actually looking
-    // at, instead of twice.
     var tableEmpty = slotEl.querySelector('.cel-table-empty');
     if (tableEmpty) tableEmpty.hidden = !(mainShown === 0 && events.length > 0);
     _updateCelGroupHeaders();
   }
+  function _toggleCelFilter(cat) {
+    if (!cat || cat === 'all') {
+      _celActiveCats = null;
+    } else {
+      var cur = (_celActiveCats && _celActiveCats.length) ? _celActiveCats.slice() : [];
+      var idx = cur.indexOf(cat);
+      if (idx === -1) cur.push(cat);
+      else cur.splice(idx, 1);
+      _celActiveCats = cur.length ? cur : null;
+    }
+    _applyCelFilters();
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      _celSearchQuery = searchInput.value.toLowerCase().trim();
+      _applyCelFilters();
+    });
+  }
+
   for (var c = 0; c < chips.length; c++) {
     (function (btn) {
       btn.addEventListener('click', function () {
-        _applyCelFilter(btn.getAttribute('data-cat'));
+        _toggleCelFilter(btn.getAttribute('data-cat'));
       });
     })(chips[c]);
   }
 
-  // User request: group-by / range changes re-mount the panel (fresh chips
-  // start at "All") — re-apply the category filter the user had active so it
-  // survives the re-render. No-op on first mount (_celActiveCat === 'all').
-  // The deep-sky/Starlink chips are conditional, so a re-render that no longer
-  // shows the active chip falls back to "All" instead of hiding every row
-  // behind a category that can no longer be cleared.
-  if (_celActiveCat && _celActiveCat !== 'all') {
-    if (slotEl.querySelector('.cel-filter-chip[data-cat="' + _celActiveCat + '"]')) {
-      _applyCelFilter(_celActiveCat);
-    } else {
-      _applyCelFilter('all');
+  // Re-apply persisted multi-select after re-mount (group/range changes).
+  // Drop any categories no longer present as chips.
+  if (_celActiveCats && _celActiveCats.length) {
+    var kept = [];
+    for (var ki = 0; ki < _celActiveCats.length; ki++) {
+      if (slotEl.querySelector('.cel-filter-chip[data-cat="' + _celActiveCats[ki] + '"]')) kept.push(_celActiveCats[ki]);
     }
+    _celActiveCats = kept.length ? kept : null;
+    if (_celActiveCats) _applyCelFilters();
+    else _syncCelFilterChips();
+  } else {
+    _syncCelFilterChips();
   }
 
   // Hero next-event spotlight → open the next event detail
