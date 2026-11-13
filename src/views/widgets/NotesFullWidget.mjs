@@ -278,7 +278,7 @@
       ? _t('widget.notes.noMatchDesc', 'Try a different filter or add a new note above.')
       : _t('widget.notes.emptyDesc', 'Add reminders or to-dos for this trip above.');
     return '<div class="nt-empty">'
-      + '<span class="nt-empty-ic" aria-hidden="true">🗒️</span>'
+      + '<span class="nt-empty-ic" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M8 9h8"></path><path d="M8 13h8"></path><path d="M8 17h5"></path></svg></span>'
       + '<div class="nt-empty-title">' + _esc(title) + '</div>'
       + '<div class="nt-empty-desc">' + _esc(desc) + '</div>'
       + '</div>';

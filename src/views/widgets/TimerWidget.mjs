@@ -61,7 +61,7 @@
           '<span class="ts-v" data-bind="ov-timer-daylight">--</span>' +
         '</div>' +
         '<div class="ov-timer-stat" id="ov-stat-range" style="display:none;">' +
-          '<span class="ts-ico" aria-hidden="true">🗓️</span>' +
+          '<span class="ts-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></span>' +
           '<span class="ts-k">' + _t('widget.timer.tripWindow', 'Trip window') + '</span>' +
           '<span class="ts-v" data-bind="ov-timer-range">--</span>' +
         '</div>' +

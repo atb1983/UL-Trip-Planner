@@ -1620,7 +1620,7 @@ var AT_HERO_TEMPLATE = `
     </span>
     <!-- Day chip: 🗓️ (NOT ⏱ — the duration chip owns the stopwatch glyph,
          user request: two badges must not share the same icon). -->
-    <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
+    <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
     <!-- Trip weather envelope chip (docs/weather-providers.md): the WHOLE
          trip's weather from the deployed handoff — coldest→warmest, peak wind,
@@ -1640,7 +1640,7 @@ var AT_HERO_TEMPLATE = `
     <!-- Hydration chip: meal count when the hydration plugin is enabled —
          hydrated by atHydrateHeroHydration. Hidden when the plugin is off or
          no meals are planned (the footer pill carries the nudge instead). -->
-    <span class="trip-chip ha-stat" data-stat="hydration" hidden><span class="trip-chip-ico" aria-hidden="true">🍽️</span><span class="trip-chip-txt" data-bind="at-hero-hydration"></span></span>
+    <span class="trip-chip ha-stat" data-stat="hydration" hidden><span class="trip-chip-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg></span><span class="trip-chip-txt" data-bind="at-hero-hydration"></span></span>
   </div>
   </div><!-- /.ha-chips-slot -->
   </div><!-- /.ha-top-grid -->

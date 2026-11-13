@@ -924,7 +924,7 @@ function _hydrationMealsHtml(targets) {
   if (kcal != null && meals.length) countTxt += ' · ' + Math.round(kcal) + ' kcal';
   return '<div class="jw-hyd-meals" id="jw-hyd-meals">' +
     '<div class="jw-hyd-meals-head">' +
-      '<span class="jw-hyd-meals-lbl"><span aria-hidden="true">🍽️</span> ' + _esc(_tt('Meals', 'Comidas')) + '</span>' +
+      '<span class="jw-hyd-meals-lbl"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg></span> ' + _esc(_tt('Meals', 'Comidas')) + '</span>' +
       '<span class="jw-hyd-meals-val" id="jw-hyd-meals-val">' + _esc(countTxt) + '</span>' +
     '</div>' +
     (chips ? '<div class="jw-hyd-meals-list">' + chips + '</div>' : '') +

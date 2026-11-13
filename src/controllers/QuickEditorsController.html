@@ -111,7 +111,7 @@ function globalOpenWindowQuickEditor(event) {
     bodyHtml: `
       <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">START DATE</label>
       <div class="option-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px;">
-        <div class="option-opt ${curIdx==='0'?'active':''}" onclick="globalSetMissionWindow('0',null)"><span>🗓️</span>TODAY</div>
+        <div class="option-opt ${curIdx==='0'?'active':''}" onclick="globalSetMissionWindow('0',null)"><span><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></span>TODAY</div>
         <div class="option-opt ${curIdx==='1'?'active':''}" onclick="globalSetMissionWindow('1',null)"><span>⏭️</span>TMORROW</div>
         <div class="option-opt ${curIdx==='2'?'active':''}" onclick="globalSetMissionWindow('2',null)"><span>📅</span>+2 DAYS</div>
       </div>

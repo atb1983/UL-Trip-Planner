@@ -6650,7 +6650,7 @@ function _tpGlyphSvg(glyph) {
     [String.fromCodePoint(0x1F5FA)]: 'svgRoute',
     [String.fromCodePoint(0x1F324)]: 'svgCloudSun',
     '\u{1F392}': 'svgBox',
-    '\u{1F3D5}': 'svgCamp',
+    [String.fromCodePoint(0x1F3D5)]: 'svgCamp',
     '\u{1F465}': 'svgUser',
     '\u26A0': 'svgAlert',
     '\u{1F4A1}': 'svgSparkle',

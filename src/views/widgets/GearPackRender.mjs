@@ -318,7 +318,7 @@ function _planSectionHtml(rowsHtml, count, tr) {
   var countAria = t('widget.gearpack.planSectionCountAria', '{n} rows come from your meal plan').replace('{n}', String(count));
   return '<div class="gp-sub-sec gp-plan-sec" data-gp-sub-plan="1">' +
     '<div class="gp-plan-head">' +
-      '<span class="gp-plan-ico" aria-hidden="true">\uD83C\uDF7D\uFE0F</span>' +
+      '<span class="gp-plan-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg></span>' +
       '<span class="gp-plan-label">' + _esc(t('widget.gearpack.planSectionTitle', 'From your meal plan')) + '</span>' +
       '<span class="gp-plan-count" aria-label="' + _esc(countAria) + '">' + _esc(countTxt) + '</span>' +
     '</div>' +
@@ -471,7 +471,7 @@ function _tierWord(which) {
       if (/oat|porridge|pudding|granola|muesli|yogurt|cereal/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83E\uDD63</span>';
       if (/bar\b|snack|jerky|nut|trail mix|chocolate|biscuit|cookie/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83C\uDF6B</span>';
       if (/meal|dinner|lunch|breakfast|rice|pasta|noodle|soup|stew|curry/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83C\uDF72</span>';
-      if (catKey === 'Food') return '<span class="gop-c-img" aria-hidden="true">\uD83C\uDF7D\uFE0F</span>';
+      if (catKey === 'Food') return '<span class="gop-c-img" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg></span>';
     }
     return _itemVisual(item, catKey, { cls: 'gop-c-img' });
   }
