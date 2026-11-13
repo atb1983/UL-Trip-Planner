@@ -593,7 +593,7 @@ function _brTripDialerReadiness(draft, gear) {
     // Weather Window (n/a when weather off) — the forecast must be LOADED, no
     // serious hazard unacknowledged, AND the conditions step itself satisfied.
     // "Loaded" is not "reviewed" (the same three-part rule the card applies).
-    { key: 'weather', icon: '🌤️', label: hazNeedAck
+    { key: 'weather', icon: (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCloudSun || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="M3 12h2"></path><path d="m4.93 19.07 1.41-1.41"></path><path d="M17 17a4 4 0 0 0 0-8 5 5 0 0 0-9.7 1.5A3.5 3.5 0 0 0 8 17z"></path></svg>'), label: hazNeedAck
         ? _brT('dashboard.widget.tripDialerCompanion.pillarHazards', 'Review serious hazards')
         : (weatherNeedsReview
             ? _brT('dashboard.widget.tripDialerCompanion.pillarWeatherReview', 'Review the weather warnings')

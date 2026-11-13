@@ -150,6 +150,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-hero-now-feel{font:600 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
     + '.fcf-hero-now-cells{display:inline-flex;align-items:center;gap:12px;font:700 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);margin-left:auto;}'
     + '.fcf-hero-now-cell{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}'
+    + '.fcf-hero-now-cell .fcf-hero-now-ico,.fcf-hero-now-cell .ul-ico-svg,.fcf-hero-now-cell svg{display:inline-flex;width:1em;height:1em;flex:0 0 auto;}'
     + '@keyframes fcfHeroNowPulse{0%,100%{opacity:1}50%{opacity:0.35}}'
     + '@media (prefers-reduced-motion:reduce){.fcf-hero-now-live{animation:none}}'
     // ── Weather hazards & alerts (only rendered when alerts exist) ──
@@ -820,12 +821,20 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       (cond ? '<span class="fcf-hero-now-ico" aria-hidden="true">' + _condEmoji(cond) + '</span>' : '') +
       (temp != null ? '<span class="fcf-hero-now-temp fcf-grade-' + _tempGrade(temp) + '">' + _esc(Math.round(temp) + '°') + '</span>' : '') +
       (feel != null ? '<span class="fcf-hero-now-feel fcf-grade-' + _tempGrade(feel) + '">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + _esc(Math.round(feel) + '°') + '</span>' : '');
+    var _ffIco = function (name, fallbackSvg) {
+      try { var ic = (typeof window !== 'undefined' && window.UL_ICONS) || {}; if (name && ic[name]) return ic[name]; } catch (_) {}
+      return fallbackSvg || '';
+    };
+    var _FF_SVG_DROP = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s5 5.2 5 9a5 5 0 1 1-10 0c0-3.8 5-9 5-9z"></path></svg>';
+    var _ffCell = function (ico, text) {
+      return '<span class="fcf-hero-now-cell"><span class="fcf-hero-now-ico" aria-hidden="true">' + ico + '</span><span>' + _esc(String(text || '')) + '</span></span>';
+    };
     var cells = '';
     if (rain != null || wind != null || humidity != null) {
       cells = '<span class="fcf-hero-now-cells">' +
-        (rain != null ? '<span class="fcf-hero-now-cell">🌧️ ' + _esc(Math.round(rain) + '%' + (nowMm ? ' · ' + nowMm : '')) + '</span>' : '') +
-        (wind != null ? '<span class="fcf-hero-now-cell">💨 ' + _esc(Math.round(wind) + ' km/h') + '</span>' : '') +
-        (humidity != null ? '<span class="fcf-hero-now-cell">💧 ' + _esc(Math.round(humidity) + '%') + '</span>' : '') +
+        (rain != null ? _ffCell(_ffIco('svgCloudRain', ''), Math.round(rain) + '%' + (nowMm ? ' · ' + nowMm : '')) : '') +
+        (wind != null ? _ffCell(_ffIco('svgWind', ''), Math.round(wind) + ' km/h') : '') +
+        (humidity != null ? _ffCell(_FF_SVG_DROP, Math.round(humidity) + '%') : '') +
       '</span>';
     }
     if (!main) return '';
