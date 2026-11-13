@@ -194,16 +194,21 @@ function _celTypeMeta(id) {
 
 /** Stroke SVG icon helper for Celestial Outlook UI chrome (falls back to emoji/text). */
 function _celSvg(name, fallback) {
+  var fb = fallback || '';
   try {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && name) {
       if (window.UL_ICONS && window.UL_ICONS[name]) return window.UL_ICONS[name];
       if (typeof window.globalIconSpan === 'function') {
         var span = window.globalIconSpan(name);
-        if (span) return span;
+        if (span && typeof span === 'string') {
+          // globalIconSpan may return an empty placeholder span for unknown icons.
+          if (span.indexOf('<svg') !== -1) return span;
+          if (!/\bul-ico\b/.test(span)) return span;
+        }
       }
     }
   } catch (_) {}
-  return fallback || '';
+  return fb;
 }
 
 function _celSvgNameForType(type, event) {
@@ -1669,7 +1674,7 @@ function _celestialPanelBuildBodyHtml(props) {
     for (var i = 0; i < Math.min(events.length, 4); i++) {
       var e = events[i];
       html += '<div class="panel-featured-item cel-item-clickable" role="button" tabindex="0" data-event-idx="' + i + '">'
-        + '<div class="panel-featured-ico ' + _celAvaCls(e.type) + '">' + _celTypeIconSvg(e.type, e) + '</div>'
+        + '<div class="panel-featured-ico ' + _celAvaCls(e.type) + '">' + (e.type === 'neo' ? _celIcon(e.type, e) : _celTypeIconSvg(e.type, e)) + '</div>'
         + '<div class="panel-featured-body"><div class="panel-featured-name">' + _escCele(e.name) + '</div><div class="panel-featured-cat">' + _escCele(_celDescTranslated(S, e)) + '</div></div>'
         + (e.date ? '<div class="panel-featured-dist">' + _celDateLabel(e.date) + '</div>' : '')
         + '</div>';
