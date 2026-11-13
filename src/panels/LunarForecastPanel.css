@@ -466,3 +466,12 @@
     transition: none !important;
   }
 }
+
+/* ── Lunar detail/panel SVG chrome icons ─────────────────────────── */
+.lunar-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
+.lunar-btn-ico,.lunar-resource-ico,.lunar-detail-meta-ico,.lunar-detail-k-ico{display:inline-flex;align-items:center;justify-content:center}
+.lunar-btn-ico .lunar-svg{width:14px;height:14px;margin-right:4px}
+.lunar-resource-ico .lunar-svg{width:14px;height:14px;margin-right:6px}
+.lunar-detail-meta-ico .lunar-svg,.lunar-detail-k-ico .lunar-svg{width:14px;height:14px;margin-right:4px;vertical-align:-0.12em}
+.lunar-rise-icon .lunar-svg,.lunar-set-icon .lunar-svg{width:15px;height:15px;opacity:.9}
+.lunar-resource-link{gap:4px}
