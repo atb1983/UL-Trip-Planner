@@ -61,6 +61,17 @@ import { endpointPolicyFor, isOfflineCacheable, requiresUserScope, ttlForEndpoin
 // only consulted after a network failure.
 import { policyFor, ttlFor } from './rpc-cache-policy.mjs';
 
+// The other half of the outage contract (js/rpc-db-resume.mjs): a database
+// hiccup is temporary, so a READ that hit the server's retryable 503 waits for
+// the database to come back and re-issues itself instead of leaving the panel
+// that awaited it half-loaded. Writes are never replayed here.
+import {
+  createDbRecovery,
+  isDatabaseUnavailableError,
+  isResumableRead,
+  DB_RESUME_BUDGET_MS
+} from './rpc-db-resume.mjs';
+
 // `process` is a Node global and is undefined in the browser. Guard the
 // lookup so this file can be loaded as a `<script type="module" src>` in
 // the bundled `public/index.html` (loaded from `src/utils/GlobalCore.html`).
@@ -413,10 +424,90 @@ function _announceMutationDomain(method) {
   } catch (_) { /* coordination is best-effort; the write already succeeded */ }
 }
 
+// ── Resuming reads across a database outage ────────────────────────────
+//
+// `server/db-availability.mjs` promises that a read which could not touch the
+// database answers `503 DATABASE_UNAVAILABLE` and is safe to retry. Until now
+// the client treated that promise like any other rejection: the panel that
+// awaited it rendered its error branch and stayed half-loaded after the
+// database came back, because nothing re-issued the call.
+//
+// The recovery is deliberately narrow — READ methods only (a write may have
+// committed before its response was lost, and `js/offline-outbox.mjs` owns
+// replaying those with idempotency keys), only the server's coded retryable
+// 503, and only within `DB_RESUME_BUDGET_MS`. One shared health probe serves
+// every caller in the same outage, so ten widgets failing together cost one
+// poll schedule, not ten.
+let _dbRecovery = null;
+
+function _probeDatabase() {
+  return offlineAwareFetch(API_BASE_URL + '/health', {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'same-origin',
+    cache: 'no-store'
+  }).then(function (response) {
+    if (!response || !response.ok) return false;
+    return response.json().then(function (body) {
+      // `db` is the server's own readiness fact (server/server.js /api/health);
+      // a body we cannot parse is not proof of recovery.
+      return !!(body && body.db === true);
+    }).catch(function () { return false; });
+  }).catch(function () { return false; });
+}
+
+const _defaultDbRecovery = createDbRecovery({ probe: _probeDatabase });
+_dbRecovery = _defaultDbRecovery;
+
+/** Test seam: swap the shared recovery loop (pass null to restore the default). */
+export function _setDbRecoveryForTest(recovery) {
+  _dbRecovery = recovery || _defaultDbRecovery;
+}
+
+/**
+ * Wait for the database, then re-issue a read that met the retryable outage.
+ * The first error is the one the caller sees if the budget runs out, so the
+ * failure a surface finally renders is the server's own, not the waiter's.
+ */
+async function _rpcResume(method, args, firstError) {
+  const deadline = Date.now() + DB_RESUME_BUDGET_MS;
+  let lastError = firstError;
+  while (Date.now() < deadline) {
+    const remaining = deadline - Date.now();
+    try {
+      await _dbRecovery.waitForAvailable(remaining);
+    } catch (_) {
+      break; // out of time: surface the outage, not a synthetic timeout
+    }
+    try {
+      return await _rpcOnce(method, args);
+    } catch (err) {
+      // A different failure (validation, permissions, a real bug) is the answer.
+      if (!isDatabaseUnavailableError(err)) throw err;
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+/**
+ * Public entry point. Resolves with the RPC result, or rejects with the
+ * original error when the failure is not a resumable database outage.
+ */
 export async function rpc(method, ...args) {
   if (typeof method !== 'string' || method.length === 0) {
     throw new Error('API.rpc: method name must be a non-empty string');
   }
+  try {
+    return await _rpcOnce(method, args);
+  } catch (err) {
+    if (!isResumableRead(method) || !isDatabaseUnavailableError(err)) throw err;
+    return _rpcResume(method, args, err);
+  }
+}
+
+/** One transport attempt. The public wrapper above owns retry/resume policy. */
+async function _rpcOnce(method, args) {
 
   // PR-R1.10: OFFLINE short-circuit before any network attempt. A declared read
   // still answers from the last-known value
@@ -498,6 +589,11 @@ export async function rpc(method, ...args) {
     // existing consumers that only read `err.message`.
     if (data.code) errObj.code = data.code;
     if (data.issues) errObj.issues = data.issues;
+    // The RPC path's HTTP answer: keep the status and the server's explicit
+    // "safe to retry" flag so the resume policy (js/rpc-db-resume.mjs) can tell
+    // a database outage from an ordinary failure without guessing.
+    if (typeof response.status === 'number') errObj.status = response.status;
+    if (data.retryable === true) errObj.retryable = true;
     throw errObj;
   }
   _offlineCachePut(method, args, data.result);
