@@ -4782,7 +4782,15 @@ function mountActiveTripFull(slotEl, props) {
                 } catch (_) {}
                 var _rtWinNow = null;
                 try { _rtWinNow = _atfWindowProgress(draft, state); } catch (_) { _rtWinNow = null; }
-                if (_isRound && _totalWps === 1) {
+                // `_isRound` is a LOCAL of the check-in card's IIFE above, so
+                // reading it here threw `ReferenceError: _isRound is not
+                // defined` — while building a started trip's route timeline,
+                // which aborted the whole mount and left the right sidebar
+                // empty apart from the offline card (user report 2026-11-13).
+                // The round-trip FACT is the function-scope `roundTrip`; a
+                // one-point route IS the round trip.
+                var _isRoundNow = !!roundTrip;
+                if (_isRoundNow && _totalWps === 1) {
                   var _tw0 = routeWps[0] || {};
                   var _departedNow = !!_checkedIds[String(_startWpIdNow)] || _checkedCount > 0;
                   var _returnDoneNow = !!_checkedIds[String(_returnWpIdNow)];
