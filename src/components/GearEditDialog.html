@@ -3133,10 +3133,14 @@
           <div class="field-group">
             <div class="field-label">Weight</div>
             <div class="popover-anchor">
-              <button type="button" class="weight-pill" id="weight-chip" title="Click to fine-tune weight" aria-haspopup="dialog" aria-expanded="false">
-                <span class="weight-pill-ico" aria-hidden="true">⚖️</span>
-                <span class="weight-pill-val"><span id="weight-display-val">${displayWeight}</span> <span class="weight-pill-unit" id="weight-display-unit">${currentWeightUnit}</span></span>
-              </button>
+              <div class="cp-metric-pill emc-metric-pill" id="weight-chip">
+                <span class="cp-metric-pill-main">
+                  <input class="cp-input cp-metric-pill-input" id="weight-display-val" type="text" inputmode="decimal" maxlength="10"
+                         aria-label="Weight" placeholder="" value="${displayWeight}" />
+                  <span class="cp-metric-pill-unit" id="weight-display-unit" aria-hidden="true">${currentWeightUnit}</span>
+                </span>
+                <button type="button" class="cp-metric-pill-pick" id="weight-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Fine-tune weight" title="Fine-tune weight">▾</button>
+              </div>
               <div class="popover-box" id="weight-popover" style="left: 0; top: 52px; width: 300px;">
                 <div class="popover-header">
                   <span>⚖️ Fine-Tune Weight</span>
@@ -3227,9 +3231,14 @@
               <div class="field-group" style="flex:1; min-width:140px;">
                 <div class="field-label" style="font-size:11px;">Capacity <span style="color:var(--text-tertiary, #64748b); font-weight:400;">· optional</span></div>
                 <div class="popover-anchor">
-                  <button type="button" class="weight-popover-chip bp-spec-chip" id="bp-capacity-chip" aria-haspopup="dialog" aria-expanded="false" title="Click to pick capacity">
-                    <span>🎒 <span id="bp-capacity-val">${bpCapacityVal !== null ? bpCapacityVal + ' L' : 'Pick'}</span></span>
-                  </button>
+                  <div class="cp-metric-pill emc-metric-pill" id="bp-capacity-chip">
+                    <span class="cp-metric-pill-main">
+                      <input class="cp-input cp-metric-pill-input" id="bp-capacity-val" type="text" inputmode="decimal" maxlength="6"
+                             aria-label="Capacity (L)" placeholder="" value="${bpCapacityVal !== null ? bpCapacityVal : ''}" />
+                      <span class="cp-metric-pill-unit" aria-hidden="true">L</span>
+                    </span>
+                    <button type="button" class="cp-metric-pill-pick" id="bp-capacity-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Pick capacity" title="Pick capacity">▾</button>
+                  </div>
                   <div class="popover-box" id="bp-capacity-popover" style="left:0; top:52px; width:270px;">
                     <div class="popover-header">
                       <span>🎒 Capacity (L)</span>
@@ -3246,9 +3255,14 @@
               <div class="field-group" style="flex:1; min-width:170px;">
                 <div class="field-label" style="font-size:11px;">Comfort weight <span style="color:var(--text-tertiary, #64748b); font-weight:400;">· optional</span></div>
                 <div class="popover-anchor">
-                  <button type="button" class="weight-popover-chip bp-spec-chip" id="bp-comfort-chip" aria-haspopup="dialog" aria-expanded="false" title="Click to pick comfort weight">
-                    <span>🏋️ <span id="bp-comfort-val">${bpComfortKgVal !== null ? bpComfortKgVal + ' kg' : 'Pick'}</span></span>
-                  </button>
+                  <div class="cp-metric-pill emc-metric-pill" id="bp-comfort-chip">
+                    <span class="cp-metric-pill-main">
+                      <input class="cp-input cp-metric-pill-input" id="bp-comfort-val" type="text" inputmode="decimal" maxlength="6"
+                             aria-label="Comfort weight (kg)" placeholder="" value="${bpComfortKgVal !== null ? bpComfortKgVal : ''}" />
+                      <span class="cp-metric-pill-unit" aria-hidden="true">kg</span>
+                    </span>
+                    <button type="button" class="cp-metric-pill-pick" id="bp-comfort-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Pick comfort weight" title="Pick comfort weight">▾</button>
+                  </div>
                   <div class="popover-box" id="bp-comfort-popover" style="left:0; top:52px; width:300px;">
                     <div class="popover-header">
                       <span>🏋️ Comfort Weight</span>
@@ -3516,7 +3530,9 @@
     }
 
     const weightChip = topDoc.getElementById('weight-chip');
-    if (weightChip) weightChip.addEventListener('click', (e) => togglePopover('weight-popover', e));
+    const weightPickBtn = topDoc.getElementById('weight-pick-btn');
+    if (weightPickBtn) weightPickBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopover('weight-popover', e); });
+    else if (weightChip) weightChip.addEventListener('click', (e) => togglePopover('weight-popover', e));
 
     // Popover UX: click outside any open popover closes it; Escape closes
     // the open popover and returns focus to its trigger (AGENTS.md §5.2).
@@ -3610,7 +3626,10 @@
       const unit = _gearWeightUnit;
       const display = unit === 'oz' ? parseFloat((grams * 0.035274).toFixed(2)) : grams;
       if (hiddenWeight) hiddenWeight.value = String(grams); // grams, always
-      if (weightValEl) weightValEl.innerText = String(display);
+      if (weightValEl) {
+        if (typeof weightValEl.value !== 'undefined' && (topDoc.activeElement !== weightValEl)) weightValEl.value = String(display);
+        else if (typeof weightValEl.value === 'undefined') weightValEl.innerText = String(display);
+      }
       if (weightUnitEl) weightUnitEl.innerText = unit;
       if (window._editingGearItemData) window._editingGearItemData.unit = unit;
       if (markTouched) _gearFieldsTouched = true;
@@ -3622,6 +3641,19 @@
       syncGearWeightChip(_gearWeightPickerApi.getValue(), false);
     } else {
       syncGearWeightChip(parseFloat(hiddenWeight ? hiddenWeight.value : 0) || 0, false);
+    }
+    if (weightValEl && weightValEl.addEventListener) {
+      const commitW = () => {
+        const raw = String((typeof weightValEl.value !== 'undefined' ? weightValEl.value : weightValEl.innerText) || '').trim().replace(',', '.');
+        if (raw === '') { syncGearWeightChip(0, true); if (_gearWeightPickerApi && _gearWeightPickerApi.setValue) _gearWeightPickerApi.setValue(0); return; }
+        const n = parseFloat(raw);
+        if (!isFinite(n) || n < 0) return;
+        const grams = (_gearWeightUnit === 'oz') ? Math.round(n / 0.035274) : Math.round(n);
+        syncGearWeightChip(grams, true);
+        if (_gearWeightPickerApi && _gearWeightPickerApi.setValue) _gearWeightPickerApi.setValue(grams);
+      };
+      weightValEl.addEventListener('change', commitW);
+      weightValEl.addEventListener('blur', commitW);
     }
 
     // ── Backpack Specs pickers (capacity + comfort weight) ──────────────
@@ -3643,7 +3675,10 @@
 
     const _bpSetCapacity = (l) => {
       if (bpCapacityHidden) bpCapacityHidden.value = String(l);
-      if (bpCapacityValEl) bpCapacityValEl.innerText = l + ' L';
+      if (bpCapacityValEl) {
+        if (typeof bpCapacityValEl.value !== 'undefined') { if (topDoc.activeElement !== bpCapacityValEl) bpCapacityValEl.value = String(l); }
+        else bpCapacityValEl.innerText = l + ' L';
+      }
       if (bpCapacityPresetsEl) {
         bpCapacityPresetsEl.querySelectorAll('.bp-preset-pill[data-cap-l]').forEach(p => {
           const on = Number(p.getAttribute('data-cap-l')) === l;
@@ -3673,6 +3708,23 @@
           min: BP_CAPACITY_MIN_L, max: BP_CAPACITY_MAX_L, doc: topDoc });
     }
 
+    if (bpCapacityValEl && bpCapacityValEl.addEventListener) {
+      const commitCap = () => {
+        const raw = String((typeof bpCapacityValEl.value !== 'undefined' ? bpCapacityValEl.value : '') || '').trim().replace(',', '.');
+        if (raw === '') {
+          if (bpCapacityHidden) bpCapacityHidden.value = '';
+          if (bpCapacityPresetsEl) bpCapacityPresetsEl.querySelectorAll('.bp-preset-pill[data-cap-l]').forEach(p => { p.classList.remove('active'); p.setAttribute('aria-pressed','false'); });
+          _gearFieldsTouched = true; return;
+        }
+        const n = parseFloat(raw);
+        if (!isFinite(n)) return;
+        const l = Math.max(BP_CAPACITY_MIN_L, Math.min(BP_CAPACITY_MAX_L, Math.round(n)));
+        _bpSetCapacity(l);
+      };
+      bpCapacityValEl.addEventListener('change', commitCap);
+      bpCapacityValEl.addEventListener('blur', commitCap);
+    }
+
     // Zone line shared by the popover + the drawer hint: ultralight is half
     // the comfort weight (rounded up to a whole kg), overweight is anything
     // ABOVE the comfort weight (docs/backpack-gear-feature.md §5).
@@ -3698,7 +3750,10 @@
     const syncComfortUI = (kg, markTouched) => {
       const g = Math.round(kg * 1000);
       if (bpComfortHidden) bpComfortHidden.value = String(g);
-      if (bpComfortValEl) bpComfortValEl.innerText = _bpKgOfG(g) + ' kg';
+      if (bpComfortValEl) {
+        if (typeof bpComfortValEl.value !== 'undefined') { if (topDoc.activeElement !== bpComfortValEl) bpComfortValEl.value = String(_bpKgOfG(g)); }
+        else bpComfortValEl.innerText = _bpKgOfG(g) + ' kg';
+      }
       if (bpComfortPresetsEl) {
         bpComfortPresetsEl.querySelectorAll('.bp-preset-pill[data-comfort-kg]').forEach(p => {
           const on = Math.abs(Number(p.getAttribute('data-comfort-kg')) - kg) < 0.05;
@@ -3727,14 +3782,38 @@
       }, { value: bpComfortKgVal !== null ? bpComfortKgVal : 10, unitSystem: 'kg', unit: 'kg',
           min: BP_COMFORT_MIN_KG, max: BP_COMFORT_MAX_KG, doc: topDoc });
     }
+
+    if (bpComfortValEl && bpComfortValEl.addEventListener) {
+      const commitComfort = () => {
+        const raw = String((typeof bpComfortValEl.value !== 'undefined' ? bpComfortValEl.value : '') || '').trim().replace(',', '.');
+        if (raw === '') {
+          if (bpComfortHidden) bpComfortHidden.value = '';
+          if (bpComfortPresetsEl) bpComfortPresetsEl.querySelectorAll('.bp-preset-pill[data-comfort-kg]').forEach(p => { p.classList.remove('active'); p.setAttribute('aria-pressed','false'); });
+          syncBackpackZones();
+          _gearFieldsTouched = true; return;
+        }
+        const n = parseFloat(raw);
+        if (!isFinite(n) || n < 0) return;
+        const kg = Math.max(0, n);
+        syncComfortUI(kg, true);
+        syncBackpackZones();
+        if (_gearComfortPickerApi && _gearComfortPickerApi.setValue) _gearComfortPickerApi.setValue(kg);
+      };
+      bpComfortValEl.addEventListener('change', commitComfort);
+      bpComfortValEl.addEventListener('blur', commitComfort);
+    }
     const packZoneSelect = topDoc.getElementById('edit-gear-pack-zone');
     if (packZoneSelect && packZoneSelect.addEventListener) {
       packZoneSelect.addEventListener('change', () => { _gearFieldsTouched = true; });
     }
     const bpCapacityChip = topDoc.getElementById('bp-capacity-chip');
-    if (bpCapacityChip) bpCapacityChip.addEventListener('click', (e) => togglePopover('bp-capacity-popover', e));
+    const bpCapacityPickBtn = topDoc.getElementById('bp-capacity-pick-btn');
+    if (bpCapacityPickBtn) bpCapacityPickBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopover('bp-capacity-popover', e); });
+    else if (bpCapacityChip) bpCapacityChip.addEventListener('click', (e) => togglePopover('bp-capacity-popover', e));
     const bpComfortChip = topDoc.getElementById('bp-comfort-chip');
-    if (bpComfortChip) bpComfortChip.addEventListener('click', (e) => togglePopover('bp-comfort-popover', e));
+    const bpComfortPickBtn = topDoc.getElementById('bp-comfort-pick-btn');
+    if (bpComfortPickBtn) bpComfortPickBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopover('bp-comfort-popover', e); });
+    else if (bpComfortChip) bpComfortChip.addEventListener('click', (e) => togglePopover('bp-comfort-popover', e));
     // Initial zone state (comfort pre-filled on edit); syncBackpackSpecs
     // re-calls this on every classification change.
     syncBackpackZones();
