@@ -282,3 +282,15 @@
 .net-cfg-action:active {
   transform: translateY(1px);
 }
+
+
+/* Inline stroke SVG chrome icons */
+.net-svg-wrap{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.net-svg{width:1em;height:1em;display:block;flex-shrink:0}
+.net-cfg-head-icon .net-svg{width:22px;height:22px}
+.net-cfg-status .net-svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}
+.net-cfg-title .net-svg{width:14px;height:14px;margin-right:6px;vertical-align:-2px}
+.net-cfg-cat-label{display:inline-flex;align-items:center;gap:6px}
+.net-cfg-cat-label .net-svg{width:14px;height:14px}
+.net-cfg-action .net-svg{width:14px;height:14px;margin-right:6px}
+.cfg-save-badge .net-svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}
