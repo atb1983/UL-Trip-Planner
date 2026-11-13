@@ -16659,18 +16659,19 @@ tester.group('Group 40b5 — review dialog is amber + drops "serious" when every
   tester.assert(!!mild && mild.messageHtml && !/serious hazards above/i.test(mild.messageHtml),
     'the all-MED score sub never calls its rows "serious hazards" (got "' + ((mild && mild.messageHtml) || '').slice(0, 200) + '")');
 
-  // (b) The gear row carries NO severity, so an unconfirmed pack beside
-  // MED-only hazards must still read amber — a pending pack row is not a
-  // reason to escalate a MED list to the red card.
+  // (b) Gear/hydration "not confirmed" housekeeping rows are not shown in
+  // the hazards review dialog. An unconfirmed pack beside MED-only hazards
+  // must still read amber and use the plain acknowledge action.
   const mildGear = openDialog(makeDefaultSandboxWindow(), [day(10)], { unpackedGear: true });
-  const gearRow = (mildGear && mildGear.items || []).filter(function (it) { return /Gear pack not confirmed/.test(it.title || ''); });
-  tester.assert(gearRow.length === 1 && !gearRow[0].severity,
-    'the unconfirmed-pack row is present and carries NO severity (got ' + JSON.stringify(gearRow.map(function (it) { return sevOf(it); })) + ')');
+  const gearRow = (mildGear && mildGear.items || []).filter(function (it) {
+    return /Gear pack not confirmed/.test(String((it && (it.title || it.name)) || ''));
+  });
+  tester.assert(gearRow.length === 0,
+    'the unconfirmed-pack row is not shown in the hazards dialog');
   tester.assert(!!mildGear && mildGear.type === 'warning',
     'an unconfirmed pack beside MED-only hazards still reads amber (got "' + (mildGear && mildGear.type) + '")');
-  tester.assert(!!mildGear && /Gear/i.test(mildGear.confirmLabel || ''),
-    'an unconfirmed pack still names the gear step on the leading action (got "'
-      + (mildGear && mildGear.confirmLabel) + '")');
+  tester.assertEq(mildGear && mildGear.confirmLabel, 'Acknowledge & Continue',
+    'dialog uses the plain acknowledge action without gear/meal confirm rows');
 
   // (c) A HIGH row in the list flips BOTH the tone and the wording back —
   // the derivation is one rule, not a special case for "no high seen".
@@ -20146,7 +20147,7 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   }
 });
 
-tester.group('Group 43-B — gear-pack soft caution: gear row in the review dialog + confirm-or-ignore start dialog', function () {
+tester.group('Group 43-B — gear-pack soft caution: review dialog omits gear/meal confirm items + confirm-or-ignore start dialog', function () {
   function makeSandboxWithGear(intensity, confirmState) {
     confirmState = confirmState || { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
     const sbWin = makeDefaultSandboxWindow();
@@ -20164,50 +20165,42 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
     return { win: win, dialogs: dialogs, ls: sbWin.localStorage };
   }
 
-  // atReviewHazards (red hazard path) carries a gear row when the pack is
-  // pending — the user weighs both before acknowledging. The WEATHER rows lead,
-  // though: they are what the dialog is for, and the pack/meal rows are the
-  // housekeeping tail (user request: "show the weather warnings before the gear
-  // pack or hydratation warnings").
+  // atReviewHazards shows weather hazards but no longer lists hydration/gear
+  // "not confirmed" housekeeping items in the dialog.
   const rev = makeSandboxWithGear('high');
   try { rev.win.atReviewHazards(); } catch (_) { /* score/advice seams are best-effort */ }
   tester.assert(rev.dialogs.length === 1, 'review dialog shown for the red hazard');
   const revItems = (rev.dialogs[0] && rev.dialogs[0].items) || [];
   const gearRow = revItems.filter(function (it) {
-    return it && it.emoji === '\uD83C\uDF92' && String(it.name || '').indexOf('Gear pack not confirmed') !== -1;
+    return it && (String(it.name || '').indexOf('Gear pack not confirmed') !== -1 || String(it.title || '').indexOf('Gear pack not confirmed') !== -1);
   })[0];
-  tester.assert(!!gearRow, 'review dialog still carries the unconfirmed gear pack row');
-  tester.assert(revItems.length > 1 && revItems[0] !== gearRow
-    && (revItems[0].severity === 'high' || revItems[0].severity === 'med'),
-    'and a WEATHER warning leads the list, ahead of the pack row (got '
-      + JSON.stringify((revItems[0] || {}).title) + ')');
-  tester.assert(revItems.indexOf(gearRow) === revItems.length - 1,
-    'the pack row is the tail of the list, not the head (got index '
-      + revItems.indexOf(gearRow) + ' of ' + revItems.length + ')');
-  tester.assertEq(rev.dialogs[0].confirmLabel, 'Acknowledge & Review Gear',
-    'the review action names the gear review when the dialog carries the gear pack row');
+  const mealRow = revItems.filter(function (it) {
+    return it && (/Hydration & nutrition not (confirmed|planned)/.test(String(it.title || '') + ' ' + String(it.name || '')));
+  })[0];
+  tester.assert(!gearRow && !mealRow, 'review dialog does not include gear/hydration confirm rows');
+  tester.assert(revItems.length >= 1 && (revItems[0].severity === 'high' || revItems[0].severity === 'med'),
+    'a weather warning still leads the list');
+  tester.assertEq(rev.dialogs[0].confirmLabel, 'Acknowledge & Continue',
+    'review action is plain acknowledge/continue without gear/meal review rows');
 
-  // Accepting must TRIGGER the gear review (user request): the button says
-  // "Acknowledge & Review Gear", so it opens the gear checklist right after
-  // acknowledging — same route as the footer Review gear pill.
   const gearPanelsShown = [];
   rev.win.globalShowPanel = function (panel) { gearPanelsShown.push(panel); };
   rev.dialogs[0].onConfirm();
-  tester.assert(gearPanelsShown.indexOf('gear-checklist') !== -1,
-    'Acknowledge & Review Gear opens the gear checklist after acknowledging (got ' +
-      JSON.stringify(gearPanelsShown) + ')');
+  tester.assert(gearPanelsShown.indexOf('gear-checklist') === -1 && gearPanelsShown.indexOf('hydration-and-nutrition') === -1,
+    'acknowledging does not open gear/meals panels when those rows are not shown');
   const revSaved = JSON.parse(rev.ls.getItem('td_active_trip_confirm_state'));
   tester.assert(revSaved && revSaved.hazardsAcknowledged === true && revSaved.weatherConfirmed === true,
-    'the same accept still acknowledges the hazards + confirms the forecast');
+    'the accept still acknowledges the hazards + confirms the forecast');
 
-  // globalDeployMission with a pending pack asks once (soft caution): the
-  // dialog carries the gear row; accepting marks the pack confirmed + starts.
+  // globalDeployMission with a pending pack asks once (soft caution), without
+  // listing a "Gear pack not confirmed" item row.
   const dep = makeSandboxWithGear('low');
   dep.win.globalDeployMission();
   tester.assert(dep.dialogs.length === 1 && dep.dialogs[0].title === 'Start with an unconfirmed gear pack?',
     'deploy with gear pending asks through the soft-caution dialog (never silently starts)');
-  tester.assert(dep.dialogs[0].items[0].name.indexOf('Gear pack not confirmed') !== -1,
-    'deploy dialog carries the gear pack row');
+  const depItems = (dep.dialogs[0] && dep.dialogs[0].items) || [];
+  tester.assert(!depItems.some(function (it) { return String(it && (it.name || it.title) || '').indexOf('Gear pack not confirmed') !== -1; }),
+    'deploy dialog no longer includes the gear pack not confirmed item row');
   // Leaving is chrome, not a third peer action (user request: "in this case
   // remove the Cancel"): the dialog opts out of the Cancel button, so the ✕ /
   // Esc is the one dismissal and the row holds only the two decisions.
@@ -20219,11 +20212,8 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
     'accepting the soft caution confirms the pack + starts the trip (confirm-or-ignore in one step)');
 
   // …but a deploy whose caller already stated the pack in its own card must not
-  // ask a second time (user request: "if start anyway do not show the second
-  // dialog … we already shown that the gearpack is not confirmed inside the
-  // dialog"). `{ gearAcknowledged: true }` is that handshake: no dialog, the
-  // acknowledgement is recorded exactly as the caution's own Start-anyway writes
-  // it, and the start continues.
+  // ask a second time. `{ gearAcknowledged: true }` is that handshake: no dialog,
+  // acknowledgement recorded, and start continues.
   const depAck = makeSandboxWithGear('low');
   depAck.win.globalDeployMission({ gearAcknowledged: true });
   tester.assert(depAck.dialogs.length === 0,
@@ -21515,34 +21505,12 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   tester.assert(entered === 'hydration-and-nutrition', 'Enter opens the same panel');
 });
 
-// ─── Group 50 — the hazards dialog reviews food + water BEFORE the pack ───
-// User request: "if hydration / nutrition plugin is enabled we need to review
-// the hydration and nutrition before the gear". The dialog is the one surface
-// that lists what is still owed before the trip starts, so its ORDER is the
-// claim: the meal plan first, the pack second, the conditions after. The
-// accept label has to name what the press actually opens, or the row order is
-// cosmetic.
-tester.group('the hazards dialog lists hydration & nutrition before the gear pack', function () {
-  function mk() {
-    const el = {
-      _attrs: {}, _subs: {}, style: { display: 'block' },
-      classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
-      setAttribute: function (k, v) { el._attrs[k] = String(v); },
-      removeAttribute: function () {},
-      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(el._attrs, k) ? el._attrs[k] : null; },
-      addEventListener: function () {},
-      querySelector: function (sel) { if (!el._subs[sel]) el._subs[sel] = { textContent: '' }; return el._subs[sel]; },
-    };
-    return el;
-  }
-
+// Hazards dialog no longer includes hydration/gear "not confirmed" housekeeping items.
+tester.group('the hazards dialog omits hydration & nutrition and gear pack confirm items', function () {
   const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const w = sandbox.window;
   tester.assert(typeof w.atReviewHazards === 'function', 'atReviewHazards exposed on window');
 
-  // The dialog is captured instead of rendered: this group is about what the
-  // view ASKS the shared dialog to show, which is exactly the boundary the
-  // shared component owns.
   let shown = null;
   w.globalShowConfirmDialogV2 = function (opts) { shown = opts; };
 
@@ -21573,62 +21541,37 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
     return shown || {};
   }
 
-  // 1. Nothing planned, pack unconfirmed → meal row, then gear row.
   const d1 = open({});
-  const titles1 = (d1.items || []).map(function (it) { return it && it.title; });
-  tester.assert(titles1[0] === 'Hydration & nutrition not planned',
-    'the FIRST row is the meal plan (got ' + JSON.stringify(titles1[0]) + ')');
-  tester.assert(titles1[1] === 'Gear pack not confirmed',
-    'the pack follows it, not the other way round (got ' + JSON.stringify(titles1[1]) + ')');
-  tester.assert(!/optional|opcional/i.test(titles1[0]) && /optional|opcional/i.test((d1.items || [])[0].sub || ''),
-    'the row says it is optional in its caption, like its footer pill');
-  // The accept action LEADS (user request: it is the green one), so it is the
-  // confirm; the start is the neutral extra.
-  tester.assert(d1.confirmLabel === 'Acknowledge & Review Meals',
-    'the review label names the surface it opens (got "' + d1.confirmLabel + '")');
+  const titles1 = (d1.items || []).map(function (it) { return String(it && (it.title || it.name || '')); });
+  tester.assert(titles1.indexOf('Hydration & nutrition not planned') === -1
+    && titles1.indexOf('Hydration & nutrition not confirmed') === -1
+    && titles1.indexOf('Gear pack not confirmed') === -1,
+    'review dialog does not include hydration/gear confirm items (got ' + JSON.stringify(titles1) + ')');
+  tester.assertEq(d1.confirmLabel, 'Acknowledge & Continue',
+    'review label is plain acknowledge/continue (got "' + d1.confirmLabel + '")');
 
-  // 2. Confirming acknowledges AND opens the meal planner — the pack keeps its
-  //    own footer pill, and the promise on the button is not a tour of panels.
   let opened = null;
   w.globalShowPanel = function (id) { opened = id; return true; };
   d1.onConfirm();
-  tester.assert(opened === 'hydration-and-nutrition',
-    'Acknowledge & Review Meals opens the hydration-and-nutrition panel (got ' + opened + ')');
+  tester.assert(opened !== 'hydration-and-nutrition' && opened !== 'gear-checklist',
+    'acknowledge does not open meals/gear panels when those items are removed (got ' + opened + ')');
 
-  // 3. PICKING is not CONFIRMING (user report: "show it until the user confirms
-  //    the meals"): a planned-but-unconfirmed day keeps the row, and the row
-  //    says "not confirmed" rather than "not planned" — the old wording would
-  //    be a lie over a full day of meals.
   const d2 = open({ picks: { u_oats: 2 } });
-  const titles2 = (d2.items || []).map(function (it) { return it && it.title; });
-  tester.assert(titles2.indexOf('Hydration & nutrition not planned') === -1,
-    'a planned trip is not listed as unplanned');
-  tester.assert(titles2[0] === 'Hydration & nutrition not confirmed',
-    'it is listed as UNCONFIRMED instead, still ahead of the pack (got ' + JSON.stringify(titles2) + ')');
-  tester.assert(titles2[1] === 'Gear pack not confirmed', 'and the pack follows it');
-  tester.assert(d2.confirmLabel === 'Acknowledge & Review Meals',
-    'so the review label still names the meals (got "' + d2.confirmLabel + '")');
-  opened = null;
-  d2.onConfirm();
-  tester.assert(opened === 'hydration-and-nutrition', 'which opens the meal planner (got ' + opened + ')');
+  const titles2 = (d2.items || []).map(function (it) { return String(it && (it.title || it.name || '')); });
+  tester.assert(titles2.indexOf('Hydration & nutrition not planned') === -1
+    && titles2.indexOf('Hydration & nutrition not confirmed') === -1
+    && titles2.indexOf('Gear pack not confirmed') === -1,
+    'picked-but-unconfirmed meals do not add confirm items (got ' + JSON.stringify(titles2) + ')');
+  tester.assertEq(d2.confirmLabel, 'Acknowledge & Continue',
+    'label remains acknowledge/continue with picked meals (got "' + d2.confirmLabel + '")');
 
-  // 3b. CONFIRMED → neither row is owed, so the review has nothing to point at
-  //     and the plain acknowledge comes back.
-  const d2b = open({ picks: { u_oats: 2 }, packed: true, meals: 2 });
-  const titles2b = (d2b.items || []).map(function (it) { return it && it.title; });
-  tester.assert(titles2b.indexOf('Hydration & nutrition not confirmed') === -1
-    && titles2b.indexOf('Hydration & nutrition not planned') === -1,
-    'a confirmed trip carries no meal row (got ' + JSON.stringify(titles2b) + ')');
-  tester.assert(d2b.confirmLabel === 'Acknowledge & Continue',
-    'and the accept action is the plain acknowledge (got "' + d2b.confirmLabel + '")');
-
-  // 4. Plugin off → no meal row at all, even with an empty plan.
   const d3 = open({ pluginOff: true });
-  const titles3 = (d3.items || []).map(function (it) { return it && it.title; });
-  tester.assert(titles3.indexOf('Hydration & nutrition not planned') === -1,
-    'the hydrationNutrition plugin gates the row');
-  tester.assert(d3.confirmLabel === 'Acknowledge & Review Gear',
-    'and the label stays on the pack');
+  const titles3 = (d3.items || []).map(function (it) { return String(it && (it.title || it.name || '')); });
+  tester.assert(titles3.indexOf('Hydration & nutrition not planned') === -1
+    && titles3.indexOf('Gear pack not confirmed') === -1,
+    'plugin-off case also omits hydration/gear confirm items (got ' + JSON.stringify(titles3) + ')');
+  tester.assertEq(d3.confirmLabel, 'Acknowledge & Continue',
+    'label is acknowledge/continue without hydration/gear rows (got "' + d3.confirmLabel + '")');
 });
 
 // The review dialog is a GATE, not a trap (user request): a user who has read
@@ -21677,15 +21620,11 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   }
 
   // 1. CAUTION-ONLY (MED) list, pre-deploy → the ACCEPT action leads in green
-  //    (user request: "acknowledge and continue should be green") and the start
-  //    is the neutral extra beside it. The dialog closes from its ✕, so it asks
-  //    for no Cancel button in the row.
-  //
-  //    The pack is left UNCONFIRMED: a fully confirmed trip has no review row at
-  //    all any more (meals clear on confirmation, not on a pick), so an accept
-  //    that "reviews" something needs one still owed.
+  //    and the start is the neutral extra beside it. The dialog closes from its ✕.
+  //    Meal/gear "not confirmed" rows are no longer shown, so the accept action
+  //    is the plain acknowledge/continue action.
   const d1 = open({ packedComplete: false });
-  tester.assert(/^Acknowledge & Review/.test(String(d1.confirmLabel)),
+  tester.assertEq(d1.confirmLabel, 'Acknowledge & Continue',
     'a caution-only review leads with its accept action (got "' + d1.confirmLabel + '")');
   tester.assertEq(d1.confirmTone, 'positive',
     'and that accept action is painted in the success ramp, i.e. green');
@@ -21696,13 +21635,13 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   tester.assertEq(d1.closeOnly, true,
     'and the dialog closes from its ✕ instead of a Cancel button');
 
-  // 2. A SERIOUS (HIGH) hazard flips the order back: going anyway is the bold
-  //    statement, so it takes the success ramp and the review rides beside it.
+  // 2. A SERIOUS (HIGH) hazard still leads with the acknowledge action in the
+  //    success ramp, and the start rides beside it as neutral extra.
   const dHigh = open({ packedComplete: false }, true);
   tester.assert(dHigh && dHigh.type === 'danger',
     'the serious fixture really is the red dialog (got ' + JSON.stringify(dHigh && dHigh.type) + ')');
-  tester.assert(/^Acknowledge & Review/.test(String(dHigh.confirmLabel)),
-    'a serious hazard still leads with the review (got "' + dHigh.confirmLabel + '")');
+  tester.assertEq(dHigh.confirmLabel, 'Acknowledge & Continue',
+    'a serious hazard still leads with the acknowledge action (got "' + dHigh.confirmLabel + '")');
   tester.assertEq(dHigh.confirmTone, 'positive', 'in the success ramp, i.e. green');
   tester.assertEq(dHigh.extraLabel, 'Start trip anyway',
     'and the start steps aside as the neutral extra (got "' + dHigh.extraLabel + '")');
@@ -21734,22 +21673,22 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   tester.assert(sandbox.tdTripConfirmState.tripState === 'active',
     'and on a serious list the start press still starts it (got tripState=' + sandbox.tdTripConfirmState.tripState + ')');
 
-  // 5. No second ask (user request): the card this press lives on ALREADY
-  //    listed the unconfirmed pack as one of its own rows, so repeating the
-  //    whole question in a second dialog would be one decision asked twice.
-  //    The press starts the trip and records the acknowledgement the row
-  //    already implied.
+  // 5. Gear/meal confirm rows are no longer listed in this dialog, but the
+  //    "Start trip anyway" extra still marks the pack acknowledged and starts
+  //    (no second gear-caution dialog is shown from this acknowledged path).
   const d4 = open({ packedComplete: false });
-  tester.assert((d4.items || []).some(function (it) {
-    return it && String(it.name || '').indexOf('Gear pack not confirmed') !== -1;
-  }), 'the card this press lives on names the unconfirmed pack');
+  const d4Titles = (d4.items || []).map(function (it) { return String(it && (it.title || it.name || '')); });
+  tester.assert(d4Titles.indexOf('Gear pack not confirmed') === -1
+    && d4Titles.indexOf('Hydration & nutrition not confirmed') === -1
+    && d4Titles.indexOf('Hydration & nutrition not planned') === -1,
+    'the hazards dialog no longer lists gear/hydration confirm items (got ' + JSON.stringify(d4Titles) + ')');
   d4.onExtra();
   tester.assert(!shown || !/unconfirmed gear pack/i.test(String(shown.title || '')),
-    'so the start press does not re-ask it (got ' + JSON.stringify(shown && shown.title) + ')');
+    'so the start press does not raise the gear caution dialog (got ' + JSON.stringify(shown && shown.title) + ')');
   tester.assert(sandbox.tdTripConfirmState.tripState === 'active',
     'and that one press starts the trip (got tripState=' + sandbox.tdTripConfirmState.tripState + ')');
   tester.assert(sandbox.tdTripConfirmState.packedComplete === true,
-    'recording the pack acknowledgement the card already asked for');
+    'recording the pack acknowledgement for the acknowledged start path');
   // …while a deploy that was NOT sent from that card still asks — pinned in the
   // group above (`dep.win.globalDeployMission()` with no options).
 
