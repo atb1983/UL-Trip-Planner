@@ -1593,3 +1593,22 @@ tr.stats-trip--hl td{ background: rgba(6,182,212,0.08); }
   border-color:rgba(255,255,255,.14);
   box-shadow:none;
 }
+
+
+/* Achievements UI-chrome SVG icons (panel-local helper output) */
+.ach-svg-wrap{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:1}
+.ach-svg{width:1em;height:1em;display:block;flex-shrink:0}
+.stats-condensed-icon .ach-svg{width:24px;height:24px}
+.stats-empty-icon .ach-svg{width:32px;height:32px}
+.stats-search-icon{display:inline-flex;align-items:center;justify-content:center}
+.stats-search-icon .ach-svg{width:14px;height:14px}
+.stats-search-clear{display:inline-flex;align-items:center;justify-content:center}
+.stats-search-clear .ach-svg{width:12px;height:12px}
+.stats-cat-chip{display:inline-flex;align-items:center;gap:6px}
+.stats-cat-chip .ach-svg{width:13px;height:13px}
+.stats-ring-tip-head{display:flex;align-items:center;gap:6px}
+.stats-ring-tip-head .ach-svg,.stats-ring-tip-ico .ach-svg{width:14px;height:14px}
+.stats-hero-stat .ach-svg,.stats-hero-next .ach-svg{width:14px;height:14px}
+.panel-overflow-chk .ach-svg{width:14px;height:14px;margin-right:4px}
+.stats-badge-status .ach-svg{width:12px;height:12px;margin-right:2px;vertical-align:-1px}
+.panel-open-full-btn .ach-svg{width:14px;height:14px}

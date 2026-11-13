@@ -61,21 +61,50 @@ function _apTripKm(rec, fallback) {
    * uppercased ("MILESTONE"), so a Spanish user got the chip translated and
    * the badge it filters in English.
    */
+
+  // Inline stroke SVG UI-chrome icons (decorative). Badge emblems (bd.emoji)
+  // are content from the repository and must remain unchanged.
+  function _achSvg(name, fallback) {
+    var paths = {
+      trophy: '<path d="M8 4h8v3a4 4 0 0 1-8 0V4z"></path><path d="M6 5H4a2 2 0 0 0 0 4h2"></path><path d="M18 5h2a2 2 0 0 1 0 4h-2"></path><path d="M10 14h4"></path><path d="M12 11v3"></path><path d="M9 20h6"></path><path d="M10 17h4v3h-4z"></path>',
+      chart: '<path d="M4 20h16"></path><rect x="6" y="11" width="3" height="6" rx="1"></rect><rect x="11" y="8" width="3" height="9" rx="1"></rect><rect x="16" y="5" width="3" height="12" rx="1"></rect>',
+      list: '<path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle>',
+      medal: '<circle cx="12" cy="13" r="5"></circle><path d="M8.5 3.5 10 8"></path><path d="M15.5 3.5 14 8"></path><path d="M12 10.5v3"></path><path d="m10.8 13 1.2 1.2 2.2-2.4"></path>',
+      grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect>',
+      search: '<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path>',
+      close: '<path d="M6 6l12 12"></path><path d="M18 6 6 18"></path>',
+      star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"></path>',
+      category: '<rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M8 9h8"></path><path d="M8 13h5"></path>',
+      next: '<path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path>',
+      check: '<path d="M5 12.5 9.5 17 19 7.5"></path>',
+      globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path>',
+      distance: '<path d="M4 19h16"></path><path d="M7 16V8"></path><path d="M12 16V5"></path><path d="M17 16v-6"></path>',
+      elevation: '<path d="M3 18 9 9l4 4 3-4 5 9H3z"></path>',
+      gear: '<path d="M4 7.5 12 4l8 3.5-8 3.5-8-3.5z"></path><path d="M4 12l8 3.5 8-3.5"></path><path d="M4 16.5 12 20l8-3.5"></path>',
+      weather: '<path d="M13 2 6 13h5l-1 9 8-12h-5z"></path>',
+      social: '<circle cx="8" cy="8" r="3"></circle><circle cx="16" cy="8" r="3"></circle><path d="M3.5 18a4.5 4.5 0 0 1 9 0"></path><path d="M11.5 18a4.5 4.5 0 0 1 9 0"></path>',
+      time: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>'
+    };
+    var p = paths[name] || paths.trophy;
+    var fb = fallback ? String(fallback) : '';
+    return '<span class="ach-svg-wrap" aria-hidden="true"><svg class="ach-svg ach-svg--' + name + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + p + '</svg>' + (fb ? '<span class="sr-only">' + fb + '</span>' : '') + '</span>';
+  }
+
   function _catCatalog() {
     return {
-      milestone: { emoji: '\u{1F3C6}', label: _t('panel.stats.cat.milestone', 'Milestone') },
-      distance:  { emoji: '\u{1F4CF}', label: _t('panel.stats.cat.distance', 'Distance') },
-      elevation: { emoji: '\u26F0', label: _t('panel.stats.cat.elevation', 'Elevation') },
-      gear:      { emoji: '\u{1F392}', label: _t('panel.stats.cat.gear', 'Gear') },
-      weather:   { emoji: '\u26C8', label: _t('panel.stats.cat.weather', 'Weather') },
-      social:    { emoji: '\u{1F465}', label: _t('panel.stats.cat.social', 'Social') },
-      time:      { emoji: '\u{1F319}', label: _t('panel.stats.cat.time', 'Time') }
+      milestone: { svg: _achSvg('trophy', '🏆'), label: _t('panel.stats.cat.milestone', 'Milestone') },
+      distance:  { svg: _achSvg('distance', '📏'), label: _t('panel.stats.cat.distance', 'Distance') },
+      elevation: { svg: _achSvg('elevation', '⛰️'), label: _t('panel.stats.cat.elevation', 'Elevation') },
+      gear:      { svg: _achSvg('gear', '🎒'), label: _t('panel.stats.cat.gear', 'Gear') },
+      weather:   { svg: _achSvg('weather', '⛈️'), label: _t('panel.stats.cat.weather', 'Weather') },
+      social:    { svg: _achSvg('social', '👥'), label: _t('panel.stats.cat.social', 'Social') },
+      time:      { svg: _achSvg('time', '🌙'), label: _t('panel.stats.cat.time', 'Time') }
     };
   }
 
   function _catInfo(id) {
     var key = id || 'milestone';
-    return _catCatalog()[key] || { emoji: '\u{1F3C6}', label: key };
+    return _catCatalog()[key] || { svg: _achSvg('trophy','🏆'), label: key };
   }
 
   /**
@@ -271,7 +300,7 @@ function _apTripKm(rec, fallback) {
     for (var key in catCounts) {
       if (catCounts.hasOwnProperty(key)) {
         var info = _catInfo(key);
-        result.push({ id: key, emoji: info.emoji, label: info.label, count: catCounts[key], earned: catEarned[key] || 0 });
+        result.push({ id: key, svg: info.svg || info.emoji || '', label: info.label, count: catCounts[key], earned: catEarned[key] || 0 });
       }
     }    result.sort(function (a, b) { return b.count - a.count; });
     return { total: badges.length, list: result };
@@ -284,7 +313,7 @@ function _apTripKm(rec, fallback) {
       var c = catMeta.list[i];
       var filled = c.earned;
       out += '<div class="stats-ring-tip-row">'
-        + '<span class="stats-ring-tip-ico" aria-hidden="true">' + c.emoji + '</span>'
+        + '<span class="stats-ring-tip-ico" aria-hidden="true">' + (c.svg || c.emoji || '') + '</span>'
         + '<span class="stats-ring-tip-label">' + _esc(c.label) + '</span>'
         + '<span class="stats-ring-tip-count">' + filled + '/' + c.count + '</span>'
         + '</div>';
@@ -356,7 +385,7 @@ function _apTripKm(rec, fallback) {
 
     html += '<div class="stats-condensed-hero panel-hero-tinted panel-hero-tint--yellow">'
       + '<div class="stats-condensed-top">'
-      +   '<span class="stats-condensed-icon" aria-hidden="true">\u{1F3C6}</span>'
+      +   '<span class="stats-condensed-icon" aria-hidden="true">' + _achSvg('trophy','🏆') + '</span>'
       +   '<div class="stats-condensed-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
       +   (level ? '<span class="stats-condensed-level stats-cl-trophy">' + _esc(level) + '</span>' : '')
       + '</div>'
@@ -377,14 +406,14 @@ function _apTripKm(rec, fallback) {
     // Empty state
     if (earnedCount === 0 && totalCount <= 0) {
       html += '<div class="stats-empty">'
-        + '<div class="stats-empty-icon">\u{1F30D}</div>'
+        + '<div class="stats-empty-icon" aria-hidden="true">' + _achSvg('globe','🌍') + '</div>'
         + '<div class="stats-empty-title">' + _t('stats.panel.no.achievements', 'No achievements yet') + '</div>'
         + '<div class="stats-empty-desc">' + _t('panel.stats.noTripsDesc', 'Log your first trip to unlock achievements and see lifetime stats.') + '</div>'
         + '</div>';
     }
 
     // CTA
-    html += S.buildOpenFullBtn('achievements-panel-open-full', _t('panel.stats.openFullAch', 'Open Achievements'), '\u{1F3C6}')
+    html += S.buildOpenFullBtn('achievements-panel-open-full', _t('panel.stats.openFullAch', 'Open Achievements'), _achSvg('trophy','🏆'))
       + '</div>'; // end condensed
 
     // ── Full-only view ──
@@ -414,7 +443,7 @@ function _apTripKm(rec, fallback) {
       +       '<div class="stats-progress-inner"><div class="stats-progress-pct">' + percent + '%</div></div>'
       +     '</div>'
       +     '<div class="stats-ring-tip" role="tooltip" hidden>'
-      +       '<div class="stats-ring-tip-head">\u{1F4CA} ' + _t('panel.stats.catBreakdown', 'By category') + '</div>'
+      +       '<div class="stats-ring-tip-head">' + _achSvg('chart','📊') + ' ' + _t('panel.stats.catBreakdown', 'By category') + '</div>'
       +       _buildRingTipRows(catMeta)
       +     '</div>'
       +   '</div>'
@@ -423,17 +452,17 @@ function _apTripKm(rec, fallback) {
       +     '<div class="stats-sub">' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + '</div>'
       +     '<hr class="stats-hero-divider" aria-hidden="true">'
       +     '<div class="stats-hero-pills">'
-      +       '<button type="button" class="stats-hero-stat stats-hs-green" data-ach-quick="earned" aria-pressed="' + _unlockedDefault + '" title="' + _t('panel.stats.filterEarned', 'Show unlocked badges only') + '">\u{1F3C6} <strong data-count-up="' + earnedCount + '">' + earnedCount + '</strong> ' + _t('panel.stats.pillEarned', 'Earned') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-green" data-ach-quick="earned" aria-pressed="' + _unlockedDefault + '" title="' + _t('panel.stats.filterEarned', 'Show unlocked badges only') + '">' + _achSvg('trophy','🏆') + ' <strong data-count-up="' + earnedCount + '">' + earnedCount + '</strong> ' + _t('panel.stats.pillEarned', 'Earned') + '</button>'
       // No Unlocked pill: the ring beside it already states the percentage,
       // and the hero printed 6% twice, 40px apart. The remaining pills either
       // filter (Earned) or jump (Categories); Level only reports.
-      +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-ach-quick="cats" title="' + _t('panel.stats.jumpCats', 'Jump to the category filter') + '">\u{1F4CB} <strong>' + catMeta.list.length + '</strong> ' + _t('panel.stats.pillCats', 'Categories') + '</button>'
-      +       (level ? '<span class="stats-hero-stat stats-hs-amber">\u{1F3C5} <strong>' + _esc(level) + '</strong> ' + _t('panel.stats.pillLevel', 'Level') + '</span>' : '')
+      +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-ach-quick="cats" title="' + _t('panel.stats.jumpCats', 'Jump to the category filter') + '">' + _achSvg('category','📋') + ' <strong>' + catMeta.list.length + '</strong> ' + _t('panel.stats.pillCats', 'Categories') + '</button>'
+      +       (level ? '<span class="stats-hero-stat stats-hs-amber">' + _achSvg('medal','🏅') + ' <strong>' + _esc(level) + '</strong> ' + _t('panel.stats.pillLevel', 'Level') + '</span>' : '')
       +     '</div>'
       +     (nearest && earnedCount < totalCount
-      ?       '<div class="stats-hero-next"><b>\u{1F51C} ' + _t('panel.stats.nextAchievement', 'Next') + ':</b> ' + _esc(nLabel)
+      ?       '<div class="stats-hero-next"><b>' + _achSvg('next','🔜') + ' ' + _t('panel.stats.nextAchievement', 'Next') + ':</b> ' + _esc(nLabel)
       +         '<span class="stats-hero-track"><span class="stats-hero-fill" style="width:' + nPct + '%;"></span></span></div>'
-      :       '<div class="stats-hero-next stats-hero-next-max">\u{1F3C6} ' + _t('panel.stats.maxLevel', 'All achievements unlocked!') + '</div>')
+      :       '<div class="stats-hero-next stats-hero-next-max">' + _achSvg('trophy','🏆') + ' ' + _t('panel.stats.maxLevel', 'All achievements unlocked!') + '</div>')
       +   '</div>'
       + '</div>'
       + '<div class="panel-overflow-wrap" id="achievements-overflow-wrap">'
@@ -442,8 +471,8 @@ function _apTripKm(rec, fallback) {
       +     '<div class="panel-overflow-section">'
       +       '<div class="panel-overflow-section-label">' + _t('panel.stats.badgeViewToggle', 'Badge view') + '</div>'
       +       '<div class="panel-overflow-row">'
-      +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'grid' ? 'true' : 'false') + '">' + _t('panel.stats.gridView', '▦ Grid') + '</button>'
-      +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'list' ? ' active' : '') + '" data-view="list" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'list' ? 'true' : 'false') + '">' + _t('panel.stats.listView', '☰ List') + '</button>'
+      +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'grid' ? 'true' : 'false') + '">' + _achSvg('grid','▦') + ' ' + _t('panel.stats.gridView', 'Grid') + '</button>'
+      +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'list' ? ' active' : '') + '" data-view="list" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'list' ? 'true' : 'false') + '">' + _achSvg('list','☰') + ' ' + _t('panel.stats.listView', 'List') + '</button>'
       +       '</div>'
       +     '</div>'
       +   '</div>'
@@ -454,18 +483,18 @@ function _apTripKm(rec, fallback) {
     // ── Search & View Toggle Toolbar ──
     html += '<div class="stats-toolbar panel-toolbar-canonical">'
       + '<div class="stats-search-wrap panel-search-canonical">'
-      +   '<span class="stats-search-icon" aria-hidden="true">\u{1F50D}</span>'
+      +   '<span class="stats-search-icon" aria-hidden="true">' + _achSvg('search','🔍') + '</span>'
       +   '<input class="stats-search-input" type="text" id="achievements-search" placeholder="' + _t('panel.stats.searchAch', 'Search achievements\u2026') + '" aria-label="' + _t('panel.stats.searchAch', 'Search achievements') + '">'
-      +   '<button type="button" class="stats-search-clear" id="achievements-search-clear" hidden aria-label="' + _t('panel.stats.clearSearch', 'Clear search') + '">\u2715</button>'
+      +   '<button type="button" class="stats-search-clear" id="achievements-search-clear" hidden aria-label="' + _t('panel.stats.clearSearch', 'Clear search') + '">' + _achSvg('close','✕') + '</button>'
       + '</div>'
       + '</div>';
 
     // ── Category Filter Chips ──
     html += '<div class="stats-cat-chips" id="achievements-cat-chips" role="group" aria-label="' + _t('panel.stats.catFilter', 'Badge category filter') + '">'
-      + '<button class="stats-cat-chip active" data-cat="all" type="button" aria-pressed="true">\u{1F31F} ' + _t('panel.stats.all', 'All') + ' <span class="stats-cat-count">(' + catMeta.total + ')</span></button>';
+      + '<button class="stats-cat-chip active" data-cat="all" type="button" aria-pressed="true">' + _achSvg('star','🌟') + ' ' + _t('panel.stats.all', 'All') + ' <span class="stats-cat-count">(' + catMeta.total + ')</span></button>';
     for (var ci = 0; ci < catMeta.list.length; ci++) {
       var cat = catMeta.list[ci];
-      html += '<button class="stats-cat-chip" data-cat="' + cat.id + '" type="button" aria-pressed="false">' + cat.emoji + ' ' + cat.label + ' <span class="stats-cat-count">(' + cat.count + ')</span></button>';
+      html += '<button class="stats-cat-chip" data-cat="' + cat.id + '" type="button" aria-pressed="false">' + (cat.svg || cat.emoji || '') + ' ' + cat.label + ' <span class="stats-cat-count">(' + cat.count + ')</span></button>';
     }
     html += '</div>';
 
@@ -479,7 +508,7 @@ function _apTripKm(rec, fallback) {
       var bd = badges[bi];
       var cardCls = bd.earned ? 'stats-badge-card earned' : 'stats-badge-card locked';
       var statusCls = bd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
-      var statusText = bd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked');
+      var statusText = bd.earned ? (_achSvg('check','✓') + ' ' + _t('panel.stats.unlocked', 'Unlocked')) : _t('panel.stats.locked', 'Locked');
       var catInfo = _catInfo(bd.cat);
       // The card's visible progress bar is invisible to a screen reader unless
       // the name says it: it heard "Century Club — Locked" over a card reading
@@ -522,7 +551,7 @@ function _apTripKm(rec, fallback) {
     for (var li = 0; li < badges.length; li++) {
       var lbd = badges[li];
       var lstatusCls = lbd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
-      var lstatusText = lbd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked');
+      var lstatusText = lbd.earned ? (_achSvg('check','✓') + ' ' + _t('panel.stats.unlocked', 'Unlocked')) : _t('panel.stats.locked', 'Locked');
       // Grid parity for the LIST: a locked row keeps its own emblem (the status
       // cell already says Locked) and states its progress in the name, because
       // the list shows no progress bar at all.
@@ -541,7 +570,7 @@ function _apTripKm(rec, fallback) {
     // Shared no-match state: filtering to zero used to leave a blank sheet
     // (only the sr-only status said anything). Toggled by filterBadges().
     html += '<div class="stats-empty stats-ach-no-match" id="achievements-no-match" hidden>'
-      + '<div class="stats-empty-icon" aria-hidden="true">\u{1F50D}</div>'
+      + '<div class="stats-empty-icon" aria-hidden="true">' + _achSvg('search','🔍') + '</div>'
       + '<div class="stats-empty-title">' + _t('panel.stats.noMatchTitle', 'No badges match') + '</div>'
       + '<div class="stats-empty-desc">' + _t('panel.stats.noMatchDesc', 'Clear the search or pick another category.') + '</div>'
       + '</div>';
