@@ -768,8 +768,8 @@
         '<div class="disc-hero-sep" role="separator" aria-hidden="true"></div>' +
         '<div class="disc-hero-bar">' +
           '<div class="disc-hero-stats">' +
-            '<span class="disc-hero-stat">🧭 <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
-            '<span class="disc-hero-stat">⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
+            '<span class="disc-hero-stat"><span class="disc-stat-ico" aria-hidden="true">' + _discSvg('compass','🧭') + '</span> <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
+            '<span class="disc-hero-stat"><span class="disc-stat-ico" aria-hidden="true">' + _discSvg('star','⭐') + '</span> <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
           '</div>' +
           (actionsHtml || '') +
         '</div>' +
@@ -810,9 +810,9 @@
       '<button type="button" class="disc-filter-pill" id="disc-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _esc(_discT('panel.discovery.quickFilters', 'Quick filters')) + '" aria-label="' + _esc(_discT('panel.discovery.quickFilters', 'Quick filters')) + '">⚡ ' + _esc(_discT('panel.discovery.filters', 'Filters')) +
       '<span class="disc-filter-badge" id="disc-filter-badge"' + (_discFilterCount() > 0 ? '' : ' hidden') + '>' + _discFilterCount() + '</span></button>' +
       '<div class="disc-filter-menu" id="disc-filter-menu" role="group" aria-label="' + _esc(_discT('panel.discovery.quickFilters', 'Quick filters')) + '" hidden>' +
-        _discFilterItemHtml('nearby', '📍', _discT('panel.discovery.filterNearby', 'Nearby only'),
+        _discFilterItemHtml('nearby', _discSvg('pin','📍'), _discT('panel.discovery.filterNearby', 'Nearby only'),
           '<span class="disc-filter-thr-wrap"><span aria-hidden="true">≤</span><span class="disc-filter-thr-val">' + _readDiscoveryRadius() + '</span><span class="disc-filter-unit">km</span></span>') +
-        _discFilterItemHtml('saved', '⭐', _discT('panel.discovery.filterSaved', 'Saved only')) +
+        _discFilterItemHtml('saved', _discSvg('star','⭐'), _discT('panel.discovery.filterSaved', 'Saved only')) +
         _discFilterItemHtml('photo', '📷', _discT('panel.discovery.filterPhoto', 'With photo')) +
       '</div>' +
     '</div>';
@@ -821,9 +821,9 @@
     return '<div class="disc-toolbar disc-toolbar-combined">' +
       chips +
       '<div class="disc-search-wrap">' +
-        '<span class="disc-search-ico" aria-hidden="true">🔍</span>' +
+        '<span class="disc-search-ico" aria-hidden="true">' + _discSvg('search','🔍') + '</span>' +
         '<input class="search-input-canonical" type="text" id="disc-filter-input" placeholder="' + _esc(S.t('panel.discovery.search', 'Filter discovered locations…')) + '" aria-label="' + _esc(S.t('panel.discovery.search', 'Filter discovered locations…')) + '">' +
-        '<button type="button" class="disc-search-clear" id="disc-filter-input-clear" aria-label="' + _esc(_discT('panel.discovery.clearSearch', 'Clear search')) + '" style="display:none">✕</button>' +
+        '<button type="button" class="disc-search-clear" id="disc-filter-input-clear" aria-label="' + _esc(_discT('panel.discovery.clearSearch', 'Clear search')) + '" style="display:none">' + _discSvg('close','✕') + '</button>' +
       '</div>' +
       filterHtml +
     '</div>';
@@ -949,13 +949,13 @@
                 '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'az' ? 'true' : 'false') + '">🔤 A–Z</button><button class="panel-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'cat' ? 'true' : 'false') + '">📂 ' + _discT('panel.discovery.category', 'Category') + '</button><button class="panel-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'nearby' ? 'true' : 'false') + '">📍 ' + _discT('panel.discovery.nearby', 'Nearby') + '</button></div>' +
               '</div>' +
               '<div class="panel-overflow-divider"></div>' +
-              '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem">🔄 ' + _discT('panel.discovery.refresh', 'Refresh') + '</button>' +
-              '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem">🗑️ ' + _discT('panel.discovery.bulkClear', 'Clear all') + '</button>' +
+              '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem"><span aria-hidden="true">' + _discSvg('refresh','🔄') + '</span> ' + _discT('panel.discovery.refresh', 'Refresh') + '</button>' +
+              '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem"><span aria-hidden="true">' + _discSvg('trash','🗑️') + '</span> ' + _discT('panel.discovery.bulkClear', 'Clear all') + '</button>' +
             '</div></div>' : '');
     var heroActions =
       '<div class="disc-header-actions disc-hero-bar-actions">' +
         (hasHome ? '<div class="disc-search-split" role="group" aria-label="' + _discT('panel.discovery.searchGroup', 'Search and scan radius') + '">' +
-          '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> ' + _discT('panel.discovery.scan', 'Search Near By') + ' ' + _esc(home.name || _discT('panel.discovery.home', 'Home Base')) + '</button>' +
+          '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">' + _discSvg('search','🔍') + '</span> ' + _discT('panel.discovery.scan', 'Search Near By') + ' ' + _esc(home.name || _discT('panel.discovery.home', 'Home Base')) + '</button>' +
           '<button class="disc-hero-pill disc-hero-radius-btn" id="disc-hero-radius-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _discT('panel.discovery.radiusToggle', 'Adjust scan radius') + '"><span class="disc-hero-radius-val">' + _readDiscoveryRadius() + ' km</span><span class="disc-hero-radius-caret" aria-hidden="true">▾</span></button>' +
         '</div>' : '') +
         // NO MAP PLUGIN, NO MAP BUTTON (user request): the action hands the
@@ -1091,17 +1091,17 @@
       // ── No results ──────────────────────────────────────
       '<div class="disc-no-results" id="disc-no-results" style="display:none">' +
         '<div class="disc-no-results-inner">' +
-          '<div class="disc-no-results-ico" aria-hidden="true">🔍</div>' +
+          '<div class="disc-no-results-ico" aria-hidden="true">' + _discSvg('search','🔍') + '</div>' +
           '<h3 class="disc-no-results-title">No locations found</h3>' +
           '<p class="disc-no-results-desc">Try a different search term or adjust the category filter.</p>' +
         '</div>' +
       '</div>' +
 
       // ── Bulk bar ────────────────────────────────────────
-      S.buildBulkBar('disc-bulk', '<button class="panel-btn panel-btn-sm disc-bulk-save-btn" id="disc-bulk-save" type="button">⭐ ' + _discT('panel.discovery.bulkFavourite', 'Favourite') + '</button>' +
+      S.buildBulkBar('disc-bulk', '<button class="panel-btn panel-btn-sm disc-bulk-save-btn" id="disc-bulk-save" type="button"><span aria-hidden="true">' + _discSvg('star','⭐') + '</span> ' + _discT('panel.discovery.bulkFavourite', 'Favourite') + '</button>' +
         '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-unsave-btn" id="disc-bulk-unsave" type="button">☆ ' + _discT('panel.discovery.bulkRemoveFav', 'Remove from favourite') + '</button>' +
-        '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-delete-btn" id="disc-bulk-delete" type="button">🗑️ ' + _discT('panel.discovery.bulkDelete', 'Delete') + '</button>' +
-        '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-bulk-clear" type="button">✕ ' + _discT('panel.discovery.bulkClear', 'Clear') + '</button>',
+        '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-delete-btn" id="disc-bulk-delete" type="button"><span aria-hidden="true">' + _discSvg('trash','🗑️') + '</span> ' + _discT('panel.discovery.bulkDelete', 'Delete') + '</button>' +
+        '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-bulk-clear" type="button"><span aria-hidden="true">' + _discSvg('close','✕') + '</span> ' + _discT('panel.discovery.bulkClear', 'Clear') + '</button>',
         '<label class="panel-select-all-wrap" for="disc-select-all-cb">' +
           '<input type="checkbox" id="disc-select-all-cb">' +
           '<span id="disc-select-all-cb-label">' + _esc(S.t('panel.discovery.selectAll', 'Select all')) + '</span>' +
@@ -1174,7 +1174,7 @@
           '<input class="panel-field-input" id="disc-field-lon" type="number" step="any" placeholder="-3.5984" value="' + (place.lon != null ? place.lon : '') + '">' +
         '</div>' +
       '</div>' +
-      (alreadyValidated ? '' : '<button class="panel-btn panel-btn-primary disc-validate-btn" id="disc-validate-btn" type="button">🔍 ' + _discT('panel.discovery.validate', 'Validate location') + '</button>');
+      (alreadyValidated ? '' : '<button class="panel-btn panel-btn-primary disc-validate-btn" id="disc-validate-btn" type="button"><span aria-hidden="true">' + _discSvg('search','🔍') + '</span> ' + _discT('panel.discovery.validate', 'Validate location') + '</button>');
 
     var step2Html =
       '<div class="panel-field">' +

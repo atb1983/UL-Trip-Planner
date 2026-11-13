@@ -181,6 +181,25 @@
   // Same panel-local convention as the two keys above (td_sr_*).
   var DETAILS_KEY = 'td_sr_details_collapsed';
 
+  function _srSvg(name, fallback) {
+    var b = 'class="ul-ico-svg sr-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+    var p = {
+      search: '<circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.35-4.35"></path>',
+      edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>',
+      close: '<path d="M18 6 6 18"></path><path d="M6 6l12 12"></path>',
+      download: '<path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path>',
+      compass: '<circle cx="12" cy="12" r="9"></circle><path d="m15 9-2 6-6 2 2-6 6-2z"></path>',
+      trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path>',
+      clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
+      pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
+      list: '<path d="M9 6h11"></path><path d="M9 12h11"></path><path d="M9 18h11"></path><path d="M4 6h.01"></path><path d="M4 12h.01"></path><path d="M4 18h.01"></path>',
+      warning: '<path d="M12 4 3.5 19h17L12 4z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path>',
+      bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>'
+    };
+    if (p[name]) return '<svg ' + b + '>' + p[name] + '</svg>';
+    return fallback || '';
+  }
+
   var ACTIVITY_EMOJI = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.ACTIVITY_EMOJI) || { hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶' };
   var ACTIVITY_LABELS = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.ACTIVITY_LABELS) || { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' };
   var TRANSPORT_EMOJI = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.TRANSPORT_EMOJI) || { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
@@ -750,10 +769,10 @@
     var h = '<div class="sr-route-modal">'
       + '<div class="sr-route-modal-summary">'
       + '<span class="sr-route-modal-stat"><span aria-hidden="true">📏</span> ' + _esc(dist) + '</span>'
-      + '<span class="sr-route-modal-stat"><span aria-hidden="true">⏱️</span> ' + _esc(dur) + '</span>'
-      + '<span class="sr-route-modal-stat"><span aria-hidden="true">📍</span> '
+      + '<span class="sr-route-modal-stat"><span aria-hidden="true">' + _srSvg('clock','⏱️') + '</span> ' + _esc(dur) + '</span>'
+      + '<span class="sr-route-modal-stat"><span aria-hidden="true">' + _srSvg('pin','📍') + '</span> '
       + wps.length + ' ' + _esc(_t('panel.savedRoutes.stops', 'stops')) + '</span>'
-      + '<span class="sr-route-modal-stat"><span aria-hidden="true">📋</span> '
+      + '<span class="sr-route-modal-stat"><span aria-hidden="true">' + _srSvg('list','📋') + '</span> '
       + steps.length + ' ' + _esc(_t('panel.map.stepsUnit', 'steps')) + '</span>'
       + '</div>'
       + list
@@ -1187,7 +1206,7 @@
       '<div class="sr-detail-title" id="sr-detail-title" data-route-id="' + _esc(route.id) + '">' +
       '<span aria-hidden="true">' + ico + '</span> ' +
       '<span class="sr-title-text" id="sr-title-text">' + _esc(_routeName(route)) + '</span>' +
-      '<button type="button" class="sr-title-rename" id="sr-title-rename" aria-label="' + _t('panel.savedRoutes.rename', 'Rename route') + '" title="' + _t('panel.savedRoutes.rename', 'Rename route') + '">✏️</button>' +
+      '<button type="button" class="sr-title-rename" id="sr-title-rename" aria-label="' + _t('panel.savedRoutes.rename', 'Rename route') + '" title="' + _t('panel.savedRoutes.rename', 'Rename route') + '"><span aria-hidden="true">' + _srSvg('edit','✏️') + '</span></button>' +
       '<span class="route-id">#' + _esc((route.id || '000').substring(0, 7)) + '</span>' +
       '</div>' +
       '<div class="sr-detail-actions">' +
@@ -1200,14 +1219,14 @@
       // OFFLINE SUPPORT GATE: hide when offline support is disabled.
       ((typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) ? '' :
       '<button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn" data-route-id="' + _esc(route.id) + '" aria-label="' + _t('panel.savedRoutes.downloadMap', 'Download map') + '" title="' + _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use') + '">'
-      + '<span data-cache-label>⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
+      + '<span data-cache-label><span aria-hidden="true">' + _srSvg('download','⬇️') + '</span> ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
       + '<span class="sr-cache-progress" data-cache-progress aria-hidden="true" hidden></span>'
       // The area's cost (shared controller paints [data-cache-hint]) — a
       // sub-line, so the CTA doesn't widen the actions row (see the panel CSS).
       + '<span data-cache-hint hidden></span>'
       + '</button>') +
-      '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '"><span aria-hidden="true">' + _srSvg('edit','✏️') + '</span> ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '"><span aria-hidden="true">' + _srSvg('compass','🧭') + '</span> ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
       '<button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
       '</div>' +
@@ -1261,7 +1280,7 @@
       '<span class="sr-draw-hint">🌍 ' + _t('panel.savedRoutes.drawHint', 'Click the map to place waypoints') + '</span>' +
       '<span class="sr-draw-hint pp-flex" ></span>' +
       '<span class="sr-draw-counter"><span aria-hidden="true">📍</span> <span class="count">' + n + '</span> ' + _t('panel.savedRoutes.drawPoints', 'points') + '</span>' +
-      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-draw-cancel">✕ ' + _t('panel.savedRoutes.cancel', 'Cancel') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-draw-cancel"><span aria-hidden="true">' + _srSvg('close','✕') + '</span> ' + _t('panel.savedRoutes.cancel', 'Cancel') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--primary" id="sr-draw-save"' + (n < 2 ? ' disabled' : '') + '>💾 ' + _t('panel.savedRoutes.drawSave', 'Save Route') + '</button>' +
       '</div></div>';
   }
@@ -1448,7 +1467,7 @@
       '<div class="sr-sidebar-content" id="sr-sidebar-content">' +
       '<div class="sr-search-bar">' +
       '<div class="sr-search-wrap">' +
-      '<span class="search-ico" aria-hidden="true">🔍</span>' +
+      '<span class="search-ico" aria-hidden="true">' + _srSvg('search','🔍') + '</span>' +
       '<input type="text" id="sr-search" placeholder="' + _t('panel.savedRoutes.search', 'Search routes…') + '" value="' + _esc(_searchQuery) + '">' +
       '</div>' +
       '<div class="sr-filter-wrap">' +
@@ -1478,7 +1497,7 @@
       '<button type="button" class="sr-popover-option' + (_filterMaxDist === 50 ? ' active' : '') + '" data-filter-dist="50">≤ 50 km</button>' +
       '</div></div>' +
       '<div class="sr-popover-divider"></div>' +
-      '<button type="button" class="sr-popover-clear" id="sr-filter-clear">🔍 ' + _t('panel.savedRoutes.clearFilters', 'Clear filters') + '</button>' +
+      '<button type="button" class="sr-popover-clear" id="sr-filter-clear"><span aria-hidden="true">' + _srSvg('search','🔍') + '</span> ' + _t('panel.savedRoutes.clearFilters', 'Clear filters') + '</button>' +
       '<div class="sr-popover-divider"></div>' +
       '<button type="button" class="sr-popover-action" data-action="import-route">📥 ' + _t('panel.savedRoutes.importRouteFormats', 'Import route') + '</button>' +
       '</div>' +

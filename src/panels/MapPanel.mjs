@@ -48,6 +48,24 @@ import {
   /* ═══════════════════════════════════════════════════════════════
      HELPERS
      ═══════════════════════════════════════════════════════════════ */
+  function _mpSvg(name, fallback) {
+    var b = 'class="ul-ico-svg mp-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+    var p = {
+      search: '<circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.35-4.35"></path>',
+      edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>',
+      close: '<path d="M18 6 6 18"></path><path d="M6 6l12 12"></path>',
+      trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path>',
+      download: '<path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path>',
+      compass: '<circle cx="12" cy="12" r="9"></circle><path d="m15 9-2 6-6 2 2-6 6-2z"></path>',
+      list: '<path d="M9 6h11"></path><path d="M9 12h11"></path><path d="M9 18h11"></path><path d="M4 6h.01"></path><path d="M4 12h.01"></path><path d="M4 18h.01"></path>',
+      warning: '<path d="M12 4 3.5 19h17L12 4z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path>',
+      pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
+      route: '<path d="M4 19c4-2 4-10 8-12s4 8 8 10"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="6" r="2"></circle>'
+    };
+    if (p[name]) return '<svg ' + b + '>' + p[name] + '</svg>';
+    return fallback || '';
+  }
+
   function _escM(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1295,7 +1313,7 @@ import {
     h += '</div>'
       + '<div class="mp-wp-type-custom-row">'
       + '<input type="text" class="mp-wp-type-custom-input" data-point-type-custom-input placeholder="' + _escM(_t('panel.map.customTypePlaceholder', 'Custom type…')) + '" value="' + _escM(customVal) + '" maxlength="40" aria-label="' + _escM(_t('panel.map.customTypePlaceholder', 'Custom type…')) + '">'
-      + (customVal ? '<button type="button" class="mp-wp-type-clear" data-point-type-clear title="' + _escM(_t('panel.map.clearType', 'Clear type')) + '" aria-label="' + _escM(_t('panel.map.clearType', 'Clear type')) + '">✕</button>' : '')
+      + (customVal ? '<button type="button" class="mp-wp-type-clear" data-point-type-clear title="' + _escM(_t('panel.map.clearType', 'Clear type')) + '" aria-label="' + _escM(_t('panel.map.clearType', 'Clear type')) + '">' + _mpSvg('close','✕') + '</button>' : '')
       + '</div>'
       + '</div>';
     return h;
@@ -1811,7 +1829,7 @@ import {
       // OFFLINE SUPPORT GATE: hide when offline support is disabled.
       + ((_readOnlyMode || (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed())) ? '' :
         '<div class="mp-popover-item" data-action="download-map" id="mp-more-dlmap" role="menuitem" tabindex="0">'
-      + '<span data-cache-label>⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
+      + '<span data-cache-label><span aria-hidden="true">' + _mpSvg('download','⬇️') + '</span> ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
       + '<span data-cache-hint hidden></span>'
       + '</div>')
       // The GPS breadcrumb recorder is an EDITING/tooling surface, so it stays
@@ -1904,7 +1922,7 @@ import {
 
       // Search
       + '<div class="mp-search-wrap">'
-      + '<span class="search-ico" aria-hidden="true">🔍</span>'
+      + '<span class="search-ico" aria-hidden="true">' + _mpSvg('search','🔍') + '</span>'
       + '<input type="text" id="mp-search" data-i18n-placeholder="panel.map.searchPlaceholder" placeholder="Search location or coordinates…">'
       + '<button type="button" class="mp-search-go" id="mp-search-go" title="' + _escM(_t('panel.map.searchGoTitle', 'Search (Enter)')) + '" aria-label="' + _escM(_t('panel.map.searchAria', 'Search')) + '">GO</button>'
       + '</div>'
@@ -2106,7 +2124,7 @@ import {
         // carries its U+FE0F selector: without it the platform is asked for a
         // TEXT glyph of U+1F5D1 and draws a boxed hex code instead (see
         // `npm run audit:emoji-presentation`).
-        '<button type="button" class="ul-cta ul-cta--danger" id="mp-clear-route-btn" data-i18n="panel.map.clearRoute">🗑️ Clear route</button>')
+        '<button type="button" class="ul-cta ul-cta--danger" id="mp-clear-route-btn" data-i18n="panel.map.clearRoute"><span aria-hidden="true">' + _mpSvg('trash','🗑️') + '</span> Clear route</button>')
       + '</div>'
       + '</div>' // .mp-route-page
 
@@ -2124,7 +2142,7 @@ import {
       // POI lists grow, instead of scrolling away with them. The footer hides
       // itself on the route page, which takes this link off screen with it.
       + '<button type="button" class="mp-details-link" id="mp-route-details-link" hidden>'
-      + '<span class="mp-details-link-ico" aria-hidden="true">📋</span>'
+      + '<span class="mp-details-link-ico" aria-hidden="true">' + _mpSvg('list','📋') + '</span>'
       + '<span class="mp-details-link-body">'
       + '<span class="mp-details-link-label" data-i18n="panel.map.routeDetails">Route Details</span>'
       // What is behind the link (user request: est. time, distance, steps) — a
@@ -2154,7 +2172,7 @@ import {
       // that wants to act on the route uses the More menu's Plan a trip item.
       + (_readOnlyMode ? '' :
         '<div class="mp-calc-wrap" id="mp-calc-route-wrap"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>'
-      + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary mp-calc-route-cta" id="mp-calc-route-footer-btn" data-i18n="panel.map.calcRoute"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>🧭 Calculate Route</button>'
+      + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary mp-calc-route-cta" id="mp-calc-route-footer-btn" data-i18n="panel.map.calcRoute"' + (_hasCalculatedRoute() ? ' hidden' : '') + '><span aria-hidden="true">' + _mpSvg('compass','🧭') + '</span> Calculate Route</button>'
       + '<p class="mp-calc-hint" id="mp-calc-route-hint" data-i18n="panel.map.calcRouteHint">Builds the route line &amp; steps from your stops. Saving is a separate step.</p>'
       + '</div>'
       // Clear route moved onto the details page (see .mp-route-page above).
