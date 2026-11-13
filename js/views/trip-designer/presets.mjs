@@ -625,9 +625,9 @@ function _tdAppendIdeasNote(container, key, fallback) {
 //      is another place to deal. The ⚙ idea-settings control lives in the
 //      presets banner header (left of the chevron), not in this row.
 function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
-  if (!withRefresh) return;
   var group = document.createElement('div');
   group.className = 'td-suggested-actions';
+  if (withRefresh) {
   var btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'td-suggested-refresh';
@@ -657,6 +657,35 @@ function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
     if (strip) { try { strip.scrollLeft = 0; } catch (_) { /* not scrollable */ } }
   });
   group.appendChild(btn);
+  }
+  // The way out to the ideas engine ALWAYS trails the row. It used to live
+  // only behind the ⚙ door in the banner header, so a reader looking for
+  // "more ideas" at the end of the row found a note instead (user report
+  // 2026-11-13). It is the same door: one ideas surface, no second generator.
+  var more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'td-suggested-more';
+  var moreAria = (typeof tdI18nText === 'function')
+    ? tdI18nText('designer.presets.moreIdeasAria', 'Browse more trip ideas')
+    : 'Browse more trip ideas';
+  more.setAttribute('aria-label', moreAria);
+  more.setAttribute('title', moreAria);
+  var mico = document.createElement('span');
+  mico.className = 'td-suggested-more-ico';
+  mico.setAttribute('aria-hidden', 'true');
+  // Typographic sparkle, not 💡: the colour emoji sat at a different weight
+  // from the ↻ beside it (same reason the re-deal arrow is typographic).
+  mico.textContent = '\u2726';
+  more.appendChild(mico);
+  var mlabel = document.createElement('span');
+  mlabel.className = 'td-suggested-more-label';
+  mlabel.textContent = (typeof tdI18nText === 'function')
+    ? tdI18nText('designer.presets.moreIdeas', 'More ideas') : 'More ideas';
+  more.appendChild(mlabel);
+  more.addEventListener('click', function () {
+    if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
+  });
+  group.appendChild(more);
   container.appendChild(group);
 }
 
@@ -1066,12 +1095,17 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     destPool = destPool.slice(_dealRot).concat(destPool.slice(0, _dealRot));
   }
   var personalCrew = (history && history.topCrew && history.topCrew !== 'solo') ? history.topCrew : null;
+  // A home base alone is ONE place but six ideas: it dresses all of them as
+  // local trips from home, because leaving five chips asking for a place the
+  // reader has already set is what made the row read as broken (user report
+  // 2026-11-13). Saved places still deal one per chip, below.
+  var homePick = (destPool.length === 1 && destPool[0] && destPool[0].home) ? destPool[0] : null;
   for (var si = 0; si < suggestions.length; si++) {
     var sug = suggestions[si];
     // Exhaust the pool in order (never repeat a destination in one row);
     // chips past the pool carry NO destination — never an archetype
     // placeholder (user request: no fake destinations in suggested presets).
-    var destPick = destPool[si] || null;
+    var destPick = destPool[si] || homePick;
     sug.dest = destPick ? destPick.name : '';
     sug.destDistance = destPick ? destPick.distance : 0;
     // The place's THEME (inspiration's own tag for it). A chip that carries a

@@ -3331,7 +3331,10 @@
     margin-left: 2px;
     align-self: center;
   }
-  .td-suggested-refresh {
+  /* The second verb — "More ideas" — wears the same clothes as the re-deal:
+     two doors at the row's edge, one look (see presets.mjs). */
+  .td-suggested-refresh,
+  .td-suggested-more {
     display: inline-flex;
     flex: 0 0 auto;
     flex-direction: column;
@@ -3353,16 +3356,19 @@
     cursor: pointer;
     white-space: normal;
   }
-  .td-suggested-refresh:hover {
+  .td-suggested-refresh:hover,
+  .td-suggested-more:hover {
     background: rgba(255, 255, 255, 0.05);
     border-color: rgba(148, 163, 184, 0.28);
     color: var(--text-primary, #e2e8f0);
   }
-  .td-suggested-refresh-ico {
+  .td-suggested-refresh-ico,
+  .td-suggested-more-ico {
     font-size: 18px;
     line-height: 1;
   }
-  .td-suggested-refresh-label {
+  .td-suggested-refresh-label,
+  .td-suggested-more-label {
     font-family: 'Sora', sans-serif;
     font-size: 10px;
     font-weight: 800;
@@ -3374,7 +3380,8 @@
      rendered at a different weight from every other control in the row. The
      explicit "text" presentation keeps it from being swapped for one. */
   .td-suggested-refresh-ico { font-variant-emoji: text; }
-  .td-suggested-refresh:focus-visible {
+  .td-suggested-refresh:focus-visible,
+  .td-suggested-more:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
   }
