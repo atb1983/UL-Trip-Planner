@@ -16251,6 +16251,17 @@ function atHydrateOfflineCard(canvas) {
     // hydrating it here would re-show it, because tdRenderOfflineReadiness
     // unhides the card it owns.
     if (atResolveActiveStep() === 'summary') { card.hidden = true; return; }
+    // Publish the trip THIS host renders: the Designer's global state is never
+    // hydrated in an Active Trip (its view is not mounted there), so the card's
+    // seams measured an empty trip and answered "No trip set" over a started
+    // trip (user report 2026-11-13). The lenient draft read is the same one
+    // every other AT surface uses; clearing it when the trip is gone keeps a
+    // stale trip from being measured here.
+    try {
+      var atOfflineDraft = atReadRawTripDraft();
+      if (atOfflineDraft && typeof atOfflineDraft === 'object') canvas.__tdTripState = atOfflineDraft;
+      else if (canvas.__tdTripState) delete canvas.__tdTripState;
+    } catch (_) { /* the card falls back to the Designer state */ }
     if (typeof window !== 'undefined' && typeof window.tdWireOfflineReadiness === 'function') {
       try { window.tdWireOfflineReadiness(canvas); } catch (_) { /* best-effort */ }
     }

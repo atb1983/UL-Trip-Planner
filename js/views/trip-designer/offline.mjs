@@ -43,6 +43,23 @@ function _t(key, fallback, vars) {
   return out;
 }
 
+/**
+ * The trip this canvas's card describes.
+ *
+ * The Designer's live store is the default, but it is not the only host: the
+ * Active Trip reuses this card and never hydrates `__tripDesignerState` (the
+ * Designer view is not mounted there), so every seam below measured an EMPTY
+ * trip and the card answered "No trip set" over a started trip (user report
+ * 2026-11-13). A host therefore publishes the trip it renders as
+ * `canvas.__tdTripState` (the Active Trip does it in atHydrateOfflineCard);
+ * the Designer host publishes nothing and keeps reading its own store.
+ */
+function _canvasTripState(canvasEl) {
+  var host = (canvasEl && canvasEl.__tdTripState) || null;
+  if (host && typeof host === 'object') return host;
+  return (typeof tdGetState === 'function') ? tdGetState() : null;
+}
+
 /** Human size for an area estimate — the shared formatter (see the module). */
 function _sizeLabel(bytes) {
   return formatBytes(bytes);
@@ -355,7 +372,7 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
     return;
   }
   card.hidden = false;
-  state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+  state = state || _canvasTripState(canvasEl);
 
   // ONE press for the whole card (user request 2026-11). Wired once per pill:
   // the button is inside the markup this card owns, and a re-render must not
@@ -531,6 +548,7 @@ globalThis.tdOfflineCacheSummary = function tdOfflineCacheSummary(state, canvasE
     return out;
   }
   out.support = true;
+  if (!state) state = _canvasTripState(canvasEl);
   var fcOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('weather') : true;
   if (fcOn && state && typeof tdResolveForecastLocation === 'function') {
     var params = null;
@@ -590,7 +608,7 @@ globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
   }
   var card = canvasEl.querySelector('#td-canvas-offline');
   var btn = (opts.manageButton === false || !card) ? null : card.querySelector('#td-off-cache-all');
-  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  var state = _canvasTripState(canvasEl);
   var locations = _tripLocations(state);
   var idleLabel = btn ? String(btn.textContent || '') : '';
   function setBusy(on, label) {
@@ -815,7 +833,7 @@ globalThis.tdRefreshOfflineReadiness = function tdRefreshOfflineReadiness(canvas
   if (!canvasEl) return;
   _lastMapState = null;
   _lastBboxKey = '';
-  tdRenderOfflineReadiness(canvasEl, typeof tdGetState === 'function' ? tdGetState() : null);
+  tdRenderOfflineReadiness(canvasEl, _canvasTripState(canvasEl));
 };
 
 // Last measured coverage, so a re-render (a state change, a weather event) can
@@ -1007,7 +1025,7 @@ globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
   if (canvasEl._tdOfflineUnwire) return;
   if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
   var onEvent = function () {
-    try { tdRenderOfflineReadiness(canvasEl, typeof tdGetState === 'function' ? tdGetState() : null); } catch (_) {}
+    try { tdRenderOfflineReadiness(canvasEl, _canvasTripState(canvasEl)); } catch (_) {}
   };
   window.addEventListener('weather:updated', onEvent);
   window.addEventListener('td:weather-updated', onEvent);

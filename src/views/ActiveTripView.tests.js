@@ -8314,6 +8314,15 @@ tester.group('Group 24-D5f — the Active Trip reuses the Designer offline card'
   var hydrate = sb.window.atHydrateOfflineCard || sb.atHydrateOfflineCard;
   tester.assert(typeof hydrate === 'function', 'the Active Trip exposes the offline-card mount');
   if (typeof hydrate !== 'function') return;
+  // The Designer's global store is never hydrated in an Active Trip, so the card
+  // used to measure an empty trip and answer "No trip set" over a started trip
+  // (user report 2026-11-13). The host publishes the trip it renders instead.
+  var DRAFT_KEY = 'td_shell_designer_draft';
+  sb.window.localStorage.setItem(DRAFT_KEY, JSON.stringify({
+    origin: 'Madrid', originLat: 40.4, originLon: -3.7,
+    destination: 'Toledo', destinationLat: 39.86, destinationLon: -4.02,
+    activity: 'hike', startDate: '2026-11-13T08:00'
+  }));
   hydrate(canvas);
   tester.assert(calls.length === 3
     && calls[0] === 'wire:true' && calls[1] === 'restore:true' && calls[2] === 'refresh:true',
@@ -8323,9 +8332,17 @@ tester.group('Group 24-D5f — the Active Trip reuses the Designer offline card'
     'a re-hydrate does not re-read the cache on every UI update');
   tester.assert(card.attrs['data-at-offline-read'] === '1',
     'the read is recorded on the card, not on a second module-level mirror');
+  tester.assert(canvas.__tdTripState && canvas.__tdTripState.origin === 'Madrid'
+    && canvas.__tdTripState.destination === 'Toledo',
+    'the trip this host renders is published on the canvas for the card to measure');
   var before = calls.length;
   hydrate({ querySelector: function () { return null; } });
   tester.assert(calls.length === before, 'a canvas with no offline card is left alone');
+  // No trip any more → nothing to measure, and nothing stale left behind.
+  sb.window.localStorage.removeItem(DRAFT_KEY);
+  hydrate(canvas);
+  tester.assert(!canvas.__tdTripState,
+    'a canvas whose trip is gone does not keep publishing the old one');
   // The card must be the Designer's template, never a second copy of its markup.
   var mountSrc = String(sb.window.globalMountActiveTripView || sb.globalMountActiveTripView || '');
   tester.assert(/atHydrateOfflineCard/.test(mountSrc) || /atHydrateOfflineCard/.test(String(sb.window.globalUpdateTripUI || sb.globalUpdateTripUI || '')),
