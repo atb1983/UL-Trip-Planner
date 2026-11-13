@@ -106,6 +106,25 @@
   };
 
   /**
+   * Escape a value that is going INSIDE an attribute.
+   *
+   * An inline handler is JavaScript, but it is emitted as an ATTRIBUTE value:
+   * a value containing a quote ends the attribute and everything after it
+   * becomes markup (AGENTS.md §3.6 — a text attribute is text, never markup).
+   * Escaping keeps the handler inside the attribute it was written for. It does
+   * not make an inline handler a place to put user input — §3.6 still forbids
+   * that, and no caller passes one.
+   */
+  function escapeAttributeValue(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  /**
    * Wrap body content in a standardized widget container.
    * @param {string} body — inner HTML (header + content)
    * @param {string} [extraClass] — extra class(es) for the .widget div
@@ -120,7 +139,7 @@
     var attrs = ' role="' + (opts.role || 'region') + '"';
     if (opts.labelledBy) attrs += ' aria-labelledby="' + opts.labelledBy + '"';
     if (opts.style) attrs += ' style="' + opts.style + '"';
-    if (opts.onclick) attrs += ' onclick="' + opts.onclick + '"';
+    if (opts.onclick) attrs += ' onclick="' + escapeAttributeValue(opts.onclick) + '"';
     if (opts.id) attrs += ' id="' + opts.id + '"';
     return '<div class="' + cls + '"' + attrs + '>' +
       body +

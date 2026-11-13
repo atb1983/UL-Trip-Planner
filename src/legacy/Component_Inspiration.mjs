@@ -83,16 +83,21 @@ async function getFavoritePlaces() {
  * was an object in AppGlobals.js that read from `Session.getActiveUser()`
  * or a PropertiesService cache. The Node equivalent is the
  * express-session in `req.session`, but this .mjs file doesn't have
- * direct access to `req` — the /api/rpc dispatcher in server.js
- * stashes a `globalThis.recentLocations` array before each call.
- * Falls back to an empty array if no recent list has been recorded.
+ * direct access to `req` — the /api/rpc dispatcher in server.js puts
+ * the caller's recent locations on the per-request AsyncLocalStorage
+ * user context, which is what `getCurrentUser()` reads.
+ *
+ * Per-request, not a global: the previous version read a mutable
+ * `globalThis.recentLocations` that the dispatcher overwrote on every RPC
+ * call, so two concurrent requests could each see the other's list.
+ * Falls back to an empty array when the calling method does not carry a
+ * recent-locations payload.
  */
 const SessionService = {
-  // Phase 6: server.js's /api/rpc dispatcher populates
-  // `globalThis.recentLocations` from the user's stored recent locations
-  // before each call. Falls back to an empty array if no list exists.
   getRecentLocations() {
-    return Array.isArray(globalThis.recentLocations) ? globalThis.recentLocations.slice() : [];
+    const user = getCurrentUser();
+    const list = (user && Array.isArray(user.recentLocations)) ? user.recentLocations : [];
+    return list.slice();
   }
 };
 

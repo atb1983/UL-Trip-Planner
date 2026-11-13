@@ -2810,13 +2810,38 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, (req, res, next) => {
     email: req.user.email,
     isDeveloper: req.user.isDeveloper || false,
   };
-  if (RPC_METHODS_REQUIRING_PROVIDER_KEYS.has(method)) {
-    const rpcUser = await User.findById(userId).select('+apiKeys');
-    // PR-R1.1: decrypt the stored envelopes only for this provider path.
-    currentUser.apiKeys = apiKeyCrypto.decryptApiKeys(
-      (rpcUser && rpcUser.apiKeys) || {},
-      apiKeyEncryptionKey
-    );
+  // ONE read for both opt-in fields. They were two separate User.findById
+  // calls, one of which ran unconditionally on every RPC; each is a full
+  // round-trip to Mongo for the same document. Build the union of the fields
+  // this method actually needs and ask once.
+  const needsProviderKeys = RPC_METHODS_REQUIRING_PROVIDER_KEYS.has(method);
+  // The only two methods that consume Component_Inspiration's recent-locations
+  // list (server.js registers both as context stubs above). Everything else
+  // gets no list rather than a loaded-then-discarded one.
+  const needsRecentLocations = method === 'getInspirationData' || method === 'globalRenderInspirationCard';
+
+  if (needsProviderKeys || needsRecentLocations) {
+    const select = [
+      needsProviderKeys ? '+apiKeys' : '',
+      needsRecentLocations ? '+recentLocations' : '',
+    ].filter(Boolean).join(' ');
+    const rpcUser = await User.findById(userId).select(select);
+    if (needsProviderKeys) {
+      // PR-R1.1: decrypt the stored envelopes only for this provider path.
+      currentUser.apiKeys = apiKeyCrypto.decryptApiKeys(
+        (rpcUser && rpcUser.apiKeys) || {},
+        apiKeyEncryptionKey
+      );
+    }
+    if (needsRecentLocations) {
+      // Per-request state on the ALS store, NOT a global: the old code wrote
+      // `globalThis.recentLocations` on every call, so two concurrent requests
+      // could each read the other user's list (AGENTS.md §3.5 — identity and
+      // request state travel through AsyncLocalStorage, never a mutable global).
+      currentUser.recentLocations = (rpcUser && Array.isArray(rpcUser.recentLocations))
+        ? rpcUser.recentLocations.filter((loc) => loc && loc.name)
+        : [];
+    }
   }
   // PR-A4: no mirror writes — identity flows exclusively through the ALS
   // store bound by runWithUser() below. GearRepository resolves its own
@@ -2826,17 +2851,10 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, (req, res, next) => {
   try {
     return await runWithUser(currentUser, async () => {
 
-    // Populate globalThis.recentLocations for Component_Inspiration (Phase 6).
-    // The legacy template renderer reads this before each RPC call so the
-    // inspiration card can use real recent locations instead of an empty array.
-    try {
-      const rpcUser = await User.findById(userId).select('+recentLocations');
-      globalThis.recentLocations = (rpcUser && Array.isArray(rpcUser.recentLocations))
-        ? rpcUser.recentLocations.filter(loc => loc && loc.name)
-        : [];
-    } catch (_) {
-      globalThis.recentLocations = [];
-    }
+    // recentLocations travels on the ALS user context built above, for the two
+    // inspiration methods only. There is deliberately nothing to publish here:
+    // the old `globalThis.recentLocations` write was per-request state in a
+    // process-wide slot, so concurrent users could read each other's list.
 
     // 1. Allowlist lookup ──────────────────────────────────────────────
     const schema = rpcSchemas[method];

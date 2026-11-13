@@ -112,6 +112,35 @@
   // the script is skipped but window.onload from the first injection
   // still points to the original handler (DOM IDs are identical across
   // injections), so calling it re-initialises the new content correctly.
+  // Execute one inline fragment script through a real <script> element — never
+  // `eval` or `new Function`. The production CSP ships `script-src 'self'
+  // 'unsafe-inline'` and NO 'unsafe-eval' (server/security-baseline.js), so
+  // every eval-family call there throws EvalError; because each call site
+  // caught that as "skip this fragment", Logic Tuner, All Gear Manager, the map
+  // view and the lunar dialog were silently dead in production. 'unsafe-inline'
+  // IS granted, and an inline script node executes synchronously on insertion,
+  // so ordering between fragment scripts is unchanged.
+  //
+  // The redeclaration guard is kept, but as a RUN REGISTRY instead of an eval
+  // probe: the crash that motivated the probe was the SAME fragment body
+  // executing twice (Dialog.html's include at boot, then FragmentLoader on the
+  // first click), which threw `redeclaration of const|let|class|function|var X`.
+  // Running an identical body once removes the second execution rather than
+  // catching the error it caused. A redeclaration that is NOT a repeat of the
+  // same body now reports through window.onerror.
+  function _runFragmentScript(src, runKey) {
+    if (!src) return false;
+    var seen = globalThis.__tdFragmentScriptsRun;
+    if (!seen) { seen = globalThis.__tdFragmentScriptsRun = Object.create(null); }
+    if (seen[runKey] === src) return false;
+    seen[runKey] = src;
+    var el = document.createElement('script');
+    el.textContent = src;
+    (document.head || document.documentElement).appendChild(el);
+    if (el.parentNode) el.parentNode.removeChild(el);
+    return true;
+  }
+
   function _injectHtmlWithScripts(container, html) {
     if (!container || html == null) return;
     globalThis._Logger?.info(`> [INJECT] Injecting HTML into container #${container.id}, length=${String(html).length}`);
@@ -137,26 +166,13 @@
     container.innerHTML = '';
     container.appendChild(fragment);
 
-    // Execute scripts individually with collision guard (mirrors
-    // FragmentLoader._execScriptsImpl). (1, eval)(src) forces
-    // global-scope indirect eval so `let`/`const` redeclarations
-    // throw SyntaxError — we catch those and skip the block.
-    // The first injection's globals + onload handler persist.
+    // Execute scripts individually through _runFragmentScript (same runner
+    // FragmentLoader uses). An identical body injected twice is skipped rather
+    // than re-executed: its globals and its window.onload handler from the
+    // first injection are still on window, and the onload call below
+    // re-initialises the freshly injected content against the same DOM ids.
     for (var i = 0; i < scriptSources.length; i++) {
-      var src = scriptSources[i];
-      try {
-        (1, eval)(src);
-      } catch (e) {
-        var msg = (e && e.message) || String(e);
-        if (/redeclaration of/.test(msg)) {
-          // Already declared from a previous injection — non-fatal.
-          // The init function (window.onload) from the first injection
-          // is still on window and will be called below.
-          globalThis._Logger?.debug('[injectHtmlWithScripts] skipped redeclaration:', msg.slice(0, 100));
-        } else {
-          console.warn('[injectHtmlWithScripts] script error:', msg);
-        }
-      }
+      _runFragmentScript(scriptSources[i], 'inject:' + (container.id || 'anon') + ':' + i);
     }
 
     // Fire the onload handler so templates that use `window.onload`
@@ -2267,49 +2283,22 @@
         const oldScript = scripts[i];
         const src = oldScript.innerHTML || oldScript.textContent || '';
         if (!src) continue;
-        // Parse-only validation: `new Function(src)` throws SyntaxError
-        // without executing the body. Skipping a malformed fragment
-        // prevents a parse error from blocking the dialog open entirely
-        // and gives the caller a clean rejection to surface in a toast.
-        try { new Function(src); } catch (parseErr) {
-          console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
-          continue;
-        }
-        // Phase 33 PR-N3 — eval-preflight collision guard (broadened). The original PR-N2 patch handled only the `var X` Annex-B-3.4 collision (V8 runs `redeclaration of non-configurable global property X`); PR-N3 broadens the regex to also catch the parser-level `redeclaration of const|let|class|function X` variants V8 throws when a top-level binding already lives in the global lexical environment — the variant that surfaced for this user as `redeclaration of const spinner` after Dialog.html strip-then-FragmentLoader.refetch ran the same logic-tuner script body twice. The 3
-        // JS-only fragments (
-        // map-view's inline scripts) are loaded TWICE in the page's
-        // lifecycle: once via Dialog.html's `<?!= include() ?>`
-        // scriptlet at page load, and once via
-        // FragmentLoader.execScripts('xxx') on first user click.
-        // Both copies declare the same top-level `var X = ...` (the
-        // Phase 12 fix unified `let` → `var` to permit redeclaration,
-        // but at some point between the two runs the global binding
-        // has been upgraded to non-configurable — via either a
-        // fragment-tag attribute upgrade to `type="module"` (whose
-        // top-level `var` lands on globalThis as non-configurable per
-        // ESM spec) or an intervening `Object.defineProperty(window,
-        // 'X', { configurable: false })` call). When the second
-        // copy's `var X = null` hits the resulting non-configurable
-        // globalThis binding, V8/SpiderMonkey throw `SyntaxError:
-        // redeclaration of non-configurable global property
-        // cachedLogicHtml` (last observed variant on the 3
-        // top-level vars: `cachedLogicHtml` / `cachedMasterGearList` /
-        // `cachedRichGearLibrary` — see Component_LogicTuner.html:46).
-        //
-        // The throw happens at script-tag execution time which is
-        // **uncaught by surrounding try/catch** — only `window.onerror`
-        // sees it (the user's stacktrace ended at `<anonymous>
-        // injectedScript:1` with no enclosing catch). The only way to
-        // catch it pre-emptively is to evaluate the body via indirect
-        // `(1, eval)(src)` OURSELVES: indirect eval runs in the GLOBAL
-        // scope (Annex B ClassicScript), so a `var X` redeclaration
-        // hits the same SyntaxError, but unwinding through OUR
-        // try/catch lets us cleanly skip that block (the other copy
-        // already bound it). External scripts (`src=` attr) keep the
-        // original browser-fetch path because indirect eval can't
-        // fetch URLs across realms. Our 3 JS-only fragments have
-        // all-inlined `<script>` tags, so this is the canonical
-        // execution path for them today.
+        // No Function-constructor parse preflight: it is an eval-family call,
+        // so under the production CSP it raised EvalError and every fragment
+        // script was dropped as "malformed". The runner below parses and
+        // executes in one step; a genuinely malformed block reports through
+        // window.onerror instead of being rejected up front.
+        // The JS-only fragments (map-view's inline scripts) are loaded TWICE in
+        // the page's lifecycle: once via Dialog.html's `<?!= include() ?>`
+        // scriptlet at page load, and once here on first user click. Running the
+        // same body a second time throws `redeclaration of const|let|class|
+        // function|var X` (uncaught — it is a parse failure of the script, so no
+        // surrounding try/catch sees it). _runFragmentScript keeps that guard by
+        // recording the body it last ran per fragment slot and skipping an exact
+        // repeat; the first run's globals stay on window and the opener's
+        // `loadGearLogicManager()` / `loadAllGearManager()` still reach them.
+        // External scripts (`src=` attr) keep the browser-fetch path, where the
+        // repro is not possible.
         const isExternalScript = !!oldScript.src;
         if (isExternalScript) {
           // External path: unchanged from prior behavior. Browser
@@ -2321,50 +2310,13 @@
           document.body.appendChild(newScript);
           continue;
         }
-        // INDIRECT-EVAL execution with collision guard. Catches the
-        // specific SyntaxError class that the prior document.body.
-        // appendChild path surfaced as an uncaught crash
-        // (injectedScript:1).
-        let collision = false;
-        try {
-          // Indirect eval `(1, eval)(src)` forces global-scope eval
-          // (vs direct `eval(src)` which would run inside this
-          // enclosing FragmentLoader method's scope — useless for
-          // testing global-scope redeclaration). When `src` declares
-          // top-level vars, V8 hits the same Annex B.3.4
-          // CreateGlobalVarBinding path we'd hit via document.body.
-          // appendChild, throws the same SyntaxError, and our
-          // try/catch intercepts BEFORE the crash can land on
-          // `injectedScript:1`.
-          (1, eval)(src);
-        } catch (evalErr) {
-          const msg = (evalErr && evalErr.message) || String(evalErr);
-          if (/redeclaration of (?:non-configurable global property|const|let|class|function|var)\b(?:\s+\w+)?/i.test(msg)) {
-            // The other copy (Dialog.html's include OR an earlier
-            // FragmentLoader run) already bound this global; the
-            // fragment's function/var declarations from the first
-            // run are still on globalThis and reachable from
-            // loadGearLogicManager() / loadAllGearManager() below.
-            // Skip this script block — continuing would re-execute
-            // the body for nothing and risk duplicate side-effects
-            // (addEventListener double-fires, RPC double-fires).
-            collision = true;
-            if (!window.__flRedeclarationSkippedLogged) {
-              window.__flRedeclarationSkippedLogged = true;
-              globalThis._Logger?.debug('[FragmentLoader] PR-N3: skipped script block whose top-level binding (const|let|class|function|var|non-configurable global) redeclares an existing global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
-            }
-          } else {
-            // Semantic errors propagate so the calling opener's catch can
-            // surface them via toast — same contract as before the patch.
-            throw evalErr;
-          }
-        }
-        if (collision) continue;
-        // Eval already executed the body. Skip the redundant
-        // document.body.appendChild step that would *re-execute* the
-        // same statements and double-bind event listeners / repeat
-        // fetches. Track the executed-script count via the existing
-        // _executedScripts Set (added below, post-loop).
+        // Inline body: run it through the shared runner — a real <script>
+        // element, which the production CSP allows via 'unsafe-inline'. The old
+        // indirect-eval call needed 'unsafe-eval', which production does not
+        // ship, so every script here raised EvalError and was skipped as
+        // "malformed". A script that throws now surfaces through window.onerror
+        // rather than propagating to the opener's catch.
+        _runFragmentScript(src, 'frag:' + fragmentId + ':' + i);
       }
       this._executedScripts.add(fragmentId);
 
@@ -2425,11 +2377,10 @@
         const oldScript = scripts[i];
         const src = oldScript.innerHTML || oldScript.textContent || '';
         if (!src) continue;
-        try { new Function(src); } catch (parseErr) {
-          console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
-          if (oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
-          continue;
-        }
+        // No Function-constructor parse preflight here either — see
+        // _execScriptsImpl. Under the production CSP it threw EvalError and
+        // this loop skipped EVERY script, so the map modal mounted with dead
+        // markup. The <script> element below parses and runs the body itself.
         const newScript = document.createElement('script');
         Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
         newScript.appendChild(document.createTextNode(src));

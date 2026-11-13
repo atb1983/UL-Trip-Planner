@@ -11,6 +11,36 @@ pre-existing edits (`proposal/styles/theme.css`,
 
 ---
 
+## 0. Remediation status (same day)
+
+The High findings and the two Medium ones that were cheap and independent were
+fixed in the same working session. What each fix actually changes, so a later
+reader can tell a fix from a claim:
+
+| # | Status | What changed |
+|---|---|---|
+| F-1 | **Fixed** | `src/controllers/ModalsController.html` no longer calls `eval`/`new Function`: both fragment loaders execute through a real `<script>` element (allowed by the shipped `'unsafe-inline'`) via one `_runFragmentScript` helper, and the redeclaration guard became a run registry — an identical body is executed once instead of run-and-unwound. The production CSP keeps its no-`'unsafe-eval'` promise, and the promise is now true. |
+| F-2 | **Fixed** | `compression()` mounted first in `server/bootstrap/middleware.mjs`, so the shell, static mounts and API responses are gzipped/brotli'd. `compression` is now a declared dependency. No SSE/streaming route exists to be harmed by it (checked). |
+| F-3 | **Fixed** | New `sessionEpoch` counter on the User schema, copied into the serialized session and re-checked in `passport.deserializeUser`. Both password paths bump it, so every other session is treated as removed; the change-password route re-stamps its own session so the browser that made the change stays signed in. Sessions minted before this change carry no epoch and read as `0`, which is every account's starting value — existing sign-ins survive the deploy. |
+| F-4 | **Fixed** | `globalThis.recentLocations` is gone. The list travels on the AsyncLocalStorage user context (`currentUser.recentLocations`) and `Component_Inspiration` reads it through `getCurrentUser()`. |
+| F-5 | **Fixed** | One `User.findById` per RPC instead of two, built from the union of the opt-in fields the method needs, and `recentLocations` is fetched only for the two inspiration methods. |
+| F-6 | **Partly fixed** | Body parsers moved behind `passport.session()`. An unauthenticated `POST /api/rpc` now reaches no JSON parser at all (the 401 comes from the route guard); the 5 MB limit applies only to a signed-in caller. For a signed-in caller the parse still precedes the RPC rate limiter — bounded by the 5 MB cap, and left as is because reordering against `ensureAuthenticated` (declared later in `server.js`) would spread the change further than the risk warrants. |
+| F-7 | **Fixed** | `rateLimits.loginAccount` — a per-account bucket keyed on the normalized address, applied beside the existing per-IP limiter on `/api/auth/login`. |
+| F-9 | **Fixed** | `BaseWidget.container` escapes `opts.onclick` before it enters the attribute. Note the option has no callers; the escape is the contract, not a new licence to pass user data (AGENTS.md §3.6). |
+| F-8, F-10–F-19 | Open | Untouched by this pass. F-8 (`'unsafe-inline'` + `innerHTML` sinks) is the largest remaining item and needs the nonce/template work described in `server/security-baseline.js`. |
+
+Verification for the above: `npm run lint` clean; the security, CSRF, rate-limit,
+passport and auth suites pass; `npm run build` succeeds and
+`check:public-freshness` reports no pending rebuild. `npm test` still exits
+non-zero on six files that are unmodified in this tree
+(`js/shared-modal/core.tests.js`, `js/i18n-dict.tests.js`, `js/api.service.tests.js`,
+`js/trip-dialed-storage.tests.js` and two `js/views/trip-designer/*.tests.js`) —
+those failures pre-date this work and belong to concurrent edits in that
+directory, not to any file listed above. `npm run audit:global-ownership` also
+fails, on three weather globals written by unmodified files; also pre-existing.
+
+---
+
 ## 1. Executive summary
 
 The security architecture is substantially better than a typical app of this
