@@ -10,12 +10,12 @@ const panelSrc = fs.readFileSync(panelPath, 'utf8');
 const dictSrc = fs.readFileSync(dictPath, 'utf8');
 const cssSrc = fs.readFileSync(path.join(__dirname, 'CelestialOutlookPanel.css'), 'utf8');
 
-// The Group by control is rendered in the overflow menu. Type is the
-// default for new users while Month and None remain selectable.
+// The Group by control is rendered in the overflow menu. None is the
+// default for a simpler first view while Month and Type remain selectable.
 assert.match(panelSrc, /function _getCelGroupMode\(\)[\s\S]+?val === 'month'[\s\S]+?val === 'type'[\s\S]+?val === 'none'/,
   'group mode accepts the persisted month/type/none values');
-assert.match(panelSrc, /function _getCelGroupMode\(\)[\s\S]+?return 'type';/,
-  'group mode defaults to Type for new users (no persisted preference)');
+assert.match(panelSrc, /function _getCelGroupMode\(\)[\s\S]+?return 'none';/,
+  'group mode defaults to None for new users (simpler first view)');
 assert.match(panelSrc, /function _buildCelGroupButtons\(S\)[\s\S]+?data-group-mode="' \+ options\[g\]\.id/,
   'overflow menu renders data-group-mode controls');
 assert.match(panelSrc, /id="cel-group-row"[\s\S]+?_buildCelGroupButtons\(S\)/,
@@ -92,25 +92,25 @@ assert.ok(!/nextEvent: nextEv \? \{/.test(panelSrc),
   'hero no longer renders its own next-event spotlight (moved to the card)');
 assert.match(panelSrc, /class=\"cel-solar-context\"/,
   'solar-context card still exists as the combined current+next surface');
-assert.match(panelSrc, /cel-solar-context-current[\s\S]+?panel\.celestial\.objectsTonight/,
-  'card hosts the current Tonight summary row with the all-category object count');
+assert.match(panelSrc, /cel-solar-context-summary-toggle[\s\S]+?panel\.celestial\.objectsTonight/,
+  'card hosts the collapsible Tonight summary with the all-category object count');
 assert.match(panelSrc, /cel-hero-spotlight cel-solar-context-next[\s\S]+?cel-hero-countdown/,
   'card hosts the next-event spotlight with its countdown');
-assert.match(panelSrc, /cel-solar-context-current[\s\S]+?cel-hero-spotlight cel-solar-context-next/,
-  'current row renders above the next-event spotlight in one card');
+assert.match(panelSrc, /cel-solar-context-summary-toggle[\s\S]+?cel-solar-context-body[\s\S]+?cel-hero-spotlight cel-solar-context-next/,
+  'summary renders above the next-event spotlight body in one collapsible card');
 // User request (2026-08): the solar-context card moved ABOVE the search
 // toolbar (it used to render below it). Lock the new order so a future
 // reorder doesn't silently regress the layout.
 assert.match(panelSrc, /close cel-hero-zone[\s\S]+?class=\"cel-solar-context\"[\s\S]+?class=\"cel-full-toolbar\"/,
   'solar-context renders above the full toolbar (right after the hero)');
-assert.match(cssSrc, /\.cel-solar-context\s*\{[\s\S]+?flex-direction: column/,
-  'solar-context card stacks current+next vertically');
+assert.match(cssSrc, /\.cel-solar-context-body\s*\{[\s\S]+?flex-direction: column/,
+  'solar-context body stacks current+next vertically');
 assert.ok(!cssSrc.includes('.cel-solar-context-toggle {'),
   'the removed Show details toggle carries no residual CSS');
 // Consolidation (user request 2026-09): the deep-sky "Visible Tonight" block
 // moved out of its own tall banner and into the solar-context card as a
 // collapsed-by-default disclosure, so tonight's sky reads as one section.
-assert.match(panelSrc, /var tonightHtml = _celestialPanelTonightHtml\(tonightTargets, S\);[\s\S]+?class="cel-solar-context"[\s\S]+?\+ tonightHtml[\s\S]+?<\/section>/,
+assert.match(panelSrc, /var tonightHtml = _celestialPanelTonightHtml\(tonightTargets, S\);[\s\S]+?class="cel-solar-context"[\s\S]+?\+ tonightHtml[\s\S]+?<\/details>/,
   'the Visible Tonight block is nested inside the consolidated solar-context card');
 assert.equal((panelSrc.match(/html \+= _celestialPanelTonightHtml\(/g) || []).length, 0,
   'the tonight block no longer renders as a standalone banner below the toolbar');
@@ -235,7 +235,7 @@ assert.ok(dictSrc.includes("'panel.celestial.starlinkSummary'"),
   'collapsed Starlink summary label exists in the i18n dictionary');
 // Starlink is part of the consolidated current/next card, not a standalone
 // tall block above the filter chips (user request: one sky section).
-assert.match(panelSrc, /<section class="cel-solar-context"[\s\S]+?starlinkMountHtml[\s\S]+?<\/section>/,
+assert.match(panelSrc, /<details class="cel-solar-context"[\s\S]+?starlinkMountHtml[\s\S]+?<\/details>/,
   'Starlink placeholder nests inside the consolidated solar-context section');
 assert.match(panelSrc, /'<details class="cel-starlink-section">'[\s\S]+?cel-starlink-toggle[\s\S]+?<\/details>'/,
   'Starlink fleet renders as a collapsed native disclosure');
