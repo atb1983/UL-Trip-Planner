@@ -1713,7 +1713,7 @@ var AT_HERO_TEMPLATE = `
   <div class="at-wrap-hub" id="at-wrap-hub" hidden aria-label="Expedition wrap actions" data-i18n-aria-label="at.wrapHub.aria">
     <div class="at-wrap-hub-header">
       <div class="at-wrap-header-info">
-        <span class="at-wrap-trophy-icon" aria-hidden="true">🏆</span>
+        <span class="at-wrap-trophy-icon" aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgTrophy) || '🏆') + '</span>
         <div class="at-wrap-header-text">
           <strong data-bind="at-wrap-hub-title" data-i18n="wrapHub.title">Expedition Finished — Wrap Checklist</strong>
         </div>

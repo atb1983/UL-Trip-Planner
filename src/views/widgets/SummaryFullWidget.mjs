@@ -838,6 +838,8 @@ function _sfwTripKm(rec, fallback) {
     var startedD = _parseStamp(cs.mission_deployed_at);
     var finishedD = _parseStamp(cs.mission_completed_at);
     var timelineRows = '';
+    var _sfIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+    var _sfIcon = function (svg, fallback) { return svg || fallback || ''; };
     if (startedD) {
       var elapsedSec = 0;
       if (finishedD && finishedD.getTime() >= startedD.getTime()) {
@@ -845,12 +847,12 @@ function _sfwTripKm(rec, fallback) {
       } else {
         elapsedSec = Math.max(0, Math.floor((Date.now() - startedD.getTime()) / 1000));
       }
-      timelineRows = '<div class="sf-row"><span class="k">🕐 ' + _t('widget.tripStats.started', 'Started') + '</span><span class="v">' + _esc(_fmtStamp(startedD)) + '</span></div>' +
-        (finishedD ? '<div class="sf-row"><span class="k">🏁 ' + _t('widget.tripStats.finished', 'Finished') + '</span><span class="v">' + _esc(_fmtStamp(finishedD)) + '</span></div>' : '') +
+      timelineRows = '<div class="sf-row"><span class="k">' + _sfIcon(_sfIcons.svgPlay, '🕐') + ' ' + _t('widget.tripStats.started', 'Started') + '</span><span class="v">' + _esc(_fmtStamp(startedD)) + '</span></div>' +
+        (finishedD ? '<div class="sf-row"><span class="k">' + _sfIcon(_sfIcons.svgFlag, '🏁') + ' ' + _t('widget.tripStats.finished', 'Finished') + '</span><span class="v">' + _esc(_fmtStamp(finishedD)) + '</span></div>' : '') +
         // A sub-minute elapsed is not a fact worth a row: "Elapsed 0m" beside a
         // 2h planned duration reads as a contradiction (user report), and a trip
         // that started and finished inside the same minute has nothing to add.
-        (elapsedSec >= 60 ? '<div class="sf-row"><span class="k">⏳ ' + _t('widget.tripStats.elapsed', 'Elapsed') + '</span><span class="v">' + _esc(_fmtElapsed(elapsedSec)) + '</span></div>' : '');
+        (elapsedSec >= 60 ? '<div class="sf-row"><span class="k">' + _sfIcon(_sfIcons.svgClock, '⏳') + ' ' + _t('widget.tripStats.elapsed', 'Elapsed') + '</span><span class="v">' + _esc(_fmtElapsed(elapsedSec)) + '</span></div>' : '');
     }
 
     // Build rows only for available data
@@ -859,7 +861,7 @@ function _sfwTripKm(rec, fallback) {
     if (descent !== '--') rows.push('<div class="sf-row"><span class="k">⬇️ ' + _t('widget.tripStats.totalDescent', 'Total descent') + '</span><span class="v">' + _esc(descent) + '</span></div>');
     // "Planned duration", because the timeline's Elapsed row is the ACTUAL
     // one — the same word for both made the pair read as a contradiction.
-    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">⏱ ' + _t('widget.tripStats.plannedDuration', 'Planned duration') + '</span><span class="v">' + _esc(durStr) + '</span></div>');
+    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">' + _sfIcon(_sfIcons.svgClock, '⏱') + ' ' + _t('widget.tripStats.plannedDuration', 'Planned duration') + '</span><span class="v">' + _esc(durStr) + '</span></div>');
     if (nights !== null && nights > 0) rows.push('<div class="sf-row"><span class="k">🏕️ ' + _t('widget.tripStats.camps', 'Camps') + '</span><span class="v">' + _esc(camps) + '</span></div>');
     if (pace !== '--') rows.push('<div class="sf-row"><span class="k">🔥 ' + _t('widget.tripStats.avgPace', 'Avg pace') + '</span><span class="v">' + _esc(pace) + '</span></div>');
     if (water !== '--') rows.push('<div class="sf-row"><span class="k">💧 ' + _t('widget.tripStats.waterConsumed', 'Water consumed') + '</span><span class="v">' + _esc(water) + '</span></div>');
