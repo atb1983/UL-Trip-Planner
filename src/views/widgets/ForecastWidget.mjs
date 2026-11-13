@@ -200,7 +200,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // tint keeps the accent hue and the text stays the bright primary — the
     // weight and the halo are what come down.
     + '.fc-mode-btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent,#06b6d4) 22%,transparent);color:var(--text-primary,#f8fafc);font-weight:800;box-shadow:0 1px 2px rgba(6,182,212,0.16);}'
-    + '.fc-today-view{display:none;flex-direction:column;gap:7px;}'
+    + '.fc-today-view{display:none;flex-direction:column;gap:7px;min-width:0;}'
     + '.fc-today-view.active{display:flex;}'
     + '.fc-5day-view{display:none;flex-direction:column;gap:0;}'
     + '.fc-5day-view.active{display:flex;}'
@@ -218,8 +218,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // outranks the base .fc-today-tel-card .tel-val color (same pattern as
     // the day-card fc-grade-* classes, which are defined later in the sheet).
     + '.fc-today-tel-card .tel-val.fc-grade-freezing{color:#93c5fd}.fc-today-tel-card .tel-val.fc-grade-cold{color:#67e8f9}.fc-today-tel-card .tel-val.fc-grade-mild{color:#6ee7b7}.fc-today-tel-card .tel-val.fc-grade-warm{color:#ffffff}.fc-today-tel-card .tel-val.fc-grade-hot{color:#facc15}.fc-today-tel-card .tel-val.fc-grade-warn{color:#fb923c}.fc-today-tel-card .tel-val.fc-grade-severe{color:#ef4444}.fc-today-tel-card .tel-val.fc-grade-extreme{color:#dc2626}'
-    + '.fc-today-hourly{display:flex;flex-direction:column;gap:5px;margin-bottom:4px;}'
-    + '.fc-hourly-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--font-mono,monospace);font-weight:800;font-size:9px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;padding:0 2px;}'
+    + '.fc-today-hourly{display:flex;flex-direction:column;gap:5px;margin-bottom:4px;min-width:0;max-width:100%;}'
+    + '.fc-hourly-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--font-mono,monospace);font-weight:800;font-size:9px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;padding:0 2px;min-width:0;}'
     // Fold toggle (user request): the title row folds the hourly strip away,
     // persisted under td_fc_hourly_fold — same idiom as Forecast Detail's
     // module shells (button carries the title, chevron rotates -90° when
@@ -231,9 +231,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-hourly-chev{font-size:9px;line-height:1;color:#8494a8;transition:transform 0.18s ease;}'
     + '.fc-hourly-fold:hover .fc-hourly-chev{color:var(--text-accent,#22d3ee);}'
     + '.fc-hourly-fold[aria-expanded="false"] .fc-hourly-chev{transform:rotate(-90deg);}'
-    + '.fc-hourly-wrap{position:relative;display:flex;align-items:center;min-width:0;}'
+    + '.fc-hourly-wrap{position:relative;display:flex;align-items:center;min-width:0;width:100%;max-width:100%;}'
     + '.fc-hourly-wrap[hidden]{display:none;}'
-    + '.fc-hourly-scroll{display:flex;gap:5px;overflow-x:auto;padding:2px 1px 6px;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth;width:100%;}'
+    + '.fc-hourly-scroll{display:flex;gap:5px;overflow-x:auto;padding:2px 1px 6px;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth;width:100%;min-width:0;max-width:100%;}'
     + '.fc-hourly-scroll::-webkit-scrollbar{display:none;}'
     // margin:0 + full padding reset — neutralize the legacy unscoped
     // _forms.css `button { margin-top:25px; padding:20px }` leak (AGENTS.md
