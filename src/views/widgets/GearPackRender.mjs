@@ -1762,8 +1762,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
             '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? _gprT('widget.gearpack.packedLeft','{packed} packed · {left} left').replace('{packed}', String(catPacked)).replace('{left}', String(leftCount)) : totalDisplayCount + ' ' + _gprT(totalDisplayCount === 1 ? 'widget.gearpack.item' : 'widget.gearpack.items', totalDisplayCount === 1 ? 'item' : 'items')) + '</span></span>' +
           '<div class="gp-gright">' +
-            (totalDisplayCount > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '"><span aria-hidden="true">" + svg_box + "</span> ' + _esc(_gprT(allDone ? 'widget.gearpack.unpackAll' : 'widget.gearpack.packAll', allDone ? 'Unpack all' : 'Pack all')) + '</span>' : '') +
-            '<span class="gp-add-icon" data-gp-focus-qa title="' + _esc(_gprT('widget.gearpack.addItem','Add item')) + '" role="button" aria-label="' + _esc(_gprT('widget.gearpack.addItemTo','Add item to {name}').replace('{name}', catLabel)) + '"><span aria-hidden="true">" + svg_plus + "</span></span>' +
+            (totalDisplayCount > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>' + '</span> ' + _esc(_gprT(allDone ? 'widget.gearpack.unpackAll' : 'widget.gearpack.packAll', allDone ? 'Unpack all' : 'Pack all')) + '</span>' : '') +
+            '<span class="gp-add-icon" data-gp-focus-qa title="' + _esc(_gprT('widget.gearpack.addItem','Add item')) + '" role="button" aria-label="' + _esc(_gprT('widget.gearpack.addItemTo','Add item to {name}').replace('{name}', catLabel)) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>' + '</span></span>' +
             '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
           '</div>' +
         '</div>' +
@@ -2412,7 +2412,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // elements to your gear pack directly without gear closet"): type to
         // SEARCH your closet, or type a NEW name to pack it directly as a
         // not-in-closet placeholder — the placeholder says both.
-        '<span class="gp-qa-icon" aria-hidden="true">" + svg_search + "</span>' +
+        '<span class="gp-qa-icon" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>' + '</span>' +
         // Context chip, INSIDE the field: when the search opens from a
         // sub-chip or a group ✕, a clearable chip shows the destination
         // category (+ sub) and filters the results to it; clicking it (or its
@@ -2422,7 +2422,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // Embedded clear ✕: absolutely positioned over the input's reserved
         // right padding (the canonical input reserves 40px), so it travels
         // with the search component instead of sitting between bar items.
-        '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">" + svg_x + "</button>' +
+        '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>' + '</button>' +
       '</div>' +
       // Trip-fit toggle (user request): the search field's OWN trailing pill —
       // the same control group, not a separate button beside it (user request:
@@ -2432,7 +2432,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       // GearKit.matchForBandActivity; OFF shows the whole closet. State lives in
       // the widget (td_gear_qa_relevance); this builder only ships the shell the
       // mount paints.
-      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="For this trip — only gear that fits this trip’s activity and temperature"><span class="gp-ui-ico" aria-hidden="true">" + svg_target + "</span> For this trip</button>' +
+      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="For this trip — only gear that fits this trip’s activity and temperature"><span class="gp-ui-ico" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>' + '</span> For this trip</button>' +
       '<div class="gp-qa-results" hidden>' +
         '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
       '</div>' +
@@ -2453,10 +2453,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     } catch (_) {}
     var html = '';
     if (closetOn) {
-      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="Open your full Gear Closet" aria-label="Open your full Gear Closet"><span aria-hidden="true">" + svg_box + "</span></button>';
+      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="Open your full Gear Closet" aria-label="Open your full Gear Closet"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>' + '</span></button>';
     }
     if (optimizerOn) {
-      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="Open the full Gear Optimizer matrix" aria-label="Open the full Gear Optimizer matrix"><span aria-hidden="true">" + svg_gear + "</span></button>';
+      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="Open the full Gear Optimizer matrix" aria-label="Open the full Gear Optimizer matrix"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"></path><path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 1 1-4 0v-.2a1 1 0 0 0-.7-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 1 1 0-4h.2a1 1 0 0 0 .9-.7 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2h.1a1 1 0 0 0 .6-.9V4a2 2 0 1 1 4 0v.2a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1v.1a1 1 0 0 0 .9.6H20a2 2 0 1 1 0 4h-.2a1 1 0 0 0-.9.6z"></path></svg>' + '</span></button>';
     }
     return html;
   }
