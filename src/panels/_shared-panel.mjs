@@ -1137,7 +1137,10 @@
     if (!cat) return '';
     // Known categories map to stable i18n keys; lowercase keys keep the
     // dict tidy and let unknown categories pass through unchanged.
-    var key = 'panel.category.' + String(cat).toLowerCase();
+    // `Other` is the RETIRED name of the generic bucket (renamed to `Location`
+    // 2026-11): places saved before the rename still carry it, so it resolves
+    // to the new key instead of falling through to the raw word.
+    var key = 'panel.category.' + String(cat).toLowerCase().replace(/^other$/, 'location');
     var val = t(key, cat);
     // t() returns fallback when unset — safe no-op for unknown categories.
     return val && val !== key ? val : cat;
@@ -1155,7 +1158,8 @@
 
   var CAT_EMOJI = {
     'Peak': '\u26f0\ufe0f', 'Lake': '\ud83c\udf0a', 'Camp': '\u26fa', 'Trail': '\ud83e\udd4e',
-    'Beach': '\ud83c\udfd6\ufe0f', 'Viewpoint': '\ud83d\udd2d', 'Desert': '\ud83c\udfdc\ufe0f', 'Other': '\ud83d\udccd'
+    'Beach': '\ud83c\udfd6\ufe0f', 'Viewpoint': '\ud83d\udd2d', 'Desert': '\ud83c\udfdc\ufe0f',
+    'Landmark': '\ud83c\udfdb\ufe0f', 'Location': '\ud83d\udccd'
   };
 
   var CAT_HERO = {
@@ -1166,7 +1170,8 @@
     'Beach':     'linear-gradient(135deg, rgba(6,182,212,0.25) 0%, rgba(99,102,241,0.10) 100%)',
     'Viewpoint': 'linear-gradient(135deg, rgba(99,102,241,0.25) 0%, rgba(139,92,246,0.10) 100%)',
     'Desert':    'linear-gradient(135deg, rgba(245,158,11,0.25) 0%, rgba(239,68,68,0.10) 100%)',
-    'Other':     'linear-gradient(135deg, rgba(100,116,139,0.25) 0%, rgba(148,163,184,0.10) 100%)'
+    'Landmark':  'linear-gradient(135deg, rgba(148,163,184,0.25) 0%, rgba(100,116,139,0.10) 100%)',
+    'Location':  'linear-gradient(135deg, rgba(100,116,139,0.25) 0%, rgba(148,163,184,0.10) 100%)'
   };
 
   var CAT_IMAGES = {
@@ -1206,14 +1211,18 @@
       'https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?w=600&h=400&fit=crop',
       'https://images.unsplash.com/photo-1547234935-80c7145ec969?w=600&h=400&fit=crop'
     ],
-    Other: [
+    Landmark: [
+      'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop'
+    ],
+    Location: [
       'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop',
       'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop',
       'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop'
     ]
   };
 
-  var SORTED_CATS = ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'].sort();
+  var SORTED_CATS = ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Landmark', 'Location'].sort();
   var ALL_CATS = ['All'].concat(SORTED_CATS);
 
   // ═══════════════════════════════════════════════════════════════════

@@ -71,6 +71,8 @@ const OTM_DETAIL_LIMIT = 20;  // details enrichments per scan (matches Overpass 
 // OpenTripMap `kinds` values are hierarchical (e.g. "natural,peaks").
 // Parent-level kinds work as query filters; the mapper below prefixes
 // each feature's full kinds string against the same taxonomy.
+import { typeFromKinds } from './discovery-type.mjs';
+
 const KIND_CATEGORY = [
   { prefix: 'natural',   category: 'nature' },
   { prefix: 'historic',  category: 'historic' },
@@ -207,6 +209,11 @@ function mapFeatureToItem(feature, categoryFilter) {
     lat: Number(lat),
     lon: Number(lon),
     category: assigned,
+    // The place's own type from the provider's `kinds` taxonomy (the leaf says
+    // "camp_sites" / "peaks" / "view_points"), mapped to the feed's vocabulary
+    // by the same module Overpass uses. Without it the client only ever saw
+    // the filter bucket and every specific place collapsed to "Other".
+    type: typeFromKinds(props.kinds) || 'Location',
     details: detailsFromKinds(props.kinds),
     wiki: (typeof props.wikipedia === 'string' && props.wikipedia.indexOf('http') === 0) ? props.wikipedia : '',
     // Provenance for the client: real POIs from a keyed provider, not a

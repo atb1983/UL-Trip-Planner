@@ -647,6 +647,8 @@ function selectTagsForCategory(category) {
  *  tagger ALSO marked it `tourism=attraction`) gets bumped to the
  *  "highest value" category by ordering.
  */
+import { typeFromTags } from './discovery-type.mjs';
+
 function categorizeElement(el) {
   const t = el.tags || {};
   // Nature first
@@ -956,7 +958,11 @@ async function _fetchWikipediaGeosearch(lat, lon, radius, lang, deadline) {
         lat: hit.lat,
         lon: hit.lon,
         category: 'landmark',
-        details: '📖 Wikipedia landmark',
+        // A Wikipedia geosearch hit is an ARTICLE near here, not a classified
+        // POI: the fallback knows a page exists, not that it is a landmark
+        // (user report: every fallback row read "Wikipedia landmark").
+        type: 'Location',
+        details: '📖 Wikipedia article',
         // The fallback is a different provider with a different answer (articles
         // in a 10 km disc, no POIs). The client says so rather than letting a
         // degraded scan pass for a normal one.
@@ -1038,6 +1044,12 @@ function mapElementToItem(el, category) {
     lon: Number(lon),
     // Lowercase for the dialog's cat === 'nature' / 'historic' / 'tourist' comparison.
     category: String(category || 'Landmark').toLowerCase(),
+    // THE PLACE'S OWN TYPE, from the tags that describe it (camp_site → Camp,
+    // natural=peak → Peak, historic=castle → Landmark …). `category` above is
+    // the FILTER bucket; this is what the spot IS, so the feed stops painting
+    // every campsite and monument as "Other" (user report 2026-11-13).
+    // `Location` is the honest bucket for tags that classify nothing.
+    type: typeFromTags(el.tags) || 'Location',
     details,
     wiki,
     // Provenance, so a surface can tell a real POI scan from a degraded one

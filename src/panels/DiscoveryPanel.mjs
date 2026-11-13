@@ -37,7 +37,7 @@
   var _CATS = (window._sharedPanel && window._sharedPanel.categories) || null;
   var CAT_EMOJI = (_CATS && _CATS.CAT_EMOJI) || {
     'Peak': '⛰️', 'Lake': '🌊', 'Camp': '⛺', 'Trail': '🥾',
-    'Beach': '🏖️', 'Viewpoint': '🔭', 'Desert': '🏜️', 'Other': '📍'
+    'Beach': '🏖️', 'Viewpoint': '🔭', 'Desert': '🏜️', 'Landmark': '🏛️', 'Location': '📍'
   };
 
   var CAT_HERO = (_CATS && _CATS.CAT_HERO) || {
@@ -48,10 +48,11 @@
     'Beach':     'linear-gradient(135deg, rgba(6,182,212,0.25) 0%, rgba(99,102,241,0.10) 100%)',
     'Viewpoint': 'linear-gradient(135deg, rgba(99,102,241,0.25) 0%, rgba(139,92,246,0.10) 100%)',
     'Desert':    'linear-gradient(135deg, rgba(245,158,11,0.25) 0%, rgba(239,68,68,0.10) 100%)',
-    'Other':     'linear-gradient(135deg, rgba(100,116,139,0.25) 0%, rgba(148,163,184,0.10) 100%)'
+    'Landmark':  'linear-gradient(135deg, rgba(148,163,184,0.25) 0%, rgba(100,116,139,0.10) 100%)',
+    'Location':  'linear-gradient(135deg, rgba(100,116,139,0.25) 0%, rgba(148,163,184,0.10) 100%)'
   };
 
-  var SORTED_CATS = (_CATS && _CATS.SORTED_CATS) || ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'].sort();
+  var SORTED_CATS = (_CATS && _CATS.SORTED_CATS) || ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Landmark', 'Location'].sort();
 
   // Curated Unsplash photo URLs per category — used as fallback when no
   // explicit image is set. Each category gets 3–4 landscape photos at
@@ -105,7 +106,7 @@
    *  always gets the same photo, but locations within a category
    *  get different photos. */
   function _catImage(category, idx) {
-    var pool = CAT_IMAGES[category] || CAT_IMAGES['Other'];
+    var pool = CAT_IMAGES[category] || CAT_IMAGES['Location'];
     return pool[idx % pool.length];
   }
 
@@ -385,7 +386,7 @@
       arr.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
     } else if (sortOrder === 'cat') {
       arr.sort(function (a, b) {
-        var c = (a.category || 'Other').localeCompare(b.category || 'Other');
+        var c = (a.category || 'Location').localeCompare(b.category || 'Location');
         if (c !== 0) return c;
         return (a.name || '').localeCompare(b.name || '');
       });
@@ -415,7 +416,7 @@
     var home = _readHomeLocation();
     for (var i = 0; i < places.length; i++) {
       var p = places[i];
-      if (!p.category) p.category = 'Other';
+      if (!p.category || p.category === 'Other') p.category = 'Location';
       if (home.lat != null && home.lon != null && p.lat != null && p.lon != null) {
         p.dist = _haversine(home.lat, home.lon, p.lat, p.lon);
       }
@@ -589,7 +590,22 @@
    *  Returns { places, added } — the merged feed (NOT yet persisted) and the
    *  count of genuinely new spots. */
   function _mergeLandmarks(landmarks) {
-    var catMap = { nature: 'Trail', tourist: 'Other', historic: 'Viewpoint', landmark: 'Other' };
+    // The coarse bucket the providers also send is only a FALLBACK: the scan's
+    // precise type (`lm.type`) is what the feed paints, so a campsite reads
+    // Camp and a castle reads Landmark instead of both reading Other.
+    var catMap = { nature: 'Trail', historic: 'Landmark', tourist: 'Landmark', landmark: 'Landmark' };
+    // Local (not module-level) because the suite extracts this function alone
+    // from the source to test the merge contract: a helper defined beside it
+    // would not exist in that slice, and the merge would throw there while
+    // working in the browser — the worst kind of green test.
+    function knownCat(value) {
+      if (!value) return '';
+      var want = String(value).trim().toLowerCase();
+      for (var ci = 0; ci < SORTED_CATS.length; ci++) {
+        if (SORTED_CATS[ci].toLowerCase() === want) return SORTED_CATS[ci];
+      }
+      return '';
+    }
     var seen = {};
     var dismissed = _readDismissed();
     var merged = _readPlaces();
@@ -608,7 +624,13 @@
       if (dismissed[approxKey]) continue;  // deleted by the user — never re-add
       if (seen[approxKey]) continue;
       seen[approxKey] = true;
-      var cat = catMap[lm.category] || 'Other';
+      // THE PROVIDER'S OWN TYPE WINS (user report 2026-11-13: a campsite and a
+      // monument both landed in the generic bucket while the scan had said
+      // exactly what each one was). `lm.type` is the provider's precise answer
+      // (server/discovery-type.mjs); the coarse bucket is the fallback for a
+      // provider that did not state one, and `Location` is the honest bucket
+      // when nothing classified the place — it is what "Other" was renamed to.
+      var cat = knownCat(lm.type) || catMap[lm.category] || 'Location';
       var descTxt = lm.desc || lm.details || '';
       var hasEnrichedImg = lm.image && String(lm.image).indexOf('http') === 0;
       var existing = existingMap[approxKey];
@@ -705,7 +727,7 @@
         '<div class="panel-featured-ico' + (fHasImg ? ' panel-featured-ico-img' : '') + '"' + fIcoStyle + '>' + (fHasImg ? '' : feIco) + '</div>' +
         '<div class="panel-featured-body">' +
           '<div class="panel-featured-name">' + _esc(p.name) + '</div>' +
-          '<div class="panel-featured-cat">' + _esc(p.region || _catLabel(p.category || 'Other')) + '</div>' +
+          '<div class="panel-featured-cat">' + _esc(p.region || _catLabel(p.category || 'Location')) + '</div>' +
         '</div>' +
         '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm disc-plan-btn-condensed" data-lat="' + (p.lat || '') + '" data-lon="' + (p.lon || '') + '" data-name="' + _esc(p.name) + '" aria-label="' + _esc(_discT('panel.discovery.planTo', 'Plan trip to')) + ' ' + _esc(p.name) + '" title="' + _esc(_discT('panel.discovery.planTo', 'Plan trip to')) + '"><span aria-hidden="true">→</span></button>' +
         '<div class="panel-featured-dist">' + (p.dist != null ? _esc(p.dist + ' km') : '') + '</div>' +
@@ -764,7 +786,7 @@
     var visiblePlaces = places || [];
     var counts = {};
     for (var i = 0; i < visiblePlaces.length; i++) {
-      var cat = visiblePlaces[i].category || 'Other';
+      var cat = visiblePlaces[i].category || 'Location';
       counts[cat] = (counts[cat] || 0) + 1;
     }
     var total = visiblePlaces.length;
@@ -827,7 +849,7 @@
     return S.buildCardWrapper({
       idx: idx,
       itemId: p.id,
-      category: p.category || 'Other',
+      category: p.category || 'Location',
       imageUrl: imgSrc,
       fallbackEmoji: ico,
       distance: p.dist,
@@ -850,14 +872,14 @@
     var thumbStyle = hasImg ? ' style="background-image:url(\'' + _escUrl(imgSrc) + '\')"' : '';
     var thumbContent = hasImg ? '' : ico;
 
-    return '<tr class="disc-card-item" data-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-dist="' + _distAttr(p) + '" data-saved="' + (p.saved ? '1' : '0') + '" data-photo="' + (p.image ? '1' : '0') + '" data-id="' + (p.id || '') + '">' +
+    return '<tr class="disc-card-item" data-idx="' + idx + '" data-cat="' + (p.category || 'Location') + '" data-dist="' + _distAttr(p) + '" data-saved="' + (p.saved ? '1' : '0') + '" data-photo="' + (p.image ? '1' : '0') + '" data-id="' + (p.id || '') + '">' +
       '<td class="disc-row-cb"><div class="panel-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="' + _discT('panel.discovery.selectItem', 'Select') + ' ' + _esc(p.name) + '"></div></td>' +
       '<td><div class="disc-table-cell">' +
         '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
         '<div><div class="disc-table-name">' + _esc(p.name) + '</div>' +
           '<div class="disc-table-meta">' + _esc((p.desc || '').slice(0, 60)) + '</div>' +
         '</div></td>' +
-      '<td><span class="disc-table-cat">' + ico + ' ' + _esc(_catLabel(p.category || 'Other')) + '</span></td>' +
+      '<td><span class="disc-table-cat">' + ico + ' ' + _esc(_catLabel(p.category || 'Location')) + '</span></td>' +
       '<td><div class="disc-table-dist">' + (p.dist != null ? p.dist + ' km' : '—') + '</div></td>' +
       '<td>' + (p.saved ? '<span class="disc-table-saved-icon" aria-label="' + _discT('panel.discovery.savedToFav', 'Saved to favourites') + '">⭐</span>' : '—') + '</td>' +
     '</tr>';
@@ -885,7 +907,7 @@
         return ((b.saved ? 1 : 0) - (a.saved ? 1 : 0)) * mul;
       }
       if (col === 'category') {
-        return ((a.category || 'Other') || '').localeCompare((b.category || 'Other') || '') * mul;
+        return ((a.category || 'Location') || '').localeCompare((b.category || 'Location') || '') * mul;
       }
       return ((a.name || '') || '').localeCompare((b.name || '') || '') * mul;
     };
@@ -1019,7 +1041,7 @@
       var groups = {};
       var groupOrder = [];
       for (var gi = 0; gi < places.length; gi++) {
-        var cat = places[gi].category || 'Other';
+        var cat = places[gi].category || 'Location';
         if (!groups[cat]) { groups[cat] = []; groupOrder.push(cat); }
         groups[cat].push(places[gi]);
       }
@@ -1049,7 +1071,7 @@
       var tGroups = {};
       var tGroupOrder = [];
       for (var tgi = 0; tgi < tablePlaces.length; tgi++) {
-        var tCat = tablePlaces[tgi].category || 'Other';
+        var tCat = tablePlaces[tgi].category || 'Location';
         if (!tGroups[tCat]) { tGroups[tCat] = []; tGroupOrder.push(tCat); }
         tGroups[tCat].push(tablePlaces[tgi]);
       }
@@ -1123,7 +1145,7 @@
       : _discT('panel.discovery.subEdit', 'Update location details, notes, or category.');
 
     var catOptions = '';
-    var selectedCat = place.category && SORTED_CATS.indexOf(place.category) >= 0 ? place.category : 'Other';
+    var selectedCat = place.category && SORTED_CATS.indexOf(place.category) >= 0 ? place.category : 'Location';
     for (var c = 0; c < SORTED_CATS.length; c++) {
       catOptions += '<option value="' + SORTED_CATS[c] + '"' + (selectedCat === SORTED_CATS[c] ? ' selected' : '') + '>' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + _esc(_catLabel(SORTED_CATS[c])) + '</option>';
     }
@@ -1132,7 +1154,7 @@
     var hasImage = place.image && String(place.image).indexOf('http') === 0;
     var catLabel = selectedCat;
     var previewEmoji = CAT_EMOJI[catLabel] || '🧭';
-    var previewGrad = CAT_HERO[catLabel] || CAT_HERO['Other'];
+    var previewGrad = CAT_HERO[catLabel] || CAT_HERO['Location'];
     var previewStyle = hasImage
       ? 'background-image:url(\'' + _escUrl(place.image) + '\');background-size:cover;background-position:center'
       : 'background:' + previewGrad;
@@ -1208,7 +1230,7 @@
     // Landscape image (uses Unsplash fallback if no explicit image). The
     // category badge overlays the image (per TODO: drop the separate
     // description thumbnail and keep the category on the image itself).
-    var catBadgeHtml = '<div class="disc-detail-img-cat">' + ico + ' ' + _esc(_catLabel(place.category || 'Other')) + '</div>';
+    var catBadgeHtml = '<div class="disc-detail-img-cat">' + ico + ' ' + _esc(_catLabel(place.category || 'Location')) + '</div>';
     var imgHtml = hasImg
       ? '<div class="disc-detail-img" style="background-image:url(\'' + _escUrl(imgSrc) + '\')">' + catBadgeHtml + '</div>'
       : '<div class="disc-detail-img disc-detail-img--gradient" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.08))">' + ico + catBadgeHtml + '</div>';
@@ -1226,7 +1248,7 @@
       // ── Stats: distance, category, lat, lon ──
       '<div class="disc-detail-stats">' +
         '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.dist != null ? place.dist + ' km' : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colDistance', 'Distance') + '</div></div>' +
-        '<div class="disc-detail-stat"><div class="disc-detail-stat-v disc-detail-stat-v--accent">' + _esc(_catLabel(place.category || 'Other')) + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colCategory', 'Category') + '</div></div>' +
+        '<div class="disc-detail-stat"><div class="disc-detail-stat-v disc-detail-stat-v--accent">' + _esc(_catLabel(place.category || 'Location')) + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colCategory', 'Category') + '</div></div>' +
         '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lat != null ? place.lat.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colLatitude', 'Latitude') + '</div></div>' +
         '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colLongitude', 'Longitude') + '</div></div>' +
       '</div>' +
@@ -1426,7 +1448,7 @@
             name: place.name,
             lat: place.lat,
             lon: place.lon,
-            category: place.category || 'Other',
+            category: place.category || 'Location',
             image: place.image || '',
             description: place.desc || place.description || '',
             desc: place.desc || place.description || '',
@@ -1751,7 +1773,7 @@
           name: nameEl ? String(nameEl.value || '').trim() : (placeObj.name || ''),
           lat: latEl ? parseFloat(latEl.value) || placeObj.lat : placeObj.lat,
           lon: lonEl ? parseFloat(lonEl.value) || placeObj.lon : placeObj.lon,
-          category: catEl ? catEl.value : (placeObj.category || 'Other'),
+          category: catEl ? catEl.value : (placeObj.category || 'Location'),
           image: imageEl ? imageEl.value : (placeObj.image || ''),
           description: descEl ? descEl.value : (placeObj.description || placeObj.desc || ''),
           desc: descEl ? descEl.value : (placeObj.desc || placeObj.description || ''),
