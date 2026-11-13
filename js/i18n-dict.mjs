@@ -2723,6 +2723,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // advisory. Both plans come from the engine's own strategyPlan with only
     // the mode differing, so the copy states items and a net weight — the
     // shapes a user can check against the rows above it.
+    'widget.gearPack.delta.saveBySwitching': 'You can save {wt} by switching to Ultralight mode.',
+    'widget.gearPack.delta.switchToUltralight': 'Switch to Ultralight',
+    'widget.gearPack.delta.switchAria': 'Switch to Ultralight mode and save {wt}.',
+    'widget.gearPack.delta.compareCta': 'Compare',
     'widget.gearPack.delta.title': 'Ultralight vs Recommended',
     'widget.gearPack.delta.compareAria': 'Compare both plans item by item — Ultralight is {wt} versus Recommended.',
     'widget.gearPack.delta.drops': 'drops',
@@ -13243,6 +13247,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.dwWorstHintNoWorn': 'Desmárcalo y sale de la mochila.',
     'widget.gearPack.advisory.dwNoWeight': '{n} marcados, sin peso registrado',
     'widget.gearPack.advisory.dwNoWeightHint': 'Los artículos marcados sin peso registrado no pueden sumar al total de peso muerto: define su peso en el armario.',
+    'widget.gearPack.delta.saveBySwitching': 'Puedes ahorrar {wt} cambiando al modo Ultraligero.',
+    'widget.gearPack.delta.switchToUltralight': 'Cambiar a Ultraligero',
+    'widget.gearPack.delta.switchAria': 'Cambiar al modo Ultraligero y ahorrar {wt}.',
+    'widget.gearPack.delta.compareCta': 'Comparar',
     'widget.gearPack.delta.title': 'Ultraligero vs Recomendado',
     'widget.gearPack.delta.compareAria': 'Compara ambos planes elemento por elemento — Ultraligero pesa {wt} frente a Recomendado.',
     'widget.gearPack.delta.drops': 'quita',

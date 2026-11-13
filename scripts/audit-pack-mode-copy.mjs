@@ -249,11 +249,22 @@ export const MODE_WORDED = {
   },
   'widget.gearPack.advice.deltaAdds': {
     kind: 'transition', target: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the mode-delta block was removed from the card (the switch lives in the '
+      + 'pack\u2019s own mode chip and the modal\u2019s mode control beside it), so no cell '
+      + 'builds this headline any more. Registered rather than deleted: the copy is the '
+      + 'transition the rule exists for, and the exemption FAILS the moment a cell resolves it '
+      + 'again \u2014 which is what restoring the block without its guard would do',
     reason: 'the same transition, stated as an addition \u2014 the branch this grid\u2019s '
       + 'trip actually reaches',
   },
   'widget.gearPack.advice.ulSwitch': {
     kind: 'cta', target: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the shortcut moved out of this card: the pack\u2019s delta chip '
+      + '(`data-gp-switch-mode` in GearPackRender) and the Edit Pack modal\u2019s mode control '
+      + 'are the writers now, and the card renders no `data-gpa-mode` button at all. The '
+      + 'exemption FAILS if a cell starts resolving it \u2014 a shortcut that came back unguarded ',
     reason: 'the shortcut that makes the change; offering it while already Ultralight is a lie',
   },
   'widget.gearPack.advice.changeChip': {
@@ -275,15 +286,22 @@ export const MODE_WORDED = {
   },
   'widget.gearPack.advice.deltaAddsHere': {
     kind: 'resident', mode: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the mode-delta block was removed from the card on 2026-11-13, so the Ultralight branch that built this headline no longer runs. The exemption FAILS if a cell resolves it again',
     reason: 'the same effect stated as an addition \u2014 the branch this grid\u2019s trip reaches',
   },
   'widget.gearPack.advice.deltaPlanLighter': {
     kind: 'transition', target: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'same removal as `deltaAdds`: this is one of the headlines the deleted '
+      + 'mode-delta block used to build, and nothing resolves it now',
     reason: 'states what the comparison would make the pack; on a Recommended card it '
       + 'describes the switch that has NOT happened',
   },
   'widget.gearPack.advice.deltaPlanLighterHere': {
     kind: 'resident', mode: 'ultralight',
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'same removal as `deltaAdds`: the plan comparison was part of the deleted block, so nothing resolves it in this grid. The exemption FAILS if a cell resolves it again',
     reason: 'the same comparison, stated about the PLAN because the rows this pack can act on '
       + 'only add weight — attributing the figure to the pack was a claim its own rows '
       + 'contradicted; only true while the pack is Ultralight',
