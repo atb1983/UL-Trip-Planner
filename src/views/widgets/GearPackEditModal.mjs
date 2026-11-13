@@ -1925,6 +1925,7 @@ function renderGearPackEditFooter(footEl, context) {
       '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco(ICO_PACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></button>' +
       '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco(ICO_UNPACK) + '<span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + '</span> <span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></button>' +
     '</div>' +
+    exportControlHtml(shownTotal <= 0) +
     '<div class="gw-confirm-wrap">' +
       '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
         '<span class="gw-confirm-ico">' + footIco(ctaIco) + '</span>' +
@@ -1954,6 +1955,7 @@ function renderGearPackEditFooter(footEl, context) {
     if (typeof context.onConfirm === 'function') context.onConfirm();
     refresh();
   });
+  wireExportControl();
   return true;
 }
 
