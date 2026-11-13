@@ -842,3 +842,15 @@ html[data-backdrop="cyber"] #shell-canvas {
   --ct-fog: #141418;
 }
 
+
+/* UI-chrome SVG icons */
+.ct-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
+.tint-tab-btn .ct-svg{width:14px;height:14px;margin-right:2px}
+.tint-swatch-check .ct-svg,.tint-bg-check .ct-svg{width:12px;height:12px;display:block}
+.tint-bg-custom-toggle .ct-svg{width:14px;height:14px}
+.tint-combo-caption-item{display:inline-flex;align-items:center;gap:4px}
+.tint-combo-caption-item .ct-svg{width:12px;height:12px}
+.tint-combo-card-title,.tint-combo-card-btn{display:inline-flex;align-items:center;gap:6px}
+.tint-combo-card-title .ct-svg,.tint-combo-card-btn .ct-svg{width:14px;height:14px}
+.si-hit-play-hint{display:inline-flex;align-items:center;gap:6px}
+.si-hit-play-hint .ct-svg{width:14px;height:14px}

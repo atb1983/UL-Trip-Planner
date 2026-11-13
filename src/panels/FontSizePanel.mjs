@@ -16,12 +16,26 @@ var _t = function _t(key, fallback) {
   return fallback || key;
 }
 
+
+function _fsSvg(name) {
+  var paths = {
+    small: '<path d="M5 18 9 6h2l4 12"></path><path d="M7 14h4"></path><path d="M15 18v-7"></path><path d="M15 11h.01"></path>',
+    default: '<path d="M4 18 8.5 6h2L15 18"></path><path d="M6.2 14h6.6"></path><path d="M17 18v-8"></path><path d="M17 10h.01"></path>',
+    large: '<path d="M3 18 8 6h2l5 12"></path><path d="M5.4 14h7.2"></path><path d="M18 18v-9"></path><path d="M18 9h.01"></path>',
+    xlarge: '<path d="M2.5 18 8 6h2l5.5 12"></path><path d="M5 14h8"></path><path d="M18.5 18V8"></path>',
+    xxlarge: '<path d="M2 18 8 6h2l6 12"></path><path d="M4.6 14h8.8"></path><path d="M19 18V7"></path>',
+    check: '<path d="M5 12.5 9.5 17 19 7.5"></path>'
+  };
+  var p = paths[name] || paths.default;
+  return '<svg class="fs-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+}
+
 var FONT_SIZE_PRESETS = [
-  { id: 'small',   labelKey: 'preferences.fontSize.small',   label: 'Small',   scale: '0.85', icon: '🔤' },
-  { id: 'default', labelKey: 'preferences.fontSize.default', label: 'Default', scale: '1.0',  icon: '🔠' },
-  { id: 'large',   labelKey: 'preferences.fontSize.large',   label: 'Large',   scale: '1.15', icon: '🔡' },
-  { id: 'xlarge',  labelKey: 'preferences.fontSize.xlarge',  label: 'X-Large', scale: '1.3',  icon: '🔢' },
-  { id: 'xxlarge', labelKey: 'preferences.fontSize.xxlarge', label: 'XX-Large',scale: '1.5',  icon: '🆎' }
+  { id: 'small',   labelKey: 'preferences.fontSize.small',   label: 'Small',   scale: '0.85', icon: 'small' },
+  { id: 'default', labelKey: 'preferences.fontSize.default', label: 'Default', scale: '1.0',  icon: 'default' },
+  { id: 'large',   labelKey: 'preferences.fontSize.large',   label: 'Large',   scale: '1.15', icon: 'large' },
+  { id: 'xlarge',  labelKey: 'preferences.fontSize.xlarge',  label: 'X-Large', scale: '1.3',  icon: 'xlarge' },
+  { id: 'xxlarge', labelKey: 'preferences.fontSize.xxlarge', label: 'XX-Large',scale: '1.5',  icon: 'xxlarge' }
 ];
 
 function _fontSizeLabel(p) { return _t(p.labelKey, p.label); }
@@ -41,10 +55,10 @@ function _fontSizeBuildHtml() {
     var active = p.id === current;
     return ''
       + '<button type="button" class="fs-preset-btn" data-fs-preset="' + p.id + '" aria-pressed="' + (active ? 'true' : 'false') + '">'
-      +   '<span class="fs-preset-icon">' + p.icon + '</span>'
+      +   '<span class="fs-preset-icon" aria-hidden="true">' + _fsSvg(p.icon) + '</span>'
       +   '<span class="fs-preset-label">' + _fontSizeLabel(p) + '</span>'
       +   '<span class="fs-preset-scale">' + p.scale + '×</span>'
-      +   (active ? '<span class="fs-preset-check">✓</span>' : '')
+      +   (active ? '<span class="fs-preset-check" aria-hidden="true">' + _fsSvg('check') + '</span>' : '')
       + '</button>';
   }).join('');
 
@@ -79,7 +93,8 @@ function fontSizePanelMount(slotEl) {
       btn.setAttribute('aria-pressed', 'true');
       var checkEl = document.createElement('span');
       checkEl.className = 'fs-preset-check';
-      checkEl.textContent = '✓';
+      checkEl.innerHTML = _fsSvg('check');
+      checkEl.setAttribute('aria-hidden', 'true');
       btn.appendChild(checkEl);
 
       // Update current label

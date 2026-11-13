@@ -26,6 +26,24 @@ var TINT_MIGRATIONS = {
   unsplash: 'default'
 };
 
+
+function _ctSvg(name, fallback) {
+  var paths = {
+    tint: '<rect x="3" y="4" width="18" height="14" rx="2"></rect><circle cx="8.5" cy="10.5" r="1.6"></circle><path d="M21 14l-4.5-4.5L10 16"></path>',
+    backdrop: '<path d="M12 3v2"></path><path d="M12 19v2"></path><path d="M4.2 4.2l1.4 1.4"></path><path d="M18.4 18.4l1.4 1.4"></path><path d="M1 12h2"></path><path d="M21 12h2"></path><path d="M4.2 19.8l1.4-1.4"></path><path d="M18.4 5.6l1.4-1.4"></path><path d="M16 12.5a4.5 4.5 0 0 1-4.5 4.5H8a3.5 3.5 0 1 1 .8-6.9A5 5 0 0 1 16 12.5z"></path>',
+    render: '<rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8"></path><path d="M12 16v4"></path>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18h1.2a2.3 2.3 0 0 0 0-4.6h-1a2 2 0 1 1 0-4h1.8A4 4 0 0 0 12 3z"></path><circle cx="7.5" cy="10" r="1"></circle><circle cx="10" cy="7.5" r="1"></circle><circle cx="14" cy="7.5" r="1"></circle>',
+    check: '<path d="M5 12.5 9.5 17 19 7.5"></path>',
+    play: '<path d="M8 6l9 6-9 6z"></path>',
+    mountain: '<path d="M3 18l6-8 4 5 2-2 6 5"></path><path d="M3 18h18"></path>',
+    bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>'
+  };
+  var p = paths[name];
+  if (!p) return fallback || '';
+  return '<svg class="ct-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+}
+
+
 var COLOR_TINTS = [
   { id: 'default', label: 'Deep Navy', color: 'var(--bg, #0b0f19)', desc: 'Original dark theme', icon: '🌑', isDefault: true },
   { id: 'forest', label: 'Forest', color: 'var(--ct-forest, #0d1b0f)', desc: 'Deep green ambient', icon: '🌲' },
@@ -458,7 +476,7 @@ function _syncInvadersLaunchHit() {
   hit.setAttribute('title', _t('preferences.colorTint.invaders.play', 'Play Trail Invaders'));
   var hint = document.createElement('span');
   hint.className = 'si-hit-play-hint';
-  hint.textContent = '▶ ' + _t('preferences.colorTint.invaders.play', 'PLAY');
+  hint.innerHTML = _ctSvg('play','▶') + ' ' + _t('preferences.colorTint.invaders.play', 'PLAY');
   hit.appendChild(hint);
   hit.addEventListener('click', _siLaunchOpen);
   hit.addEventListener('keydown', function (e) {
@@ -476,9 +494,9 @@ function _tintBuildHtml(activeSubTab) {
 
   var subnavTabs = ''
     + '<div class="tint-subnav-bar">'
-    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'tint' ? ' active' : '') + '" data-subtab="tint">🖼️ ' + _t('preferences.colorTint.tab.tint', 'Color Tint') + '</button>'
-    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'backdrop' ? ' active' : '') + '" data-subtab="backdrop">🌤️ ' + _t('preferences.colorTint.tab.backdrop', 'Backdrop') + '</button>'
-    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'render' ? ' active' : '') + '" data-subtab="render">🖥️ ' + _t('preferences.colorTint.tab.render', 'Render Mode') + '</button>'
+    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'tint' ? ' active' : '') + '" data-subtab="tint">' + _ctSvg('tint','🖼️') + ' ' + _t('preferences.colorTint.tab.tint', 'Color Tint') + '</button>'
+    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'backdrop' ? ' active' : '') + '" data-subtab="backdrop">' + _ctSvg('backdrop','🌤️') + ' ' + _t('preferences.colorTint.tab.backdrop', 'Backdrop') + '</button>'
+    + '<button type="button" class="tint-tab-btn' + (activeSubTab === 'render' ? ' active' : '') + '" data-subtab="render">' + _ctSvg('render','🖥️') + ' ' + _t('preferences.colorTint.tab.render', 'Render Mode') + '</button>'
     + '</div>';
 
   var bodyContent = '';
@@ -495,7 +513,7 @@ function _tintBuildHtml(activeSubTab) {
         + '<button type="button" class="tint-btn" data-tint-id="' + t.id + '" aria-pressed="' + (active ? 'true' : 'false') + '" style="background: ' + t.color + ';">'
         + '<span class="tint-swatch">'
         + '<span class="tint-swatch-icon">' + t.icon + '</span>'
-        + (active ? '<span class="tint-swatch-check">✓</span>' : '')
+        + (active ? '<span class="tint-swatch-check">' + _ctSvg('check','✓') + '</span>' : '')
         + '</span>'
         + '<span class="tint-info">'
         + '<span class="tint-label">' + _t('preferences.colorTint.tint.' + t.id, t.label) + ' ' + badgeHtml + '</span>'
@@ -516,7 +534,7 @@ function _tintBuildHtml(activeSubTab) {
     function _bgSwatchHtml(preset, light) {
       var isActive = preset.color.toLowerCase() === currentCustomBg.toLowerCase();
       return '<button type="button" class="tint-bg-swatch-btn' + (light ? ' tint-bg-swatch-btn--light' : '') + (isActive ? ' active' : '') + '" data-bg-color="' + preset.color + '" title="' + preset.label + '" style="background: ' + preset.color + ';">'
-        + (isActive ? '<span class="tint-bg-check">✓</span>' : '')
+        + (isActive ? '<span class="tint-bg-check">' + _ctSvg('check','✓') + '</span>' : '')
         + '</button>';
     }
     var darkSwatches = BACKDROP_BG_PRESETS_DARK.map(function (p) { return _bgSwatchHtml(p, false); }).join('');
@@ -534,7 +552,7 @@ function _tintBuildHtml(activeSubTab) {
       + '<span class="tint-bg-picker-actions">'
       + '<button type="button" class="tint-bg-custom-toggle" id="tint-custom-bg-toggle" aria-expanded="false" aria-haspopup="dialog" title="Pick a custom background color">'
       + '<span class="tint-bg-custom-swatch" style="background: ' + currentCustomBg + ';"></span>'
-      + '🎨 ' + _t('preferences.colorTint.bgPicker.custom', 'Custom')
+      + _ctSvg('palette','🎨') + ' ' + _t('preferences.colorTint.bgPicker.custom', 'Custom')
       + '</button>'
       + '</span>'
       + '</div>'
@@ -667,7 +685,7 @@ function _comboPreviewHtml() {
     + '<div class="tint-combo-stage" style="' + stageStyle + '">'
     + '<div class="tint-combo-card" style="background: ' + tintColor + ';">'
     + '<div class="tint-combo-card-head">'
-    + '<span class="tint-combo-card-title">🏔️ ' + _t('preferences.colorTint.combo.cardTitle', 'Sierra Trail') + '</span>'
+    + '<span class="tint-combo-card-title">' + _ctSvg('mountain','🏔️') + ' ' + _t('preferences.colorTint.combo.cardTitle', 'Sierra Trail') + '</span>'
     + '<span class="tint-combo-card-chip">' + _t('preferences.colorTint.combo.metric', '4.8 kg · 12 km') + '</span>'
     + '</div>'
     + '<div class="tint-combo-card-lines">'
@@ -675,15 +693,15 @@ function _comboPreviewHtml() {
     + '<span class="tint-combo-line" style="width:64%;"></span>'
     + '<span class="tint-combo-line tint-combo-line-accent" style="width:71%;"></span>'
     + '</div>'
-    + '<div class="tint-combo-card-btn">⚡ ' + _t('preferences.colorTint.combo.optimize', 'OPTIMIZE') + '</div>'
+    + '<div class="tint-combo-card-btn">' + _ctSvg('bolt','⚡') + ' ' + _t('preferences.colorTint.combo.optimize', 'OPTIMIZE') + '</div>'
     + '</div>'
     + '</div>'
     + '<div class="tint-combo-caption">'
-    + '<span class="tint-combo-caption-item">🖼️ ' + _t('preferences.colorTint.tint.' + tint, tintLabel) + '</span>'
+    + '<span class="tint-combo-caption-item">' + _ctSvg('tint','🖼️') + ' ' + _t('preferences.colorTint.tint.' + tint, tintLabel) + '</span>'
     + '<span class="tint-combo-caption-sep">·</span>'
-    + '<span class="tint-combo-caption-item">🌤️ ' + _t('preferences.colorTint.backdrop.' + backdrop, backdropLabel) + '</span>'
+    + '<span class="tint-combo-caption-item">' + _ctSvg('backdrop','🌤️') + ' ' + _t('preferences.colorTint.backdrop.' + backdrop, backdropLabel) + '</span>'
     + '<span class="tint-combo-caption-sep">·</span>'
-    + '<span class="tint-combo-caption-item">🖥️ ' + _t('preferences.colorTint.render.' + render, renderLabel) + '</span>'
+    + '<span class="tint-combo-caption-item">' + _ctSvg('render','🖥️') + ' ' + _t('preferences.colorTint.render.' + render, renderLabel) + '</span>'
     + '</div>'
     + '</div>';
 }
@@ -740,7 +758,7 @@ function colorTintPanelMount(slotEl) {
         activeSwatch.style.boxShadow = '0 0 0 3px var(--accent, #06b6d4), 0 0 16px rgba(6,182,212,0.3)';
         var checkEl = document.createElement('span');
         checkEl.className = 'tint-swatch-check';
-        checkEl.textContent = '✓';
+        checkEl.innerHTML = _ctSvg('check','✓');
         activeSwatch.appendChild(checkEl);
       }
     });
@@ -823,7 +841,7 @@ function colorTintPanelMount(slotEl) {
       var swatchColor = swatch.getAttribute('data-bg-color');
       var isAct = swatchColor.toLowerCase() === newColor.toLowerCase();
       swatch.classList.toggle('active', isAct);
-      swatch.innerHTML = isAct ? '<span class="tint-bg-check">✓</span>' : '';
+      swatch.innerHTML = isAct ? '<span class="tint-bg-check">' + _ctSvg('check','✓') + '</span>' : '';
     });
 
     // Keep the Custom Canvas pill's mini preview in sync with the new color.
