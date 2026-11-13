@@ -751,7 +751,6 @@
       (isLeader ? '<div class="cv2-crown" aria-hidden="true">👑</div>' : '') +
       (isSelf ? '<div class="cv2-self-label" aria-hidden="true">' + _t('panel.crew.you', 'You').toUpperCase() + '</div>' : '') +
       '<div class="cv2-pos-badge" title="Position #' + (idx + 1) + ' in _allMembers (sortOrder: ' + (member.sortOrder != null ? member.sortOrder : '?') + ')">#' + (idx + 1) + '</div>' +
-      '<div class="cv2-active-ring' + (isActive ? ' on' : '') + '" title="' + (isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away')) + '" role="switch" aria-checked="' + isActive + '" data-action="toggle" data-member-id="' + _escAttr(member.memberId) + '" tabindex="0"></div>' +
       '<div class="cv2-avatar cv2-avatar-' + (isPet ? 'pet' : 'human') + '-grad" style="' + avatarStyle + '" data-action="view-details" data-idx="' + idx + '">' +
         (avatarUrl ? '' : '<span>' + _esc(initials) + '</span>') +
         '<div class="cv2-emoji-badge" aria-hidden="true">' + _esc(member.emoji || (isPet ? '🐕' : '👤')) + '</div>' +
@@ -1032,15 +1031,6 @@
             EMOJI_OPTIONS.map(function (e) { return '<button class="cv2-emoji-opt' + (m.emoji === e ? ' cv2-emoji-sel' : '') + '" data-emoji="' + e + '" type="button">' + e + '</button>'; }).join('') +
           '</div>' +
         '</div>' +
-      '</div>' +
-
-      // Active/Away is a property of the member, not a footnote to the notes,
-      // so it sits with the identity instead of at the very bottom.
-      '<div class="cv2-form-toggle-row">' +
-        '<div class="cv2-form-toggle-label">' + (m.isActive !== false ? '🟢 ' : '⚪ ') + (m.isActive !== false ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away')) + '</div>' +
-        '<button type="button" id="edit-active-toggle" role="switch" aria-checked="' + (m.isActive !== false) + '" class="cv2-form-toggle-btn' + (m.isActive !== false ? ' on' : '') + '" aria-label="' + _t('panel.crew.toggleActive', 'Toggle active status') + '">' +
-          '<span class="cv2-form-toggle-knob"></span>' +
-        '</button>' +
       '</div>' +
 
       // Role — pill + popover with presets
@@ -1694,26 +1684,7 @@
     var nameInput = document.getElementById('edit-name');
     if (nameInput) nameInput.addEventListener('input', _updatePreview);
 
-    // Active/Away toggle — updates isActive state on member before save
-    var activeToggle = document.getElementById('edit-active-toggle');
-    var toggleLabel = document.querySelector('.cv2-form-toggle-label');
-    if (activeToggle) {
-      activeToggle.addEventListener('click', function () {
-        // Respect the "at least one active" guard
-        var currentlyActive = activeToggle.getAttribute('aria-checked') === 'true';
-        if (currentlyActive && _activeCount() <= 1) {
-          if (window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.needActive', 'At least one crew member must remain active.'), 'warning');
-          return;
-        }
-        // Toggle the visual and aria state
-        var newState = !currentlyActive;
-        activeToggle.setAttribute('aria-checked', newState);
-        activeToggle.classList.toggle('on', newState);
-        if (toggleLabel) {
-          toggleLabel.innerHTML = (newState ? '🟢 ' : '⚪ ') + (newState ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away'));
-        }
-      });
-    }
+    // Active/Away form toggle removed from UI; active state is preserved on save.
 
     // Human body weight — canonical fine-tune picker (twt-steppers), same as
     // the profile panel. Initialized against the inject root; the legacy
@@ -1984,12 +1955,6 @@
     var card = _slotEl.querySelector('.cv2-card[data-member-id="' + memberId + '"]');
     if (card) {
       card.classList.toggle('is-inactive', !isActive);
-      var ring = card.querySelector('.cv2-active-ring');
-      if (ring) {
-        ring.classList.toggle('on', isActive);
-        ring.setAttribute('aria-checked', isActive);
-        ring.setAttribute('title', isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away'));
-      }
     }
 
     // Update the condensed strip card via precise data-member-id selector
@@ -2205,17 +2170,7 @@
       });
     }
 
-    // Keyboard: the active-ring is a custom switch (role="switch",
-    // tabindex="0") — Enter/Space must toggle it like a native control.
-    var activeRings = slotEl.querySelectorAll('.cv2-active-ring');
-    for (var ar = 0; ar < activeRings.length; ar++) {
-      activeRings[ar].addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        var ringMemberId = this.getAttribute('data-member-id');
-        if (ringMemberId) _toggleActive(ringMemberId);
-      });
-    }
+
 
     // Wire the + Add Member card clicks — Human and Pet versions
     var addHumanBtns = slotEl.querySelectorAll('[data-action="add-human"]');
@@ -2252,7 +2207,7 @@
       }
       if (!action) {
         var cardEl = target.closest ? target.closest('.cv2-card') : null;
-        if (cardEl && !target.closest('button, [role="switch"], .cv2-delete-btn, .cv2-arrow, .cv2-reorder, .cv2-active-ring')) {
+        if (cardEl && !target.closest('button, [role="switch"], .cv2-delete-btn, .cv2-arrow, .cv2-reorder')) {
           action = 'view-details';
         }
       }

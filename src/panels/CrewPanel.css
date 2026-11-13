@@ -52,10 +52,6 @@
   line-height:1;z-index:2
 }
 
-.cv2-active-ring{position:absolute;top:12px;right:12px;width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.04);cursor:pointer;transition:all .2s;z-index:1}
-.cv2-active-ring.on{background:#10b981;border-color:#10b981;box-shadow:0 0 10px rgba(16,185,129,0.45)}
-.cv2-active-ring:hover{transform:scale(1.15)}
-
 /* ── Reorder arrows — left/right sides, hover-only ────────────── */
 .cv2-reorder,
 .cv2-reorder-left{
@@ -769,45 +765,6 @@
 }
 
 .cv2-form-scroll{flex:1;overflow-y:auto;min-height:0;scrollbar-width:thin}
-
-/* ── Active/Away toggle switch in edit form ────────────────────── */
-.cv2-form-toggle-row{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:10px 0;margin-bottom:6px;
-  border-top:1px solid rgba(255,255,255,0.08);
-  width:100%;box-sizing:border-box;
-  min-height:44px
-}
-.cv2-form-toggle-label{
-  font-size:13px;font-weight:700;
-  color:var(--text-primary,#f8fafc);
-  display:inline-flex;align-items:center;gap:6px;
-  line-height:1;white-space:nowrap
-}
-.cv2-form-toggle-btn{
-  position:relative;width:48px;height:26px;
-  border-radius:13px;border:none;
-  background:rgba(100,116,139,0.35);
-  cursor:pointer;transition:background .2s;
-  padding:0;flex-shrink:0
-}
-.cv2-form-toggle-btn.on{
-  background:#10b981;
-  box-shadow:0 0 8px rgba(16,185,129,0.35)
-}
-.cv2-form-toggle-btn:focus-visible{
-  outline:2px solid var(--accent,#06b6d4);
-  outline-offset:2px
-}
-.cv2-form-toggle-knob{
-  position:absolute;top:3px;left:3px;
-  width:20px;height:20px;border-radius:50%;
-  background:#fff;transition:transform .2s;
-  box-shadow:0 1px 3px rgba(0,0,0,0.2)
-}
-.cv2-form-toggle-btn.on .cv2-form-toggle-knob{
-  transform:translateX(22px)
-}
 
 /* ── Margin reset per AGENTS.md §3 ──────────────────────────────── */
 .cv2-action-row > * { margin-top: 0; margin-bottom: 0; }
