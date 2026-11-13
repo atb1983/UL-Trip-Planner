@@ -4903,7 +4903,10 @@
     cursor: pointer;
   }
   .ha-current-loc[hidden] { display: none; }
-  .ha-current-loc:hover { background: rgba(6, 182, 212, 0.18); }
+  .ha-current-loc:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
   .ha-current-loc:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
@@ -6567,12 +6570,13 @@
     transition: all 0.18s ease;
   }
   .hf-hint .hint-ack-btn:hover {
-    background: rgba(16, 185, 129, 0.22);
-    border-color: #10b981;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: var(--text-primary, #f8fafc);
     transform: translateY(-1px);
   }
   .hf-hint .hint-ack-btn:focus-visible {
-    outline: 2px solid #10b981;
+    outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
   /* The gear sentence is a DOOR (user request 2026-11: make the footer hint
