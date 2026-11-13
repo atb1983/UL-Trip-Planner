@@ -147,7 +147,7 @@ globalThis.WHERE_TEMPLATE = `
                hint — aria-hidden + tabindex=-1 so it never appears as a
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
-          <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point" data-i18n-aria-label="designer.where.editStartAria">✏️</button>
+          <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point" data-i18n-aria-label="designer.where.editStartAria">${(window.UL_ICONS || {}).svgPencil || ''}</button>
           <!-- Start-point clear affordance (user request): mirrors the end
                point's ✕ — hidden until the pill holds a value, then a
                right-aligned ✕ that REMOVES the start point. Removing it is
@@ -182,7 +182,7 @@ globalThis.WHERE_TEMPLATE = `
                picker. aria-hidden + tabindex=-1 — mouse/touch-only, no
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
-          <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point" data-i18n-aria-label="designer.where.editEndAria">✏️</button>
+          <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point" data-i18n-aria-label="designer.where.editEndAria">${(window.UL_ICONS || {}).svgPencil || ''}</button>
           <!-- Destination clear affordance (user request): lets the user
                remove the end point once set. Mirrors the extra-stop
                .td-pill-remove pattern — hidden until the pill is filled,
@@ -532,12 +532,14 @@ globalThis.DETAILS_TEMPLATE = `
         </div>
         <div class="td-details-group">
           <label class="td-field-label" data-i18n="designer.details.distance">Distance</label>
-          <!-- Compact pill → popover with the canonical TripDistancePicker
-               (mockup pattern, same as the 📐 Start & End range pill). -->
-          <button type="button" class="td-detail-pill" id="td-distance-pill"
+          <!-- Metric-pill style control; opens the canonical TripDistancePicker popover. -->
+          <button type="button" class="cp-metric-pill td-metric-pill td-distance-pill" id="td-distance-pill"
                   aria-haspopup="dialog" aria-expanded="false">
-            <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
-            <span class="td-detail-pill-val" id="td-distance-pill-val" data-i18n="designer.details.noDistance">No distance set</span>
+            <span class="cp-metric-pill-main">
+              <span class="td-detail-pill-val cp-metric-pill-input" id="td-distance-pill-val" data-i18n="designer.details.noDistance">No distance set</span>
+              <span class="cp-metric-pill-unit" aria-hidden="true"></span>
+            </span>
+            <span class="cp-metric-pill-pick" aria-hidden="true">▾</span>
           </button>
           <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" data-i18n-aria-label="designer.details.distance" hidden>
             <div id="td-inline-distance-host"></div>
