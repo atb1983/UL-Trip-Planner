@@ -1745,9 +1745,6 @@
 .gc-group-hdr-in {
   display: inline-flex; align-items: center; gap: 8px;
   vertical-align: middle; max-width: 100%;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
 }
 .gc-group-hdr-cell .gc-group-hdr-in::before {
   content: ''; flex: 0 0 auto;
