@@ -516,3 +516,10 @@
   .api-cfg-btn { transition: none; }
   .api-cfg-feedback.ok { animation: none; }
 }
+
+/* UI-chrome SVG icons */
+.api-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
+.api-cfg-summary-icon .api-svg,.api-cfg-security-icon .api-svg,.api-cfg-demo-ico .api-svg{width:14px;height:14px}
+.api-cfg-status-badge .api-svg,.api-cfg-btn .api-svg{width:12px;height:12px;margin-right:4px}
+.api-cfg-feedback .api-svg{width:14px;height:14px;margin-right:4px}
+.api-cfg-feedback .api-svg path:last-child{transform-origin:center}

@@ -9,6 +9,22 @@
  * NO import statements — GAS include-pipeline requirement.
  */
 
+
+function _apiKeysSvg(name, fallback) {
+  var paths = {
+    shield: '<path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z"></path><path d="M9.5 12.5 11 14l3.5-4"></path>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 1 1 8 0v3"></path>',
+    warn: '<path d="M12 4 3 20h18L12 4z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path>',
+    check: '<path d="M5 12.5 9.5 17 19 7.5"></path>',
+    plus: '<path d="M12 5v14"></path><path d="M5 12h14"></path>',
+    spinner: '<circle cx="12" cy="12" r="8" opacity=".25"></circle><path d="M12 4a8 8 0 0 1 8 8"></path>'
+  };
+  var p = paths[name];
+  if (!p) return fallback || '';
+  return '<svg class="api-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+}
+
+
 function _apiKeysBridge() {
   return (typeof window !== 'undefined' && window.__preferencesApiKeys) || null;
 }
@@ -89,7 +105,7 @@ function _apiKeysBuildHtml(props) {
         +       '<span class="api-cfg-icon" aria-hidden="true">' + info.icon + '</span>'
         +       '<div class="api-cfg-copy"><strong>' + _apiKeysEscape(info.displayName) + '</strong><span>' + _apiKeysEscape(info.usedBy || 'App services') + '</span></div>'
         +     '</div>'
-        +     '<span class="api-cfg-status-badge ' + (hasKey ? 'is-configured' : 'is-missing') + '" data-api-config-status="' + _apiKeysEscape(info.keyName) + '" title="' + _apiKeysEscape(hasKey ? _apiKeysT('panel.apiKeys.keySaved', 'Key saved') : _apiKeysT('panel.apiKeys.noKeySaved', 'No key saved')) + '" aria-label="' + _apiKeysEscape(hasKey ? _apiKeysT('panel.apiKeys.configured', 'API key configured') : _apiKeysT('panel.apiKeys.missing', 'API key missing')) + '">' + (hasKey ? '✓ ' + _apiKeysEscape(_apiKeysT('panel.apiKeys.configuredBadge', 'Configured')) : _apiKeysEscape(_apiKeysT('panel.apiKeys.missingBadge', 'Missing'))) + '</span>'
+        +     '<span class="api-cfg-status-badge ' + (hasKey ? 'is-configured' : 'is-missing') + '" data-api-config-status="' + _apiKeysEscape(info.keyName) + '" title="' + _apiKeysEscape(hasKey ? _apiKeysT('panel.apiKeys.keySaved', 'Key saved') : _apiKeysT('panel.apiKeys.noKeySaved', 'No key saved')) + '" aria-label="' + _apiKeysEscape(hasKey ? _apiKeysT('panel.apiKeys.configured', 'API key configured') : _apiKeysT('panel.apiKeys.missing', 'API key missing')) + '">' + (hasKey ? _apiKeysSvg('check','✓') + ' ' + _apiKeysEscape(_apiKeysT('panel.apiKeys.configuredBadge', 'Configured')) : _apiKeysEscape(_apiKeysT('panel.apiKeys.missingBadge', 'Missing'))) + '</span>'
         +   '</div>'
         +   '<div class="api-cfg-field">'
         +     '<div class="api-cfg-input-wrap is-' + message.tone + '">'
@@ -100,8 +116,8 @@ function _apiKeysBuildHtml(props) {
         +     '<div class="api-cfg-hint">Expected format: ' + _apiKeysEscape(info.validation.formatLabel) + '</div>'
         +     (status.demo ? _apiKeysDemoWarning() : '')
         +   '</div>'        + '<div class="api-cfg-actions">'
-        + '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '">✓ Verify key</button>'
-        + '<a class="api-cfg-btn api-cfg-btn-link" href="' + _apiKeysEscape(info.signUpUrl) + '" target="_blank" rel="noopener noreferrer">＋ Get key</a>'
+        + '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '">' + _apiKeysSvg('check','✓') + ' Verify key</button>'
+        + '<a class="api-cfg-btn api-cfg-btn-link" href="' + _apiKeysEscape(info.signUpUrl) + '" target="_blank" rel="noopener noreferrer">' + _apiKeysSvg('plus','＋') + ' Get key</a>'
         + '</div>'
         +   '<div class="api-cfg-feedback neutral" data-api-config-feedback="' + _apiKeysEscape(info.keyName) + '" aria-live="polite"></div>'
         + '</article>';
@@ -117,13 +133,13 @@ function _apiKeysBuildHtml(props) {
   return ''
     + '<div class="api-cfg-panel">'
     +   '<div class="api-cfg-summary-bar" role="status" aria-live="polite" data-api-config-summary>'
-    +     '<span class="api-cfg-summary-icon" aria-hidden="true">🔐</span>'
+    +     '<span class="api-cfg-summary-icon" aria-hidden="true">' + _apiKeysSvg('shield','🔐') + '</span>'
     +     '<span class="api-cfg-summary-text">' + configuredCount + ' of ' + infos.length + ' providers configured</span>'
     +     '<span class="api-cfg-summary-count">Encrypted</span>'
     +   '</div>'
     +   cardsHtml
     +   '<div class="api-cfg-security-notice">'
-    +     '<span class="api-cfg-security-icon" aria-hidden="true">🔒</span>'
+    +     '<span class="api-cfg-security-icon" aria-hidden="true">' + _apiKeysSvg('lock','🔒') + '</span>'
     +     '<span>Keys are encrypted with AES-256-GCM and never exposed in plaintext. Only masked status is shown when a key is saved.</span>'
     +   '</div>'
     + '</div>';
@@ -135,7 +151,7 @@ function _apiKeysBuildHtml(props) {
 function _apiKeysDemoWarning() {
   return ''
     + '<div class="api-cfg-demo-warning" role="note" data-api-config-demo-warning>'
-    +   '<span class="api-cfg-demo-ico" aria-hidden="true">⚠️</span>'
+    +   '<span class="api-cfg-demo-ico" aria-hidden="true">' + _apiKeysSvg('warn','⚠️') + '</span>'
     +   '<div class="api-cfg-demo-body">'
     +     '<strong>' + _apiKeysEscape(_apiKeysT('preferences.apiKey.nasaDemoTitle', 'Demo key active')) + '</strong>'
     +     '<span>' + _apiKeysEscape(_apiKeysT('preferences.apiKey.nasaDemoBody', 'The public DEMO_KEY is shared and rate-limited to 30 requests/hour and 50 requests/day per IP — enough to explore, not to plan actively. Get your free personal key at api.nasa.gov to raise this to 1,000 requests/hour.')) + '</span>'
@@ -193,7 +209,7 @@ function _apiKeysUpdateCardStatus(slotEl, keyName) {
   if (!status) return;
   status.classList.toggle('is-configured', configured);
   status.classList.toggle('is-missing', !configured);
-  status.textContent = configured ? '✓ Configured' : 'Missing';
+  status.innerHTML = configured ? _apiKeysSvg('check','✓') + ' ' + _apiKeysT('panel.apiKeys.configuredBadge', 'Configured') : _apiKeysEscape(_apiKeysT('panel.apiKeys.missingBadge', 'Missing'));
   status.setAttribute('title', configured ? 'Key saved' : 'No key saved');
   status.setAttribute('aria-label', configured ? 'API key configured' : 'API key missing');
 }
@@ -294,7 +310,7 @@ function _apiKeysMount(slotEl, props) {
       var feedback = slotEl.querySelector('[data-api-config-feedback="' + keyName + '"]');
       var value = _apiKeysGetValue(slotEl.querySelector('[data-api-config-input="' + keyName + '"]'));
       if (feedback) {
-        feedback.textContent = '⏳ Testing…';
+        feedback.innerHTML = _apiKeysSvg('spinner','⏳') + ' Testing…';
         feedback.className = 'api-cfg-feedback warn';
       }
       var result = await bridge.test(keyName, value);

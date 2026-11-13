@@ -16,3 +16,7 @@
 .fs-reset-btn { margin-top: 16px; padding: 8px 16px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: var(--text-secondary, #94a3b8); cursor: pointer; font-size: 11px; font-weight: 600; transition: all 0.2s; font-family: inherit; }
 .fs-reset-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); }
 .fs-preset-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+.fs-preset-icon{display:inline-flex;align-items:center;justify-content:center}
+.fs-svg{width:20px;height:20px;display:block}
+.fs-preset-check .fs-svg{width:12px;height:12px;color:#0b1021}
