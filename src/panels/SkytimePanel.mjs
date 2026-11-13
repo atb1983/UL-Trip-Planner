@@ -57,6 +57,24 @@
   var _buildElevationChart = _rfn('_buildElevationChart');
   var _buildPhaseBar = _rfn('_buildPhaseBar');
 
+
+  function _skyUiSvg(name, fallback) {
+    var paths = {
+      chevronLeft: '<path d="m15 18-6-6 6-6"></path>',
+      chevronRight: '<path d="m9 18 6-6-6-6"></path>',
+      sun: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>',
+      moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>',
+      info: '<circle cx="12" cy="12" r="9"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path>',
+      star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"></path>',
+      compass: '<circle cx="12" cy="12" r="9"></circle><path d="m14.5 9.5-2 5-5 2 2-5 5-2z"></path>',
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4"></path><path d="M8 3v4"></path><path d="M3 10h18"></path>',
+      mountain: '<path d="M3 18l6-8 4 5 2-2 6 5"></path><path d="M3 18h18"></path>'
+    };
+    var p = paths[name];
+    if (!p) return fallback || '';
+    return '<svg class="sky-ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+  }
+
   function _readHomeLocation() {
     var svc = _skySvc();
     return (svc && typeof svc.readHomeLocation === 'function')
@@ -162,9 +180,9 @@
     var dateLabel = months[d.getMonth()] + ' ' + d.getDate();
     var leftDisabled = activeOffset <= -3;
     return '<span class="lunar-nav-inline sky-nav-inline">'
-      + '<button class="lunar-nav-btn sky-nav-bar-btn' + (leftDisabled ? ' sky-nav-bar-btn--disabled' : '') + '" id="sky-nav-prev" type="button" aria-label="' + S.t('panel.sky.prev', 'Previous day') + '"' + (leftDisabled ? ' disabled' : '') + '>‹</button>'
+      + '<button class="lunar-nav-btn sky-nav-bar-btn' + (leftDisabled ? ' sky-nav-bar-btn--disabled' : '') + '" id="sky-nav-prev" type="button" aria-label="' + S.t('panel.sky.prev', 'Previous day') + '"' + (leftDisabled ? ' disabled' : '') + '>' + _skyUiSvg('chevronLeft','‹') + '</button>'
       + '<span class="lunar-hero-day-label sky-nav-bar-label">' + dayLabel + ' · ' + dateLabel + '</span>'
-      + '<button class="lunar-nav-btn sky-nav-bar-btn sky-nav-bar-btn--right" id="sky-nav-next" type="button" aria-label="' + S.t('panel.sky.next', 'Next day') + '">›</button>'
+      + '<button class="lunar-nav-btn sky-nav-bar-btn sky-nav-bar-btn--right" id="sky-nav-next" type="button" aria-label="' + S.t('panel.sky.next', 'Next day') + '">' + _skyUiSvg('chevronRight','›') + '</button>'
       + '</span>';
   }
 
@@ -357,8 +375,8 @@
       + '<span class="sky-ht-period" style="background:color-mix(in srgb, ' + dotColor + ' 12%, transparent);color:' + dotColor + ';border:1px solid color-mix(in srgb, ' + dotColor + ' 25%, transparent);">' + periodLabel + '</span>'
       + '</div>'
       + '<div class="sky-ht-body">'
-      + '<span class="sky-ht-stat sky-ht-sun"><span class="sky-ht-ico">☀️</span> <strong>' + sunElev + '°</strong> ' + S.t('panel.sky.elevation', 'elevation') + '</span>'
-      + '<span class="sky-ht-stat sky-ht-moon"><span class="sky-ht-ico">🌙</span> <strong>' + moonElev + '°</strong> ' + S.t('panel.sky.elevation', 'elevation') + '</span>'
+      + '<span class="sky-ht-stat sky-ht-sun"><span class="sky-ht-ico">' + _skyUiSvg('sun','☀️') + '</span> <strong>' + sunElev + '°</strong> ' + S.t('panel.sky.elevation', 'elevation') + '</span>'
+      + '<span class="sky-ht-stat sky-ht-moon"><span class="sky-ht-ico">' + _skyUiSvg('moon','🌙') + '</span> <strong>' + moonElev + '°</strong> ' + S.t('panel.sky.elevation', 'elevation') + '</span>'
       + '</div>'
       + '<div class="sky-ht-footer">' + bestFor + '</div>';
     // Measure before positioning: temporarily render with visibility:hidden to get true height
@@ -437,27 +455,27 @@
       + '<div class="sky-detail-section-label">' + S.t('panel.sky.snapshot', 'At a glance') + '</div>'
       + '<div class="sky-detail-metrics" aria-label="' + S.t('panel.sky.snapshot', 'At a glance') + '">'
       + '<div class="sky-detail-metric sky-detail-metric-sun">'
-      +   '<span class="sky-detail-metric-icon" aria-hidden="true">☀️</span>'
+      +   '<span class="sky-detail-metric-icon" aria-hidden="true">' + _skyUiSvg('sun','☀️') + '</span>'
       +   '<span class="sky-detail-metric-value">' + _esc(sunElev) + '°</span>'
       +   '<span class="sky-detail-metric-label">' + S.t('panel.sky.sunElevation', 'Sun Elevation') + '</span>'
       + '</div>'
       + '<div class="sky-detail-metric sky-detail-metric-moon">'
-      +   '<span class="sky-detail-metric-icon" aria-hidden="true">🌙</span>'
+      +   '<span class="sky-detail-metric-icon" aria-hidden="true">' + _skyUiSvg('moon','🌙') + '</span>'
       +   '<span class="sky-detail-metric-value">' + _esc(moonElev) + '°</span>'
       +   '<span class="sky-detail-metric-label">' + S.t('panel.sky.moonElevation', 'Moon Elevation') + '</span>'
       + '</div>'
       + '</div>'
       // Description
       + '<div class="sky-detail-facts">'
-      +   '<div class="sky-detail-fact sky-detail-fact-condition"><span class="sky-detail-fact-icon" aria-hidden="true">◷</span><div><strong>' + S.t('panel.sky.conditions', 'Conditions:') + '</strong><span>' + _esc(periodDesc) + '</span></div></div>'
-      +   '<div class="sky-detail-fact sky-detail-fact-best"><span class="sky-detail-fact-icon" aria-hidden="true">✦</span><div><strong>' + S.t('panel.sky.bestFor', 'Best for:') + '</strong><span>' + _esc(bestFor) + '</span></div></div>'
+      +   '<div class="sky-detail-fact sky-detail-fact-condition"><span class="sky-detail-fact-icon" aria-hidden="true">' + _skyUiSvg('info','◷') + '</span><div><strong>' + S.t('panel.sky.conditions', 'Conditions:') + '</strong><span>' + _esc(periodDesc) + '</span></div></div>'
+      +   '<div class="sky-detail-fact sky-detail-fact-best"><span class="sky-detail-fact-icon" aria-hidden="true">' + _skyUiSvg('star','✦') + '</span><div><strong>' + S.t('panel.sky.bestFor', 'Best for:') + '</strong><span>' + _esc(bestFor) + '</span></div></div>'
       + '</div>'
       // Action buttons — plan trip + calendar, matching the lunar full
       // panel → details pattern (🧭 Plan Trip + 📅 Calendar). The exact
       // hour travels on data-event-date, so the label stays consistent.
       + '<div class="sky-detail-actions">'
-      + '<button type="button" data-action="plan-trip" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan">' + S.t('panel.sky.planTrip', '🧭 Plan Trip') + '</button>'
-      + '<button type="button" data-action="add-calendar" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta">' + S.t('panel.sky.addCalendar', '📅 Calendar') + '</button>'
+      + '<button type="button" data-action="plan-trip" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan">' + _skyUiSvg('compass','🧭') + ' ' + S.t('panel.sky.planTrip', 'Plan Trip') + '</button>'
+      + '<button type="button" data-action="add-calendar" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta">' + _skyUiSvg('calendar','📅') + ' ' + S.t('panel.sky.addCalendar', 'Calendar') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -474,7 +492,7 @@
 
   function _showSkyDetailImageFallback(container) {
     if (!container) return;
-    container.innerHTML = '<div class="sky-detail-image-fallback" role="img" aria-label="No image available"><span aria-hidden="true">🌄</span><span>No image available</span></div>';
+    container.innerHTML = '<div class="sky-detail-image-fallback" role="img" aria-label="No image available"><span aria-hidden="true">' + _skyUiSvg('mountain','🌄') + '</span><span>No image available</span></div>';
   }
 
   function _skyDetailImageId(evtTime) {
