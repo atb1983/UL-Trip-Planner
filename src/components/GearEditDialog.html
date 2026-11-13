@@ -105,6 +105,36 @@
     align-items: center;
     gap: 6px;
   }
+  .edit-modal-card .field-label.emc-sub-label { font-size: 11px; }
+
+  /* Required / optional language. The item name is this dialog's ONLY mandatory
+     field, so the form marks that one (*) and says the rest is optional once
+     — before this, nothing was marked required and "· optional" was hand-styled
+     onto two of ten labels, so the only way to learn what blocked Create was a
+     disabled button. The asterisk is decoration for AT: the input carries
+     `required` + `aria-required`, and the error is wired with aria-describedby. */
+  .edit-modal-card .emc-lbl-ico {
+    display: inline-flex; align-items: center;
+    flex: 0 0 auto;
+    color: var(--text-tertiary, #64748b);
+  }
+  .edit-modal-card .emc-lbl-ico > svg { display: block; width: 13px; height: 13px; }
+  .edit-modal-card .field-label > .emc-req {
+    color: var(--critical, #ef4444);
+    font-weight: 800;
+    line-height: 1;
+  }
+  .edit-modal-card .emc-form-legend {
+    margin: 0 0 10px;
+    font-size: 10.5px; line-height: 1.4;
+    color: var(--text-tertiary, #64748b);
+  }
+  .edit-modal-card .emc-form-legend .emc-req { color: var(--critical, #ef4444); font-weight: 800; }
+  .edit-modal-card .emc-opt { color: var(--text-tertiary, #64748b); font-weight: 400; }
+  /* Invalid state lives as long as the value is invalid (the old code flashed a
+     red inline border for 1200 ms and then repainted it valid while the field
+     was still empty). */
+  .edit-modal-card .std-input.is-invalid { border-color: var(--critical, #ef4444) !important; }
 
   /* The canonical taxonomy mark in a pill/summary: its own flex slot, with the
      SVG block so the inline baseline cannot lift it off the label. */
@@ -3058,6 +3088,25 @@
     if (initialAuto && !initialSubTokens.includes(initialAuto)) initialSubTokens.push(initialAuto);
     const initialSubcategoryValue = initialSubTokens.join(';');
 
+    // Field-label chrome, built from the canonical stroke registry (the dialog
+    // used to carry a handful of emoji on some labels and plain text on the
+    // rest). `_fieldLabel` also owns the required mark so every required field
+    // states it the same way; `_uiText` keeps new copy translatable.
+    const _uiIcon = (key) => {
+      const svg = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[key]) || '';
+      return svg ? '<span class="emc-lbl-ico" aria-hidden="true">' + svg + '</span>' : '';
+    };
+    const _uiText = (key, fallback) => (typeof window.resolveText === 'function'
+      ? window.resolveText(key, fallback) : fallback);
+    const _fieldLabel = (iconKey, text, opts) => {
+      const o = opts || {};
+      return '<div class="field-label' + (o.required ? ' is-required' : '') + (o.sub ? ' emc-sub-label' : '') + '">'
+        + _uiIcon(iconKey)
+        + '<span class="emc-lbl-txt">' + text + '</span>'
+        + (o.required ? '<span class="emc-req" aria-hidden="true">*</span>' : '')
+        + '</div>';
+    };
+
     // Subcategory picker state. A category with NO subcategories used to open
     // a popover whose entire body was one italic line ("No subcategories for
     // this category") — an empty box with a caret. The chip is now disabled in
@@ -3092,8 +3141,11 @@
           <input type="hidden" id="edit-gear-url" value="${currentUrl}">
           <input type="hidden" id="edit-gear-img" value="${currentImg}">
 
+          <p class="emc-form-legend"><span class="emc-req" aria-hidden="true">*</span> ${_uiText('gear.edit.legendRequired', 'Required field · everything else is optional')}</p>
+
           <!-- 1. Item Name Row with Avatar & Auto-Fill -->
-          <div class="field-group">
+          <div class="field-group" id="gear-name-group">
+            ${_fieldLabel('svgTag', _uiText('gear.edit.itemName', 'Item name'), { required: true })}
             <div class="item-name-row">
               <div class="popover-anchor">
                 <button type="button" class="image-avatar-trigger" id="avatar-btn" title="Click to attach item photo" aria-haspopup="dialog" aria-expanded="false">
@@ -3132,18 +3184,21 @@
                    one by every AT, and it vanishes the moment the user types).
                    The three free-text fields in this dialog (name, brand, product
                    URL) now each state their own name explicitly. -->
-              <input type="text" class="std-input" id="edit-gear-name" aria-label="Item name" placeholder="Item Name (e.g. Therm-a-Rest NeoAir XLite NXT)" value="${currentName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}" required>
+              <!-- required + aria-required + aria-describedby: the field's own
+                   mark is decoration, so AT has to hear the requirement and
+                   the error from the control itself. -->
+              <input type="text" class="std-input" id="edit-gear-name" aria-label="${_uiText('gear.edit.itemName', 'Item name')}" aria-required="true" aria-describedby="edit-gear-name-error" aria-invalid="false" placeholder="Item Name (e.g. Therm-a-Rest NeoAir XLite NXT)" value="${currentName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}" required>
 
               <button type="button" class="magic-wand-btn" id="magic-wand-trigger" title="Auto-detect specs from name">
                 <span class="magic-wand-txt"><img class="magic-wand-img" src="assets/svg/robot.svg" alt="" aria-hidden="true" draggable="false"> Auto-Fill</span>
               </button>
             </div>
-            <span id="edit-gear-name-error" class="emc-field-error">Item name is required.</span>
+            <span id="edit-gear-name-error" class="emc-field-error" role="alert">${_uiText('gear.edit.nameRequired', 'Item name is required.')}</span>
           </div>
 
           <!-- 2. Category + Subcategory (summary chips + focused pickers) -->
           <div class="field-group">
-            <div class="field-label">Category &amp; subcategory</div>
+            ${_fieldLabel('svgLayers', 'Category &amp; subcategory')}
             <div class="emc-picker-summary-row">
               <div class="popover-anchor emc-picker-anchor">
                 <button type="button" class="emc-picker-chip" id="gear-category-chip" data-picker="category" aria-haspopup="dialog" aria-expanded="false" aria-controls="gear-category-popover">
@@ -3175,7 +3230,7 @@
                   </div>
                   ${activeSubList.length
                     ? `<div class="category-sub-row emc-picker-options" id="categorySubRow">${subCatsHtml}</div>`
-                    : `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">🗂️</span><span class="emc-picker-empty-title">${activeMainCat ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMainCat ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`}
+                    : `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMainCat ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMainCat ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`}
                   <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
                 </div>
               </div>
@@ -3185,7 +3240,7 @@
           <!-- 3-5. Weight · Brand · Product Link (one row; stacks on narrow) -->
           <div class="emc-spec-row">
           <div class="field-group">
-            <div class="field-label">Weight</div>
+            ${_fieldLabel('svgScale', 'Weight')}
             <div class="popover-anchor">
               <div class="cp-metric-pill emc-metric-pill" id="weight-chip">
                 <span class="cp-metric-pill-main">
@@ -3227,13 +3282,13 @@
 
           <!-- 4. Brand -->
           <div class="field-group">
-            <div class="field-label">Brand</div>
+            ${_fieldLabel('svgTag', 'Brand')}
             <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" aria-label="Brand" placeholder="Brand (e.g. Therm-a-Rest)" value="${currentBrand.replace(/"/g, '&quot;')}">
           </div>
 
           <!-- 5. Product Link -->
           <div class="field-group">
-            <div class="field-label">Product Link</div>
+            ${_fieldLabel('svgLink', 'Product Link')}
             <div class="popover-anchor">
               <button type="button" class="link-attach-chip ${linkActive ? 'has-url is-link' : ''}" id="url-chip-btn" title="${linkActive ? 'Edit product link' : 'Attach product link'}" aria-label="${linkActive ? 'Edit product link' : 'Attach product link'}" aria-haspopup="dialog" aria-expanded="false">
                 <span aria-hidden="true">🔗</span>
@@ -3258,7 +3313,7 @@
                items (a backpack ALWAYS counts as Base Weight / Carry; the
                id lets syncBackpackSpecs toggle it). -->
           <div class="field-group" id="gear-counts-as-group">
-            <div class="field-label">Counts As</div>
+            ${_fieldLabel('svgTarget', 'Counts As')}
             <div class="weight-type-grid" role="group" aria-label="Weight type">
               <button type="button" class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" aria-pressed="${currentWeightType === 0 ? 'true' : 'false'}">🎒 Base Weight (Carry)</button>
               <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">👕 Worn on Body</button>
@@ -3283,10 +3338,10 @@
                time. -->
           <input type="hidden" id="edit-gear-is-backpack" value="${currentIsBackpack ? '1' : ''}">
           <div class="field-group" id="backpack-specs-group" ${_bpBySub ? '' : 'hidden'}>
-            <div class="field-label">🎒 Backpack Specs</div>
+            ${_fieldLabel('svgBox', 'Backpack Specs')}
             <div class="backpack-specs-row">
               <div class="field-group" style="flex:1; min-width:140px;">
-                <div class="field-label" style="font-size:11px;">Capacity <span style="color:var(--text-tertiary, #64748b); font-weight:400;">· optional</span></div>
+                ${_fieldLabel('svgRuler', 'Capacity <span class="emc-opt">' + _uiText('gear.edit.optional', 'Optional') + '</span>', { sub: true })}
                 <div class="popover-anchor">
                   <div class="cp-metric-pill emc-metric-pill" id="bp-capacity-chip">
                     <span class="cp-metric-pill-main">
@@ -3310,7 +3365,7 @@
                 <input type="hidden" id="edit-gear-capacity" value="${currentCapacityL}">
               </div>
               <div class="field-group" style="flex:1; min-width:170px;">
-                <div class="field-label" style="font-size:11px;">Comfort weight <span style="color:var(--text-tertiary, #64748b); font-weight:400;">· optional</span></div>
+                ${_fieldLabel('svgScale', 'Comfort weight <span class="emc-opt">' + _uiText('gear.edit.optional', 'Optional') + '</span>', { sub: true })}
                 <div class="popover-anchor">
                   <div class="cp-metric-pill emc-metric-pill" id="bp-comfort-chip">
                     <span class="cp-metric-pill-main">
@@ -3348,7 +3403,7 @@
             <div class="emc-picker-pair-row">
             <!-- Best for temp (summary chip + multi-select picker) — Clothing-only -->
             <div class="field-group" id="best-temp-group">
-              <div class="field-label">Best for temp</div>
+              ${_fieldLabel('svgThermometer', 'Best for temp')}
               <div class="popover-anchor emc-picker-anchor">
                 <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-temp-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-temp-popover">
                   <span class="emc-picker-chip-value" id="best-temp-summary">🌡️ Any temp</span>
@@ -3381,7 +3436,7 @@
 
             <!-- Best for activity (summary chip + multi-select picker) -->
             <div class="field-group" id="best-activity-group">
-              <div class="field-label">Best for activity</div>
+              ${_fieldLabel('svgActivity', 'Best for activity')}
               <div class="popover-anchor emc-picker-anchor">
                 <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-activity-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-activity-popover">
                   <span class="emc-picker-chip-value" id="best-activity-summary">🌟 Any activity</span>
@@ -3407,7 +3462,7 @@
 
             <!-- Tags -->
             <div class="field-group">
-              <div class="field-label">Tags</div>
+              ${_fieldLabel('svgTag', 'Tags')}
               <div class="tag-bubbles-container" id="tag-container">
                 <div id="edit-gear-tags-display" style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center;"></div>
                 <input type="text" class="tag-inline-input" id="edit-gear-tag-input" placeholder="+ Type tag and press Enter" aria-label="Add a tag">
@@ -3417,7 +3472,7 @@
 
             <!-- Notes -->
             <div class="field-group">
-              <div class="field-label">Notes & Specs</div>
+              ${_fieldLabel('svgBook', 'Notes & Specs')}
               <textarea class="std-input emc-notes-input" id="edit-gear-desc" rows="2" placeholder="R-value 4.5, includes pump sack and repair kit" style="font-size: 12px;">${currentDesc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</textarea>
             </div>
 
@@ -3434,14 +3489,17 @@
       </div>
     `;
 
-    const __gearEditTitle = (itemData.name || itemData.item) && !_forceCreate ? '✏️ Edit Gear Item' : '➕ Create New Gear Item';
+    // The shared modal escapes its title as TEXT, so the heading carries no
+    // markup and no emoji: the stroke mark goes in the modal's leading slot
+    // (a real .svg path icon) and the words stay plain.
+    const __gearEditTitle = (itemData.name || itemData.item) && !_forceCreate ? 'Edit Gear Item' : 'Create New Gear Item';
     if (typeof window.globalShowSharedModal !== 'function') {
       console.error('[GearEdit] FATAL: window.globalShowSharedModal is NOT a function! src/controllers/ModalsController.html may not have loaded yet.');
       return;
     }
     window.globalShowSharedModal({
       id: 'gear-edit-modal-overlay',
-      icon: '✨',
+      icon: 'assets/svg/backpack.svg',
       title: __gearEditTitle,
       // User request: fullscreen toggle (⛶) next to ✕. No explicit
       // initialFullscreen so the shared modal's built-in per-id persistence
@@ -4261,6 +4319,16 @@
 
     const saveBtnEl = topDoc.getElementById('edit-gear-save-btn');
     if (saveBtnEl) saveBtnEl.addEventListener('click', () => globalSaveGearEdit());
+    // The required mark clears the moment the field becomes valid. Without this
+    // the error only reset on the NEXT save attempt, so a corrected name still
+    // read as invalid (red border, aria-invalid=true) until then.
+    const nameFieldEl = topDoc.getElementById('edit-gear-name');
+    if (nameFieldEl && typeof nameFieldEl.addEventListener === 'function') {
+      nameFieldEl.addEventListener('input', () => {
+        globalUpdateEditGearSaveButton();
+        if (nameFieldEl.value.trim()) _setGearNameInvalid(topDoc, false);
+      });
+    }
 
     // Explicit Cancel (audit #3): untouched form closes directly; once the
     // user edited anything, a discard confirm guards against data loss. The
@@ -4449,12 +4517,35 @@
     window.globalCloseSharedModal('gear-edit-modal-overlay');
   };
 
+  // One place decides what "invalid" looks like for the required name field, so
+  // the first save attempt and the live input listener cannot disagree. Explicit
+  // add/remove: classList.toggle's force argument is not implemented by every
+  // DOM this dialog runs in.
+  const _setGearNameInvalid = function (topDoc, invalid) {
+    const doc = topDoc || window.parent?.document || document;
+    const input = doc.getElementById('edit-gear-name');
+    const error = doc.getElementById('edit-gear-name-error');
+    const setClass = (el, name, on) => {
+      if (!el || !el.classList) return;
+      if (on) el.classList.add(name); else el.classList.remove(name);
+    };
+    if (input) {
+      setClass(input, 'is-invalid', !!invalid);
+      input.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+    }
+    setClass(error, 'visible', !!invalid);
+    setClass(doc.getElementById('gear-name-group'), 'has-error', !!invalid);
+  };
+
   const globalUpdateEditGearSaveButton = function () {
     const topDoc = window.parent?.document || document;
     const nameInput = topDoc.getElementById('edit-gear-name');
     const saveBtn = topDoc.getElementById('edit-gear-save-btn');
     if (!nameInput || !saveBtn) return;
     const isDisabled = !nameInput.value.trim();
+    // Typing a name clears the error state; the mark must not outlive the value
+    // that caused it (and aria-invalid=false is what AT reads next).
+    if (!isDisabled) _setGearNameInvalid(topDoc, false);
     saveBtn.disabled = isDisabled;
     saveBtn.style.opacity = isDisabled ? '0.5' : '1';
     saveBtn.style.cursor = isDisabled ? 'not-allowed' : 'pointer';
@@ -4468,15 +4559,13 @@
     const nameError = topDoc.getElementById('edit-gear-name-error');
 
     if (nameInput && !nameInput.value.trim()) {
-      if (nameError) nameError.classList.add('visible');
-      if (nameInput) {
-        nameInput.focus();
-        nameInput.style.borderColor = 'var(--critical, #ef4444)';
-        setTimeout(() => { nameInput.style.borderColor = 'var(--border-strong, rgba(255,255,255,0.12))'; }, 1200);
-      }
+      // Stays invalid until the value is valid — no inline-style flash that
+      // repaints the field as acceptable while it is still empty.
+      _setGearNameInvalid(topDoc, true);
+      nameInput.focus();
       return;
     }
-    if (nameError) nameError.classList.remove('visible');
+    _setGearNameInvalid(topDoc, false);
 
     if (saveBtn) saveBtn.disabled = true;
     if (saveLabel) saveLabel.innerHTML = '<span class="spinner-ring" style="display:inline-block;width:12px;height:12px;border-width:2px;border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite;margin:0 4px 0 0;vertical-align:middle;"></span>Saving…';
