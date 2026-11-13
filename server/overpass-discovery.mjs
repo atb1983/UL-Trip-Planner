@@ -160,20 +160,12 @@ export async function fetchNearbyLocations(
       if (seenItems[itemKey]) continue;
       seenItems[itemKey] = true;
       items.push(item);
-      // The single-query path keeps its original order + cap. A wide scan has
-      // to see every candidate first so it can rank them.
-      if (!wide && items.length >= 100) break;
     }
-    if (wide && items.length) {
-      // The tiles cover the square, the user asked for the circle: drop the
-      // corners and keep the CLOSEST 100, which is what a radius list means.
-      var ranked = [];
-      for (var si = 0; si < items.length; si++) {
-        var distKm = _distanceKm(lat, lon, items[si].lat, items[si].lon);
-        if (distKm <= r / 1000) ranked.push({ item: items[si], d: distKm });
-      }
-      ranked.sort(function (a, b) { return a.d - b.d; });
-      items = ranked.slice(0, 100).map(function (x) { return x.item; });
+    if (items.length) {
+      // BOTH paths rank now. A bbox's corners and Overpass's own element order
+      // are not a distance order, so the old "first 100 elements" was an
+      // arbitrary 100 — which is why a city scan looked like it never changed.
+      items = _rankAndLimit(items, lat, lon, r);
     }
 
     if (items.length) {
@@ -243,6 +235,8 @@ export {
   computeBbox,
   computeTiles,
   _distanceKm,
+  _rankAndLimit,
+  _spreadByBand,
   OVERPASS_TILE_RADIUS_M,
   makeCacheKey,
   _cacheGet,
@@ -438,7 +432,67 @@ function computeTiles(lat, lon, radiusMeters, tileRadiusMeters) {
   return tiles;
 }
 
-/** Great-circle distance in km (haversine). Ranks a tiled scan by distance. */
+/**
+ * Distance-band spread over an already-sorted ranked list.
+ *
+ * The list used to be "the closest 100", which in a city is 100 pins inside a
+ * few kilometres: a 50 km scan looked exactly like a 10 km one because the cap
+ * never let a farther place in. This caps each 10 km band (a quarter of the
+ * budget) and then fills any remainder from the nearest leftovers, so a dense
+ * centre cannot crowd out the ring the user widened the scan to see.
+ *
+ * @param {Array<{item: object, d: number}>} ranked sorted nearest-first
+ * @param {number} limit
+ */
+function _spreadByBand(ranked, limit) {
+  if (!Array.isArray(ranked) || !ranked.length) return [];
+  var bandKm = 10;
+  var perBand = Math.max(8, Math.ceil(limit / 4));
+  var bands = {};
+  var bandKeys = [];
+  for (var i = 0; i < ranked.length; i++) {
+    var band = Math.floor(ranked[i].d / bandKm);
+    if (!bands[band]) { bands[band] = []; bandKeys.push(band); }
+    bands[band].push(ranked[i]);
+  }
+  bandKeys.sort(function (a, b) { return a - b; });
+  var out = [];
+  for (var k = 0; k < bandKeys.length && out.length < limit; k++) {
+    var bucket = bands[bandKeys[k]];
+    for (var b = 0; b < bucket.length && b < perBand && out.length < limit; b++) out.push(bucket[b]);
+  }
+  if (out.length < limit) {
+    var chosen = {};
+    for (var c = 0; c < out.length; c++) chosen[_rankKey(out[c])] = true;
+    for (var r2 = 0; r2 < ranked.length && out.length < limit; r2++) {
+      var id = _rankKey(ranked[r2]);
+      if (chosen[id]) continue;
+      chosen[id] = true;
+      out.push(ranked[r2]);
+    }
+    out.sort(function (a, b) { return a.d - b.d; });
+  }
+  return out;
+}
+
+function _rankKey(entry) {
+  return entry.item.name + '@' + entry.item.lat.toFixed(5) + ',' + entry.item.lon.toFixed(5);
+}
+
+/** Keep the circle the user asked for, rank what remains by real distance and
+ *  spread the 100 slots across distance bands. Shared by the single-query and
+ *  tiled paths so a 10 km scan and a 100 km one behave the same way. */
+function _rankAndLimit(items, lat, lon, radiusM) {
+  var ranked = [];
+  for (var i = 0; i < items.length; i++) {
+    var d = _distanceKm(lat, lon, items[i].lat, items[i].lon);
+    if (d <= radiusM / 1000) ranked.push({ item: items[i], d: d });
+  }
+  ranked.sort(function (a, b) { return a.d - b.d; });
+  return _spreadByBand(ranked, 100).map(function (entry) { return entry.item; });
+}
+
+/** Great-circle distance in km (haversine). Ranks a scan by distance. */
 function _distanceKm(lat1, lon1, lat2, lon2) {
   const R = 6371.0088;
   const toRad = function (d) { return (d * Math.PI) / 180; };
@@ -519,7 +573,12 @@ const _categoryTagSelectors = {
     'way["waterway"="waterfall"]({{B}})',
     'node["natural"="cave_entrance"]({{B}})',
     'node["natural"="spring"]({{B}})',
-    'node["natural"="waterfall"]({{B}})'
+    'node["natural"="waterfall"]({{B}})',
+    // Huts and shelters: the places a hike actually ends at, and the classes
+    // the old palette never asked for.
+    'node["tourism"="alpine_hut"]({{B}})',
+    'node["tourism"="wilderness_hut"]({{B}})',
+    'way["tourism"="alpine_hut"]({{B}})'
   ],
   tourist: [
     'node["tourism"="camp_site"]({{B}})',
@@ -530,7 +589,16 @@ const _categoryTagSelectors = {
     'way["tourism"="attraction"]({{B}})',
     'relation["tourism"="attraction"]({{B}})',
     'node["historic"="monument"]({{B}})',
-    'node["historic"="memorial"]({{B}})'
+    'node["historic"="memorial"]({{B}})',
+    // Variety the palette was missing: galleries, zoos and theme parks are
+    // "somewhere to go" the same way a viewpoint is, and their absence made
+    // every result list read as viewpoints + castles.
+    'node["tourism"="gallery"]({{B}})',
+    'way["tourism"="gallery"]({{B}})',
+    'node["tourism"="zoo"]({{B}})',
+    'way["tourism"="zoo"]({{B}})',
+    'node["tourism"="theme_park"]({{B}})',
+    'way["tourism"="theme_park"]({{B}})'
   ],
   historic: [
     'node["historic"="castle"]({{B}})',
@@ -541,7 +609,17 @@ const _categoryTagSelectors = {
     'node["historic"="archaeological_site"]({{B}})',
     'way["historic"="archaeological_site"]({{B}})',
     'node["tourism"="museum"]({{B}})',
-    'way["tourism"="museum"]({{B}})'
+    'way["tourism"="museum"]({{B}})',
+    // Monasteries, windmills, lighthouses and dams: the heritage/landmark
+    // classes a rural 50 km scan is full of and the palette ignored.
+    'node["historic"="monastery"]({{B}})',
+    'way["historic"="monastery"]({{B}})',
+    'node["man_made"="windmill"]({{B}})',
+    'way["man_made"="windmill"]({{B}})',
+    'node["man_made"="lighthouse"]({{B}})',
+    'way["man_made"="lighthouse"]({{B}})',
+    'node["waterway"="dam"]({{B}})',
+    'way["waterway"="dam"]({{B}})'
   ]
 };
 
@@ -879,6 +957,10 @@ async function _fetchWikipediaGeosearch(lat, lon, radius, lang, deadline) {
         lon: hit.lon,
         category: 'landmark',
         details: '📖 Wikipedia landmark',
+        // The fallback is a different provider with a different answer (articles
+        // in a 10 km disc, no POIs). The client says so rather than letting a
+        // degraded scan pass for a normal one.
+        source: 'wikipedia',
         desc: '',
         image: '',
         wiki: 'https://' + language + '.wikipedia.org/wiki/'
@@ -957,6 +1039,9 @@ function mapElementToItem(el, category) {
     // Lowercase for the dialog's cat === 'nature' / 'historic' / 'tourist' comparison.
     category: String(category || 'Landmark').toLowerCase(),
     details,
-    wiki
+    wiki,
+    // Provenance, so a surface can tell a real POI scan from a degraded one
+    // instead of presenting Wikipedia articles as the neighbourhood.
+    source: 'overpass'
   };
 }

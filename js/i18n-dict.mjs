@@ -4613,6 +4613,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.discovery.bgScanNoNew': 'No new spots found near {name}.',
     'panel.discovery.bgScanFailed': 'Nearby search failed. You can try Search Near By later.',
     'panel.discovery.bgScanFailedToast': '⚠️ Nearby discovery scan failed. Check your connection and try again.',
+    // Provenance is part of the answer: a Wikipedia-only scan is NOT the same
+    // thing as a place scan, and the panel says so instead of letting the two
+    // look identical (source tag added to every scan item).
+    'panel.discovery.degradedScan': 'Limited scan — the map provider is unavailable, so these are Wikipedia landmarks, not full place results.',
     'panel.discovery.radius': 'Scan radius',
     'panel.discovery.radiusToggle': 'Adjust scan radius',
     'panel.discovery.searchGroup': 'Search and scan radius',
@@ -14768,6 +14772,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.discovery.bgScanNoNew': 'No se encontraron lugares nuevos cerca de {name}.',
     'panel.discovery.bgScanFailed': 'La búsqueda cercana falló. Puedes intentar "Buscar Cerca" más tarde.',
     'panel.discovery.bgScanFailedToast': '⚠️ La búsqueda de descubrimientos cercanos falló. Comprueba tu conexión e inténtalo de nuevo.',
+    'panel.discovery.degradedScan': 'Escaneo limitado: el proveedor de mapas no está disponible, así que estas son referencias de Wikipedia y no resultados completos de lugares.',
     'panel.discovery.radius': 'Radio de búsqueda',
     'panel.discovery.radiusToggle': 'Ajustar radio de búsqueda',
     'panel.discovery.searchGroup': 'Buscar y radio de búsqueda',

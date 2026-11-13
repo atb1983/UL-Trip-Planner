@@ -193,6 +193,8 @@ async function run() {
     assert.ok(far.length > 0, 'the fallback returns places beyond 10 km (got ' + far.length + ')');
     assert.ok(wide.every(function (item) { return item.pageid === undefined; }),
       'the provider-internal pageid never reaches the client DTO');
+    assert.ok(wide.every(function (item) { return item.source === 'wikipedia'; }),
+      'the fallback tags its provenance, so the panel can say the scan is degraded');
 
     console.log('overpass wiki enrichment tests passed');
   } finally {
