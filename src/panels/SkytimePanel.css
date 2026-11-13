@@ -459,3 +459,12 @@
   --sky-firstLight: var(--accent-indigo-soft, #818cf8);
 }
 @media (prefers-reduced-motion:reduce){.sky-ws-day{transition:none}}
+
+/* UI-chrome SVG icons (skytimeline/detail pass) */
+.sky-ui-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
+.sky-nav-bar-btn .sky-ui-svg{width:16px;height:16px}
+.sky-ht-ico .sky-ui-svg{width:14px;height:14px}
+.sky-detail-metric-icon .sky-ui-svg{width:18px;height:18px}
+.sky-detail-fact-icon .sky-ui-svg{width:16px;height:16px}
+.sky-detail-actions .sky-ui-svg{width:14px;height:14px;margin-right:2px}
+.sky-detail-image-fallback .sky-ui-svg{width:28px;height:28px}

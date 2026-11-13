@@ -308,12 +308,12 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     // span, and implicitly in the chart's bands), which made a single reading
     // read as three stacked cards (user request 2026-11: remove duplication,
     // make it more pro).
-    var h = window.BaseWidget.header('🌇', 'Skyline & Sun Curve', null, {
+    var h = window.BaseWidget.header(((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v3"></path><path d="M5.6 6.6l2.1 2.1"></path><path d="M3 13h3"></path><path d="M18 13h3"></path><path d="M16.3 8.7l2.1-2.1"></path><path d="M3 18h18"></path><path d="M7 13a5 5 0 0 1 10 0"></path></svg>'), 'Skyline & Sun Curve', null, {
       i18nKey: 'widget.title.skyline',
       metaHtml: '<span class="sky-daylight-chip"><span aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSun)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>') + '</span> ' + _esc(sky.daylightHrs) + '</span>'
     });
     var miniPreview = '<div class="widget-mini-preview sky-mini">' +
-      '<span class="sky-mini-ico" aria-hidden="true">🌅</span>' +
+      '<span class="sky-mini-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 3v3\"></path><path d=\"M5.6 6.6l2.1 2.1\"></path><path d=\"M3 13h3\"></path><path d=\"M18 13h3\"></path><path d=\"M16.3 8.7l2.1-2.1\"></path><path d=\"M3 18h18\"></path><path d=\"M7 13a5 5 0 0 1 10 0\"></path></svg>") + '</span>' +
       '<span class="sky-mini-time">' + _esc(sky.sunrise) + '</span>' +
       '<span class="sky-mini-arrow" aria-hidden="true">→</span>' +
       '<span class="sky-mini-time">' + _esc(sky.sunset) + '</span>' +
@@ -325,9 +325,9 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
 
       // One aligned row under the chart: which event each time is.
       '<div class="sky-time-row">' +
-        '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true">🌅</span><b>' + _esc(sky.sunrise) + '</b></span>' +
-        '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true">🌞</span><b>' + _esc(sky.solarNoon) + '</b></span>' +
-        '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true">🌆</span><b>' + _esc(sky.sunset) + '</b></span>' +
+        '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 3v3\"></path><path d=\"M5.6 6.6l2.1 2.1\"></path><path d=\"M3 13h3\"></path><path d=\"M18 13h3\"></path><path d=\"M16.3 8.7l2.1-2.1\"></path><path d=\"M3 18h18\"></path><path d=\"M7 13a5 5 0 0 1 10 0\"></path></svg>") + '</span><b>' + _esc(sky.sunrise) + '</b></span>' +
+        '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSun)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2\"></path><path d=\"M12 20v2\"></path><path d=\"m4.93 4.93 1.41 1.41\"></path><path d=\"m17.66 17.66 1.41 1.41\"></path><path d=\"M2 12h2\"></path><path d=\"M20 12h2\"></path><path d=\"m6.34 17.66-1.41 1.41\"></path><path d=\"m19.07 4.93-1.41 1.41\"></path></svg>") + '</span><b>' + _esc(sky.solarNoon) + '</b></span>' +
+        '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v3"></path><path d="M5.6 6.6l2.1 2.1"></path><path d="M3 13h3"></path><path d="M18 13h3"></path><path d="M16.3 8.7l2.1-2.1"></path><path d="M3 18h18"></path><path d="M7 13a5 5 0 0 1 10 0"></path><path d="M16 21l-4-3-4 3"></path></svg></span><b>' + _esc(sky.sunset) + '</b></span>' +
       '</div>' +
 
       // Moon: phase + illumination + rise/set on ONE line.
@@ -335,7 +335,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
         '<span class="sky-moon-emoji" aria-hidden="true">' + _esc(sky.moonEmoji) + '</span>' +
         '<span class="sky-moon-phase">' + _esc(sky.moonPhase) + '</span>' +
         '<span class="sky-moon-illum">' + _esc(String(sky.moonIllum)) + '% illuminated</span>' +
-        '<span class="sky-moon-times">↑ <b>' + _esc(sky.moonrise) + '</b> · ↓ <b>' + _esc(sky.moonset) + '</b></span>' +
+        '<span class="sky-moon-times"><span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></span> <b>' + _esc(sky.moonrise) + '</b> · <span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg></span> <b>' + _esc(sky.moonset) + '</b></span>' +
       '</div>';
 
     var html = window.BaseWidget.container(body, 'dw-card widget-skyline', { id: 'dw-skyline-card', style: 'cursor:pointer;' });
@@ -385,7 +385,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
         var _moonSvg = (window.UL_ICONS&&window.UL_ICONS.svgMoon)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>';
         if (sunPct != null) parts.push(_sunSvg + ' ' + sunPct + '%');
         if (moonPct != null) parts.push(_moonSvg + ' ' + moonPct + '%');
-        tooltipEl.textContent = parts.join('  ');
+        tooltipEl.innerHTML = parts.join('  ');
         tooltipEl.style.left = (pct * 100).toFixed(2) + '%';
         if (sunDotEl) sunDotEl.style.transform = 'scale(1.4)';
         if (moonDotEl) moonDotEl.style.transform = 'scale(1.3)';
