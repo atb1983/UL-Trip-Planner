@@ -472,6 +472,12 @@ function _hasSub(catKey, segs) {
 function _subOwnerExcept(sub, exceptKey) {
   const segs = _tokenSegments(sub);
   if (!segs.length) return null;
+  // 'Other' is the taxonomy's "nothing more specific" token, not a claim on a
+  // category. Backpack publishes it as a sub (Pack / Pack Liner / Waterproof
+  // Cover / Other), which made every `… > Other` row a Backpack row: the
+  // Multi-tool reloaded as a pack and lost its 'Other · Kit' caption, and an
+  // unclassified row could never reach its own category again.
+  if (segs.some((seg) => String(seg).trim().toLowerCase() === 'other')) return null;
   let owner = null;
   for (const k of Object.keys(CATEGORIES)) {
     if (k === exceptKey || k === 'Other') continue;
