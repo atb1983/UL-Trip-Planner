@@ -6083,6 +6083,49 @@ async function runTests() {
       'prefill carries the layer subcategory (got ' + (captured && captured.subcategory) + ')');
   });
 
+  await tester.group('A recommended backpack files under the Backpack sub “Pack”, not the layer description', (t) => {
+    // User report: "this is not able to detect the gear closet real backpack
+    // item … the recommended backpack is using the wrong subcategory". The
+    // carry role has a canonical Backpack sub ('Pack'), but GP_LAYER_SUB did
+    // not name it, so Add to Closet opened the create dialog with NO
+    // subcategory: the item landed in the closet unfiled, and both the row and
+    // its details captioned the layer label 'Pack · Carry system' instead.
+    const sb = buildSandbox({ gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }] });
+    let captured = null;
+    sb.sandbox.window.globalShowAddGearModalWithPrefilledItem = function (opts) { captured = opts; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const groupEl = { getAttribute: function () { return 'Backpack'; } };
+    const missingRow = {
+      getAttribute: function (a) { return a === 'data-gp-missing' ? 'Daypack 20–25 L' : null; },
+      closest: function (sel) {
+        if (sel === '.gp-item-missing') return missingRow;
+        if (sel === '.gp-group') return groupEl;
+        return null;
+      },
+    };
+    slot._card.fire('click', {
+      target: { closest: function (sel) { return sel === '[data-gp-action="open-gear-closet"]' ? missingRow : null; } },
+    });
+    t.assert(captured && captured.subcategory === 'Pack',
+      'Add to Closet pre-fills the Backpack sub “Pack” (got ' + (captured && captured.subcategory) + ')');
+
+    // An owned / packed daypack with no stored sub states the same sub — the
+    // caption comes from the carry ROLE, so both branches answer alike.
+    const carryCaption = sb.sandbox._roleCaption(
+      { name: 'Daypack 20–25 L', category: 'Backpack' }, sb.sandbox.LAYERS.carry);
+    t.assert(carryCaption === 'Pack',
+      'a sub-less pack row captions the taxonomy sub “Pack”, not “Pack · Carry system” (got "' + carryCaption + '")');
+    // …while the roles the taxonomy does not name keep their descriptive label
+    // (the Other row's documented 'Other · Kit'), so this rule cannot flatten
+    // every caption into a bare token.
+    const otherCaption = sb.sandbox._roleCaption(
+      { name: 'Multi-tool', category: 'Other' }, sb.sandbox.LAYERS.other);
+    t.assert(otherCaption === 'Other · Kit',
+      'the Other role keeps its role label (got "' + otherCaption + '")');
+  });
+
   await tester.group('Ghost modal: styled add action, working add, and the ✓ Saved confirmation', (t) => {
     // The View-all modal is TELEPORTED to <body>, so card-level delegation
     // can never see its clicks — which is why its `+ Add to Closet` used to
