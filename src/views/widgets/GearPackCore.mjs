@@ -7169,6 +7169,19 @@ function _scanTripTemps(dayArr, draft) {
     }
     for (var mj = 0; mj < missing.length; mj++) {
       var mm = missing[mj];
+      // ONE answer per row, CHOSEN rather than "first satisfying item in the
+      // closet array". The first match was often a SAMPLE entry — the starter
+      // 'Daypack 20–25 L' comes with `tags: ['sample']` — so the row offered the
+      // sample pack while the user's real backpack, same carry role and same
+      // trip, sat right beside it (user report: "we are not able to match this
+      // with the real similar gear backpack"). Real gear outranks sample gear;
+      // among real gear the weight closest to what the plan expects wins, so a
+      // ~500 g 22 L daypack beats a 1.8 kg haul bag on a day trip without any
+      // name match. Only items that already satisfy the layer/band/activity
+      // gates are candidates — this ranks the existing match, it never widens it.
+      var bestMatch = null;
+      var bestScore = -Infinity;
+      var wantWt = _typicalWeight(mm);
       for (var oi = 0; oi < owned.length; oi++) {
         var oit = owned[oi];
         var oname = (oit.name || oit.item || '');
@@ -7191,9 +7204,19 @@ function _scanTripTemps(dayArr, draft) {
             && !gk.matchForActivity(oit, plan.actKey)) continue;
         // Band-aware accessory match: the same band rank that decided the
         // acc requirement (warm hat vs any headwear) decides what satisfies it.
-        if (_satisfiesLayer(oit, mm._layer.cls, rank, mm.category)
-          || (mm.category === 'Sleep' && mm._layer.cls === 'accessory' && _isAnyTempSleepAccessory(oit))) { mm._closetMatch = oit; break; }
+        if (!(_satisfiesLayer(oit, mm._layer.cls, rank, mm.category)
+          || (mm.category === 'Sleep' && mm._layer.cls === 'accessory' && _isAnyTempSleepAccessory(oit)))) continue;
+        var score = 0;
+        // −2, not −1: a sample can also win the weight-proximity point below
+        // (it often weighs exactly what the plan expects), so the sample
+        // penalty has to outrank the whole weight range to stay decisive.
+        if (_isSampleClosetItem(oit)) score -= 2;
+        var gotWt = Number(oit.weight);
+        if (!isFinite(gotWt) || gotWt <= 0) gotWt = 0;
+        if (wantWt > 0 && gotWt > 0) score -= Math.min(1, Math.abs(gotWt - wantWt) / wantWt);
+        if (score > bestScore) { bestScore = score; bestMatch = oit; }
       }
+      if (bestMatch) mm._closetMatch = bestMatch;
     }
 
     missing = missing.filter(function (m) {
@@ -7640,6 +7663,20 @@ function _scanTripTemps(dayArr, draft) {
   // simulator "Pack Summary" modal (reused affordance, pack-native data).
   // Ghost-packed items are already in the item list (packed:true), so they
   // count here like any other packed row.
+  // Starter gear seeded by onboarding carries `tags: ['sample']`. It answers a
+  // layer like any other row, but it is not the user's gear: when the closet
+  // also holds a real item for the same role, the real item is the honest
+  // match (see the closet-match ranking in the recommendation gap scan).
+  function _isSampleClosetItem(item) {
+    if (!item) return false;
+    var tags = item.tags;
+    var list = Array.isArray(tags) ? tags : (typeof tags === 'string' ? tags.split(',') : []);
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i] == null ? '' : list[i]).trim().toLowerCase() === 'sample') return true;
+    }
+    return false;
+  }
+
   function _getOwnedClosetItems() {
     var closet = [];
     try {
