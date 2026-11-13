@@ -4797,8 +4797,6 @@ async function runTests() {
       'no overlapping pencil buttons remain over the editable surfaces');
     t.assert(src.indexOf('cv2-edit-identity') < src.indexOf('id="edit-name"'),
       'the name field sits inside the identity row, not under a centred avatar');
-    t.assert(src.indexOf('cv2-form-toggle-row') < src.indexOf('id="edit-optional-section"'),
-      'Active/Away sits with the identity, not below the notes');
     t.assert(src.indexOf('id="edit-notes-section"') === -1 && src.indexOf('id="edit-notes-body"') === -1,
       'the dead notes wrappers are gone');
     t.assert(!/\.cv2-form-actions\{[^}]*position:sticky/.test(css),

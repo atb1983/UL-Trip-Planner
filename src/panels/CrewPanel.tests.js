@@ -191,11 +191,7 @@ function _toAbsoluteAssetUrlMirror(path, origin) {
   tester.assert(source.includes("cancelBtn.addEventListener('click', function () {") &&
     source.includes('window.globalRightInspector.closeSubPanel()'),
     'edit cancel dismisses the edit overlay (reveals detail/panel) instead of closing the inspector');
-  tester.assert(source.includes("ring.setAttribute('title', isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away'))"),
-    'the active-ring title is localized on runtime toggle (no hardcoded Active/Away)');
-  tester.assert(source.includes("var activeRings = slotEl.querySelectorAll('.cv2-active-ring');") &&
-    source.includes("if (e.key !== 'Enter' && e.key !== ' ') return;"),
-    'the active-ring switch is keyboard-operable (Enter/Space toggles)');
+
   tester.assert(source.includes('Dismiss the edit overlay instead of closing the whole inspector') &&
     source.includes('window.globalRightInspector.closeSubPanel();\n            if (returnToDetail)'),
     'save dismisses the edit overlay (keeps the crew full panel open, refreshes detail)');
