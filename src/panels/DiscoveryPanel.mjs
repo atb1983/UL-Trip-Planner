@@ -243,6 +243,21 @@
       .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
   }
 
+  function _discSvg(name, fallback) {
+    var paths = {
+      compass: '<circle cx="12" cy="12" r="9"></circle><path d="m14.5 9.5-2 5-5 2 2-5 5-2z"></path>',
+      star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"></path>',
+      pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
+      search: '<circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path>',
+      close: '<path d="M6 6l12 12"></path><path d="M18 6 6 18"></path>',
+      refresh: '<path d="M20 11a8 8 0 1 0 2.2 5.5"></path><path d="M20 4v7h-7"></path>',
+      trash: '<path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M8 7l1 12h6l1-12"></path><path d="M10 11v5"></path><path d="M14 11v5"></path>'
+    };
+    var p = paths[name];
+    if (!p) return fallback || '';
+    return '<svg class="ul-ico-svg disc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+  }
+
   function _escUrl(s) {
     return String(s || '').replace(/'/g, "\\'").replace(/\\/g, '\\\\');
   }
