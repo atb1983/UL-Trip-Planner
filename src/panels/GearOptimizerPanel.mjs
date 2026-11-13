@@ -811,13 +811,11 @@
         color: ACT_BASE_COLORS[nk] || ''
       });
     }
-    // Chip order the user reads left→right: cycling sits before running (user
-    // request). The closet's own activity tokens are appended after these, so
-    // this list is the four built-ins' only ordering source.
-    push('hiking', 'Hiking');
-    push('walk', 'Walk');
-    push('cycling', 'Cycling');
-    push('running', 'Running');
+    // Canonical built-in activity order (GearKit vocabulary), so optimizer
+    // surfaces match the rest of the app. Custom and closet-discovered
+    // activity tokens are appended after these.
+    var baseOrder = (GK && GK.ACT_BASE_COLORS) ? Object.keys(GK.ACT_BASE_COLORS) : ['hiking', 'walk', 'running', 'cycling'];
+    for (var bo = 0; bo < baseOrder.length; bo++) push(baseOrder[bo], _actDisplay(baseOrder[bo]));
     var custom = _customActivityName();
     if (custom) push(custom);
     var items = _readClosetItems();
@@ -4275,7 +4273,7 @@
   // inline here. Falls back to the legacy literals when GearKit is absent.
   function _activityOptionsHtml() {
     var out = '';
-    var order = ['walk', 'hiking', 'cycling', 'running'];
+    var order = (GK && GK.ACT_BASE_COLORS) ? Object.keys(GK.ACT_BASE_COLORS) : ['hiking', 'walk', 'running', 'cycling'];
     for (var a = 0; a < order.length; a++) {
       var meta = (GK && typeof GK.actMeta === 'function') ? GK.actMeta(order[a]) : null;
       if (!meta) {
